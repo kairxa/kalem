@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '../../i18n';
+  import { unfold } from '../../actions/motion';
   import type { BinderNode, FieldDef } from '../../ipc';
   import { binder } from '../../stores/binder.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
@@ -190,6 +191,7 @@
         <form
           class="mo-inline"
           data-testid="outliner-mobile-scene-form"
+          transition:unfold={{ duration: 200 }}
           {@attach onSceneFormBack}
           onsubmit={(e) => {
             e.preventDefault();
@@ -223,13 +225,17 @@
       {@const labelDef = findTag(labels, node.label)}
       {@const expanded = expandedIds.has(node.id)}
       {@const synopsis = node.synopsis?.trim() ?? ''}
+      {@const isOpen = editorSession.activeId === node.id}
       <article
         class="mo-card"
-        class:is-open={editorSession.activeId === node.id}
+        class:is-open={isOpen}
         class:expanded
         data-testid="outliner-row"
         data-node-id={node.id}
       >
+        {#if isOpen}
+          <span class="mo-open-tag" data-testid="outliner-open-tag">{t('board.openTag')}</span>
+        {/if}
         <div class="mo-top">
           <button
             type="button"
@@ -271,7 +277,7 @@
         </div>
 
         {#if expanded}
-          <div class="mo-drawer" data-testid="outliner-row-drawer">
+          <div class="mo-drawer" data-testid="outliner-row-drawer" transition:unfold={{ duration: 200 }}>
             {#each drawerCols as col (col)}
               {@const isEditing = editing?.row === node.id && editing.col === col && editable(col)}
               {@const value = cellText(node, col)}
@@ -373,7 +379,8 @@
   .mo-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
+    padding-top: 6px;
   }
   .mo-group {
     display: flex;
@@ -459,13 +466,49 @@
     color: var(--ink-3);
   }
   .mo-card {
+    position: relative;
     background: var(--bg-raise);
     border: 1px solid var(--line-soft);
-    border-radius: 6px;
+    border-radius: 3px;
     min-width: 0;
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, white 3.5%, transparent),
+      0 1px 1px color-mix(in oklch, var(--shadow) 35%, transparent),
+      0 10px 22px -16px color-mix(in oklch, var(--shadow) 80%, transparent);
+    transition:
+      border-color 0.2s var(--ease),
+      background-color 0.2s var(--ease),
+      transform 0.14s var(--ease);
   }
   .mo-card.is-open {
-    border-left: 3px solid var(--akari);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+  }
+  .mo-open:active {
+    background: color-mix(in oklch, var(--bg-hover) 55%, transparent);
+  }
+  :global(html[data-theme-id='utsuwa-light']) .mo-card {
+    background: color-mix(in oklch, var(--bg) 68%, white);
+    border-color: var(--line);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, white 65%, transparent),
+      0 1px 2px color-mix(in oklch, var(--shadow) 22%, transparent),
+      0 10px 22px -18px color-mix(in oklch, var(--shadow) 42%, transparent);
+  }
+  :global(html[data-theme-id='utsuwa-light']) .mo-card.is-open {
+    border-color: color-mix(in oklch, var(--akari) 65%, transparent);
+  }
+  .mo-open-tag {
+    position: absolute;
+    top: -10px;
+    left: 12px;
+    font-size: 11px;
+    color: var(--akari);
+    background: var(--bg);
+    padding: 0 6px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 18px;
+    pointer-events: none;
   }
   .mo-top {
     display: flex;
@@ -609,6 +652,7 @@
     color: var(--ink-3);
   }
   @media (prefers-reduced-motion: reduce) {
+    .mo-card,
     .mo-chev {
       transition: none;
     }

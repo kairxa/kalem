@@ -812,6 +812,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    animation: m-pop-up 0.16s var(--ease);
   }
   .m-fmt-item {
     min-height: 44px;
@@ -886,5 +887,13 @@
     border-radius: 12px;
     background: var(--bg-rail);
     border: 1px solid var(--line-soft);
+  }
+  @keyframes m-pop-up {
+    from { opacity: 0; transform: translateY(8px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .m-fmt-pop {
+      animation: none;
+    }
   }
 </style>

@@ -329,22 +329,37 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 8px 10px 10px 12px;
+    gap: 6px;
+    padding: 10px 12px 11px;
     background: var(--bg-raise);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    box-shadow: inset 2px 0 0 var(--akari);
+    border: 1px solid var(--line-soft);
+    border-radius: 3px;
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, white 3.5%, transparent),
+      0 1px 1px color-mix(in oklch, var(--shadow) 35%, transparent),
+      0 10px 22px -16px color-mix(in oklch, var(--shadow) 80%, transparent);
+    transition:
+      border-color 0.2s var(--ease),
+      background-color 0.2s var(--ease),
+      box-shadow 0.2s var(--ease);
   }
   .card:hover,
   .card.open {
-    border-color: color-mix(in oklch, var(--akari) 45%, var(--line));
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
   }
   .card:has(.current:focus-visible) {
-    border-color: color-mix(in oklch, var(--akari) 60%, transparent);
+    border-color: color-mix(in oklch, var(--akari) 70%, transparent);
     box-shadow:
-      inset 2px 0 0 var(--akari),
+      inset 0 1px 0 color-mix(in oklch, white 3.5%, transparent),
       0 0 0 calc(var(--focus-ring-width, 1px) - 1px) var(--focus-ring, transparent);
+  }
+  :global(html[data-theme-id='utsuwa-light']) .card {
+    background: color-mix(in oklch, var(--bg) 68%, white);
+    border-color: var(--line);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, white 65%, transparent),
+      0 1px 2px color-mix(in oklch, var(--shadow) 22%, transparent),
+      0 10px 22px -18px color-mix(in oklch, var(--shadow) 42%, transparent);
   }
   .current {
     display: flex;
@@ -365,7 +380,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: 6px;
+    border-radius: 3px;
   }
   .name {
     min-width: 0;
@@ -391,6 +406,9 @@
     transform: rotate(90deg);
   }
   .preview {
+    padding-top: 8px;
+    margin-top: 2px;
+    border-top: 1px solid var(--line-soft);
     font-size: 16px;
     line-height: 1.4;
     color: var(--ink-2);
@@ -480,7 +498,11 @@
     color: var(--ink);
   }
   .opt[aria-selected='true'] {
-    box-shadow: inset 2px 0 0 var(--akari);
+    background: color-mix(in oklch, var(--akari) 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--akari) 45%, transparent);
+  }
+  .opt[aria-selected='true'] .face {
+    color: var(--akari);
   }
   .status {
     margin: 0;

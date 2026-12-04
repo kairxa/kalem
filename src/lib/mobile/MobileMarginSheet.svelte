@@ -473,6 +473,7 @@
     tabindex="-1"
     bind:this={sheetEl}
     style={dragOffset > 0 ? `transform: translateY(${dragOffset}px); transition: none;` : undefined}
+    onanimationend={computeLeader}
     onkeydown={onKeydown}
   >
     <div
@@ -671,6 +672,7 @@
     inset: 0;
     z-index: 24;
     background: color-mix(in srgb, var(--bg) 32%, transparent);
+    animation: m-scrim-in 0.18s var(--ease);
   }
   .m-leader {
     position: fixed;
@@ -746,6 +748,7 @@
     overflow: hidden;
     outline: none;
     transition: transform 0.2s var(--ease);
+    animation: m-sheet-up 0.24s var(--ease);
   }
   :global(html[data-kb='open']) .m-margin:not(.phone-land):not(.tablet) {
     max-height: min(60dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--kb, 0px) - 124px));
@@ -760,6 +763,7 @@
     border-top: 0;
     border-left: 1px solid var(--line);
     border-radius: 0;
+    animation: m-sheet-right 0.22s var(--ease);
   }
   .m-margin.tablet {
     left: auto;
@@ -771,6 +775,7 @@
     border: 1px solid var(--line);
     border-radius: 14px;
     box-shadow: 0 20px 50px -20px var(--shadow);
+    animation: m-sheet-pop 0.2s var(--ease);
   }
   .m-grab {
     display: grid;
@@ -1152,5 +1157,24 @@
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  @keyframes m-scrim-in {
+    from { opacity: 0; }
+  }
+  @keyframes m-sheet-up {
+    from { opacity: 0; transform: translateY(24px); }
+  }
+  @keyframes m-sheet-right {
+    from { opacity: 0; transform: translateX(20px); }
+  }
+  @keyframes m-sheet-pop {
+    from { opacity: 0; transform: translateY(12px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .m-scrim,
+    .m-margin {
+      animation: none;
+      transition: none;
+    }
   }
 </style>

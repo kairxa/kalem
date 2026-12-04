@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import { unfold } from '../../actions/motion';
   import { t } from '../../i18n';
   import type { BinderNode, PlotlineDef, PlotStructure } from '../../ipc';
   import { beatName, beatOf, fieldValueLabel, templateName, type BeatPlace } from '../../plot/beats';
@@ -525,6 +526,7 @@
       <form
         class="p-inline"
         data-testid="plot-phone-new-plotline"
+        transition:unfold={{ duration: 200 }}
         {@attach onBackEvent(() => dismissPlotline(false))}
         onsubmit={(e) => {
           e.preventDefault();
@@ -660,6 +662,7 @@
             <form
               class="p-inline"
               data-testid="plot-phone-scene-form"
+              transition:unfold={{ duration: 200 }}
               {@attach onBackEvent(() => dismissAddScene(false))}
               onsubmit={(e) => {
                 e.preventDefault();
@@ -704,17 +707,21 @@
                 {@const synopsis = node.synopsis?.trim() ?? ''}
                 {@const when = sceneWhen(displayValue(node.meta.story_date), displayValue(node.meta.story_sort))}
                 {@const pov = displayValue(node.meta.pov).trim()}
+                {@const isOpen = editorSession.activeId === node.id}
                 <li
                   class="pc c-{dye}"
                   class:stub
                   class:arming={!!armedBeat}
-                  class:is-open={editorSession.activeId === node.id}
+                  class:is-open={isOpen}
                   class:lit={highlightId === node.id}
                   class:menu-open={menuId === node.id}
                   data-testid="plot-phone-card"
                   data-id={node.id}
                   data-beat={beatId ?? undefined}
                 >
+                  {#if isOpen}
+                    <span class="pc-open-tag" data-testid="plot-open-tag">{t('board.openTag')}</span>
+                  {/if}
                   {#if renamingId === node.id}
                     <div class="pc-rename-wrap">
                       <input
@@ -754,6 +761,7 @@
                         </span>
                       {/if}
                       <span class="pc-title" data-testid="plot-card-title">{node.title}</span>
+                      <span class="pc-rule" aria-hidden="true"></span>
                       {#if settings.plotSynopses}
                         <span class="pc-syn" class:empty={!synopsis} data-testid="plot-card-synopsis">
                           {synopsis || t('plot.noSynopsis')}
@@ -1119,9 +1127,8 @@
     margin-top: 12px;
     padding: 8px 10px 8px 12px;
     background: color-mix(in oklch, var(--akari) 9%, var(--bg-drawer));
-    border: 1px solid color-mix(in oklch, var(--akari) 45%, var(--line));
-    border-left: 3px solid var(--akari);
-    border-radius: 4px;
+    border: 1px solid color-mix(in oklch, var(--akari) 55%, var(--line));
+    border-radius: 3px;
   }
   .p-arm-txt {
     display: flex;
@@ -1295,10 +1302,10 @@
   .p-cards {
     list-style: none;
     margin: 0;
-    padding: 0;
+    padding: 6px 0 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
   }
   .pc {
     position: relative;
@@ -1306,13 +1313,19 @@
     align-items: stretch;
     background: var(--bg-raise);
     border: 1px solid var(--line-soft);
-    border-left: 3px solid var(--c, var(--nezumi));
-    border-radius: 4px;
+    border-radius: 3px;
     min-width: 0;
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, white 3.5%, transparent),
+      0 1px 1px color-mix(in oklch, var(--shadow) 35%, transparent),
+      0 10px 22px -16px color-mix(in oklch, var(--shadow) 80%, transparent);
+    transition:
+      border-color 0.2s var(--ease),
+      background-color 0.2s var(--ease),
+      transform 0.14s var(--ease);
   }
   .pc.stub {
     border-style: dashed;
-    border-left-style: dashed;
     background: color-mix(in oklab, var(--bg-raise) 55%, var(--bg));
   }
   .pc.arming {
@@ -1320,7 +1333,44 @@
   }
   .pc.is-open,
   .pc.lit {
-    border-color: var(--akari);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+  }
+  .pc-main:active {
+    background: color-mix(in oklch, var(--bg-hover) 55%, transparent);
+  }
+  :global(html[data-theme-id='utsuwa-light']) .pc {
+    background: color-mix(in oklch, var(--bg) 68%, white);
+    border-color: var(--line);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, white 65%, transparent),
+      0 1px 2px color-mix(in oklch, var(--shadow) 22%, transparent),
+      0 10px 22px -18px color-mix(in oklch, var(--shadow) 42%, transparent);
+  }
+  :global(html[data-theme-id='utsuwa-light']) .pc.is-open,
+  :global(html[data-theme-id='utsuwa-light']) .pc.lit {
+    border-color: color-mix(in oklch, var(--akari) 65%, transparent);
+  }
+  .pc-open-tag {
+    position: absolute;
+    top: -10px;
+    left: 12px;
+    font-size: 11px;
+    color: var(--akari);
+    background: var(--bg);
+    padding: 0 6px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 18px;
+    pointer-events: none;
+  }
+  .pc-rule {
+    display: block;
+    width: 100%;
+    height: 2px;
+    margin: 4px 0 3px;
+    border-radius: 1px;
+    background: var(--c, var(--nezumi));
+    opacity: 0.85;
   }
   .pc.menu-open {
     z-index: 6;
@@ -1477,6 +1527,7 @@
     inset: 0 0 var(--mobile-spine-h, 56px) 0;
     z-index: 60;
     background: color-mix(in oklab, var(--bg) 55%, transparent);
+    animation: p-scrim-in 0.18s var(--ease);
   }
   .p-sheet {
     position: fixed;
@@ -1492,6 +1543,7 @@
     border-radius: 14px 14px 0 0;
     box-shadow: 0 -18px 36px -24px var(--shadow);
     overflow: hidden;
+    animation: p-sheet-up 0.24s var(--ease);
   }
   .p-sheet-head {
     flex: none;
@@ -1527,5 +1579,19 @@
   .p-sheet-body :global([data-testid='plot-margin']) {
     border: 0;
     padding: 12px 16px 24px;
+  }
+  @keyframes p-scrim-in {
+    from { opacity: 0; }
+  }
+  @keyframes p-sheet-up {
+    from { opacity: 0; transform: translateY(24px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pc,
+    .p-scrim,
+    .p-sheet {
+      animation: none;
+      transition: none;
+    }
   }
 </style>

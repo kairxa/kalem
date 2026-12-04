@@ -234,6 +234,7 @@
     inset: 0;
     z-index: 24;
     background: color-mix(in srgb, var(--bg) 32%, transparent);
+    animation: m-scrim-in 0.18s var(--ease);
   }
   .m-scrim.clear {
     background: transparent;
@@ -261,6 +262,7 @@
     flex-direction: column;
     overflow: hidden;
     outline: none;
+    animation: m-cx-up 0.22s var(--ease);
   }
   .m-cx.tablet-pop {
     right: auto;
@@ -269,6 +271,7 @@
     border-radius: 12px;
     padding: 14px 18px 14px;
     box-shadow: 0 18px 42px -18px var(--shadow);
+    animation: m-cx-pop 0.18s var(--ease);
   }
   .m-cx.phone-land {
     left: auto;
@@ -278,6 +281,7 @@
     max-height: calc(100dvh - var(--kb, 0px) - 134px);
     border: 1px solid var(--line);
     border-radius: 12px;
+    animation: m-cx-pop 0.2s var(--ease);
   }
   :global(html[data-kb='open']) .m-cx.phone-land {
     bottom: calc(var(--kb, 0px) + 8px);
@@ -379,5 +383,20 @@
     font-size: 14px;
     font-weight: 500;
     margin-left: auto;
+  }
+  @keyframes m-scrim-in {
+    from { opacity: 0; }
+  }
+  @keyframes m-cx-up {
+    from { opacity: 0; transform: translateY(20px); }
+  }
+  @keyframes m-cx-pop {
+    from { opacity: 0; transform: translateY(10px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .m-scrim,
+    .m-cx {
+      animation: none;
+    }
   }
 </style>

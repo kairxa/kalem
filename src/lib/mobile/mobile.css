@@ -1274,7 +1274,7 @@ html[data-platform='android'][data-mobile-form='phone-land'] [data-testid='repor
   bottom: var(--kb, 0px);
   width: 100vw;
   border-left: 0;
-  animation: none;
+  animation: kalem-m-sheet-up 0.24s var(--ease);
 }
 
 html[data-platform='android'][data-mobile-form='phone'] [data-testid='settings-sheet'] [data-testid='settings-chrome'],
@@ -2147,7 +2147,7 @@ html[data-platform='android'][data-mobile-form='phone-land'] [data-testid='snaps
   box-sizing: border-box;
   border-left: 0;
   padding: 12px 18px 28px;
-  animation: none;
+  animation: kalem-m-sheet-up 0.24s var(--ease);
 }
 
 html[data-platform='android'][data-mobile-form='tablet'] [data-testid='snapshot-sheet'] {
@@ -3015,4 +3015,19 @@ html[data-platform='android'] [data-testid='outliner-row-drawer'] [data-testid='
   min-height: 44px;
   height: 44px;
   margin: -4px -4px -4px 2px;
+}
+
+@keyframes kalem-m-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-platform='android'] [data-testid='settings-sheet'],
+  html[data-platform='android'] [data-testid='report-sheet'],
+  html[data-platform='android'] [data-testid='snapshot-sheet'] {
+    animation: none;
+  }
 }

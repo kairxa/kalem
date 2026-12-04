@@ -373,6 +373,7 @@
     data-kind={req.kind}
     tabindex="-1"
     bind:this={cardEl}
+    onanimationend={computeLeader}
     onkeydown={onKeydown}
   >
     <header class="m-cp-head">
@@ -448,6 +449,7 @@
     inset: 0;
     z-index: 29;
     background: color-mix(in srgb, var(--bg) 38%, transparent);
+    animation: m-scrim-in 0.18s var(--ease);
   }
   .m-cp-leader {
     position: fixed;
@@ -522,6 +524,7 @@
     flex-direction: column;
     gap: 8px;
     outline: none;
+    animation: m-cp-up 0.22s var(--ease);
   }
   .m-composer.phone-land {
     left: auto;
@@ -533,6 +536,7 @@
     border: 1px solid var(--line);
     border-radius: 14px;
     box-shadow: 0 18px 42px -18px var(--shadow);
+    animation: m-cp-pop 0.2s var(--ease);
   }
   .m-composer.tablet {
     left: auto;
@@ -541,6 +545,7 @@
     bottom: calc(64px + var(--kb, 0px) + 12px);
     border: 1px solid var(--line);
     border-radius: 14px;
+    animation: m-cp-pop 0.2s var(--ease);
   }
   .m-cp-head {
     display: flex;
@@ -723,5 +728,20 @@
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  @keyframes m-scrim-in {
+    from { opacity: 0; }
+  }
+  @keyframes m-cp-up {
+    from { opacity: 0; transform: translateY(20px); }
+  }
+  @keyframes m-cp-pop {
+    from { opacity: 0; transform: translateY(10px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .m-scrim,
+    .m-composer {
+      animation: none;
+    }
   }
 </style>

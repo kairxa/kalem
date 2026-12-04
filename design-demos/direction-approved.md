@@ -23,7 +23,7 @@
 - **Binder as a book spine.** A 60px rail with coloured icon tiles that unfolds into a "Contents" sheet.
 - **Notes in a real margin.** Notes sit in the right margin, aligned to their lines and joined to them by hairline leaders. Comments use vermilion, like a proofreader's red pencil.
 - **Tokens:** the dark "vessel" palette, the serif manuscript type and the quiet UI type. Copy them from the `:root` tokens in `3-designer.html` into `src/lib/styles/tokens.css` and `typography.css`.
-- **Corkboard:** index cards with a status-coloured rule under the title. Chapters are labelled in the left column.
+- **Corkboard & cards:** index cards with crisp `3px` corners, a full `1px` perimeter border (warm `--akari` perimeter border + `OPEN` corner tag when active), subtle paper shadow, and a horizontal status/category rule under the title. Never use a thick left-border highlight (`border-left` / `inset 2px 0 0`) on cards or rounded card-like containers. Chapters are labelled in the left column.
 - **Focus mode:** one lit column. Inactive paragraphs are dimmed, but must stay readable (≥4.5:1).
 
 These came out of the QA pass and are optional later ideas, not commitments:

@@ -304,6 +304,7 @@
     inset: 0;
     z-index: 24;
     background: color-mix(in srgb, var(--bg) 50%, transparent);
+    animation: m-scrim-in 0.18s var(--ease);
   }
   .m-contents {
     position: fixed;
@@ -319,6 +320,7 @@
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -16px 40px -20px var(--shadow);
     overflow: hidden;
+    animation: m-sheet-up 0.24s var(--ease);
   }
   .m-contents.tablet {
     top: 56px;
@@ -329,6 +331,7 @@
     max-height: none;
     border: 1px solid var(--line);
     border-radius: 14px;
+    animation: m-sheet-pop 0.2s var(--ease);
   }
   .m-contents.phone-land {
     top: 0;
@@ -340,6 +343,7 @@
     border-top: 0;
     border-right: 1px solid var(--line);
     border-radius: 0;
+    animation: m-sheet-left 0.22s var(--ease);
   }
   .m-grab {
     flex: none;
@@ -455,5 +459,23 @@
     color: var(--ink-2);
     border-radius: 8px;
     text-align: left;
+  }
+  @keyframes m-scrim-in {
+    from { opacity: 0; }
+  }
+  @keyframes m-sheet-up {
+    from { opacity: 0; transform: translateY(24px); }
+  }
+  @keyframes m-sheet-left {
+    from { opacity: 0; transform: translateX(-20px); }
+  }
+  @keyframes m-sheet-pop {
+    from { opacity: 0; transform: translateY(12px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .m-scrim,
+    .m-contents {
+      animation: none;
+    }
   }
 </style>
