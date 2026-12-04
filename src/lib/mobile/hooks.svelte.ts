@@ -49,15 +49,6 @@ function mobileFormOf(width: number, height: number): MobileForm {
   return width > 1180 ? 'tablet-land' : 'tablet';
 }
 
-const PHONE_DESKTOP_ONLY_VIEWS: ReadonlySet<string> = new Set([
-  'outliner',
-  'plot',
-]);
-
-const TABLET_PORTRAIT_DESKTOP_ONLY_VIEWS: ReadonlySet<string> = new Set([
-  'outliner',
-]);
-
 let draftSeq = 1;
 
 function nextDraftId(): string {
@@ -273,13 +264,6 @@ class MobileStore {
 
   get isCompact(): boolean {
     return this.active && this.form !== 'tablet-land';
-  }
-
-  isViewDesktopOnly(view: string): boolean {
-    if (!this.active) return false;
-    if (this.isPhone) return PHONE_DESKTOP_ONLY_VIEWS.has(view);
-    if (this.isTabletPortrait) return TABLET_PORTRAIT_DESKTOP_ONLY_VIEWS.has(view);
-    return false;
   }
 
   syncViewport(): void {

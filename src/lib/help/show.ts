@@ -103,7 +103,6 @@ export function isShowPlace(key: string): key is ShowPlace {
 export type CompactKind = 'phone' | 'tablet' | null;
 
 const PHONE_NOT_YET_PLACES: ReadonlySet<ShowPlace> = new Set([
-  'plot',
   'compile',
 ]);
 
@@ -131,6 +130,9 @@ export function showTargetFor(place: ShowPlace, compact: CompactKind): ShowTarge
   }
   if (compact === 'phone' && place === 'history') {
     return { ...base, selector: '[data-testid="history-view"]', focus: false, focusSelector: undefined };
+  }
+  if (compact === 'phone' && place === 'plot') {
+    return { ...base, selector: '[data-testid="plot-view"]', focus: false, focusSelector: undefined };
   }
   return base;
 }

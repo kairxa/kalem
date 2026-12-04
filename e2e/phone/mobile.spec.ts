@@ -699,15 +699,19 @@ test.describe('Android phone layout and touch flows', () => {
     await expect.poll(async () => (await backState()).armed).toBe(false);
   });
 
-  test('desktop-only views on phone show computer placeholder and return to Write', async ({ page }) => {
-    await openMobileSample(page);
-    await openMobileContents(page);
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-outliner').click();
-    const notYet = page.getByTestId('mobile-not-yet');
-    await expect(notYet).toBeVisible();
-    await expect(notYet).toContainText('Open this on your computer');
-    await page.getByTestId('mobile-not-yet-back').click();
-    await expect(notYet).toHaveCount(0);
+  test('Plot and Outliner open natively from Contents on phone without computer placeholder and return on Back', async ({ page }) => {
+    const u = await openMobileSample(page);
+    for (const [view, testid] of [
+      ['plot', 'plot-view'],
+      ['outliner', 'outliner'],
+    ] as const) {
+      await openMobileContents(page);
+      await page.getByTestId('mobile-view-row').getByTestId(`view-tab-${view}`).click();
+      await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
+      await expect(page.getByTestId(testid)).toBeVisible();
+      expect(await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press() ?? false)).toBe(true);
+      await expect(u.app).toHaveAttribute('data-view', 'write');
+    }
   });
 
   test('IME inset bridge updates --kb and --kb-inset without double-shrinking native resizes', async ({ page }) => {

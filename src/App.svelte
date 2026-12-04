@@ -206,22 +206,12 @@
     if (!project.info && ui.focus) ui.setFocus(false);
   });
 
-  $effect(() => {
-    if (mobile.isCompact && project.info && mobile.isViewDesktopOnly(ui.view) && !mobile.notYetView) {
-      mobile.openNotYet(ui.view);
-    }
-  });
-
   const nonSettingsModal = () =>
     ui.snapshotOpen || !!collections.editing || !!ui.templatePicker || ui.compileOpen || !!ui.confirm || ui.importOpen || clip.open || !!revision.compare || !!ui.familyPanel || ui.reportOpen || !!ui.codexKindSheet || ui.hasViewModal;
   const modal = () => ui.settingsOpen || nonSettingsModal();
 
   async function showView(view: TabView) {
     if (!project.info || modal() || ui.focus) return;
-    if (mobile.isCompact && mobile.isViewDesktopOnly(view)) {
-      mobile.openNotYet(view);
-      return;
-    }
     if (mobile.notYetView) mobile.closeNotYet();
     if (ui.view !== view) editorSession.cancelHeldInput();
     if (view === 'plot') {

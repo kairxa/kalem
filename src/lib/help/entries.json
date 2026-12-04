@@ -294,8 +294,8 @@
    "where": "Corkboard or Outliner view",
    "keys": "Ctrl 2",
    "android": {
-    "a": "Open Corkboard from Contents on a phone, or from the bottom bar on a tablet, to see your scenes as index cards. Outliner isn't on Android yet — open the project on your computer for the table view.",
-    "where": "Phone: Contents › Corkboard; Tablet: bottom bar › Corkboard",
+    "a": "Open Corkboard for index cards or Outliner for a compact chapter-and-scene list — from Contents on a phone, or from the bottom bar on a tablet. Tap a scene to write it, or expand a row in Outliner to edit its synopsis and fields.",
+    "where": "Phone: Contents › Corkboard or Outliner; Tablet: bottom bar › Corkboard or Outliner",
     "keys": ""
    }
   },
@@ -305,8 +305,8 @@
    "where": "Tampilan Papan atau Kerangka",
    "keys": "Ctrl 2",
    "android": {
-    "a": "Buka Papan dari Daftar Isi di ponsel, atau dari bilah bawah di tablet, untuk melihat adegan sebagai kartu indeks. Kerangka belum ada di Android — buka proyeknya di komputermu untuk tampilan tabel.",
-    "where": "Ponsel: Daftar Isi › Papan; Tablet: bilah bawah › Papan",
+    "a": "Buka Papan untuk kartu indeks atau Kerangka untuk daftar bab dan adegan yang ringkas — dari Daftar Isi di ponsel, atau dari bilah bawah di tablet. Ketuk adegan untuk menulisnya, atau bentangkan baris di Kerangka untuk mengubah sinopsis dan kolomnya.",
+    "where": "Ponsel: Daftar Isi › Papan atau Kerangka; Tablet: bilah bawah › Papan atau Kerangka",
     "keys": ""
    }
   }
@@ -579,8 +579,8 @@
    "where": "Plot view",
    "keys": "Ctrl 5",
    "android": {
-    "a": "On a tablet, open Plot from the bottom bar for the same grid of plotlines and chapters. On a phone, the Plot grid isn't here yet. Open the project on your computer to use it.",
-    "where": "Tablet: Plot; Phone: open on your computer",
+    "a": "Open Plot from Contents on a phone for a vertical stack of chapters filtered by plotline, or from the bottom bar on a tablet for the grid. Toggle Synopses, open Pacing & beats to place beats on scenes, and tap any card to write it.",
+    "where": "Phone: Contents › Plot; Tablet: bottom bar › Plot",
     "keys": ""
    }
   },
@@ -590,8 +590,8 @@
    "where": "Tampilan Alur",
    "keys": "Ctrl 5",
    "android": {
-    "a": "Di tablet, buka Alur dari bilah bawah untuk tabel jalur cerita dan bab yang sama. Di ponsel, tabel Alur belum ada. Buka proyeknya di komputermu untuk memakainya.",
-    "where": "Tablet: Alur; Ponsel: buka di komputermu",
+    "a": "Buka Alur dari Daftar Isi di ponsel untuk susunan bab vertikal yang bisa disaring menurut jalur cerita, atau dari bilah bawah di tablet untuk tabelnya. Nyalakan Sinopsis, buka Tempo & beat untuk menempatkan beat di adegan, lalu ketuk kartu untuk menulisnya.",
+    "where": "Ponsel: Daftar Isi › Alur; Tablet: bilah bawah › Alur",
     "keys": ""
    }
   }

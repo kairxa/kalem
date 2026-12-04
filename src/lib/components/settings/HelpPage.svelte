@@ -132,6 +132,7 @@
         ui.snapshotOpen = true;
         break;
       case 'plot':
+        if (mobile.isCompact) mobile.closeLayers();
         ui.view = 'plot';
         break;
       case 'plan':

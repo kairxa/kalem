@@ -7,7 +7,7 @@ for (const lang of ['en', 'id'] as const) {
   test.describe(`Phone Help (${lang})`, () => {
     test.use({ mockConfig: { capabilities: { sync: false }, settings: { locale: lang } } });
 
-    test('Show me walks every entry with Android wording and computer placeholders', async ({ page }) => {
+    test('Show me walks every entry with Android wording and opens Plot natively', async ({ page }) => {
       test.setTimeout(240_000);
       await openMobileSample(page);
       await openMobileScene(page, 'Platform at Dusk');

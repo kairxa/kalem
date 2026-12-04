@@ -10,6 +10,7 @@
   import { conflicts } from '../stores/conflicts.svelte';
   import { editorSession } from '../stores/editorSession.svelte';
   import { history } from '../stores/history.svelte';
+  import { plot } from '../stores/plot.svelte';
   import { project } from '../stores/project.svelte';
   import { clip } from '../stores/research.svelte';
   import { revision } from '../stores/revision.svelte';
@@ -89,6 +90,7 @@
       history.selectedId,
       history.confirming,
       conflicts.selectedId,
+      plot.armed,
       mobile.commentComposer,
       mobile.reanchoringDraftId,
       mobile.codexCard,

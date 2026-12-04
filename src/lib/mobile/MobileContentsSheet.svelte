@@ -101,10 +101,6 @@
   function chooseView(view: PhoneRoom): void {
     opener = null;
     mobile.closeContents();
-    if (mobile.isViewDesktopOnly(view)) {
-      mobile.openNotYet(view);
-      return;
-    }
     mobile.closeNotYet();
     if (view === 'plan' || view === 'names' || view === 'codex') {
       if (ui.view !== view) editorSession.cancelHeldInput();

@@ -64,9 +64,10 @@ describe('Android Help overrides', () => {
     expect(isNotYetPlace('research', 'tablet')).toBe(false);
     expect(isNotYetPlace('snapshot', 'phone')).toBe(false);
     expect(isNotYetPlace('snapshot', 'tablet')).toBe(false);
-    expect(isNotYetPlace('plot', 'phone')).toBe(true);
+    expect(isNotYetPlace('plot', 'phone')).toBe(false);
     expect(isNotYetPlace('plot', 'tablet')).toBe(false);
-    expect(showTargetFor('plot', 'phone').selector).toBe('[data-testid="mobile-not-yet"]');
+    expect(showTargetFor('plot', 'phone').selector).toBe('[data-testid="plot-view"]');
+    expect(showTargetFor('plot', 'tablet').selector).toBe('[data-testid="view-tab-plot"]');
     expect(showTargetFor('compile', 'tablet').selector).toBe('[data-testid="mobile-not-yet"]');
     expect(showTargetFor('save-state', 'phone').selector).toBe('[data-testid="save-state"]');
   });

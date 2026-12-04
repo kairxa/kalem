@@ -4,6 +4,7 @@ import { editorView } from '../editor/codemirror';
 import { collections } from '../stores/collections.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
 import { history } from '../stores/history.svelte';
+import { plot } from '../stores/plot.svelte';
 import { project } from '../stores/project.svelte';
 import { clip } from '../stores/research.svelte';
 import { revision } from '../stores/revision.svelte';
@@ -23,6 +24,8 @@ declare global {
 const BACK_TO_WRITE_VIEWS: ReadonlySet<string> = new Set([
   'codex',
   'corkboard',
+  'outliner',
+  'plot',
   'names',
   'history',
   'plan',
@@ -59,6 +62,12 @@ function handleAndroidBack(): boolean {
   const openMenu = document.querySelector<HTMLElement>('[role="menu"]');
   if (openMenu) {
     openMenu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    return true;
+  }
+  const openListbox = document.querySelector<HTMLElement>('[role="listbox"]');
+  if (openListbox) {
+    const trigger = document.querySelector<HTMLElement>('[aria-haspopup="listbox"][aria-expanded="true"]') ?? openListbox;
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     return true;
   }
   if (ui.editorMenu) {
@@ -201,6 +210,21 @@ function handleAndroidBack(): boolean {
   }
   if (ui.view === 'history' && mobile.isPhone && history.tab === 'conflicts' && conflicts.selectedId) {
     conflicts.close();
+    return true;
+  }
+  const fieldForm = document.querySelector<HTMLElement>('[data-testid="field-form"]');
+  if (fieldForm) {
+    fieldForm.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    return true;
+  }
+  const outlinerEditor = document.querySelector<HTMLElement>('[data-testid="outliner-editor"]');
+  if (outlinerEditor) {
+    const target = outlinerEditor.querySelector<HTMLElement>('input, textarea, button') ?? outlinerEditor;
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    return true;
+  }
+  if (ui.view === 'plot' && plot.armed) {
+    plot.armed = null;
     return true;
   }
   if (BACK_TO_WRITE_VIEWS.has(ui.view)) {

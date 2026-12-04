@@ -62,9 +62,10 @@
     });
   });
 
-  const TABLET_VIEWS: { id: 'write' | 'corkboard' | 'plot' | 'names' | 'plan' | 'timeline' | 'history'; label: MessageKey }[] = [
+  const TABLET_VIEWS: { id: 'write' | 'corkboard' | 'outliner' | 'plot' | 'names' | 'plan' | 'timeline' | 'history'; label: MessageKey }[] = [
     { id: 'write', label: 'view.write' },
     { id: 'corkboard', label: 'view.corkboard' },
+    { id: 'outliner', label: 'view.outliner' },
     { id: 'plot', label: 'view.plot' },
     { id: 'names', label: 'names.title' },
     { id: 'plan', label: 'plan.title' },

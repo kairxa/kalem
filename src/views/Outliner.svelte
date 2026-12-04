@@ -6,6 +6,7 @@
   import CellEditor from '../lib/components/outliner/CellEditor.svelte';
   import ColumnMenu from '../lib/components/outliner/ColumnMenu.svelte';
   import FieldForm from '../lib/components/outliner/FieldForm.svelte';
+  import MobileOutliner from '../lib/components/outliner/MobileOutliner.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
   import { isImeKey } from '../lib/editor/ime';
   import { getLocale, t } from '../lib/i18n';
@@ -35,6 +36,7 @@
   import { settings } from '../lib/stores/settings.svelte';
   import { formatNumber, stats } from '../lib/stores/stats.svelte';
   import { findTag, tagName } from '../lib/stores/tags';
+  import { mobile } from '../lib/mobile/hooks.svelte';
   import { os } from '../lib/platform';
   import { ui } from '../lib/stores/ui.svelte';
 
@@ -312,6 +314,20 @@
       {/snippet}
     </BoardHeader>
 
+    {#if mobile.isCompact}
+      <MobileOutliner
+        {rows}
+        {visible}
+        {sort}
+        {colName}
+        {cellText}
+        {fieldOf}
+        {editable}
+        onopen={(id) => void openScene(id)}
+        onsort={onSortClick}
+        onclearsort={() => (sort = null)}
+      />
+    {:else}
     <table class="grid" role="grid" aria-labelledby="{uid}-title" data-testid="outliner-grid" bind:this={grid}>
     <thead>
       <tr>
@@ -401,6 +417,7 @@
       {/each}
     </tbody>
   </table>
+    {/if}
   </div>
 </section>
 

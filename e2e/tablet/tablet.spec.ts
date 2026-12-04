@@ -11,7 +11,7 @@ test.describe('Android tablet layouts', () => {
     await expect(page.getByTestId('titlebar')).toHaveCount(0);
     await expect(page.getByTestId('tablet-spine-views')).toBeVisible();
 
-    for (const view of ['write', 'corkboard', 'plot', 'names', 'plan', 'history']) {
+    for (const view of ['write', 'corkboard', 'outliner', 'plot', 'names', 'plan', 'history']) {
       await expect(page.getByTestId(`view-tab-${view}`)).toBeVisible();
     }
 
@@ -49,6 +49,21 @@ test.describe('Android tablet layouts', () => {
     await page.getByTestId('snapshot-save').tap();
     await expect(page.getByTestId('snapshot-sheet')).toBeHidden();
     await expect(page.getByTestId('version-row').filter({ hasText: 'Tablet portrait check' }).first()).toBeVisible();
+
+    await page.getByTestId('view-tab-outliner').tap();
+    await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
+    await expect(page.getByTestId('outliner')).toBeVisible();
+    await expect(page.getByTestId('outliner-mobile-list')).toBeVisible();
+    await expect(page.getByTestId('outliner-grid')).toHaveCount(0);
+    const outlinerOverflow = await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>('[data-testid="outliner"]');
+      return {
+        doc: document.documentElement.scrollWidth - window.innerWidth,
+        view: el ? el.scrollWidth - el.clientWidth : 0,
+      };
+    });
+    expect(outlinerOverflow.doc).toBeLessThanOrEqual(1);
+    expect(outlinerOverflow.view).toBeLessThanOrEqual(1);
 
     await page.getByTestId('view-tab-corkboard').tap();
     await expect(u.corkboard).toBeVisible();
@@ -184,6 +199,19 @@ test.describe('Android tablet layouts', () => {
       expect(saveBox.x + saveBox.width).toBeLessThanOrEqual(focusBox.x + 1);
       expect(syncBox.x + syncBox.width).toBeLessThanOrEqual(focusBox.x + 1);
       expect(focusBox.x + focusBox.width).toBeLessThanOrEqual(600);
+
+      await spine.getByTestId('view-tab-outliner').tap();
+      await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
+      await expect(page.getByTestId('outliner-mobile-list')).toBeVisible();
+      const narrowOverflow = await page.evaluate(() => {
+        const el = document.querySelector<HTMLElement>('[data-testid="outliner"]');
+        return {
+          doc: document.documentElement.scrollWidth - window.innerWidth,
+          view: el ? el.scrollWidth - el.clientWidth : 0,
+        };
+      });
+      expect(narrowOverflow.doc).toBeLessThanOrEqual(1);
+      expect(narrowOverflow.view).toBeLessThanOrEqual(1);
     });
   });
 });

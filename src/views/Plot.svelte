@@ -3,6 +3,7 @@
   import { viewFade } from '../lib/actions/motion';
   import { isImeKey } from '../lib/editor/ime';
   import GuideSheet from '../lib/components/plot/GuideSheet.svelte';
+  import PhonePlot from '../lib/components/plot/PhonePlot.svelte';
   import PlanSwitch from '../lib/components/plot/PlanSwitch.svelte';
   import PlotTip, { type TipContent } from '../lib/components/plot/PlotTip.svelte';
   import StructureSheet from '../lib/components/plot/StructureSheet.svelte';
@@ -19,7 +20,9 @@
   import { gridModel, rowsOf, type Column } from '../lib/plot/grid';
   import { chapterShares, drift, driftShort, driftText, percentOf, previewText, sceneStarts, spanLabel } from '../lib/plot/pacing';
   import { binder } from '../lib/stores/binder.svelte';
+  import { editorSession } from '../lib/stores/editorSession.svelte';
   import { displayValue } from '../lib/stores/fields';
+  import { mobile } from '../lib/mobile/hooks.svelte';
   import { plot } from '../lib/stores/plot.svelte';
   import { project } from '../lib/stores/project.svelte';
   import { settings } from '../lib/stores/settings.svelte';
@@ -131,7 +134,15 @@
   }
 
   async function openWrite(id: string) {
-    await grid?.open(id);
+    if (grid) {
+      await grid.open(id);
+      return;
+    }
+    await binder.select(id, { holdInput: true });
+    if (binder.selectedId !== id) return;
+    ui.view = 'write';
+    await tick();
+    editorSession.focus();
   }
 
   function timeline() {
@@ -331,6 +342,31 @@
   in:viewFade|global
   out:viewFade|global
 >
+  {#if mobile.isPhone}
+    <PhonePlot
+      {model}
+      {structure}
+      {places}
+      {plotlines}
+      {dyes}
+      {starts}
+      selected={selectedNode}
+      {bare}
+      titleId="{uid}-title"
+      {structureOptions}
+      emptyChapter={columnTitle(emptyChapter)}
+      chapterOf={columnOfScene}
+      onstructure={onStructure}
+      oneditstructure={() => (sheetFrom = 'custom')}
+      onplan={openPlan}
+      onarm={arm}
+      onplace={place}
+      onselect={select}
+      onopen={(id) => void openWrite(id)}
+      onclearbeat={(id) => structure && void plot.clearBeat(id, structure)}
+      onaddcolumn={() => void plot.addColumn()}
+    />
+  {:else}
   <header class="phead room-head">
     <div class="ht">
       <div class="kicker room-kicker">
@@ -452,8 +488,11 @@
       />
     {/if}
   </div>
+  {/if}
   <div class="visually-hidden" aria-live="polite" data-testid="plot-announce">{plot.announcement}</div>
-  <PlotTip {root} {rich} />
+  {#if !mobile.isPhone}
+    <PlotTip {root} {rich} />
+  {/if}
 </main>
 {#if sheetFrom}
   <StructureSheet from={sheetFrom} onclose={() => void closeSheet()} />
