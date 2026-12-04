@@ -41,12 +41,13 @@ pub async fn research_add(
     state: State<'_, AppState>,
     name: String,
     data: String,
+    instance: Option<String>,
 ) -> Result<ResearchAdded, IpcError> {
     let _busy = crate::core::busy::hold();
     let shared = state.shared()?;
     blocking(move || {
         let bytes = decode_base64(&data)?;
-        shared.research_add(&name, &bytes)
+        shared.research_add_in(instance.as_deref(), &name, &bytes)
     })
     .await
 }

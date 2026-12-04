@@ -290,16 +290,36 @@ impl Shared {
     }
 
     pub fn research_add(&self, name: &str, bytes: &[u8]) -> Result<ResearchAdded> {
+        self.research_add_in(None, name, bytes)
+    }
+
+    pub fn research_add_in(
+        &self,
+        instance: Option<&str>,
+        name: &str,
+        bytes: &[u8],
+    ) -> Result<ResearchAdded> {
         let name = name.rsplit(['/', '\\']).next().unwrap_or(name).trim();
         let c = match check(name, bytes) {
             Ok(c) => Ok((name.to_string(), bytes.to_vec(), c)),
             Err(r) => skip(name, r),
         };
-        self.research_store(vec![c])
+        self.research_store_in(instance, vec![c])
     }
 
     fn research_store(&self, candidates: Vec<Candidate>) -> Result<ResearchAdded> {
+        self.research_store_in(None, candidates)
+    }
+
+    fn research_store_in(
+        &self,
+        instance: Option<&str>,
+        candidates: Vec<Candidate>,
+    ) -> Result<ResearchAdded> {
         let mut g = self.inner();
+        if instance.is_some_and(|id| g.open.instance != id) {
+            return Err(Error::NoProject);
+        }
         let mut paths = Vec::new();
         let mut skipped = Vec::new();
         for c in candidates {

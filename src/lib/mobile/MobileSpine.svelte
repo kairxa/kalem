@@ -77,7 +77,7 @@
   const landItems = $derived(thesaurusItem ? [...allItems, thesaurusItem] : allItems);
   const overflowIds = $derived.by(() => {
     const w = mobile.viewportWidth;
-    if (w > 0 && w <= 350) return new Set(['link', 'codex', 'strike', 'code']);
+    if (w > 0 && w <= 350) return new Set(['link', 'codex', 'heading', 'quote']);
     if (w > 0 && w <= 420) return new Set(['link', 'codex']);
     return new Set<string>();
   });
@@ -572,6 +572,8 @@
     overflow: visible;
   }
   .m-spine.tablet .m-mid {
+    flex: 0 0 auto;
+    min-width: max-content;
     align-items: flex-end;
     padding-right: 4px;
   }
@@ -603,8 +605,7 @@
     height: 18px;
     display: inline-flex;
     align-items: center;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
   }
   .m-status-row :global([data-testid='sync-state'] span) {
     min-width: 0;
@@ -742,7 +743,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;

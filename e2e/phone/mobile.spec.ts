@@ -61,6 +61,34 @@ test.describe('Android phone layout and touch flows', () => {
           return el?.closest('[data-testid]')?.getAttribute('data-testid') ?? null;
         }, { x: focusBox.x + 2, y: focusBox.y + focusBox.height / 2 });
         expect(hitAtFocusLeft, `left edge of Focus at ${width}px hits Focus, not sync-state`).toBe('focus-toggle');
+
+        const pillOverflow = await syncPill.evaluate((el) => getComputedStyle(el).overflow);
+        expect(pillOverflow, `sync pill keeps overflow visible for touch target at ${width}px`).toBe('visible');
+
+        const pillEdges = await page.evaluate(({ cx, topY, bottomY }) => {
+          const hitAt = (y: number) => document.elementFromPoint(cx, y)?.closest('[data-testid]')?.getAttribute('data-testid') ?? null;
+          return { top: hitAt(topY), bottom: hitAt(bottomY), bottomInViewport: bottomY < window.innerHeight };
+        }, { cx: pillBox.x + pillBox.width / 2, topY: pillBox.y - 14, bottomY: pillBox.y + pillBox.height + 12 });
+        expect(pillEdges.bottomInViewport, `sync pill 44px target stays inside viewport at ${width}px`).toBe(true);
+        expect(pillEdges.top, `top edge of 44px sync target hits sync-state at ${width}px`).toBe('sync-state');
+        expect(pillEdges.bottom, `bottom edge of 44px sync target hits sync-state at ${width}px`).toBe('sync-state');
+      }
+
+      await page.setViewportSize({ width: 320, height: 640 });
+      await openMobileScene(page, 'Platform at Dusk');
+      await selectText(page, 'ferry');
+      const bar = page.getByTestId('mobile-format-bar');
+      await expect(bar).toBeVisible();
+      const bounds = await bar.locator('button').evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { id: el.getAttribute('data-testid'), left: r.left, right: r.right };
+        }),
+      );
+      expect(bounds.length).toBeGreaterThan(0);
+      for (const b of bounds) {
+        expect(b.left, `320px format button ${b.id} left >= 0`).toBeGreaterThanOrEqual(0);
+        expect(b.right, `320px format button ${b.id} right <= 320`).toBeLessThanOrEqual(320);
       }
     });
   });

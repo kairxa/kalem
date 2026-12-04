@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ariaKeys } from '../lib/platform';
   import { mobile } from '../lib/mobile/hooks.svelte';
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { viewFade } from '../lib/actions/motion';
   import CompareView from '../lib/components/history/CompareView.svelte';
   import ConflictsTab from '../lib/components/history/ConflictsTab.svelte';
@@ -45,6 +45,10 @@
 
   $effect(() => {
     if (history.tab === 'conflicts') untrack(() => void conflicts.load());
+  });
+
+  onDestroy(() => {
+    history.confirming = false;
   });
 
   function whenOf(iso: string): string {

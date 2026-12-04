@@ -1680,7 +1680,7 @@ export class MockBackend {
       case 'research_import':
         return this.researchImport(a.paths);
       case 'research_add':
-        return this.researchAdd(a.name, a.data);
+        return this.researchAdd(a.name, a.data, a.instance);
       case 'research_note_create':
         return this.researchNoteCreate(a.title);
       case 'research_remove':
@@ -4229,8 +4229,9 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     return this.researchResult(p, outs);
   }
 
-  private researchAdd(name: unknown, data: unknown): ResearchAdded {
+  private researchAdd(name: unknown, data: unknown, instance?: unknown): ResearchAdded {
     const p = this.need();
+    this.checkConflictOpen(instance);
     if (typeof name !== 'string') throw `invalid args \`name\` for command \`research_add\``;
     if (typeof data !== 'string') throw `invalid args \`data\` for command \`research_add\``;
     const bytes = decodeBase64(data);

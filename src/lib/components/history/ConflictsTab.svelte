@@ -391,7 +391,7 @@
     {#if detail && detail.info.id === conflicts.selectedId}
       {@const info = detail.info}
       {#if mobile.isPhone}
-        <button type="button" class="back-list" data-testid="conflict-back-list" onclick={() => conflicts.close()}>
+        <button type="button" class="back-list" data-testid="conflict-back-list" disabled={conflicts.busy} onclick={() => conflicts.close()}>
           <Icon name="chev" size={12} class="back-chev" /><span>{t('conflict.backToList')}</span>
         </button>
       {/if}

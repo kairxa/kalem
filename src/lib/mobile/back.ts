@@ -27,6 +27,7 @@ const BACK_TO_WRITE_VIEWS: ReadonlySet<string> = new Set([
   'history',
   'plan',
   'research',
+  'timeline',
 ]);
 
 function hasOpenRowMenu(): boolean {
@@ -193,6 +194,9 @@ function handleAndroidBack(): boolean {
   }
   if (ui.view === 'history' && mobile.isPhone && history.tab === 'versions' && history.selectedId) {
     history.clearSelection();
+    return true;
+  }
+  if (ui.view === 'history' && history.tab === 'conflicts' && conflicts.busy) {
     return true;
   }
   if (ui.view === 'history' && mobile.isPhone && history.tab === 'conflicts' && conflicts.selectedId) {

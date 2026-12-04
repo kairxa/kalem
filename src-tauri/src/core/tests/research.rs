@@ -851,3 +851,14 @@ fn removing_with_history_off_and_bad_paths() {
     assert!(r.checkpoint.is_none() && r.kept.is_empty());
     assert!(!root.join("research/a.pdf").exists());
 }
+
+#[test]
+fn research_add_in_rejects_stale_open_instance() {
+    let (_t, root, p) = project();
+    let err = p
+        .shared()
+        .research_add_in(Some("stale-instance"), "stray.pdf", b"%PDF-1.4 stray")
+        .unwrap_err();
+    assert_eq!(kind_of(err), "no_project");
+    assert!(!root.join("research/stray.pdf").exists());
+}

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
+import { mock } from '../helpers/ipc';
 import { openMobileContents, openMobileSample, openMobileScene } from '../helpers/mobile';
 
 type MobileWindow = Window & {
@@ -152,6 +153,13 @@ test.describe('Phone Wave 1 rooms parity (Corkboard, Names, History + Snapshots,
     await page.getByTestId('restore-version').click();
     await expect(page.getByTestId('restore-confirm')).toBeVisible();
 
+    await page.getByTestId('history-tab-writing').click();
+    await page.getByTestId('history-tab-versions').click();
+    await expect(page.getByTestId('restore-confirm')).toHaveCount(0);
+
+    await page.getByTestId('restore-version').click();
+    await expect(page.getByTestId('restore-confirm')).toBeVisible();
+
     expect(await pressBack(page)).toBe(true);
     await expect(page.getByTestId('restore-confirm')).toHaveCount(0);
     await expect(page.getByTestId('history-back-list')).toBeVisible();
@@ -164,6 +172,21 @@ test.describe('Phone Wave 1 rooms parity (Corkboard, Names, History + Snapshots,
     await expect(page.getByTestId('conflict-empty')).toBeVisible();
     await expectNoHorizontalOverflow(page, '[data-testid="history-view"]');
 
+    await mock.dropConflictOf(page, 'Platform at Dusk', 'syncthing');
+    await expect(page.getByTestId('conflict-row').first()).toBeVisible();
+    await page.getByTestId('conflict-row').first().click();
+    await expect(page.getByTestId('conflict-back-list')).toBeVisible();
+    await page.getByTestId('conflict-merge').click();
+    await page.getByTestId('conflict-merge-text').fill('Saved phone merge draft');
+
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('conflict-back-list')).toHaveCount(0);
+    await page.getByTestId('conflict-row').first().click();
+    await expect(page.getByTestId('conflict-merge-text')).toHaveValue('Saved phone merge draft');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByTestId('conflict-merge-text')).toHaveCount(0);
+
+    expect(await pressBack(page)).toBe(true);
     expect(await pressBack(page)).toBe(true);
     await expect(u.app).toHaveAttribute('data-view', 'write');
   });
@@ -219,6 +242,17 @@ test.describe('Phone Wave 1 rooms parity (Corkboard, Names, History + Snapshots,
       await expect(u.sceneTitle).toHaveText('Lantern festival notes');
 
       await openMobileContents(page);
+      const chooserPromise = page.waitForEvent('filechooser');
+      await page.getByTestId('research-add').click();
+      await page.getByTestId('research-add-files').click();
+      const chooser = await chooserPromise;
+      await chooser.setFiles({
+        name: 'harbour-note.md',
+        mimeType: 'text/markdown',
+        buffer: Buffer.from('# Harbour note\nLanterns along the pier.\n'),
+      });
+      await expect(page.getByTestId('research-row').filter({ hasText: 'harbour-note' })).toBeVisible();
+
       await page.getByTestId('mobile-view-row').getByTestId('view-tab-research').click();
       await expect(page.getByTestId('research-view')).toBeVisible();
       expect(await pressBack(page)).toBe(true);

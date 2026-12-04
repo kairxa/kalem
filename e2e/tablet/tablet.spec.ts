@@ -158,4 +158,32 @@ test.describe('Android tablet layouts', () => {
     await expect(page.getByTestId('titlebar')).toBeVisible();
     await expect(u.sceneTitle).toHaveText('Platform at Dusk');
   });
+
+  test.describe('Narrow tablet Indonesian spine with Sync (600px)', () => {
+    test.use({ mockConfig: { capabilities: { sync: true }, settings: { locale: 'id' }, sync: { book: 'synced', account: 'trial' } } });
+
+    test('keeps Saved and Sync uncollapsed beside the horizontally scrollable view tabs at 600px', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'tablet', 'portrait tablet project only');
+      await page.setViewportSize({ width: 600, height: 960 });
+      await openMobileSample(page);
+      await openMobileScene(page, 'Platform at Dusk');
+      await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet');
+
+      const spine = page.getByTestId('mobile-spine');
+      const save = spine.getByTestId('save-state');
+      const sync = spine.getByTestId('sync-state');
+      const focus = spine.getByTestId('focus-toggle');
+      await expect(save).toBeVisible();
+      await expect(sync).toBeVisible();
+
+      const saveBox = (await save.boundingBox())!;
+      const syncBox = (await sync.boundingBox())!;
+      const focusBox = (await focus.boundingBox())!;
+      expect(saveBox.width).toBeGreaterThan(24);
+      expect(syncBox.width).toBeGreaterThan(36);
+      expect(saveBox.x + saveBox.width).toBeLessThanOrEqual(focusBox.x + 1);
+      expect(syncBox.x + syncBox.width).toBeLessThanOrEqual(focusBox.x + 1);
+      expect(focusBox.x + focusBox.width).toBeLessThanOrEqual(600);
+    });
+  });
 });

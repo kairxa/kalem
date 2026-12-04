@@ -5,6 +5,16 @@ import { binder } from './binder.svelte';
 import { editorSession } from './editorSession.svelte';
 import { ui } from './ui.svelte';
 
+interface MergeSnapshot {
+  mine: string | null;
+  theirs: string;
+  revision?: string;
+}
+
+interface SavedMergeDraft extends MergeSnapshot {
+  text: string;
+}
+
 class ConflictsStore {
   list = $state.raw<ConflictInfo[]>([]);
   selectedId = $state<string | null>(null);
@@ -39,6 +49,30 @@ class ConflictsStore {
   #announcedArrivals = new Set<string>();
   #opening = false;
   #early: ConflictArrival[] = [];
+  #mergeDrafts = new Map<string, SavedMergeDraft>();
+  #mergingAgainst: MergeSnapshot | null = null;
+
+  #matchesSnapshot(snap: MergeSnapshot, detail: ConflictDetail, revision?: string): boolean {
+    return snap.mine === detail.mine && snap.theirs === detail.theirs && snap.revision === revision;
+  }
+
+  #stashMergeDraft(): void {
+    if (!this.selectedId || this.merging === null || !this.#mergingAgainst) return;
+    this.#mergeDrafts.set(this.selectedId, {
+      text: this.merging,
+      ...this.#mergingAgainst,
+    });
+  }
+
+  #validMergeDraft(id: string, detail: ConflictDetail, revision?: string): string | null {
+    const draft = this.#mergeDrafts.get(id);
+    if (!draft) return null;
+    if (!this.#matchesSnapshot(draft, detail, revision)) {
+      this.#mergeDrafts.delete(id);
+      return null;
+    }
+    return draft.text;
+  }
   arrivals = $state.raw<ConflictInfo[]>([]);
 
   beginOpen(): void {
@@ -131,10 +165,12 @@ class ConflictsStore {
     const info = this.list.find((c) => c.id === id);
     if (!info) return false;
     if (!refresh) {
+      this.#stashMergeDraft();
       this.detail = null;
       this.comparison = null;
       this.selectedId = id;
       this.merging = null;
+      this.#mergingAgainst = null;
       this.error = null;
       this.notice = '';
       this.confirmingMine = false;
@@ -149,10 +185,36 @@ class ConflictsStore {
         if (token !== this.#token || comparison.instance !== this.#instance || this.selectedId !== id) return false;
         this.comparison = comparison;
         this.detail = comparison.detail;
+        if (this.merging !== null) {
+          if (!this.#mergingAgainst || !this.#matchesSnapshot(this.#mergingAgainst, comparison.detail, comparison.revision)) {
+            this.#mergeDrafts.delete(id);
+            this.merging = null;
+            this.#mergingAgainst = null;
+          }
+        } else if (!refresh) {
+          const draft = this.#validMergeDraft(id, comparison.detail, comparison.revision);
+          if (draft !== null) {
+            this.merging = draft;
+            this.#mergingAgainst = { mine: comparison.detail.mine, theirs: comparison.detail.theirs, revision: comparison.revision };
+          }
+        }
       } else {
         const detail = await ipc.conflictRead(id, 'word', instance);
         if (token !== this.#token || this.selectedId !== id) return false;
         this.detail = detail;
+        if (this.merging !== null) {
+          if (!this.#mergingAgainst || !this.#matchesSnapshot(this.#mergingAgainst, detail)) {
+            this.#mergeDrafts.delete(id);
+            this.merging = null;
+            this.#mergingAgainst = null;
+          }
+        } else if (!refresh) {
+          const draft = this.#validMergeDraft(id, detail);
+          if (draft !== null) {
+            this.merging = draft;
+            this.#mergingAgainst = { mine: detail.mine, theirs: detail.theirs };
+          }
+        }
       }
       if (!refresh && instance !== undefined && info.notice_unread)
         void this.acknowledge(id, instance);
@@ -171,13 +233,17 @@ class ConflictsStore {
 
   startMerge(): void {
     if (!this.detail) return;
+    const saved = this.selectedId ? this.#validMergeDraft(this.selectedId, this.detail, this.comparison?.revision) : null;
     const prepared = this.comparison?.pending_resolution;
-    this.merging = prepared?.kind === 'merged' ? prepared.text : this.detail.mine ?? this.detail.theirs;
+    this.merging = saved ?? (prepared?.kind === 'merged' ? prepared.text : this.detail.mine ?? this.detail.theirs);
+    this.#mergingAgainst = { mine: this.detail.mine, theirs: this.detail.theirs, revision: this.comparison?.revision };
     this.error = null;
   }
 
   cancelMerge(): void {
+    if (this.selectedId) this.#mergeDrafts.delete(this.selectedId);
     this.merging = null;
+    this.#mergingAgainst = null;
     this.error = null;
   }
 
@@ -200,6 +266,7 @@ class ConflictsStore {
         return res;
       });
       if (!res) return false;
+      this.#mergeDrafts.delete(id);
       this.#close();
       if (!res.list_incomplete && res.instance !== undefined && res.sequence !== undefined) {
         this.#replaceScoped({ instance: res.instance, sequence: res.sequence, conflicts: res.conflicts });
@@ -307,6 +374,7 @@ class ConflictsStore {
         this.notice = copy.cleanup;
         return false;
       }
+      this.#mergeDrafts.delete(id);
       this.#close();
       const result = choice.kind === 'mine' ? labels.kept : choice.kind === 'theirs' ? labels.taken : t('conflict.merged');
       ui.toast(result, 'info', { ms: 0 });
@@ -322,6 +390,8 @@ class ConflictsStore {
   }
 
   close(): void {
+    if (this.busy) return;
+    this.#stashMergeDraft();
     this.#close();
   }
 
@@ -331,6 +401,7 @@ class ConflictsStore {
     this.detail = null;
     this.comparison = null;
     this.merging = null;
+    this.#mergingAgainst = null;
     this.error = null;
   }
 
@@ -345,6 +416,7 @@ class ConflictsStore {
     this.#announcedArrivals.clear();
     this.endOpen();
     this.arrivals = [];
+    this.#mergeDrafts.clear();
     this.#close();
     this.list = [];
     this.busy = false;

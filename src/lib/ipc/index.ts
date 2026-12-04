@@ -552,7 +552,8 @@ export const ipc = {
 
   researchList: () => call<ResearchListing>('research_list'),
   researchImport: (paths: string[]) => call<ResearchAdded>('research_import', { paths }),
-  researchAdd: (name: string, data: string) => call<ResearchAdded>('research_add', { name, data }),
+  researchAdd: (name: string, data: string, instance?: string) =>
+    call<ResearchAdded>('research_add', instance === undefined ? { name, data } : { name, data, instance }),
   researchNoteCreate: (title: string) => call<ResearchCreated>('research_note_create', { title }),
   researchOpen: (path: string) => call<null>('research_open', { path }),
   researchReveal: (path: string) => call<null>('research_reveal', { path }),

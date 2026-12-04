@@ -340,7 +340,13 @@ html[data-platform='android'] [data-testid='sync-state']::after {
 }
 
 html[data-platform='android'] .m-status-row [data-testid='sync-state']::after {
-  inset: -6px 0 -20px 0;
+  inset: -13px 0;
+}
+
+@media (max-width: 390px) {
+  html[data-platform='android'] .m-status-row [data-testid='sync-state']::after {
+    inset: -16px 0 -14px 0;
+  }
 }
 
 html[data-platform='android'] .tb-icon,

@@ -61,12 +61,12 @@ test.describe('Phone Timeline modal isolation', () => {
     await expect(page.getByTestId('timeline-phone-sheet')).toHaveCount(0);
   });
 
-  test('Android Back arms for and dismisses Timeline phone detail and Calendar sheets', async ({ page }) => {
+  test('Android Back arms for and dismisses Timeline phone detail and Calendar sheets, then returns to Write', async ({ page }) => {
     await openMobileSample(page);
     await page.getByTestId('mobile-timeline-toggle').click();
     await expect(page.getByTestId('timeline-rail-card').first()).toBeVisible();
 
-    expect(await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.isRegistered() ?? false)).toBe(false);
+    await expect.poll(() => page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.isRegistered() ?? false)).toBe(true);
 
     await page.getByTestId('timeline-rail-card').first().click();
     await expect(page.getByTestId('timeline-phone-sheet')).toBeVisible();
@@ -75,15 +75,19 @@ test.describe('Phone Timeline modal isolation', () => {
     const closedDetail = await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press() ?? false);
     expect(closedDetail).toBe(true);
     await expect(page.getByTestId('timeline-phone-sheet')).toHaveCount(0);
-    await expect.poll(() => page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.isRegistered() ?? false)).toBe(false);
+    await expect(page.getByTestId('timeline-view')).toBeVisible();
 
     await page.getByTestId('timeline-cal-trigger').click();
     await expect(page.getByTestId('timeline-calendar-sheet')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.isRegistered() ?? false)).toBe(true);
 
     const closedCal = await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press() ?? false);
     expect(closedCal).toBe(true);
     await expect(page.getByTestId('timeline-calendar-sheet')).toHaveCount(0);
+    await expect(page.getByTestId('timeline-view')).toBeVisible();
+
+    const backToWrite = await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press() ?? false);
+    expect(backToWrite).toBe(true);
+    await expect(page.getByTestId('timeline-view')).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.isRegistered() ?? false)).toBe(false);
   });
 });

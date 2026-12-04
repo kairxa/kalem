@@ -139,6 +139,13 @@ describe('adding (DoD M6b #15)', () => {
     expect(ui.toasts.filter((t) => t.text.includes('added to Research'))).toHaveLength(0);
   });
 
+  it('refuses research_add when the originating project instance is no longer open', async () => {
+    const staleInstance = 'stale-project-instance';
+    await research.drop([new File(['%PDF-1.4 stray'], 'stray.pdf')], staleInstance);
+    expect(paths()).not.toContain('research/stray.pdf');
+    expect(ui.toasts.filter((t) => t.text.includes('added to Research'))).toHaveLength(0);
+  });
+
   it('a large file: History won’t keep it', () => {
     const text = addedText({ added: [{ path: 'research/Atlas.pdf', kind: 'pdf', title: 'Atlas', id: null, bytes: 21_000_000, large: true, source: null, fetched: null }], skipped: [] });
     expect(text).toBe("1 added to Research History won't keep Atlas.pdf: it's over 20 MB.");

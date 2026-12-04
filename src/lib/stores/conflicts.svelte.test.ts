@@ -172,4 +172,73 @@ describe('scoped conflict arrivals', () => {
     expect(conflicts.list.map((row) => row.id)).toEqual(previous.conflicts.map((row) => row.id));
     expect(conflicts.arrivals).toEqual([]);
   });
+
+  it('preserves unsaved merge drafts across close and reopen, clears on cancel, and blocks close while busy', async () => {
+    const id = conflicts.list[0].id;
+    expect(await conflicts.open(id)).toBe(true);
+    conflicts.startMerge();
+    conflicts.merging = 'Combined harbour draft.';
+
+    conflicts.close();
+    expect(conflicts.selectedId).toBeNull();
+    expect(conflicts.merging).toBeNull();
+
+    expect(await conflicts.open(id)).toBe(true);
+    expect(conflicts.merging).toBe('Combined harbour draft.');
+
+    conflicts.busy = true;
+    conflicts.close();
+    expect(conflicts.selectedId).toBe(id);
+    conflicts.busy = false;
+
+    conflicts.cancelMerge();
+    expect(conflicts.merging).toBeNull();
+    conflicts.close();
+    expect(await conflicts.open(id)).toBe(true);
+    expect(conflicts.merging).toBeNull();
+  });
+
+  it('discards a stashed merge draft if the live scene changed before reopening', async () => {
+    const id = docId();
+    const row = conflicts.list.find((c) => c.id === id)!;
+    expect(await conflicts.open(id)).toBe(true);
+    conflicts.startMerge();
+    conflicts.merging = 'Stale merged draft.';
+    conflicts.close();
+
+    const doc = await backend.call<{ hash: string }>('doc_read', { id: row.doc_id });
+    await backend.call('doc_write', { id: row.doc_id, body: 'Fresh scene edit written while away.', baseHash: doc.hash });
+    expect(await conflicts.open(id)).toBe(true);
+    expect(conflicts.merging).toBeNull();
+    expect(conflicts.detail?.mine).toContain('Fresh scene edit written while away.');
+  });
+
+  it('closes an open guarded merge on stale refresh so the writer reviews the updated comparison', async () => {
+    const id = docId();
+    const row = conflicts.list.find((c) => c.id === id)!;
+    conflicts.presentation = {
+      stale: 'Changed while comparing',
+      failed: 'Failed',
+      gone: 'Gone',
+      unsafe: 'Unsafe',
+      firstPending: 'Pending',
+      cleanup: 'Cleanup',
+      labels: () => ({ kept: 'Kept', taken: 'Taken' }),
+    } as never;
+    expect(await conflicts.open(id)).toBe(true);
+    conflicts.startMerge();
+    conflicts.merging = 'Draft written before live edit.';
+
+    const doc = await backend.call<{ hash: string }>('doc_read', { id: row.doc_id });
+    await backend.call('doc_write', { id: row.doc_id, body: 'Newer scene written externally.', baseHash: doc.hash });
+
+    expect(await conflicts.resolve({ kind: 'merged', text: conflicts.merging })).toBe(false);
+    expect(conflicts.merging).toBeNull();
+    expect(conflicts.notice).toBe('Changed while comparing');
+    expect(conflicts.detail?.mine).toContain('Newer scene written externally.');
+
+    conflicts.close();
+    expect(await conflicts.open(id)).toBe(true);
+    expect(conflicts.merging).toBeNull();
+  });
 });

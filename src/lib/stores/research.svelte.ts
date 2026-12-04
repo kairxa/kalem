@@ -3,11 +3,12 @@ import { open as openDialog } from '../ipc/dialog';
 import { tick } from 'svelte';
 import { toBase64 } from '../editor/insertImage';
 import { intlTag, t, type MessageKey } from '../i18n';
-import { ipc, type ClipFailure, type ResearchAdded, type ResearchItem, type ResearchKind, type ResearchRefusal, type WebClipResult } from '../ipc';
+import { ipc, KalemError, type ClipFailure, type ResearchAdded, type ResearchItem, type ResearchKind, type ResearchRefusal, type WebClipResult } from '../ipc';
 import type { IconName } from '../components/ui/icons';
 import { editorSession } from './editorSession.svelte';
 import { history } from './history.svelte';
 import { mobile } from '../mobile/hooks.svelte';
+import { project } from './project.svelte';
 import { ui } from './ui.svelte';
 
 export const MAX_ADD_BYTES = 100 * 1024 * 1024;
@@ -65,6 +66,7 @@ class ResearchStore {
   readonly pdfPlaces = new Map<string, PdfPlace>();
   #epoch = 0;
   #seq = 0;
+  #cancelPicker: (() => void) | null = null;
 
   find(path: string | null | undefined): ResearchItem | null {
     return (path && this.items.find((i) => i.path === path)) || null;
@@ -126,6 +128,34 @@ class ResearchStore {
   }
 
   async addFiles(): Promise<void> {
+    if (os === 'android' && typeof document !== 'undefined') {
+      this.#cancelPicker?.();
+      const epoch = this.#epoch;
+      const instance = project.openContext?.instance;
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.multiple = true;
+      input.accept = [...DIALOG_EXTS.map((ext) => `.${ext}`), 'text/markdown', 'text/plain'].join(',');
+      input.style.display = 'none';
+      document.body.append(input);
+      const picked = await new Promise<File[]>((resolve) => {
+        let done = false;
+        const finish = (files: File[]) => {
+          if (done) return;
+          done = true;
+          if (this.#cancelPicker === cancel) this.#cancelPicker = null;
+          input.remove();
+          resolve(files);
+        };
+        const cancel = () => finish([]);
+        this.#cancelPicker = cancel;
+        input.addEventListener('change', () => finish(input.files ? [...input.files] : []), { once: true });
+        input.addEventListener('cancel', cancel, { once: true });
+        input.click();
+      });
+      if (epoch === this.#epoch && picked.length) await this.drop(picked, instance);
+      return;
+    }
     let picked: string | string[] | null;
     try {
       picked = await openDialog({ multiple: true, directory: false, filters: [{ name: t('research.title'), extensions: DIALOG_EXTS }] });
@@ -146,7 +176,7 @@ class ResearchStore {
     return this.#epoch;
   }
 
-  async drop(files: readonly File[]): Promise<void> {
+  async drop(files: readonly File[], instance = project.openContext?.instance): Promise<void> {
     if (!files.length) return;
     const epoch = this.#epoch;
     const all: ResearchAdded = { added: [], skipped: [], listing: { items: this.items } };
@@ -158,13 +188,14 @@ class ResearchStore {
       try {
         const data = toBase64(new Uint8Array(await file.arrayBuffer()));
         if (epoch !== this.#epoch) return;
-        const res = await ipc.researchAdd(file.name, data);
+        const res = await ipc.researchAdd(file.name, data, instance);
         if (epoch !== this.#epoch) return;
         all.added.push(...res.added);
         all.skipped.push(...res.skipped);
         all.listing = res.listing;
       } catch (e) {
         if (epoch !== this.#epoch) return;
+        if (e instanceof KalemError && e.kind === 'no_project' && instance !== undefined) return;
         ui.report(e);
       }
     }
@@ -234,6 +265,7 @@ class ResearchStore {
 
   reset(): void {
     this.#epoch++;
+    this.#cancelPicker?.();
     this.items = [];
     this.current = null;
     this.renamingId = null;

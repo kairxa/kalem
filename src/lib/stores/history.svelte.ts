@@ -14,7 +14,14 @@ export type HistoryTab = 'versions' | 'writing' | 'conflicts';
 export type CompareLayout = 'inline' | 'side';
 
 class HistoryStore {
-  tab = $state<HistoryTab>('versions');
+  #tab = $state<HistoryTab>('versions');
+  get tab(): HistoryTab {
+    return this.#tab;
+  }
+  set tab(next: HistoryTab) {
+    if (next !== this.#tab) this.confirming = false;
+    this.#tab = next;
+  }
   scopeChoice = $state<HistoryScope>('scene');
   versions = $state.raw<Version[]>([]);
   loadedKey = $state<string | null>(null);

@@ -778,7 +778,7 @@ test.describe('sync signup', () => {
         await expect(page.getByTestId('sync-kit-gate')).toBeVisible();
       });
 
-      test('closing Settings mid-hold keeps the sheet: it stands on reopen', async ({ page }) => {
+      test('locked KeysSheet mid-hold blocks closing Settings via Titlebar and completes on retry', async ({ page }) => {
         await openSample(page);
         await openSettings(page, 'sync');
         await page.getByTestId('sync-signup-open').click();
@@ -793,11 +793,11 @@ test.describe('sync signup', () => {
         await mock.syncFailKeys(page, 1);
         await mock.syncPassChallenge(page);
         await timers.flush(page, 'sync.challengePoll');
-        await expect(page.getByTestId('sync-keys-sheet')).toBeVisible();
-        await page.getByTestId('settings-open').click();
-        await expect(page.getByTestId('settings-sync')).toHaveCount(0);
-        await openSettings(page, 'sync');
         const sheet = page.getByTestId('sync-keys-sheet');
+        await expect(sheet).toBeVisible();
+        await expect(page.getByTestId('settings-open')).toHaveAttribute('inert', '');
+        await page.getByTestId('settings-open').click({ force: true });
+        await expect(page.getByTestId('settings-sync')).toBeVisible();
         await expect(sheet).toBeVisible();
         await expect(sheet.getByTestId('sync-keys-retry')).toBeVisible();
         await expect(sheet.getByTestId('sync-keys-giveup')).toBeVisible();
