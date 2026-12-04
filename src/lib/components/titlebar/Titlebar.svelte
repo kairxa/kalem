@@ -239,7 +239,7 @@
           {/if}
         </span>
       {/if}
-      {#if project.info && !ui.focus}
+      {#if project.info && !ui.focus && os !== 'android'}
         <button
           class="tb-btn compile"
           data-testid="compile-open"

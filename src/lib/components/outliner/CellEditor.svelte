@@ -41,6 +41,8 @@
   const storedSynopsis = oneLine(node.synopsis);
   let dirty = false;
   let done = false;
+  let committing = false;
+  let lastMetaSave: Promise<boolean> | null = null;
   let wrap = $state<HTMLDivElement>();
 
   function finish(move: 'tab' | 'shift-tab' | 'blur' | null) {
@@ -49,21 +51,26 @@
     onclose(move);
   }
 
-  function commitText() {
-    if (!dirty || (column !== 'title' && column !== 'synopsis')) return;
+  async function commitText(): Promise<boolean> {
+    if (!dirty || (column !== 'title' && column !== 'synopsis')) return true;
     dirty = false;
-    if (column === 'title') void binder.rename(id, text);
-    else {
-      const clean = oneLine(text);
-      if (clean !== storedSynopsis) void binder.setMeta(id, { synopsis: clean || null });
+    if (column === 'title') {
+      const ok = await binder.rename(id, text);
+      if (!ok) dirty = true;
+      return ok;
     }
+    const clean = oneLine(text);
+    if (clean === storedSynopsis) return true;
+    const ok = await binder.setMeta(id, { synopsis: clean || null });
+    if (!ok) dirty = true;
+    return ok;
   }
 
   function onTextKey(e: KeyboardEvent) {
     if (isImeKey(e)) return;
     if (e.key === 'Enter' || e.key === 'Tab') {
       e.preventDefault();
-      commitText();
+      void commitText();
       finish(e.key === 'Tab' ? (e.shiftKey ? 'shift-tab' : 'tab') : null);
     } else if (e.key === 'Escape') {
       e.preventDefault();
@@ -80,24 +87,64 @@
 
   function onfocusout(e: FocusEvent) {
     const to = e.relatedTarget as Node | null;
-    if (done || (to && wrap?.contains(to))) return;
-    commitText();
+    if (done || committing || (to && wrap?.contains(to))) return;
+    void commitText();
     finish('blur');
   }
+
+  async function commitAndClose(): Promise<boolean> {
+    if (committing) return false;
+    committing = true;
+    try {
+      if (column === 'title' || column === 'synopsis') {
+        const snap = text;
+        const ok = await commitText();
+        if (!ok || text !== snap) return false;
+        finish(null);
+        return true;
+      }
+      lastMetaSave = null;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && wrap?.contains(active)) active.blur();
+      await Promise.resolve();
+      const pending = lastMetaSave;
+      if (pending) {
+        const ok = await pending;
+        if (!ok) return false;
+      }
+      finish(null);
+      return true;
+    } finally {
+      committing = false;
+    }
+  }
+
+  $effect(() => {
+    const el = wrap;
+    if (!el) return;
+    const onCommit = (e: Event) => {
+      const cb = (e as CustomEvent<{ done?: (ok: boolean) => void }>).detail?.done;
+      void commitAndClose().then((ok) => cb?.(ok));
+    };
+    el.addEventListener('kalem-commit', onCommit);
+    return () => el.removeEventListener('kalem-commit', onCommit);
+  });
 
   onDestroy(() => {
     if (done) return;
     done = true;
-    commitText();
+    void commitText();
   });
 
   function setMeta(value: FieldCommit): Promise<boolean> {
     const key = def?.key;
     if (!key) return Promise.resolve(false);
-    return binder.setMeta(id, (n) => {
+    const save = binder.setMeta(id, (n) => {
       const next = typeof value === 'function' ? value(n.meta[key]) : value;
       return sameValue(next, n.meta[key] ?? null) ? null : { meta: { [key]: next } };
     });
+    lastMetaSave = save;
+    return save;
   }
   function fitSynopsis(el: HTMLTextAreaElement) {
     el.style.height = 'auto';

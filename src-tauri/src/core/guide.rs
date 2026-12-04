@@ -9,7 +9,7 @@ use crate::core::{Error, Result};
 
 const BASE_GUIDE_VERSION: u32 = 10;
 pub const GUIDE_VERSION: u32 = BASE_GUIDE_VERSION + if cfg!(feature = "sync") { 14 } else { 0 };
-const ANDROID_GUIDE_VERSION: u32 = 7;
+const ANDROID_GUIDE_VERSION: u32 = 8;
 
 fn guide_stamp(android: bool, version: u32, android_version: u32) -> String {
     if android {
@@ -62,9 +62,15 @@ const EN: &[(&str, &str)] = &[
         "03-bold-italic-headings.android.md",
         include_str!("../../resources/guide/en/03-bold-italic-headings.android.md"),
     ),
+    #[cfg(not(target_os = "android"))]
     (
         "04-book-as-cards.md",
         include_str!("../../resources/guide/en/04-book-as-cards.md"),
+    ),
+    #[cfg(target_os = "android")]
+    (
+        "04-book-as-cards.android.md",
+        include_str!("../../resources/guide/en/04-book-as-cards.android.md"),
     ),
     #[cfg(not(target_os = "android"))]
     (
@@ -96,9 +102,15 @@ const EN: &[(&str, &str)] = &[
         "07-history.sync.md",
         include_str!("../../resources/guide/en/07-history.sync.md"),
     ),
+    #[cfg(not(target_os = "android"))]
     (
         "08-plotting.md",
         include_str!("../../resources/guide/en/08-plotting.md"),
+    ),
+    #[cfg(target_os = "android")]
+    (
+        "08-plotting.android.md",
+        include_str!("../../resources/guide/en/08-plotting.android.md"),
     ),
     #[cfg(not(target_os = "android"))]
     (
@@ -180,9 +192,15 @@ const ID: &[(&str, &str)] = &[
         "03-bold-italic-headings.android.md",
         include_str!("../../resources/guide/id/03-bold-italic-headings.android.md"),
     ),
+    #[cfg(not(target_os = "android"))]
     (
         "04-book-as-cards.md",
         include_str!("../../resources/guide/id/04-book-as-cards.md"),
+    ),
+    #[cfg(target_os = "android")]
+    (
+        "04-book-as-cards.android.md",
+        include_str!("../../resources/guide/id/04-book-as-cards.android.md"),
     ),
     #[cfg(not(target_os = "android"))]
     (
@@ -214,9 +232,15 @@ const ID: &[(&str, &str)] = &[
         "07-history.sync.md",
         include_str!("../../resources/guide/id/07-history.sync.md"),
     ),
+    #[cfg(not(target_os = "android"))]
     (
         "08-plotting.md",
         include_str!("../../resources/guide/id/08-plotting.md"),
+    ),
+    #[cfg(target_os = "android")]
+    (
+        "08-plotting.android.md",
+        include_str!("../../resources/guide/id/08-plotting.android.md"),
     ),
     #[cfg(not(target_os = "android"))]
     (

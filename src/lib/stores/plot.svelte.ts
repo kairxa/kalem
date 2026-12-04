@@ -224,6 +224,38 @@ class PlotStore {
     return true;
   }
 
+  async toggleScenePlotline(scene: string, line: string, lineName: string): Promise<boolean> {
+    const session = project.session;
+    let removed = false;
+    let title = '';
+    let changed = false;
+    const ok = await binder.setMeta(scene, (node) => {
+      const list = listValue(node.meta.plotlines);
+      removed = list.includes(line);
+      title = node.title;
+      changed = true;
+      const next = removed ? list.filter((x) => x !== line) : [...list, line];
+      return { meta: { plotlines: next.length ? next : null } };
+    });
+    if (!ok || !changed || session !== project.session) return false;
+    const said = t(removed ? 'plot.announce.removedFrom' : 'plot.announce.added', { title, plotline: lineName });
+    this.say(said);
+    const restorePresent = removed;
+    this.pushUndo(
+      said,
+      () =>
+        binder.setMeta(scene, (node) => {
+          const list = listValue(node.meta.plotlines);
+          const has = list.includes(line);
+          if (restorePresent === has) return null;
+          const next = restorePresent ? [...list, line] : list.filter((x) => x !== line);
+          return { meta: { plotlines: next.length ? next : null } };
+        }),
+      session,
+    );
+    return true;
+  }
+
   makePrimary(scene: string, line: string, name: string): Promise<boolean> {
     const node = binder.find(scene)?.node;
     if (!node) return Promise.resolve(false);
@@ -260,7 +292,7 @@ class PlotStore {
       const index = ph ? info.plot.columns.findIndex((c) => c.id === ph.id) : -1;
       const res = await this.run(cellCreate(m, tree, info.plot, key, row, title, this.#opts()));
       const id = res.created;
-      if (!id) return null;
+      if (!res.ok || !id) return null;
       this.focus = { column: res.folder ?? key, row, id };
       this.say(t('plot.announce.created', { title: title.trim(), column: columnLabel(col) }));
       const made = ph && res.folder ? { folder: res.folder, placeholder: ph, index: Math.max(index, 0) } : null;
@@ -376,7 +408,21 @@ class PlotStore {
         } else {
           const folder = res.folder;
           const ok = await project.setPlot((cur) => (folder ? resolvePlot(withoutPlaceholder(cur, c.placeholder, NEW_FOLDER), folder) : c.plot));
-          if (!ok) return res;
+          if (!ok) {
+            if (folder && realise && res.created && !calls.some((x) => x.cmd === 'node_move')) {
+              const folderNode = binder.find(folder)?.node;
+              const onlyNewStub =
+                !!folderNode &&
+                folderNode.children.length === 1 &&
+                folderNode.children[0].id === res.created;
+              if (onlyNewStub && (await binder.trash(folder))) {
+                this.realised = new Map([...this.realised].filter(([k]) => k !== placeholderKey(realise)));
+                res.folder = null;
+                res.created = null;
+              }
+            }
+            return res;
+          }
         }
       }
       res.ok = true;

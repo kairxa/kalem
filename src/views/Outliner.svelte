@@ -6,7 +6,7 @@
   import CellEditor from '../lib/components/outliner/CellEditor.svelte';
   import ColumnMenu from '../lib/components/outliner/ColumnMenu.svelte';
   import FieldForm from '../lib/components/outliner/FieldForm.svelte';
-  import MobileOutliner from '../lib/components/outliner/MobileOutliner.svelte';
+  import type MobileOutlinerComponent from '../lib/components/outliner/MobileOutliner.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
   import { isImeKey } from '../lib/editor/ime';
   import { getLocale, t } from '../lib/i18n';
@@ -48,6 +48,15 @@
   let editMetrics = $state<{ height: number; top: number } | null>(null);
   let columnsOpen = $state(false);
   let fieldFormOpen = $state(false);
+  let MobileOutliner = $state.raw<typeof MobileOutlinerComponent | null>(null);
+
+  $effect(() => {
+    if (mobile.isCompact && !MobileOutliner) {
+      void import('../lib/components/outliner/MobileOutliner.svelte').then((m) => {
+        MobileOutliner = m.default;
+      });
+    }
+  });
 
   const tree = $derived(binder.tree);
   const scope = $derived(board.current);
@@ -315,18 +324,20 @@
     </BoardHeader>
 
     {#if mobile.isCompact}
-      <MobileOutliner
-        {rows}
-        {visible}
-        {sort}
-        {colName}
-        {cellText}
-        {fieldOf}
-        {editable}
-        onopen={(id) => void openScene(id)}
-        onsort={onSortClick}
-        onclearsort={() => (sort = null)}
-      />
+      {#if MobileOutliner}
+        <MobileOutliner
+          {rows}
+          {visible}
+          {sort}
+          {colName}
+          {cellText}
+          {fieldOf}
+          {editable}
+          onopen={(id) => void openScene(id)}
+          onsort={onSortClick}
+          onclearsort={() => (sort = null)}
+        />
+      {/if}
     {:else}
     <table class="grid" role="grid" aria-labelledby="{uid}-title" data-testid="outliner-grid" bind:this={grid}>
     <thead>

@@ -68,16 +68,24 @@
 
   const nameOf = (p: PlotlineDef) => p.name?.trim() || p.id;
 
-  function saveSynopsis() {
+  async function saveSynopsis(): Promise<boolean> {
     const next = synopsis.trim();
-    if (next === (node.synopsis ?? '').trim()) return;
-    void binder.setMeta(node.id, { synopsis: next || null });
+    if (next === (node.synopsis ?? '').trim()) return true;
+    return binder.setMeta(node.id, { synopsis: next || null });
   }
 
-  function saveWhen() {
+  async function saveWhen(): Promise<boolean> {
     const next = whenDraft.trim();
-    if (next === when.trim()) return;
-    void binder.setMeta(node.id, { meta: next ? { story_date: next } : { story_date: null, story_sort: null } });
+    if (next === when.trim()) return true;
+    return binder.setMeta(node.id, { meta: next ? { story_date: next } : { story_date: null, story_sort: null } });
+  }
+
+  export async function flush(): Promise<boolean> {
+    const snapSyn = synopsis.trim();
+    const snapWhen = whenDraft.trim();
+    const [synOk, whenOk] = await Promise.all([saveSynopsis(), saveWhen()]);
+    if (!synOk || !whenOk) return false;
+    return synopsis.trim() === snapSyn && whenDraft.trim() === snapWhen;
   }
 
   function setBeat(v: string) {
@@ -87,13 +95,7 @@
   }
 
   function toggle(p: PlotlineDef) {
-    const has = lines.includes(p.id);
-    const next = has ? lines.filter((x) => x !== p.id) : [...lines, p.id];
-    void plot.setScenePlotlines(
-      node.id,
-      next,
-      t(has ? 'plot.announce.removedFrom' : 'plot.announce.added', { title: node.title, plotline: nameOf(p) }),
-    );
+    void plot.toggleScenePlotline(node.id, p.id, nameOf(p));
   }
 </script>
 
@@ -116,11 +118,11 @@
           placeholder={t('plot.inspector.synopsisHint')}
           bind:value={synopsis}
           bind:this={synEl}
-          onblur={saveSynopsis}
+          onblur={() => void saveSynopsis()}
           onkeydown={(e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();
-              saveSynopsis();
+              void saveSynopsis();
             }
           }}
         ></textarea>
@@ -158,11 +160,11 @@
             placeholder={t('plot.inspector.whenHint')}
             bind:value={whenDraft}
             bind:this={whenEl}
-            onblur={saveWhen}
+            onblur={() => void saveWhen()}
             onkeydown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                saveWhen();
+                void saveWhen();
               }
             }}
           />

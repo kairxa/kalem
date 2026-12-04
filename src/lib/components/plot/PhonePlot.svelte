@@ -76,16 +76,37 @@
   let scroller = $state<HTMLElement>();
   let pacingSheet = $state<HTMLElement | null>(null);
   let inspectorSheet = $state<HTMLElement | null>(null);
+  let inspectorRef = $state<{ flush: () => Promise<boolean> }>();
+  let sheetOpener: HTMLElement | null = null;
   let filterLine = $state<string | null>(null);
   let pacingOpen = $state(false);
   let menuId = $state<string | null>(null);
   let renamingId = $state<string | null>(null);
   let renameDraft = $state('');
+  let submittingRename = $state(false);
   let addingIn = $state<string | null>(null);
   let sceneDraft = $state('');
+  let submittingScene = $state(false);
   let addingPlotline = $state(false);
   let plotlineDraft = $state('');
+  let submittingPlotline = $state(false);
   let highlightId = $state<string | null>(null);
+  const sceneDrafts = new Map<string, string>();
+  let draftSession = project.session;
+
+  $effect(() => {
+    const session = project.session;
+    if (session !== draftSession) {
+      draftSession = session;
+      sceneDrafts.clear();
+      addingIn = null;
+      sceneDraft = '';
+      addingPlotline = false;
+      plotlineDraft = '';
+      renamingId = null;
+      renameDraft = '';
+    }
+  });
 
   const info = $derived(project.info);
   const tree = $derived(binder.tree);
@@ -116,6 +137,72 @@
       target?.focus({ preventScroll: true });
     });
   });
+
+  $effect(() => {
+    const want = plot.stubAt;
+    if (!want || !model) return;
+    const colKey = plot.columnKey(want.column);
+    if (!model.columns.some((c) => c.key === colKey)) return;
+    queueMicrotask(() => {
+      if (plot.stubAt !== want) return;
+      plot.stubAt = null;
+      if (filterLine !== null && filterLine !== want.row) filterLine = null;
+      startAddScene(colKey);
+      void tick().then(() =>
+        scroller?.querySelector<HTMLElement>('[data-testid="plot-phone-scene-input"]')?.scrollIntoView?.({ block: 'center' }),
+      );
+    });
+  });
+
+  function captureOpener(): void {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && scroller?.contains(active)) sheetOpener = active;
+  }
+
+  function restoreOpener(): void {
+    const target = sheetOpener;
+    sheetOpener = null;
+    if (!target) return;
+    void tick().then(() => {
+      if (target.isConnected) target.focus({ preventScroll: true });
+    });
+  }
+
+  function openPacingSheet(): void {
+    captureOpener();
+    onselect(null);
+    pacingOpen = true;
+  }
+
+  function closePacingSheet(): void {
+    pacingOpen = false;
+    restoreOpener();
+  }
+
+  function openInspectorSheet(id: string): void {
+    captureOpener();
+    onselect(id);
+  }
+
+  let dismissingInspector = false;
+
+  async function dismissInspector(openAfter?: string): Promise<void> {
+    if (dismissingInspector) return;
+    dismissingInspector = true;
+    try {
+      const ok = inspectorRef ? await inspectorRef.flush() : true;
+      if (!ok) return;
+      onselect(null);
+      if (openAfter) {
+        sheetOpener = null;
+        onopen(openAfter);
+      } else {
+        restoreOpener();
+      }
+    } finally {
+      dismissingInspector = false;
+    }
+  }
 
   $effect(() => {
     if (pacingOpen && pacingSheet) {
@@ -173,7 +260,7 @@
     const has = new Set(listValue(node.meta.plotlines).map((x) => x.trim()));
     const items: MenuItem[] = [
       { id: 'open', label: t('plot.menu.open'), run: () => onopen(id) },
-      { id: 'inspect', label: t('plot.phone.inspect'), run: () => onselect(id) },
+      { id: 'inspect', label: t('plot.phone.inspect'), run: () => openInspectorSheet(id) },
       {
         id: 'rename',
         label: t('plot.menu.rename'),
@@ -231,34 +318,97 @@
   }
 
   async function commitRename(id: string, save: boolean): Promise<void> {
-    if (renamingId !== id) return;
+    if (renamingId !== id || submittingRename) return;
+    if (!save) {
+      renamingId = null;
+      renameDraft = '';
+      return;
+    }
     const next = renameDraft.replace(/\s+/g, ' ').trim();
-    renamingId = null;
-    if (save && next) await binder.rename(id, next);
+    if (!next) {
+      renamingId = null;
+      renameDraft = '';
+      return;
+    }
+    submittingRename = true;
+    try {
+      const ok = await binder.rename(id, next);
+      if (ok && renamingId === id) {
+        renamingId = null;
+        renameDraft = '';
+      }
+    } finally {
+      submittingRename = false;
+    }
+  }
+
+  function stashSceneDraft(): void {
+    if (!addingIn) return;
+    if (sceneDraft.trim()) sceneDrafts.set(addingIn, sceneDraft);
+    else sceneDrafts.delete(addingIn);
   }
 
   function startAddScene(colKey: string): void {
+    stashSceneDraft();
     addingPlotline = false;
     addingIn = colKey;
+    sceneDraft = sceneDrafts.get(colKey) ?? '';
+  }
+
+  function dismissAddScene(discard: boolean): void {
+    if (addingIn) {
+      if (discard) sceneDrafts.delete(addingIn);
+      else stashSceneDraft();
+    }
+    addingIn = null;
     sceneDraft = '';
   }
 
   async function commitScene(colKey: string): Promise<void> {
+    if (submittingScene) return;
     const title = sceneDraft.replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
-    addingIn = null;
-    sceneDraft = '';
     if (!title) return;
-    const row = filterLine !== null ? filterLine : (plotlines[0]?.id ?? NO_PLOTLINE);
-    await plot.create(colKey, row, title);
+    submittingScene = true;
+    try {
+      const row = filterLine !== null ? filterLine : (plotlines[0]?.id ?? NO_PLOTLINE);
+      const id = await plot.create(colKey, row, title);
+      if (id && addingIn === colKey) {
+        sceneDrafts.delete(colKey);
+        addingIn = null;
+        sceneDraft = '';
+      }
+    } finally {
+      submittingScene = false;
+    }
+  }
+
+  function dismissPlotline(discard: boolean): void {
+    addingPlotline = false;
+    if (discard) plotlineDraft = '';
   }
 
   async function commitPlotline(): Promise<void> {
+    if (submittingPlotline) return;
     const name = plotlineDraft.trim();
-    addingPlotline = false;
-    plotlineDraft = '';
     if (!name) return;
-    const id = await plot.addPlotline(name);
-    if (id) filterLine = id;
+    submittingPlotline = true;
+    try {
+      const id = await plot.addPlotline(name);
+      if (id) {
+        addingPlotline = false;
+        plotlineDraft = '';
+        filterLine = id;
+      }
+    } finally {
+      submittingPlotline = false;
+    }
+  }
+
+  function onBackEvent(handler: () => void) {
+    return (el: HTMLElement) => {
+      el.addEventListener('kalem-back', handler);
+      return () => el.removeEventListener('kalem-back', handler);
+    };
   }
 
   async function scrollToCard(id: string): Promise<void> {
@@ -277,7 +427,7 @@
   }
 </script>
 
-<div class="p-wrap" bind:this={scroller} data-testid="plot-phone">
+<div class="p-wrap" bind:this={scroller} data-testid="plot-phone" inert={pacingOpen || !!selected}>
   <header class="p-head">
     <div class="p-top">
       <div class="kicker room-kicker">
@@ -337,10 +487,7 @@
           class:on={pacingOpen}
           aria-expanded={pacingOpen}
           data-testid="plot-phone-pacing"
-          onclick={() => {
-            onselect(null);
-            pacingOpen = true;
-          }}
+          onclick={openPacingSheet}
         >
           {#if structure}
             {t('plot.phone.pacingCount', { placed: formatNumber(placedCount), total: formatNumber(places.length) })}
@@ -365,9 +512,9 @@
         aria-label={t('plot.addPlotlineLabel')}
         aria-expanded={addingPlotline}
         onclick={() => {
+          stashSceneDraft();
           addingIn = null;
           addingPlotline = !addingPlotline;
-          plotlineDraft = '';
         }}
       >
         <Icon name="plus" size={12} /><span>{t('plot.addPlotline')}</span>
@@ -378,6 +525,7 @@
       <form
         class="p-inline"
         data-testid="plot-phone-new-plotline"
+        {@attach onBackEvent(() => dismissPlotline(false))}
         onsubmit={(e) => {
           e.preventDefault();
           void commitPlotline();
@@ -392,13 +540,13 @@
           onkeydown={(e) => {
             if (e.key === 'Escape') {
               e.preventDefault();
-              addingPlotline = false;
+              dismissPlotline(false);
             }
           }}
           {@attach (el: HTMLInputElement) => el.focus()}
         />
-        <button type="submit" class="p-in-ok" disabled={!plotlineDraft.trim()}>{t('plot.phone.addAction')}</button>
-        <button type="button" class="p-in-x" onclick={() => (addingPlotline = false)}>{t('plot.arm.cancel')}</button>
+        <button type="submit" class="p-in-ok" disabled={submittingPlotline || !plotlineDraft.trim()}>{t('plot.phone.addAction')}</button>
+        <button type="button" class="p-in-x" disabled={submittingPlotline} onclick={() => dismissPlotline(true)}>{t('plot.arm.cancel')}</button>
       </form>
     {/if}
 
@@ -458,10 +606,7 @@
       type="button"
       class="p-pace"
       data-testid="plot-phone-pacing-bar"
-      onclick={() => {
-        onselect(null);
-        pacingOpen = true;
-      }}
+      onclick={openPacingSheet}
     >
       <span class="p-pace-top">
         <span class="p-pace-name">{templateName(structure.template)}</span>
@@ -515,6 +660,7 @@
             <form
               class="p-inline"
               data-testid="plot-phone-scene-form"
+              {@attach onBackEvent(() => dismissAddScene(false))}
               onsubmit={(e) => {
                 e.preventDefault();
                 void commitScene(col.key);
@@ -530,15 +676,15 @@
                 onkeydown={(e) => {
                   if (e.key === 'Escape') {
                     e.preventDefault();
-                    addingIn = null;
+                    dismissAddScene(false);
                   }
                 }}
                 {@attach (el: HTMLInputElement) => el.focus()}
               />
-              <button type="submit" class="p-in-ok" data-testid="plot-phone-scene-submit" disabled={!sceneDraft.trim()}>
+              <button type="submit" class="p-in-ok" data-testid="plot-phone-scene-submit" disabled={submittingScene || !sceneDraft.trim()}>
                 {t('plot.phone.addAction')}
               </button>
-              <button type="button" class="p-in-x" onclick={() => (addingIn = null)}>{t('plot.arm.cancel')}</button>
+              <button type="button" class="p-in-x" disabled={submittingScene} onclick={() => dismissAddScene(true)}>{t('plot.arm.cancel')}</button>
             </form>
           {/if}
 
@@ -577,6 +723,7 @@
                         aria-label={t('binder.renameLabel', { title: node.title })}
                         maxlength="200"
                         bind:value={renameDraft}
+                        {@attach onBackEvent(() => void commitRename(node.id, true))}
                         onkeydown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
@@ -666,7 +813,7 @@
 </div>
 
 {#if pacingOpen && !selected && model}
-  <div class="p-scrim" role="presentation" onclick={() => (pacingOpen = false)}></div>
+  <div class="p-scrim" role="presentation" onclick={closePacingSheet}></div>
   <div
     class="p-sheet"
     role="dialog"
@@ -676,7 +823,7 @@
     data-testid="plot-phone-pacing-sheet"
     bind:this={pacingSheet}
     {@attach viewModal}
-    onkeydown={(e) => sheetKeys(e, pacingSheet, () => (pacingOpen = false))}
+    onkeydown={(e) => sheetKeys(e, pacingSheet, closePacingSheet)}
   >
     <div class="p-sheet-head">
       <span class="p-sheet-title">{t('plot.phone.pacing')}</span>
@@ -685,7 +832,7 @@
         class="p-sheet-close"
         data-testid="plot-phone-sheet-close"
         aria-label={t('mobile.closeSheet')}
-        onclick={() => (pacingOpen = false)}
+        onclick={closePacingSheet}
       >
         <Icon name="close" size={16} />
       </button>
@@ -705,19 +852,22 @@
         {emptyChapter}
         onjump={(id) => {
           pacingOpen = false;
+          sheetOpener = null;
           void scrollToCard(id);
         }}
         onarm={(b) => {
           pacingOpen = false;
+          sheetOpener = null;
           onarm(b);
         }}
         {onclearbeat}
         onlightbeat={() => {}}
         ondragbeat={() => {}}
         {onopen}
-        onclose={() => (pacingOpen = false)}
+        onclose={closePacingSheet}
         onstructure={() => {
           pacingOpen = false;
+          sheetOpener = null;
           focusStructure();
         }}
       />
@@ -726,7 +876,7 @@
 {/if}
 
 {#if selected}
-  <div class="p-scrim" role="presentation" onclick={() => onselect(null)}></div>
+  <div class="p-scrim" role="presentation" onclick={() => void dismissInspector()}></div>
   <div
     class="p-sheet"
     role="dialog"
@@ -736,22 +886,19 @@
     data-testid="plot-phone-inspector-sheet"
     bind:this={inspectorSheet}
     {@attach viewModal}
-    onkeydown={(e) => sheetKeys(e, inspectorSheet, () => onselect(null))}
+    onkeydown={(e) => sheetKeys(e, inspectorSheet, () => void dismissInspector())}
   >
     <div class="p-sheet-body p-ins-body">
       <Inspector
+        bind:this={inspectorRef}
         node={selected}
         chapter={chapterOf(selected.id)}
         start={starts.get(selected.id) ?? null}
         {structure}
         {plotlines}
         {dyes}
-        onopen={() => {
-          const id = selected.id;
-          onselect(null);
-          onopen(id);
-        }}
-        onclose={() => onselect(null)}
+        onopen={() => void dismissInspector(selected.id)}
+        onclose={() => void dismissInspector()}
       />
     </div>
   </div>

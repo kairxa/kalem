@@ -120,6 +120,20 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
     await expect(page.getByTestId('plot-card-menu')).toHaveCount(0);
     await expect(page.getByTestId('plot-view')).toBeVisible();
 
+    const inspectCard = page.getByTestId('plot-phone-card').filter({ hasText: 'Platform at Dusk' }).first();
+    await inspectCard.getByTestId('plot-phone-card-menu').click();
+    await page.getByTestId('plot-card-menu').getByRole('menuitem', { name: 'Inspect' }).click();
+    await expect(page.getByTestId('plot-phone-inspector-sheet')).toBeVisible();
+    await expect(page.getByTestId('plot-phone')).toHaveAttribute('inert', '');
+    await page.getByTestId('plot-inspector-synopsis').fill('Ferry fog rolls past the lantern pier.');
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('plot-phone-inspector-sheet')).toHaveCount(0);
+    await inspectCard.getByTestId('plot-phone-card-menu').click();
+    await page.getByTestId('plot-card-menu').getByRole('menuitem', { name: 'Inspect' }).click();
+    await expect(page.getByTestId('plot-inspector-synopsis')).toHaveValue('Ferry fog rolls past the lantern pier.');
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('plot-phone-inspector-sheet')).toHaveCount(0);
+
     await page.setViewportSize({ width: 320, height: 740 });
     await expectNoHorizontalOverflow(page, '[data-testid="plot-phone"]');
     await page.setViewportSize({ width: 360, height: 740 });
@@ -168,9 +182,21 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
     const synEdit = firstRow.locator('[data-testid="outliner-drawer-edit"][data-col="synopsis"]');
     await synEdit.click();
     await expect(firstRow.getByTestId('outliner-editor')).toBeVisible();
+    await firstRow.locator('[data-testid="outliner-editor"] textarea').fill('Harbour fog lifts at dusk.');
     expect(await pressBack(page)).toBe(true);
     await expect(firstRow.getByTestId('outliner-editor')).toHaveCount(0);
+    await expect(firstRow.locator('[data-testid="outliner-drawer-edit"][data-col="synopsis"]')).toContainText('Harbour fog lifts at dusk.');
     await expect(page.getByTestId('outliner')).toBeVisible();
+
+    await page.getByTestId('outliner-mobile-add-scene').first().click();
+    await page.getByTestId('outliner-mobile-scene-input').fill('Draft scene title');
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('outliner-mobile-scene-form')).toHaveCount(0);
+    await expect(page.getByTestId('outliner')).toBeVisible();
+    await page.getByTestId('outliner-mobile-add-scene').first().click();
+    await expect(page.getByTestId('outliner-mobile-scene-input')).toHaveValue('Draft scene title');
+    await page.getByTestId('outliner-mobile-scene-form').getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByTestId('outliner-mobile-scene-form')).toHaveCount(0);
 
     await page.getByTestId('outliner-columns').click();
     await expect(page.getByTestId('outliner-columns-menu')).toBeVisible();
@@ -181,10 +207,16 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
     await page.getByTestId('outliner-columns').click();
     await page.getByTestId('field-new').click();
     await expect(page.getByTestId('field-form')).toBeVisible();
+    await page.getByTestId('field-form-name').fill('Weather');
     await expectNoHorizontalOverflow(page);
     expect(await pressBack(page)).toBe(true);
     await expect(page.getByTestId('field-form')).toHaveCount(0);
     await expect(page.getByTestId('outliner')).toBeVisible();
+    await page.getByTestId('outliner-columns').click();
+    await page.getByTestId('field-new').click();
+    await expect(page.getByTestId('field-form-name')).toHaveValue('Weather');
+    await page.getByTestId('field-form-cancel').click();
+    await expect(page.getByTestId('field-form')).toHaveCount(0);
 
     await page.setViewportSize({ width: 320, height: 740 });
     await expectNoHorizontalOverflow(page, '[data-testid="outliner"]');

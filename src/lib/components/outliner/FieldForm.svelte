@@ -1,7 +1,13 @@
+<script module lang="ts">
+  import type { FieldType } from '../../ipc';
+
+  let stashedFieldDraft: { session: number; name: string; type: FieldType; options: string } | null = null;
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../../i18n';
-  import { KalemError, type FieldDef, type FieldType } from '../../ipc';
+  import { KalemError, type FieldDef } from '../../ipc';
   import { fieldKey, fieldName, NEW_FIELD_TYPES, typeName, uniqueList } from '../../stores/fields';
   import { project } from '../../stores/project.svelte';
   import Select from '../ui/Select.svelte';
@@ -10,11 +16,21 @@
 
   const uid = $props.id();
   let form: HTMLFormElement;
-  let name = $state('');
-  let type = $state<FieldType>('text');
-  let options = $state('');
+  const restored = stashedFieldDraft?.session === project.session ? stashedFieldDraft : null;
+  let name = $state(restored?.name ?? '');
+  let type = $state<FieldType>(restored?.type ?? 'text');
+  let options = $state(restored?.options ?? '');
   let error = $state<string | null>(null);
   let busy = $state(false);
+
+  function dismiss(discard = false) {
+    if (discard || (!name.trim() && !options.trim())) {
+      stashedFieldDraft = null;
+    } else {
+      stashedFieldDraft = { session: project.session, name, type, options };
+    }
+    oncancel();
+  }
 
   onMount(() => {
     form.querySelector<HTMLInputElement>('input')?.focus();
@@ -25,7 +41,7 @@
         !target.closest?.('[data-testid="outliner-columns"]') &&
         !target.closest?.('[role="listbox"]')
       ) {
-        oncancel();
+        dismiss(false);
       }
     };
     window.addEventListener('pointerdown', outside, true);
@@ -44,7 +60,9 @@
     const def: FieldDef = { key: fieldKey(clean, fields.map((f) => f.key)), name: clean, type, options: opts, reserved: false };
     busy = true;
     try {
-      await project.setFields([...fields, def]);
+      const ok = await project.setFields([...fields, def]);
+      if (!ok) return;
+      stashedFieldDraft = null;
       onsaved(def);
     } catch (err) {
       const message = err instanceof KalemError ? err.message.replace(/^[a-z_]+: /, '') : String(err);
@@ -58,7 +76,7 @@
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      oncancel();
+      dismiss(false);
     }
   }
 </script>
@@ -94,7 +112,7 @@
     <p class="error" id="{uid}-err" data-testid="field-form-error" aria-live="polite">{error}</p>
   {/if}
   <div class="sheet-actions">
-    <button type="button" class="btn-cancel" data-testid="field-form-cancel" onclick={oncancel}>{t('smart.cancel')}</button>
+    <button type="button" class="btn-cancel" data-testid="field-form-cancel" onclick={() => dismiss(true)}>{t('smart.cancel')}</button>
     <button type="submit" class="btn-action" data-testid="field-form-save" disabled={busy || !name.trim()}>{t('fieldForm.save')}</button>
   </div>
 </form>

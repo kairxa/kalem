@@ -139,39 +139,58 @@ class ProjectStore {
     stats.refreshSoon();
   }
 
-  async setFields(fields: FieldDef[]): Promise<void> {
-    this.info = await ipc.fieldsSet(fields);
+  async setFields(fields: FieldDef[]): Promise<boolean> {
+    if (this.busy) return false;
+    const session = this.session;
+    const next = await ipc.fieldsSet(fields);
+    if (this.session !== session || this.busy) return false;
+    this.info = next;
+    return true;
   }
 
   async createKind(name: string, color: Ink): Promise<string | null> {
+    if (this.busy) return null;
+    const session = this.session;
     try {
       const made = await ipc.codexKindCreate(name, color);
+      if (this.session !== session || this.busy) return null;
       this.info = made.project;
       return `custom:${made.id}`;
     } catch (e) {
-      ui.report(e);
+      if (this.session === session && !this.busy) ui.report(e);
       return null;
     }
   }
 
   async setKind(id: string, patch: CodexKindPatch): Promise<boolean> {
+    if (this.busy) return false;
+    const session = this.session;
     try {
-      this.info = await ipc.codexKindSet(id, patch);
+      const next = await ipc.codexKindSet(id, patch);
+      if (this.session !== session || this.busy) return false;
+      this.info = next;
       return true;
     } catch (e) {
-      ui.report(e);
+      if (this.session === session && !this.busy) ui.report(e);
       return false;
     }
   }
 
   async deleteKind(id: string, moveTo: CodexKindMove | null): Promise<boolean> {
+    if (this.busy) return false;
+    const session = this.session;
     try {
-      this.info = await ipc.codexKindDelete(id, moveTo);
+      const next = await ipc.codexKindDelete(id, moveTo);
+      if (this.session !== session || this.busy) return false;
+      this.info = next;
       await codex.load();
-      binder.setTree(await ipc.binderTree());
+      if (this.session !== session || this.busy) return false;
+      const tree = await ipc.binderTree();
+      if (this.session !== session || this.busy) return false;
+      binder.setTree(tree);
       return true;
     } catch (e) {
-      ui.report(e);
+      if (this.session === session && !this.busy) ui.report(e);
       return false;
     }
   }
@@ -193,15 +212,15 @@ class ProjectStore {
   #queuePlot(call: (info: ProjectInfo) => Promise<ProjectInfo>): Promise<boolean> {
     const root = this.info?.root;
     const session = this.session;
-    if (!root) return Promise.resolve(false);
+    if (!root || this.busy) return Promise.resolve(false);
     const run = this.#plotQueue.then(async () => {
-      if (!this.info || this.info.root !== root || this.session !== session) return false;
+      if (!this.info || this.info.root !== root || this.session !== session || this.busy) return false;
       try {
         const next = await call(this.info);
-        if (this.session !== session) return false;
+        if (this.session !== session || this.busy) return false;
         this.info = next;
       } catch (e) {
-        if (this.session !== session) return false;
+        if (this.session !== session || this.busy) return false;
         ui.report(e);
         return false;
       }
@@ -261,6 +280,7 @@ class ProjectStore {
   async close(): Promise<void> {
     if (!this.info) return;
     if (!(await editorSession.closeAll())) return;
+    await binder.settleMeta();
     this.#nextSession();
     this.openContext = null;
     try {
@@ -294,6 +314,7 @@ class ProjectStore {
     this.busy = true;
     try {
       if (!(await editorSession.closeAll(opts))) return false;
+      await Promise.all([binder.settleMeta(), this.#plotQueue.catch(() => {})]);
       conflicts.beginOpen();
       this.#adopt(await fn());
       return true;

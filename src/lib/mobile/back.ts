@@ -34,12 +34,18 @@ const BACK_TO_WRITE_VIEWS: ReadonlySet<string> = new Set([
 ]);
 
 function hasOpenRowMenu(): boolean {
-  return !!document.querySelector('[role="menu"]');
+  return !!document.querySelector('[role="menu"], [role="listbox"], .date > .pop[role="dialog"]');
+}
+
+function hasOpenInlineEditor(): boolean {
+  return !!document.querySelector(
+    '[data-testid="field-form"], [data-testid="outliner-editor"], [data-testid="outliner-mobile-scene-form"], [data-testid="plot-phone-scene-form"], [data-testid="plot-phone-new-plotline"], [data-testid="plot-card-rename"]',
+  );
 }
 
 export function isBackLayerOpen(): boolean {
   if (mobile.formatMoreOpen) return true;
-  if (hasOpenRowMenu()) return true;
+  if (hasOpenRowMenu() || hasOpenInlineEditor()) return true;
   if (ui.editorMenu || ui.linkPopover || ui.thesaurusPopover || ui.grammarPopover || ui.codexCreate) return true;
   if (ui.confirm || ui.codexKindSheet || ui.familyPanel || ui.reportOpen || ui.compileOpen) return true;
   if (ui.importOpen || ui.templatePicker || ui.snapshotOpen || collections.editing || clip.open || revision.compare) return true;
@@ -212,6 +218,11 @@ function handleAndroidBack(): boolean {
     conflicts.close();
     return true;
   }
+  const datePop = document.querySelector<HTMLElement>('.date > .pop[role="dialog"]');
+  if (datePop) {
+    datePop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    return true;
+  }
   const fieldForm = document.querySelector<HTMLElement>('[data-testid="field-form"]');
   if (fieldForm) {
     fieldForm.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -219,8 +230,14 @@ function handleAndroidBack(): boolean {
   }
   const outlinerEditor = document.querySelector<HTMLElement>('[data-testid="outliner-editor"]');
   if (outlinerEditor) {
-    const target = outlinerEditor.querySelector<HTMLElement>('input, textarea, button') ?? outlinerEditor;
-    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    outlinerEditor.dispatchEvent(new CustomEvent('kalem-commit'));
+    return true;
+  }
+  const inlineForm = document.querySelector<HTMLElement>(
+    '[data-testid="outliner-mobile-scene-form"], [data-testid="plot-phone-scene-form"], [data-testid="plot-phone-new-plotline"], [data-testid="plot-card-rename"]',
+  );
+  if (inlineForm) {
+    inlineForm.dispatchEvent(new CustomEvent('kalem-back'));
     return true;
   }
   if (ui.view === 'plot' && plot.armed) {

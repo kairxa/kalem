@@ -283,7 +283,7 @@
   }
 
   function openCompile() {
-    if (!project.info || modal() || ui.focus) return;
+    if (mobile.active || !project.info || modal() || ui.focus) return;
     compileOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     ui.compileOpen = true;
   }

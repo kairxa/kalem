@@ -158,17 +158,25 @@ class BinderStore {
   }
 
   async createIn(parent: string, kind: NodeKind, index: number | null = null): Promise<string | null> {
+    if (project.busy) return null;
     const title = kind === 'folder' ? t('binder.untitledFolder') : t('binder.untitledScene');
+    const session = project.session;
     return this.#run(async () => {
+      if (project.busy || session !== project.session) return null;
       const created = await ipc.nodeCreate(parent, kind, title, index);
+      if (session !== project.session || project.busy) return null;
       this.setTree(created.tree);
       return created.id;
     });
   }
 
   async createWithMeta(parent: string, kind: NodeKind, title: string, index: number | null, meta?: MetaPatch, beforeTree?: (id: string) => void): Promise<string | null> {
+    if (project.busy) return null;
+    const session = project.session;
     return this.#run(async () => {
+      if (project.busy || session !== project.session) return null;
       const created = await ipc.nodeCreate(parent, kind, title, index, null, meta);
+      if (session !== project.session || project.busy) return null;
       beforeTree?.(created.id);
       this.setTree(created.tree);
       this.toggle(parent, true);
@@ -180,20 +188,24 @@ class BinderStore {
     this.renamingId = id;
   }
 
-  async rename(id: string, title: string): Promise<void> {
+  async rename(id: string, title: string): Promise<boolean> {
     this.renamingId = null;
+    if (project.busy) return false;
     const clean = title.trim();
     const at = this.find(id);
-    if (!at || !clean || clean === at.node.title) return;
+    if (!at || !clean || clean === at.node.title) return true;
     const session = project.session;
     const follow = settings.fileNamesFollowTitles && at.node.kind === 'doc' && !at.inTrash;
-    await this.#run(async () => {
+    const ok = await this.#run(async () => {
+      if (project.busy || session !== project.session) return false;
       const tree = await ipc.nodeRename(id, clean);
-      if (session !== project.session) return;
+      if (session !== project.session || project.busy) return false;
       this.setTree(tree);
       const node = this.find(id)?.node;
       if (follow && node && !fileMatchesTitle(node)) await this.renameFile(id, false);
+      return true;
     });
+    return ok ?? false;
   }
 
   async renameFile(id: string, announce = true): Promise<void> {
@@ -210,15 +222,19 @@ class BinderStore {
   async trash(id: string): Promise<boolean> {
     const at = this.find(id);
     if (!at || at.inTrash || !at.parent) return false;
+    const session = project.session;
     const ids = subtreeIds(at.node).filter((x) => editorSession.isOpen(x));
     const ok = await this.#run(async () => {
       const unsafe = await editorSession.secure(ids);
+      if (session !== project.session) return false;
       if (unsafe.length) {
         const title = editorSession.docs[unsafe[0]]?.title ?? at.node.title;
         ui.toast(t('toast.trashRefused', { title }), 'error', { key: `trash:${id}` });
         return false;
       }
-      this.setTree(await ipc.nodeTrash(id));
+      const tree = await ipc.nodeTrash(id);
+      if (session !== project.session) return false;
+      this.setTree(tree);
       for (const x of ids) editorSession.close(x, { discard: true });
       return true;
     });
@@ -226,7 +242,8 @@ class BinderStore {
   }
 
   setMeta(id: string, patch: MetaPatch | ((node: BinderNode) => MetaPatch | null)): Promise<boolean> {
-    const run = (this.#metaQueue.get(id) ?? Promise.resolve(true)).then(() => this.#setMetaNow(id, patch));
+    const session = project.session;
+    const run = (this.#metaQueue.get(id) ?? Promise.resolve(true)).then(() => this.#setMetaNow(id, patch, session));
     this.#metaQueue.set(id, run);
     void run.then(() => {
       if (this.#metaQueue.get(id) === run) this.#metaQueue.delete(id);
@@ -235,8 +252,9 @@ class BinderStore {
   }
 
   async setCompile(id: string, include: boolean): Promise<boolean> {
+    const session = project.session;
     const ok = await this.setMeta(id, { compile: include ? null : false });
-    if (ok && this.tree) this.tree = patchTree(this.tree, id, (n) => ({ ...n, compile: include }));
+    if (ok && session === project.session && this.tree) this.tree = patchTree(this.tree, id, (n) => ({ ...n, compile: include }));
     return ok;
   }
 
@@ -246,7 +264,8 @@ class BinderStore {
 
   #metaQueue = new Map<string, Promise<boolean>>();
 
-  async #setMetaNow(id: string, patch: MetaPatch | ((node: BinderNode) => MetaPatch | null)): Promise<boolean> {
+  async #setMetaNow(id: string, patch: MetaPatch | ((node: BinderNode) => MetaPatch | null), session: number): Promise<boolean> {
+    if (session !== project.session || project.busy) return false;
     let p: MetaPatch | null = patch as MetaPatch;
     if (typeof patch === 'function') {
       const node = this.find(id)?.node;
@@ -254,10 +273,14 @@ class BinderStore {
       if (!p) return true;
     }
     for (let attempt = 1; ; attempt++) {
+      if (session !== project.session || project.busy) return false;
       try {
-        this.applyMeta(id, await ipc.docSetMeta(id, p));
+        const meta = await ipc.docSetMeta(id, p);
+        if (session !== project.session || project.busy) return false;
+        this.applyMeta(id, meta);
         return true;
       } catch (e) {
+        if (session !== project.session || project.busy) return false;
         if (isBusy(e) && attempt < META_BUSY_TRIES) {
           await new Promise((r) => setTimeout(r, META_BUSY_MS));
           continue;

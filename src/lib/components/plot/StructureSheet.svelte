@@ -1,8 +1,14 @@
+<script module lang="ts">
+  import type { BeatRow } from '../../plot/beats';
+
+  let stashedStructureDraft: { session: number; source: string; rows: BeatRow[] } | null = null;
+</script>
+
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import beatsData from '../../../../src-tauri/resources/beats.v1.json';
   import { t } from '../../i18n';
-  import { beatName, rowsToBeats, templateName, type BeatRow, type RowsError } from '../../plot/beats';
+  import { beatName, rowsToBeats, templateName, type RowsError } from '../../plot/beats';
   import { project } from '../../stores/project.svelte';
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
@@ -37,12 +43,26 @@
   const customRows = () => (custom ?? []).map((b) => row({ id: b.id, name: b.name ?? b.id, at: num(b.at), end: num(b.end) }));
   // svelte-ignore state_referenced_locally
   const start = beatsData.templates.some((x) => x.id === from) ? from : beatsData.templates[0].id;
-  let source = $state(custom ? 'custom' : start);
-  let rows = $state<Row[]>(custom ? customRows() : templateRows(start));
+  const restored = stashedStructureDraft?.session === project.session ? stashedStructureDraft : null;
+  let source = $state(restored ? restored.source : custom ? 'custom' : start);
+  let rows = $state<Row[]>(restored ? restored.rows.map((b) => row({ ...b })) : custom ? customRows() : templateRows(start));
   let problem = $state<RowsError | null>(null);
   let saving = $state(false);
-  let edited = false;
+  let edited = !!restored;
   let pending = $state<string | null>(null);
+
+  function dismiss(discard = false) {
+    if (discard || !edited) {
+      stashedStructureDraft = null;
+    } else {
+      stashedStructureDraft = {
+        session: project.session,
+        source,
+        rows: rows.map(({ id, name, at, end }) => ({ id, name, at, end })),
+      };
+    }
+    onclose();
+  }
 
   const sources: SelectOption[] = [
     ...(custom ? [{ value: 'custom', label: templateName('custom') }] : []),
@@ -125,7 +145,10 @@
     saving = true;
     const ok = await project.setPlot((p) => ({ ...p, structure: { template: 'custom', beats: result.beats } }));
     saving = false;
-    if (ok) onclose();
+    if (ok) {
+      stashedStructureDraft = null;
+      onclose();
+    }
   }
 
   function tabbables(): HTMLElement[] {
@@ -138,7 +161,7 @@
     if (e.key === 'Escape') {
       e.preventDefault();
       if (pending) void answer(false);
-      else onclose();
+      else dismiss(false);
     } else if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
       e.preventDefault();
       void save();
@@ -159,7 +182,7 @@
   }
 </script>
 
-<div class="scrim" role="presentation" onclick={onclose}></div>
+<div class="scrim" role="presentation" onclick={() => dismiss(false)}></div>
 <div
   class="sheet"
   role="dialog"
@@ -250,7 +273,7 @@
   {/if}
 
   <div class="sheet-actions">
-    <button class="btn-cancel" data-testid="structure-cancel" onclick={onclose}>{t('structure.cancel')}</button>
+    <button class="btn-cancel" data-testid="structure-cancel" onclick={() => dismiss(true)}>{t('structure.cancel')}</button>
     <button class="btn-action" data-testid="structure-save" disabled={saving} onclick={() => void save()}>{t('structure.save')}</button>
   </div>
 </div>

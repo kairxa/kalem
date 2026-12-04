@@ -39,20 +39,48 @@
   let editing = $state<{ row: string; col: string } | null>(null);
   let addingIn = $state<string | null>(null);
   let sceneDraft = $state('');
+  let submittingScene = $state(false);
+  const sceneDrafts = new Map<string, string>();
+  let draftSession = project.session;
+
+  $effect(() => {
+    const session = project.session;
+    if (session !== draftSession) {
+      draftSession = session;
+      sceneDrafts.clear();
+      addingIn = null;
+      sceneDraft = '';
+      editing = null;
+    }
+  });
 
   const statuses = $derived(project.info?.statuses ?? []);
   const labels = $derived(project.info?.labels ?? []);
   const drawerCols = $derived(visible.filter((c) => c !== 'words'));
 
-  function toggleExpand(id: string): void {
-    const next = new Set(expandedIds);
-    if (next.has(id)) {
+  function flushActiveEditor(): Promise<boolean> {
+    const openEditor = document.querySelector<HTMLElement>('[data-testid="outliner-editor"]');
+    if (!openEditor) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      openEditor.dispatchEvent(new CustomEvent('kalem-commit', { detail: { done: resolve } }));
+    });
+  }
+
+  async function toggleExpand(id: string): Promise<void> {
+    if (expandedIds.has(id)) {
+      if (editing?.row === id) {
+        const ok = await flushActiveEditor();
+        if (!ok) return;
+      }
+      const next = new Set(expandedIds);
       next.delete(id);
       if (editing?.row === id) editing = null;
+      expandedIds = next;
     } else {
+      const next = new Set(expandedIds);
       next.add(id);
+      expandedIds = next;
     }
-    expandedIds = next;
   }
 
   function startEdit(row: string, col: string): void {
@@ -64,17 +92,48 @@
     editing = null;
   }
 
+  function stashSceneDraft(): void {
+    if (!addingIn) return;
+    if (sceneDraft.trim()) sceneDrafts.set(addingIn, sceneDraft);
+    else sceneDrafts.delete(addingIn);
+  }
+
   function startAddScene(folderId: string): void {
+    stashSceneDraft();
     addingIn = folderId;
+    sceneDraft = sceneDrafts.get(folderId) ?? '';
+  }
+
+  function dismissAddScene(discard: boolean): void {
+    if (addingIn) {
+      if (discard) sceneDrafts.delete(addingIn);
+      else stashSceneDraft();
+    }
+    addingIn = null;
     sceneDraft = '';
   }
 
   async function commitScene(folderId: string): Promise<void> {
+    if (submittingScene) return;
     const title = sceneDraft.replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
-    addingIn = null;
-    sceneDraft = '';
     if (!title) return;
-    await binder.createWithMeta(folderId, 'doc', title, null);
+    submittingScene = true;
+    try {
+      const id = await binder.createWithMeta(folderId, 'doc', title, null);
+      if (id && addingIn === folderId) {
+        sceneDrafts.delete(folderId);
+        addingIn = null;
+        sceneDraft = '';
+      }
+    } finally {
+      submittingScene = false;
+    }
+  }
+
+  function onSceneFormBack(el: HTMLFormElement) {
+    const onBack = () => dismissAddScene(false);
+    el.addEventListener('kalem-back', onBack);
+    return () => el.removeEventListener('kalem-back', onBack);
   }
 </script>
 
@@ -131,6 +190,7 @@
         <form
           class="mo-inline"
           data-testid="outliner-mobile-scene-form"
+          {@attach onSceneFormBack}
           onsubmit={(e) => {
             e.preventDefault();
             void commitScene(r.node.id);
@@ -146,15 +206,15 @@
             onkeydown={(e) => {
               if (e.key === 'Escape') {
                 e.preventDefault();
-                addingIn = null;
+                dismissAddScene(false);
               }
             }}
             {@attach (el: HTMLInputElement) => el.focus()}
           />
-          <button type="submit" class="mo-in-ok" data-testid="outliner-mobile-scene-submit" disabled={!sceneDraft.trim()}>
+          <button type="submit" class="mo-in-ok" data-testid="outliner-mobile-scene-submit" disabled={submittingScene || !sceneDraft.trim()}>
             {t('plot.phone.addAction')}
           </button>
-          <button type="button" class="mo-in-x" onclick={() => (addingIn = null)}>{t('smart.cancel')}</button>
+          <button type="button" class="mo-in-x" disabled={submittingScene} onclick={() => dismissAddScene(true)}>{t('smart.cancel')}</button>
         </form>
       {/if}
     {:else}
