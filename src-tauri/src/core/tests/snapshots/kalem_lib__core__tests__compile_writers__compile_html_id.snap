@@ -1,0 +1,118 @@
+---
+source: src/core/tests/compile_writers.rs
+expression: short
+---
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="id" xml:lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lanterns on the Water</title>
+<style>
+body { font-family: "Libertinus Serif", serif; line-height: 1.5; }
+h1, h2, h3, h4, h5, h6 { font-weight: normal; line-height: 1.25; }
+h1, h2 { text-align: center; margin: 2em 0 1.5em; }
+.title-page { text-align: center; margin: 4em 0; }
+.title-page .title { font-size: 2em; }
+.title-page .author { font-size: 1.2em; text-indent: 0; }
+.part { text-align: center; margin: 4em 0; }
+hr.scene-break { border: 0; height: 1.5em; margin: 1em 0; text-align: center; }
+hr.scene-break::after { content: "\2042"; }
+blockquote { margin: 1em 2em; }
+pre { white-space: pre-wrap; font-size: 0.9em; }
+sup { line-height: 0; }
+figure.image { margin: 1.5em 0; text-align: center; }
+figure.image img { max-width: 100%; height: auto; }
+figcaption { font-size: 0.9em; font-style: italic; margin-top: 0.5em; text-indent: 0; }
+.notes { font-size: 0.9em; }
+p { margin: 0; text-indent: 1.5em; }
+h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p, hr + p, blockquote + p, pre + p,
+ul + p, ol + p, section > p:first-child, blockquote p, li p, .notes p { text-indent: 0; }
+body { max-width: 36em; margin: 0 auto; padding: 2em 1.25em; }
+</style>
+</head>
+<body>
+<section class="title-page">
+<h1 class="title">Lanterns on the Water</h1>
+<p class="author">Ayu Lestari</p>
+</section>
+<section class="part">
+<h1>Part One: Harbour</h1>
+</section>
+<section class="chapter" id="ch-1">
+<h2>The Ferry</h2>
+<p>The ferry left at <em>dusk</em>, and <strong>nobody</strong> waved. It was <s>late</s> early, and the <code>lamp</code> code said <code>ON</code>.</p>
+<h4>On deck</h4>
+<p>She read the <a href="https://example.com/notice" title="Notice">harbour notice</a> twice<sup><a id="ref-1" href="#fn-1" role="doc-noteref">1</a></sup> and again<sup><a id="ref-1-2" href="#fn-1" role="doc-noteref">1</a></sup>, then the address <a href="https://example.com/ferry">https://example.com/ferry</a> and <a href="http://www.example.org">www.example.org</a> on the wall.</p>
+<p>Rain fell on the deck. Lanterns burned. The end of the first part.</p>
+<hr class="scene-break" />
+<p>After the break the river was quiet.<sup><a id="ref-2" href="#fn-2" role="doc-noteref">2</a></sup></p>
+<hr class="scene-break" />
+<p>Things she carried:</p>
+<ul>
+<li><p>a lantern</p>
+</li>
+<li><p>a map</p>
+<ul>
+<li><p>folded twice</p>
+</li>
+<li><p>torn</p>
+</li>
+</ul>
+</li>
+<li><p>a letter</p>
+</li>
+</ul>
+<ol start="3">
+<li><p>first stop</p>
+</li>
+<li><p>second stop</p>
+</li>
+</ol>
+<blockquote>
+<p>The river keeps what it is given. It gives back less.</p>
+</blockquote>
+<p>He said: wait<br />
+here.</p>
+<p>Then she slept.<sup><a id="ref-3" href="#fn-3" role="doc-noteref">3</a></sup></p>
+</section>
+<section class="chapter" id="ch-2">
+<h2>Pelabuhan</h2>
+<p>Pertanyaan itu memperhatikan masyarakat yang menyanyi di pelabuhan. Perempuan itu mengambil instrumen dan memainkan lagu tentang kemerdekaan, keadaan, dan pelajaran yang tidak pernah selesai. Masyarakat pelabuhan mendengarkan dengan perhatian, dan pertanyaan tentang keberangkatan kapal tetap menggantung.</p>
+<p>Hujan turun lagi. &lt;!-- belum selesai</p>
+</section>
+<section class="chapter" id="ch-3">
+<h2>Interlude</h2>
+<p>A short interlude, with a <em>nested <strong>strong</strong> inside</em> emphasis.</p>
+</section>
+<section class="chapter" id="ch-4">
+<h2>Arrival</h2>
+<p>The sign read:</p>
+<p>&lt;tag&gt; &amp; &quot;double&quot; 'single' {braces} # $ * _ ` [square] @ // /* \ {{title}} #set page(width: 1cm)</p>
+<p>Nothing in it was a command.</p>
+<hr class="scene-break" />
+<p>The harbour at dusk, seen from the ferry's rail.</p>
+<figure class="image"><img src="data:image/png;base64,iVBORw0KGgoAAAAN…" alt="The harbour at dusk" width="2400" height="1600" style="max-width: 100%; height: auto;" /><figcaption>The harbour at dusk</figcaption></figure>
+<p>A lantern seller's stall, close up.</p>
+<figure class="image"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgAB…" alt="" width="120" height="80" style="max-width: 100%; height: auto;" /></figure>
+<p>The same harbour, an hour later.</p>
+<figure class="image"><img src="data:image/png;base64,iVBORw0KGgoAAAAN…" alt="The harbour again" width="2400" height="1600" style="max-width: 100%; height: auto;" /><figcaption>The harbour again</figcaption></figure>
+<p>The last light went out.</p>
+</section>
+<section class="chapter" id="ch-5">
+<h2>Epilogue</h2>
+<p>The lanterns went out one by one.</p>
+</section>
+<section class="notes" role="doc-endnotes">
+<hr />
+<ol>
+<li id="fn-1"><p>The notice was in two languages. <a href="#ref-1" role="doc-backlink" title="Back">↩︎</a> <a href="#ref-1-2" role="doc-backlink" title="Back">↩︎2</a></p>
+</li>
+<li id="fn-2"><p>Quiet, but not <em>empty</em>. <a href="#ref-2" role="doc-backlink" title="Back">↩︎</a></p>
+</li>
+<li id="fn-3"><p>A different note with the same label. <a href="#ref-3" role="doc-backlink" title="Back">↩︎</a></p>
+</li>
+</ol>
+</section>
+</body>
+</html>

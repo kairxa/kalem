@@ -1,0 +1,19 @@
+# Sync
+
+Start a scene on one device, then pick it up on another. Kalem Sync keeps your book the same across your computers and Android devices and encrypts everything before it leaves. Leave Sync off for Learn Kalem: you can go through this scene without an account or a connection.
+
+Open Settings › Sync to see where it begins. When you're ready with your own book, choose Sign up. Kalem Sync is for people 13 or older. Read the terms and privacy policy under Before you start. Choose a username or a random account number made for you. At One quick check, continue in your browser and come back when it says you're done. Save or write down and confirm your recovery kit. Then open the book and choose Turn on under Books. On your other device, choose Sign in. Under Books, find your book marked Not on this device, then choose Choose a folder… and pick an empty folder on a computer, or choose Download on Android. The book opens as soon as its files arrive. You can read and write while the line at the top still says Syncing….
+
+Your recovery kit is your way back in if you forget your password. Write the login and the recovery key on paper, including the dashes between groups. To finish, open the file you saved, or look at your printout or note. Type the requested group of your recovery key and press Enter. Keep the kit somewhere safe, away from your computer. Without your password and the kit, no one can open your synced books, not even Kalem.
+
+Try it now. Type a sentence in a sample scene and watch the top of the window: Saved means it's stored on this computer. With Sync on, the line beside it says Syncing… as soon as a saved change is waiting for Sync. Synced appears after Sync confirms the changes. Offline means your writing is saved here and will sync when the connection returns. If this book reaches its Sync History evidence limit, the notice appears in Settings › Sync. You can keep working in your local book.
+
+Under Books in Settings › Sync, you can turn on online History to save encrypted copies of new checkpoints and snapshots. Settings › Sync › Storage shows your book's online total separately from what is on this device. If your account ever gets close to a limit, online History pauses first so your writing keeps syncing. If the server asks Sync to slow down, a book's changes may wait to upload for a while. They stay safe on this computer and upload by themselves once the pause ends. If part of a book's online History is damaged, your book still syncs, older or mismatched versions go to Conflicts, and you can start History again from Settings › Sync.
+
+If Sync has been working much harder for your account than writing needs, close to its daily limit for many days, the Account section in Settings › Sync shows a warning with a date, along with the files that synced most often on this device lately. You can also check that list anytime for the open book under Settings › Sync › Storage. Look for something that keeps syncing in a loop, or files in the project that aren't part of your book. If it isn't sorted out by that date, new changes may stop syncing until it's fixed. Your writing stays safe, and you can always download it.
+
+If a scene changes on two computers at once, nothing is lost. Your version stays in the book and the other waits in History, under Conflicts, where you choose Keep mine, Take theirs, or Merge by hand. On the device that keeps the copy, the notice stays until you close it or open the comparison. Open History › Conflicts now to see where copies wait.
+
+If your disk doesn't confirm that the latest changes are stored for good, Kalem pauses syncing this book so nothing uncertain leaves this computer, and new History versions wait too. Your writing is still here. Open Settings › Sync and choose Reopen book, or close the book and open it again to try once more. If this keeps happening, back up your books: the disk may be failing.
+
+You can ignore this until you need it.

@@ -1,0 +1,222 @@
+{
+  "about": "CONTRACT \u00a78.1 recovery key: R (16 bytes) as 26 Crockford base32 characters with two leading zero bits, then 2 check characters (the first 10 bits of BLAKE3(R)), shown as 7 groups of 4 joined by \"-\". Cases have a `type`: encode or decode. README.md.",
+  "contract": "0.15",
+  "cases": [
+    {
+      "type": "encode",
+      "name": "all zero",
+      "r": "00000000000000000000000000000000",
+      "blake3": "e572dff82304700b856a555ac3a4558d0df3646a3727816500270a93c66aac1e",
+      "check": 917,
+      "display": "0000-0000-0000-0000-0000-0000-00WN"
+    },
+    {
+      "type": "encode",
+      "name": "all one bits: the first character is 7",
+      "r": "ffffffffffffffffffffffffffffffff",
+      "blake3": "c3870565bcf29b077548a4c004a9beadd7b923ccb68bc4312a3a22d0497d8c14",
+      "check": 782,
+      "display": "7ZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZRE"
+    },
+    {
+      "type": "encode",
+      "name": "the R of derive.json",
+      "r": "b82b3f77a448d30f440e20995ef275d3",
+      "blake3": "db85849abbd819ccbc29888c7932d625086736c9b9db402d594ab83eb6a8c341",
+      "check": 878,
+      "display": "5R5C-ZQF9-28TC-7M83-H0K5-FF4X-EKVE"
+    },
+    {
+      "type": "encode",
+      "name": "an R with both 0 and 1 among its characters",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "blake3": "20e50d313cdcdb65031ad30ad8e83cd15208e1555e49630fd790b0dc5e45d8d2",
+      "check": 131,
+      "display": "3509-FSE3-Z3X0-PQCG-71PN-F1VG-9843"
+    },
+    {
+      "type": "decode",
+      "name": "as displayed",
+      "input": "3509-FSE3-Z3X0-PQCG-71PN-F1VG-9843",
+      "result": "ok",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "lowercase",
+      "input": "3509-fse3-z3x0-pqcg-71pn-f1vg-9843",
+      "result": "ok",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "no separators",
+      "input": "3509FSE3Z3X0PQCG71PNF1VG9843",
+      "result": "ok",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "spaces between groups",
+      "input": "3509 FSE3 Z3X0 PQCG 71PN F1VG 9843",
+      "result": "ok",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "extra spaces and hyphens anywhere, and at both ends",
+      "input": "  350 -- 9FSE3Z3X0PQCG7-1PNF1VG9843 - ",
+      "result": "ok",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "O for 0",
+      "input": "35O9-FSE3-Z3X0-PQCG-71PN-F1VG-9843",
+      "result": "ok",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "lowercase o for 0",
+      "input": "35o9-FSE3-Z3X0-PQCG-71PN-F1VG-9843",
+      "result": "ok",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "I for 1",
+      "input": "3509-FSE3-Z3X0-PQCG-7IPN-F1VG-9843",
+      "result": "ok",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "L for 1",
+      "input": "3509-FSE3-Z3X0-PQCG-7LPN-F1VG-9843",
+      "result": "ok",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "lowercase i for 1",
+      "input": "3509-FSE3-Z3X0-PQCG-7iPN-F1VG-9843",
+      "result": "ok",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "lowercase l for 1",
+      "input": "3509-FSE3-Z3X0-PQCG-7lPN-F1VG-9843",
+      "result": "ok",
+      "r": "65025f970fe3e82d7640e1b55e1dc128",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "all zero",
+      "input": "0000-0000-0000-0000-0000-0000-00WN",
+      "result": "ok",
+      "r": "00000000000000000000000000000000",
+      "error": null
+    },
+    {
+      "type": "decode",
+      "name": "a data character changed",
+      "input": "3509-FSE3-Z3A0-PQCG-71PN-F1VG-9843",
+      "result": "error",
+      "r": null,
+      "error": "check"
+    },
+    {
+      "type": "decode",
+      "name": "a check character changed",
+      "input": "3509-FSE3-Z3X0-PQCG-71PN-F1VG-984A",
+      "result": "error",
+      "r": null,
+      "error": "check"
+    },
+    {
+      "type": "decode",
+      "name": "27 characters",
+      "input": "3509-FSE3-Z3X0-PQCG-71PN-F1VG-984",
+      "result": "error",
+      "r": null,
+      "error": "length"
+    },
+    {
+      "type": "decode",
+      "name": "29 characters",
+      "input": "3509-FSE3-Z3X0-PQCG-71PN-F1VG-9843A",
+      "result": "error",
+      "r": null,
+      "error": "length"
+    },
+    {
+      "type": "decode",
+      "name": "empty",
+      "input": "",
+      "result": "error",
+      "r": null,
+      "error": "length"
+    },
+    {
+      "type": "decode",
+      "name": "the first character above 7",
+      "input": "8509-FSE3-Z3X0-PQCG-71PN-F1VG-9843",
+      "result": "error",
+      "r": null,
+      "error": "first_char"
+    },
+    {
+      "type": "decode",
+      "name": "the first character Z",
+      "input": "Z509-FSE3-Z3X0-PQCG-71PN-F1VG-9843",
+      "result": "error",
+      "r": null,
+      "error": "first_char"
+    },
+    {
+      "type": "decode",
+      "name": "U is not in the alphabet",
+      "input": "3509-FUE3-Z3X0-PQCG-71PN-F1VG-9843",
+      "result": "error",
+      "r": null,
+      "error": "char"
+    },
+    {
+      "type": "decode",
+      "name": "a symbol",
+      "input": "3509-F*E3-Z3X0-PQCG-71PN-F1VG-9843",
+      "result": "error",
+      "r": null,
+      "error": "char"
+    },
+    {
+      "type": "decode",
+      "name": "a tab is not a space",
+      "input": "3509\tFSE3-Z3X0-PQCG-71PN-F1VG-9843",
+      "result": "error",
+      "r": null,
+      "error": "char"
+    },
+    {
+      "type": "decode",
+      "name": "dotless \u0131 is not I (uppercasing is ASCII only)",
+      "input": "3509-FSE3-Z3X0-PQCG-7\u0131PN-F1VG-9843",
+      "result": "error",
+      "r": null,
+      "error": "char"
+    }
+  ]
+}

@@ -1,0 +1,788 @@
+---
+source: src/core/tests/compile_writers.rs
+expression: "format!(\"{}\\n---- /book.json ----\\n{}\", pdf::TEMPLATE,\nserde_json::to_string_pretty(&data).unwrap())"
+---
+// Kalem's PDF template (M5a, contract § Compile › Writers). Fixed: the book arrives as
+// JSON data from Kalem's own World (`/book.json`), so no user text is ever Typst source.
+#let book = json("/book.json")
+#let cfg = book.cfg
+
+#set document(title: book.title, author: if book.author == none { () } else { book.author }, date: none)
+#set text(
+  font: (cfg.font, "Libertinus Serif"),
+  size: cfg.size * 1pt,
+  lang: cfg.lang,
+  hyphenate: true,
+)
+#set smartquote(enabled: false)
+#set par(
+  justify: true,
+  leading: 0.62em,
+  first-line-indent: if cfg.book { 1.4em } else { 0pt },
+  spacing: if cfg.book { 0.62em } else { 1.1em },
+)
+#show raw: set text(font: cfg.mono)
+#set heading(numbering: none)
+#show heading: it => {
+  if it.level <= cfg.chapter_level {
+    let size = if it.level < cfg.chapter_level { 1.9em } else { 1.5em }
+    block(width: 100%, above: 4em, below: 2.5em, align(center, text(size: size, weight: "regular", it.body)))
+  } else {
+    block(above: 1.4em, below: 0.9em, sticky: true, text(weight: "bold", it.body))
+  }
+}
+
+// a page that opens a part or a chapter: no running head
+#let is-opening() = {
+  let p = here().page()
+  query(<kalem-open>).any(m => m.location().page() == p)
+}
+
+#let running-head() = {
+  if is-opening() { return none }
+  let p = here().page()
+  if calc.even(p) {
+    align(center, text(size: 0.85em, smallcaps(book.title)))
+  } else {
+    let before = query(selector(<kalem-chapter>).before(here()))
+    if before.len() > 0 and before.last().value != none {
+      align(center, text(size: 0.85em, emph(before.last().value)))
+    }
+  }
+}
+
+#set page(
+  width: cfg.width * 1mm,
+  height: cfg.height * 1mm,
+  margin: (top: cfg.top * 1mm, bottom: cfg.bottom * 1mm, x: cfg.x * 1mm),
+  header: if cfg.running_heads { context running-head() } else { none },
+  footer: if cfg.page_numbers { context align(center, text(size: 0.85em, counter(page).display())) } else { none },
+)
+
+#let scene-break() = block(width: 100%, above: 1.2em, below: 1.2em, align(center, cfg.scene_break))
+
+#let render(n) = {
+  if type(n) == array {
+    for x in n { render(x) }
+  } else if n.t == "text" {
+    n.v
+  } else if n.t == "emph" {
+    emph[#render(n.c)]
+  } else if n.t == "strong" {
+    strong[#render(n.c)]
+  } else if n.t == "strike" {
+    strike[#render(n.c)]
+  } else if n.t == "ins" {
+    underline(offset: 0.18em, stroke: 0.04em)[#render(n.c)]
+  } else if n.t == "del" {
+    strike(stroke: 0.06em)[#render(n.c)]
+  } else if n.t == "comment" {
+    render(n.c)
+  } else if n.t == "code" {
+    raw(n.v)
+  } else if n.t == "link" {
+    if n.url == "" { render(n.c) } else { link(n.url)[#render(n.c)] }
+  } else if n.t == "br" {
+    linebreak()
+  } else if n.t == "note" {
+    let name = "kalem-fn-" + str(n.n)
+    if n.first {
+      [#footnote[#render(book.notes.at(str(n.n)))]#label(name)]
+    } else {
+      footnote(label(name))
+    }
+  } else if n.t == "para" {
+    par[#render(n.c)]
+  } else if n.t == "heading" {
+    heading(level: n.level)[#render(n.c)]
+  } else if n.t == "quote" {
+    quote(block: true)[#render(n.c)]
+  } else if n.t == "list" {
+    if n.ordered {
+      enum(start: n.start, ..n.items.map(i => [#render(i)]))
+    } else {
+      list(..n.items.map(i => [#render(i)]))
+    }
+  } else if n.t == "code_block" {
+    raw(n.v, block: true)
+  } else if n.t == "scene_break" {
+    scene-break()
+  } else if n.t == "image" {
+    // M5b: the bytes come from Kalem's World; width by the size rule, caption under
+    block(width: 100%, above: 1.4em, below: 1.4em, breakable: false, align(center, {
+      image(n.file, width: n.width_pt * 1pt)
+      if n.alt != "" {
+        block(above: 0.6em, text(size: 0.9em, style: "italic", n.alt))
+      }
+    }))
+  }
+}
+
+#let chapter(c) = {
+  pagebreak(weak: true)
+  [#metadata(c.title)<kalem-chapter>]
+  [#metadata(none)<kalem-open>]
+  if c.title != none { heading(level: cfg.chapter_level, c.title) } else { v(3em) }
+  for (i, s) in c.scenes.enumerate() {
+    if i > 0 { scene-break() }
+    render(s.blocks)
+  }
+}
+
+#if book.title_page {
+  page(header: none, footer: none)[
+    #v(1fr)
+    #align(center, text(size: 2.2em, book.title))
+    #if book.author != none {
+      v(1.2em)
+      align(center, text(size: 1.3em, book.author))
+    }
+    #v(2fr)
+  ]
+}
+
+#for d in book.divisions {
+  if d.t == "part" {
+    pagebreak(weak: true)
+    [#metadata(none)<kalem-open>]
+    heading(level: 1, d.title)
+    for c in d.chapters { chapter(c) }
+  } else {
+    chapter(d)
+  }
+}
+
+---- /book.json ----
+{
+  "author": "Ayu Lestari",
+  "cfg": {
+    "book": true,
+    "bottom": 20.0,
+    "chapter_level": 2,
+    "font": "Libertinus Serif",
+    "height": 210.0,
+    "lang": "en",
+    "mono": [
+      "Libertinus Serif"
+    ],
+    "page_numbers": true,
+    "running_heads": true,
+    "scene_break": "⁂",
+    "size": 10.5,
+    "top": 18.0,
+    "width": 148.0,
+    "x": 16.0
+  },
+  "chapter_level": 2,
+  "divisions": [
+    {
+      "chapters": [
+        {
+          "scenes": [
+            {
+              "blocks": [
+                {
+                  "c": [
+                    {
+                      "t": "text",
+                      "v": "The ferry left at "
+                    },
+                    {
+                      "c": [
+                        {
+                          "t": "text",
+                          "v": "dusk"
+                        }
+                      ],
+                      "t": "emph"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", and "
+                    },
+                    {
+                      "c": [
+                        {
+                          "t": "text",
+                          "v": "nobody"
+                        }
+                      ],
+                      "t": "strong"
+                    },
+                    {
+                      "t": "text",
+                      "v": " waved. It was "
+                    },
+                    {
+                      "c": [
+                        {
+                          "t": "text",
+                          "v": "late"
+                        }
+                      ],
+                      "t": "strike"
+                    },
+                    {
+                      "t": "text",
+                      "v": " early, and the "
+                    },
+                    {
+                      "t": "code",
+                      "v": "lamp"
+                    },
+                    {
+                      "t": "text",
+                      "v": " code said "
+                    },
+                    {
+                      "t": "code",
+                      "v": "ON"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ],
+                  "t": "para"
+                },
+                {
+                  "c": [
+                    {
+                      "t": "text",
+                      "v": "On deck"
+                    }
+                  ],
+                  "level": 4,
+                  "t": "heading"
+                },
+                {
+                  "c": [
+                    {
+                      "t": "text",
+                      "v": "She read the "
+                    },
+                    {
+                      "auto": false,
+                      "c": [
+                        {
+                          "t": "text",
+                          "v": "harbour notice"
+                        }
+                      ],
+                      "t": "link",
+                      "title": "Notice",
+                      "url": "https://example.com/notice"
+                    },
+                    {
+                      "t": "text",
+                      "v": " twice"
+                    },
+                    {
+                      "first": true,
+                      "id": "scen0001-1",
+                      "n": 1,
+                      "t": "note"
+                    },
+                    {
+                      "t": "text",
+                      "v": " and again"
+                    },
+                    {
+                      "first": false,
+                      "id": "scen0001-1",
+                      "n": 1,
+                      "t": "note"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", then the address "
+                    },
+                    {
+                      "auto": true,
+                      "c": [
+                        {
+                          "t": "text",
+                          "v": "https://example.com/ferry"
+                        }
+                      ],
+                      "t": "link",
+                      "title": "",
+                      "url": "https://example.com/ferry"
+                    },
+                    {
+                      "t": "text",
+                      "v": " and "
+                    },
+                    {
+                      "auto": false,
+                      "c": [
+                        {
+                          "t": "text",
+                          "v": "www.example.org"
+                        }
+                      ],
+                      "t": "link",
+                      "title": "",
+                      "url": "http://www.example.org"
+                    },
+                    {
+                      "t": "text",
+                      "v": " on the wall."
+                    }
+                  ],
+                  "t": "para"
+                },
+                {
+                  "c": [
+                    {
+                      "t": "text",
+                      "v": "Rain fell on the deck. Lanterns burned. The end of the first part."
+                    }
+                  ],
+                  "t": "para"
+                },
+                {
+                  "t": "scene_break"
+                },
+                {
+                  "c": [
+                    {
+                      "t": "text",
+                      "v": "After the break the river was quiet."
+                    },
+                    {
+                      "first": true,
+                      "id": "scen0001-2",
+                      "n": 2,
+                      "t": "note"
+                    }
+                  ],
+                  "t": "para"
+                }
+              ],
+              "id": "scen0001"
+            },
+            {
+              "blocks": [
+                {
+                  "c": [
+                    {
+                      "t": "text",
+                      "v": "Things she carried:"
+                    }
+                  ],
+                  "t": "para"
+                },
+                {
+                  "items": [
+                    [
+                      {
+                        "c": [
+                          {
+                            "t": "text",
+                            "v": "a lantern"
+                          }
+                        ],
+                        "t": "para"
+                      }
+                    ],
+                    [
+                      {
+                        "c": [
+                          {
+                            "t": "text",
+                            "v": "a map"
+                          }
+                        ],
+                        "t": "para"
+                      },
+                      {
+                        "items": [
+                          [
+                            {
+                              "c": [
+                                {
+                                  "t": "text",
+                                  "v": "folded twice"
+                                }
+                              ],
+                              "t": "para"
+                            }
+                          ],
+                          [
+                            {
+                              "c": [
+                                {
+                                  "t": "text",
+                                  "v": "torn"
+                                }
+                              ],
+                              "t": "para"
+                            }
+                          ]
+                        ],
+                        "ordered": false,
+                        "start": 1,
+                        "t": "list"
+                      }
+                    ],
+                    [
+                      {
+                        "c": [
+                          {
+                            "t": "text",
+                            "v": "a letter"
+                          }
+                        ],
+                        "t": "para"
+                      }
+                    ]
+                  ],
+                  "ordered": false,
+                  "start": 1,
+                  "t": "list"
+                },
+                {
+                  "items": [
+                    [
+                      {
+                        "c": [
+                          {
+                            "t": "text",
+                            "v": "first stop"
+                          }
+                        ],
+                        "t": "para"
+                      }
+                    ],
+                    [
+                      {
+                        "c": [
+                          {
+                            "t": "text",
+                            "v": "second stop"
+                          }
+                        ],
+                        "t": "para"
+                      }
+                    ]
+                  ],
+                  "ordered": true,
+                  "start": 3,
+                  "t": "list"
+                },
+                {
+                  "c": [
+                    {
+                      "c": [
+                        {
+                          "t": "text",
+                          "v": "The river keeps what it is given. It gives back less."
+                        }
+                      ],
+                      "t": "para"
+                    }
+                  ],
+                  "t": "quote"
+                },
+                {
+                  "c": [
+                    {
+                      "t": "text",
+                      "v": "He said: wait"
+                    },
+                    {
+                      "t": "br"
+                    },
+                    {
+                      "t": "text",
+                      "v": "here."
+                    }
+                  ],
+                  "t": "para"
+                },
+                {
+                  "c": [
+                    {
+                      "t": "text",
+                      "v": "Then she slept."
+                    },
+                    {
+                      "first": true,
+                      "id": "scen0002-1",
+                      "n": 3,
+                      "t": "note"
+                    }
+                  ],
+                  "t": "para"
+                }
+              ],
+              "id": "scen0002"
+            }
+          ],
+          "title": "The Ferry"
+        },
+        {
+          "scenes": [
+            {
+              "blocks": [
+                {
+                  "c": [
+                    {
+                      "t": "text",
+                      "v": "Pertanyaan itu memperhatikan masyarakat yang menyanyi di pelabuhan. Perempuan itu mengambil instrumen dan memainkan lagu tentang kemerdekaan, keadaan, dan pelajaran yang tidak pernah selesai. Masyarakat pelabuhan mendengarkan dengan perhatian, dan pertanyaan tentang keberangkatan kapal tetap menggantung."
+                    }
+                  ],
+                  "t": "para"
+                },
+                {
+                  "c": [
+                    {
+                      "t": "text",
+                      "v": "Hujan turun lagi. <!-- belum selesai"
+                    }
+                  ],
+                  "t": "para"
+                }
+              ],
+              "id": "scen0003"
+            }
+          ],
+          "title": "Pelabuhan"
+        },
+        {
+          "scenes": [
+            {
+              "blocks": [
+                {
+                  "c": [
+                    {
+                      "t": "text",
+                      "v": "A short interlude, with a "
+                    },
+                    {
+                      "c": [
+                        {
+                          "t": "text",
+                          "v": "nested "
+                        },
+                        {
+                          "c": [
+                            {
+                              "t": "text",
+                              "v": "strong"
+                            }
+                          ],
+                          "t": "strong"
+                        },
+                        {
+                          "t": "text",
+                          "v": " inside"
+                        }
+                      ],
+                      "t": "emph"
+                    },
+                    {
+                      "t": "text",
+                      "v": " emphasis."
+                    }
+                  ],
+                  "t": "para"
+                }
+              ],
+              "id": "scen0005"
+            }
+          ],
+          "title": "Interlude"
+        }
+      ],
+      "t": "part",
+      "title": "Part One: Harbour"
+    },
+    {
+      "scenes": [
+        {
+          "blocks": [
+            {
+              "c": [
+                {
+                  "t": "text",
+                  "v": "The sign read:"
+                }
+              ],
+              "t": "para"
+            },
+            {
+              "c": [
+                {
+                  "t": "text",
+                  "v": "<tag> & \"double\" 'single' {braces} # $ * _ ` [square] @ // /* \\ {{title}} #set page(width: 1cm)"
+                }
+              ],
+              "t": "para"
+            },
+            {
+              "c": [
+                {
+                  "t": "text",
+                  "v": "Nothing in it was a command."
+                }
+              ],
+              "t": "para"
+            }
+          ],
+          "id": "scen0008"
+        },
+        {
+          "blocks": [
+            {
+              "c": [
+                {
+                  "t": "text",
+                  "v": "The harbour at dusk, seen from the ferry's rail."
+                }
+              ],
+              "t": "para"
+            },
+            {
+              "alt": "The harbour at dusk",
+              "asset": "_assets/harbour-84e91f59d0ab.png",
+              "file": "/assets/harbour-84e91f59d0ab.png",
+              "src": "../../_assets/harbour-84e91f59d0ab.png",
+              "t": "image",
+              "title": "",
+              "width_pt": 328.82
+            },
+            {
+              "c": [
+                {
+                  "t": "text",
+                  "v": "A lantern seller's stall, close up."
+                }
+              ],
+              "t": "para"
+            },
+            {
+              "alt": "",
+              "asset": "_assets/lantern-307fe4b1130c.jpg",
+              "file": "/assets/lantern-307fe4b1130c.jpg",
+              "src": "../../_assets/lantern-307fe4b1130c.jpg",
+              "t": "image",
+              "title": "",
+              "width_pt": 57.6
+            },
+            {
+              "c": [
+                {
+                  "t": "text",
+                  "v": "The same harbour, an hour later."
+                }
+              ],
+              "t": "para"
+            },
+            {
+              "alt": "The harbour again",
+              "asset": "_assets/harbour-84e91f59d0ab.png",
+              "file": "/assets/harbour-84e91f59d0ab.png",
+              "src": "../../_assets/harbour-84e91f59d0ab.png",
+              "t": "image",
+              "title": "Harbour",
+              "width_pt": 328.82
+            },
+            {
+              "c": [
+                {
+                  "t": "text",
+                  "v": "The last light went out."
+                }
+              ],
+              "t": "para"
+            }
+          ],
+          "id": "scen0011"
+        }
+      ],
+      "t": "chapter",
+      "title": "Arrival"
+    },
+    {
+      "scenes": [
+        {
+          "blocks": [
+            {
+              "c": [
+                {
+                  "t": "text",
+                  "v": "The lanterns went out one by one."
+                }
+              ],
+              "t": "para"
+            }
+          ],
+          "id": "scen0010"
+        }
+      ],
+      "t": "chapter",
+      "title": "Epilogue"
+    }
+  ],
+  "docs": 7,
+  "dropped": [
+    "Nobody refers to this one.\n"
+  ],
+  "excluded": 3,
+  "id": "cmpfix01",
+  "images": 5,
+  "images_skipped": 2,
+  "lang": "en",
+  "notes": {
+    "1": [
+      {
+        "c": [
+          {
+            "t": "text",
+            "v": "The notice was in two languages."
+          }
+        ],
+        "t": "para"
+      }
+    ],
+    "2": [
+      {
+        "c": [
+          {
+            "t": "text",
+            "v": "Quiet, but not "
+          },
+          {
+            "c": [
+              {
+                "t": "text",
+                "v": "empty"
+              }
+            ],
+            "t": "emph"
+          },
+          {
+            "t": "text",
+            "v": "."
+          }
+        ],
+        "t": "para"
+      }
+    ],
+    "3": [
+      {
+        "c": [
+          {
+            "t": "text",
+            "v": "A different note with the same label."
+          }
+        ],
+        "t": "para"
+      }
+    ]
+  },
+  "title": "Lanterns on the Water",
+  "title_page": true
+}

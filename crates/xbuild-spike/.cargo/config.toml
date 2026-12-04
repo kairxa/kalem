@@ -1,0 +1,9 @@
+[target.x86_64-pc-windows-msvc]
+# Static CRT like kalem.exe (tauri-build sets it), so no VCRUNTIME140.dll is needed.
+# /ignore:4099: the MSVC CRT ships without PDBs.
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/ignore:4099"]
+
+[build]
+# M11 E0: the repo root redirects the workspace target to src-tauri/target; this
+# crate stays standalone, so it pins the default it always had (its own folder).
+target-dir = "target"

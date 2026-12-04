@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": [
+      "deb"
+    ],
+    "publisher": "Kalem",
+    "category": "Productivity",
+    "shortDescription": "A serene place to write your novel",
+    "longDescription": "Kalem is a writing app for novelists: your manuscript, notes, codex and research in one project folder of plain Markdown files, with history, focus mode and compile to PDF, DOCX and EPUB."
+  }
+}

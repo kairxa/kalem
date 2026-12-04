@@ -1,0 +1,26 @@
+{
+  "contract": "0.15",
+  "cadence": [
+    {"id": "full", "counter": 1, "confirmed": 0, "parent": null, "full": true},
+    {"id": "confirmation-49", "counter": 83, "confirmed": 48, "parent": 1, "full": false},
+    {"id": "confirmation-50", "counter": 84, "confirmed": 49, "parent": 83, "full": true},
+    {"id": "confirmation-51", "counter": 90, "confirmed": 50, "parent": 84, "full": false}
+  ],
+  "churn": {
+    "bulkRows": 2048,
+    "oldPath": "manuscript/scene.md",
+    "oldBytes": "The published scene.",
+    "unpublishedBytes": "The unpublished revision.",
+    "newPath": "manuscript/renamed.md",
+    "newBytes": "The renamed published scene.",
+    "ident": "scene01",
+    "smallSinglePut": 4000,
+    "knownOmissions": 128,
+    "unknownScope": "uncertain"
+  },
+  "sealedBoundary": {
+    "singlePutMax": 69100,
+    "acceptedBytes": 65645,
+    "rejectedBytes": 65646
+  }
+}

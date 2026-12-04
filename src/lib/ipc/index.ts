@@ -1,0 +1,644 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+
+import type { SyncBooks } from './types/SyncBooks';
+import type { SyncDevices } from './types/SyncDevices';
+import type { SyncSnapshot } from './types/SyncSnapshot';
+import type { BinderTree } from './types/BinderTree';
+import type { Collection } from './types/Collection';
+import type { CollectionSaved } from './types/CollectionSaved';
+import type { CreatedNode } from './types/CreatedNode';
+import type { DocMeta } from './types/DocMeta';
+import type { DocRead } from './types/DocRead';
+import type { ErrorKind } from './types/ErrorKind';
+import type { ExternalChange } from './types/ExternalChange';
+import type { FieldDef } from './types/FieldDef';
+import type { IpcError } from './types/IpcError';
+import type { MetaPatch } from './types/MetaPatch';
+import type { NodeKind } from './types/NodeKind';
+import type { PlotConfig } from './types/PlotConfig';
+import type { PlotlineDef } from './types/PlotlineDef';
+import type { ProjectInfo } from './types/ProjectInfo';
+import type { Ink } from './types/Ink';
+import type { ConflictArrival } from './types/ConflictArrival';
+import type { ConflictCompare } from './types/ConflictCompare';
+import type { ConflictList } from './types/ConflictList';
+import type { ConflictOutcome } from './types/ConflictOutcome';
+import type { ProjectSnapshot } from './types/ProjectSnapshot';
+import type { RecentProject } from './types/RecentProject';
+import type { StartupProject } from './types/StartupProject';
+import type { OpenProgress } from './types/OpenProgress';
+import type { CodexKindDef } from './types/CodexKindDef';
+import type { CodexKindMade } from './types/CodexKindMade';
+import type { CodexKindMove } from './types/CodexKindMove';
+import type { CodexKindPatch } from './types/CodexKindPatch';
+import type { SessionMode } from './types/SessionMode';
+import type { SessionStatus } from './types/SessionStatus';
+import type { SmartQuery } from './types/SmartQuery';
+import type { Targets } from './types/Targets';
+import type { WriteResult } from './types/WriteResult';
+import type { CheckpointReason } from './types/CheckpointReason';
+import type { Committed } from './types/Committed';
+import type { ConflictDetail } from './types/ConflictDetail';
+import type { ConflictInfo } from './types/ConflictInfo';
+import type { ConflictResolved } from './types/ConflictResolved';
+import type { Diff } from './types/Diff';
+import type { DiffGranularity } from './types/DiffGranularity';
+import type { HistoryStatus } from './types/HistoryStatus';
+import type { HistoryTrouble } from './types/HistoryTrouble';
+import type { HitRef } from './types/HitRef';
+import type { ReplaceResult } from './types/ReplaceResult';
+import type { Resolution } from './types/Resolution';
+import type { RestoreResult } from './types/RestoreResult';
+import type { SearchQuery } from './types/SearchQuery';
+import type { SearchResults } from './types/SearchResults';
+import type { StatsSeries } from './types/StatsSeries';
+import type { SystemFont } from './types/SystemFont';
+import type { Version } from './types/Version';
+import type { VersionDoc } from './types/VersionDoc';
+import type { Alias } from './types/Alias';
+import type { AppCapabilities } from './types/AppCapabilities';
+import type { CodexCreated } from './types/CodexCreated';
+import type { CodexEntry } from './types/CodexEntry';
+import type { CodexKind } from './types/CodexKind';
+import type { CodexPatch } from './types/CodexPatch';
+import type { CodexPattern } from './types/CodexPattern';
+import type { GeneratedName } from './types/GeneratedName';
+import type { BookPatch } from './types/BookPatch';
+import type { FamilyCreated } from './types/FamilyCreated';
+import type { FamilyPlan } from './types/FamilyPlan';
+import type { FamilyRelation } from './types/FamilyRelation';
+import type { FamilyRequest } from './types/FamilyRequest';
+import type { FamilySuggestion } from './types/FamilySuggestion';
+import type { BoardData } from './types/BoardData';
+import type { BoardEdge } from './types/BoardEdge';
+import type { BoardInfo } from './types/BoardInfo';
+import type { BoardNode } from './types/BoardNode';
+import type { Mention } from './types/Mention';
+import type { MentionsUpdated } from './types/MentionsUpdated';
+import type { NameFilter } from './types/NameFilter';
+import type { NamesInfo } from './types/NamesInfo';
+import type { TemplateInfo } from './types/TemplateInfo';
+import type { CompileConfig } from './types/CompileConfig';
+import type { CompilePreset } from './types/CompilePreset';
+import type { CompileProgress } from './types/CompileProgress';
+import type { CompileResult } from './types/CompileResult';
+import type { AssetAdded } from './types/AssetAdded';
+import type { AssetInfo } from './types/AssetInfo';
+import type { ImportKind } from './types/ImportKind';
+import type { ImportProgress } from './types/ImportProgress';
+import type { ImportResult } from './types/ImportResult';
+import type { ThemeFile } from './types/ThemeFile';
+import type { ThemesListing } from './types/ThemesListing';
+import type { VibrancyEffect } from './types/VibrancyEffect';
+import type { VibrancyResult } from './types/VibrancyResult';
+import type { ReportDetails } from './types/ReportDetails';
+import type { ReportDraft } from './types/ReportDraft';
+import type { ReportResult } from './types/ReportResult';
+import type { PackId } from './types/PackId';
+import type { PacksStatus } from './types/PacksStatus';
+import type { ThesaurusResult } from './types/ThesaurusResult';
+import type { UpdateRestart } from './types/UpdateRestart';
+import type { UpdateSettingsPatch } from './types/UpdateSettingsPatch';
+import type { UpdateStatus } from './types/UpdateStatus';
+import type { TrashDeleted } from './types/TrashDeleted';
+import type { RevisionEnded } from './types/RevisionEnded';
+import type { RevisionMarks } from './types/RevisionMarks';
+import type { RevisionStatus } from './types/RevisionStatus';
+import type { ResearchAdded } from './types/ResearchAdded';
+import type { ResearchCreated } from './types/ResearchCreated';
+import type { ResearchListing } from './types/ResearchListing';
+import type { ResearchRemoved } from './types/ResearchRemoved';
+import type { WebClipResult } from './types/WebClipResult';
+import type { CalendarConfig } from './types/CalendarConfig';
+import type { CustomCalendar } from './types/CustomCalendar';
+import type { DateInput } from './types/DateInput';
+import type { ParsedWhen } from './types/ParsedWhen';
+import type { TimelineCodexPatch } from './types/TimelineCodexPatch';
+import type { TimelineEvent } from './types/TimelineEvent';
+import type { TimelineScenePatch } from './types/TimelineScenePatch';
+import type { TimelineSnapshot } from './types/TimelineSnapshot';
+import type { TimelineEventPatch } from './types/TimelineEventPatch';
+import type { CommandName } from './types/commands';
+import type { AiCommandName } from './types/ai-commands';
+import type { SyncCommandName } from './types/sync-commands';
+import {
+  ASSETS_CHANGED,
+  CODEX_CHANGED,
+  COLLECTIONS_CHANGED,
+  COMMITTED,
+  COMPILE_PROGRESS,
+  EXTERNAL_CHANGE,
+  IMPORT_PROGRESS,
+  PACKS_CHANGED,
+  MENTIONS_UPDATED,
+  OPEN_PROGRESS,
+  PROJECT_RELOADED,
+  RESEARCH_CHANGED,
+  REVISIONS_CHANGED,
+  SYNC_CONFLICT,
+  SYNC_STATUS,
+  CONFLICT_ARRIVAL,
+  TIMELINE_CHANGED,
+} from './types/events';
+
+export type { BinderNode } from './types/BinderNode';
+export type { UpdateFailure } from './types/UpdateFailure';
+export type { UpdateRestart } from './types/UpdateRestart';
+export type { StartupProject } from './types/StartupProject';
+export type { OpenProgress } from './types/OpenProgress';
+export type { CodexKindDef, CodexKindMade, CodexKindMove, CodexKindPatch };
+export type { ReportDetails } from './types/ReportDetails';
+export type { ReportDraft } from './types/ReportDraft';
+export type { ReportFailure } from './types/ReportFailure';
+export type { ReportOs } from './types/ReportOs';
+export type { ReportResult } from './types/ReportResult';
+export type { ReportScreenshot } from './types/ReportScreenshot';
+export type { UpdateSettingsPatch } from './types/UpdateSettingsPatch';
+export type { UpdateStatus } from './types/UpdateStatus';
+export type { CountUnit } from './types/CountUnit';
+export type { Counts } from './types/Counts';
+export type { Ink } from './types/Ink';
+export type { TagDef } from './types/TagDef';
+export type { CollectionKind } from './types/CollectionKind';
+export type { FieldType } from './types/FieldType';
+export type { PlotlineDef } from './types/PlotlineDef';
+export type { BeatDef } from './types/BeatDef';
+export type { PlotColumn } from './types/PlotColumn';
+export type { PlotConfig } from './types/PlotConfig';
+export type { PlotStructure } from './types/PlotStructure';
+export type { TextScope } from './types/TextScope';
+export type { JsonValue } from './types/serde_json/JsonValue';
+export type { ConflictSource } from './types/ConflictSource';
+export type { CountsDelta } from './types/CountsDelta';
+export type { DayStat } from './types/DayStat';
+export type { DiffOp } from './types/DiffOp';
+export type { DocChange } from './types/DocChange';
+export type { SearchHit } from './types/SearchHit';
+export type { SearchScope } from './types/SearchScope';
+export type { SystemFont } from './types/SystemFont';
+export type { VersionKind } from './types/VersionKind';
+export type { AliasCase } from './types/AliasCase';
+export type { Commonness } from './types/Commonness';
+export type { CultureInfo } from './types/CultureInfo';
+export type { GenderFilter } from './types/GenderFilter';
+export type { NameGender } from './types/NameGender';
+export type { NameOrder } from './types/NameOrder';
+export type { NamePart } from './types/NamePart';
+export type { NamePartKind } from './types/NamePartKind';
+export type { NameSource } from './types/NameSource';
+export type { CompileFormat } from './types/CompileFormat';
+export type { CompileParagraphs } from './types/CompileParagraphs';
+export type { CompileComments } from './types/CompileComments';
+export type { CompileSuggestions } from './types/CompileSuggestions';
+export type { CompileScope } from './types/CompileScope';
+export type { CompileWarning } from './types/CompileWarning';
+export type { PageSize } from './types/PageSize';
+export type { CompileConfig, CompilePreset, CompileProgress, CompileResult };
+export type { ImportIssue } from './types/ImportIssue';
+export type { ImportIssueKind } from './types/ImportIssueKind';
+export type { ImportReport } from './types/ImportReport';
+export type { AssetAdded, AssetInfo, ImportKind, ImportProgress, ImportResult, TrashDeleted };
+export type { ThemeFile, ThemesListing, VibrancyEffect, VibrancyResult };
+export type { EntryName } from './types/EntryName';
+export type { FamilyLink } from './types/FamilyLink';
+export type { FamilyMember } from './types/FamilyMember';
+export type { FamilyNote } from './types/FamilyNote';
+export type { FamilyRelation } from './types/FamilyRelation';
+export type { FamilyRole } from './types/FamilyRole';
+export type { FamilyRules } from './types/FamilyRules';
+export type { FamilySide } from './types/FamilySide';
+export type { LineRule } from './types/LineRule';
+export type { BookPatch, FamilyCreated, FamilyPlan, FamilyRequest, FamilySuggestion };
+export type { BoardEdgeKind } from './types/BoardEdgeKind';
+export type { BoardData, BoardEdge, BoardInfo, BoardNode };
+export type { ResearchItem } from './types/ResearchItem';
+export type { ResearchKind } from './types/ResearchKind';
+export type { ResearchRefusal } from './types/ResearchRefusal';
+export type { ClipFailure } from './types/ClipFailure';
+export type { PackFailure } from './types/PackFailure';
+export type { PackInfo } from './types/PackInfo';
+export type { PackId, PacksStatus, ThesaurusResult };
+export type { RevisionEnded, RevisionMarks, RevisionStatus, ResearchAdded, ResearchCreated, ResearchListing, ResearchRemoved, WebClipResult };
+export type {
+  Alias,
+  CodexCreated,
+  CodexEntry,
+  CodexKind,
+  CodexPatch,
+  CodexPattern,
+  GeneratedName,
+  Mention,
+  MentionsUpdated,
+  NameFilter,
+  NamesInfo,
+  TemplateInfo,
+};
+export type {
+  CheckpointReason,
+  Committed,
+  ConflictDetail,
+  ConflictInfo,
+  ConflictArrival, ConflictCompare, ConflictList, ConflictOutcome,
+  ConflictResolved,
+  Diff,
+  DiffGranularity,
+  HistoryStatus,
+  HistoryTrouble,
+  HitRef,
+  ReplaceResult,
+  Resolution,
+  RestoreResult,
+  SearchQuery,
+  SearchResults,
+  StatsSeries,
+  Version,
+  VersionDoc,
+};
+export type {
+  AppCapabilities,
+  ProjectInfo,
+  SessionMode,
+  SessionStatus,
+  Targets,
+  BinderTree,
+  Collection,
+  CollectionSaved,
+  CreatedNode,
+  DocMeta,
+  DocRead,
+  ErrorKind,
+  ExternalChange,
+  FieldDef,
+  MetaPatch,
+  NodeKind,
+  ProjectSnapshot,
+  RecentProject,
+  SmartQuery,
+  WriteResult,
+};
+export * as events from './types/events';
+export { COMMANDS } from './types/commands';
+
+export class KalemError extends Error {
+  readonly kind: ErrorKind;
+  readonly cmd: string;
+
+  constructor(cmd: string, kind: ErrorKind, message: string) {
+    super(`${cmd}: ${message}`);
+    this.name = 'KalemError';
+    this.cmd = cmd;
+    this.kind = kind;
+  }
+}
+
+function toKalemError(cmd: string, e: unknown): KalemError {
+  if (e && typeof e === 'object' && 'kind' in e && 'message' in e) {
+    const { kind, message } = e as IpcError;
+    return new KalemError(cmd, kind, message);
+  }
+  return new KalemError(cmd, 'internal', e instanceof Error ? e.message : String(e));
+}
+
+export interface IpcLogEntry {
+  type: 'invoke' | 'event';
+  cmd: string;
+  args?: unknown;
+  result?: unknown;
+  error?: unknown;
+  ms: number;
+}
+
+declare global {
+  interface Window {
+    __kalemIpcLog?: IpcLogEntry[];
+  }
+}
+
+export const IPC_LOG_CAP = 500;
+
+const REDACTED = '[redacted]';
+const SYNC_PRIVATE_FIELDS = ['password', 'currentPassword', 'newPassword', 'recoveryKey', 'code', 'label', 'root', 'folder', 'path'];
+
+const redact = (cmd: string, args?: Record<string, unknown>) => {
+  let out = args && 'key' in args ? { ...args, key: REDACTED } : args;
+  if (out && cmd.startsWith('sync_')) {
+    const next: Record<string, unknown> = { ...out };
+    for (const field of SYNC_PRIVATE_FIELDS) {
+      if (field in next) next[field] = REDACTED;
+    }
+    if (typeof next.login === 'string') next.login = REDACTED;
+    else if (next.login != null && typeof next.login === 'object')
+      next.login = { ...next.login, value: REDACTED };
+    if (cmd === 'sync_answer' && next.id && typeof next.id === 'object' && 'key' in next.id) {
+      next.id = { ...next.id, key: REDACTED };
+    }
+    out = next;
+  }
+  return out;
+};
+
+function redactConflict(conflict: ConflictInfo): ConflictInfo {
+  return conflict.source === 'kalem-sync'
+    ? { ...conflict, path: REDACTED, title: REDACTED }
+    : conflict;
+}
+
+function redactError(error: unknown): unknown {
+  if (error == null) return error;
+  if (typeof error === 'object' && 'kind' in error) return { kind: error.kind, message: REDACTED };
+  return REDACTED;
+}
+
+function redactResult(cmd: string, result: unknown): unknown {
+  if (cmd === 'sync_kit' || cmd === 'sync_passphrase' || cmd === 'sync_most_synced') return REDACTED;
+  if (!result) return result;
+  if (cmd === 'sync_books') {
+    const reply = result as SyncBooks;
+    return reply.kind === 'listed' ? {
+      ...reply,
+      books: reply.books.map((book) => ({
+        ...book,
+        title: book.title === null ? null : REDACTED,
+        here: book.here === null ? null : REDACTED,
+      })),
+    } : reply;
+  }
+  if (cmd === 'sync_devices') {
+    const reply = result as SyncDevices;
+    return reply.kind === 'listed' ? {
+      ...reply,
+      devices: reply.devices.map((device) => ({ ...device, label: device.label === null ? null : REDACTED })),
+    } : reply;
+  }
+  if (cmd === SYNC_CONFLICT) return (result as ConflictInfo[]).map(redactConflict);
+  if (cmd === CONFLICT_ARRIVAL) {
+    const arrival = result as ConflictArrival;
+    return {
+      ...arrival,
+      list: { ...arrival.list, conflicts: arrival.list.conflicts.map(redactConflict) },
+      fresh: arrival.fresh.map(redactConflict),
+    };
+  }
+  if (cmd !== 'sync_status' && cmd !== SYNC_STATUS) return result;
+  const snapshot = result as SyncSnapshot;
+  const { ask, book, enable, fetch } = snapshot;
+  return {
+    ...snapshot,
+    ask: ask?.kind === 'remote_missing' || ask?.kind === 'older_copy' ? { ...ask, id: { kind: ask.id.kind }, name: null }
+      : ask?.kind === 'bulk_delete' ? { ...ask, titles: [] }
+      : ask?.kind === 'join_existing' ? { ...ask, title: REDACTED }
+      : ask,
+    book: book && {
+      ...book,
+      key_notices: book.key_notices.map((notice) => ({ ...notice, name: null, node_id: null })),
+      round_notices: book.round_notices.map((notice) => ({ ...notice, text: REDACTED })),
+    },
+    enable: enable.kind === 'failed' ? { ...enable, error: redactError(enable.error) } : enable,
+    fetch: fetch.kind === 'idle' ? fetch : {
+      ...fetch,
+      root: REDACTED,
+      ...(fetch.kind === 'failed' && { error: redactError(fetch.error) }),
+    },
+  };
+}
+
+function logIpc(entry: IpcLogEntry): void {
+  if (!import.meta.env.DEV && import.meta.env.MODE !== 'mock') return;
+  entry.args = redact(entry.cmd, entry.args as Record<string, unknown> | undefined);
+  entry.result = redactResult(entry.cmd, entry.result);
+  if (entry.cmd.startsWith('sync_') && entry.error !== undefined) entry.error = redactError(entry.error);
+  const log = (window.__kalemIpcLog ??= []);
+  log.push(entry);
+  if (log.length > IPC_LOG_CAP) log.splice(0, log.length - IPC_LOG_CAP);
+  console.debug('[ipc]', entry.cmd, entry);
+}
+
+const RECENT_ERRORS_MAX = 20;
+const recentErrors: string[] = [];
+
+export function recentErrorKinds(): string[] {
+  return [...recentErrors];
+}
+
+function noteError(cmd: string, kind: string): void {
+  const k = `${cmd}:${kind}`;
+  if (!/^[a-z_]+:[a-z_]+$/.test(k) || recentErrors.at(-1) === k) return;
+  recentErrors.push(k);
+  if (recentErrors.length > RECENT_ERRORS_MAX) recentErrors.splice(0, recentErrors.length - RECENT_ERRORS_MAX);
+}
+
+export async function call<T>(cmd: CommandName | AiCommandName | SyncCommandName, args?: Record<string, unknown>): Promise<T> {
+  const t0 = performance.now();
+  try {
+    const result = await invoke<T>(cmd, args);
+    logIpc({ type: 'invoke', cmd, args, result, ms: performance.now() - t0 });
+    return result;
+  } catch (e) {
+    logIpc({ type: 'invoke', cmd, args, error: e, ms: performance.now() - t0 });
+    const err = toKalemError(cmd, e);
+    noteError(cmd, err.kind);
+    throw err;
+  }
+}
+
+export const ipc = {
+  projectCreate: (path: string, title: string) => call<ProjectSnapshot>('project_create', { path, title }),
+  projectOpen: (path: string) => call<ProjectSnapshot>('project_open', { path }),
+  projectClose: () => call<void>('project_close'),
+  projectFlush: () => call<void>('project_flush'),
+  recentProjects: () => call<RecentProject[]>('recent_projects'),
+  appCapabilities: () => call<AppCapabilities>('app_capabilities'),
+  projectStartup: () => call<StartupProject | null>('project_startup'),
+  projectStartupDone: (opened: boolean) => call<void>('project_startup_done', { opened }),
+  guideOpen: (lang: string) => call<ProjectSnapshot>('guide_open', { lang }),
+
+  binderTree: () => call<BinderTree>('binder_tree'),
+  nodeCreate: (parent: string, kind: NodeKind, title: string, index?: number | null, template?: string | null, meta?: MetaPatch | null) =>
+    call<CreatedNode>('node_create', { parent, kind, title, index: index ?? null, template: template ?? null, ...(meta ? { meta } : {}) }),
+  nodeMove: (id: string, parent: string, index: number) => call<BinderTree>('node_move', { id, parent, index }),
+  nodeRename: (id: string, title: string) => call<BinderTree>('node_rename', { id, title }),
+  nodeRenameFile: (id: string) => call<BinderTree>('node_rename_file', { id }),
+  nodeTrash: (id: string) => call<BinderTree>('node_trash', { id }),
+  nodeRestore: (id: string) => call<BinderTree>('node_restore', { id }),
+
+  docRead: (id: string) => call<DocRead>('doc_read', { id }),
+  docWrite: (id: string, body: string, baseHash: string) => call<WriteResult>('doc_write', { id, body, baseHash }),
+  docSetMeta: (id: string, patch: MetaPatch) => call<DocMeta>('doc_set_meta', { id, patch }),
+  recoverySave: (id: string, title: string, body: string) => call<string>('recovery_save', { id, title, body }),
+
+  targetsSet: (targets: Targets) => call<ProjectInfo>('targets_set', { targets }),
+  sessionStatus: (mode: SessionMode) => call<SessionStatus>('session_status', { mode }),
+
+  collectionsList: () => call<Collection[]>('collections_list'),
+  collectionSave: (collection: Collection) => call<CollectionSaved>('collection_save', { collection }),
+  collectionDelete: (id: string) => call<Collection[]>('collection_delete', { id }),
+  collectionEval: (id: string) => call<string[]>('collection_eval', { id }),
+  collectionPreview: (query: SmartQuery) => call<string[]>('collection_preview', { query }),
+  fieldsSet: (fields: FieldDef[]) => call<ProjectInfo>('fields_set', { fields }),
+
+  historyStatus: () => call<HistoryStatus>('history_status'),
+  historyList: (id: string | null) => call<Version[]>('history_list', { id }),
+  historyChanges: (version: string) => call<VersionDoc[]>('history_changes', { version }),
+  historyCheckpoint: (reason: CheckpointReason) => call<Version | null>('history_checkpoint', { reason }),
+  historySnapshot: (title: string | null) => call<Version>('history_snapshot', { title }),
+  historyCompare: (id: string, from: string, to: string | null, granularity: DiffGranularity) =>
+    call<Diff>('history_compare', { id, from, to, granularity }),
+  historyRestore: (id: string | null, version: string) => call<RestoreResult>('history_restore', { id, version }),
+  statsSeries: (days: number) => call<StatsSeries>('stats_series', { days }),
+
+  regexCheck: (pattern: string) => call<string | null>('regex_check', { pattern }),
+  search: (query: SearchQuery) => call<SearchResults>('search', { query }),
+  replacePreview: (query: SearchQuery, replacement: string) => call<SearchResults>('replace_preview', { query, replacement }),
+  replaceApply: (query: SearchQuery, replacement: string, hits: HitRef[] | null) =>
+    call<ReplaceResult>('replace_apply', { query, replacement, hits }),
+
+  conflictsList: () => call<ConflictInfo[]>('conflicts_list'),
+  conflictRead: (id: string, granularity: DiffGranularity, instance?: string) => call<ConflictDetail>('conflict_read', { id, granularity, ...(instance ? { instance } : {}) }),
+  conflictResolve: (id: string, resolution: Resolution, instance?: string) => call<ConflictResolved>('conflict_resolve', { id, resolution, ...(instance ? { instance } : {}) }),
+  conflictsOpen: (instance: string) => call<ConflictList>('conflicts_open', { instance }),
+  conflictAcknowledge: (instance: string, id: string) => call<ConflictList>('conflict_acknowledge', { instance, id }),
+  conflictCompare: (instance: string, id: string, granularity: DiffGranularity) => call<ConflictCompare>('conflict_compare', { instance, id, granularity }),
+  conflictChoose: (instance: string, id: string, revision: string, resolution: Resolution, preparedOnly?: true) =>
+    call<ConflictOutcome>('conflict_choose', { instance, id, revision, resolution, ...(preparedOnly ? { preparedOnly } : {}) }),
+  conflictDiscard: (instance: string, id: string, revision: string, resolution: Resolution) =>
+    call<ConflictCompare>('conflict_discard', { instance, id, revision, resolution }),
+
+  fontsList: () => call<SystemFont[]>('fonts_list'),
+
+  codexList: () => call<CodexEntry[]>('codex_list'),
+  codexCreate: (kind: CodexKind, customKind: string | null, title: string, aliases: Alias[], template: string | null) =>
+    call<CodexCreated>('codex_create', { kind, customKind, title, aliases, template }),
+  codexKindCreate: (name: string, color: Ink) => call<CodexKindMade>('codex_kind_create', { name, color }),
+  codexKindSet: (id: string, patch: CodexKindPatch) => call<ProjectInfo>('codex_kind_set', { id, patch }),
+  codexKindDelete: (id: string, moveTo: CodexKindMove | null) => call<ProjectInfo>('codex_kind_delete', { id, moveTo }),
+  codexSet: (id: string, patch: CodexPatch) => call<CodexEntry>('codex_set', { id, patch }),
+  codexFromName: (name: GeneratedName) => call<CodexCreated>('codex_from_name', { name }),
+  codexPatterns: () => call<CodexPattern[]>('codex_patterns'),
+  mentions: (entryId: string) => call<Mention[]>('mentions', { entryId }),
+  templatesList: () => call<TemplateInfo[]>('templates_list'),
+  templateSave: (from: string, title: string) => call<TemplateInfo[]>('template_save', { from, title }),
+
+  namesInfo: () => call<NamesInfo>('names_info'),
+  namesGenerate: (filter: NameFilter) => call<GeneratedName[]>('names_generate', { filter }),
+  namesShortlist: () => call<GeneratedName[]>('names_shortlist'),
+  namesShortlistSet: (names: GeneratedName[]) => call<GeneratedName[]>('names_shortlist_set', { names }),
+  namesShortlistToggle: (name: GeneratedName, on: boolean) => call<GeneratedName[]>('names_shortlist_toggle', { name, on }),
+
+  compileConfig: () => call<CompileConfig>('compile_config'),
+  compileConfigSet: (config: CompileConfig) => call<CompileConfig>('compile_config_set', { config }),
+  compile: (preset: CompilePreset, path: string) => call<CompileResult>('compile', { preset, path }),
+  compileReveal: (path: string) => call<null>('compile_reveal', { path }),
+
+  assetsList: () => call<AssetInfo[]>('assets_list'),
+  assetAdd: (name: string, data: string) => call<AssetAdded>('asset_add', { name, data }),
+  assetImport: (path: string) => call<AssetAdded>('asset_import', { path }),
+  trashDelete: (id: string) => call<TrashDeleted>('trash_delete', { id }),
+  trashEmpty: () => call<TrashDeleted>('trash_empty'),
+  importProject: (kind: ImportKind, source: string, dest: string, lang: string) =>
+    call<ImportResult>('import_project', { kind, source, dest, lang }),
+
+  themesList: () => call<ThemesListing>('themes_list'),
+  themeImport: (path: string, replace = false) => call<ThemeFile>('theme_import', { path, replace }),
+  themeRemove: (file: string) => call<ThemesListing>('theme_remove', { file }),
+  windowVibrancySet: (effect: VibrancyEffect, dark: boolean) => call<VibrancyResult>('window_vibrancy_set', { effect, dark }),
+
+  revisionStatus: () => call<RevisionStatus>('revision_status'),
+  revisionStart: () => call<RevisionStatus>('revision_start'),
+  revisionEnd: () => call<RevisionEnded>('revision_end'),
+  revisionMarks: (id: string, body: string) => call<RevisionMarks>('revision_marks', { id, body }),
+  revisionCompare: (id: string, round: number, granularity: DiffGranularity) =>
+    call<Diff>('revision_compare', { id, round, granularity }),
+
+  researchList: () => call<ResearchListing>('research_list'),
+  researchImport: (paths: string[]) => call<ResearchAdded>('research_import', { paths }),
+  researchAdd: (name: string, data: string) => call<ResearchAdded>('research_add', { name, data }),
+  researchNoteCreate: (title: string) => call<ResearchCreated>('research_note_create', { title }),
+  researchOpen: (path: string) => call<null>('research_open', { path }),
+  researchReveal: (path: string) => call<null>('research_reveal', { path }),
+  researchRemove: (path: string) => call<ResearchRemoved>('research_remove', { path }),
+  webClip: (url: string, images: boolean, job: number) => call<WebClipResult>('web_clip', { url, images, job }),
+  webClipCancel: (job: number) => call<null>('web_clip_cancel', { job }),
+  webClipText: (url: string, title: string, text: string) => call<WebClipResult>('web_clip_text', { url, title, text }),
+
+  pointerShow: () => call<null>('pointer_show'),
+
+  plotlinesSet: (plotlines: PlotlineDef[]) => call<ProjectInfo>('plotlines_set', { plotlines }),
+  plotSet: (plot: PlotConfig) => call<ProjectInfo>('plot_set', { plot }),
+
+  bookSet: (patch: BookPatch) => call<ProjectInfo>('book_set', { patch }),
+
+  timelineSnapshot: (lang: string) => call<TimelineSnapshot>('timeline_snapshot', { lang }),
+  timelineParse: (text: string) => call<ParsedWhen>('timeline_parse', { text }),
+  timelineCompose: (input: DateInput) => call<ParsedWhen>('timeline_compose', { input }),
+  timelineFormat: (calendar: CalendarConfig, whens: string[]) => call<string[]>('timeline_format', { calendar, whens }),
+  timelinePresets: () => call<CustomCalendar[]>('timeline_presets'),
+  timelineCalendarSet: (calendar: CalendarConfig, secondary: CalendarConfig | null) =>
+    call<TimelineSnapshot>('timeline_calendar_set', { calendar, secondary }),
+  timelineEventCreate: (event: TimelineEvent) => call<TimelineSnapshot>('timeline_event_create', { event }),
+  timelineEventUpdate: (id: string, patch: TimelineEventPatch) => call<TimelineSnapshot>('timeline_event_update', { id, patch }),
+  timelineEventRestore: (id: string) => call<TimelineSnapshot>('timeline_event_restore', { id }),
+  timelineEventDelete: (id: string) => call<TimelineSnapshot>('timeline_event_delete', { id }),
+  timelineSceneSet: (id: string, patch: TimelineScenePatch) => call<TimelineSnapshot>('timeline_scene_set', { id, patch }),
+  timelineCodexSet: (id: string, patch: TimelineCodexPatch) => call<TimelineSnapshot>('timeline_codex_set', { id, patch }),
+  familySuggest: (request: FamilyRequest) => call<FamilySuggestion>('family_suggest', { request }),
+  familyCreate: (plan: FamilyPlan) => call<FamilyCreated>('family_create', { plan }),
+  codexFamilyLink: (fromId: string, relation: FamilyRelation, ofId: string) =>
+    call<CodexEntry[]>('codex_family_link', { fromId, relation, ofId }),
+  codexFamilyUnlink: (aId: string, bId: string, relation?: FamilyRelation | null) =>
+    call<CodexEntry[]>('codex_family_unlink', { aId, bId, relation: relation ?? null }),
+  boardList: () => call<BoardInfo[]>('board_list'),
+  boardRead: (id: string) => call<BoardData>('board_read', { id }),
+  boardCreate: (name: string, nodes?: BoardNode[], edges?: BoardEdge[]) =>
+    call<BoardData>('board_create', { name, nodes: nodes ?? null, edges: edges ?? null }),
+  boardSave: (id: string, nodes: BoardNode[], edges: BoardEdge[], expectedRev?: string | null) =>
+    call<BoardData>('board_save', { id, nodes, edges, expectedRev: expectedRev ?? null }),
+  boardRename: (id: string, name: string) => call<BoardInfo>('board_rename', { id, name }),
+  boardDelete: (id: string) => call<null>('board_delete', { id }),
+
+  updateStatus: () => call<UpdateStatus>('update_status'),
+  updateSettingsSet: (patch: UpdateSettingsPatch) => call<UpdateStatus>('update_settings_set', { patch }),
+  updateCheck: (manual: boolean) => call<UpdateStatus>('update_check', { manual }),
+  updateInstall: () => call<UpdateStatus>('update_install'),
+  updateTakeRestart: () => call<UpdateRestart | null>('update_take_restart'),
+
+  reportDetails: () => call<ReportDetails>('report_details'),
+  reportSend: (report: ReportDraft) => call<ReportResult>('report_send', { report }),
+
+  packsStatus: () => call<PacksStatus>('packs_status'),
+  packDownload: (id: PackId) => call<PacksStatus>('pack_download', { id }),
+  packCancel: (id: PackId) => call<PacksStatus>('pack_cancel', { id }),
+  packImport: (id: PackId, path: string, signaturePath?: string | null) =>
+    call<PacksStatus>('pack_import', { id, path, signaturePath: signaturePath ?? null }),
+  packRemove: (id: PackId) => call<PacksStatus>('pack_remove', { id }),
+  packWasmBytes: (id: PackId) => call<string>('pack_wasm_bytes', { id }),
+  packDictAdd: (word: string) => call<PacksStatus>('pack_dict_add', { word }),
+  packDictRemove: (word: string) => call<PacksStatus>('pack_dict_remove', { word }),
+  packRuleIgnore: (rule: string) => call<PacksStatus>('pack_rule_ignore', { rule }),
+  packRuleRestore: (rule: string) => call<PacksStatus>('pack_rule_restore', { rule }),
+  thesaurusLookup: (word: string) => call<ThesaurusResult>('thesaurus_lookup', { word }),
+} as const;
+
+export function on<T>(name: string, cb: (payload: T) => void): Promise<UnlistenFn> {
+  return listen<T>(name, (event) => {
+    logIpc({ type: 'event', cmd: name, result: event.payload, ms: 0 });
+    cb(event.payload);
+  });
+}
+
+export const onExternalChange = (cb: (change: ExternalChange) => void) => on(EXTERNAL_CHANGE, cb);
+export const onProjectReloaded = (cb: (snapshot: ProjectSnapshot) => void) => on(PROJECT_RELOADED, cb);
+export const onCollectionsChanged = (cb: (collections: Collection[]) => void) => on(COLLECTIONS_CHANGED, cb);
+export const onCommitted = (cb: (committed: Committed) => void) => on(COMMITTED, cb);
+export const onConflictArrival = (cb: (arrival: ConflictArrival) => void) => on(CONFLICT_ARRIVAL, cb);
+export const onSyncConflict = (cb: (conflicts: ConflictInfo[]) => void) => on(SYNC_CONFLICT, cb);
+export const onCodexChanged = (cb: (entries: CodexEntry[]) => void) => on(CODEX_CHANGED, cb);
+export const onMentionsUpdated = (cb: (update: MentionsUpdated) => void) => on(MENTIONS_UPDATED, cb);
+export const onCompileProgress = (cb: (progress: CompileProgress) => void) => on(COMPILE_PROGRESS, cb);
+export const onAssetsChanged = (cb: (assets: AssetInfo[]) => void) => on(ASSETS_CHANGED, cb);
+export const onImportProgress = (cb: (progress: ImportProgress) => void) => on(IMPORT_PROGRESS, cb);
+export const onOpenProgress = (cb: (progress: OpenProgress) => void) => on(OPEN_PROGRESS, cb);
+export const onRevisionsChanged = (cb: (status: RevisionStatus) => void) => on(REVISIONS_CHANGED, cb);
+export const onResearchChanged = (cb: (listing: ResearchListing) => void) => on(RESEARCH_CHANGED, cb);
+export const onPacksChanged = (cb: (status: PacksStatus) => void) => on(PACKS_CHANGED, cb);
+export const onTimelineChanged = (cb: () => void) => on(TIMELINE_CHANGED, cb);

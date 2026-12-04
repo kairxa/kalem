@@ -1,0 +1,307 @@
+---
+source: src/core/tests/compile.rs
+expression: book
+---
+id: cmpfix01
+title: Lanterns on the Water
+author: Ayu Lestari
+lang: en
+title_page: true
+chapter_level: 2
+divisions:
+  - t: part
+    title: "Part One: Harbour"
+    chapters:
+      - title: The Ferry
+        scenes:
+          - id: scen0001
+            blocks:
+              - t: para
+                c:
+                  - t: text
+                    v: "The ferry left at "
+                  - t: emph
+                    c:
+                      - t: text
+                        v: dusk
+                  - t: text
+                    v: ", and "
+                  - t: strong
+                    c:
+                      - t: text
+                        v: nobody
+                  - t: text
+                    v: " waved. It was "
+                  - t: strike
+                    c:
+                      - t: text
+                        v: late
+                  - t: text
+                    v: " early, and the "
+                  - t: code
+                    v: lamp
+                  - t: text
+                    v: " code said "
+                  - t: code
+                    v: "ON"
+                  - t: text
+                    v: "."
+              - t: heading
+                level: 4
+                c:
+                  - t: text
+                    v: On deck
+              - t: para
+                c:
+                  - t: text
+                    v: "She read the "
+                  - t: link
+                    url: "https://example.com/notice"
+                    title: Notice
+                    auto: false
+                    c:
+                      - t: text
+                        v: harbour notice
+                  - t: text
+                    v: " twice"
+                  - t: note
+                    id: scen0001-1
+                    n: 1
+                  - t: text
+                    v: " and again"
+                  - t: note
+                    id: scen0001-1
+                    n: 1
+                  - t: text
+                    v: ", then the address "
+                  - t: link
+                    url: "https://example.com/ferry"
+                    title: ""
+                    auto: true
+                    c:
+                      - t: text
+                        v: "https://example.com/ferry"
+                  - t: text
+                    v: " and "
+                  - t: link
+                    url: "http://www.example.org"
+                    title: ""
+                    auto: false
+                    c:
+                      - t: text
+                        v: www.example.org
+                  - t: text
+                    v: " on the wall."
+              - t: para
+                c:
+                  - t: text
+                    v: Rain fell on the deck. Lanterns burned. The end of the first part.
+              - t: scene_break
+              - t: para
+                c:
+                  - t: text
+                    v: After the break the river was quiet.
+                  - t: note
+                    id: scen0001-2
+                    n: 2
+          - id: scen0002
+            blocks:
+              - t: para
+                c:
+                  - t: text
+                    v: "Things she carried:"
+              - t: list
+                ordered: false
+                start: 1
+                items:
+                  - - t: para
+                      c:
+                        - t: text
+                          v: a lantern
+                  - - t: para
+                      c:
+                        - t: text
+                          v: a map
+                    - t: list
+                      ordered: false
+                      start: 1
+                      items:
+                        - - t: para
+                            c:
+                              - t: text
+                                v: folded twice
+                        - - t: para
+                            c:
+                              - t: text
+                                v: torn
+                  - - t: para
+                      c:
+                        - t: text
+                          v: a letter
+              - t: list
+                ordered: true
+                start: 3
+                items:
+                  - - t: para
+                      c:
+                        - t: text
+                          v: first stop
+                  - - t: para
+                      c:
+                        - t: text
+                          v: second stop
+              - t: quote
+                c:
+                  - t: para
+                    c:
+                      - t: text
+                        v: The river keeps what it is given. It gives back less.
+              - t: para
+                c:
+                  - t: text
+                    v: "He said: wait"
+                  - t: br
+                  - t: text
+                    v: here.
+              - t: image
+                src: images/lantern.png
+                alt: A lantern on the water
+                title: Lantern
+                asset: ~
+              - t: para
+                c:
+                  - t: text
+                    v: Then she slept.
+                  - t: note
+                    id: scen0002-1
+                    n: 3
+      - title: Pelabuhan
+        scenes:
+          - id: scen0003
+            blocks:
+              - t: para
+                c:
+                  - t: text
+                    v: "Pertanyaan itu memperhatikan masyarakat yang menyanyi di pelabuhan. Perempuan itu mengambil instrumen dan memainkan lagu tentang kemerdekaan, keadaan, dan pelajaran yang tidak pernah selesai. Masyarakat pelabuhan mendengarkan dengan perhatian, dan pertanyaan tentang keberangkatan kapal tetap menggantung."
+              - t: para
+                c:
+                  - t: text
+                    v: Hujan turun lagi. <!-- belum selesai
+      - title: Interlude
+        scenes:
+          - id: scen0005
+            blocks:
+              - t: para
+                c:
+                  - t: text
+                    v: "A short interlude, with a "
+                  - t: emph
+                    c:
+                      - t: text
+                        v: "nested "
+                      - t: strong
+                        c:
+                          - t: text
+                            v: strong
+                      - t: text
+                        v: " inside"
+                  - t: text
+                    v: " emphasis."
+  - t: chapter
+    title: Arrival
+    scenes:
+      - id: scen0008
+        blocks:
+          - t: para
+            c:
+              - t: text
+                v: "The sign read:"
+          - t: para
+            c:
+              - t: text
+                v: "<tag> & \"double\" 'single' {braces} # $ * _ ` [square] @ // /* \\ {{title}} #set page(width: 1cm)"
+          - t: para
+            c:
+              - t: text
+                v: Nothing in it was a command.
+      - id: scen0011
+        blocks:
+          - t: para
+            c:
+              - t: text
+                v: "The harbour at dusk, seen from the ferry's rail."
+          - t: image
+            src: "../../_assets/harbour-84e91f59d0ab.png"
+            alt: The harbour at dusk
+            title: ""
+            asset: _assets/harbour-84e91f59d0ab.png
+          - t: para
+            c:
+              - t: text
+                v: "A lantern seller's stall, close up."
+          - t: image
+            src: "../../_assets/lantern-307fe4b1130c.jpg"
+            alt: ""
+            title: ""
+            asset: _assets/lantern-307fe4b1130c.jpg
+          - t: para
+            c:
+              - t: text
+                v: "The same harbour, an hour later."
+          - t: image
+            src: "../../_assets/harbour-84e91f59d0ab.png"
+            alt: The harbour again
+            title: Harbour
+            asset: _assets/harbour-84e91f59d0ab.png
+          - t: image
+            src: "https://example.com/postcard.png"
+            alt: A postcard nobody kept
+            title: ""
+            asset: ~
+          - t: para
+            c:
+              - t: text
+                v: The last light went out.
+  - t: chapter
+    title: Epilogue
+    scenes:
+      - id: scen0010
+        blocks:
+          - t: para
+            c:
+              - t: text
+                v: The lanterns went out one by one.
+notes:
+  - id: scen0001-1
+    n: 1
+    blocks:
+      - t: para
+        c:
+          - t: text
+            v: The notice was in two languages.
+  - id: scen0001-2
+    n: 2
+    blocks:
+      - t: para
+        c:
+          - t: text
+            v: "Quiet, but not "
+          - t: emph
+            c:
+              - t: text
+                v: empty
+          - t: text
+            v: "."
+  - id: scen0002-1
+    n: 3
+    blocks:
+      - t: para
+        c:
+          - t: text
+            v: A different note with the same label.
+docs: 7
+excluded: 3
+images: 5
+images_skipped: 2
+dropped:
+  - "Nobody refers to this one.\n"

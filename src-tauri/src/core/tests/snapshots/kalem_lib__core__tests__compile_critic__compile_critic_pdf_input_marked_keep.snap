@@ -1,0 +1,345 @@
+---
+source: src/core/tests/compile_critic.rs
+expression: "serde_json::to_string_pretty(&data[\"divisions\"]).unwrap()"
+---
+[
+  {
+    "scenes": [
+      {
+        "blocks": [
+          {
+            "c": [
+              {
+                "t": "text",
+                "v": "Paper lanterns, "
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": "hundreds"
+                  }
+                ],
+                "sub": true,
+                "t": "del"
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": "dozens"
+                  }
+                ],
+                "t": "ins"
+              },
+              {
+                "t": "text",
+                "v": " of them, drifted out from the shrine steps in "
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": "loose "
+                  }
+                ],
+                "t": "del"
+              },
+              {
+                "t": "text",
+                "v": "constellations."
+              }
+            ],
+            "t": "para"
+          },
+          {
+            "c": [
+              {
+                "t": "text",
+                "v": "“Tokio says a lot of things"
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": ", most of them wrong"
+                  }
+                ],
+                "t": "ins"
+              },
+              {
+                "t": "text",
+                "v": ".”"
+              }
+            ],
+            "t": "para"
+          },
+          {
+            "c": [
+              {
+                "t": "text",
+                "v": "Its flame burned "
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": "a colour that was not quite orange"
+                  }
+                ],
+                "id": 1,
+                "t": "comment"
+              },
+              {
+                "t": "text",
+                "v": " and not quite anything else."
+              },
+              {
+                "c": [],
+                "id": 2,
+                "t": "comment"
+              }
+            ],
+            "t": "para"
+          },
+          {
+            "c": [
+              {
+                "t": "text",
+                "v": "A plain highlight with no comment, and "
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": "an "
+                  },
+                  {
+                    "c": [
+                      {
+                        "t": "text",
+                        "v": "emphasised"
+                      }
+                    ],
+                    "t": "ins"
+                  },
+                  {
+                    "t": "text",
+                    "v": " insert"
+                  }
+                ],
+                "t": "emph"
+              },
+              {
+                "t": "text",
+                "v": ", and "
+              },
+              {
+                "c": [
+                  {
+                    "c": [
+                      {
+                        "t": "text",
+                        "v": "bold"
+                      }
+                    ],
+                    "t": "strong"
+                  },
+                  {
+                    "t": "text",
+                    "v": " words"
+                  }
+                ],
+                "id": 3,
+                "t": "comment"
+              },
+              {
+                "t": "text",
+                "v": " here."
+              }
+            ],
+            "t": "para"
+          },
+          {
+            "c": [
+              {
+                "t": "text",
+                "v": "A span that "
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": "crosses an emphasis"
+                  }
+                ],
+                "t": "strong"
+              },
+              {
+                "t": "text",
+                "v": " boundary here, a [link too, and "
+              },
+              {
+                "t": "code",
+                "v": "code {--stays--}"
+              },
+              {
+                "t": "text",
+                "v": " as code."
+              }
+            ],
+            "t": "para"
+          },
+          {
+            "c": [
+              {
+                "t": "text",
+                "v": "A strange character: xyz stays out."
+              }
+            ],
+            "t": "para"
+          },
+          {
+            "c": [
+              {
+                "t": "text",
+                "v": "The last ferry stopped in eighty-nine"
+              },
+              {
+                "first": true,
+                "id": "scen0001-1",
+                "n": 1,
+                "t": "note"
+              },
+              {
+                "t": "text",
+                "v": ", or so the timetable"
+              },
+              {
+                "first": true,
+                "id": "scen0001-2",
+                "n": 2,
+                "t": "note"
+              },
+              {
+                "t": "text",
+                "v": " says"
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": " again"
+                  },
+                  {
+                    "first": true,
+                    "id": "scen0001-3",
+                    "n": 3,
+                    "t": "note"
+                  }
+                ],
+                "t": "ins"
+              },
+              {
+                "t": "text",
+                "v": "."
+              }
+            ],
+            "t": "para"
+          }
+        ],
+        "id": "scen0001"
+      },
+      {
+        "blocks": [
+          {
+            "c": [
+              {
+                "t": "text",
+                "v": "Hujan "
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": "turun"
+                  }
+                ],
+                "sub": true,
+                "t": "del"
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": "jatuh"
+                  }
+                ],
+                "t": "ins"
+              },
+              {
+                "t": "text",
+                "v": " di atap peron. "
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": "Mara memeriksa ponselnya lagi."
+                  }
+                ],
+                "id": 5,
+                "t": "comment"
+              }
+            ],
+            "t": "para"
+          },
+          {
+            "c": [
+              {
+                "t": "text",
+                "v": "Anak-anak "
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": "berlari "
+                  }
+                ],
+                "t": "ins"
+              },
+              {
+                "t": "text",
+                "v": "ke dermaga"
+              },
+              {
+                "c": [
+                  {
+                    "t": "text",
+                    "v": ", tertawa"
+                  }
+                ],
+                "t": "del"
+              },
+              {
+                "t": "text",
+                "v": "."
+              },
+              {
+                "first": true,
+                "id": "scen0002-1",
+                "n": 4,
+                "t": "note"
+              }
+            ],
+            "t": "para"
+          }
+        ],
+        "id": "scen0002"
+      }
+    ],
+    "t": "chapter",
+    "title": "Harbour"
+  }
+]

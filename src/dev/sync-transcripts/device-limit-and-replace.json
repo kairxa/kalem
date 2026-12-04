@@ -1,0 +1,138 @@
+{
+  "flow": "device-limit-and-replace",
+  "steps": [
+    {
+      "args": {
+        "login": "[redacted]",
+        "password": "[redacted]"
+      },
+      "command": "sync_signin",
+      "reply": {
+        "devices": [
+          {
+            "added_day": "2027-01-04",
+            "id": "vaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "platform": "linux",
+            "seen_day": "2027-01-05"
+          },
+          {
+            "added_day": "2027-01-04",
+            "id": "eaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "platform": "windows",
+            "seen_day": "2027-01-05"
+          }
+        ],
+        "kind": "device_limit"
+      },
+      "snapshot": {
+        "account": null,
+        "answer_done": null,
+        "ask": null,
+        "book": null,
+        "bound": false,
+        "deleted_on": null,
+        "enable": {
+          "kind": "idle"
+        },
+        "enable_done": 0,
+        "fetch": {
+          "kind": "idle"
+        },
+        "fetch_done": 0,
+        "keychain_ok": true,
+        "limits_now": null,
+        "notice_code": null,
+        "offline": false,
+        "run": {
+          "kind": "running"
+        },
+        "stop": null,
+        "worker_session": 1
+      }
+    },
+    {
+      "args": {
+        "id": "vaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "command": "sync_signin_replace",
+      "reply": {
+        "account": {
+          "checkout": false,
+          "code_until": null,
+          "delete_on": 1794709600000,
+          "limits": {
+            "devices": 3,
+            "objects": 20000,
+            "storage": 100000000,
+            "vaults": 100
+          },
+          "login_kind": "username",
+          "notice": null,
+          "paid_until": null,
+          "paused": [],
+          "state": "trial",
+          "trial_until": 1793500000000,
+          "usage": {
+            "bytes": 0,
+            "devices": 1,
+            "objects": 0,
+            "vaults": 0
+          }
+        },
+        "kind": "signed_in"
+      },
+      "snapshot": {
+        "account": {
+          "keys_store": "keychain",
+          "kit_pending": false,
+          "kit_saved_day": null,
+          "view": {
+            "checkout": false,
+            "code_until": null,
+            "delete_on": 1794709600000,
+            "limits": {
+              "devices": 3,
+              "objects": 20000,
+              "storage": 100000000,
+              "vaults": 100
+            },
+            "login_kind": "username",
+            "notice": null,
+            "paid_until": null,
+            "paused": [],
+            "state": "trial",
+            "trial_until": 1793500000000,
+            "usage": {
+              "bytes": 0,
+              "devices": 1,
+              "objects": 0,
+              "vaults": 0
+            }
+          }
+        },
+        "answer_done": null,
+        "ask": null,
+        "book": null,
+        "bound": false,
+        "deleted_on": null,
+        "enable": {
+          "kind": "idle"
+        },
+        "enable_done": 0,
+        "fetch": {
+          "kind": "idle"
+        },
+        "fetch_done": 0,
+        "keychain_ok": true,
+        "limits_now": null,
+        "notice_code": null,
+        "offline": false,
+        "run": {
+          "kind": "running"
+        },
+        "stop": null,
+        "worker_session": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,806 @@
+{
+  "replies": {
+    "sync_account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "present": true,
+      "unavailable": null,
+      "view": {
+        "checkout": true,
+        "code_until": null,
+        "delete_on": 1794709600000,
+        "limits": {
+          "devices": 3,
+          "objects": 20000,
+          "storage": 100000000,
+          "vaults": 100
+        },
+        "login_kind": "username",
+        "notice": null,
+        "paid_until": null,
+        "paused": [],
+        "state": "trial",
+        "trial_until": 1793500000000,
+        "usage": {
+          "bytes": 0,
+          "devices": 1,
+          "objects": 0,
+          "vaults": 0
+        }
+      }
+    },
+    "sync_account_delete": {
+      "bad_credentials": {
+        "kind": "bad_credentials"
+      },
+      "deleted": {
+        "kind": "deleted"
+      },
+      "kdf_refused": {
+        "kind": "kdf_refused"
+      },
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      }
+    },
+    "sync_answer": null,
+    "sync_billing": {
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "listed": {
+        "kind": "listed",
+        "rows": [
+          {
+            "ended_at": null,
+            "status": "active",
+            "until": 1796100000000
+          },
+          {
+            "ended_at": 1793000000000,
+            "status": "refunded",
+            "until": 1793500000000
+          }
+        ]
+      }
+    },
+    "sync_book_remove": {
+      "bad_credentials": {
+        "kind": "bad_credentials"
+      },
+      "gone": {
+        "kind": "gone"
+      },
+      "kdf_refused": {
+        "kind": "kdf_refused"
+      },
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "removed": {
+        "kind": "removed",
+        "purge_on": 1799707200000
+      },
+      "unknown": {
+        "kind": "unknown"
+      }
+    },
+    "sync_books": {
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "listed": {
+        "books": [
+          {
+            "handle": "b0000000000000001",
+            "here": "/books/lantern-ferry",
+            "on": true,
+            "project_id": "lantern-ferry",
+            "title": "The Lantern Ferry",
+            "unreadable": null
+          },
+          {
+            "handle": "b0000000000000002",
+            "here": null,
+            "on": false,
+            "project_id": "harbour-nights",
+            "title": "Harbour Nights",
+            "unreadable": null
+          }
+        ],
+        "kind": "listed",
+        "partial": false
+      }
+    },
+    "sync_challenge_open": {
+      "opened": {
+        "kind": "opened"
+      },
+      "refused": {
+        "kind": "refused"
+      }
+    },
+    "sync_challenge_poll": {
+      "gone": {
+        "kind": "gone"
+      },
+      "passed": {
+        "kind": "passed"
+      },
+      "pending": {
+        "kind": "pending"
+      }
+    },
+    "sync_checkout_open": {
+      "hidden": {
+        "kind": "hidden"
+      },
+      "opened": {
+        "kind": "opened"
+      },
+      "refused": {
+        "kind": "refused"
+      }
+    },
+    "sync_device_label": {
+      "gone": {
+        "kind": "gone"
+      },
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "ok": {
+        "kind": "ok"
+      },
+      "too_long": {
+        "kind": "too_long"
+      }
+    },
+    "sync_device_remove": {
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "kit_pending": {
+        "kind": "kit_pending"
+      },
+      "removed": {
+        "kind": "removed"
+      }
+    },
+    "sync_devices": {
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "listed": {
+        "devices": [
+          {
+            "added_day": "2027-01-04",
+            "id": "daaaaaaaaaaaaaaaaaaaaaaaaa",
+            "label": "Harbour desk",
+            "platform": "linux",
+            "seen_day": "2027-01-05",
+            "this": true
+          },
+          {
+            "added_day": "2027-01-04",
+            "id": "eaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "label": null,
+            "platform": "windows",
+            "seen_day": "2027-01-05",
+            "this": false
+          }
+        ],
+        "kind": "listed"
+      }
+    },
+    "sync_disable": null,
+    "sync_enable": null,
+    "sync_fetch_book": null,
+    "sync_focus": null,
+    "sync_hint": null,
+    "sync_history_consent": null,
+    "sync_keys_retry": {
+      "discarded": {
+        "kind": "discarded",
+        "orphaned": true
+      },
+      "invalid": {
+        "kind": "invalid"
+      },
+      "kit_pending": {
+        "kind": "kit_pending"
+      },
+      "retried": {
+        "account": {
+          "checkout": true,
+          "code_until": null,
+          "delete_on": 1794709600000,
+          "limits": {
+            "devices": 3,
+            "objects": 20000,
+            "storage": 100000000,
+            "vaults": 100
+          },
+          "login_kind": "username",
+          "notice": null,
+          "paid_until": null,
+          "paused": [],
+          "state": "trial",
+          "trial_until": 1793500000000,
+          "usage": {
+            "bytes": 0,
+            "devices": 1,
+            "objects": 0,
+            "vaults": 0
+          }
+        },
+        "kind": "retried"
+      }
+    },
+    "sync_kit": {
+      "none": null,
+      "some": {
+        "key": "AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG",
+        "login": "layang-layang",
+        "unconfirmed": false
+      }
+    },
+    "sync_kit_done": null,
+    "sync_kit_save": null,
+    "sync_legal_open": {
+      "opened": {
+        "kind": "opened"
+      },
+      "refused": {
+        "kind": "refused"
+      }
+    },
+    "sync_most_synced": {
+      "today": [
+        {
+          "book": "Kapal Lentera · The Lantern Ferry",
+          "count": 14,
+          "file": "Harbor Arrival"
+        },
+        {
+          "book": "Kapal Lentera · The Lantern Ferry",
+          "count": 5,
+          "file": "The Pier at Dawn"
+        },
+        {
+          "book": "Kapal Lentera · The Lantern Ferry",
+          "count": 2,
+          "file": "kalem.yaml"
+        }
+      ],
+      "week": [
+        {
+          "book": "Kapal Lentera · The Lantern Ferry",
+          "count": 42,
+          "file": "Harbor Arrival"
+        },
+        {
+          "book": "Kapal Lentera · The Lantern Ferry",
+          "count": 19,
+          "file": "The Pier at Dawn"
+        },
+        {
+          "book": "Kapal Lentera · The Lantern Ferry",
+          "count": 7,
+          "file": "kalem.yaml"
+        }
+      ]
+    },
+    "sync_notice_dismiss": null,
+    "sync_notice_open": {
+      "opened": {
+        "kind": "opened"
+      },
+      "refused": {
+        "kind": "refused"
+      },
+      "unknown": {
+        "kind": "unknown"
+      }
+    },
+    "sync_notices": {
+      "notices": [
+        {
+          "body_en": "New prices soon.",
+          "body_id": "Harga baru segera.",
+          "dismissed": false,
+          "effective_on": "2027-02-01",
+          "has_link": true,
+          "id": "n-price",
+          "kind": "price",
+          "published_on": "2027-01-04",
+          "severity": "change",
+          "title_en": "Prices change",
+          "title_id": "Harga berubah"
+        },
+        {
+          "body_en": "An hour tonight.",
+          "body_id": "Sejam malam ini.",
+          "dismissed": true,
+          "effective_on": "2027-01-04",
+          "has_link": false,
+          "id": "n-shutdown",
+          "kind": "shutdown",
+          "published_on": "2027-01-04",
+          "severity": "urgent",
+          "title_en": "Downtime",
+          "title_id": "Gangguan"
+        }
+      ],
+      "rev": "2027-01-05.1"
+    },
+    "sync_passphrase": {
+      "words": [
+        "abacus",
+        "lantern",
+        "harbour",
+        "ferry",
+        "tide"
+      ]
+    },
+    "sync_password_change": {
+      "bad_credentials": {
+        "kind": "bad_credentials"
+      },
+      "changed": {
+        "kind": "changed"
+      },
+      "kdf_refused": {
+        "kind": "kdf_refused"
+      },
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "too_weak": {
+        "kind": "too_weak"
+      }
+    },
+    "sync_portal_open": {
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "no_customer": {
+        "kind": "no_customer"
+      },
+      "opened": {
+        "kind": "opened"
+      },
+      "refused": {
+        "kind": "refused"
+      }
+    },
+    "sync_recover_begin": {
+      "bad_credentials": {
+        "kind": "bad_credentials"
+      },
+      "begun": {
+        "kind": "begun"
+      },
+      "key_invalid": {
+        "kind": "key_invalid"
+      }
+    },
+    "sync_recover_finish": {
+      "finished": {
+        "account": {
+          "checkout": true,
+          "code_until": null,
+          "delete_on": 1794709600000,
+          "limits": {
+            "devices": 3,
+            "objects": 20000,
+            "storage": 100000000,
+            "vaults": 100
+          },
+          "login_kind": "username",
+          "notice": null,
+          "paid_until": null,
+          "paused": [],
+          "state": "trial",
+          "trial_until": 1793500000000,
+          "usage": {
+            "bytes": 0,
+            "devices": 1,
+            "objects": 0,
+            "vaults": 0
+          }
+        },
+        "kind": "finished"
+      },
+      "keys_not_saved": {
+        "kind": "keys_not_saved"
+      },
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "kit_pending": {
+        "kind": "kit_pending"
+      },
+      "no_recovery": {
+        "kind": "no_recovery"
+      },
+      "ticket": {
+        "kind": "ticket"
+      },
+      "too_weak": {
+        "kind": "too_weak"
+      },
+      "unknown": {
+        "kind": "unknown"
+      }
+    },
+    "sync_recovery_rotate": {
+      "bad_credentials": {
+        "kind": "bad_credentials"
+      },
+      "kdf_refused": {
+        "kind": "kdf_refused"
+      },
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "kit_pending": {
+        "kind": "kit_pending"
+      },
+      "rotated": {
+        "kind": "rotated"
+      },
+      "unknown": {
+        "kind": "unknown"
+      }
+    },
+    "sync_redeem": {
+      "code_unknown": {
+        "kind": "code_unknown"
+      },
+      "code_used": {
+        "kind": "code_used"
+      },
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "not_applicable": {
+        "kind": "not_applicable"
+      },
+      "redeemed": {
+        "account": {
+          "checkout": true,
+          "code_until": null,
+          "delete_on": 1794709600000,
+          "limits": {
+            "devices": 3,
+            "objects": 20000,
+            "storage": 100000000,
+            "vaults": 100
+          },
+          "login_kind": "username",
+          "notice": null,
+          "paid_until": null,
+          "paused": [],
+          "state": "trial",
+          "trial_until": 1793500000000,
+          "usage": {
+            "bytes": 0,
+            "devices": 1,
+            "objects": 0,
+            "vaults": 0
+          }
+        },
+        "kind": "redeemed"
+      }
+    },
+    "sync_report_context": {
+      "books": 1,
+      "keys": "ok",
+      "notice_code": {
+        "kind": "breach_warning"
+      },
+      "pause": null,
+      "platform": "linux",
+      "run": {
+        "kind": "running"
+      },
+      "signed_in": true,
+      "stage": "execute",
+      "stop": "unauthorized",
+      "version": "0.0.0-fixture"
+    },
+    "sync_restart_history": null,
+    "sync_retry": null,
+    "sync_root_check": null,
+    "sync_root_warning": {
+      "open": {
+        "binding": "matching_on",
+        "instance": "sample-open"
+      },
+      "suppressed": false
+    },
+    "sync_signin": {
+      "bad_credentials": {
+        "kind": "bad_credentials"
+      },
+      "device_limit": {
+        "devices": [
+          {
+            "added_day": "2027-01-04",
+            "id": "daaaaaaaaaaaaaaaaaaaaaaaaa",
+            "platform": "linux",
+            "seen_day": "2027-01-05"
+          },
+          {
+            "added_day": "2027-01-04",
+            "id": "eaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "platform": "windows",
+            "seen_day": "2027-01-05"
+          }
+        ],
+        "kind": "device_limit"
+      },
+      "invalid": {
+        "kind": "invalid"
+      },
+      "kdf_refused": {
+        "kind": "kdf_refused"
+      },
+      "keys_not_saved": {
+        "kind": "keys_not_saved"
+      },
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "kit_pending": {
+        "kind": "kit_pending"
+      },
+      "signed_in": {
+        "account": {
+          "checkout": false,
+          "code_until": null,
+          "delete_on": 1794709600000,
+          "limits": {
+            "devices": 3,
+            "objects": 20000,
+            "storage": 100000000,
+            "vaults": 100
+          },
+          "login_kind": "username",
+          "notice": null,
+          "paid_until": null,
+          "paused": [],
+          "state": "trial",
+          "trial_until": 1793500000000,
+          "usage": {
+            "bytes": 0,
+            "devices": 1,
+            "objects": 0,
+            "vaults": 0
+          }
+        },
+        "kind": "signed_in"
+      }
+    },
+    "sync_signin_replace": {
+      "bad_credentials": {
+        "kind": "bad_credentials"
+      },
+      "device_limit": {
+        "devices": [
+          {
+            "added_day": "2027-01-04",
+            "id": "daaaaaaaaaaaaaaaaaaaaaaaaa",
+            "platform": "linux",
+            "seen_day": "2027-01-05"
+          },
+          {
+            "added_day": "2027-01-04",
+            "id": "eaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "platform": "windows",
+            "seen_day": "2027-01-05"
+          }
+        ],
+        "kind": "device_limit"
+      },
+      "invalid": {
+        "kind": "invalid"
+      },
+      "kdf_refused": {
+        "kind": "kdf_refused"
+      },
+      "keys_not_saved": {
+        "kind": "keys_not_saved"
+      },
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "kit_pending": {
+        "kind": "kit_pending"
+      },
+      "signed_in": {
+        "account": {
+          "checkout": false,
+          "code_until": null,
+          "delete_on": 1794709600000,
+          "limits": {
+            "devices": 3,
+            "objects": 20000,
+            "storage": 100000000,
+            "vaults": 100
+          },
+          "login_kind": "username",
+          "notice": null,
+          "paid_until": null,
+          "paused": [],
+          "state": "trial",
+          "trial_until": 1793500000000,
+          "usage": {
+            "bytes": 0,
+            "devices": 1,
+            "objects": 0,
+            "vaults": 0
+          }
+        },
+        "kind": "signed_in"
+      }
+    },
+    "sync_signout": {
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "kit_pending": {
+        "kind": "kit_pending"
+      },
+      "signed_out": {
+        "keys_removed": true,
+        "kind": "signed_out",
+        "revoked": true
+      }
+    },
+    "sync_signup_finish": {
+      "closing": {
+        "kind": "closing"
+      },
+      "kdf_refused": {
+        "kind": "kdf_refused"
+      },
+      "keys_not_saved": {
+        "kind": "keys_not_saved"
+      },
+      "keys_unavailable": {
+        "kind": "keys_unavailable"
+      },
+      "kit_pending": {
+        "kind": "kit_pending"
+      },
+      "login_invalid": {
+        "kind": "login_invalid"
+      },
+      "login_taken": {
+        "kind": "login_taken"
+      },
+      "no_challenge": {
+        "kind": "no_challenge"
+      },
+      "signed_up": {
+        "account": {
+          "checkout": true,
+          "code_until": null,
+          "delete_on": 1794709600000,
+          "limits": {
+            "devices": 3,
+            "objects": 20000,
+            "storage": 100000000,
+            "vaults": 100
+          },
+          "login_kind": "username",
+          "notice": null,
+          "paid_until": null,
+          "paused": [],
+          "state": "trial",
+          "trial_until": 1793500000000,
+          "usage": {
+            "bytes": 0,
+            "devices": 1,
+            "objects": 0,
+            "vaults": 0
+          }
+        },
+        "kind": "signed_up"
+      },
+      "too_weak": {
+        "kind": "too_weak"
+      }
+    },
+    "sync_signup_start": {},
+    "sync_sizes": {
+      "book": 424242,
+      "history": 1048576
+    },
+    "sync_strength": {
+      "score": 4,
+      "strong": true
+    }
+  },
+  "snapshots": {
+    "signed_in": {
+      "account": {
+        "keys_store": "keychain",
+        "kit_pending": false,
+        "kit_saved_day": "2027-01-15",
+        "view": {
+          "checkout": false,
+          "code_until": null,
+          "delete_on": 1794709600000,
+          "limits": {
+            "devices": 3,
+            "objects": 20000,
+            "storage": 100000000,
+            "vaults": 100
+          },
+          "login_kind": "username",
+          "notice": null,
+          "paid_until": null,
+          "paused": [],
+          "state": "trial",
+          "trial_until": 1793500000000,
+          "usage": {
+            "bytes": 0,
+            "devices": 1,
+            "objects": 0,
+            "vaults": 0
+          }
+        }
+      },
+      "answer_done": null,
+      "ask": null,
+      "book": null,
+      "bound": false,
+      "deleted_on": null,
+      "enable": {
+        "kind": "idle"
+      },
+      "enable_done": 0,
+      "fetch": {
+        "kind": "idle"
+      },
+      "fetch_done": 0,
+      "keychain_ok": true,
+      "limits_now": null,
+      "notice_code": null,
+      "offline": false,
+      "run": {
+        "kind": "running"
+      },
+      "stop": null,
+      "worker_session": 1
+    },
+    "signed_out": {
+      "account": null,
+      "answer_done": null,
+      "ask": null,
+      "book": null,
+      "bound": false,
+      "deleted_on": null,
+      "enable": {
+        "kind": "idle"
+      },
+      "enable_done": 0,
+      "fetch": {
+        "kind": "idle"
+      },
+      "fetch_done": 0,
+      "keychain_ok": true,
+      "limits_now": null,
+      "notice_code": null,
+      "offline": false,
+      "run": {
+        "kind": "running"
+      },
+      "stop": null,
+      "worker_session": 1
+    }
+  }
+}

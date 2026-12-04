@@ -1,0 +1,12 @@
+---
+source: src/core/tests/project.rs
+expression: outline(&snap.tree)
+---
+▸ "Manuscript" [mnscrpt1] manuscript
+  ▸ "Bab 1: Kedatangan" [c2m9v4pa] manuscript/kedatangan status=revised
+    · "Stasiun Gambir" [k7f3q2xd] manuscript/kedatangan/stasiun.md status=draft
+    · "The Rooftop" [r8w1n0te] manuscript/kedatangan/rooftop.md status=todo
+  ▸ "Departure" [d4p7rt2e] manuscript/departure
+    · "Café Mélancolie" [h8n2v5qa] manuscript/departure/café.md status=draft
+    · "駅のホーム" [e5k1m3wz] manuscript/departure/駅のホーム.md
+trash:

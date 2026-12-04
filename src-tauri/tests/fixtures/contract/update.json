@@ -1,0 +1,55 @@
+{
+  "about": "M10 contract for the updater's rules (src/lib/ipc/contract.md § Updates). Rust (core/tests/update.rs) and the mock (src/dev/mock-update.test.ts) pass the same rows.",
+  "versions": [
+    { "current": "0.1.0-alpha.1", "offered": "0.1.0-alpha.2", "newer": true },
+    { "current": "0.1.0-alpha.2", "offered": "0.1.0-alpha.1", "newer": false },
+    { "current": "0.1.0-alpha.9", "offered": "0.1.0-alpha.10", "newer": true },
+    { "current": "0.1.0-alpha.10", "offered": "0.1.0-alpha.9", "newer": false },
+    { "current": "0.1.0-alpha.3", "offered": "0.1.0", "newer": true },
+    { "current": "0.1.0", "offered": "0.1.0-alpha.4", "newer": false },
+    { "current": "0.1.0-alpha.2", "offered": "0.1.0-alpha.2", "newer": false },
+    { "current": "0.1.0-alpha.2", "offered": "0.1.0-beta.1", "newer": true },
+    { "current": "0.1.0-alpha.2", "offered": "0.2.0-alpha.1", "newer": true },
+    { "current": "0.1.0-alpha.2", "offered": "0.1.0-alpha.2+b7", "newer": false },
+    { "current": "0.1.0-alpha.1", "offered": "0.0.1-updatetest.2", "newer": false },
+    { "current": "0.0.1-updatetest.1", "offered": "0.0.1-updatetest.2", "newer": true }
+  ],
+  "gate": {
+    "running": "0.1.0-alpha.1",
+    "rows": [
+      { "name": "auto off: no automatic request", "auto": false, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": null, "last_found": null, "request": false },
+      { "name": "auto off, stale: still none", "auto": false, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": 100, "last_found": null, "request": false },
+      { "name": "auto off, an update was found: still none", "auto": false, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": 1, "last_found": "0.1.0-alpha.2", "request": false },
+      { "name": "auto off, Check now: one request", "auto": false, "note_seen": true, "disabled": null, "manual": true, "checked_hours_ago": 1, "last_found": null, "request": true },
+      { "name": "note not seen: no automatic request", "auto": true, "note_seen": false, "disabled": null, "manual": false, "checked_hours_ago": null, "last_found": null, "request": false },
+      { "name": "note not seen, Check now: one request", "auto": true, "note_seen": false, "disabled": null, "manual": true, "checked_hours_ago": null, "last_found": null, "request": true },
+      { "name": "never checked: a request", "auto": true, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": null, "last_found": null, "request": true },
+      { "name": "checked 1 h ago: none", "auto": true, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": 1, "last_found": null, "request": false },
+      { "name": "checked 23 h ago: none", "auto": true, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": 23, "last_found": null, "request": false },
+      { "name": "checked 24 h ago: a request", "auto": true, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": 24, "last_found": null, "request": true },
+      { "name": "checked in the future: stale, a request", "auto": true, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": -5, "last_found": null, "request": true },
+      { "name": "found and not installed, 1 h ago: a request", "auto": true, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": 1, "last_found": "0.1.0-alpha.2", "request": true },
+      { "name": "found the running version (installed): none", "auto": true, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": 1, "last_found": "0.1.0-alpha.1", "request": false },
+      { "name": "profile: disabled even on Check now", "auto": true, "note_seen": true, "disabled": "profile", "manual": true, "checked_hours_ago": null, "last_found": null, "request": false },
+      { "name": "debug build: disabled even on Check now", "auto": true, "note_seen": true, "disabled": "debug", "manual": true, "checked_hours_ago": null, "last_found": null, "request": false },
+      { "name": "not Windows: disabled", "auto": true, "note_seen": true, "disabled": "platform", "manual": false, "checked_hours_ago": null, "last_found": null, "request": false }
+    ]
+  },
+  "flavour": [
+    { "name": "plain setup, plain build", "url": "https://dl.kalem.ink/alpha/0.1.0-alpha.2/kalem_0.1.0-alpha.2_x64-setup.exe", "flavour": "plain", "name_ok": true },
+    { "name": "AI setup, plain build", "url": "https://dl.kalem.ink/alpha/0.1.0-alpha.2/kalem-ai_0.1.0-alpha.2_x64-setup.exe", "flavour": "plain", "name_ok": false },
+    { "name": "AI setup, AI build", "url": "https://dl.kalem.ink/alpha/0.1.0-alpha.2/kalem-ai_0.1.0-alpha.2_x64-setup.exe", "flavour": "ai", "name_ok": true },
+    { "name": "plain setup, AI build", "url": "https://dl.kalem.ink/alpha/0.1.0-alpha.2/kalem_0.1.0-alpha.2_x64-setup.exe", "flavour": "ai", "name_ok": false },
+    { "name": "another name", "url": "https://dl.kalem.ink/alpha/0.1.0-alpha.2/setup.exe", "flavour": "plain", "name_ok": false }
+  ],
+  "urls": [
+    { "name": "https on dl.kalem.ink", "endpoint": "https://updates.kalem.ink/alpha.json", "url": "https://dl.kalem.ink/alpha/x/kalem_x.exe", "ok": true },
+    { "name": "http on dl.kalem.ink", "endpoint": "https://updates.kalem.ink/alpha.json", "url": "http://dl.kalem.ink/alpha/x/kalem_x.exe", "ok": false },
+    { "name": "another host", "endpoint": "https://updates.kalem.ink/alpha.json", "url": "https://example.com/kalem_x.exe", "ok": false },
+    { "name": "a look-alike host", "endpoint": "https://updates.kalem.ink/alpha.json", "url": "https://dl.kalem.ink.evil.com/kalem_x.exe", "ok": false },
+    { "name": "a port", "endpoint": "https://updates.kalem.ink/alpha.json", "url": "https://dl.kalem.ink:8443/kalem_x.exe", "ok": false },
+    { "name": "loopback test endpoint, its own origin", "endpoint": "http://127.0.0.1:47613/alpha.json", "url": "http://127.0.0.1:47613/good/kalem_x.exe", "ok": true },
+    { "name": "loopback test endpoint, another port", "endpoint": "http://127.0.0.1:47613/alpha.json", "url": "http://127.0.0.1:9/kalem_x.exe", "ok": false },
+    { "name": "loopback test endpoint, kalem.ink not allowed", "endpoint": "http://127.0.0.1:47613/alpha.json", "url": "https://dl.kalem.ink/kalem_x.exe", "ok": false }
+  ]
+}

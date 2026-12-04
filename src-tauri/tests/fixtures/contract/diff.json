@@ -1,0 +1,348 @@
+{
+ "about": "M3 contract for compare (src/lib/ipc/contract.md § Compare). Rust (core diff tests) and the mock (src/dev Vitest) must both return exactly `ops`, `inserted` and `deleted` for every case. Tokens (word granularity): a run of whitespace; a run of letters/digits/marks (not Han/kana) that may contain ' ’ or - between two of them; each Han/kana character (counts.rs `is_cjk`); any other character alone. Char granularity: grapheme clusters. Canonical form: a minimal token diff, then (1) every pure insertion or deletion run slides right while the token after it equals its first token, (2) an equal op made only of whitespace with changes on both sides joins them, (3) each change region is one delete (old order) followed by one insert (new order); adjacent equals merge. The cases are chosen so this form is unique. `inserted`/`deleted` = counting rules (counts.rs) applied to each op's text, summed.",
+ "cases": [
+  {
+   "name": "EN: one word inserted, one replaced (the insertion slides right: 'last ', not ' last')",
+   "granularity": "word",
+   "old": "The ferry left at dusk.",
+   "new": "The last ferry left at night.",
+   "ops": [
+    {
+     "kind": "equal",
+     "text": "The "
+    },
+    {
+     "kind": "insert",
+     "text": "last "
+    },
+    {
+     "kind": "equal",
+     "text": "ferry left at "
+    },
+    {
+     "kind": "delete",
+     "text": "dusk"
+    },
+    {
+     "kind": "insert",
+     "text": "night"
+    },
+    {
+     "kind": "equal",
+     "text": "."
+    }
+   ],
+   "inserted": {
+    "words": 2,
+    "chars": 9
+   },
+   "deleted": {
+    "words": 1,
+    "chars": 4
+   }
+  },
+  {
+   "name": "ID: a deletion slides right ('terakhir '), an insertion before the full stop",
+   "granularity": "word",
+   "old": "Dia menunggu kapal terakhir di dermaga.",
+   "new": "Dia menunggu kapal di dermaga yang sepi.",
+   "ops": [
+    {
+     "kind": "equal",
+     "text": "Dia menunggu kapal "
+    },
+    {
+     "kind": "delete",
+     "text": "terakhir "
+    },
+    {
+     "kind": "equal",
+     "text": "di dermaga"
+    },
+    {
+     "kind": "insert",
+     "text": " yang sepi"
+    },
+    {
+     "kind": "equal",
+     "text": "."
+    }
+   ],
+   "inserted": {
+    "words": 2,
+    "chars": 8
+   },
+   "deleted": {
+    "words": 1,
+    "chars": 8
+   }
+  },
+  {
+   "name": "JA, char granularity (M3 exit test): kana and kanji insertions land exactly",
+   "granularity": "char",
+   "old": "雨がホームの屋根を叩いた。",
+   "new": "雨が駅のホームの屋根を静かに叩いた。",
+   "ops": [
+    {
+     "kind": "equal",
+     "text": "雨が"
+    },
+    {
+     "kind": "insert",
+     "text": "駅の"
+    },
+    {
+     "kind": "equal",
+     "text": "ホームの屋根を"
+    },
+    {
+     "kind": "insert",
+     "text": "静かに"
+    },
+    {
+     "kind": "equal",
+     "text": "叩いた。"
+    }
+   ],
+   "inserted": {
+    "words": 5,
+    "chars": 5
+   },
+   "deleted": {
+    "words": 0,
+    "chars": 0
+   }
+  },
+  {
+   "name": "JA, word granularity: every Han/kana character is its own token, so the same result",
+   "granularity": "word",
+   "old": "雨がホームの屋根を叩いた。",
+   "new": "雨が駅のホームの屋根を静かに叩いた。",
+   "ops": [
+    {
+     "kind": "equal",
+     "text": "雨が"
+    },
+    {
+     "kind": "insert",
+     "text": "駅の"
+    },
+    {
+     "kind": "equal",
+     "text": "ホームの屋根を"
+    },
+    {
+     "kind": "insert",
+     "text": "静かに"
+    },
+    {
+     "kind": "equal",
+     "text": "叩いた。"
+    }
+   ],
+   "inserted": {
+    "words": 5,
+    "chars": 5
+   },
+   "deleted": {
+    "words": 0,
+    "chars": 0
+   }
+  },
+  {
+   "name": "a lone space between two changes joins them into one change",
+   "granularity": "word",
+   "old": "the old cat sat",
+   "new": "a new dog sat",
+   "ops": [
+    {
+     "kind": "delete",
+     "text": "the old cat"
+    },
+    {
+     "kind": "insert",
+     "text": "a new dog"
+    },
+    {
+     "kind": "equal",
+     "text": " sat"
+    }
+   ],
+   "inserted": {
+    "words": 3,
+    "chars": 7
+   },
+   "deleted": {
+    "words": 3,
+    "chars": 9
+   }
+  },
+  {
+   "name": "char granularity inside a word",
+   "granularity": "char",
+   "old": "colour",
+   "new": "color",
+   "ops": [
+    {
+     "kind": "equal",
+     "text": "colo"
+    },
+    {
+     "kind": "delete",
+     "text": "u"
+    },
+    {
+     "kind": "equal",
+     "text": "r"
+    }
+   ],
+   "inserted": {
+    "words": 0,
+    "chars": 0
+   },
+   "deleted": {
+    "words": 1,
+    "chars": 1
+   }
+  },
+  {
+   "name": "a grapheme cluster (skin-tone emoji) is one token",
+   "granularity": "char",
+   "old": "Kai 👋🏽 pergi",
+   "new": "Kai 👋 pergi",
+   "ops": [
+    {
+     "kind": "equal",
+     "text": "Kai "
+    },
+    {
+     "kind": "delete",
+     "text": "👋🏽"
+    },
+    {
+     "kind": "insert",
+     "text": "👋"
+    },
+    {
+     "kind": "equal",
+     "text": " pergi"
+    }
+   ],
+   "inserted": {
+    "words": 0,
+    "chars": 1
+   },
+   "deleted": {
+    "words": 0,
+    "chars": 1
+   }
+  },
+  {
+   "name": "hyphenated and apostrophe words are one token each",
+   "granularity": "word",
+   "old": "anak-anak don't run",
+   "new": "anak-anak won't run",
+   "ops": [
+    {
+     "kind": "equal",
+     "text": "anak-anak "
+    },
+    {
+     "kind": "delete",
+     "text": "don't"
+    },
+    {
+     "kind": "insert",
+     "text": "won't"
+    },
+    {
+     "kind": "equal",
+     "text": " run"
+    }
+   ],
+   "inserted": {
+    "words": 1,
+    "chars": 5
+   },
+   "deleted": {
+    "words": 1,
+    "chars": 5
+   }
+  },
+  {
+   "name": "identical texts: one equal op",
+   "granularity": "word",
+   "old": "Halo, Kai.",
+   "new": "Halo, Kai.",
+   "ops": [
+    {
+     "kind": "equal",
+     "text": "Halo, Kai."
+    }
+   ],
+   "inserted": {
+    "words": 0,
+    "chars": 0
+   },
+   "deleted": {
+    "words": 0,
+    "chars": 0
+   }
+  },
+  {
+   "name": "both empty: no ops",
+   "granularity": "char",
+   "old": "",
+   "new": "",
+   "ops": [],
+   "inserted": {
+    "words": 0,
+    "chars": 0
+   },
+   "deleted": {
+    "words": 0,
+    "chars": 0
+   }
+  },
+  {
+   "name": "from empty: one insert",
+   "granularity": "word",
+   "old": "",
+   "new": "Halo.",
+   "ops": [
+    {
+     "kind": "insert",
+     "text": "Halo."
+    }
+   ],
+   "inserted": {
+    "words": 1,
+    "chars": 5
+   },
+   "deleted": {
+    "words": 0,
+    "chars": 0
+   }
+  },
+  {
+   "name": "to empty: one delete",
+   "granularity": "word",
+   "old": "Halo.",
+   "new": "",
+   "ops": [
+    {
+     "kind": "delete",
+     "text": "Halo."
+    }
+   ],
+   "inserted": {
+    "words": 0,
+    "chars": 0
+   },
+   "deleted": {
+    "words": 1,
+    "chars": 5
+   }
+  }
+ ]
+}

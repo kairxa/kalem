@@ -1,0 +1,27 @@
+---
+source: src/core/tests/compile_writers.rs
+expression: "entry(&files, \"OEBPS/nav.xhtml\")"
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="id" xml:lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Daftar Isi</title>
+<link rel="stylesheet" type="text/css" href="style.css" />
+</head>
+<body>
+<nav epub:type="toc" id="toc" role="doc-toc">
+<h1>Daftar Isi</h1>
+<ol>
+<li><a href="part-1.xhtml">Part One: Harbour</a><ol>
+<li><a href="chapter-1.xhtml">The Ferry</a></li>
+<li><a href="chapter-2.xhtml">Pelabuhan</a></li>
+<li><a href="chapter-3.xhtml">Interlude</a></li>
+</ol></li>
+<li><a href="chapter-4.xhtml">Arrival</a></li>
+<li><a href="chapter-5.xhtml">Epilogue</a></li>
+</ol>
+</nav>
+</body>
+</html>

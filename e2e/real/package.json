@@ -1,0 +1,9 @@
+{
+  "name": "kalem-e2e-runner",
+  "private": true,
+  "type": "module",
+  "description": "Real-app smoke over CDP. Installed into C:\\Users\\<you>\\kalem-dev\\e2e-runner by run-smoke.sh and run with Windows node.exe.",
+  "dependencies": {
+    "playwright-core": "1.59.1"
+  }
+}

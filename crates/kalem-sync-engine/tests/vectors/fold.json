@@ -1,0 +1,406 @@
+{
+  "about": "CONTRACT \u00a73.1 fold(s), Unicode 15.1. `fold` is null when the server answers 400 login_invalid; `username` is the same for a username, which also may not be 16 ASCII digits once U+0020 and U+002D are removed. README.md.",
+  "contract": "0.15",
+  "cases": [
+    {
+      "name": "\u00df folds to ss",
+      "input": "Stra\u00dfe",
+      "inputCodePoints": ["U+0053", "U+0074", "U+0072", "U+0061", "U+00DF", "U+0065"],
+      "result": "ok",
+      "fold": "strasse",
+      "foldCodePoints": ["U+0073", "U+0074", "U+0072", "U+0061", "U+0073", "U+0073", "U+0065"],
+      "foldUtf8": "73747261737365",
+      "username": "ok"
+    },
+    {
+      "name": "capital \u1e9e folds to ss",
+      "input": "STRA\u1e9eE",
+      "inputCodePoints": ["U+0053", "U+0054", "U+0052", "U+0041", "U+1E9E", "U+0045"],
+      "result": "ok",
+      "fold": "strasse",
+      "foldCodePoints": ["U+0073", "U+0074", "U+0072", "U+0061", "U+0073", "U+0073", "U+0065"],
+      "foldUtf8": "73747261737365",
+      "username": "ok"
+    },
+    {
+      "name": "\u0130 folds to i + U+0307 (full folding, no Turkic rule)",
+      "input": "\u0130stanbul",
+      "inputCodePoints": ["U+0130", "U+0073", "U+0074", "U+0061", "U+006E", "U+0062", "U+0075", "U+006C"],
+      "result": "ok",
+      "fold": "i\u0307stanbul",
+      "foldCodePoints": ["U+0069", "U+0307", "U+0073", "U+0074", "U+0061", "U+006E", "U+0062", "U+0075", "U+006C"],
+      "foldUtf8": "69cc877374616e62756c",
+      "username": "ok"
+    },
+    {
+      "name": "dotless \u0131 has no C or F folding and stays",
+      "input": "kalem\u0131",
+      "inputCodePoints": ["U+006B", "U+0061", "U+006C", "U+0065", "U+006D", "U+0131"],
+      "result": "ok",
+      "fold": "kalem\u0131",
+      "foldCodePoints": ["U+006B", "U+0061", "U+006C", "U+0065", "U+006D", "U+0131"],
+      "foldUtf8": "6b616c656dc4b1",
+      "username": "ok"
+    },
+    {
+      "name": "the Kelvin sign becomes k (NFKC)",
+      "input": "\u212aalem",
+      "inputCodePoints": ["U+212A", "U+0061", "U+006C", "U+0065", "U+006D"],
+      "result": "ok",
+      "fold": "kalem",
+      "foldCodePoints": ["U+006B", "U+0061", "U+006C", "U+0065", "U+006D"],
+      "foldUtf8": "6b616c656d",
+      "username": "ok"
+    },
+    {
+      "name": "full-width letters become ASCII",
+      "input": "\uff2b\uff21\uff2c\uff25\uff2d",
+      "inputCodePoints": ["U+FF2B", "U+FF21", "U+FF2C", "U+FF25", "U+FF2D"],
+      "result": "ok",
+      "fold": "kalem",
+      "foldCodePoints": ["U+006B", "U+0061", "U+006C", "U+0065", "U+006D"],
+      "foldUtf8": "6b616c656d",
+      "username": "ok"
+    },
+    {
+      "name": "the \ufb01 ligature becomes fi (NFKC)",
+      "input": "\ufb01nal",
+      "inputCodePoints": ["U+FB01", "U+006E", "U+0061", "U+006C"],
+      "result": "ok",
+      "fold": "final",
+      "foldCodePoints": ["U+0066", "U+0069", "U+006E", "U+0061", "U+006C"],
+      "foldUtf8": "66696e616c",
+      "username": "ok"
+    },
+    {
+      "name": "precomposed Hangul stays",
+      "input": "\ud55c\uad6d\uc5b4",
+      "inputCodePoints": ["U+D55C", "U+AD6D", "U+C5B4"],
+      "result": "ok",
+      "fold": "\ud55c\uad6d\uc5b4",
+      "foldCodePoints": ["U+D55C", "U+AD6D", "U+C5B4"],
+      "foldUtf8": "ed959ceab5adec96b4",
+      "username": "ok"
+    },
+    {
+      "name": "conjoining Hangul jamo compose into syllables",
+      "input": "\u1112\u1161\u11ab\u1100\u116e\u11a8\u110b\u1165",
+      "inputCodePoints": ["U+1112", "U+1161", "U+11AB", "U+1100", "U+116E", "U+11A8", "U+110B", "U+1165"],
+      "result": "ok",
+      "fold": "\ud55c\uad6d\uc5b4",
+      "foldCodePoints": ["U+D55C", "U+AD6D", "U+C5B4"],
+      "foldUtf8": "ed959ceab5adec96b4",
+      "username": "ok"
+    },
+    {
+      "name": "Hangul compatibility jamo become conjoining jamo (NFKC)",
+      "input": "\u3131\u3134\u3137",
+      "inputCodePoints": ["U+3131", "U+3134", "U+3137"],
+      "result": "ok",
+      "fold": "\u1100\u1102\u1103",
+      "foldCodePoints": ["U+1100", "U+1102", "U+1103"],
+      "foldUtf8": "e18480e18482e18483",
+      "username": "ok"
+    },
+    {
+      "name": "a combining acute composes (NFKC)",
+      "input": "Cafe\u0301",
+      "inputCodePoints": ["U+0043", "U+0061", "U+0066", "U+0065", "U+0301"],
+      "result": "ok",
+      "fold": "caf\u00e9",
+      "foldCodePoints": ["U+0063", "U+0061", "U+0066", "U+00E9"],
+      "foldUtf8": "636166c3a9",
+      "username": "ok"
+    },
+    {
+      "name": "a precomposed capital \u00c9 folds to \u00e9",
+      "input": "CAF\u00c9",
+      "inputCodePoints": ["U+0043", "U+0041", "U+0046", "U+00C9"],
+      "result": "ok",
+      "fold": "caf\u00e9",
+      "foldCodePoints": ["U+0063", "U+0061", "U+0066", "U+00E9"],
+      "foldUtf8": "636166c3a9",
+      "username": "ok"
+    },
+    {
+      "name": "\u01f0 folds to j + U+030C and step 3 recomposes it",
+      "input": "\u01f0ab",
+      "inputCodePoints": ["U+01F0", "U+0061", "U+0062"],
+      "result": "ok",
+      "fold": "\u01f0ab",
+      "foldCodePoints": ["U+01F0", "U+0061", "U+0062"],
+      "foldUtf8": "c7b06162",
+      "username": "ok"
+    },
+    {
+      "name": "\u0390 folds to three code points and step 3 recomposes it",
+      "input": "\u0390ab",
+      "inputCodePoints": ["U+0390", "U+0061", "U+0062"],
+      "result": "ok",
+      "fold": "\u0390ab",
+      "foldCodePoints": ["U+0390", "U+0061", "U+0062"],
+      "foldUtf8": "ce906162",
+      "username": "ok"
+    },
+    {
+      "name": "Greek capitals fold, final sigma included",
+      "input": "\u1f48\u0394\u03a5\u03a3\u03a3\u0395\u038e\u03a3",
+      "inputCodePoints": ["U+1F48", "U+0394", "U+03A5", "U+03A3", "U+03A3", "U+0395", "U+038E", "U+03A3"],
+      "result": "ok",
+      "fold": "\u1f40\u03b4\u03c5\u03c3\u03c3\u03b5\u03cd\u03c3",
+      "foldCodePoints": ["U+1F40", "U+03B4", "U+03C5", "U+03C3", "U+03C3", "U+03B5", "U+03CD", "U+03C3"],
+      "foldUtf8": "e1bd80ceb4cf85cf83cf83ceb5cf8dcf83",
+      "username": "ok"
+    },
+    {
+      "name": "whitespace runs collapse and ends are trimmed",
+      "input": "  a \t\n b  c ",
+      "inputCodePoints": ["U+0020", "U+0020", "U+0061", "U+0020", "U+0009", "U+000A", "U+0020", "U+0062", "U+0020", "U+0020", "U+0063", "U+0020"],
+      "result": "ok",
+      "fold": "a b c",
+      "foldCodePoints": ["U+0061", "U+0020", "U+0062", "U+0020", "U+0063"],
+      "foldUtf8": "6120622063",
+      "username": "ok"
+    },
+    {
+      "name": "ideographic space and no-break space are white space",
+      "input": "a\u3000b\u00a0c",
+      "inputCodePoints": ["U+0061", "U+3000", "U+0062", "U+00A0", "U+0063"],
+      "result": "ok",
+      "fold": "a b c",
+      "foldCodePoints": ["U+0061", "U+0020", "U+0062", "U+0020", "U+0063"],
+      "foldUtf8": "6120622063",
+      "username": "ok"
+    },
+    {
+      "name": "an inner line separator (U+2028) becomes one space",
+      "input": "ab\u2028cd",
+      "inputCodePoints": ["U+0061", "U+0062", "U+2028", "U+0063", "U+0064"],
+      "result": "ok",
+      "fold": "ab cd",
+      "foldCodePoints": ["U+0061", "U+0062", "U+0020", "U+0063", "U+0064"],
+      "foldUtf8": "6162206364",
+      "username": "ok"
+    },
+    {
+      "name": "tab, VT, FF, and NEL are white space, not refused controls",
+      "input": "a\t\u000b\f\u0085b",
+      "inputCodePoints": ["U+0061", "U+0009", "U+000B", "U+000C", "U+0085", "U+0062"],
+      "result": "ok",
+      "fold": "a b",
+      "foldCodePoints": ["U+0061", "U+0020", "U+0062"],
+      "foldUtf8": "612062",
+      "username": "ok"
+    },
+    {
+      "name": "\u00dfa is 2 code points in and 3 out, so it passes",
+      "input": "\u00dfa",
+      "inputCodePoints": ["U+00DF", "U+0061"],
+      "result": "ok",
+      "fold": "ssa",
+      "foldCodePoints": ["U+0073", "U+0073", "U+0061"],
+      "foldUtf8": "737361",
+      "username": "ok"
+    },
+    {
+      "name": "circled digits become digits (NFKC)",
+      "input": "\u2460\u2461\u2462",
+      "inputCodePoints": ["U+2460", "U+2461", "U+2462"],
+      "result": "ok",
+      "fold": "123",
+      "foldCodePoints": ["U+0031", "U+0032", "U+0033"],
+      "foldUtf8": "313233",
+      "username": "ok"
+    },
+    {
+      "name": "a one-code-point unit becomes three letters",
+      "input": "\u3392",
+      "inputCodePoints": ["U+3392"],
+      "result": "ok",
+      "fold": "mhz",
+      "foldCodePoints": ["U+006D", "U+0068", "U+007A"],
+      "foldUtf8": "6d687a",
+      "username": "ok"
+    },
+    {
+      "name": "mathematical bold capitals (astral) become ASCII",
+      "input": "\ud835\udc00\ud835\udc01\ud835\udc02",
+      "inputCodePoints": ["U+1D400", "U+1D401", "U+1D402"],
+      "result": "ok",
+      "fold": "abc",
+      "foldCodePoints": ["U+0061", "U+0062", "U+0063"],
+      "foldUtf8": "616263",
+      "username": "ok"
+    },
+    {
+      "name": "a CJK compatibility ideograph (astral) becomes its unified form",
+      "input": "ab\ud87e\ude1d",
+      "inputCodePoints": ["U+0061", "U+0062", "U+2FA1D"],
+      "result": "ok",
+      "fold": "ab\ud869\ude00",
+      "foldCodePoints": ["U+0061", "U+0062", "U+2A600"],
+      "foldUtf8": "6162f0aa9880",
+      "username": "ok"
+    },
+    {
+      "name": "a variation selector is Mn and passes fold (skeleton drops it)",
+      "input": "a\ufe0fbc",
+      "inputCodePoints": ["U+0061", "U+FE0F", "U+0062", "U+0063"],
+      "result": "ok",
+      "fold": "a\ufe0fbc",
+      "foldCodePoints": ["U+0061", "U+FE0F", "U+0062", "U+0063"],
+      "foldUtf8": "61efb88f6263",
+      "username": "ok"
+    },
+    {
+      "name": "64 code points is the longest",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "inputCodePoints": ["U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061"],
+      "result": "ok",
+      "fold": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "foldCodePoints": ["U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061"],
+      "foldUtf8": "61616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
+      "username": "ok"
+    },
+    {
+      "name": "3 code points is the shortest",
+      "input": "abc",
+      "inputCodePoints": ["U+0061", "U+0062", "U+0063"],
+      "result": "ok",
+      "fold": "abc",
+      "foldCodePoints": ["U+0061", "U+0062", "U+0063"],
+      "foldUtf8": "616263",
+      "username": "ok"
+    },
+    {
+      "name": "an account number folds to itself",
+      "input": "1234567890123456",
+      "inputCodePoints": ["U+0031", "U+0032", "U+0033", "U+0034", "U+0035", "U+0036", "U+0037", "U+0038", "U+0039", "U+0030", "U+0031", "U+0032", "U+0033", "U+0034", "U+0035", "U+0036"],
+      "result": "ok",
+      "fold": "1234567890123456",
+      "foldCodePoints": ["U+0031", "U+0032", "U+0033", "U+0034", "U+0035", "U+0036", "U+0037", "U+0038", "U+0039", "U+0030", "U+0031", "U+0032", "U+0033", "U+0034", "U+0035", "U+0036"],
+      "foldUtf8": "31323334353637383930313233343536",
+      "username": "login_invalid"
+    },
+    {
+      "name": "an account number as displayed folds, but is no username",
+      "input": "1234 5678 9012 3456",
+      "inputCodePoints": ["U+0031", "U+0032", "U+0033", "U+0034", "U+0020", "U+0035", "U+0036", "U+0037", "U+0038", "U+0020", "U+0039", "U+0030", "U+0031", "U+0032", "U+0020", "U+0033", "U+0034", "U+0035", "U+0036"],
+      "result": "ok",
+      "fold": "1234 5678 9012 3456",
+      "foldCodePoints": ["U+0031", "U+0032", "U+0033", "U+0034", "U+0020", "U+0035", "U+0036", "U+0037", "U+0038", "U+0020", "U+0039", "U+0030", "U+0031", "U+0032", "U+0020", "U+0033", "U+0034", "U+0035", "U+0036"],
+      "foldUtf8": "31323334203536373820393031322033343536",
+      "username": "login_invalid"
+    },
+    {
+      "name": "full-width digits fold to an account number, so are no username",
+      "input": "\uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18\uff19\uff10\uff11\uff12\uff13\uff14\uff15\uff16",
+      "inputCodePoints": ["U+FF11", "U+FF12", "U+FF13", "U+FF14", "U+FF15", "U+FF16", "U+FF17", "U+FF18", "U+FF19", "U+FF10", "U+FF11", "U+FF12", "U+FF13", "U+FF14", "U+FF15", "U+FF16"],
+      "result": "ok",
+      "fold": "1234567890123456",
+      "foldCodePoints": ["U+0031", "U+0032", "U+0033", "U+0034", "U+0035", "U+0036", "U+0037", "U+0038", "U+0039", "U+0030", "U+0031", "U+0032", "U+0033", "U+0034", "U+0035", "U+0036"],
+      "foldUtf8": "31323334353637383930313233343536",
+      "username": "login_invalid"
+    },
+    {
+      "name": "ZWJ is Cf",
+      "input": "ab\u200dc",
+      "inputCodePoints": ["U+0061", "U+0062", "U+200D", "U+0063"],
+      "result": "login_invalid",
+      "fold": null,
+      "foldCodePoints": null,
+      "foldUtf8": null,
+      "username": "login_invalid"
+    },
+    {
+      "name": "a soft hyphen is Cf",
+      "input": "ab\u00adc",
+      "inputCodePoints": ["U+0061", "U+0062", "U+00AD", "U+0063"],
+      "result": "login_invalid",
+      "fold": null,
+      "foldCodePoints": null,
+      "foldUtf8": null,
+      "username": "login_invalid"
+    },
+    {
+      "name": "an unassigned code point (U+0378)",
+      "input": "ab\u0378c",
+      "inputCodePoints": ["U+0061", "U+0062", "U+0378", "U+0063"],
+      "result": "login_invalid",
+      "fold": null,
+      "foldCodePoints": null,
+      "foldUtf8": null,
+      "username": "login_invalid"
+    },
+    {
+      "name": "U+1C89, assigned in Unicode 16.0 but not 15.1",
+      "input": "ab\u1c89c",
+      "inputCodePoints": ["U+0061", "U+0062", "U+1C89", "U+0063"],
+      "result": "login_invalid",
+      "fold": null,
+      "foldCodePoints": null,
+      "foldUtf8": null,
+      "username": "login_invalid"
+    },
+    {
+      "name": "a private-use code point is Co",
+      "input": "ab\ue000c",
+      "inputCodePoints": ["U+0061", "U+0062", "U+E000", "U+0063"],
+      "result": "login_invalid",
+      "fold": null,
+      "foldCodePoints": null,
+      "foldUtf8": null,
+      "username": "login_invalid"
+    },
+    {
+      "name": "a C0 control that is not white space is Cc",
+      "input": "ab\u0001c",
+      "inputCodePoints": ["U+0061", "U+0062", "U+0001", "U+0063"],
+      "result": "login_invalid",
+      "fold": null,
+      "foldCodePoints": null,
+      "foldUtf8": null,
+      "username": "login_invalid"
+    },
+    {
+      "name": "2 code points",
+      "input": "ab",
+      "inputCodePoints": ["U+0061", "U+0062"],
+      "result": "login_invalid",
+      "fold": null,
+      "foldCodePoints": null,
+      "foldUtf8": null,
+      "username": "login_invalid"
+    },
+    {
+      "name": "65 code points",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "inputCodePoints": ["U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061"],
+      "result": "login_invalid",
+      "fold": null,
+      "foldCodePoints": null,
+      "foldUtf8": null,
+      "username": "login_invalid"
+    },
+    {
+      "name": "64 code points in, 65 after folding",
+      "input": "\u00dfaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "inputCodePoints": ["U+00DF", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061", "U+0061"],
+      "result": "login_invalid",
+      "fold": null,
+      "foldCodePoints": null,
+      "foldUtf8": null,
+      "username": "login_invalid"
+    },
+    {
+      "name": "2 code points once trimmed",
+      "input": "  ab  ",
+      "inputCodePoints": ["U+0020", "U+0020", "U+0061", "U+0062", "U+0020", "U+0020"],
+      "result": "login_invalid",
+      "fold": null,
+      "foldCodePoints": null,
+      "foldUtf8": null,
+      "username": "login_invalid"
+    }
+  ]
+}

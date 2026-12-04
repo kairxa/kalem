@@ -1,0 +1,1138 @@
+{
+ "about": "M3 contract for project search and replace (src/lib/ipc/contract.md § Search and replace). Rust (core tests) and the mock (src/dev Vitest) both build this project and must return exactly these results: `search` → `expect` (SearchResults without `path`; compare docs/hits field by field), `errors` → the error kind, `replace` → apply to a fresh copy, then the changed docs' title/synopsis/body (docs not listed are byte-identical) and the replaced/skipped counts. Docs are in binder order (scen0001, scen0002 in chap0001; scen0003, scen0004 in chap0002). M6a: scen0004 holds a comment, a deletion and a footnote; search reads the raw body, so words inside them are found and replaced like any text (contract § Comments, footnotes and suggestions). The trash doc must never match. Change a case only together with both implementations.",
+ "manuscript": {
+  "id": "rootsrch",
+  "title": "Manuscript"
+ },
+ "folders": [
+  {
+   "id": "chap0001",
+   "title": "Chapter 1",
+   "children": [
+    "scen0001",
+    "scen0002"
+   ]
+  },
+  {
+   "id": "chap0002",
+   "title": "Chapter 2",
+   "children": [
+    "scen0003",
+    "scen0004"
+   ]
+  }
+ ],
+ "docs": [
+  {
+   "id": "scen0001",
+   "folder": "chap0001",
+   "title": "Platform at Dusk",
+   "synopsis": "Mara waits for the last ferry.",
+   "body": "Mara waited on the platform.\nThe ferry was late; the Ferry always was.\n"
+  },
+  {
+   "id": "scen0002",
+   "folder": "chap0001",
+   "title": "Toko Alat Tulis",
+   "synopsis": "Kai buys ink.",
+   "body": "Kai membeli tinta di toko. Tinta-nya biru.\nKai's pen: ferryman's gift.\n"
+  },
+  {
+   "id": "scen0003",
+   "folder": "chap0002",
+   "title": "駅のホーム",
+   "synopsis": null,
+   "body": "雨がホームの屋根を叩いた。ホームは暗い。\r\nKai: “Ferry?”\r\n"
+  },
+  {
+   "id": "scen0004",
+   "folder": "chap0002",
+   "title": "Lantern Notes",
+   "synopsis": null,
+   "body": "The lanterns drifted.{>>Check the tide almanac<<} {--Gulls--}wheeled.[^1]\n\n[^1]: Source: the harbour logbook.\n"
+  }
+ ],
+ "trash": [
+  {
+   "id": "trsh0001",
+   "title": "Old Ferry",
+   "synopsis": "ferry",
+   "body": "ferry ferry\n"
+  }
+ ],
+ "collections_yaml": "- { id: coll0001, name: Night, kind: manual, items: [scen0003, scen0001] }\n",
+ "search": [
+  {
+   "name": "plain, case-insensitive, body only; trash never searched; substring inside a longer word",
+   "query": {
+    "text": "ferry",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0001",
+      "title": "Platform at Dusk",
+      "hits": [
+       {
+        "field": "body",
+        "start": 33,
+        "end": 38,
+        "line": 2,
+        "before": "The ",
+        "text": "ferry",
+        "after": " was late; the Ferry always was.",
+        "replacement": null
+       },
+       {
+        "field": "body",
+        "start": 53,
+        "end": 58,
+        "line": 2,
+        "before": "The ferry was late; the ",
+        "text": "Ferry",
+        "after": " always was.",
+        "replacement": null
+       }
+      ]
+     },
+     {
+      "id": "scen0002",
+      "title": "Toko Alat Tulis",
+      "hits": [
+       {
+        "field": "body",
+        "start": 54,
+        "end": 59,
+        "line": 2,
+        "before": "Kai's pen: ",
+        "text": "ferry",
+        "after": "man's gift.",
+        "replacement": null
+       }
+      ]
+     },
+     {
+      "id": "scen0003",
+      "title": "駅のホーム",
+      "hits": [
+       {
+        "field": "body",
+        "start": 28,
+        "end": 33,
+        "line": 2,
+        "before": "Kai: “",
+        "text": "Ferry",
+        "after": "?”",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 4,
+    "truncated": false
+   }
+  },
+  {
+   "name": "whole word drops ferryman",
+   "query": {
+    "text": "ferry",
+    "regex": false,
+    "case": false,
+    "whole_word": true,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0001",
+      "title": "Platform at Dusk",
+      "hits": [
+       {
+        "field": "body",
+        "start": 33,
+        "end": 38,
+        "line": 2,
+        "before": "The ",
+        "text": "ferry",
+        "after": " was late; the Ferry always was.",
+        "replacement": null
+       },
+       {
+        "field": "body",
+        "start": 53,
+        "end": 58,
+        "line": 2,
+        "before": "The ferry was late; the ",
+        "text": "Ferry",
+        "after": " always was.",
+        "replacement": null
+       }
+      ]
+     },
+     {
+      "id": "scen0003",
+      "title": "駅のホーム",
+      "hits": [
+       {
+        "field": "body",
+        "start": 28,
+        "end": 33,
+        "line": 2,
+        "before": "Kai: “",
+        "text": "Ferry",
+        "after": "?”",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "name": "case-sensitive",
+   "query": {
+    "text": "Ferry",
+    "regex": false,
+    "case": true,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0001",
+      "title": "Platform at Dusk",
+      "hits": [
+       {
+        "field": "body",
+        "start": 53,
+        "end": 58,
+        "line": 2,
+        "before": "The ferry was late; the ",
+        "text": "Ferry",
+        "after": " always was.",
+        "replacement": null
+       }
+      ]
+     },
+     {
+      "id": "scen0003",
+      "title": "駅のホーム",
+      "hits": [
+       {
+        "field": "body",
+        "start": 28,
+        "end": 33,
+        "line": 2,
+        "before": "Kai: “",
+        "text": "Ferry",
+        "after": "?”",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "name": "regex with an optional group, case-insensitive",
+   "query": {
+    "text": "tinta(-nya)?",
+    "regex": true,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0002",
+      "title": "Toko Alat Tulis",
+      "hits": [
+       {
+        "field": "body",
+        "start": 12,
+        "end": 17,
+        "line": 1,
+        "before": "Kai membeli ",
+        "text": "tinta",
+        "after": " di toko. Tinta-nya biru.",
+        "replacement": null
+       },
+       {
+        "field": "body",
+        "start": 27,
+        "end": 36,
+        "line": 1,
+        "before": "Kai membeli tinta di toko. ",
+        "text": "Tinta-nya",
+        "after": " biru.",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "name": "regex backtracking, same as JS and Rust",
+   "query": {
+    "text": "f\\w+y",
+    "regex": true,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0001",
+      "title": "Platform at Dusk",
+      "hits": [
+       {
+        "field": "body",
+        "start": 33,
+        "end": 38,
+        "line": 2,
+        "before": "The ",
+        "text": "ferry",
+        "after": " was late; the Ferry always was.",
+        "replacement": null
+       },
+       {
+        "field": "body",
+        "start": 53,
+        "end": 58,
+        "line": 2,
+        "before": "The ferry was late; the ",
+        "text": "Ferry",
+        "after": " always was.",
+        "replacement": null
+       }
+      ]
+     },
+     {
+      "id": "scen0002",
+      "title": "Toko Alat Tulis",
+      "hits": [
+       {
+        "field": "body",
+        "start": 54,
+        "end": 59,
+        "line": 2,
+        "before": "Kai's pen: ",
+        "text": "ferry",
+        "after": "man's gift.",
+        "replacement": null
+       }
+      ]
+     },
+     {
+      "id": "scen0003",
+      "title": "駅のホーム",
+      "hits": [
+       {
+        "field": "body",
+        "start": 28,
+        "end": 33,
+        "line": 2,
+        "before": "Kai: “",
+        "text": "Ferry",
+        "after": "?”",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 4,
+    "truncated": false
+   }
+  },
+  {
+   "name": "Japanese plain text; UTF-16 offsets; CRLF lines keep the \\r out of `after`",
+   "query": {
+    "text": "ホーム",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0003",
+      "title": "駅のホーム",
+      "hits": [
+       {
+        "field": "body",
+        "start": 2,
+        "end": 5,
+        "line": 1,
+        "before": "雨が",
+        "text": "ホーム",
+        "after": "の屋根を叩いた。ホームは暗い。",
+        "replacement": null
+       },
+       {
+        "field": "body",
+        "start": 13,
+        "end": 16,
+        "line": 1,
+        "before": "雨がホームの屋根を叩いた。",
+        "text": "ホーム",
+        "after": "は暗い。",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "name": "curly quotes and a letter boundary next to them",
+   "query": {
+    "text": "ferry",
+    "regex": false,
+    "case": false,
+    "whole_word": true,
+    "fields": [],
+    "scope": {
+     "kind": "docs",
+     "ids": [
+      "scen0003"
+     ]
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0003",
+      "title": "駅のホーム",
+      "hits": [
+       {
+        "field": "body",
+        "start": 28,
+        "end": 33,
+        "line": 2,
+        "before": "Kai: “",
+        "text": "Ferry",
+        "after": "?”",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "name": "scope: folders",
+   "query": {
+    "text": "ホーム",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "folders",
+     "ids": [
+      "chap0002"
+     ]
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0003",
+      "title": "駅のホーム",
+      "hits": [
+       {
+        "field": "body",
+        "start": 2,
+        "end": 5,
+        "line": 1,
+        "before": "雨が",
+        "text": "ホーム",
+        "after": "の屋根を叩いた。ホームは暗い。",
+        "replacement": null
+       },
+       {
+        "field": "body",
+        "start": 13,
+        "end": 16,
+        "line": 1,
+        "before": "雨がホームの屋根を叩いた。",
+        "text": "ホーム",
+        "after": "は暗い。",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "name": "scope: collection (results stay in binder order)",
+   "query": {
+    "text": "ferry",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "collection",
+     "id": "coll0001"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0001",
+      "title": "Platform at Dusk",
+      "hits": [
+       {
+        "field": "body",
+        "start": 33,
+        "end": 38,
+        "line": 2,
+        "before": "The ",
+        "text": "ferry",
+        "after": " was late; the Ferry always was.",
+        "replacement": null
+       },
+       {
+        "field": "body",
+        "start": 53,
+        "end": 58,
+        "line": 2,
+        "before": "The ferry was late; the ",
+        "text": "Ferry",
+        "after": " always was.",
+        "replacement": null
+       }
+      ]
+     },
+     {
+      "id": "scen0003",
+      "title": "駅のホーム",
+      "hits": [
+       {
+        "field": "body",
+        "start": 28,
+        "end": 33,
+        "line": 2,
+        "before": "Kai: “",
+        "text": "Ferry",
+        "after": "?”",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "name": "fields: title and synopsis only (body not searched)",
+   "query": {
+    "text": "ferry",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [
+     "title",
+     "synopsis"
+    ],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0001",
+      "title": "Platform at Dusk",
+      "hits": [
+       {
+        "field": "synopsis",
+        "start": 24,
+        "end": 29,
+        "line": 1,
+        "before": "Mara waits for the last ",
+        "text": "ferry",
+        "after": ".",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "name": "empty text: no hits, no error",
+   "query": {
+    "text": "",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [],
+    "total": 0,
+    "truncated": false
+   }
+  },
+  {
+   "name": "empty matches are skipped",
+   "query": {
+    "text": "x*",
+    "regex": true,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [],
+    "total": 0,
+    "truncated": false
+   }
+  },
+  {
+   "name": "inline flag wins over case",
+   "query": {
+    "text": "(?i)FERRY",
+    "regex": true,
+    "case": true,
+    "whole_word": true,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0001",
+      "title": "Platform at Dusk",
+      "hits": [
+       {
+        "field": "body",
+        "start": 33,
+        "end": 38,
+        "line": 2,
+        "before": "The ",
+        "text": "ferry",
+        "after": " was late; the Ferry always was.",
+        "replacement": null
+       },
+       {
+        "field": "body",
+        "start": 53,
+        "end": 58,
+        "line": 2,
+        "before": "The ferry was late; the ",
+        "text": "Ferry",
+        "after": " always was.",
+        "replacement": null
+       }
+      ]
+     },
+     {
+      "id": "scen0003",
+      "title": "駅のホーム",
+      "hits": [
+       {
+        "field": "body",
+        "start": 28,
+        "end": 33,
+        "line": 2,
+        "before": "Kai: “",
+        "text": "Ferry",
+        "after": "?”",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "name": "M6a: a word only inside a comment is found at its offset (search reads the raw body)",
+   "query": {
+    "text": "almanac",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0004",
+      "title": "Lantern Notes",
+      "hits": [
+       {
+        "field": "body",
+        "start": 39,
+        "end": 46,
+        "line": 1,
+        "before": "The lanterns drifted.{>>Check the tide ",
+        "text": "almanac",
+        "after": "<<} {--Gulls--}wheeled.[^1]",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "name": "M6a: a word only inside a footnote definition is found",
+   "query": {
+    "text": "logbook",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0004",
+      "title": "Lantern Notes",
+      "hits": [
+       {
+        "field": "body",
+        "start": 101,
+        "end": 108,
+        "line": 3,
+        "before": "[^1]: Source: the harbour ",
+        "text": "logbook",
+        "after": ".",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "name": "M6a: a word only inside a deletion is found",
+   "query": {
+    "text": "gulls",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "expect": {
+    "docs": [
+     {
+      "id": "scen0004",
+      "title": "Lantern Notes",
+      "hits": [
+       {
+        "field": "body",
+        "start": 53,
+        "end": 58,
+        "line": 1,
+        "before": "drifted.{>>Check the tide almanac<<} {--",
+        "text": "Gulls",
+        "after": "--}wheeled.[^1]",
+        "replacement": null
+       }
+      ]
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  }
+ ],
+ "errors": [
+  {
+   "name": "invalid regex",
+   "query": {
+    "text": "(",
+    "regex": true,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "error": "invalid"
+  },
+  {
+   "name": "lookbehind is not Rust syntax",
+   "query": {
+    "text": "(?<=a)b",
+    "regex": true,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "error": "invalid"
+  },
+  {
+   "name": "backreference is not Rust syntax",
+   "query": {
+    "text": "(a)\\1",
+    "regex": true,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "error": "invalid"
+  }
+ ],
+ "replace": [
+  {
+   "name": "plain whole word, no case preservation",
+   "query": {
+    "text": "ferry",
+    "regex": false,
+    "case": false,
+    "whole_word": true,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "replacement": "boat",
+   "hits": null,
+   "expect": {
+    "replaced": 3,
+    "skipped": 0,
+    "docs": {
+     "scen0001": {
+      "title": "Platform at Dusk",
+      "synopsis": "Mara waits for the last ferry.",
+      "body": "Mara waited on the platform.\nThe boat was late; the boat always was.\n"
+     },
+     "scen0003": {
+      "title": "駅のホーム",
+      "synopsis": null,
+      "body": "雨がホームの屋根を叩いた。ホームは暗い。\r\nKai: “boat?”\r\n"
+     }
+    }
+   }
+  },
+  {
+   "name": "regex group $1",
+   "query": {
+    "text": "(\\w+)-nya",
+    "regex": true,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "replacement": "$1 itu",
+   "hits": null,
+   "expect": {
+    "replaced": 1,
+    "skipped": 0,
+    "docs": {
+     "scen0002": {
+      "title": "Toko Alat Tulis",
+      "synopsis": "Kai buys ink.",
+      "body": "Kai membeli tinta di toko. Tinta itu biru.\nKai's pen: ferryman's gift.\n"
+     }
+    }
+   }
+  },
+  {
+   "name": "named group ${w}",
+   "query": {
+    "text": "(?P<w>tinta)",
+    "regex": true,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "replacement": "${w}!",
+   "hits": null,
+   "expect": {
+    "replaced": 2,
+    "skipped": 0,
+    "docs": {
+     "scen0002": {
+      "title": "Toko Alat Tulis",
+      "synopsis": "Kai buys ink.",
+      "body": "Kai membeli tinta! di toko. Tinta!-nya biru.\nKai's pen: ferryman's gift.\n"
+     }
+    }
+   }
+  },
+  {
+   "name": "Rust reads $1a as the group named `1a` (empty)",
+   "query": {
+    "text": "(t)inta",
+    "regex": true,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "replacement": "$1a",
+   "hits": null,
+   "expect": {
+    "replaced": 2,
+    "skipped": 0,
+    "docs": {
+     "scen0002": {
+      "title": "Toko Alat Tulis",
+      "synopsis": "Kai buys ink.",
+      "body": "Kai membeli  di toko. -nya biru.\nKai's pen: ferryman's gift.\n"
+     }
+    }
+   }
+  },
+  {
+   "name": "$$ is a literal $",
+   "query": {
+    "text": "biru",
+    "regex": true,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "replacement": "$$5",
+   "hits": null,
+   "expect": {
+    "replaced": 1,
+    "skipped": 0,
+    "docs": {
+     "scen0002": {
+      "title": "Toko Alat Tulis",
+      "synopsis": "Kai buys ink.",
+      "body": "Kai membeli tinta di toko. Tinta-nya $5.\nKai's pen: ferryman's gift.\n"
+     }
+    }
+   }
+  },
+  {
+   "name": "plain mode: $1 is literal",
+   "query": {
+    "text": "biru",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "replacement": "$1",
+   "hits": null,
+   "expect": {
+    "replaced": 1,
+    "skipped": 0,
+    "docs": {
+     "scen0002": {
+      "title": "Toko Alat Tulis",
+      "synopsis": "Kai buys ink.",
+      "body": "Kai membeli tinta di toko. Tinta-nya $1.\nKai's pen: ferryman's gift.\n"
+     }
+    }
+   }
+  },
+  {
+   "name": "title only: the title changes, the file name does not",
+   "query": {
+    "text": "Dusk",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [
+     "title"
+    ],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "replacement": "Night",
+   "hits": null,
+   "expect": {
+    "replaced": 1,
+    "skipped": 0,
+    "docs": {
+     "scen0001": {
+      "title": "Platform at Night",
+      "synopsis": "Mara waits for the last ferry.",
+      "body": "Mara waited on the platform.\nThe ferry was late; the Ferry always was.\n"
+     }
+    }
+   }
+  },
+  {
+   "name": "synopsis only; the body is untouched",
+   "query": {
+    "text": "ferry",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [
+     "synopsis"
+    ],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "replacement": "boat",
+   "hits": null,
+   "expect": {
+    "replaced": 1,
+    "skipped": 0,
+    "docs": {
+     "scen0001": {
+      "title": "Platform at Dusk",
+      "synopsis": "Mara waits for the last boat.",
+      "body": "Mara waited on the platform.\nThe ferry was late; the Ferry always was.\n"
+     }
+    }
+   }
+  },
+  {
+   "name": "only the named hits; a stale one is skipped",
+   "query": {
+    "text": "ferry",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "replacement": "boat",
+   "hits": [
+    {
+     "doc": "scen0001",
+     "field": "body",
+     "start": 53,
+     "end": 58
+    },
+    {
+     "doc": "scen0002",
+     "field": "body",
+     "start": 0,
+     "end": 5
+    }
+   ],
+   "expect": {
+    "replaced": 1,
+    "skipped": 1,
+    "docs": {
+     "scen0001": {
+      "title": "Platform at Dusk",
+      "synopsis": "Mara waits for the last ferry.",
+      "body": "Mara waited on the platform.\nThe ferry was late; the boat always was.\n"
+     }
+    }
+   }
+  },
+  {
+   "name": "M6a: replacing a word inside a comment changes it there and keeps the marks",
+   "query": {
+    "text": "almanac",
+    "regex": false,
+    "case": false,
+    "whole_word": false,
+    "fields": [],
+    "scope": {
+     "kind": "manuscript"
+    }
+   },
+   "replacement": "chart",
+   "hits": null,
+   "expect": {
+    "replaced": 1,
+    "skipped": 0,
+    "docs": {
+     "scen0004": {
+      "title": "Lantern Notes",
+      "synopsis": null,
+      "body": "The lanterns drifted.{>>Check the tide chart<<} {--Gulls--}wheeled.[^1]\n\n[^1]: Source: the harbour logbook.\n"
+     }
+    }
+   }
+  }
+ ]
+}

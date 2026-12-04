@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "device": "daaaaaaa",
+  "lamport": 64,
+  "lease": 64,
+  "cursor": "e4-opaque-cursor",
+  "entries": {},
+  "pending": {},
+  "applying": {},
+  "strays": {},
+  "parked": [],
+  "pause": null
+}

@@ -1,0 +1,342 @@
+import type { ProjectOpenContext } from '../ipc/types/ProjectOpenContext';
+import { tick } from 'svelte';
+import { ipc, onOpenProgress, type BookPatch, type FieldDef, type ImportKind, type ImportResult, type PlotConfig, type PlotlineDef, type ProjectInfo, type ProjectSnapshot, type RecentProject, type OpenProgress, type StartupProject, type Targets, type CodexKindMove, type CodexKindPatch, type Ink } from '../ipc';
+import { assets } from './assets.svelte';
+import { binder } from './binder.svelte';
+import { board } from './board.svelte';
+import { codex } from './codex.svelte';
+import { names } from './names.svelte';
+import { packs } from './packs.svelte';
+import { research } from './research.svelte';
+import { revision } from './revision.svelte';
+import { collections } from './collections.svelte';
+import { compile } from './compile.svelte';
+import { conflicts } from './conflicts.svelte';
+import { history } from './history.svelte';
+import { search } from './search.svelte';
+import { editorSession } from './editorSession.svelte';
+import { stats } from './stats.svelte';
+import { ui } from './ui.svelte';
+import { t } from '../i18n';
+import { later } from '../timers';
+
+const nextFrame = () =>
+  new Promise<void>((done) => {
+    setTimeout(done, 1000);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(done));
+    else setTimeout(done);
+  });
+
+const OPEN_SHOW_MS = 200;
+const OPEN_SLOW_MS = 3000;
+const ANNOUNCE_AFTER_MS = 150;
+
+type OpenOptions = { quiet?: boolean; allowDiscard?: boolean; onCloseRefused?: (message: string) => void };
+
+class ProjectStore {
+  #info = $state.raw<ProjectInfo | null>(null);
+  get info(): ProjectInfo | null {
+    return this.#info;
+  }
+  set info(v: ProjectInfo | null) {
+    this.#info = v;
+    codex.kinds = v?.codex_kinds ?? [];
+  }
+  session = $state(0);
+  #sessionHooks = new Set<() => void>();
+
+  onSession(hook: () => void): () => void {
+    this.#sessionHooks.add(hook);
+    return () => this.#sessionHooks.delete(hook);
+  }
+
+  #nextSession(): void {
+    this.session++;
+    for (const hook of this.#sessionHooks) hook();
+  }
+  recent = $state.raw<RecentProject[]>([]);
+  starting = $state(true);
+  busy = $state(false);
+  openProgress = $state.raw<OpenProgress | null>(null);
+  startShown = $state(false);
+  openPhase = $state<'idle' | 'opening' | 'slow'>('idle');
+
+  async loadRecent(): Promise<void> {
+    try {
+      this.recent = (await ipc.recentProjects()) ?? [];
+    } catch (e) {
+      ui.report(e);
+    }
+  }
+
+  create(path: string, title: string): Promise<boolean> {
+    return this.#load(() => ipc.projectCreate(path, title));
+  }
+
+  async openGuide(lang: string): Promise<boolean> {
+    if (!(await this.#load(() => ipc.guideOpen(lang)))) return false;
+    if (ui.focus) ui.setFocus(false);
+    const manuscript = binder.tree?.manuscript;
+    const first =
+      manuscript?.children.map((c) => c.children.find((n) => n.kind === 'doc') ?? (c.kind === 'doc' ? c : null)).find((n) => n) ?? null;
+    if (first) {
+      await binder.select(first.id, { holdInput: true });
+      await tick();
+      editorSession.focus();
+    }
+    return true;
+  }
+
+  async open(path: string, opts: OpenOptions = {}): Promise<boolean> {
+    if (this.busy) return false;
+    const off = await onOpenProgress((p) => {
+      if (!this.openProgress || p.done > this.openProgress.done) this.openProgress = p;
+      if (this.starting) this.startShown = true;
+    }).catch(() => null);
+    const timers = [
+      later('project.openShow', OPEN_SHOW_MS, () => {
+        if (this.openPhase === 'idle') this.openPhase = 'opening';
+      }),
+      later('project.openSlow', OPEN_SLOW_MS, () => {
+        if (this.starting && !this.startShown) {
+          this.startShown = true;
+          const id = setTimeout(() => (this.openPhase = 'slow'), ANNOUNCE_AFTER_MS);
+          timers.push(() => clearTimeout(id));
+        } else this.openPhase = 'slow';
+      }),
+    ];
+    try {
+      return await this.#load(() => ipc.projectOpen(path), opts);
+    } finally {
+      timers.forEach((cancel) => cancel());
+      off?.();
+      this.openProgress = null;
+      this.openPhase = 'idle';
+    }
+  }
+
+  async importProject(kind: ImportKind, source: string, dest: string, lang: string): Promise<ImportResult | null> {
+    if (this.busy) return null;
+    this.busy = true;
+    try {
+      if (this.info && !(await editorSession.closeAll())) return null;
+      conflicts.beginOpen();
+      const result = await ipc.importProject(kind, source, dest, lang);
+      this.#adopt(result.snapshot);
+      return result;
+    } finally {
+      conflicts.endOpen();
+      this.busy = false;
+    }
+  }
+
+  openContext = $state.raw<ProjectOpenContext | null>(null);
+
+  reload(snapshot: ProjectSnapshot): void {
+    if (snapshot.open && this.openContext?.instance !== snapshot.open.instance) return;
+    this.info = snapshot.project;
+    binder.setTree(snapshot.tree);
+    stats.refreshSoon();
+  }
+
+  async setFields(fields: FieldDef[]): Promise<void> {
+    this.info = await ipc.fieldsSet(fields);
+  }
+
+  async createKind(name: string, color: Ink): Promise<string | null> {
+    try {
+      const made = await ipc.codexKindCreate(name, color);
+      this.info = made.project;
+      return `custom:${made.id}`;
+    } catch (e) {
+      ui.report(e);
+      return null;
+    }
+  }
+
+  async setKind(id: string, patch: CodexKindPatch): Promise<boolean> {
+    try {
+      this.info = await ipc.codexKindSet(id, patch);
+      return true;
+    } catch (e) {
+      ui.report(e);
+      return false;
+    }
+  }
+
+  async deleteKind(id: string, moveTo: CodexKindMove | null): Promise<boolean> {
+    try {
+      this.info = await ipc.codexKindDelete(id, moveTo);
+      await codex.load();
+      binder.setTree(await ipc.binderTree());
+      return true;
+    } catch (e) {
+      ui.report(e);
+      return false;
+    }
+  }
+
+  #plotQueue: Promise<unknown> = Promise.resolve();
+
+  setPlotlines(edit: (current: PlotlineDef[]) => PlotlineDef[]): Promise<boolean> {
+    return this.#queuePlot(async (info) => ipc.plotlinesSet(edit(info.plotlines)));
+  }
+
+  setPlot(edit: (current: PlotConfig) => PlotConfig): Promise<boolean> {
+    return this.#queuePlot(async (info) => ipc.plotSet(edit(info.plot)));
+  }
+
+  setBook(patch: BookPatch): Promise<boolean> {
+    return this.#queuePlot(async () => ipc.bookSet(patch));
+  }
+
+  #queuePlot(call: (info: ProjectInfo) => Promise<ProjectInfo>): Promise<boolean> {
+    const root = this.info?.root;
+    const session = this.session;
+    if (!root) return Promise.resolve(false);
+    const run = this.#plotQueue.then(async () => {
+      if (!this.info || this.info.root !== root || this.session !== session) return false;
+      try {
+        const next = await call(this.info);
+        if (this.session !== session) return false;
+        this.info = next;
+      } catch (e) {
+        if (this.session !== session) return false;
+        ui.report(e);
+        return false;
+      }
+      return true;
+    });
+    this.#plotQueue = run;
+    return run;
+  }
+
+  #targetsQueue: Promise<boolean> = Promise.resolve(true);
+
+  setTargets(patch: Partial<Targets>): Promise<boolean> {
+    const root = this.info?.root;
+    const session = this.session;
+    if (!root) return Promise.resolve(false);
+    const run = this.#targetsQueue.then(async () => {
+      if (!this.info || this.info.root !== root || this.session !== session) return false;
+      try {
+        const next = await ipc.targetsSet({ ...this.info.targets, ...patch });
+        if (this.session !== session) return false;
+        this.info = next;
+      } catch (e) {
+        if (this.session !== session) return false;
+        ui.report(e);
+        return false;
+      }
+      return true;
+    });
+    this.#targetsQueue = run;
+    return run;
+  }
+
+  async startup(enabled: boolean): Promise<void> {
+    try {
+      if (!enabled || this.info) return;
+      let found: StartupProject | null;
+      try {
+        found = await ipc.projectStartup();
+      } catch (e) {
+        console.warn('[kalem] project_startup', e);
+        return;
+      }
+      if (!found) return;
+      if (found.outcome !== 'open') {
+        ui.toast(t(found.outcome === 'missing' ? 'startup.missing' : 'startup.crashed', { title: found.title }), 'warn', { key: 'startup-reopen', ms: 10_000 });
+        return;
+      }
+      const opened = !this.info && (await this.open(found.path, { quiet: true }));
+      if (opened) await nextFrame();
+      await ipc.projectStartupDone(opened).catch((e) => console.warn('[kalem] project_startup_done', e));
+      if (!opened && !this.info) ui.toast(t('startup.failed', { title: found.title }), 'warn', { key: 'startup-reopen', ms: 10_000 });
+    } finally {
+      this.starting = false;
+    }
+  }
+
+  async close(): Promise<void> {
+    if (!this.info) return;
+    if (!(await editorSession.closeAll())) return;
+    this.#nextSession();
+    this.openContext = null;
+    try {
+      await ipc.projectClose();
+    } catch (e) {
+      ui.report(e);
+    }
+    this.info = null;
+    binder.reset();
+    board.reset();
+    collections.reset();
+    compile.reset();
+    stats.reset();
+    history.reset();
+    search.reset();
+    conflicts.reset();
+    codex.reset();
+    names.reset();
+    assets.reset();
+    revision.reset();
+    research.reset();
+    packs.resetProject();
+    ui.codexTab = 'cast';
+    ui.codexReturnId = null;
+    ui.view = 'welcome';
+    await this.loadRecent();
+  }
+
+  async #load(fn: () => Promise<ProjectSnapshot>, opts: OpenOptions = {}): Promise<boolean> {
+    if (this.busy) return false;
+    this.busy = true;
+    try {
+      if (!(await editorSession.closeAll(opts))) return false;
+      conflicts.beginOpen();
+      this.#adopt(await fn());
+      return true;
+    } catch (e) {
+      if (!opts.quiet) ui.report(e);
+      return false;
+    } finally {
+      conflicts.endOpen();
+      this.busy = false;
+    }
+  }
+
+  #adopt(snapshot: ProjectSnapshot): void {
+    this.#nextSession();
+    editorSession.reset();
+    binder.reset();
+    board.reset();
+    collections.reset();
+    compile.reset();
+    stats.reset();
+    history.reset();
+    search.reset();
+    conflicts.adoptOpen(snapshot.open?.instance);
+    codex.reset();
+    names.reset();
+    assets.reset();
+    revision.reset();
+    research.reset();
+    packs.resetProject();
+    ui.codexTab = 'cast';
+    ui.codexReturnId = null;
+    this.info = snapshot.project;
+    this.openContext = snapshot.open ?? null;
+    binder.setTree(snapshot.tree);
+    ui.view = 'write';
+    void stats.refresh();
+    void collections.load();
+    void conflicts.load();
+    void codex.load();
+    void assets.load();
+    void revision.load();
+    void research.load();
+  }
+}
+
+export const project = new ProjectStore();

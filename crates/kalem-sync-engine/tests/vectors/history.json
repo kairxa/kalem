@@ -1,0 +1,225 @@
+{
+  "about": "Authenticated History v2 and first-Thin reader behavior. Context describes the required object cut.",
+  "contract": "0.15",
+  "cases": [
+    {
+      "id": "prior-full",
+      "purpose": "hist",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "h/gfjbpirf/0000000000001",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "metaText": "{\"v\":2,\"kind\":\"hist\",\"device\":\"gfjbpirf\",\"counter\":1,\"time\":1793500000000,\"reason\":\"future_reason\",\"title\":null,\"parent\":null,\"deflate\":false,\"tx_id\":\"zYhaJ9jXqsl16N2prpN8bA\",\"full\":true}",
+      "payloadText": "{\"files\":{\"Draft.md\":[\"snrzsjm43cxf2mw4q4plqr5dbe\",15,\"p76lfagaewsytege6x6fkfuve4\",null]},\"removed\":[],\"observations\":\"YG8pGjyIg4gG8mKoC6KbkAAAAAAAAAAfZ2ZqYnBpcmY\",\"coverage\":{\"fileMax\":5000000,\"omitted\":{\"Image.png\":\"too_large\"},\"unknown\":[]}}",
+      "object": "4b5359310110aff87856b22b56b5c3e24f0843b41c8dcd507e373904cc5979b2bec5de234f544f54ba81bf4a830423a20c31d139fda27413eb3852dc399580fdf70b0fed369e23099580cedcd83afb67aa04d00843291ad8369445be0caefc1a08b6f8130e0fedab657bdaaad0a8924c17555270ded05bdc5af157e64b016b89766c8a1e59f00ea11985bd4cab5f0a8619927cd641e1fb325180293c64280fb4043467f52702522042aadc668b9c96030fcc2d031e02ea490b98e09494670025b0813a5a116811929dc9d98a3997bce185c167e900424b5cc608ad95022276b771e2e1737f3f4e899b18f37712fa3316a4eda228f6f9725771c227102bca493b7009eb9a1125b184ab3f7db37652113415ec5f36b3583864313314ac238944c3b1d0fa0860a9e89a77344074fd74da1bc67713ca1e7da7f42cd3677e198a94c2f11944a1cb25c47cdf978169cb7f295dc994e4c2f56af52ae9b7c497182a7fb284069812b405d1822f25a267b8a814b07e263097a58d5e06b334a79d11eb04cc57386fec9b0f6b892ca25145b7086606474ac892f42be3b96fb82a2289925ab4fb4210b93664cf6ad05a1ff83cffa5a86ff731eedbf7f677b72dce17fa83312d39eea59837d9a24fd049a637514930e2352c3e7343e4799a42460f5f",
+      "parentKey": null,
+      "blobKey": "b/snrzsjm43cxf2mw4q4plqr5dbe",
+      "context": {
+        "parentPresent": false,
+        "latestHead": 1,
+        "blobPresent": true
+      },
+      "expected": "complete",
+      "archiveKey": "p76lfagaewsytege6x6fkfuve4",
+      "witnessKey": "mbxssgr4rcbyqbxsmkuaxiu3sa",
+      "witnessStamp": [31, "gfjbpirf"]
+    },
+    {
+      "id": "prior-delta",
+      "purpose": "hist",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "h/gfjbpirf/0000000000002",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "metaText": "{\"v\":2,\"kind\":\"hist\",\"device\":\"gfjbpirf\",\"counter\":2,\"time\":1793500000000,\"reason\":\"future_reason\",\"title\":null,\"parent\":1,\"deflate\":false,\"tx_id\":\"zYhaJ9jXqsl16N2prpN8bA\",\"full\":false}",
+      "payloadText": "{\"files\":{\"Manuscript.md\":[\"snrzsjm43cxf2mw4q4plqr5dbe\",15,\"ye4tzjsjavcd3cwpmdmuhm3ybm\",null]},\"removed\":[\"Draft.md\"],\"observations\":\"YG8pGjyIg4gG8mKoC6KbkAAAAAAAAAAqZ2ZqYnBpcmY\",\"coverage\":{\"fileMax\":5000000,\"omitted\":{\"Image.png\":\"too_large\"},\"unknown\":[]}}",
+      "object": "4b535931011073ccf9b9a0578bc1e9dee4cbbcc28c8450fcbdbac3a8bb9cb299b43d4491613966fc06bd1f3848a0cb1a23574dd5c573740cae92fc339395da6f2192bea96157f923d477931b526f2adc0a7235f464c230c08dbcce9ef00e5548a755701353148794fc20d49d7229db741abfc6d12628a5ac4bbe6d3001a53c5f5813493f290f387ecfe281f6b46290dcea6a6f19213311e6c4bb95af5601fbdc37057d644eeb9b786abffd3a2aeae1b0fe3a322ea59e07ba07ca2928124cdf6f05569218c02af8e49b23e479c20f4b527bbbd971e037b7190ceb41d457a6f0772f2fed80179ab907bb7d5e63d3b9b9a260d529c1f5ac596ce195aac2e08209f288650b00efb1a0170381f00e6f4ee91f473815c100705b350417ba8cc91e01c1cb9a564a111aa5940edca8159b7098ce241cd61d7d226bd5cbfd7008e9a4882020e0391473a11f7f6d14977c2c53141edbef1f70c3798d0f8bd166d9ff98c269688f4eab8dbfa5f97100f8a7de3ace9069a45fa33b7c3d3dbd50d327757d056f3ad9790f350793e5d64f8ee10262d5e58c24f9140aacbb867e59996fae04d19dcbac09b9eb4026337a1a3cde611aa6dc309b064825a9d4fc246d6b704b25f52aa98f221a67250636dd4308c3b489f326f063b4932d9a7f8adec66db90b0a60abd5fa866fe7cf2b0b9e",
+      "parentKey": "h/gfjbpirf/0000000000001",
+      "blobKey": "b/snrzsjm43cxf2mw4q4plqr5dbe",
+      "context": {
+        "parentPresent": true,
+        "latestHead": 2,
+        "blobPresent": true,
+        "parent": "prior-full"
+      },
+      "expected": "complete",
+      "archiveKey": "ye4tzjsjavcd3cwpmdmuhm3ybm",
+      "witnessKey": "mbxssgr4rcbyqbxsmkuaxiu3sa",
+      "witnessStamp": [42, "gfjbpirf"]
+    },
+    {
+      "id": "full-keeps-missing-parent",
+      "purpose": "hist",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "h/gfjbpirf/0000000000002",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "metaText": "{\"v\":2,\"kind\":\"hist\",\"device\":\"gfjbpirf\",\"counter\":2,\"time\":1793500000000,\"reason\":\"future_reason\",\"title\":null,\"parent\":1,\"deflate\":false,\"tx_id\":\"zYhaJ9jXqsl16N2prpN8bA\",\"full\":true}",
+      "payloadText": "{\"files\":{\"Manuscript.md\":[\"snrzsjm43cxf2mw4q4plqr5dbe\",15,\"ye4tzjsjavcd3cwpmdmuhm3ybm\",null]},\"removed\":[],\"observations\":\"YG8pGjyIg4gG8mKoC6KbkAAAAAAAAAAqZ2ZqYnBpcmY\",\"coverage\":{\"fileMax\":5000000,\"omitted\":{\"Image.png\":\"too_large\"},\"unknown\":[]}}",
+      "object": "4b535931011028f7578c4ee06714c7252ec43a5c36fe99fb215705f6a379fedc2b2cb4f025c56cc861d6b33fd60129b6af09642f4a3e299eb0afff11091cbbb7b29cce2bc144d408ff770dea1c860340d039e026d54c2ba1780ca6e4ca014256edf365d92568a1c26bfba2824510760ef81895abc89baa9305e4d3c5b1c4f2d14b05a197d921f0c675317633921102ad9baac5bda00ffd28a7be6a9e90b3777041ce5109e073e915ec56226ab8dad2480963f6b3aad2153b3e2d8326c9f74b7e6a16598d4f17bcdb369b2c11cb10f9f3253d11bcf7dc64823e96d85ef15395050876c5ccbffa24ba2611af5f12b4ab2d1071ac7125d9b7547b1fc0ea5f5fd6299a622bd487df8b1c9bcdbd9af96df16fb08bea9fcfb03bd1547900f90735678938c57ed8e196dc2d4b2154c27fecd28f41900e26108918b216e58247e1ae0c80b8db022e6685bd9955a80d79f9a163bab87a171ac85e84ae4adf52f99005bba655797e619ff40f63e0d9b09440eb33100a676219516f6be2bc688930481c4818d70e02abad91461f2d5cc83676e5253681890f0703d69c6709dd91a3c7a14d00bdbcac3c47ef9ed1dbbadddac92005cf2d67c52c59165386625e283c9816a18553a4c19eacd365bb9ef5ca19f2699e716a59b90277e81917f9b46697334d",
+      "parentKey": "h/gfjbpirf/0000000000001",
+      "blobKey": "b/snrzsjm43cxf2mw4q4plqr5dbe",
+      "context": {
+        "parentPresent": false,
+        "latestHead": 2,
+        "blobPresent": true
+      },
+      "expected": "complete",
+      "archiveKey": "ye4tzjsjavcd3cwpmdmuhm3ybm",
+      "witnessKey": "mbxssgr4rcbyqbxsmkuaxiu3sa",
+      "witnessStamp": [42, "gfjbpirf"]
+    },
+    {
+      "id": "delta-needs-missing-parent",
+      "purpose": "hist",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "h/gfjbpirf/0000000000002",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "metaText": "{\"v\":2,\"kind\":\"hist\",\"device\":\"gfjbpirf\",\"counter\":2,\"time\":1793500000000,\"reason\":\"future_reason\",\"title\":null,\"parent\":1,\"deflate\":false,\"tx_id\":\"zYhaJ9jXqsl16N2prpN8bA\",\"full\":false}",
+      "payloadText": "{\"files\":{\"Manuscript.md\":[\"snrzsjm43cxf2mw4q4plqr5dbe\",15,\"ye4tzjsjavcd3cwpmdmuhm3ybm\",null]},\"removed\":[\"Draft.md\"],\"observations\":\"YG8pGjyIg4gG8mKoC6KbkAAAAAAAAAAqZ2ZqYnBpcmY\",\"coverage\":{\"fileMax\":5000000,\"omitted\":{\"Image.png\":\"too_large\"},\"unknown\":[]}}",
+      "object": "4b5359310110b692dfd9e641fe027383b885d7e4ff5db616a263f621b58c585df5e0f8978832fe6daf31b0f1746ae86ac9fd67a03945aceb12be2f0ac6921a779354ea86652ba5f948e35c097eae79f78d5f62abc3347415e87bb608e815bcbfebaaef8399eed6fe1977e9ea46b444765ba7feaf031fb8b14d46f59cb2166de5fd0176983dff44550cd3e2e6c5496f965b26f7860f00487be2b34e76a1a149c422c1f3289bfee00b41f6b050d7b5297c9047f50244cb84a5106a6bc679019b7bb7ef9212081d4919c777529dac1f4382589dc7032a472497d19c4b11d47400282f7fad31290f882b2ca79f412946e46936dcb7f2fc0828f1af9ff228b5922abfa81939f67f29411b843e3de451170b7c0a559cd707d6c128480000bd98fbaeae30c398829eadfb186fa8bf623a2c47782c1dc619f9d451d3746b4b5e18ab6dd339658f095044805a2c2d6483630865f2812c7c067e0fabf2e70e95b3c0c7a2a34f2faff470656e9422de4623d8851ce507824600b10893c69f7589d3140606dce9114eae2e9bed0561b40477af6afb9fb33326d066ba99c96eb4668fcfc6c62ef2778e9f46c8c41f2b0b1c0598521c0443fed3cee75837b2a9a049d88a697d59b13b6a1897c2a9ea0f6eea9e8e9bc017813b3679e125818712a7f10c58a2281bb367aaec0261471ec7",
+      "parentKey": "h/gfjbpirf/0000000000001",
+      "blobKey": "b/snrzsjm43cxf2mw4q4plqr5dbe",
+      "context": {
+        "parentPresent": false,
+        "latestHead": 2,
+        "blobPresent": true
+      },
+      "expected": "incomplete",
+      "archiveKey": "ye4tzjsjavcd3cwpmdmuhm3ybm",
+      "witnessKey": "mbxssgr4rcbyqbxsmkuaxiu3sa",
+      "witnessStamp": [42, "gfjbpirf"]
+    },
+    {
+      "id": "missing-required-blob",
+      "purpose": "hist",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "h/gfjbpirf/0000000000002",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "metaText": "{\"v\":2,\"kind\":\"hist\",\"device\":\"gfjbpirf\",\"counter\":2,\"time\":1793500000000,\"reason\":\"future_reason\",\"title\":null,\"parent\":1,\"deflate\":false,\"tx_id\":\"zYhaJ9jXqsl16N2prpN8bA\",\"full\":true}",
+      "payloadText": "{\"files\":{\"Manuscript.md\":[\"snrzsjm43cxf2mw4q4plqr5dbe\",15,\"ye4tzjsjavcd3cwpmdmuhm3ybm\",null]},\"removed\":[],\"observations\":\"YG8pGjyIg4gG8mKoC6KbkAAAAAAAAAAqZ2ZqYnBpcmY\",\"coverage\":{\"fileMax\":5000000,\"omitted\":{\"Image.png\":\"too_large\"},\"unknown\":[]}}",
+      "object": "4b53593101105c2057d36ab6b051494a0603f6332ae3d74a04770af042336a825d33ca13582ee82450463456ef7a3f1b3d63e94aa23aadd30cf72da070f59d80a0ed2bfe749287660ff5becc76ea03f96151920332efa57b9fc68483dbb9cf825ae0b427b94e74a638c555920a1bfa7fd7d93ba4da0531df15144f3d1948789b606ee26e244c40ac407accb566003427d56454340fe279d8a9eb312256c49a0c1909a0701159fce9422cf75c7e06176a54c0a436114fd169b6642c2663f68061829690a73a15f8d2f0b1888d7893c30b3279041ef33a541195d80ecbba13d9179571acada9e729601906b39d8918a564cdf9dc48666c5746d2327853bcf48c38eb622248016f14fe3d8d8e0b46e59a979cc20816104a70356c02e2b0021bef8b49f5954c33cf6a83b1c43d5016a50b9eca8d6faf2ea11f8d62a4034d45f4fbb91e3e02fde2f8347d1a05001fe6f96267189cdae2af665911c4aab0d35210e55714789329e4fa0021d0c708419136406c73c2e872434a41cb4d328773e4bbc9dd9c17709956f563291870699b90bab30b99b7e2f35d9073af44f3722f86f0af86b51e5f109a40ab2be8afa1cde3ac2fdeaa94ed51ed8c4131b7e8baf2c567ace1e453f82baf5150b2a5a1d4fc38d6b87b47fcb8e1716c59aa3bbe6f7a88d3",
+      "parentKey": "h/gfjbpirf/0000000000001",
+      "blobKey": "b/snrzsjm43cxf2mw4q4plqr5dbe",
+      "context": {
+        "parentPresent": false,
+        "latestHead": 2,
+        "blobPresent": false,
+        "change": "gone"
+      },
+      "expected": "incomplete",
+      "archiveKey": "ye4tzjsjavcd3cwpmdmuhm3ybm",
+      "witnessKey": "mbxssgr4rcbyqbxsmkuaxiu3sa",
+      "witnessStamp": [42, "gfjbpirf"]
+    },
+    {
+      "id": "equivalent-head-rewrite",
+      "purpose": "hist",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "h/gfjbpirf/0000000000002",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "metaText": "{\"v\":2,\"kind\":\"hist\",\"device\":\"gfjbpirf\",\"counter\":2,\"time\":1793500000000,\"reason\":\"future_reason\",\"title\":null,\"parent\":1,\"deflate\":false,\"tx_id\":\"zYhaJ9jXqsl16N2prpN8bA\",\"full\":true}",
+      "payloadText": "{\"files\":{\"Manuscript.md\":[\"snrzsjm43cxf2mw4q4plqr5dbe\",15,\"ye4tzjsjavcd3cwpmdmuhm3ybm\",null]},\"removed\":[],\"observations\":\"YG8pGjyIg4gG8mKoC6KbkAAAAAAAAAAqZ2ZqYnBpcmY\",\"coverage\":{\"fileMax\":5000000,\"omitted\":{\"Image.png\":\"too_large\"},\"unknown\":[]}}",
+      "object": "4b5359310110ce8ec45a447bb2512ad4f3563f086d34dedbae8311fb838891bc1eb4269a0150f67993b598bd82eb9bc70e114093b984c017e0575e9bc52cc2ffcc5cff7d284286fb3ee5ae1258df5bbf938357d443a3d48f2223920d2aac73c36bc509529182a46821147b49840cab2cee2e5cf4a68a2c96f723f17ebb91b136bea79be245387c03e6fa3bd40a04411503fa3dcd5607680a29ce21e11a47698da576495344970555fa66f1618c2ebb4645ce998f4dd1faec738dd8df36f4d97632c2a38557090eea507fa9962be47728139a96959f4ff9a4bedf62d70a4ed41658262a3c573b9717a355745ed33890f7dc478e7f4d6265898aedbbe9f0c61fc4fc693559947a621c03539b59c7f73575c90d384fc57ab28e5b7f448c630c62abec13b189effede23ab1e160852246f2bd09df607f76f40d7543ba5ae131c930dc824ef7e8fd6dec5a3309653beeb5ef471108cfcf48327c73b1682171ee9365d15d62b3f2ea7c6eeb40b7444ba042ba75ed6e9bb0c450449a9094a444d5418d1558df083524f1673ae2e8a09b9ecb6d7e7ced65f40c29616d285ad606f08531c94f011219aa650937fad6be7b427e9581ba732a6037051c41133939427172a009b7c36a99d0afadd245e9a6bf130f932c273c7e469ae5ab0a998fbcab0d6",
+      "parentKey": "h/gfjbpirf/0000000000001",
+      "blobKey": "b/snrzsjm43cxf2mw4q4plqr5dbe",
+      "context": {
+        "parentPresent": false,
+        "latestHead": 2,
+        "blobPresent": true,
+        "prior": "prior-delta",
+        "before": ["prior-full", "prior-delta"],
+        "confirmLostSuccess": true
+      },
+      "expected": "complete",
+      "archiveKey": "ye4tzjsjavcd3cwpmdmuhm3ybm",
+      "witnessKey": "mbxssgr4rcbyqbxsmkuaxiu3sa",
+      "witnessStamp": [42, "gfjbpirf"]
+    },
+    {
+      "id": "contradictory-head-rewrite",
+      "purpose": "hist",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "h/gfjbpirf/0000000000002",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "metaText": "{\"v\":2,\"kind\":\"hist\",\"device\":\"gfjbpirf\",\"counter\":2,\"time\":1793500000000,\"reason\":\"future_reason\",\"title\":null,\"parent\":1,\"deflate\":false,\"tx_id\":\"zYhaJ9jXqsl16N2prpN8bA\",\"full\":true}",
+      "payloadText": "{\"files\":{\"Draft.md\":[\"snrzsjm43cxf2mw4q4plqr5dbe\",15,\"p76lfagaewsytege6x6fkfuve4\",null]},\"removed\":[],\"observations\":\"YG8pGjyIg4gG8mKoC6KbkAAAAAAAAAAqZ2ZqYnBpcmY\",\"coverage\":{\"fileMax\":5000000,\"omitted\":{\"Image.png\":\"too_large\"},\"unknown\":[]}}",
+      "object": "4b5359310110c4a72e69afd110b6a051219b52e1ec1611c47940344f702615b218cdd885a11e94bf99b2cdc2ce9ba9b745dd32cbecc012264e70eae46ad155cfb88e2a67add8d474cc20dc3ca1ad09d4cc05df73a534d6452c1f66271a97814732234047e5a1eeab82033b1c6435328de00cf9c3fa275f93d309f5d09688e6106ff1a5a02271d9416703a5305a2d6a4d8767dbac115b33aed44d0a859057fc06ddaf3d6a37b9aa8bb7d64f4e06532cfc544c2ad6b42c2c4b8e82879bbc6c47e8879c4554677437640b59e3991217455ebcb4269109205053d03daf4a0e3748929681e47ee7a1eaefcd96e4b8136c67ec998bf390e15d45a83248e404825dbd327c77a78a8ee8249788a440a1f47080b38421632daa3e1fa4a66560dd08408659b7bc79ff6f7e370fce5f186755750436eb66ea5ab472479996a9526572e1bbbb6c456ade277ecbdb6aabe1d0deb5271d3829a1a379cb1975d938a002c9c4c8d886ecd550f83480a01d0c852d450ccbb472d6d4ab833a409b281591902e7384750bb823e6d26133540f3994205e8b977fa32105dde175f659006aed7d193786759f723a5b25ca1c491cdbc33a1b9e6cc56eec254724c65a8372b95d4c628dcdb66858977470858c81354181ea1674ed1257521ba0017461e48e",
+      "parentKey": "h/gfjbpirf/0000000000001",
+      "blobKey": "b/snrzsjm43cxf2mw4q4plqr5dbe",
+      "context": {
+        "parentPresent": false,
+        "latestHead": 2,
+        "blobPresent": true,
+        "prior": "prior-delta",
+        "before": ["prior-full", "prior-delta"],
+        "confirmLostSuccess": false
+      },
+      "expected": "coverage_hold",
+      "archiveKey": "p76lfagaewsytege6x6fkfuve4",
+      "witnessKey": "mbxssgr4rcbyqbxsmkuaxiu3sa",
+      "witnessStamp": [42, "gfjbpirf"]
+    },
+    {
+      "id": "head-regression",
+      "purpose": "hist",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "h/gfjbpirf/0000000000002",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "metaText": "{\"v\":2,\"kind\":\"hist\",\"device\":\"gfjbpirf\",\"counter\":2,\"time\":1793500000000,\"reason\":\"future_reason\",\"title\":null,\"parent\":1,\"deflate\":false,\"tx_id\":\"zYhaJ9jXqsl16N2prpN8bA\",\"full\":true}",
+      "payloadText": "{\"files\":{\"Manuscript.md\":[\"snrzsjm43cxf2mw4q4plqr5dbe\",15,\"ye4tzjsjavcd3cwpmdmuhm3ybm\",null]},\"removed\":[],\"observations\":\"YG8pGjyIg4gG8mKoC6KbkAAAAAAAAAAqZ2ZqYnBpcmY\",\"coverage\":{\"fileMax\":5000000,\"omitted\":{\"Image.png\":\"too_large\"},\"unknown\":[]}}",
+      "object": "4b53593101101a6b5eec08d4f81bdee30ad9930c1aed24fa07903f0dcf38d3d8b0380f9a2a8a7e9c43eaf23db4be937a82bb2221cf98d89457a8dc53cf2f86637af5332c8a99084e26d43ec5995451273b184298b45bf508d9fe2a73ccc18633f10cd983190aaa34f6d521830bf2f353cd66a4fe3ad5b5076b12386ffbed3bdc300639c6e9ecc204e01d3459d2b9aabdb119b6d0e2fbc4dfb7222c87b3f1626d9a602d875fc7a799bda542b8d96318e206bfd906e589a8bba23004b32279ba074650f00cb8358438fa24c59fc85dcbcaac11842b58b951e0b59b586521e9ecb071c4a6fdd08a697cc883fb375101f54dc0aba555d30b44a8e67fad472517a1b79bc27e01ca26b25b180217c235d096b12c3db17309f545e1c75b2b59607a816fc0f9e4dcf775316e4f8189b092532c783258451e011f3bf1586734bb3041a2c10116b80b3e548b81759ca1319e3469a6aae54e8c6ad7dfc2d4fa4ef9979942ddc983a6b61ddb5659e6d5bfe24a5dcd4e09ba2817a84d8ee73f01675b9b30e5fc36b733a0cedf656b4c5a29d3de013f3d13cb86f9c429d3b6a28665aaa006ad98d0345660924d249e95dd57870ea6578ad7feb0e8074d464b772d232af854ced7d9e99194f927b34dff04653e7d88250b71f76d08bfd5ed36e6d931d1d1f8",
+      "parentKey": "h/gfjbpirf/0000000000001",
+      "blobKey": "b/snrzsjm43cxf2mw4q4plqr5dbe",
+      "context": {
+        "parentPresent": false,
+        "latestHead": 3,
+        "blobPresent": true
+      },
+      "expected": "coverage_hold",
+      "archiveKey": "ye4tzjsjavcd3cwpmdmuhm3ybm",
+      "witnessKey": "mbxssgr4rcbyqbxsmkuaxiu3sa",
+      "witnessStamp": [42, "gfjbpirf"]
+    },
+    {
+      "id": "latest-head-disappears",
+      "context": {
+        "before": ["prior-full", "prior-delta"],
+        "after": [],
+        "latestHead": 2
+      },
+      "expected": "coverage_hold"
+    },
+    {
+      "id": "authenticated-newer",
+      "purpose": "hist",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "h/gfjbpirf/0000000000002",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "metaText": "{\"v\":3,\"kind\":\"hist\",\"device\":\"gfjbpirf\",\"counter\":2,\"time\":1793500000000,\"reason\":\"future_reason\",\"title\":null,\"parent\":1,\"deflate\":false,\"tx_id\":\"zYhaJ9jXqsl16N2prpN8bA\",\"full\":true}",
+      "payloadText": "{\"files\":{\"Manuscript.md\":[\"snrzsjm43cxf2mw4q4plqr5dbe\",15,\"ye4tzjsjavcd3cwpmdmuhm3ybm\",null]},\"removed\":[],\"observations\":\"YG8pGjyIg4gG8mKoC6KbkAAAAAAAAAAqZ2ZqYnBpcmY\",\"coverage\":{\"fileMax\":5000000,\"omitted\":{\"Image.png\":\"too_large\"},\"unknown\":[]}}",
+      "object": "4b53593101106fa42451b4917cecd2c72de6bf1f94430bfbf3c3f50e02a91d89aa41b835249b9442656673ce8e43bbe73b0e1f29d7b0d9eb659521ba5d0f134fc59c3f21bb398e2937f9826e608ffa510f1d171409bec507dc0e1892ea3270f145b18e20a0e2341f4d0f0c680ecdd3dda70c980da2dc0990d484dc7a4622f1c4797d330771afd9cd4816c548ec537bc86498fc2afa234d49376c3a6dfb9f4b344c29beeef1b8df00d8a4a0f5cc7ca39cc5de54a15cf3a763d9631bb921b294bcd277f63268812e3f0d78a02871f89593d4e05d068a2f123e35d0b431180358ae6a1d1f926995a4b06019278976a2fc4d23f7dc94fcbbb7be5d6bce88886917cc4a526deb02b5635f518d97d050c0ee7c4f5b1bc3b48efb43862c82ca50bcc0145e0fc85c756690508a9c6c403c87ad86f4ef4f65271e56cd78dcc042bb3557a07a83207aa83156a29ca984f3c01c943d06afbe2d3c969a5cce41efec2110dfdeef74e32c7418763e583862f0c2c893d27b44bd78b7a434d3089f5b9cdf0743e10c759ab2f2e4b34800127e4d4fbeb7a38939e551b1207af6ecd5600f58ea1b279b35ab506fc036cab4d5d8c44ab0b1afd40e151aa0133340126c67805274a97b38b21e6102c1ab6beda3d67dd1916bc4159fd7492b1e7f73a1059e0c2993",
+      "parentKey": "h/gfjbpirf/0000000000001",
+      "blobKey": "b/snrzsjm43cxf2mw4q4plqr5dbe",
+      "context": {},
+      "expected": "newer",
+      "archiveKey": "ye4tzjsjavcd3cwpmdmuhm3ybm",
+      "witnessKey": "mbxssgr4rcbyqbxsmkuaxiu3sa",
+      "witnessStamp": [42, "gfjbpirf"]
+    },
+    {
+      "id": "malformed-version",
+      "purpose": "hist",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "h/gfjbpirf/0000000000002",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "metaText": "{\"v\":2e0,\"kind\":\"hist\",\"device\":\"gfjbpirf\",\"counter\":2,\"time\":1793500000000,\"reason\":\"future_reason\",\"title\":null,\"parent\":1,\"deflate\":false,\"tx_id\":\"zYhaJ9jXqsl16N2prpN8bA\",\"full\":true}",
+      "payloadText": "{\"files\":{\"Manuscript.md\":[\"snrzsjm43cxf2mw4q4plqr5dbe\",15,\"ye4tzjsjavcd3cwpmdmuhm3ybm\",null]},\"removed\":[],\"observations\":\"YG8pGjyIg4gG8mKoC6KbkAAAAAAAAAAqZ2ZqYnBpcmY\",\"coverage\":{\"fileMax\":5000000,\"omitted\":{\"Image.png\":\"too_large\"},\"unknown\":[]}}",
+      "object": "4b5359310110c63c8b6e35146c7c4e69eb52711a5c35026eb3f8e10d424f75f2df97ffe79c0be813048bee1b1ad0be6106ffa61301a6d7f0f2e90c2eef07c96b02ed6fa9cd6d5e65b00e89461eeac084613ed2224826b5b2eb5e67a8c9adb40bcc1cd6400d9a91664a6a8ae4f10eb279871ce112933d0eba74a7d8e164c3816e12c18d5a30c0fc4e6b968e69c784419b53a403f38764ba25f33d84a505ac777923173758fca86344b6682897273e4ac3a4a1fa9813ce074af48f8bf5e83aa8c9b0c85dbe9d6f6ea0d6a8403bafd402393cc2bdd7c1ec17b76d9673bed89130efed2ccbca398cb9b36b9fbfe9cc160f1e013003893aaea10bb68f5be042dfeaefcc1346fbfbfa405583a1d548fdc4dd77fbdca508eac4cee75ed67aebaab14050388baf2a7d612b2182603c657d26ef0ede2e6a0d865428ef136ca980f8ef3bb67b893bcd393c3a03f532b00bc660d0b3801c4bed08741c2a9f90b3f19e73104c6a99ea2a9dccae1c50126e53f2c80f7c5ca4076911d5ea4f272ac803cc15324d85d825de38fb3c62737f0fb64c95fb1425c9721b8c1e9d13c7993db0007dbd75c5aa19077271dee0d75e7d088b4d9c6e89ba2df02779b1cebb738ddb9807f7b3dac6f5d04d656922a4fdaf29247fe31021024b7ecb8038fd7dfad7abd899b7d7",
+      "parentKey": "h/gfjbpirf/0000000000001",
+      "blobKey": "b/snrzsjm43cxf2mw4q4plqr5dbe",
+      "context": {},
+      "expected": "meta_v",
+      "archiveKey": "ye4tzjsjavcd3cwpmdmuhm3ybm",
+      "witnessKey": "mbxssgr4rcbyqbxsmkuaxiu3sa",
+      "witnessStamp": [42, "gfjbpirf"]
+    }
+  ]
+}

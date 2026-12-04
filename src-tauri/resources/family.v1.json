@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "about": "M7b families in the name generator (ARCHITECTURE §14 #22, contract § Families › Rules). One block per culture code of names.v1.json; a culture without a block shares nothing (surname none). surname: shared (relatives share the person's family name; a spouse and the mother take it unless keep_surname), paternal (the father's line shares it; a wife keeps her own; children take the father's), double (Spanish: a child gets the father's first surname and the mother's first surname), none (no shared family name; `lines` lists the options). reading: siblings may share the first two kana of the given name's reading. birth_order: per place (1st, 2nd …) the readings a son's given name may have (matched against the given list's native text). generation: siblings may share one syllable (Hangul) or character (Han) of the given name. nasab: the particles (male, female) per style. Embedded by Rust (core::names::family), imported by the mock (src/dev/mock-family.ts).",
+  "cultures": {
+    "en": { "surname": "shared", "spouse": "takes" },
+    "es": { "surname": "double", "spouse": "keeps" },
+    "ja": {
+      "surname": "shared",
+      "spouse": "takes",
+      "reading": true,
+      "birth_order": [["いちろう", "たろう"], ["じろう"], ["さぶろう"], ["しろう"], ["ごろう"]]
+    },
+    "ko": { "surname": "paternal", "spouse": "keeps", "generation": true },
+    "zh": { "surname": "paternal", "spouse": "keeps", "generation": true },
+    "ar": { "surname": "paternal", "spouse": "keeps", "nasab": { "bin": ["bin", "binti"], "ibn": ["ibn", "bint"] } },
+    "id": { "surname": "none", "spouse": "keeps", "lines": ["clan", "patronym"] },
+    "jv": { "surname": "none", "spouse": "keeps", "lines": ["patronym"] },
+    "su": { "surname": "none", "spouse": "keeps", "lines": ["patronym"] }
+  }
+}

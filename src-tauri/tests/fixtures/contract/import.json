@@ -1,0 +1,264 @@
+{
+  "_doc": "M5b import contract (ARCHITECTURE §12 M5b #16-#22, contract § Import). Rust core/tests/import.rs imports every source (paths relative to src-tauri/tests/fixtures/) and checks the new project against this outline; the mock's import_project builds its project from it (MOCK_SCRIV_SOURCE → scrivener, MOCK_MD_SOURCE → markdown). A node lists children in binder order; a key that is present is asserted (label/status null = none), a missing key is not. body_contains: snippets the body must contain. labels/statuses: the new kalem.yaml's ids in order. assets: files in _assets/. report: ImportReport counts; issue_kinds: the distinct issue kinds, sorted; issues: every issue (kind, item, detail), compared in any order (the report file groups them by kind). The rust track owns this file; any change goes in its report (the harness mock reads it). refusals: the exact `invalid` message of each import refusal code (Rust core::import::REFUSALS, the frontend's import.why.<code>, the mock's messages). features: the Scrivener features an `unsupported` issue names (its item = code), with their English and Indonesian names; Rust report::FEATURES, the mock's FEATURE_NAMES and import.feature.<code> in en.json/id.json must all equal this table (core/tests/import.rs, src/dev/mock-import.test.ts).",
+  "scrivener": {
+    "sources": [
+      "import/scriv-mac/Bintang.scriv",
+      "import/scriv-win/Bintang.scriv"
+    ],
+    "title": "Bintang",
+    "labels": [
+      "scene",
+      "chapter",
+      "interlude",
+      "flashback"
+    ],
+    "statuses": [
+      "todo",
+      "draft",
+      "revised",
+      "done",
+      "needs-work"
+    ],
+    "manuscript": [
+      {
+        "kind": "folder",
+        "title": "Part One",
+        "children": [
+          {
+            "kind": "folder",
+            "title": "Arrival",
+            "label": "chapter",
+            "children": [
+              {
+                "kind": "doc",
+                "title": "Platform",
+                "label": "scene",
+                "status": "draft",
+                "keywords": [
+                  "night",
+                  "rain"
+                ],
+                "synopsis": "Mara waits for the last train.",
+                "compile": true,
+                "body_contains": [
+                  "**last train**",
+                  "*Kai*",
+                  "~~never~~",
+                  "[^1]",
+                  "{>>",
+                  "{==",
+                  "![](../../../_assets/",
+                  "* * *",
+                  "{>>Notes: "
+                ]
+              },
+              {
+                "kind": "doc",
+                "title": "Ferry",
+                "status": "todo",
+                "compile": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "folder",
+        "title": "Pelabuhan",
+        "children": [
+          {
+            "kind": "doc",
+            "title": "Pelabuhan",
+            "status": "revised",
+            "synopsis": "Kapal terakhir berangkat.",
+            "body_contains": [
+              "café",
+              "—"
+            ]
+          },
+          {
+            "kind": "doc",
+            "title": "Dermaga",
+            "label": "flashback",
+            "status": "needs-work"
+          }
+        ]
+      },
+      {
+        "kind": "folder",
+        "title": "Characters",
+        "compile": false,
+        "children": [
+          {
+            "kind": "doc",
+            "title": "Mara"
+          }
+        ]
+      },
+      {
+        "kind": "folder",
+        "title": "Research",
+        "compile": false,
+        "children": [
+          {
+            "kind": "doc",
+            "title": "Harbour notes"
+          }
+        ]
+      }
+    ],
+    "trash": [
+      {
+        "kind": "doc",
+        "title": "Old opening"
+      }
+    ],
+    "research_files": [
+      "research/map.png"
+    ],
+    "assets": 1,
+    "report": {
+      "docs": 7,
+      "folders": 5,
+      "images": 1,
+      "trashed": 1,
+      "research_files": 1,
+      "issue_kinds": [
+        "text_with_children",
+        "unsupported"
+      ],
+      "issues": [
+        {
+          "kind": "text_with_children",
+          "item": "Pelabuhan",
+          "detail": null
+        },
+        {
+          "kind": "unsupported",
+          "item": "custom_metadata",
+          "detail": null
+        }
+      ]
+    }
+  },
+  "markdown": {
+    "sources": [
+      "import/md-folder/Hujan"
+    ],
+    "title": "Hujan",
+    "manuscript": [
+      {
+        "kind": "doc",
+        "title": "Prolog",
+        "keywords": [
+          "hujan",
+          "malam"
+        ],
+        "synopsis": "Hujan pertama."
+      },
+      {
+        "kind": "folder",
+        "title": "Bagian Satu",
+        "children": [
+          {
+            "kind": "doc",
+            "title": "Siang",
+            "body_contains": [
+              "![Hujan siang](../../_assets/rain-"
+            ]
+          },
+          {
+            "kind": "doc",
+            "title": "Pagi"
+          },
+          {
+            "kind": "doc",
+            "title": "Malam",
+            "status": "draft",
+            "body_contains": [
+              "![Hujan di malam](../../_assets/rain-",
+              "[[Pagi]]"
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "doc",
+        "title": "Epilogue",
+        "body_contains": [
+          "café"
+        ]
+      },
+      {
+        "kind": "folder",
+        "title": "empty folder",
+        "children": []
+      }
+    ],
+    "trash": [],
+    "research_files": [],
+    "assets": 1,
+    "report": {
+      "docs": 5,
+      "folders": 2,
+      "images": 1,
+      "trashed": 0,
+      "research_files": 0,
+      "issue_kinds": [
+        "encoding",
+        "skipped",
+        "wiki_links"
+      ],
+      "issues": [
+        {
+          "kind": "skipped",
+          "item": "notes.txt",
+          "detail": "txt"
+        },
+        {
+          "kind": "encoding",
+          "item": "03 Epilogue.md",
+          "detail": "Windows-1252"
+        },
+        {
+          "kind": "wiki_links",
+          "item": "02 Bagian Satu/Malam.md",
+          "detail": "1"
+        }
+      ]
+    }
+  },
+  "features": [
+    { "code": "custom_metadata", "en": "Custom metadata", "id": "Metadata khusus" },
+    { "code": "project_targets", "en": "Project targets", "id": "Target proyek" },
+    { "code": "collections", "en": "Collections", "id": "Koleksi" },
+    { "code": "snapshots", "en": "Snapshots", "id": "Snapshot" },
+    { "code": "bookmarks", "en": "Bookmarks", "id": "Bookmark" }
+  ],
+  "refusals": [
+    {
+      "code": "not_absolute",
+      "message": "the source and the new project's folder must be absolute paths"
+    },
+    {
+      "code": "nested",
+      "message": "the new project can't go inside the source, or the source inside it"
+    },
+    {
+      "code": "not_scrivener",
+      "message": "not a Scrivener project (a .scriv folder)"
+    },
+    {
+      "code": "not_folder",
+      "message": "not a folder"
+    },
+    {
+      "code": "scrivener_2",
+      "message": "This is a Scrivener 2 project. Open it once in Scrivener 3, then import it."
+    },
+    {
+      "code": "no_scrivx",
+      "message": "not a Scrivener 3 project: no single .scrivx file in this folder"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "language": "id",
+  "file": "id-common-words.v1.txt",
+  "count": 10000,
+  "bytes": 81397,
+  "sha256": "6de0aefe0091e68a8da62fb9e79a203830161c855fdc70eae736db1d36e6c8c5",
+  "filter": "lowercase NFC ASCII [a-z]{3,24}, deduplicated, top 10,000 by frequency",
+  "sources": [
+    {
+      "id": "opus-opensubtitles-2024-id",
+      "title": "OpenSubtitles 2024 Indonesian word frequency (via OPUS / @zxcvbn-ts/language-id)",
+      "url": "https://github.com/zxcvbn-ts/zxcvbn/blob/1bbd9db5ed225b9aaa50781b5fa6348bf1852e74/packages/languages/id/src/commonWords.json",
+      "licence": "ODC-BY-1.0",
+      "licenceUrl": "https://opendatacommons.org/licenses/by/1-0/",
+      "attribution": "Derived from @zxcvbn-ts/language-id commonWords.json (MIT, commit 1bbd9db5ed225b9aaa50781b5fa6348bf1852e74), which declares ODC-BY for its OpenSubtitles 2024 frequency derivative via OPUS / Helsinki-NLP (https://opus.nlpl.eu/, https://www.opensubtitles.org/; Lison & Tiedemann, 2016). Verbatim upstream NOTICE.md and MIT licence retained in id-common-words.v1.NOTICE.md.",
+      "fetched": "2026-12-03",
+      "rawSha256": "50ffe5c807279770a99abc7a03dc163d4f63d17c01d7b20652da2e4852a6fd12"
+    }
+  ]
+}

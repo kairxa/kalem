@@ -1,0 +1,18 @@
+{
+  "conflicts": {
+    "sync-clash-visible": { "target": "scene", "owner": "other", "cause": "clash" },
+    "sync-copy-first-local": { "target": "scene", "owner": "earlier_local", "cause": "first_sync_local" },
+    "sync-copy-history-fallback": { "target": "scene", "owner": "earlier_local", "cause": "history_fallback" },
+    "sync-conflict-internal": { "target": "internal", "owner": "other", "cause": "clash" },
+    "sync-folder-orders": { "target": "folder", "owner": "other", "cause": "clash" },
+    "sync-folder-missing-child": { "target": "folder_missing", "owner": "other", "cause": "clash" },
+    "sync-folder-bad-order": { "target": "folder_invalid", "owner": "other", "cause": "clash" },
+    "legacy-sidecar": { "target": "scene", "owner": null, "cause": null }
+  },
+  "roots": {
+    "root-open-on": { "binding": "matching_on", "tool": "nextcloud", "delayed": false },
+    "root-open-off": { "binding": "off", "tool": "nextcloud", "delayed": false },
+    "root-open-other": { "binding": "mismatched", "tool": "nextcloud", "delayed": false },
+    "root-open-delayed": { "binding": "off", "tool": "nextcloud", "delayed": true }
+  }
+}

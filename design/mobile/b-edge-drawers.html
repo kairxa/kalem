@@ -1,0 +1,1504 @@
+<!doctype html>
+<!--
+  Kalem on Android · Direction B: "EDGE DRAWERS"            (design/mobile/MOBILE-SPEC.md, P2)
+
+  THE IDEA
+    No fixed chrome. The page is the screen. One thin head line, a book's running head, holds the
+    title, Saved, and the view; its hairline is tonight's progress, lit in lantern amber. Contents
+    comes in from the left and the margin from the right, each from a visible control in the head
+    line, never from an edge swipe (that is Android's Back). A swipe that starts inside an open
+    drawer may close it. Where there is room, the drawers dock and the desk is the desktop again.
+
+  ANSWERS TO THE BRIEF'S §4 (and where to see them)
+    1. Getting around (#write, #contents, #phone-settings, #not-yet).
+       The spine is the left drawer. Closed, it is one control at the head line's left, the spine's
+       own Contents glyph, and the lantern hairline under the head line is the spine's fill (tonight's
+       progress) laid flat. Open, the drawer is the spine and Contents together: on a phone in portrait
+       the spine's coloured tiles run along the drawer's foot, under the thumb, ending in Settings; with
+       more room (phone on its side, tablet) it stands as the desktop's 60 px rail inside the drawer; on
+       tab-land it is docked, the desktop's own. Views: the view pill in the head line ("Write ⌄") opens
+       a short menu (Write, Focus, then the other views); a view the phone hasn't got yet opens #not-yet.
+    2. Notes without the margin (#notes, #add-comment; the dot on the Margin control in #write).
+       The margin is the right drawer, opened by the Margin control at the head line's right, which
+       carries a vermilion dot while the scene has an open comment. On a phone in portrait it slides
+       over the page and lists the synopsis, then the notes in their anchors' order. Each note quotes
+       the words it belongs to, marked as they are in the text (the comment's words in the vermilion
+       wash, the footnote's phrase with its lantern ¹), and the quote is a "Show in text" button: the
+       drawer closes and the words light up. Vermilion stays the comment's own ink: its label, its
+       quote, the dot. With room (phone on its side, tablet portrait) the drawer docks beside the
+       column and the notes align with their lines, joined by the desktop's hairline proof leaders;
+       on tab-land the margin is simply there.
+    3. Formatting on touch (#select).
+       B keeps the desktop's bubble and adds no strip (B puts no chrome on the keyboard). Android's
+       selection bar takes the space above the selection, so Kalem's bubble sits below it, past the
+       selection handles: the two never overlap. Same items and order as the desktop (Bold, Italic,
+       Heading, Quote, Link | Codex entry | Comment, Footnote); where the row won't fit (360 px),
+       Heading, Quote, and Link fold behind an always-visible ⋯. Comment opens the margin drawer with
+       the new note, keyboard up (#add-comment).
+    4. The keyboard (#write-kb, #focus-kb, #add-comment).
+       Stays: the head line (the title, Edited then Saved, the Contents control as the way out of the
+       scene, the view, the margin) and its lantern hairline. Goes: the folio (the page foot's word
+       count and tonight's progress). The caret's line is scrolled to just above the middle of the
+       room between the head line and the keyboard, never under it. On a phone on its side the head
+       line already sits in the side margins, so all 241 px above the keyboard are text.
+    5. Focus mode (#focus, #focus-kb).
+       One lit column; the other paragraphs dim to --ink-dim (at least 4.5:1, the lantern pool included). The head line leaves; the only
+       chrome is the focus line under the column: "Return to the desk" at the left, Saved and
+       tonight's progress at the right, the lantern hairline above them. It sits just above the
+       gesture bar, under the thumb, and rides up with the keyboard; the lit paragraph centres in
+       the room between the status bar and the focus line, so the keyboard never hides it. On a phone
+       on its side the focus line splits into the side margins, leaving the column the full height.
+       Back leaves focus too.
+    6. Back: see the order per state below. The listener exists only while a layer is open (a
+       drawer, a menu, a card, the selection, Settings, focus, the not-yet page). Kalem never asks
+       "Exit?".
+    7. A phone on its side (all states on phone-land).
+       Yes: a 600 px reading column, centred, and the head line splits into the side margins:
+       Contents, the title, Saved, and tonight's progress at the left; the view and the margin at the
+       right. Contents comes in at 400 px (rail and sheet); the margin docks at 340 px and the column
+       shifts left beside it, notes aligned with leaders. Focus's line goes to the sides too.
+    8. The tablet (tab, tab-land).
+       Portrait (825): the phone set, roomier: the head line across the top, a 600 px column, Contents
+       as a 400 px drawer with the spine's rail, the margin as a docked 300 px drawer with leaders,
+       the Corkboard (three cards a row), and focus. Landscape with the keys (1318, above 1180): the
+       drawers dock and stay (spine and Contents at the left, the margin at the right), and the head
+       line becomes the desktop's title bar (crumb with Saved, the view tabs, Revision, Focus,
+       Settings; no window buttons), every control 44 px. Folding the cover back changes only the
+       keyboard: the on-screen keyboard rises when typing (as on tab, #write-kb). The layout follows the
+       width alone (above 1180 px the drawers dock), so turning it to portrait undocks them.
+
+  BACK ORDER (Escape here; Android's Back on the device)
+    write           nothing open: no listener; Android sends Kalem to the background
+    write-kb        Android hides the keyboard -> write -> background
+    select          the selection and its bubble clear -> write
+    contents        the drawer closes -> write
+    row-menu        the menu closes -> contents -> write
+    notes           the drawer closes -> write
+    add-comment     Android hides the keyboard; the comment is kept -> notes -> write
+    codex           the card closes -> write
+    focus           leaves focus -> write
+    focus-kb        Android hides the keyboard -> focus -> write
+    board           a view, not a layer: no listener; background (tablet)
+    phone-settings  Settings closes -> write
+    not-yet         the page closes -> write (a view the phone hasn't got yet is a layer over Write)
+
+  VIEWING
+    #state picks the state. ?canvas= (floor, pixel7, phone, phone-land, tab, tab-land, fit), ?theme=light,
+    ?lang=id and ?shot=1 are for design/mobile/shoot.ts; viewers use the corner switcher (hidden by
+    shot=1). With no canvas, a touch screen gets "fit". Escape acts as Back. Nothing is stored.
+-->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kalem · B · Edge drawers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Literata:ital,opsz,wght@0,7..72,300..600;1,7..72,300..500&display=swap" rel="stylesheet">
+<style>
+/* ── Utsuwa tokens, copied from src/lib/styles/tokens.css and typography.css (the live set) ── */
+:root{
+  color-scheme:dark;
+  --bg:oklch(0.158 0.006 70); --bg-rail:oklch(0.138 0.005 70); --bg-drawer:oklch(0.18 0.007 72);
+  --bg-raise:oklch(0.212 0.008 74); --bg-hover:oklch(0.24 0.009 74);
+  --line:oklch(0.285 0.008 72); --line-soft:oklch(0.228 0.007 72);
+  --ink:oklch(0.91 0.016 82); --ink-2:oklch(0.77 0.012 78); --ink-3:oklch(0.64 0.01 75); --ink-dim:oklch(0.59 0.008 72);
+  --akari:oklch(0.8 0.125 68); --shu:oklch(0.71 0.13 32); --kaki:oklch(0.77 0.09 52); --koke:oklch(0.76 0.075 140);
+  --ai:oklch(0.73 0.075 240); --fuji:oklch(0.77 0.07 310); --kuchiba:oklch(0.77 0.07 85); --nezumi:oklch(0.67 0.01 75);
+  --seiji:oklch(0.76 0.06 190);
+  --glow:oklch(0.8 0.125 68 / 0.028); --glow-focus:oklch(0.8 0.125 68 / 0.045); --shadow:#000;
+  --selection:color-mix(in oklch, var(--akari) 26%, transparent);
+  --focus-ring:color-mix(in oklch, var(--akari) 70%, transparent);
+  --serif:'Literata','Noto Serif',Georgia,'Times New Roman',serif;
+  --sans:'IBM Plex Sans','Segoe UI',system-ui,-apple-system,'Noto Sans',sans-serif;
+  --ease:cubic-bezier(0.2,0.7,0.2,1);
+  /* mockup-only surfaces (Android's, not Kalem's): the stage, the keyboard block, the selection bar */
+  --stage:#0b0b0a; --kb-bg:oklch(0.235 0.004 70); --kb-line:oklch(0.3 0.004 70); --sys-ink:oklch(0.88 0.01 80);
+  --scrim:oklch(0.09 0.004 70 / .66); --and-bar:oklch(0.3 0.004 70); --and-ink:oklch(0.95 0.004 80);
+}
+:root[data-theme='light']{
+  color-scheme:light;
+  --bg:oklch(0.96 0.012 82); --bg-rail:oklch(0.93 0.014 80); --bg-drawer:oklch(0.945 0.013 80);
+  --bg-raise:oklch(0.935 0.013 79); --bg-hover:oklch(0.92 0.014 78);
+  --line:oklch(0.85 0.013 78); --line-soft:oklch(0.895 0.012 80);
+  --ink:oklch(0.25 0.012 70); --ink-2:oklch(0.38 0.012 72); --ink-3:oklch(0.475 0.012 75); --ink-dim:oklch(0.515 0.01 75);
+  --akari:oklch(0.51 0.115 60); --shu:oklch(0.54 0.15 32); --kaki:oklch(0.535 0.105 50); --koke:oklch(0.515 0.09 140);
+  --ai:oklch(0.505 0.09 245); --fuji:oklch(0.515 0.09 310); --kuchiba:oklch(0.525 0.08 80); --nezumi:oklch(0.52 0.01 75);
+  --seiji:oklch(0.5 0.07 195);
+  --glow:oklch(0.99 0.02 85 / 0.5); --glow-focus:oklch(0.99 0.02 85 / 0.7); --shadow:oklch(0.4 0.02 70 / 0.35);
+  --focus-ring:color-mix(in oklch, var(--akari) 75%, transparent);
+  --stage:#c9c4ba; --kb-bg:oklch(0.885 0.006 80); --kb-line:oklch(0.83 0.006 80); --sys-ink:oklch(0.28 0.01 70);
+  --scrim:oklch(0.25 0.012 70 / .34); --and-bar:oklch(0.985 0.002 80); --and-ink:oklch(0.22 0.01 70);
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--stage)}
+body{font-family:var(--sans);font-size:15px;line-height:1.45;font-synthesis:none;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;color:var(--ink)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:inherit}
+svg.g{fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+svg.g.more{stroke-width:2.2}
+svg.g.down{transform:rotate(90deg)}
+svg.g.back{transform:rotate(180deg)}
+
+/* ── the stage and the device ── */
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+body.shot #stage{align-items:flex-start;justify-content:flex-start}
+#device{position:relative;flex:none;overflow:hidden;background:var(--bg);color:var(--ink);isolation:isolate;transform-origin:center center}
+#stage.framed #device{border-radius:24px;box-shadow:0 0 0 1px oklch(1 0 0 / .07),0 0 0 9px #050505,0 0 0 10px oklch(1 0 0 / .12),0 40px 90px -20px #000}
+body.shot *,body.shot *::before,body.shot *::after{transition:none!important;animation:none!important}
+
+/* Android's bars: drawn over the app, which runs edge to edge under them */
+.sys{position:absolute;left:0;right:0;top:0;height:var(--sb);z-index:90;display:flex;align-items:center;justify-content:space-between;padding:0 22px;color:var(--sys-ink);font:500 13px/1 var(--sans);pointer-events:none;font-variant-numeric:tabular-nums}
+.sys .si{display:flex;gap:8px;align-items:center}
+.gest{position:absolute;left:0;right:0;bottom:0;height:var(--gb);z-index:90;display:grid;place-items:center;pointer-events:none}
+.gest i{width:108px;height:4px;border-radius:2px;background:var(--sys-ink);opacity:.55}
+.kb{position:absolute;left:0;right:0;bottom:0;height:calc(var(--kbh) + var(--gb));z-index:80;background:var(--kb-bg);display:flex;flex-direction:column;padding-bottom:var(--gb)}
+.kb .sug{height:44px;flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid var(--kb-line)}
+.kb .sug i{border-left:1px solid var(--kb-line);margin:12px 0}
+.kb .sug i:first-child{border:0}
+.kb .lab{flex:1;display:grid;place-items:center;font:500 15px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+
+/* ── buttons (every hit area is the button's own box: 44 × 44 at least) ── */
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--ink-2);position:relative;flex:none}
+.ib:active,.ib.on{background:var(--bg-raise)}
+.ib .cmdot{position:absolute;top:9px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--shu);box-shadow:0 0 0 2px var(--bg)}
+.pill{height:44px;display:inline-flex;align-items:center;gap:7px;padding:0 14px;position:relative;flex:none;font-size:15px;color:var(--ink-2);white-space:nowrap}
+.pill::before{content:"";position:absolute;inset:6px 0;border:1px solid var(--line);border-radius:16px;pointer-events:none}
+.pill svg{color:var(--ink-3)}
+.btn-action{height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 16px;position:relative;font-size:15px;color:var(--akari);white-space:nowrap}
+.btn-action::before{content:"";position:absolute;inset:6px 0;border:1px solid color-mix(in oklch,var(--akari) 55%,transparent);border-radius:999px;pointer-events:none}
+.btn-cancel{height:44px;display:inline-flex;align-items:center;padding:0 12px;font-size:15px;color:var(--ink-2)}
+
+/* ── icon tiles (Craft-like: a tinted glyph on a 15 % tile of its ink) ── */
+.ico{--c:var(--ink-2);width:22px;height:22px;border-radius:6px;display:grid;place-items:center;flex:none;color:var(--c);background:color-mix(in oklch,var(--c) 15%,transparent)}
+.ico svg{width:14px;height:14px}
+.c-book,.c-doc{--c:var(--ink-2)} .c-folder{--c:var(--kuchiba)} .c-script{--c:var(--ai)} .c-person,.c-codex{--c:var(--kaki)}
+.c-place{--c:var(--koke)} .c-item{--c:var(--seiji)} .c-research{--c:var(--ai)} .c-collection{--c:var(--fuji)} .c-trash{--c:var(--nezumi)}
+.st-todo{--c:var(--nezumi)} .st-draft{--c:var(--ai)} .st-revised{--c:var(--fuji)} .st-done{--c:var(--koke)}
+
+/* ── the head line (phones in portrait, the tablet in portrait) ── */
+.head{position:absolute;left:0;right:var(--hr,0px);top:var(--sb);height:52px;z-index:20;display:flex;align-items:center;gap:2px;padding:0 6px 0 8px;background:var(--bg)}
+.head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line-soft)}
+.head .prog{position:absolute;left:0;bottom:0;height:1px;background:color-mix(in oklch,var(--akari) 85%,transparent);z-index:1}
+.ht{flex:1;min-width:0;padding:0 8px 0 6px;display:flex;flex-direction:column;justify-content:center;gap:1px}
+.ht-t{font-family:var(--serif);font-size:16px;line-height:1.3;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variation-settings:'opsz' 16}
+.ht-t.book{font-style:italic;color:var(--ink-2)}
+.narrowhead .ht-t{font-size:15px}
+.narrowhead .head .pill{padding:0 10px 0 12px}
+.narrowhead .head{padding:0 4px 0 6px}
+.narrowhead .head .ht{padding:0 4px 0 2px}
+.meta{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--ink-3);white-space:nowrap}
+.meta .sdot{width:5px;height:5px;border-radius:50%;background:var(--line);flex:none}
+.meta.dirty .sdot{background:var(--ink-3)}
+.meta .sync::before{content:"·";margin-right:6px}
+
+/* ── the page ── */
+.scroller{position:absolute;left:var(--sl,0px);right:var(--sr,0px);top:var(--top);bottom:var(--bot);overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;background:radial-gradient(ellipse 70% 60% at 50% 40%,var(--glow),transparent 70%)}
+.scroller::-webkit-scrollbar{display:none}
+.m-PL .scroller{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 26px);mask-image:linear-gradient(to bottom,transparent 0,#000 26px)}
+.desk .scroller{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22px);mask-image:linear-gradient(to bottom,transparent 0,#000 22px)}
+.page{margin:0 auto;padding:26px 20px 104px;max-width:calc(var(--colw) + 40px)}
+.m-T .page{padding:30px 36px 110px;max-width:calc(var(--colw) + 72px)}
+.kicker{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;min-height:22px}
+.kicker .dot{width:3px;height:3px;border-radius:50%;background:var(--ink-3)}
+.kicker em{font-style:normal;color:var(--ink-2)}
+h1.scene{font-family:var(--serif);font-weight:400;font-size:30px;line-height:1.15;letter-spacing:-.012em;margin:12px 0 16px;font-variation-settings:'opsz' 60;color:var(--ink)}
+.colo{display:flex;flex-wrap:wrap;gap:10px 26px;margin:0 0 26px;padding:0}
+.colo div{display:flex;flex-direction:column;gap:2px}
+.colo dt{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.colo dd{margin:0;font-size:15px;color:var(--ink-2)}
+.colo .kw i{font-style:normal;color:var(--ink-3);margin:0 .35em}
+.prose{font-family:var(--serif);font-size:18px;line-height:1.66;color:var(--ink);font-variation-settings:'opsz' 18;hanging-punctuation:first;caret-color:var(--akari)}
+.prose p{margin:0;text-indent:1.6em;text-wrap:pretty}
+.prose p:first-child{text-indent:0}
+.cx{--c:var(--kaki);text-decoration:underline dotted;text-decoration-thickness:1.5px;text-underline-offset:5px;text-decoration-color:color-mix(in oklch,var(--c) 70%,transparent);border-radius:2px;cursor:pointer;transition:background .2s}
+.cx.place{--c:var(--koke)}
+.cx.hot{background:color-mix(in oklch,var(--c) 20%,transparent)}
+.rev{color:var(--fuji);text-decoration:underline;text-decoration-color:color-mix(in oklch,var(--fuji) 45%,transparent);text-decoration-thickness:1px;text-underline-offset:5px}
+.cm{background:color-mix(in oklch,var(--shu) 12%,transparent);box-shadow:inset 0 -1px 0 color-mix(in oklch,var(--shu) 75%,transparent);border-radius:1px;transition:background .3s}
+.cm.hot{background:color-mix(in oklch,var(--shu) 26%,transparent)}
+.selx{background:var(--selection);border-radius:1px}
+.fn{font-family:var(--sans);font-size:12px;font-weight:500;color:var(--akari);vertical-align:.55em;line-height:0;margin-left:1px;padding:0 1px;position:relative;cursor:pointer}
+.fn.hot{background:color-mix(in oklch,var(--akari) 22%,transparent);border-radius:2px}
+.caret{display:inline-block;width:2px;height:1.15em;background:var(--akari);vertical-align:-.2em;margin:0 1px;border-radius:1px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.folio{position:absolute;left:var(--sl,0px);right:var(--sr,0px);bottom:var(--gb);height:66px;z-index:10;display:flex;align-items:flex-end;justify-content:center;gap:8px;padding-bottom:13px;font-size:12px;color:var(--ink-3);background:linear-gradient(to bottom,transparent 0,var(--bg) 52%);pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ── phone on its side: the head line split into the side margins ── */
+.side{position:absolute;top:var(--sb);z-index:20;display:flex;flex-direction:column;gap:6px;padding-top:6px}
+.side.l{left:0;padding-left:var(--inset);align-items:flex-start}
+.side.r{right:0;padding-right:var(--inset);flex-direction:row;align-items:flex-start;gap:4px}
+.side .ht{padding:0 0 0 10px;width:calc(var(--sidew) - var(--inset) - 18px)}
+.side .ht-t{white-space:normal;overflow:visible}
+.sprog{margin:8px 0 0 10px;width:calc(var(--sidew) - var(--inset) - 28px);font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.sprog .bar,.fbar{height:1px;background:var(--line);position:relative;margin-bottom:7px}
+.sprog .bar::after,.fbar::after{content:"";position:absolute;left:0;top:-.5px;height:2px;width:64%;background:var(--akari);border-radius:1px}
+
+/* ── drawers ── */
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:30}
+.drawer{position:absolute;top:0;bottom:0;z-index:31;background:var(--bg-drawer);display:flex;flex-direction:column;padding:var(--sb) 0 var(--gb)}
+.drawer.left{left:0;border-right:1px solid var(--line-soft);box-shadow:18px 0 44px -26px var(--shadow);flex-direction:row}
+.drawer.right{right:0;border-left:1px solid var(--line-soft);box-shadow:-18px 0 44px -26px var(--shadow)}
+.drawer.right.docked{box-shadow:none;z-index:21}
+.drawer.kbup{padding-bottom:calc(var(--gb) + var(--kbh))}
+.sheet{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.dh{display:flex;align-items:flex-start;gap:8px;padding:12px 6px 6px 20px;flex:none}
+.dh h2{margin:6px 0 0;font-family:var(--serif);font-weight:400;font-size:22px;line-height:1.2;color:var(--ink);letter-spacing:-.005em}
+.dh .ib{margin-left:auto}
+.proj{padding:0 20px 10px;flex:none}
+.proj .bk{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--ink-2)}
+.proj .pbar{height:1px;background:var(--line);position:relative;margin:8px 0 6px}
+.proj .pbar::after{content:"";position:absolute;left:0;top:-.5px;height:2px;width:26%;background:var(--akari);border-radius:1px}
+.proj .pn{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.proj .sync{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-3);margin-top:4px}
+.proj .sync i{width:6px;height:6px;border-radius:50%;border:1px solid var(--nezumi)}
+.list{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 4px 16px 14px;position:relative}
+.list::-webkit-scrollbar{display:none}
+.sec{display:flex;align-items:center;gap:8px;height:44px;padding:0 0 0 8px;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+.sec .n{margin-left:auto;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.sec .ib{color:var(--ink-3)}
+.sec:not(:has(.ib)) .n{margin-right:12px}
+.subh{font-size:12px;color:var(--ink-3);padding:6px 10px 0 38px;letter-spacing:.02em;height:26px}
+.row{--d:0;display:flex;align-items:center;gap:7px;height:44px;padding-left:calc(4px + var(--d) * 14px);border-radius:10px;color:var(--ink-2);font-size:15px;white-space:nowrap;position:relative;cursor:pointer;user-select:none;-webkit-user-select:none}
+.row .chev{width:14px;display:grid;place-items:center;color:var(--ink-3);flex:none}
+.row .chev svg{width:11px;height:11px}
+.row .chev.open svg{transform:rotate(90deg)}
+.row .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.row .lbl small{font-size:15px;color:var(--ink-3)}
+.row .wc{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.narrow .row .wc{display:none}
+.row .more{width:44px;height:44px;display:grid;place-items:center;color:color-mix(in oklch,var(--ink-3) 75%,var(--bg-drawer));flex:none;margin-left:-2px} /* 3.5:1, above the 3:1 an icon needs */
+.row.strong{color:var(--ink)}
+.row.cur{background:var(--bg-hover);color:var(--ink)}
+.row.cur::before{content:"";position:absolute;left:-8px;top:12px;bottom:12px;width:2px;border-radius:2px;background:var(--akari)}
+.row.cur .wc{color:var(--akari)}
+.row.lift{background:var(--bg-raise);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 10px 26px -12px var(--shadow);z-index:2}
+/* the spine, laid along the drawer's foot (phones in portrait) */
+.sfoot{display:flex;align-items:center;gap:2px;padding:8px 8px 6px;border-top:1px solid var(--line-soft);background:var(--bg-rail);flex:none}
+.st{width:44px;height:44px;display:grid;place-items:center;border-radius:10px;position:relative;color:var(--ink-3);flex:none}
+.st .ico{width:28px;height:28px;border-radius:8px}
+.st .ico svg{width:16px;height:16px}
+.st.on{background:var(--bg-raise)}
+.sfoot .st.on::before{content:"";position:absolute;bottom:-5px;left:14px;right:14px;height:2px;border-radius:2px;background:var(--akari)}
+.sfoot .sp{flex:1}
+/* the spine as the desktop's rail (phone on its side, tablets) */
+.rail{width:60px;flex:none;background:var(--bg-rail);border-right:1px solid var(--line-soft);display:flex;flex-direction:column;align-items:center;padding:8px 0 10px;gap:2px;min-height:0}
+.rail .st.tog.on::before{display:none}
+.rail .st.on::before{content:"";position:absolute;left:-8px;top:12px;bottom:12px;width:2px;border-radius:2px;background:var(--akari)}
+.rail .rule{width:20px;height:1px;background:var(--line);margin:5px 0;flex:none}
+.rail .vt{margin-top:auto;writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--ink-3);display:flex;align-items:center;gap:14px;white-space:nowrap}
+.rail .vt i{font-style:normal;font-family:var(--serif);letter-spacing:.06em;text-transform:none;font-size:13px;color:var(--ink-2)}
+.rail .fill{width:1px;height:64px;background:var(--line);position:relative;margin:12px 0 6px;flex:none}
+.rail .fill::after{content:"";position:absolute;left:0;right:0;bottom:0;height:26%;background:var(--akari)}
+.rail .grow{flex:1}
+
+/* ── notes: listed in the drawer (phones in portrait) ── */
+.nlist{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:2px 14px 28px 20px}
+.nlist::-webkit-scrollbar{display:none}
+.nlist.scrolled{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22px);mask-image:linear-gradient(to bottom,transparent 0,#000 22px)}
+.nt{padding:16px 0 14px;border-top:1px solid var(--line-soft)}
+.nt:first-child{border-top:0;padding-top:4px}
+.nh{display:flex;align-items:center;gap:8px;min-height:22px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--nc,var(--ink-3))}
+.nh .num{font-family:var(--serif);font-size:14px;letter-spacing:0;font-variant-numeric:lining-nums}
+.nh .ib{margin:-11px -8px -11px auto;color:var(--ink-3)}
+.nt.syn p{font-family:var(--serif);font-style:italic;font-size:16px;line-height:1.5;color:var(--ink-2);margin:6px 0 0}
+.nt .kws{display:flex;flex-direction:column;gap:2px;margin-top:12px}
+.nt .kws span:first-child{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.nt .kws span:last-child{font-size:15px;color:var(--ink-2)}
+.nt .kws i{font-style:normal;color:var(--ink-3);margin:0 .35em}
+.fnote{--nc:var(--akari)} .cmt{--nc:var(--shu)} .syn{--nc:var(--ink-3)}
+.nt p.body{margin:2px 0 0;font-size:15px;line-height:1.5;color:var(--ink)}
+.q{display:flex;align-items:flex-start;gap:8px;width:100%;min-height:44px;padding:9px 0 7px;font-family:var(--serif);font-size:16px;line-height:1.5;color:var(--ink-2);text-align:left}
+.q .qt{flex:1}
+.q .arr{color:var(--ink-3);margin-top:5px}
+.q .fn{font-size:12px}
+.src{display:inline-flex;align-items:center;gap:9px;min-height:44px;font-size:15px;color:var(--ink-2)}
+.src .ico{width:22px;height:22px}
+.field{border:1px solid var(--focus-ring);border-radius:10px;padding:10px 12px;min-height:66px;font-size:15px;line-height:1.5;color:var(--ink);background:var(--bg);margin-top:4px}
+.acts{display:flex;justify-content:flex-end;align-items:center;gap:4px;margin-top:2px}
+
+/* ── notes: the margin (docked drawer, and tab-land's margin) ── */
+.mbox{position:relative;flex:1;min-height:0;overflow:hidden}
+.mnote{position:absolute;left:20px;right:18px;font-size:15px;line-height:1.48;color:var(--ink-2)}
+.mnote p{margin:2px 0 0}
+.mnote.syn p{font-family:var(--serif);font-style:italic;font-size:15px;line-height:1.5}
+.mnote.cmt p{color:var(--ink)}
+.mnote.hot p{color:var(--ink)}
+.mnote .src{min-height:44px;font-size:14px}
+svg.lead{position:absolute;left:0;top:0;z-index:33;pointer-events:none;overflow:visible}
+svg.lead path{fill:none;stroke-width:1}
+
+/* ── popovers: the Codex card, menus ── */
+.pop{position:absolute;z-index:45;background:var(--bg-raise);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 44px -18px var(--shadow),0 2px 8px -3px var(--shadow)}
+.veil{position:absolute;inset:0;z-index:44;background:var(--scrim);opacity:.45}
+.cxcard{padding:14px 16px 8px}
+.cxcard .k{display:flex;align-items:center;gap:9px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--kaki)}
+.cxcard .nm{font-family:var(--serif);font-size:21px;line-height:1.25;color:var(--ink);margin:8px 0 4px;font-variation-settings:'opsz' 24}
+.cxcard p{margin:0;font-size:15px;line-height:1.5;color:var(--ink-2)}
+.cxcard .acts{margin-top:6px}
+.menu{padding:6px 0;overflow:hidden}
+.mh{padding:8px 16px 8px;display:flex;align-items:baseline;gap:8px;border-bottom:1px solid var(--line-soft);margin-bottom:4px}
+.mh .num{font-family:var(--serif);font-size:14px;color:var(--ink-3)}
+.mh .t{font-family:var(--serif);font-size:16px;color:var(--ink)}
+.mi{display:flex;align-items:center;gap:14px;width:100%;height:48px;padding:0 16px;font-size:15px;color:var(--ink);text-align:left;white-space:nowrap}
+.mi svg{color:var(--ink-3)}
+.mi.danger,.mi.danger svg{color:var(--shu)}
+.mi.on{color:var(--ink)}
+.mi .ck{margin-left:auto;color:var(--akari)}
+.mi.dim{color:var(--ink-2)}
+.msep{height:1px;background:var(--line-soft);margin:4px 0}
+.mlab{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);padding:10px 16px 6px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 12px 10px}
+.chip{height:44px;display:flex;align-items:center;gap:9px;padding:0 12px;border:1px solid var(--line-soft);border-radius:10px;font-size:15px;color:var(--ink-2);white-space:nowrap}
+.chip i{width:9px;height:9px;border-radius:2px;background:var(--c);flex:none}
+.chip.on{border-color:color-mix(in oklch,var(--akari) 55%,transparent);color:var(--ink);background:color-mix(in oklch,var(--akari) 7%,transparent)}
+.chip .ck{margin-left:auto;color:var(--akari)}
+
+/* ── selection: Android's handles and bar, Kalem's bubble ── */
+.hdl{position:absolute;z-index:46;width:20px;height:20px;background:var(--akari)}
+.hdl.s{border-radius:50% 0 50% 50%}
+.hdl.e{border-radius:0 50% 50% 50%}
+.andbar{position:absolute;z-index:46;height:48px;display:flex;align-items:center;padding:0 2px 0 6px;background:var(--and-bar);color:var(--and-ink);border-radius:12px;box-shadow:0 6px 18px -6px #000a;font:500 14px/1 Roboto,var(--sans);white-space:nowrap}
+.andbar span{padding:0 11px;height:48px;display:grid;place-items:center}
+.andbar .ov{width:36px;display:grid;place-items:center}
+.bub{position:absolute;z-index:46;display:flex;align-items:center;padding:0 4px;height:52px;background:var(--bg-raise);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 34px -16px var(--shadow)}
+.bub .bb{width:44px;height:44px;display:grid;place-items:center;color:var(--ink-2);border-radius:10px}
+.bub .bb.cmb{color:var(--shu)}
+.bub .bsep{width:1px;height:24px;background:var(--line);margin:0 3px;flex:none}
+
+/* ── focus ── */
+.focus{position:absolute;inset:0;z-index:5;background:var(--bg)}
+.focus::before{content:"";position:absolute;left:50%;top:44%;width:150%;height:62%;transform:translate(-50%,-50%);background:radial-gradient(ellipse closest-side,var(--glow),transparent);pointer-events:none}
+.fwrap{position:absolute;left:0;right:0;top:var(--sb);bottom:var(--fbot);overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 82%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 82%,transparent 100%)}
+.fcol{position:absolute;left:50%;top:0;width:var(--fw);margin-left:calc(var(--fw) / -2);font-family:var(--serif);font-size:var(--fs);line-height:1.72;font-variation-settings:'opsz' 20}
+.fcol p{margin:0;text-indent:1.6em;color:var(--ink-dim);text-wrap:pretty}
+.fcol p.first{text-indent:0}
+.fcol p.on{color:var(--ink)}
+.fline{position:absolute;left:50%;width:var(--fw);margin-left:calc(var(--fw) / -2);bottom:calc(var(--gb) + var(--kb) + 4px);z-index:6}
+.fline .fbar{margin:0}
+.fline .fl{display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px}
+.exit{height:44px;display:inline-flex;align-items:center;gap:9px;padding:0 16px 0 13px;position:relative;font-size:15px;color:var(--ink-2);white-space:nowrap}
+.exit::before{content:"";position:absolute;inset:0;border:1px solid var(--line);border-radius:22px;pointer-events:none}
+.exit svg{color:var(--akari)}
+.exit kbd{font-family:var(--sans);font-size:12px;color:var(--ink-3);border:1px solid var(--line);border-radius:4px;padding:0 5px;line-height:18px}
+.fstat{text-align:right;font-size:12px;line-height:17px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fstat .meta{justify-content:flex-end}
+.fside{position:absolute;top:calc(var(--sb) + 8px);z-index:6}
+.fside.l{left:var(--inset)} .fside.r{right:var(--inset);width:calc(var(--sidew) - var(--inset) - 16px)}
+
+/* ── the corkboard (tablets) ── */
+.board{position:absolute;overflow-y:auto;scrollbar-width:none;padding:28px 32px 48px}
+.board::-webkit-scrollbar{display:none}
+.bhead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;margin-bottom:24px}
+.bhead h1{font-family:var(--serif);font-weight:400;font-size:34px;line-height:1.1;letter-spacing:-.012em;margin:12px 0 0;font-variation-settings:'opsz' 60}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--ink-3);align-items:center}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+.legend .tot{color:var(--ink-2);font-size:15px;font-variant-numeric:tabular-nums;padding-right:18px;border-right:1px solid var(--line)}
+.band{display:grid;grid-template-columns:var(--bandl) 1fr;gap:14px 0;padding:26px 0 30px;border-top:1px solid var(--line-soft)}
+.band-l .k{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+.band-l h2{font-family:var(--serif);font-weight:400;font-size:23px;line-height:1.2;margin:4px 0 4px;color:var(--ink)}
+.band-l p{margin:0;font-size:13px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.band.bandrow{grid-template-columns:minmax(0,1fr)}
+.bandrow .band-l{display:flex;align-items:baseline;justify-content:space-between;gap:14px}
+.bandrow .band-l h2{margin:0}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--cgap,18px)}
+.card{position:relative;background:var(--bg-raise);border:1px solid var(--line-soft);border-radius:3px;padding:12px 16px 12px;min-height:226px;display:flex;flex-direction:column;cursor:pointer;
+  box-shadow:inset 0 1px 0 oklch(1 0 0 / .035),0 1px 1px oklch(0 0 0 / .35),0 10px 22px -16px oklch(0 0 0 / .8)}
+:root[data-theme='light'] .card{box-shadow:0 1px 1px var(--shadow),0 10px 22px -16px var(--shadow)}
+.card.is-open{border-color:color-mix(in oklch,var(--akari) 55%,transparent)}
+.card .top{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink-3);margin-right:-12px}
+.card .num{font-family:var(--serif);font-size:15px;color:var(--ink-2);font-variant-numeric:lining-nums}
+.card.is-open .num{color:var(--akari)}
+.card .stt{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--c);letter-spacing:.04em}
+.card .stt i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+.card .more{width:44px;height:44px;display:grid;place-items:center;color:color-mix(in oklch,var(--ink-3) 75%,var(--bg-raise));margin:-6px 0 -6px -6px}
+.card .vn{display:flex;align-items:center;gap:5px;color:var(--ai);border:1px solid color-mix(in oklch,var(--ai) 40%,transparent);border-radius:4px;padding:0 6px 0 4px;line-height:19px}
+.card .vn svg{width:12px;height:12px}
+.card h3{font-family:var(--serif);font-weight:400;font-size:19px;line-height:1.25;margin:4px 0 10px;color:var(--ink);font-variation-settings:'opsz' 24}
+.card .rule{height:2px;background:oklch(from var(--c) calc(l - .04) calc(c * 1.7) h);margin:0 -16px 12px;opacity:.9}
+.card .syn{font-family:var(--serif);font-size:15px;line-height:1.55;color:var(--ink-2);margin:0;flex:1;font-variation-settings:'opsz' 14}
+.card .choices{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:10px;font-size:12px;color:var(--ink-3)}
+.card .choices span.c{border:1px solid var(--line);border-radius:999px;padding:1px 10px;color:var(--ink-2);font-size:13px}
+.card .foot{display:flex;align-items:center;gap:7px;margin-top:12px;font-size:13px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.card .foot svg{width:13px;height:13px;color:var(--kaki)}
+.card .foot .w{margin-left:auto}
+.card .open-tag{position:absolute;top:-10px;left:14px;font-size:12px;color:var(--akari);background:var(--bg);padding:0 6px;letter-spacing:.06em;text-transform:uppercase}
+
+/* ── pages over Write: Settings, and the view the phone hasn't got yet ── */
+.pg{position:absolute;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;padding-top:var(--sb);padding-bottom:var(--gb)}
+.pgh{display:flex;align-items:center;gap:4px;height:56px;padding:0 8px;border-bottom:1px solid var(--line-soft);flex:none}
+.pgh h2{margin:0;font-family:var(--serif);font-weight:400;font-size:22px;color:var(--ink)}
+.pgb{flex:1;overflow-y:auto;scrollbar-width:none;padding:4px 20px 32px}
+.pgb::-webkit-scrollbar{display:none}
+.pgc{max-width:560px;margin:0 auto}
+.sgl{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);padding:22px 0 4px;display:flex;gap:10px;align-items:center}
+.sgl .tag{letter-spacing:.06em;border:1px solid var(--line);border-radius:4px;padding:0 6px;line-height:18px}
+.sr{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:15px;color:var(--ink);width:100%;text-align:left}
+.sr.col{flex-direction:column;align-items:stretch;gap:8px;padding:14px 0 16px}
+.sr .v{margin-left:auto;color:var(--ink-3);font-size:13px;text-align:right}
+.sr .chv{color:var(--ink-3)}
+.sr .two{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sr .two small{font-size:13px;color:var(--ink-3)}
+.sr.off{color:var(--ink-2)}
+.srh{display:flex;align-items:baseline;justify-content:space-between}
+.srh .v{font-size:13px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{height:44px;font-size:15px;color:var(--ink-2);border-left:1px solid var(--line);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--bg-hover);color:var(--ink)}
+.slider{position:relative;height:44px;display:flex;align-items:center;gap:14px}
+.slider .a{font-family:var(--serif);color:var(--ink-3);flex:none}
+.slider .tr{height:2px;background:var(--line);flex:1;position:relative;border-radius:1px}
+.slider .tr::before{content:"";position:absolute;left:0;top:0;bottom:0;width:40%;background:var(--akari);border-radius:1px}
+.slider .th{position:absolute;left:40%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--ink);box-shadow:0 1px 4px var(--shadow)}
+.preview{font-family:var(--serif);font-size:18px;line-height:1.55;color:var(--ink-2);margin:2px 0 0}
+.ny{position:absolute;left:0;right:0;top:var(--top);bottom:var(--gb);display:grid;place-items:center;text-align:center;padding:24px;z-index:4;background:var(--bg)}
+.ny .k{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);margin-bottom:12px}
+.ny p{font-family:var(--serif);font-size:21px;line-height:1.35;color:var(--ink-2);margin:0}
+
+/* ── tab-land: the desktop layout, touch-sized ── */
+.tbar{position:absolute;left:0;right:0;top:var(--sb);height:48px;display:flex;align-items:center;background:var(--bg-rail);border-bottom:1px solid var(--line-soft);z-index:20}
+.tbar .mark{width:60px;flex:none;text-align:center;font-family:var(--serif);font-style:italic;font-size:17px;color:var(--ink-2);letter-spacing:.01em}
+.tbar .mark b{font-weight:400;color:var(--akari)}
+.crumb{display:flex;align-items:center;gap:10px;padding-left:10px;min-width:0}
+.crumb .sc{font-size:15px;color:var(--ink);white-space:nowrap}
+.tabs{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:0}
+.tab{height:48px;padding:0 14px;font-size:15px;color:var(--ink-3);position:relative;white-space:nowrap}
+.tab.on{color:var(--ink)}
+.tab.on::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:1px;background:var(--akari)}
+.tools{margin-left:auto;display:flex;align-items:center;gap:2px;padding-right:8px}
+.revpill{height:44px;display:inline-flex;align-items:center;gap:7px;padding:0 12px;position:relative;font-size:13px;color:var(--ink-2)}
+.revpill::before{content:"";position:absolute;inset:8px 0;border:1px solid var(--line);border-radius:999px}
+.revpill i{width:7px;height:7px;border-radius:2px;background:var(--fuji)}
+.dmain{position:absolute;left:0;right:0;top:calc(var(--sb) + 48px);bottom:var(--gb);display:grid;grid-template-columns:60px var(--dsw) minmax(0,1fr)}
+.dsheet{background:var(--bg-drawer);border-right:1px solid var(--line-soft);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.desk{position:relative;min-width:0;min-height:0;overflow:hidden}
+.desk .scroller{left:0;right:0;top:0;bottom:0}
+.dpage{position:relative;width:var(--dw);margin:0 auto;display:grid;grid-template-columns:var(--colw) 40px 236px;padding:40px 0 120px}
+.dpage .page{padding:0;max-width:none;margin:0}
+.dpage h1.scene{font-size:38px;margin:14px 0 18px}
+.dmargin{position:relative}
+.dmargin .mtop{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-3)}
+.dmargin .mnote{left:0;right:0}
+.meter{position:absolute;bottom:14px;width:236px;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums;padding-top:14px;background:linear-gradient(to bottom,transparent,var(--bg) 40%)}
+.meter .r{display:flex;justify-content:space-between;align-items:baseline}
+.meter .r b{font-weight:400;color:var(--ink-2);font-size:14px}
+
+/* ── the viewer's switcher (not part of the design; hidden by ?shot=1) ── */
+#sw{position:fixed;right:14px;bottom:14px;z-index:1000;font:13px/1.4 system-ui,sans-serif;color:#e8e6e1}
+body.shot #sw{display:none}
+#sw-btn{width:40px;height:40px;border-radius:50%;background:#2a2926;color:#e8e6e1;border:1px solid #4a4843;font:600 13px system-ui;box-shadow:0 6px 18px #0008;opacity:.85;display:grid;place-items:center;text-align:center}
+body.fit #sw-btn{width:34px;height:34px;opacity:.5}
+#sw-panel{position:absolute;right:0;bottom:50px;width:252px;padding:12px;background:#1d1c1a;border:1px solid #3d3b37;border-radius:12px;box-shadow:0 16px 40px #000a;display:none}
+#sw.open #sw-panel{display:block}
+#sw-panel label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px}
+#sw-panel select{width:150px;height:32px;background:#2a2926;color:#e8e6e1;border:1px solid #4a4843;border-radius:6px;font:13px system-ui}
+#sw-panel .bk{width:100%;height:36px;border-radius:8px;background:#2a2926;border:1px solid #4a4843;color:#e8e6e1;margin-top:2px}
+#sw-panel p{margin:8px 0 0;color:#a9a59c;font-size:12px}
+#sw-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d1c1a;color:#e8e6e1;border:1px solid #3d3b37;border-radius:10px;padding:8px 14px;font:13px system-ui;z-index:1001;display:none}
+</style>
+</head>
+<body>
+<div id="stage"><div id="device" role="application" aria-label="Kalem"></div></div>
+<div id="sw">
+  <div id="sw-panel" role="dialog" aria-label="Viewer">
+    <label>State <select id="sw-state"></select></label>
+    <label>Canvas <select id="sw-canvas"></select></label>
+    <label>Theme <select id="sw-theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+    <label>Language <select id="sw-lang"><option value="en">English</option><option value="id">Bahasa Indonesia</option></select></label>
+    <button class="bk" id="sw-back" type="button">Back (Esc)</button>
+    <p>Direction B · Edge drawers. Escape is Android's Back. Long-press a scene in Contents for its menu; long-press the text to select.</p>
+  </div>
+  <button id="sw-btn" type="button" aria-label="Viewer: state, canvas, theme, language">B</button>
+</div>
+<div id="sw-toast" role="status"></div>
+<script>
+const S = {
+"en": {
+"binder.contents": "Contents",
+"binder.manuscript": "Manuscript",
+"binder.trash": "Trash",
+"binder.newScene": "New scene",
+"binder.rename": "Rename",
+"binder.moveToTrash": "Move to trash",
+"binder.status": "Status",
+"binder.actions": "Actions for {title}",
+"save.saved": "Saved",
+"save.dirty": "Edited",
+"status.todo": "To Do",
+"status.draft": "Draft",
+"status.revised": "Revised",
+"status.done": "Done",
+"label.scene": "Scene",
+"label.chapter": "Chapter",
+"editor.margin": "Margin",
+"note.comment": "Comment",
+"note.commentPlaceholder": "Write a comment",
+"note.commentText": "Comment text",
+"note.resolve": "Resolve",
+"note.resolveAria": "Resolve comment",
+"note.footnote": "Footnote",
+"meta.synopsis": "Synopsis",
+"meta.keywords": "Keywords",
+"colophon.when": "When",
+"colophon.where": "Where",
+"field.pov": "POV",
+"count.words": "{n} words",
+"targets.sessionProgress": "{done} of {target} {when}",
+"targets.sessionMidnight": "today",
+"targets.projectProgress": "{done} of {target} for the project",
+"focus.label": "Focus",
+"focus.exitHint": "return to the desk",
+"focus.exitKey": "Esc",
+"focus.toggle": "Focus mode (Ctrl+.)",
+"view.switch": "View",
+"view.write": "Write",
+"view.corkboard": "Corkboard",
+"view.outliner": "Outliner",
+"view.history": "History",
+"view.plot": "Plot",
+"codex.title": "Codex",
+"codex.characters": "Characters",
+"codex.places": "Places",
+"codex.items": "Items",
+"codex.kind.character": "Character",
+"codex.openEntry": "Open entry",
+"codex.card": "Codex entry {title}",
+"collections.title": "Collections",
+"research.title": "Research",
+"settings.title": "Settings",
+"settings.close": "Close settings",
+"settings.appearance": "Appearance",
+"settings.theme": "Theme",
+"settings.themeAuto": "Follow system",
+"settings.themeDark": "Dark",
+"settings.themeLight": "Light",
+"settings.textSize": "Text size",
+"settings.pageHelp": "Help",
+"settings.pageAbout": "About",
+"settings.px": "{n} px",
+"settings.fontPreview": "She folded the letter twice and put it back in the drawer.",
+"report.open": "Report a problem…",
+"about.version": "Kalem {version}",
+"about.channelAlpha": "Alpha channel",
+"help.searchPlaceholder": "How do I…?",
+"help.guideOpen": "Open the guide",
+"format.bold": "Bold",
+"format.italic": "Italic",
+"format.heading": "Heading",
+"format.quote": "Quote",
+"format.link": "Link",
+"format.codex": "Codex entry",
+"format.comment": "Comment",
+"format.footnote": "Footnote",
+"format.bubble": "Formatting",
+"board.openTag": "Open",
+"board.vn": "VN script",
+"board.scenes": "{n} scenes",
+"board.chapter": "Chapter {n}",
+"board.legend": "Statuses",
+"board.total": "{scenes} · {count}",
+"board.openScene": "Open",
+"revision.pill": "Revision {n}",
+"plan.title": "Plan",
+"names.title": "Names",
+"window.close": "Close",
+"import.done": "Done",
+"binder.toggle": "Contents (Ctrl+\\)",
+"settings.open": "Settings (Ctrl+,)",
+"search.title": "Search",
+"view.writeKey": "Ctrl 1",
+"view.corkboardKey": "Ctrl 2",
+"view.outlinerKey": "Ctrl 3",
+"view.historyKey": "Ctrl 4",
+"view.plotKey": "Ctrl 5",
+"new.synced": "Synced",
+"new.offline": "Offline: changes stay on this phone",
+"new.offlineShort": "Offline",
+"new.sync": "Sync",
+"new.later": "Later",
+"new.notYet": "Open this on your computer",
+"new.focusExit": "Return to the desk",
+"new.showInText": "Show in text",
+"new.moreFormat": "More formatting",
+"new.contentsOpen": "Contents",
+"new.marginOpen": "Margin: 1 comment"
+},
+"id": {
+"binder.contents": "Daftar Isi",
+"binder.manuscript": "Naskah",
+"binder.trash": "Sampah",
+"binder.newScene": "Adegan baru",
+"binder.rename": "Ganti nama",
+"binder.moveToTrash": "Pindahkan ke Sampah",
+"binder.status": "Status",
+"binder.actions": "Tindakan untuk {title}",
+"save.saved": "Tersimpan",
+"save.dirty": "Diubah",
+"status.todo": "Belum",
+"status.draft": "Draf",
+"status.revised": "Direvisi",
+"status.done": "Selesai",
+"label.scene": "Adegan",
+"label.chapter": "Bab",
+"editor.margin": "Margin",
+"note.comment": "Komentar",
+"note.commentPlaceholder": "Tulis komentar",
+"note.commentText": "Isi komentar",
+"note.resolve": "Selesaikan",
+"note.resolveAria": "Selesaikan komentar",
+"note.footnote": "Catatan kaki",
+"meta.synopsis": "Sinopsis",
+"meta.keywords": "Kata kunci",
+"colophon.when": "Kapan",
+"colophon.where": "Di mana",
+"field.pov": "POV",
+"count.words": "{n} kata",
+"targets.sessionProgress": "{done} dari {target} {when}",
+"targets.sessionMidnight": "hari ini",
+"targets.projectProgress": "{done} dari {target} untuk proyek ini",
+"focus.label": "Fokus",
+"focus.exitHint": "kembali ke meja",
+"focus.exitKey": "Esc",
+"focus.toggle": "Mode fokus (Ctrl+.)",
+"view.switch": "Tampilan",
+"view.write": "Tulis",
+"view.corkboard": "Papan",
+"view.outliner": "Kerangka",
+"view.history": "Riwayat",
+"view.plot": "Alur",
+"codex.title": "Kodeks",
+"codex.characters": "Tokoh",
+"codex.places": "Tempat",
+"codex.items": "Benda",
+"codex.kind.character": "Tokoh",
+"codex.openEntry": "Buka entri",
+"codex.card": "Entri Kodeks {title}",
+"collections.title": "Koleksi",
+"research.title": "Riset",
+"settings.title": "Pengaturan",
+"settings.close": "Tutup pengaturan",
+"settings.appearance": "Tampilan",
+"settings.theme": "Tema",
+"settings.themeAuto": "Ikuti sistem",
+"settings.themeDark": "Gelap",
+"settings.themeLight": "Terang",
+"settings.textSize": "Ukuran teks",
+"settings.pageHelp": "Bantuan",
+"settings.pageAbout": "Tentang",
+"settings.px": "{n} px",
+"settings.fontPreview": "Dia melipat surat itu dua kali, lalu menyimpannya lagi di laci.",
+"report.open": "Laporkan masalah…",
+"about.version": "Kalem {version}",
+"about.channelAlpha": "Kanal Alpha",
+"help.searchPlaceholder": "Bagaimana cara…?",
+"help.guideOpen": "Buka panduan",
+"format.bold": "Tebal",
+"format.italic": "Miring",
+"format.heading": "Judul",
+"format.quote": "Kutipan",
+"format.link": "Link",
+"format.codex": "Entri Kodeks",
+"format.comment": "Komentar",
+"format.footnote": "Catatan kaki",
+"format.bubble": "Format teks",
+"board.openTag": "Terbuka",
+"board.vn": "Naskah VN",
+"board.scenes": "{n} adegan",
+"board.chapter": "Bab {n}",
+"board.legend": "Status",
+"board.total": "{scenes} · {count}",
+"board.openScene": "Buka",
+"revision.pill": "Revisi {n}",
+"plan.title": "Rencana",
+"names.title": "Nama",
+"window.close": "Tutup",
+"import.done": "Selesai",
+"binder.toggle": "Daftar Isi (Ctrl+\\)",
+"settings.open": "Pengaturan (Ctrl+,)",
+"search.title": "Pencarian",
+"view.writeKey": "Ctrl 1",
+"view.corkboardKey": "Ctrl 2",
+"view.outlinerKey": "Ctrl 3",
+"view.historyKey": "Ctrl 4",
+"view.plotKey": "Ctrl 5",
+"new.synced": "Tersinkron",
+"new.offline": "Offline: perubahan tetap di ponsel ini",
+"new.offlineShort": "Offline",
+"new.sync": "Sinkronisasi",
+"new.later": "Nanti",
+"new.notYet": "Buka ini di komputermu",
+"new.focusExit": "Kembali ke meja",
+"new.showInText": "Lihat di teks",
+"new.moreFormat": "Format lainnya",
+"new.contentsOpen": "Daftar Isi",
+"new.marginOpen": "Margin: 1 komentar"
+}
+};
+(() => {
+'use strict';
+/* ═════════ config ═════════ */
+const Q = new URLSearchParams(location.search);
+const SHOT = Q.get('shot') === '1';
+const CANV = { floor: [360, 800], pixel7: [412, 839], phone: [493, 1067], 'phone-land': [1067, 493], tab: [825, 1318], 'tab-land': [1318, 825] };
+const STATES = ['write', 'write-kb', 'select', 'contents', 'row-menu', 'notes', 'add-comment', 'codex', 'focus', 'focus-kb', 'board', 'phone-settings', 'not-yet'];
+const coarse = matchMedia('(pointer: coarse)').matches;
+const qc = Q.get('canvas');
+const cfg = {
+  canvas: qc && (CANV[qc] || qc === 'fit') ? qc : (coarse ? 'fit' : 'pixel7'),
+  theme: Q.get('theme') === 'light' ? 'light' : 'dark',
+  lang: Q.get('lang') === 'id' ? 'id' : 'en',
+};
+if (SHOT) document.body.classList.add('shot');
+const dev = document.getElementById('device');
+const stage = document.getElementById('stage');
+
+/* ═════════ strings ═════════ */
+const t = (k, v) => {
+  let s = (S[cfg.lang] && S[cfg.lang][k]) ?? S.en[k] ?? k;
+  if (v) for (const [a, b] of Object.entries(v)) s = s.split('{' + a + '}').join(b);
+  return s;
+};
+const num = (n) => n.toLocaleString(cfg.lang === 'id' ? 'id-ID' : 'en-GB');
+const words = (n) => t('count.words', { n: num(n) });
+const session = () => t('targets.sessionProgress', { done: num(640), target: num(1000), when: t('targets.sessionMidnight') });
+const ANDROID = { en: ['Cut', 'Copy', 'Paste', 'Select all'], id: ['Potong', 'Salin', 'Tempel', 'Pilih semua'] };
+
+/* ═════════ glyphs: src/lib/components/ui/icons.ts and format/glyphs.ts ═════════ */
+const I = {
+  book: 'M3 2.5h7.8a1.7 1.7 0 0 1 1.7 1.7v9.3H4.8A1.8 1.8 0 0 1 3 11.7zM3 11.7a1.8 1.8 0 0 1 1.8-1.8h7.7',
+  binder: 'M2 4.2a1.6 1.6 0 0 1 1.6-1.6h8.8A1.6 1.6 0 0 1 14 4.2v7.6a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 11.8zM6.2 2.6v10.8M3.8 5.4h.6M3.8 7.6h.6',
+  doc: 'M4 1.8h5.2L12 4.6v9.6H4zM9 1.8v3h3M6 8.2h4M6 10.8h3',
+  folder: 'M2 4.3a.8.8 0 0 1 .8-.8h3.4l1.5 1.6h5.5a.8.8 0 0 1 .8.8v6.6a.8.8 0 0 1-.8.8H2.8a.8.8 0 0 1-.8-.8z',
+  script: 'M2.5 3h11v7.5H8l-3 2.6v-2.6H2.5zM5 5.8h6M5 8h3.5',
+  person: 'M5.4 5.4a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M3 13.8c.6-2.7 2.6-4.1 5-4.1s4.4 1.4 5 4.1',
+  place: 'M8 14.2s4.6-4.1 4.6-7.6a4.6 4.6 0 0 0-9.2 0c0 3.5 4.6 7.6 4.6 7.6zM6.4 6.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0',
+  item: 'M8 1.2v1.7M6.2 2.9h3.6M6.2 13.6h3.6M3.8 8.25a4.2 5.1 0 1 0 8.4 0a4.2 5.1 0 1 0-8.4 0M4.2 6.4h7.6M3.9 8.3h8.2M4.2 10.2h7.6',
+  collection: 'M8 2.2l5.8 2.9L8 8 2.2 5.1zM2.2 8L8 10.9 13.8 8M2.2 10.9L8 13.8l5.8-2.9',
+  codex: 'M4 2h8v12l-4-2.9L4 14z',
+  trash: 'M2.8 4.4h10.4M6.3 4.4V2.8h3.4v1.6M4.4 4.4l.7 9h5.8l.7-9',
+  settings: 'M3.3 8a4.7 4.7 0 1 0 9.4 0a4.7 4.7 0 1 0-9.4 0M6.1 8a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0-3.8 0M12.7 8h1.4M11.32 11.32l.99.99M8 12.7v1.4M4.68 11.32l-.99.99M3.3 8H1.9M4.68 4.68l-.99-.99M8 3.3V1.9M11.32 4.68l.99-.99',
+  focus: 'M2.5 5.5v-2a1 1 0 0 1 1-1h2M10.5 2.5h2a1 1 0 0 1 1 1v2M13.5 10.5v2a1 1 0 0 1-1 1h-2M5.5 13.5h-2a1 1 0 0 1-1-1v-2M6.3 8a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0',
+  chev: 'M6 3.5l4.5 4.5L6 12.5',
+  plus: 'M8 3v10M3 8h10',
+  more: 'M3.5 8h.01M8 8h.01M12.5 8h.01',
+  restore: 'M3.5 6.5h6.2a3 3 0 0 1 0 6H6M3.5 6.5L6 4M3.5 6.5L6 9',
+  close: 'M4 4l8 8M12 4l-8 8',
+  history: 'M2.7 8a5.3 5.3 0 1 0 1.55-3.75M2.5 2.6v2.6h2.6M8 5.1v3.1l2.1 1.3',
+  search: 'M2.8 7a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0-8.4 0M10.2 10.2l3.4 3.4',
+  arrow: 'M3 8h10M9.6 4.6L13 8l-3.4 3.4',
+  bold: 'M4.6 2.9h4a2.5 2.5 0 0 1 0 5H4.6zM4.6 7.9h4.7a2.6 2.6 0 0 1 0 5.2H4.6z',
+  italic: 'M7 2.9h5M4 13.1h5M9.9 2.9L6.1 13.1',
+  heading: 'M3.6 3v10M10.4 3v10M3.6 8h6.8M12.4 6.6l1.4-1v7.4',
+  quote: 'M3.2 8.6h2.9v3.6H3.2zM3.2 8.6c0-2.4.9-3.9 2.7-4.7M9.4 8.6h2.9v3.6H9.4zM9.4 8.6c0-2.4.9-3.9 2.7-4.7',
+  link: 'M6.9 9.1a2.5 2.5 0 0 0 3.5 0l2.1-2.1a2.5 2.5 0 0 0-3.5-3.5l-.8.8M9.1 6.9a2.5 2.5 0 0 0-3.5 0L3.5 9a2.5 2.5 0 0 0 3.5 3.5l.8-.8',
+  image: 'M2.5 3.2h11v9.6h-11zM2.5 11.2l3.4-3.3 2.7 2.5 1.8-1.6 3.1 2.6M9.4 5.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0',
+  note: 'M3 2.5h10v7.8l-3.2 3.2H3zM9.8 13.5v-3.2H13M5.5 5.6h5M5.5 8h3.5',
+  aside: 'M2.5 3.2h11v9.6h-11zM9.8 3.2v9.6M4.3 6h3.8M4.3 8.2h3.8M4.3 10.4h2.4M11.3 6.2h1M11.3 8.6h1',
+  paperclip: 'M10.6 5.2l-4.4 4.4a1.3 1.3 0 0 0 1.8 1.8l4.9-4.9a2.6 2.6 0 0 0-3.7-3.7L4.3 7.7a3.9 3.9 0 0 0 5.5 5.5l3.6-3.6',
+  // format/glyphs.ts
+  comment: 'M3 3.5h10v6.6H7.4L4.8 12.5v-2.4H3z',
+  footnote: 'M2.5 12.5h8M2.5 9h6M11.8 2.6v4.6M10.5 3.8l1.3-1.2',
+  check: 'M3.5 8.6l2.9 2.9 6.1-6.9',
+};
+const ic = (n, s = 16, cls = '') => `<svg class="g ${n === 'more' ? 'more ' : ''}${cls}" width="${s}" height="${s}" viewBox="0 0 16 16" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const tile = (n, tint) => `<span class="ico ${tint}">${ic(n, 14)}</span>`;
+
+/* ═════════ content: design-demos/DESIGN-SPEC.md §3 ═════════ */
+const SCENES = {
+  r11: { num: '1.1', t: 'Platform at Dusk', st: 'done', n: 1840, pov: 'Mara', syn: 'Mara arrives in Shiomi on the evening train for her grandmother’s funeral; the station master still knows her name.' },
+  r12: { num: '1.2', t: 'Kisaragi Stationery', st: 'revised', n: 2210, pov: 'Mara', syn: 'Sorting Sumi’s shop, Mara finds a drawer of unsent letters, all addressed to the ferry office.' },
+  r13: { num: '1.3', t: 'Lanterns on the Water', st: 'draft', n: 412, pov: 'Mara', syn: 'At the Obon lantern festival Mara waits for a ferry that stopped running years ago. Kai finds her. One lantern refuses to drift.' },
+  r21: { num: '2.1', t: 'The Postmark', st: 'draft', n: 1320, pov: 'Kai', syn: 'Kai’s mother hands him a letter postmarked eleven years in the future.' },
+  r22: { num: '2.2', t: 'Kai Returns', st: 'todo', n: 0, pov: 'Kai', syn: 'Kai comes back to Shiomi and goes straight to the harbour.' },
+  r23: { num: '2.3', t: 'Rooftop', st: 'draft', n: 640, pov: 'Mara, Kai', syn: 'On the school rooftop, Mara and Kai finally talk.', vn: true },
+};
+const STATUS = ['todo', 'draft', 'revised', 'done'];
+const SYNOPSIS = SCENES.r13.syn;
+const FOOTNOTE = 'Check against the 1989 ferry timetable in Research.';
+const COMMENT = 'Decide the colour; echo it in ch. 4?';
+const KAI = 'Mara’s childhood friend; left Shiomi in 1978.';
+
+const cx = (w, place, id) => `<span class="cx${place ? ' place' : ''}"${id ? ` id="${id}"` : ''} data-act="${id === 'a-kai' ? 'codex' : 'noop'}">${w}</span>`;
+function proseHTML(o = {}) {
+  const caret = '<span class="caret" id="caret"></span>';
+  const cm = o.sel ? `<span class="selx" id="a-cm">a colour that was not quite orange</span>`
+    : o.pending ? `<span class="cm hot" id="a-cm">a colour that was not quite orange</span>`
+    : `<span class="cm${o.cmHot ? ' hot' : ''}" id="a-cm" data-act="notes">a colour that was not quite orange</span>`;
+  return [
+    `The ferry was late, which in ${cx('Shiomi', 1)} meant it was coming. ${cx('Mara Kisaragi')} stood at the end of the pier with her grandmother’s brass lantern hanging from two fingers, the way ${cx('Sumi')} had always carried it, as if it weighed nothing and might at any moment be asked to weigh a great deal more.`,
+    `Below her, the harbour was filling with light. Paper lanterns, hundreds of them, drifted out from the shrine steps in loose constellations, each one a name, each name a summer someone hadn’t come back from.`,
+    `“You’re holding it wrong,” said a voice behind her.`,
+    `She didn’t turn. She knew the voice the way you know a song${o.caret === 'song' ? caret : ''} you stopped listening to on purpose. “Hello, ${cx('Kai', 0, 'a-kai').replace('class="cx', `class="cx${o.kaiHot ? ' hot' : ''}`)}.”${o.caret === 'end' ? caret : ''}`,
+    `${cx('Kai Asano')} came to stand beside her, close enough that their shadows touched on the planks. He smelled of diesel and the cheap mint gum they used to buy from the machine outside ${cx('Kisaragi Stationery', 1)}. Eleven years, and he still chewed it <span class="rev">like it owed him money</span>.`,
+    `“${cx('Tokio')} says the last ferry stopped running in <span id="a-fnq">eighty-nine</span><sup class="fn${o.fnHot ? ' hot' : ''}" id="a-fn" data-act="notes">1</sup>,” he said.`,
+    `“${cx('Tokio')} says a lot of things.”`,
+    `Out on the water, one lantern had stopped drifting. It sat perfectly still against the tide, its flame burning ${cm} and not quite anything else.`,
+    `${cx('Mara')} lifted ${cx('Sumi')}’s lantern. Its wick, which had not been lit since the funeral, caught.`,
+  ].map((p) => `<p>${p}</p>`).join('');
+}
+// focus mode: the same text, marks hidden (as on the desktop)
+function focusHTML(caretAt) {
+  const plain = proseHTML({ caret: caretAt }).replace(/<sup[^>]*>1<\/sup>/, '').replace(/<span class="(cx[^"]*|rev|cm[^"]*)"[^>]*>([^<]*)<\/span>/g, '$2');
+  return plain.split('</p>').filter(Boolean).map((p, i) => p.replace('<p>', `<p class="${i === 0 ? 'first ' : ''}${i === 3 ? 'on' : ''}">`) + '</p>').join('');
+}
+
+/* ═════════ geometry ═════════ */
+let G;
+function geo() {
+  const fit = cfg.canvas === 'fit';
+  const [w, h] = fit ? [innerWidth, innerHeight] : CANV[cfg.canvas];
+  const phone = Math.min(w, h) < 600, land = w > h;
+  const mode = phone ? (land ? 'PL' : 'P') : (w > 1180 ? 'D' : 'T');
+  const sb = fit ? 0 : 32, gb = fit ? 0 : 20;
+  return { w, h, fit, phone, land, mode, sb, gb, kbh: land ? 200 : 300 };
+}
+const state = () => { const s = location.hash.slice(1); return STATES.includes(s) ? s : 'write'; };
+// what a state draws on this canvas (MOBILE-SPEC §2 lists where each is required)
+function normal(st) {
+  if (G.mode === 'D') {
+    if (st === 'contents' || st === 'write-kb' || st === 'select' || st === 'add-comment' || st === 'row-menu') return 'write';
+    if (st === 'focus-kb') return 'focus';
+  }
+  if (G.phone && st === 'board') { view.notYet = 'corkboard'; return 'not-yet'; }
+  return st;
+}
+const KB_STATES = ['write-kb', 'add-comment', 'focus-kb'];
+
+/* ═════════ mutable mockup state ═════════ */
+const view = { notYet: 'outliner', menuRow: 'r22', viewsOpen: false, flash: null, cardSel: 'r13' };
+
+/* ═════════ pieces ═════════ */
+const sysBar = () => G.sb ? `<div class="sys" aria-hidden="true"><span>21:14</span><span class="si">
+  <svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 4.2a10 10 0 0 1 14 0M3.4 6.7a6.6 6.6 0 0 1 9.2 0M5.8 9.1a3.2 3.2 0 0 1 4.4 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+  <svg width="24" height="12" viewBox="0 0 24 12"><rect x=".75" y=".75" width="19.5" height="10.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".7"/><rect x="2.5" y="2.5" width="12" height="7" rx="1.5" fill="currentColor"/><path d="M22 4.2v3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".7"/></svg></span></div>` : '';
+const gestBar = () => G.gb ? `<div class="gest" aria-hidden="true"><i></i></div>` : '';
+const kbBlock = () => `<div class="kb" aria-label="Keyboard (Android's)"><div class="sug"><i></i><i></i><i></i></div><div class="lab">Keyboard</div></div>`;
+
+function metaLine(dirty) {
+  return `<div class="meta${dirty ? ' dirty' : ''}"><i class="sdot"></i><span>${t(dirty ? 'save.dirty' : 'save.saved')}</span><span class="sync">${t(view.offline ? 'new.offlineShort' : 'new.synced')}</span></div>`;
+}
+const VIEWNAME = { write: 'view.write', focus: 'focus.label', corkboard: 'view.corkboard', outliner: 'view.outliner', history: 'view.history', plot: 'view.plot' };
+function headLine(o) {
+  // o: { view, dirty, title, noNotes }
+  return `<header class="head" data-chrome="head">
+    <button class="ib" data-act="contents" aria-label="${t('new.contentsOpen')}">${ic('binder', 19)}</button>
+    <div class="ht"><div class="ht-t${o.book ? ' book' : ''}" id="ht-t">${o.title}</div>${metaLine(o.dirty)}</div>
+    <button class="pill" data-act="views" aria-haspopup="menu" aria-label="${t('view.switch')}: ${t(VIEWNAME[o.view])}">${t(VIEWNAME[o.view])}${ic('chev', 12, 'down')}</button>
+    ${o.noNotes ? '' : `<button class="ib" data-act="notes" aria-label="${t('new.marginOpen')}">${ic('aside', 19)}<i class="cmdot"></i></button>`}
+    <i class="prog" style="width:64%"></i>
+  </header>`;
+}
+function sideChrome(o) {
+  // phone on its side: the head line, split into the side margins
+  const l = `<div class="side l">
+      <button class="ib" data-act="contents" aria-label="${t('new.contentsOpen')}">${ic('binder', 19)}</button>
+      ${o.compact ? '' : `<div class="ht"><div class="ht-t${o.book ? ' book' : ''}" id="ht-t">${o.title}</div>${metaLine(o.dirty)}</div>
+      <div class="sprog"><div class="bar"></div>${session()}</div>`}
+    </div>`;
+  const r = o.noRight ? '' : `<div class="side r">
+      <button class="pill" data-act="views" aria-haspopup="menu" aria-label="${t('view.switch')}: ${t(VIEWNAME[o.view])}">${t(VIEWNAME[o.view])}${ic('chev', 12, 'down')}</button>
+      ${o.noNotes ? '' : `<button class="ib" data-act="notes" aria-label="${t('new.marginOpen')}">${ic('aside', 19)}<i class="cmdot"></i></button>`}
+    </div>`;
+  return l + r;
+}
+function pageHTML(o) {
+  const kw = `<div><dt>${t('meta.keywords')}</dt><dd class="kw">lanterns<i>·</i>reunion<i>·</i>omen</dd></div>`;
+  return `<div class="page">
+    <div class="kicker"><span>${t('label.chapter')} 1</span><i class="dot"></i><em>The Last Ferry</em><i class="dot"></i><span>${t('label.scene')} 3</span></div>
+    <h1 class="scene" id="h-title">Lanterns on the Water</h1>
+    <dl class="colo"><div><dt>${t('field.pov')}</dt><dd>Mara</dd></div><div><dt>${t('colophon.when')}</dt><dd>14 Aug 1989, night</dd></div><div><dt>${t('colophon.where')}</dt><dd>Shiomi Harbour</dd></div>${o.kw ? kw : ''}</dl>
+    <article class="prose" id="prose" data-act="type" aria-label="${t('editor.label')}">${proseHTML(o)}</article>
+  </div>`;
+}
+const folio = () => `<div class="folio" aria-label="${t('count.words', { n: '' })}"><span>${words(412)}</span><span>·</span><span>${session()}</span></div>`;
+
+/* Contents */
+function rowHTML(r) {
+  const chev = r.kind === 'folder' ? `<span class="chev${r.open ? ' open' : ''}">${ic('chev', 11)}</span>` : '<span class="chev"></span>';
+  const more = `<button class="more" data-act="rowmenu" data-row="${r.id || ''}" aria-label="${t('binder.actions', { title: r.t })}">${ic('more', 14)}</button>`;
+  return `<div class="row${r.strong ? ' strong' : ''}${r.cur ? ' cur' : ''}${r.lift ? ' lift' : ''}" style="--d:${r.d}" ${r.id ? `data-lp="rowmenu" data-row="${r.id}" id="row-${r.id}"` : ''}>${chev}${tile(r.icon, r.tint)}<span class="lbl">${r.t}${r.small ? ` <small>· ${r.small}</small>` : ''}</span>${r.n != null ? `<span class="wc">${num(r.n)}</span>` : ''}${more}</div>`;
+}
+function treeHTML(o = {}) {
+  const sc = (id, d) => { const s = SCENES[id]; return { d, id, t: s.t, icon: s.vn ? 'script' : 'doc', tint: 'st-' + s.st, n: s.n, cur: id === 'r13', lift: o.lift === id }; };
+  const sec = (k, n, plus) => `<div class="sec"><span>${t(k)}</span>${n ? `<span class="n">${n}</span>` : ''}${plus ? `<button class="ib" data-act="noop" aria-label="${t('binder.newScene')}">${ic('plus', 16)}</button>` : ''}</div>`;
+  const rows = [
+    sec('binder.manuscript', num(23480), true),
+    { d: 0, kind: 'folder', open: true, strong: true, t: 'Part One: Low Tide', icon: 'folder', tint: 'c-folder' },
+    { d: 1, kind: 'folder', open: true, t: 'Chapter 1: The Last Ferry', icon: 'folder', tint: 'c-folder' },
+    sc('r11', 2), sc('r12', 2), sc('r13', 2),
+    { d: 1, kind: 'folder', open: true, t: 'Chapter 2: Salt Letters', icon: 'folder', tint: 'c-folder' },
+    sc('r21', 2), sc('r22', 2), sc('r23', 2),
+    { d: 0, kind: 'folder', open: false, strong: true, t: 'Part Two: Undertow', icon: 'folder', tint: 'c-folder' },
+    sec('codex.title', num(7)),
+    `<div class="subh">${t('codex.characters')}</div>`,
+    { d: 0, t: 'Mara Kisaragi', icon: 'person', tint: 'c-person' }, { d: 0, t: 'Kai Asano', icon: 'person', tint: 'c-person' },
+    { d: 0, t: 'Sumi Kisaragi', icon: 'person', tint: 'c-person' }, { d: 0, t: 'Tokio', small: 'the ferryman', icon: 'person', tint: 'c-person' },
+    `<div class="subh">${t('codex.places')}</div>`,
+    { d: 0, t: 'Shiomi Harbour', icon: 'place', tint: 'c-place' }, { d: 0, t: 'Kisaragi Stationery', icon: 'place', tint: 'c-place' },
+    `<div class="subh">${t('codex.items')}</div>`,
+    { d: 0, t: 'The Brass Lantern', icon: 'item', tint: 'c-item' },
+    sec('research.title', num(3)),
+    { d: 0, t: 'Shiomi map', icon: 'image', tint: 'c-research' }, { d: 0, t: 'Ferry timetable 1989', icon: 'doc', tint: 'c-research' },
+    { d: 0, t: 'Lantern festival notes', icon: 'note', tint: 'c-research' },
+    sec('collections.title'),
+    { d: 0, t: 'Needs Revision', icon: 'collection', tint: 'c-collection' }, { d: 0, t: 'Scenes with Kai', icon: 'collection', tint: 'c-person' },
+    sec('binder.trash'),
+  ];
+  return rows.map((r) => typeof r === 'string' ? r : rowHTML(r)).join('');
+}
+const SPINE = [['manuscript', 'book', 'c-book', 'binder.manuscript'], ['codex', 'codex', 'c-codex', 'codex.title'], ['research', 'paperclip', 'c-research', 'research.title'], ['collections', 'collection', 'c-collection', 'collections.title'], ['trash', 'trash', 'c-trash', 'binder.trash']];
+const spineTiles = () => SPINE.map(([k, g, c, l], i) => `<button class="st${i === 0 ? ' on' : ''}" data-act="noop" aria-label="${t(l)}">${tile(g, c)}</button>`).join('');
+function projBlock(offline) {
+  return `<div class="proj"><div class="bk">The Lantern Ferry</div><div class="pbar"></div><div class="pn">${t('targets.projectProgress', { done: num(23480), target: num(90000) })}</div>
+    ${offline ? `<div class="sync"><i></i>${t('new.offline')}</div>` : ''}</div>`;
+}
+function contentsDrawer(o) {
+  // o: { w, rail, lift, offline }
+  const sheet = `<div class="sheet${o.sheetW < 340 ? ' narrow' : ''}">
+      <div class="dh"><h2>${t('binder.contents')}</h2><button class="ib" data-act="back" aria-label="${t('window.close')}">${ic('close', 16)}</button></div>
+      ${projBlock(o.offline)}
+      <div class="list" id="tree">${treeHTML({ lift: o.lift })}</div>
+      ${o.rail ? '' : `<nav class="sfoot" aria-label="${t('binder.contents')}">${spineTiles()}<span class="sp"></span><button class="st" data-act="settings" aria-label="${t('settings.title')}">${ic('settings', 19)}</button></nav>`}
+    </div>`;
+  const rail = o.rail ? `<nav class="rail" aria-label="${t('binder.contents')}">
+      <button class="st tog on" data-act="back" aria-label="${t('window.close')}">${ic('binder', 18)}</button><i class="rule"></i>
+      ${spineTiles()}<span class="grow"></span>
+      ${o.tall ? `<div class="vt">The Lantern Ferry <i>${num(23480)}</i></div><i class="fill"></i>` : ''}
+      <button class="st" data-act="settings" aria-label="${t('settings.title')}">${ic('settings', 19)}</button></nav>` : '';
+  return `<div class="scrim" data-act="back"></div><aside class="drawer left" id="drawerL" style="width:${o.w}px" aria-label="${t('binder.contents')}">${rail}${sheet}</aside>`;
+}
+
+/* Notes */
+function noteList(o = {}) {
+  const syn = `<section class="nt syn"><div class="nh">${t('meta.synopsis')}</div><p>${SYNOPSIS}</p>
+    <div class="kws"><span>${t('meta.keywords')}</span><span>lanterns<i>·</i>reunion<i>·</i>omen</span></div></section>`;
+  const fn = `<section class="nt fnote"><div class="nh">${t('note.footnote')} <span class="num">1</span></div>
+    <button class="q" data-act="show" data-anchor="a-fn" aria-label="${t('new.showInText')}"><span class="qt">“…the last ferry stopped running in eighty-nine<sup class="fn">1</sup>”</span>${ic('arrow', 14, 'arr')}</button>
+    <p class="body">${FOOTNOTE}</p>
+    <button class="src" data-act="noop">${tile('doc', 'c-research')}Ferry timetable 1989</button></section>`;
+  const quote = `<button class="q" data-act="show" data-anchor="a-cm" aria-label="${t('new.showInText')}"><span class="qt">“<span class="cm">a colour that was not quite orange</span>”</span>${ic('arrow', 14, 'arr')}</button>`;
+  const cm = o.adding
+    ? `<section class="nt cmt" id="newnote"><div class="nh">${t('note.comment')}</div>${quote}
+        <div class="field" aria-label="${t('note.commentText')}">Decide the colour; echo it<span class="caret"></span></div>
+        <div class="acts"><button class="btn-action" data-act="back">${t('import.done')}</button></div></section>`
+    : `<section class="nt cmt"><div class="nh">${t('note.comment')}<button class="ib" data-act="noop" aria-label="${t('note.resolveAria')}">${ic('check', 16)}</button></div>${quote}
+        <p class="body">${COMMENT}</p></section>`;
+  return syn + fn + cm;
+}
+function marginNotes(o = {}) {
+  const cm = o.adding
+    ? `<div class="mnote cmt hot" data-anchor="a-cm" id="newnote"><div class="nh">${t('note.comment')}</div>
+        <div class="field" aria-label="${t('note.commentText')}">Decide the colour; echo it<span class="caret"></span></div>
+        <div class="acts"><button class="btn-action" data-act="back">${t('import.done')}</button></div></div>`
+    : `<div class="mnote cmt${o.cmHot ? ' hot' : ''}" data-anchor="a-cm"><div class="nh">${t('note.comment')}<button class="ib" data-act="noop" aria-label="${t('note.resolveAria')}">${ic('check', 16)}</button></div><p>${COMMENT}</p></div>`;
+  return `<div class="mnote syn" data-anchor="h-title"><div class="nh">${t('meta.synopsis')}</div><p>${SYNOPSIS}</p></div>
+    <div class="mnote fnote" data-anchor="a-fn"><div class="nh">${t('note.footnote')} <span class="num">1</span></div><p>${FOOTNOTE}</p>
+      <button class="src" data-act="noop">${tile('doc', 'c-research')}Ferry timetable 1989</button></div>${cm}`;
+}
+function notesDrawer(o) {
+  // o: { w, docked, adding, kb }
+  const body = o.docked ? `<div class="mbox" id="mbox">${marginNotes(o)}</div>` : `<div class="nlist" id="nlist">${noteList(o)}</div>`;
+  return `${o.docked ? '' : '<div class="scrim" data-act="back"></div>'}<aside class="drawer right${o.docked ? ' docked' : ''}${o.kb ? ' kbup' : ''}" id="drawerR" style="width:${o.w}px" aria-label="${t('editor.margin')}">
+    <div class="dh"><h2>${t('editor.margin')}</h2><button class="ib" data-act="back" aria-label="${t('window.close')}">${ic('close', 16)}</button></div>${body}</aside>`;
+}
+
+/* Popovers */
+function codexCard() {
+  return `<div class="veil" data-act="back"></div><div class="pop cxcard" id="cxcard" role="dialog" aria-label="${t('codex.card', { title: 'Kai Asano' })}">
+    <div class="k">${tile('person', 'c-person')}${t('codex.kind.character')}</div>
+    <div class="nm">Kai Asano</div><p>${KAI}</p>
+    <div class="acts"><button class="btn-action" data-act="noop">${t('codex.openEntry')}${ic('arrow', 14)}</button></div></div>`;
+}
+function rowMenu() {
+  const s = SCENES[view.menuRow];
+  const chips = STATUS.map((k) => `<button class="chip st-${k}${s.st === k ? ' on' : ''}" data-act="status" data-st="${k}" role="menuitemradio" aria-checked="${s.st === k}"><i></i>${t('status.' + k)}${s.st === k ? `<span class="ck">${ic('check', 15)}</span>` : ''}</button>`).join('');
+  return `<div class="pop menu" id="rowmenu" role="menu" aria-label="${t('binder.actions', { title: s.t })}">
+    <div class="mh"><span class="num">${s.num}</span><span class="t">${s.t}</span></div>
+    <button class="mi" data-act="noop" role="menuitem">${ic('doc', 17)}${t('binder.rename')}</button>
+    <button class="mi" data-act="noop" role="menuitem">${ic('plus', 17)}${t('binder.newScene')}</button>
+    <div class="mlab">${t('binder.status')}</div><div class="chips" role="group">${chips}</div>
+    <div class="msep"></div>
+    <button class="mi danger" data-act="noop" role="menuitem">${ic('trash', 17)}${t('binder.moveToTrash')}</button></div>`;
+}
+function viewsMenu(cur) {
+  const it = (k, act, on) => `<button class="mi${on ? ' on' : ''}" data-act="${act}" role="menuitemradio" aria-checked="${!!on}">${t(VIEWNAME[k])}${on ? `<span class="ck">${ic('check', 15)}</span>` : ''}</button>`;
+  const tabletBoard = !G.phone;
+  return `<div class="veil" data-act="views" style="opacity:0"></div><div class="pop menu" id="viewsmenu" role="menu" aria-label="${t('view.switch')}">
+    ${it('write', 'go:write', cur === 'write')}${it('focus', 'go:focus', cur === 'focus')}<div class="msep"></div>
+    ${it('corkboard', tabletBoard ? 'go:board' : 'ny:corkboard', cur === 'corkboard')}${it('outliner', 'ny:outliner', cur === 'outliner')}
+    ${it('history', 'ny:history', cur === 'history')}${it('plot', 'ny:plot', cur === 'plot')}</div>`;
+}
+function selectionUI() {
+  const narrow = G.w < 400;
+  const b = (g, k, cls = '') => `<button class="bb ${cls}" data-act="${k === 'format.comment' ? 'comment' : 'noop'}" aria-label="${t(k)}">${ic(g, 17)}</button>`;
+  const fold = narrow ? `<button class="bb" data-act="noop" aria-label="${t('new.moreFormat')}">${ic('more', 18)}</button>`
+    : b('heading', 'format.heading') + b('quote', 'format.quote') + b('link', 'format.link');
+  return `<i class="hdl s" id="hdl-s"></i><i class="hdl e" id="hdl-e"></i>
+    <div class="andbar" id="andbar" aria-label="Android's selection bar">${ANDROID[cfg.lang].map((x) => `<span>${x}</span>`).join('')}<span class="ov"><svg width="4" height="16" viewBox="0 0 4 16"><circle cx="2" cy="2.5" r="1.6" fill="currentColor"/><circle cx="2" cy="8" r="1.6" fill="currentColor"/><circle cx="2" cy="13.5" r="1.6" fill="currentColor"/></svg></span></div>
+    <div class="bub" id="bub" role="toolbar" aria-label="${t('format.bubble')}">${b('bold', 'format.bold')}${b('italic', 'format.italic')}${fold}<i class="bsep"></i>${b('codex', 'format.codex')}<i class="bsep"></i>${b('comment', 'format.comment', 'cmb')}${b('footnote', 'format.footnote')}</div>`;
+}
+
+/* Focus */
+function focusView(o) {
+  // o: { kb, side }
+  const fs = G.phone ? 18 : 20;
+  const fw = Math.min(G.w - 40, G.mode === 'PL' ? 560 : 620);
+  const exit = `<button class="exit" data-act="go:write">${ic('restore', 17)}${t('new.focusExit')}${G.mode === 'D' ? `<kbd>${t('focus.exitKey')}</kbd>` : ''}</button>`;
+  const stat = `<div class="fstat">${metaLine(o.kb)}<div>${session()}</div></div>`;
+  const line = o.side
+    ? `<div class="fside l">${exit}</div><div class="fside r"><div class="fbar" style="margin-bottom:8px"></div>${stat}</div>`
+    : `<div class="fline"><div class="fbar"></div><div class="fl">${exit}${stat}</div></div>`;
+  return `<section class="focus" style="--fw:${fw}px;--fs:${fs}px;--fbot:calc(var(--gb) + var(--kb) + ${o.side ? 0 : 64}px)" aria-label="${t('focus.label')}">
+    <div class="fwrap"><div class="fcol" id="fcol" data-act="type">${focusHTML(o.kb ? 'song' : 'end')}</div></div>${line}</section>`;
+}
+
+/* Corkboard */
+function boardView() {
+  const card = (id) => {
+    const s = SCENES[id]; const open = id === view.cardSel;
+    return `<article class="card st-${s.st}${open ? ' is-open' : ''}" data-act="card" data-card="${id}" data-lp="cardmenu">${open ? `<span class="open-tag">${t('board.openTag')}</span>` : ''}
+      <div class="top"><span class="num">${s.num}</span>${s.vn ? `<span class="vn">${ic('script', 12)}${t('board.vn')}</span>` : ''}<span class="stt"><i></i>${t('status.' + s.st)}</span><button class="more" data-act="noop" aria-label="${t('binder.actions', { title: s.t })}">${ic('more', 14)}</button></div>
+      <h3>${s.t}</h3><div class="rule"></div><p class="syn">${s.syn}</p>
+      ${s.vn ? `<div class="choices">Choice<span class="c">hug her</span><span class="c">stay silent</span></div>` : ''}
+      <div class="foot">${ic('person', 13)}${s.pov}<span class="w">${words(s.n)}</span></div></article>`;
+  };
+  const band = (n, title, ids, total) => `<div class="band${G.mode === 'T' ? ' bandrow' : ''}"><div class="band-l"><div><div class="k">${t('board.chapter', { n })}</div><h2>${title}</h2></div><p>${t('board.total', { scenes: t('board.scenes', { n: 3 }), count: words(total) })}</p></div><div class="cards">${ids.map(card).join('')}</div></div>`;
+  const legend = STATUS.map((k) => `<span><i style="--c:var(--${{ todo: 'nezumi', draft: 'ai', revised: 'fuji', done: 'koke' }[k]})"></i>${t('status.' + k)}</span>`).join('');
+  return `<div class="bhead"><div><div class="kicker"><span>Part One</span><i class="dot"></i><span>${t('view.corkboard')}</span></div><h1>Low Tide</h1></div>
+      <div class="legend" aria-label="${t('board.legend')}"><span class="tot">${t('board.total', { scenes: t('board.scenes', { n: 6 }), count: words(6422) })}</span>${legend}</div></div>
+    ${band(1, 'The Last Ferry', ['r11', 'r12', 'r13'], 4462)}${band(2, 'Salt Letters', ['r21', 'r22', 'r23'], 1960)}`;
+}
+
+/* Settings and not-yet */
+function settingsPage() {
+  const chv = ic('chev', 14, 'chv');
+  return `<section class="pg" aria-label="${t('settings.title')}">
+    <div class="pgh"><button class="ib" data-act="back" aria-label="${t('settings.close')}">${ic('chev', 18, 'back')}</button><h2>${t('settings.title')}</h2></div>
+    <div class="pgb"><div class="pgc">
+      <div class="sgl">${t('settings.appearance')}</div>
+      <div class="sr col"><div>${t('settings.theme')}</div><div class="seg" role="radiogroup" aria-label="${t('settings.theme')}">
+        <button data-act="noop" role="radio" aria-checked="false">${t('settings.themeAuto')}</button>
+        <button data-act="theme:dark" class="${cfg.theme === 'dark' ? 'on' : ''}" role="radio" aria-checked="${cfg.theme === 'dark'}">${t('settings.themeDark')}</button>
+        <button data-act="theme:light" class="${cfg.theme === 'light' ? 'on' : ''}" role="radio" aria-checked="${cfg.theme === 'light'}">${t('settings.themeLight')}</button></div></div>
+      <div class="sr col"><div class="srh"><span>${t('settings.textSize')}</span><span class="v">${t('settings.px', { n: 18 })}</span></div>
+        <div class="slider" role="slider" aria-label="${t('settings.textSize')}" aria-valuenow="18"><span class="a" style="font-size:14px">A</span><span class="tr"><i class="th"></i></span><span class="a" style="font-size:22px">A</span></div>
+        <p class="preview">${t('settings.fontPreview')}</p></div>
+      <div class="sgl">${t('settings.pageHelp')}</div>
+      <button class="sr" data-act="noop"><span class="two"><span>${t('settings.pageHelp')}</span><small>${t('help.searchPlaceholder')}</small></span><span class="v"></span>${chv}</button>
+      <button class="sr" data-act="noop"><span>${t('help.guideOpen')}</span><span class="v"></span>${chv}</button>
+      <div class="sgl">${t('settings.pageAbout')}</div>
+      <button class="sr" data-act="noop"><span class="two"><span>${t('settings.pageAbout')}</span><small>${t('about.version', { version: '0.1.0-alpha.4' })} · ${t('about.channelAlpha')}</small></span><span class="v"></span>${chv}</button>
+      <button class="sr" data-act="noop"><span>${t('report.open')}</span><span class="v"></span>${chv}</button>
+      <div class="sgl">${t('new.sync')}<span class="tag">${t('new.later')}</span></div>
+      <div class="sr off"><span class="two"><span>${t('new.sync')}</span><small>${t('new.offline')}</small></span></div>
+    </div></div></section>`;
+}
+const notYet = () => `<section class="ny" aria-label="${t(VIEWNAME[view.notYet])}"><div><div class="k">${t(VIEWNAME[view.notYet])}</div><p>${t('new.notYet')}</p></div></section>`;
+
+/* tab-land */
+function titleBar(cur) {
+  const tabs = [['write', 'view.write'], ['corkboard', 'view.corkboard'], ['outliner', 'view.outliner'], ['history', 'view.history'], ['plot', 'view.plot']];
+  return `<header class="tbar"><div class="mark">Kalem<b>.</b></div>
+    <div class="crumb"><span class="sc">${cur === 'corkboard' ? 'Part One: Low Tide' : 'Lanterns on the Water'}</span>${metaLine(false)}</div>
+    <nav class="tabs" role="tablist" aria-label="${t('view.switch')}">${tabs.map(([k, l]) => `<button class="tab${cur === k ? ' on' : ''}" role="tab" aria-selected="${cur === k}" data-act="${k === 'write' ? 'go:write' : k === 'corkboard' ? 'go:board' : 'ny:' + k}">${t(l)}</button>`).join('')}</nav>
+    <div class="tools">${cur === 'write' ? `<span class="revpill"><i></i>${t('revision.pill', { n: 2 })}</span>` : ''}
+      <button class="ib" data-act="go:focus" aria-label="${t('focus.toggle')}">${ic('focus', 18)}</button>
+      <button class="ib" data-act="settings" aria-label="${t('settings.open')}">${ic('settings', 18)}</button></div></header>`;
+}
+function deskRail(sheetOpen) {
+  return `<nav class="rail" aria-label="${t('binder.contents')}"><button class="st tog${sheetOpen ? ' on' : ''}" data-act="sheet" aria-label="${t('binder.toggle')}">${ic('binder', 18)}</button><i class="rule"></i>
+    ${spineTiles()}<button class="st" data-act="noop" aria-label="${t('search.title')}">${tile('search', 'c-doc')}</button><button class="st" data-act="noop" aria-label="${t('view.history')}">${tile('history', 'c-doc')}</button>
+    <span class="grow"></span><div class="vt">The Lantern Ferry <i>${num(23480)}</i></div><i class="fill"></i></nav>`;
+}
+
+/* ═════════ render ═════════ */
+let ST = 'write';
+function render() {
+  G = geo();
+  ST = normal(state());
+  const st = ST, M = G.mode;
+  view.offline = st === 'contents';  // the Sync slot's second variant, drawn once (MOBILE-SPEC §3)
+  document.documentElement.dataset.theme = cfg.theme;
+  document.documentElement.lang = cfg.lang;
+  const kbUp = KB_STATES.includes(st) && M !== 'D';
+  const s = dev.style;
+  s.width = G.w + 'px'; s.height = G.h + 'px';
+  s.setProperty('--sb', G.sb + 'px'); s.setProperty('--gb', G.gb + 'px');
+  s.setProperty('--kbh', G.kbh + 'px'); s.setProperty('--kb', (kbUp ? G.kbh : 0) + 'px');
+  const colw = M === 'P' ? G.w - 40 : (M === 'PL' ? 560 : 600);
+  const sidew = Math.round((G.w - 640) / 2);
+  s.setProperty('--colw', colw + 'px'); s.setProperty('--sidew', sidew + 'px'); s.setProperty('--inset', '24px');
+  s.setProperty('--top', (G.sb + (M === 'PL' ? 0 : 52)) + 'px');
+  s.setProperty('--bot', `calc(var(--gb) + var(--kb))`);
+  ['--sl', '--sr', '--hr'].forEach((p) => s.removeProperty(p));
+  dev.className = `m-${M} st-${st}${kbUp ? ' kbon' : ''}${G.w < 400 ? ' narrowhead' : ''}`;
+  dev.dataset.platform = 'android';
+  let html = sysBar();
+  html += M === 'D' ? desk(st) : phoneOrTab(st);
+  if (kbUp) html += kbBlock();
+  html += gestBar();
+  if (view.viewsOpen) html += viewsMenu(curView(st));
+  dev.innerHTML = html;
+  fitStage();
+  layout();
+  syncSwitcher();
+}
+const curView = (st) => st.startsWith('focus') ? 'focus' : st === 'board' ? 'corkboard' : st === 'not-yet' ? view.notYet : 'write';
+
+function phoneOrTab(st) {
+  const M = G.mode, PL = M === 'PL';
+  const s = dev.style;
+  const dirty = st === 'write-kb' || st === 'add-comment';
+  if (st === 'focus' || st === 'focus-kb') return focusView({ kb: st === 'focus-kb', side: PL });
+  if (st === 'board') { // tablet portrait's Corkboard
+    s.setProperty('--bandl', '1fr');
+    return headLine({ view: 'corkboard', title: 'Part One: Low Tide', noNotes: true }) + `<section class="board" style="left:0;right:0;top:calc(var(--sb) + 52px);bottom:var(--gb)">${boardView()}</section>`;
+  }
+  if (st === 'not-yet') {
+    return (PL ? sideChrome({ view: view.notYet, title: 'The Lantern Ferry', book: true, noNotes: true }) : headLine({ view: view.notYet, title: 'The Lantern Ferry', book: true, noNotes: true })) + notYet();
+  }
+  // Write, with its layers
+  const notesOpen = st === 'notes' || st === 'add-comment';
+  const docked = notesOpen && M !== 'P';
+  const dw = M === 'P' ? G.w - 56 : (PL ? 340 : 300);
+  if (docked) {
+    s.setProperty('--sr', dw + 'px');
+    if (PL) s.setProperty('--sl', '76px');
+    else s.setProperty('--hr', dw + 'px');
+  }
+  const pageOpts = {
+    caret: st === 'write-kb' ? 'song' : null,
+    sel: st === 'select', pending: st === 'add-comment',
+    kaiHot: st === 'codex', cmHot: st === 'notes' && docked, fnHot: false,
+    kw: !G.phone && M !== 'P',
+  };
+  let html = '';
+  html += PL ? sideChrome({ view: 'write', title: 'The Lantern Ferry', book: true, dirty, compact: docked, noRight: docked })
+    : headLine({ view: 'write', title: 'The Lantern Ferry', book: true, dirty, noNotes: docked });
+  html += `<div class="scroller" id="scroller">${pageHTML(pageOpts)}</div>`;
+  if (!KB_STATES.includes(st) && !PL) html += folio();
+  if (st === 'contents' || st === 'row-menu') {
+    const rail = M !== 'P';
+    const sheetW = rail ? 340 : G.w - 56;
+    html += contentsDrawer({ w: rail ? 400 : G.w - 56, sheetW, rail, tall: M === 'T', lift: st === 'row-menu' ? view.menuRow : null, offline: st === 'contents' });
+    if (st === 'row-menu') html += rowMenu();
+  }
+  if (notesOpen) html += notesDrawer({ w: dw, docked, adding: st === 'add-comment', kb: st === 'add-comment', cmHot: pageOpts.cmHot });
+  if (st === 'codex') html += codexCard();
+  if (st === 'select') html += selectionUI();
+  if (st === 'phone-settings') html += settingsPage();
+  html += `<svg class="lead" id="lead"></svg>`;
+  return html;
+}
+
+function desk(st) {
+  const s = dev.style;
+  const sheetOpen = st !== 'board' && view.deskSheet !== false;
+  const dsw = sheetOpen ? 340 : 0;
+  s.setProperty('--dsw', dsw + 'px');
+  if (st === 'focus' || st === 'focus-kb') return focusView({ kb: false, side: false });
+  const deskW = G.w - 60 - dsw;
+  if (st === 'board') {
+    s.setProperty('--bandl', '210px');
+    return titleBar('corkboard') + `<div class="dmain">${deskRail(false)}<nav class="dsheet" style="border:0"></nav><main class="desk"><section class="board" style="inset:0;padding:36px 40px 48px 40px">${boardView()}</section></main></div>`;
+  }
+  if (st === 'not-yet') return titleBar(view.notYet) + `<div class="dmain">${deskRail(sheetOpen)}<nav class="dsheet"></nav><main class="desk">${notYet().replace('class="ny"', 'class="ny" style="top:0;bottom:0"')}</main></div>`;
+  const colw = Math.min(600, deskW - 40 - 236 - 56);
+  s.setProperty('--colw', colw + 'px'); s.setProperty('--dw', (colw + 40 + 236) + 'px');
+  const notes = st === 'notes';
+  const sheet = sheetOpen ? `<div class="sheet"><div class="dh"><h2>${t('binder.contents')}</h2></div>${projBlock(false)}<div class="list" id="tree">${treeHTML({})}</div></div>` : '';
+  const page = `<div class="dpage" id="dpage"><div>${pageHTML({ caret: st === 'write-kb' ? 'song' : null, kw: true, cmHot: notes, kaiHot: st === 'codex' })}</div><div></div>
+    <aside class="dmargin" id="mbox"><div class="mtop"><span>${t('editor.margin')}</span></div>${marginNotes({ cmHot: notes })}</aside></div>`;
+  const meter = `<div class="meter" id="meter"><div class="r"><b>${words(412)}</b><span>${session()}</span></div><div class="fbar" style="margin-top:8px"></div></div>`;
+  let html = titleBar('write') + `<div class="dmain">${deskRail(sheetOpen)}<nav class="dsheet" aria-label="${t('binder.contents')}">${sheet}</nav><main class="desk"><div class="scroller" id="scroller">${page}</div>${meter}</main></div>`;
+  if (st === 'codex') html += codexCard();
+  if (st === 'phone-settings') html += settingsPage();
+  html += `<svg class="lead" id="lead"></svg>`;
+  return html;
+}
+
+/* ═════════ layout (after the DOM exists; again once the fonts are in) ═════════ */
+let scale = 1;
+const $ = (sel) => dev.querySelector(sel);
+function dr(el) { // an element's rect in device pixels
+  const d = dev.getBoundingClientRect(), r = el.getBoundingClientRect();
+  return { left: (r.left - d.left) / scale, top: (r.top - d.top) / scale, right: (r.right - d.left) / scale, bottom: (r.bottom - d.top) / scale, width: r.width / scale, height: r.height / scale };
+}
+function rects(el) {
+  const d = dev.getBoundingClientRect();
+  return [...el.getClientRects()].map((r) => ({ left: (r.left - d.left) / scale, top: (r.top - d.top) / scale, right: (r.right - d.left) / scale, bottom: (r.bottom - d.top) / scale, width: r.width / scale, height: r.height / scale }));
+}
+function freeArea() { // the visible text room of the page scroller
+  const sc = $('#scroller'); if (!sc) return null;
+  const r = dr(sc);
+  return { top: r.top, bottom: r.bottom, h: r.height };
+}
+function scrollTo(el, frac, line) {
+  const sc = $('#scroller'); if (!sc || !el) return;
+  const f = freeArea();
+  const target = (line ? rects(el)[0] : dr(el));
+  const want = f.top + f.h * frac;
+  sc.scrollTop += (target.top - want);
+}
+function layout() {
+  const st = ST, M = G.mode;
+  // scroll the page to the moment the state shows
+  const sc = $('#scroller');
+  if (sc) {
+    sc.scrollTop = 0;
+    if (st === 'write-kb') scrollTo($('#caret'), M === 'PL' ? 0.42 : 0.5, true);
+    else if (st === 'select') scrollTo($('#a-cm'), M === 'PL' ? 0.4 : 0.42, true);
+    else if (st === 'add-comment') scrollTo($('#a-cm'), M === 'P' ? 0.5 : 0.3, true);
+    else if (st === 'codex') scrollTo($('#a-kai'), M === 'PL' ? 0.25 : 0.3, true);
+    else if (st === 'notes' && M !== 'P') scrollTo($('#a-fn'), M === 'D' ? 0.42 : (M === 'PL' ? 0.22 : 0.38), true);
+    if (view.flash) { const el = $('#' + view.flash); if (el) { scrollTo(el, 0.4, true); el.classList.add('hot'); setTimeout(() => el.classList.remove('hot'), 1400); } view.flash = null; }
+  }
+  // the running head: the book's title while the scene's own title shows, then the scene's
+  const ht = $('#ht-t'), h1 = $('#h-title');
+  if (ht && h1 && sc) {
+    const hidden = dr(h1).bottom < freeArea().top + 4;
+    ht.textContent = hidden ? 'Lanterns on the Water' : 'The Lantern Ferry';
+    ht.classList.toggle('book', !hidden);
+  }
+  // the add-comment list: the new note just above the keyboard
+  const nl = $('#nlist'), nn = $('#newnote');
+  if (nl && nn) { nl.scrollTop = nn.offsetTop + nn.offsetHeight - nl.clientHeight + 16; nl.classList.toggle('scrolled', nl.scrollTop > 0); }
+  // overlays
+  if (st === 'select') placeSelection();
+  if (st === 'codex') placeCodex();
+  if (st === 'row-menu') placeRowMenu();
+  if ((st === 'notes' || st === 'add-comment') && (M === 'PL' || M === 'T')) layoutMargin($('#mbox'), false);
+  if (M === 'D' && ['write', 'notes', 'codex'].includes(st)) layoutMargin($('#mbox'), true);
+  if (st === 'focus' || st === 'focus-kb') placeFocus();
+  if (view.viewsOpen) placeViews();
+  const meter = $('#meter');
+  if (meter) { const m = dr($('#mbox')), d = dr(meter.parentElement); meter.style.left = (m.left - d.left) + 'px'; }
+}
+function placeSelection() {
+  const rs = rects($('#a-cm')); if (!rs.length) return;
+  const first = rs[0], last = rs[rs.length - 1];
+  const hs = $('#hdl-s'), he = $('#hdl-e');
+  hs.style.left = (first.left - 20) + 'px'; hs.style.top = first.bottom + 'px';
+  he.style.left = last.right + 'px'; he.style.top = last.bottom + 'px';
+  const minL = Math.min(...rs.map((r) => r.left)), maxR = Math.max(...rs.map((r) => r.right));
+  const mid = (minL + maxR) / 2;
+  const bar = $('#andbar'), bub = $('#bub');
+  const clampX = (x, w) => Math.max(12, Math.min(G.w - 12 - w, x));
+  bar.style.left = clampX(mid - bar.offsetWidth / 2, bar.offsetWidth) + 'px';
+  bar.style.top = (first.top - 10 - 48) + 'px';
+  bub.style.left = clampX(mid - bub.offsetWidth / 2, bub.offsetWidth) + 'px';
+  bub.style.top = (last.bottom + 20 + 12) + 'px';
+}
+function placeCodex() {
+  const a = rects($('#a-kai'))[0]; const card = $('#cxcard'); if (!a || !card) return;
+  const w = Math.min(G.w - 32, 360);
+  card.style.width = w + 'px';
+  const x = Math.max(16, Math.min(G.w - 16 - w, a.left + a.width / 2 - w * 0.3));
+  card.style.left = x + 'px';
+  card.style.top = (a.bottom + 22) + 'px';
+  const cx0 = a.left + a.width / 2;
+  const lead = $('#lead');
+  sizeLead(lead);
+  lead.style.zIndex = 46;
+  lead.innerHTML = `<path d="M${cx0} ${a.bottom + 3} V${a.bottom + 22}" stroke="var(--kaki)" stroke-opacity=".8"/><circle cx="${cx0}" cy="${a.bottom + 3}" r="2" fill="var(--kaki)"/>`;
+}
+function placeRowMenu() {
+  const row = $('#row-' + view.menuRow), menu = $('#rowmenu'), drw = $('#drawerL'); if (!row || !menu) return;
+  // the tree keeps the lifted row in view
+  const list = $('#tree'); const lr = dr(list), rr0 = dr(row);
+  if (rr0.bottom > lr.bottom - 40) list.scrollTop += rr0.bottom - (lr.bottom - 40);
+  const rr = dr(row), d = dr(drw);
+  const beside = G.w - d.right >= 320;  // phone on its side, tablet: beside the drawer, the tree stays in view
+  const w = beside ? 300 : Math.min(d.width - 28, 300);
+  menu.style.width = w + 'px';
+  const h = menu.offsetHeight;
+  let top;
+  if (beside) {
+    menu.style.left = (d.right + 10) + 'px';
+    top = Math.min(rr.top - 8, G.h - G.gb - 8 - h);
+  } else {
+    menu.style.left = Math.max(d.left + 14, Math.min(d.right - 14 - w, rr.right - w - 8)) + 'px';
+    const below = rr.bottom + 6 + h <= G.h - G.gb - 8;
+    top = below ? rr.bottom + 6 : rr.top - 6 - h;
+  }
+  top = Math.max(G.sb + 8, top);
+  menu.style.top = top + 'px';
+}
+function placeViews() {
+  const btn = dev.querySelector('[data-act="views"]'), m = $('#viewsmenu'); if (!btn || !m) return;
+  const b = dr(btn); m.style.width = '220px';
+  m.style.left = Math.max(12, Math.min(G.w - 232, b.right - 220)) + 'px';
+  m.style.top = (b.bottom + 4) + 'px';
+}
+function placeFocus() {
+  const col = $('#fcol'), wrap = col && col.parentElement; if (!col) return;
+  const p = col.children[3];
+  const target = (wrap.clientHeight) / 2;
+  const y = target - (p.offsetTop + p.offsetHeight / 2);
+  col.style.transform = `translateY(${Math.round(y)}px)`;
+}
+function sizeLead(svg) { svg.setAttribute('width', G.w); svg.setAttribute('height', G.h); svg.setAttribute('viewBox', `0 0 ${G.w} ${G.h}`); }
+function layoutMargin(box, inScroll) {
+  if (!box) return;
+  const lead = $('#lead'); sizeLead(lead);
+  const b = dr(box);
+  const notes = [...box.querySelectorAll('.mnote')];
+  const f = freeArea();
+  const meter = $('#meter');
+  const visTop = inScroll ? f.top : b.top, visBot = inScroll ? (meter ? dr(meter).top - 10 : f.bottom) : (G.h - G.gb - (KB_STATES.includes(ST) ? G.kbh : 0) - 10);
+  let floor = (inScroll ? dr(box).top + 34 : b.top + 4);
+  const items = notes.map((n) => { const a = dev.querySelector('#' + n.dataset.anchor); const r = rects(a)[0] || dr(a); return { n, a, y: r.top, h: r.height, right: r.right }; }).sort((p, q) => p.y - q.y);
+  items.forEach((it) => { const want = it.a.tagName === 'H1' ? it.y + 6 : it.y + it.h / 2 - 11; it.top = Math.max(want, floor); floor = it.top + it.n.offsetHeight + 22; });
+  let ceil = visBot;
+  for (let i = items.length - 1; i >= 0; i--) { const it = items[i], hh = it.n.offsetHeight; if (it.top + hh > ceil) it.top = ceil - hh; ceil = it.top - 22; }
+  const prose = $('#prose'), textR = dr(prose).right;
+  let paths = '';
+  items.forEach((it) => {
+    it.n.style.top = (it.top - b.top) + 'px';
+    const nr = dr(it.n);
+    const isHead = it.a.tagName === 'H1';
+    const ya = isHead ? it.y + it.h * 0.55 : it.y + it.h / 2;
+    if (ya < f.top + 4 || ya > visBot || it.top < visTop - 4) return;
+    const yn = it.top + 9;
+    const c = getComputedStyle(it.n).getPropertyValue('--nc').trim() || 'gray';
+    const x0 = textR + 8, x1 = nr.left - 10;
+    const hot = it.n.classList.contains('hot') ? .95 : .5;
+    paths += `<path d="M${x0} ${ya} H${x0 + 8} L${x1 - 8} ${yn} H${x1}" stroke="${c}" stroke-opacity="${hot}"/><circle cx="${x0}" cy="${ya}" r="${hot > .9 ? 2.4 : 1.8}" fill="${c}"/>`;
+  });
+  lead.innerHTML = paths;
+}
+
+/* ═════════ stage, switcher, input ═════════ */
+function fitStage() {
+  const framed = !SHOT && cfg.canvas !== 'fit';
+  stage.classList.toggle('framed', framed);
+  document.body.classList.toggle('fit', cfg.canvas === 'fit');
+  scale = framed ? Math.min(1, (innerWidth - 40) / G.w, (innerHeight - 40) / G.h) : 1;
+  dev.style.transform = scale < 1 ? `scale(${scale})` : '';
+}
+const BACK = { 'write-kb': 'write', select: 'write', contents: 'write', 'row-menu': 'contents', notes: 'write', 'add-comment': 'notes', codex: 'write', focus: 'write', 'focus-kb': 'focus', 'phone-settings': 'write', 'not-yet': 'write' };
+function go(st) { view.viewsOpen = false; if (location.hash.slice(1) === st) render(); else location.hash = st; }
+function back() {
+  if (view.viewsOpen) { view.viewsOpen = false; render(); return; }
+  const to = BACK[ST];
+  if (to) go(to);
+  else toast('Back with nothing open: Android sends Kalem to the background (no “Exit?”).');
+}
+let toastT;
+function toast(msg) { if (SHOT) return; const el = document.getElementById('sw-toast'); el.textContent = msg; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (el.style.display = 'none'), 2600); }
+function act(a, el, e) {
+  if (a === 'noop') return;
+  if (a === 'back') return back();
+  if (a === 'contents') return go('contents');
+  if (a === 'notes') return go('notes');
+  if (a === 'settings') return go('phone-settings');
+  if (a === 'codex') { e && e.stopPropagation(); return go('codex'); }
+  if (a === 'comment') return go('add-comment');
+  if (a === 'views') { view.viewsOpen = !view.viewsOpen; return render(); }
+  if (a === 'sheet') { view.deskSheet = view.deskSheet === false; return render(); }
+  if (a === 'rowmenu') { view.menuRow = (el.dataset.row && SCENES[el.dataset.row]) ? el.dataset.row : 'r22'; return go('row-menu'); }
+  if (a === 'status') { SCENES[view.menuRow].st = el.dataset.st; return render(); }
+  if (a === 'show') { view.flash = el.dataset.anchor; return go('write'); }
+  if (a === 'card') { view.cardSel = el.dataset.card; return render(); }
+  if (a === 'type') { if (ST === 'write') return go('write-kb'); if (ST === 'focus') return go('focus-kb'); return; }
+  if (a.startsWith('go:')) return go(a.slice(3));
+  if (a.startsWith('ny:')) { view.notYet = a.slice(3); return go('not-yet'); }
+  if (a.startsWith('theme:')) { cfg.theme = a.slice(6); return render(); }
+}
+let lp = null, lpFired = false;
+dev.addEventListener('pointerdown', (e) => {
+  lpFired = false;
+  const tgt = e.target.closest('[data-lp]') || (e.target.closest('#prose') && ST === 'write' ? e.target.closest('#prose') : null);
+  if (!tgt) return;
+  const x = e.clientX, y = e.clientY;
+  lp = { x, y, timer: setTimeout(() => {
+    lpFired = true;
+    if (tgt.id === 'prose') go('select');
+    else if (tgt.dataset.lp === 'rowmenu') { view.menuRow = tgt.dataset.row; go('row-menu'); }
+  }, 480) };
+});
+const cancelLp = () => { if (lp) clearTimeout(lp.timer); lp = null; };
+dev.addEventListener('pointerup', cancelLp);
+dev.addEventListener('pointercancel', cancelLp);
+dev.addEventListener('pointermove', (e) => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) cancelLp(); });
+dev.addEventListener('contextmenu', (e) => e.preventDefault());
+dev.addEventListener('click', (e) => {
+  if (lpFired) { lpFired = false; return; }
+  const a = e.target.closest('[data-act]');
+  if (!a || !dev.contains(a)) return;
+  act(a.dataset.act, a, e);
+});
+// a swipe that starts inside an open drawer, towards its edge, closes it (never one from the screen's edge)
+let sw0 = null;
+dev.addEventListener('touchstart', (e) => { const d = e.target.closest('.drawer:not(.docked)'); sw0 = d ? { x: e.touches[0].clientX, y: e.touches[0].clientY, left: d.classList.contains('left') } : null; }, { passive: true });
+dev.addEventListener('touchend', (e) => {
+  if (!sw0) return; const tt = e.changedTouches[0]; const dx = tt.clientX - sw0.x, dy = tt.clientY - sw0.y;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && (sw0.left ? dx < 0 : dx > 0)) back();
+  sw0 = null;
+}, { passive: true });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); back(); } });
+addEventListener('hashchange', () => { view.viewsOpen = false; render(); });
+addEventListener('resize', () => { if (cfg.canvas === 'fit') render(); else fitStage(); });
+const sc0 = () => { const sc = $('#scroller'); if (sc) sc.addEventListener('scroll', () => { if (G.mode === 'D' || (ST === 'notes' && G.mode !== 'P')) layoutMargin($('#mbox'), G.mode === 'D'); }, { passive: true }); };
+
+// switcher
+const swState = document.getElementById('sw-state'), swCanvas = document.getElementById('sw-canvas');
+swState.innerHTML = STATES.map((s) => `<option value="${s}">${s}</option>`).join('');
+swCanvas.innerHTML = ['fit', ...Object.keys(CANV)].map((c) => `<option value="${c}">${c}${CANV[c] ? ` (${CANV[c].join(' × ')})` : ' (this screen)'}</option>`).join('');
+function syncSwitcher() {
+  swState.value = state(); swCanvas.value = cfg.canvas;
+  document.getElementById('sw-theme').value = cfg.theme; document.getElementById('sw-lang').value = cfg.lang;
+  sc0();
+}
+swState.onchange = () => go(swState.value);
+swCanvas.onchange = () => { cfg.canvas = swCanvas.value; render(); };
+document.getElementById('sw-theme').onchange = (e) => { cfg.theme = e.target.value; render(); };
+document.getElementById('sw-lang').onchange = (e) => { cfg.lang = e.target.value; render(); };
+document.getElementById('sw-btn').onclick = () => document.getElementById('sw').classList.toggle('open');
+document.getElementById('sw-back').onclick = back;
+
+render();
+if (document.fonts) {
+  document.fonts.load('18px Literata'); document.fonts.load('italic 16px Literata'); document.fonts.load('15px "IBM Plex Sans"'); document.fonts.load('500 15px "IBM Plex Sans"');
+  document.fonts.ready.then(() => layout());
+}
+})();
+</script>
+<!--
+  NEW STRINGS (English / Indonesian, santai-rapi). Everything else on the page is Kalem's own, from
+  src/lib/i18n/en.json and id.json (the table above is generated from them).
+
+  App strings
+    new.synced         Synced                                   / Tersinkron
+    new.offline        Offline: changes stay on this phone      / Offline: perubahan tetap di ponsel ini
+    new.offlineShort   Offline                                  / Offline
+    new.sync           Sync                                     / Sinkronisasi
+    new.later          Later                                    / Nanti
+    new.notYet         Open this on your computer               / Buka ini di komputermu
+    new.focusExit      Return to the desk                       / Kembali ke meja
+    new.showInText     Show in text                             / Lihat di teks
+    new.moreFormat     More formatting                          / Format lainnya
+    new.contentsOpen   Contents                                 / Daftar Isi            (the head line's control; binder.toggle without its Ctrl+\)
+    new.marginOpen     Margin: 1 comment                        / Margin: 1 komentar    (the head line's control, with the open comments)
+    (Reused wording: the add-comment note's "Done" is import.done; "Close" is window.close.)
+
+  Android wording for the hints this direction shows (Help's `android` blocks, the guide's .android.md scenes)
+    Leaving focus  Tap “Return to the desk” under the text, or use Back.
+                   / Ketuk “Kembali ke meja” di bawah teks, atau pakai tombol Kembali.
+    Back           Back closes whatever is on top: a menu, a card, a drawer, then focus mode. With nothing open, Kalem goes to the background; it never asks to exit.
+                   / Kembali menutup yang paling atas: menu, kartu, laci, lalu mode fokus. Kalau tak ada yang terbuka, Kalem pindah ke latar belakang, tanpa tanya mau keluar.
+    Not yet        Open this on your computer. (The phone shows this for a view it hasn't got yet.)
+                   / Buka ini di komputermu. (Ponsel menampilkannya untuk tampilan yang belum ada di sana.)
+    Contents       Tap Contents at the top left. To close it, tap outside it, tap ✕, or use Back.
+                   / Ketuk Daftar Isi di kiri atas. Untuk menutupnya, ketuk di luarnya, ketuk ✕, atau pakai Kembali.
+    The margin     Tap Margin at the top right for the scene's synopsis, comments, and footnotes. Tap a note's quote to see its words in the text.
+                   / Ketuk Margin di kanan atas untuk sinopsis, komentar, dan catatan kaki adegan. Ketuk kutipan sebuah catatan untuk melihat kata-katanya di teks.
+    A scene's menu Long-press a scene in Contents, or tap its ⋯, to rename it, add a scene, set its status, or move it to the trash.
+                   / Tekan lama sebuah adegan di Daftar Isi, atau ketuk ⋯-nya, untuk mengganti nama, menambah adegan, mengatur status, atau memindahkannya ke Sampah.
+    Formatting     Select words: Android's bar (Cut, Copy, Paste) sits above them, Kalem's formatting under them.
+                   / Pilih kata: bilah Android (Potong, Salin, Tempel) ada di atasnya, format Kalem di bawahnya.
+-->
+</body>
+</html>

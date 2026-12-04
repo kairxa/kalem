@@ -1,0 +1,90 @@
+{
+  "about": "CONTRACT \u00a74.2 an object's hash: one part is the SHA-256 of the bytes; 2 or more parts give the SHA-256 of the parts' raw SHA-256 digests in order. `contractPartSize` false marks an illustrative part size; uploads use 16,777,216. README.md.",
+  "contract": "0.15",
+  "cases": [
+    {
+      "name": "one part: the plain SHA-256",
+      "contractPartSize": true,
+      "partSize": 16777216,
+      "size": 1000,
+      "parts": 1,
+      "content": {
+        "mod251": 1000
+      },
+      "partSha256": ["4e4c294b331f7a2099a379bec34b9f9fc03dc46ab465d998f4d683da53487e6d"],
+      "hash": "4e4c294b331f7a2099a379bec34b9f9fc03dc46ab465d998f4d683da53487e6d"
+    },
+    {
+      "name": "one part of 20,000,000 bytes, sent whole by PUT: still the plain SHA-256",
+      "contractPartSize": true,
+      "partSize": 16777216,
+      "size": 20000000,
+      "parts": 1,
+      "content": {
+        "mod251": 20000000
+      },
+      "partSha256": ["37a2e354ca1974c2787ba91febf6fe6a3d67621e90ad9853e02e768e72e2eb49"],
+      "hash": "37a2e354ca1974c2787ba91febf6fe6a3d67621e90ad9853e02e768e72e2eb49"
+    },
+    {
+      "name": "2 parts, illustrative part size",
+      "contractPartSize": false,
+      "partSize": 1024,
+      "size": 1500,
+      "parts": 2,
+      "content": {
+        "mod251": 1500
+      },
+      "partSha256": ["2bce1ba628720664be4b9fdd77aae0678e5f0f3f02fc6ff641ec879094f6a404", "d5e18f5cf3ff5d6a220abdfabd7fc4b585b3247899c21a8c5d7dc15f311a064b"],
+      "hash": "588d2dd4f4201b9afaa1a53729ff06e1f956c0065c1e6cedb1d569995dd1199a"
+    },
+    {
+      "name": "2 parts, illustrative part size, the last part full",
+      "contractPartSize": false,
+      "partSize": 1024,
+      "size": 2048,
+      "parts": 2,
+      "content": {
+        "mod251": 2048
+      },
+      "partSha256": ["2bce1ba628720664be4b9fdd77aae0678e5f0f3f02fc6ff641ec879094f6a404", "50df58ae70fe40f3bd0234e1aa86f95dfaba1e118d4db5fd4b682ca2b61004d5"],
+      "hash": "4d95ddddce123a402bb8ab5485082f46ea4e8311cb15aa2272acef60ec6db42c"
+    },
+    {
+      "name": "2 parts, the contract part size",
+      "contractPartSize": true,
+      "partSize": 16777216,
+      "size": 16781313,
+      "parts": 2,
+      "content": {
+        "mod251": 16781313
+      },
+      "partSha256": ["287507f403176f1f5b22b9a4d9cb49f7d7f88ac19e406b5ae87ce109564846bd", "5c7ce8e609a6d14d90ffa74c2fe97e2c0180600a527aeedb6bf9bd8b79df74f8"],
+      "hash": "d11be553bfdc791fe591d1a3b321124578de46acb9ee9918bfb5b348f28013ff"
+    },
+    {
+      "name": "13 parts, illustrative part size",
+      "contractPartSize": false,
+      "partSize": 1024,
+      "size": 12295,
+      "parts": 13,
+      "content": {
+        "mod251": 12295
+      },
+      "partSha256": ["2bce1ba628720664be4b9fdd77aae0678e5f0f3f02fc6ff641ec879094f6a404", "50df58ae70fe40f3bd0234e1aa86f95dfaba1e118d4db5fd4b682ca2b61004d5", "38eeebb5fdd54885da1c38ffb8a6db84cdd498f2ed9e61899f410fa3131de7a6", "115bb2b6d0f397fbad277613e281c32447434b77f0f7fbb35059eddc34aa173c", "97308fb2c6e824c5d73939bc9b6256cdabcbe2d00914a60721d83f85c97fed6f", "530c3180a0ad377803d96f62e1fbdaabd73ad82b62a706a4fc4a47c59652bb89", "549a315a0843a6b69c40892f0fca65f6caf830dd39eae435d7be93f57b4e4970", "3145ee1d621b9958b92aff43a28d602d2e22232b80d40169fa04d9d8f3e587c4", "18aafdfb05493ae0eea5fd005c40f1b5ef81caf5339fb31b1416f099f17282f3", "bb0dc5e4b2fa4dd56b3b6ae83ad8e0ff7b744da737e7942768b579b5389b96bc", "500b283f77d2416a9212fcb0fa789cbe0e91128df8c852751ae36eeaffc78112", "b721acd477e34810ce4e8a0d54fa1a2b02205179dd6392eddcd8a8fdae6a32f2", "ff868551519664c516e4e3c26edebc16965b9613c736a1be35e6723f80996f0e"],
+      "hash": "0ab6dbe05d21cd264a381da436a4ecb8c7ab9ac3706e4ef0935aca276665c5b4"
+    },
+    {
+      "name": "13 parts, the contract part size (over the paid objectMax, which the hash ignores)",
+      "contractPartSize": true,
+      "partSize": 16777216,
+      "size": 201327592,
+      "parts": 13,
+      "content": {
+        "mod251": 201327592
+      },
+      "partSha256": ["287507f403176f1f5b22b9a4d9cb49f7d7f88ac19e406b5ae87ce109564846bd", "df70fa6ba7315486773b0dc3c2e3bf4eed20c974d24ffea463e449fe50d3c848", "f20fe5bfac8e05d1073bc479428baee57bde48f81ffb394d8aed1cc60b76ca01", "09b64cf8421a3ad4d6f4a7c25e9bad5ad0dc7218d1f2bef154197073f9de13cb", "0d80cb881e5eb868f431452f304ff07186ae8c8067268b04738ba7af1181b3df", "de1c784e21f61a44fba086e1cc45bc9d5a82b59293c9dbe5ff12f2d39838025d", "2d87ff0b6aad2f8528f0f8b7febaf6c3c0cba874758fc06a88aad5ea441c7b9c", "b8479b26560ddba33ef5792cdef3d4f0c4a0efa52333e9c641074522a1ea852e", "548f64b7b16a562d85d27c5803a84a76c0bc466eefc53fa30ddae313b2b116a7", "a7a17e5a425cd68536e7d71d612c2888050dab2f0c4b594957991e9aa0f3849d", "fbc100cf7b67a12ddc8df9992c211827f6ad2f00932b2c989fd4851a386c694d", "94154b303b88159389a9fefc7fcaa6803825be642cb81ee6ab815d7ae6807fff", "f8af55ee8c5af1f39d38f065cf6f2aa9547512ae83156c716c81f3c46788d925"],
+      "hash": "9c9f398e9797e37c9bdf344cc4616e2288b56c88b2919269b77dfd2618e74bd7"
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "_comment": "Commit 3a-3 (R6): the engine scorer's verdicts for mock-sync.ts' fixed strength inputs, so the meter walks run on Rust's scores. Regen by hand with KALEM_SYNC_FIXTURES_WRITE=1 (see commands::sync::tests); the gate only compares.",
+  "cases": [
+    {
+      "login": "reader",
+      "password": "password",
+      "score": 0,
+      "strong": false
+    },
+    {
+      "login": "reader",
+      "password": "aa",
+      "score": 0,
+      "strong": false
+    },
+    {
+      "login": "reader",
+      "password": "abc",
+      "score": 0,
+      "strong": false
+    },
+    {
+      "login": "reader",
+      "password": "lalala12",
+      "score": 1,
+      "strong": false
+    },
+    {
+      "login": "pena biru",
+      "password": "pena biru 123",
+      "score": 2,
+      "strong": false
+    },
+    {
+      "login": "reader",
+      "password": "lentera123",
+      "score": 3,
+      "strong": false
+    },
+    {
+      "login": "reader",
+      "password": "abacus lantern harbour ferry tide",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "layang-layang",
+      "password": "hujan-gerimis-pagi-42",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "bunga-rampai",
+      "password": "abacus lantern harbour ferry tide",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "taken-reader",
+      "password": "abacus lantern harbour ferry tide",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "kuntum-melati",
+      "password": "abacus lantern harbour ferry tide",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "pena-biru",
+      "password": "abacus lantern harbour ferry tide",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "layang-layang",
+      "password": "abacus lantern harbour ferry tide",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "layang-layang",
+      "password": "aa",
+      "score": 0,
+      "strong": false
+    },
+    {
+      "login": "",
+      "password": "abacus lantern harbour ferry tide",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "",
+      "password": "aa",
+      "score": 0,
+      "strong": false
+    },
+    {
+      "login": "",
+      "password": "lentera malam hari tenang-desc",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "#number",
+      "password": "abacus lantern harbour ferry tide",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "kunang-kunang",
+      "password": "hujan-gerimis-pagi-42",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "cahaya-bulan",
+      "password": "hujan-gerimis-pagi-42",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "layang-layang",
+      "password": "lentera malam hari tenang-desc",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "layang-layang",
+      "password": "pantai-senja-angin-43",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "",
+      "password": "layang-layang 123",
+      "score": 4,
+      "strong": true
+    },
+    {
+      "login": "layang-layang",
+      "password": "layang-layang 123",
+      "score": 2,
+      "strong": false
+    }
+  ]
+}

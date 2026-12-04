@@ -1,0 +1,700 @@
+{
+  "_doc": "P2 contract § Themes: cases both Rust (core/tests/themes.rs) and the mock (src/dev/mock-themes.test.ts) run. Each case builds a themes folder from `files` (null: the folder doesn't exist) and then calls the command. A `files` key is a path inside the folder ('sub/inner.json' makes the subfolder; a key ending '/' is an empty folder, value null). File contents (and expected `text`): a string (written as UTF-8), {\"hex\": \"efbbbf7b7d\"} (raw bytes, spaces allowed) or {\"fill\": \"a\", \"bytes\": n} (n copies of one ASCII char). list: `many` adds that many files many-000.json… holding \"{}\"; `expect` is the exact ThemeFile list (bytes, text, error), or `expect_count` + `expect_last` for `many`; `dir_created` says whether listing created the folder (never). import: `replace: true` passes replace (default false); `source` is {name, content} written in a separate folder and passed as an absolute path; `relative: true` passes the bare name; `absent: true` writes nothing; `dir: true` makes it a folder. `expect` is {file: ThemeFile, names: [the folder's *.json after], after?: {name: content}, removed_after?: {name: content} (exactly removed/ after; absent: no removed/ files)} or {error: {kind, code?}}; a refusal's message is `refusals.messages[code]`; not_found rejects with kind not_found; a different file of the copy's name without `replace` rejects with kind already_exists. The source is never changed, and a refused import leaves the folder as it was. remove: `file` is the argument; `expect` is {names: [...], removed?: [the files in removed/ after], removed_after?: {name: content}} (names: the returned listing's files) or {error: {kind, code?}}. Links aren't representable here; Rust tests them (core/tests/themes.rs).",
+  "max_bytes": 65536,
+  "max_files": 100,
+  "file_names": [
+    {
+      "source": "moss.json",
+      "file": "moss.json"
+    },
+    {
+      "source": "Moss Theme.json",
+      "file": "moss-theme.json"
+    },
+    {
+      "source": "Ñandú.JSON",
+      "file": "nandu.json"
+    },
+    {
+      "source": "....json",
+      "file": "theme.json"
+    },
+    {
+      "source": "a__b--c.json",
+      "file": "a-b-c.json"
+    },
+    {
+      "source": "Tema Gelap (v2).json",
+      "file": "tema-gelap-v2.json"
+    }
+  ],
+  "refusals": {
+    "codes": [
+      "not_absolute",
+      "not_found",
+      "not_file",
+      "not_json_ext",
+      "too_large",
+      "not_utf8",
+      "bad_file"
+    ],
+    "messages": {
+      "not_absolute": "the theme file's path must be absolute",
+      "not_file": "not a file",
+      "not_json_ext": "a theme file's name must end in .json",
+      "too_large": "a theme file can be at most 65,536 bytes",
+      "not_utf8": "a theme file must be UTF-8 text",
+      "bad_file": "not a file of the themes folder"
+    }
+  },
+  "list": [
+    {
+      "name": "only *.json regular files directly in the folder, sorted by lowercase name",
+      "files": {
+        "b.json": "{\"id\":\"b\"}",
+        "A.json": "{}",
+        "c.JSON": "{\r\n}\r\n",
+        "x.txt": "{}",
+        "x.json.bak": "{}",
+        ".hidden.json": "{}",
+        "json": "{}",
+        ".json": "{}",
+        "sub.json/": null,
+        "sub/inner.json": "{}"
+      },
+      "expect": [
+        {
+          "file": "A.json",
+          "bytes": 2,
+          "text": "{}",
+          "error": null
+        },
+        {
+          "file": "b.json",
+          "bytes": 10,
+          "text": "{\"id\":\"b\"}",
+          "error": null
+        },
+        {
+          "file": "c.JSON",
+          "bytes": 6,
+          "text": "{\r\n}\r\n",
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "a leading BOM is removed; not UTF-8; over 65,536 bytes is never read; exactly 65,536 is",
+      "files": {
+        "bom.json": {
+          "hex": "ef bb bf 7b 7d"
+        },
+        "latin1.json": {
+          "hex": "7b 22 e9 22 7d"
+        },
+        "big.json": {
+          "fill": "a",
+          "bytes": 65537
+        },
+        "edge.json": {
+          "fill": " ",
+          "bytes": 65536
+        },
+        "empty.json": ""
+      },
+      "expect": [
+        {
+          "file": "big.json",
+          "bytes": 65537,
+          "text": null,
+          "error": "too_large"
+        },
+        {
+          "file": "bom.json",
+          "bytes": 5,
+          "text": "{}",
+          "error": null
+        },
+        {
+          "file": "edge.json",
+          "bytes": 65536,
+          "text": {
+            "fill": " ",
+            "bytes": 65536
+          },
+          "error": null
+        },
+        {
+          "file": "empty.json",
+          "bytes": 0,
+          "text": "",
+          "error": null
+        },
+        {
+          "file": "latin1.json",
+          "bytes": 5,
+          "text": null,
+          "error": "not_utf8"
+        }
+      ]
+    },
+    {
+      "name": "a missing folder is an empty list and isn't created",
+      "files": null,
+      "expect": [],
+      "dir_created": false
+    },
+    {
+      "name": "an empty folder",
+      "files": {},
+      "expect": []
+    },
+    {
+      "name": "at most 100 files, the first by name",
+      "files": {},
+      "many": 105,
+      "expect_count": 100,
+      "expect_last": "many-099.json"
+    }
+  ],
+  "import": [
+    {
+      "name": "copies under its file name and returns it as listed",
+      "files": {},
+      "source": {
+        "name": "Moss Theme.json",
+        "content": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}"
+      },
+      "expect": {
+        "file": {
+          "file": "moss-theme.json",
+          "bytes": 64,
+          "text": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}",
+          "error": null
+        },
+        "names": [
+          "moss-theme.json"
+        ]
+      }
+    },
+    {
+      "name": "creates the folder on first use",
+      "files": null,
+      "source": {
+        "name": "moss.json",
+        "content": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}"
+      },
+      "expect": {
+        "file": {
+          "file": "moss.json",
+          "bytes": 64,
+          "text": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}",
+          "error": null
+        },
+        "names": [
+          "moss.json"
+        ]
+      }
+    },
+    {
+      "name": "replaces a different file of the same name when asked (an update); the old one moves to removed/",
+      "files": {
+        "moss.json": "old",
+        "other.json": "{}"
+      },
+      "source": {
+        "name": "Moss.json",
+        "content": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}"
+      },
+      "expect": {
+        "file": {
+          "file": "moss.json",
+          "bytes": 64,
+          "text": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}",
+          "error": null
+        },
+        "names": [
+          "moss.json",
+          "other.json"
+        ],
+        "after": {
+          "moss.json": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}",
+          "other.json": "{}"
+        },
+        "removed_after": {
+          "moss.json": "old"
+        }
+      },
+      "replace": true
+    },
+    {
+      "name": "a different file of the same name is kept unless asked (already_exists, nothing changes)",
+      "files": {
+        "moss.json": "old",
+        "other.json": "{}"
+      },
+      "source": {
+        "name": "Moss.json",
+        "content": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}"
+      },
+      "expect": {
+        "error": {
+          "kind": "already_exists"
+        }
+      }
+    },
+    {
+      "name": "the same bytes again are fine without asking",
+      "files": {
+        "moss.json": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}"
+      },
+      "source": {
+        "name": "Moss.json",
+        "content": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}"
+      },
+      "expect": {
+        "file": {
+          "file": "moss.json",
+          "bytes": 64,
+          "text": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}",
+          "error": null
+        },
+        "names": [
+          "moss.json"
+        ]
+      }
+    },
+    {
+      "name": "an upper-case extension and accents",
+      "files": {},
+      "source": {
+        "name": "Ñandú.JSON",
+        "content": "{}"
+      },
+      "expect": {
+        "file": {
+          "file": "nandu.json",
+          "bytes": 2,
+          "text": "{}",
+          "error": null
+        },
+        "names": [
+          "nandu.json"
+        ]
+      }
+    },
+    {
+      "name": "the copy keeps the bytes; the text drops the BOM",
+      "files": {},
+      "source": {
+        "name": "bom.json",
+        "content": {
+          "hex": "ef bb bf 7b 7d"
+        }
+      },
+      "expect": {
+        "file": {
+          "file": "bom.json",
+          "bytes": 5,
+          "text": "{}",
+          "error": null
+        },
+        "names": [
+          "bom.json"
+        ],
+        "after": {
+          "bom.json": {
+            "hex": "ef bb bf 7b 7d"
+          }
+        }
+      }
+    },
+    {
+      "name": "exactly 65,536 bytes is fine",
+      "files": {},
+      "source": {
+        "name": "edge.json",
+        "content": {
+          "fill": " ",
+          "bytes": 65536
+        }
+      },
+      "expect": {
+        "file": {
+          "file": "edge.json",
+          "bytes": 65536,
+          "text": {
+            "fill": " ",
+            "bytes": 65536
+          },
+          "error": null
+        },
+        "names": [
+          "edge.json"
+        ]
+      }
+    },
+    {
+      "name": "a JSON that isn't a theme is copied anyway (the UI says why)",
+      "files": {},
+      "source": {
+        "name": "broken.json",
+        "content": "{"
+      },
+      "expect": {
+        "file": {
+          "file": "broken.json",
+          "bytes": 1,
+          "text": "{",
+          "error": null
+        },
+        "names": [
+          "broken.json"
+        ]
+      }
+    },
+    {
+      "name": "not absolute",
+      "files": {},
+      "source": {
+        "name": "moss.json",
+        "content": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}",
+        "relative": true
+      },
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "not_absolute"
+        }
+      }
+    },
+    {
+      "name": "no such file",
+      "files": {},
+      "source": {
+        "name": "gone.json",
+        "absent": true
+      },
+      "expect": {
+        "error": {
+          "kind": "not_found"
+        }
+      }
+    },
+    {
+      "name": "a folder",
+      "files": {},
+      "source": {
+        "name": "folder.json",
+        "dir": true
+      },
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "not_file"
+        }
+      }
+    },
+    {
+      "name": "not named *.json",
+      "files": {},
+      "source": {
+        "name": "moss.txt",
+        "content": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}"
+      },
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "not_json_ext"
+        }
+      }
+    },
+    {
+      "name": "a backup name",
+      "files": {},
+      "source": {
+        "name": "moss.json.bak",
+        "content": "{\"kalem_theme\": 1, \"id\": \"moss\", \"name\": \"Moss\", \"base\": \"dark\"}"
+      },
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "not_json_ext"
+        }
+      }
+    },
+    {
+      "name": "over 65,536 bytes (checked before reading)",
+      "files": null,
+      "source": {
+        "name": "big.json",
+        "content": {
+          "fill": "a",
+          "bytes": 65537
+        }
+      },
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "too_large"
+        }
+      }
+    },
+    {
+      "name": "not UTF-8",
+      "files": {
+        "keep.json": "{}"
+      },
+      "source": {
+        "name": "latin1.json",
+        "content": {
+          "hex": "7b 22 e9 22 7d"
+        }
+      },
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "not_utf8"
+        }
+      }
+    }
+  ],
+  "remove": [
+    {
+      "name": "moves the file into removed/ and returns the new listing",
+      "files": {
+        "a.json": "{}",
+        "b.json": "{}",
+        "x.txt": "x"
+      },
+      "file": "a.json",
+      "expect": {
+        "names": [
+          "b.json"
+        ],
+        "removed": [
+          "a.json"
+        ]
+      }
+    },
+    {
+      "name": "an upper-case extension",
+      "files": {
+        "C.JSON": "{}"
+      },
+      "file": "C.JSON",
+      "expect": {
+        "names": [],
+        "removed": [
+          "C.JSON"
+        ]
+      }
+    },
+    {
+      "name": "refuses \"../x.json\"",
+      "files": {
+        "a.json": "{}",
+        "x.txt": "x"
+      },
+      "file": "../x.json",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "refuses \"a/b.json\"",
+      "files": {
+        "a.json": "{}",
+        "x.txt": "x"
+      },
+      "file": "a/b.json",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "refuses \"a\\\\b.json\"",
+      "files": {
+        "a.json": "{}",
+        "x.txt": "x"
+      },
+      "file": "a\\b.json",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "refuses \"C:x.json\"",
+      "files": {
+        "a.json": "{}",
+        "x.txt": "x"
+      },
+      "file": "C:x.json",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "refuses \"x.txt\"",
+      "files": {
+        "a.json": "{}",
+        "x.txt": "x"
+      },
+      "file": "x.txt",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "refuses \"..\"",
+      "files": {
+        "a.json": "{}",
+        "x.txt": "x"
+      },
+      "file": "..",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "refuses \".\"",
+      "files": {
+        "a.json": "{}",
+        "x.txt": "x"
+      },
+      "file": ".",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "refuses \"\"",
+      "files": {
+        "a.json": "{}",
+        "x.txt": "x"
+      },
+      "file": "",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "refuses \"a.json\\u0000\"",
+      "files": {
+        "a.json": "{}",
+        "x.txt": "x"
+      },
+      "file": "a.json\u0000",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "refuses \".json\"",
+      "files": {
+        "a.json": "{}",
+        "x.txt": "x"
+      },
+      "file": ".json",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "refuses a hidden \".hidden.json\" (never listed)",
+      "files": {
+        ".hidden.json": "{}",
+        "a.json": "{}"
+      },
+      "file": ".hidden.json",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "replaces an older removed copy of the same name",
+      "files": {
+        "a.json": "{\"v\":2}",
+        "removed/a.json": "{\"v\":1}"
+      },
+      "file": "a.json",
+      "expect": {
+        "names": [],
+        "removed": [
+          "a.json"
+        ],
+        "removed_after": {
+          "a.json": "{\"v\":2}"
+        }
+      }
+    },
+    {
+      "name": "a folder named like a theme",
+      "files": {
+        "d.json/": null
+      },
+      "file": "d.json",
+      "expect": {
+        "error": {
+          "kind": "invalid",
+          "code": "bad_file"
+        }
+      }
+    },
+    {
+      "name": "no such file",
+      "files": {
+        "a.json": "{}"
+      },
+      "file": "b.json",
+      "expect": {
+        "error": {
+          "kind": "not_found"
+        }
+      }
+    },
+    {
+      "name": "no folder at all",
+      "files": null,
+      "file": "a.json",
+      "expect": {
+        "error": {
+          "kind": "not_found"
+        }
+      }
+    }
+  ]
+}

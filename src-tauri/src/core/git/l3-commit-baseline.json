@@ -1,0 +1,194 @@
+[
+  {
+    "kind": "checkpoint",
+    "reason": null,
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint ()\n\nKalem-Kind: checkpoint\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "600190fff25efa44a03619019c5a28dccfdd609c"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "idle",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (idle)\n\nKalem-Kind: checkpoint\nKalem-Reason: idle\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "bd0ce536845f856217d090add1559b592d903dfb"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "interval",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (interval)\n\nKalem-Kind: checkpoint\nKalem-Reason: interval\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "aa61909098ca9241daf9c82acbe7e2f76478b999"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "blur",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (blur)\n\nKalem-Kind: checkpoint\nKalem-Reason: blur\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "5065179c493c1b582dc0f4499a4d79a35c80cad5"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "close",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (close)\n\nKalem-Kind: checkpoint\nKalem-Reason: close\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "65d4c30c4c9c16a84bb7fb0409cd6862bb1b8c18"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "before_replace",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (before_replace)\n\nKalem-Kind: checkpoint\nKalem-Reason: before_replace\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "b1f69e1185a6414642799a6cb1670d4a138ca290"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "before_restore",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (before_restore)\n\nKalem-Kind: checkpoint\nKalem-Reason: before_restore\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "ef6c659ed79cfa2acfed2cbd235b9a8505b07630"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "before_resolve",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (before_resolve)\n\nKalem-Kind: checkpoint\nKalem-Reason: before_resolve\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "5aeca92bb70a1eb681ec23d64db28833a74379ee"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "manual",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (manual)\n\nKalem-Kind: checkpoint\nKalem-Reason: manual\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "1a8a667e08d6d731fe9fbdb8dffe9aea0a271c2d"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "before_delete",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (before_delete)\n\nKalem-Kind: checkpoint\nKalem-Reason: before_delete\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "9fc4a2f81af8ba26546ce93ca8b45059a471961f"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "before_revision_end",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (before_revision_end)\n\nKalem-Kind: checkpoint\nKalem-Reason: before_revision_end\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "d373c0fe58361126d1b95a15c49c8fdeb70d1f98"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "before_research_remove",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (before_research_remove)\n\nKalem-Kind: checkpoint\nKalem-Reason: before_research_remove\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "f640bba6166dda50e858fe239017b81bdfc5c138"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "before_apply",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (before_apply)\n\nKalem-Kind: checkpoint\nKalem-Reason: before_apply\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "bbbdc6800a33344f77cab2a9323a04c2158643ba"
+  },
+  {
+    "kind": "checkpoint",
+    "reason": "before_sync",
+    "title": null,
+    "origin": null,
+    "message": "Checkpoint (before_sync)\n\nKalem-Kind: checkpoint\nKalem-Reason: before_sync\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "f288845a8bf1a44f0aab03c63ed2a88323301555"
+  },
+  {
+    "kind": "snapshot",
+    "reason": null,
+    "title": null,
+    "origin": null,
+    "message": "Snapshot\n\nKalem-Kind: snapshot\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "33c7b70e7e9e7511f3a819b3973ce0c102165898"
+  },
+  {
+    "kind": "snapshot",
+    "reason": null,
+    "title": "ferry → boat",
+    "origin": null,
+    "message": "Snapshot: ferry → boat\n\nKalem-Kind: snapshot\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\nKalem-Title: ferry → boat\n",
+    "oid": "4ced1266b77167b1730ef40171ecc27179e31007"
+  },
+  {
+    "kind": "restore",
+    "reason": null,
+    "title": null,
+    "origin": null,
+    "message": "Restore\n\nKalem-Kind: restore\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "3624945f0b1a1a7c20913a03f820d7f552650bab"
+  },
+  {
+    "kind": "restore",
+    "reason": null,
+    "title": "ferry → boat",
+    "origin": null,
+    "message": "Restore: ferry → boat\n\nKalem-Kind: restore\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\nKalem-Title: ferry → boat\n",
+    "oid": "2db5ddcd09599e7c1cf46f512618244a26aafce7"
+  },
+  {
+    "kind": "replace",
+    "reason": null,
+    "title": null,
+    "origin": null,
+    "message": "Replace\n\nKalem-Kind: replace\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "0456bea6bd6096c783161d3e430636c3581ecbf0"
+  },
+  {
+    "kind": "replace",
+    "reason": null,
+    "title": "ferry → boat",
+    "origin": null,
+    "message": "Replace: ferry → boat\n\nKalem-Kind: replace\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\nKalem-Title: ferry → boat\n",
+    "oid": "54b527f9a899c193ad62a857825da5b8bd789f04"
+  },
+  {
+    "kind": "resolve",
+    "reason": null,
+    "title": null,
+    "origin": null,
+    "message": "Resolve a sync conflict\n\nKalem-Kind: resolve\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\n",
+    "oid": "fca9a362298598285e039053d509f00efb7f05b9"
+  },
+  {
+    "kind": "resolve",
+    "reason": null,
+    "title": "ferry → boat",
+    "origin": null,
+    "message": "Resolve a sync conflict\n\nKalem-Kind: resolve\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\nKalem-Title: ferry → boat\n",
+    "oid": "f24c3cf84651097b68fdab2c7ac28b0fba3dacbf"
+  },
+  {
+    "kind": "apply",
+    "reason": null,
+    "title": null,
+    "origin": "ai",
+    "message": "Apply\n\nKalem-Kind: apply\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\nKalem-Origin: ai\n",
+    "oid": "d23bf6a11e05ed301b8d8170043d0851afc2cec4"
+  },
+  {
+    "kind": "apply",
+    "reason": null,
+    "title": "ferry → boat",
+    "origin": "ai",
+    "message": "Apply: ferry → boat\n\nKalem-Kind: apply\nKalem-Device: desk-7f3a\nKalem-Words: 0\nKalem-Chars: 0\nKalem-Title: ferry → boat\nKalem-Origin: ai\n",
+    "oid": "471f1864c8489742b60790077757afe00328e055"
+  }
+]

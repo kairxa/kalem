@@ -1,0 +1,16 @@
+format: 1
+id: p3x8c1qe
+title: Bintang Jatuh
+lang: id
+targets: {project: 90000, session: 1000, unit: words}
+labels: [scene, chapter, interlude]
+statuses: [todo, draft, revised, done]
+plotlines:
+  - { id: main, name: Main plot }
+  - { id: kai-letters, name: Kai's letters }
+fields:
+  pov: { type: codex-ref, kind: character }
+  story_date: { type: text }
+  story_sort: { type: sort-key }
+  location: { type: text }
+  plotlines: { type: plotlines }

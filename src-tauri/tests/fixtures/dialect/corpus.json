@@ -1,0 +1,998 @@
+{
+  "about": "M6a dialect corpus (docs/dialect.md; ARCHITECTURE §5, §12 M6a #1–#2). Parsed by the editor's Lezer extensions (Vitest src/lib/editor/dialect/dialect.test.ts via scanDialect) and by Rust (core::critic + comrak, cargo test core/tests/dialect.rs). `critic`: every top-level CriticMarkup span in document order as [kind, source text including its marks]. `refs`: every footnote reference [label, defined] in order (Rust compares the defined ones with comrak's, run on the text with every comment span blanked). `defs`: every footnote definition [label, its text: the source after `]: ` to the end of its last line, line breaks kept]. Offsets are never listed: each text is found in order with indexOf. Change a case only together with docs/dialect.md and both parsers.",
+  "cases": [
+    {
+      "name": "the five forms",
+      "md": "a {++b++} c {--d--} e {~~f~>g~~} h {==i==}{>>j<<} k {>>l<<} m",
+      "critic": [
+        [
+          "insert",
+          "{++b++}"
+        ],
+        [
+          "delete",
+          "{--d--}"
+        ],
+        [
+          "substitute",
+          "{~~f~>g~~}"
+        ],
+        [
+          "highlight",
+          "{==i==}"
+        ],
+        [
+          "comment",
+          "{>>j<<}"
+        ],
+        [
+          "comment",
+          "{>>l<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "no nesting: the first closer of the opener's kind ends it",
+      "md": "{++a {--b--} c++} d {==x {>>y<<} z==}",
+      "critic": [
+        [
+          "insert",
+          "{++a {--b--} c++}"
+        ],
+        [
+          "highlight",
+          "{==x {>>y<<} z==}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "an unclosed opener is text and scanning goes on",
+      "md": "{++ open and {--x--} and {==y",
+      "critic": [
+        [
+          "delete",
+          "{--x--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a closer of another kind never closes",
+      "md": "{++a--} b {--c",
+      "critic": [],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "the first closer of the kind is found across other marks",
+      "md": "{++a--} b {--c++} d",
+      "critic": [
+        [
+          "insert",
+          "{++a--} b {--c++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "across a soft line break",
+      "md": "a {++b\nc++} d",
+      "critic": [
+        [
+          "insert",
+          "{++b\nc++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never across a blank line",
+      "md": "a {++b\n\nc++} d {--e--}",
+      "critic": [
+        [
+          "delete",
+          "{--e--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a line of spaces is a blank line too",
+      "md": "x {==y\n  \nz==}",
+      "critic": [],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "CRLF",
+      "md": "a {++b\r\nc++} d\r\n\r\n{--e--}\r\n",
+      "critic": [
+        [
+          "insert",
+          "{++b\r\nc++}"
+        ],
+        [
+          "delete",
+          "{--e--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never inside inline code",
+      "md": "`{++x++}` and ``{--y--}`` but {++z++}",
+      "critic": [
+        [
+          "insert",
+          "{++z++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "an opener inside a code span is code",
+      "md": "`{++a` b++}",
+      "critic": [],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "an unmatched backtick is text",
+      "md": "a ` {++b++}",
+      "critic": [
+        [
+          "insert",
+          "{++b++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "the first closer wins, even inside backticks",
+      "md": "{++`a++}` b",
+      "critic": [
+        [
+          "insert",
+          "{++`a++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never inside fenced code",
+      "md": "```\n{++x++}\n```\n\n~~~\n{--y--}\n~~~\n\n{++z++}",
+      "critic": [
+        [
+          "insert",
+          "{++z++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never inside indented code",
+      "md": "Para.\n\n    {++x++}\n\nAfter {++y++}",
+      "critic": [
+        [
+          "insert",
+          "{++y++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a list item's indented paragraph is prose, not code",
+      "md": "- item\n\n    {++x++}\n",
+      "critic": [
+        [
+          "insert",
+          "{++x++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "an inline HTML comment wins",
+      "md": "x <!-- {++x++} --> {--y--}",
+      "critic": [
+        [
+          "delete",
+          "{--y--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "an escaped brace is text",
+      "md": "\\{++x++} {--y--}",
+      "critic": [
+        [
+          "delete",
+          "{--y--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a substitution needs ~>",
+      "md": "{~~old~~} and {~~a~>b~>c~~}",
+      "critic": [
+        [
+          "substitute",
+          "{~~a~>b~>c~~}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "empty spans",
+      "md": "{++++} {----} {====}{>><<} {~~~>~~}",
+      "critic": [
+        [
+          "insert",
+          "{++++}"
+        ],
+        [
+          "delete",
+          "{----}"
+        ],
+        [
+          "highlight",
+          "{====}"
+        ],
+        [
+          "comment",
+          "{>><<}"
+        ],
+        [
+          "substitute",
+          "{~~~>~~}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "Indonesian",
+      "md": "Dia {~~pergi~>berangkat~~} ke pasar. {==Anak-anak==}{>>Ganti dengan \"bocah\"?<<} berlari.",
+      "critic": [
+        [
+          "substitute",
+          "{~~pergi~>berangkat~~}"
+        ],
+        [
+          "highlight",
+          "{==Anak-anak==}"
+        ],
+        [
+          "comment",
+          "{>>Ganti dengan \"bocah\"?<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "inside a quote, across its lines",
+      "md": "> a {++b\n> c++} d",
+      "critic": [
+        [
+          "insert",
+          "{++b\n> c++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "inside emphasis, and emphasis inside",
+      "md": "*a {++b++}* {==**c** d==}{>>e<<}",
+      "critic": [
+        [
+          "insert",
+          "{++b++}"
+        ],
+        [
+          "highlight",
+          "{==**c** d==}"
+        ],
+        [
+          "comment",
+          "{>>e<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a heading ends at its line",
+      "md": "# T {++a\nb++}",
+      "critic": [],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a comment with space before it is still a comment",
+      "md": "{==a==} {>>b<<}",
+      "critic": [
+        [
+          "highlight",
+          "{==a==}"
+        ],
+        [
+          "comment",
+          "{>>b<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "references and definitions",
+      "md": "Text[^1] and[^note] and [^missing].\n\n[^1]: First.\n\n[^note]: Second.",
+      "critic": [],
+      "refs": [
+        [
+          "1",
+          true
+        ],
+        [
+          "note",
+          true
+        ],
+        [
+          "missing",
+          false
+        ]
+      ],
+      "defs": [
+        [
+          "1",
+          "First."
+        ],
+        [
+          "note",
+          "Second."
+        ]
+      ]
+    },
+    {
+      "name": "code is never a reference",
+      "md": "`[^1]` and [^1].\n\n[^1]: Def.",
+      "critic": [],
+      "refs": [
+        [
+          "1",
+          true
+        ]
+      ],
+      "defs": [
+        [
+          "1",
+          "Def."
+        ]
+      ]
+    },
+    {
+      "name": "a definition only at a line start",
+      "md": "x [^1]: y\n\n[^1]: z",
+      "critic": [],
+      "refs": [
+        [
+          "1",
+          true
+        ]
+      ],
+      "defs": [
+        [
+          "1",
+          "z"
+        ]
+      ]
+    },
+    {
+      "name": "CriticMarkup inside a definition, a reference inside an insertion",
+      "md": "See{++ more[^2]++}.\n\n[^2]: Check {--this--}{++that++}.",
+      "critic": [
+        [
+          "insert",
+          "{++ more[^2]++}"
+        ],
+        [
+          "delete",
+          "{--this--}"
+        ],
+        [
+          "insert",
+          "{++that++}"
+        ]
+      ],
+      "refs": [
+        [
+          "2",
+          true
+        ]
+      ],
+      "defs": [
+        [
+          "2",
+          "Check {--this--}{++that++}."
+        ]
+      ]
+    },
+    {
+      "name": "a reference inside a comment is comment text",
+      "md": "a{>>see [^1]<<} b[^1]\n\n[^1]: n",
+      "critic": [
+        [
+          "comment",
+          "{>>see [^1]<<}"
+        ]
+      ],
+      "refs": [
+        [
+          "1",
+          true
+        ]
+      ],
+      "defs": [
+        [
+          "1",
+          "n"
+        ]
+      ]
+    },
+    {
+      "name": "CRLF definitions",
+      "md": "a[^1]\r\n\r\n[^1]: b\r\n",
+      "critic": [],
+      "refs": [
+        [
+          "1",
+          true
+        ]
+      ],
+      "defs": [
+        [
+          "1",
+          "b"
+        ]
+      ]
+    },
+    {
+      "name": "a definition runs on over a soft line break",
+      "md": "a[^1]\n\n[^1]: first line\ncontinues here\n\nAfter.",
+      "critic": [],
+      "refs": [
+        [
+          "1",
+          true
+        ]
+      ],
+      "defs": [
+        [
+          "1",
+          "first line\ncontinues here"
+        ]
+      ]
+    },
+    {
+      "name": "labels with letters, digits, - and _",
+      "md": "a[^ferry-1989] b[^x_y]\n\n[^ferry-1989]: Timetable.\n\n[^x_y]: Z.",
+      "critic": [],
+      "refs": [
+        [
+          "ferry-1989",
+          true
+        ],
+        [
+          "x_y",
+          true
+        ]
+      ],
+      "defs": [
+        [
+          "ferry-1989",
+          "Timetable."
+        ],
+        [
+          "x_y",
+          "Z."
+        ]
+      ]
+    },
+    {
+      "name": "a reference used twice",
+      "md": "a[^1] b[^1]\n\n[^1]: Once.",
+      "critic": [],
+      "refs": [
+        [
+          "1",
+          true
+        ],
+        [
+          "1",
+          true
+        ]
+      ],
+      "defs": [
+        [
+          "1",
+          "Once."
+        ]
+      ]
+    },
+    {
+      "name": "never inside fenced code (footnotes)",
+      "md": "```\nx[^1]\n[^1]: no\n```\n\ny",
+      "critic": [],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a span never crosses a table cell's pipe (GFM tables, as the editor parses them)",
+      "md": "a | b\n--|--\n| {--x | y--} | z |",
+      "critic": [],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a span inside one table cell",
+      "md": "a | b\n--|--\n| {--x--} | z |",
+      "critic": [
+        [
+          "delete",
+          "{--x--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a span in a table's header cell",
+      "md": "{--h--} | b\n--|--\nc | d",
+      "critic": [
+        [
+          "delete",
+          "{--h--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "an escaped pipe stays in its cell",
+      "md": "x | y\n-|-\na \\| {--b--} | c",
+      "critic": [
+        [
+          "delete",
+          "{--b--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "pipes without a delimiter row are text: the span crosses them",
+      "md": "| {--x | y--} | z |",
+      "critic": [
+        [
+          "delete",
+          "{--x | y--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never inside a link's destination",
+      "md": "[link](http://x.com/{--a--}) {++b++}",
+      "critic": [
+        [
+          "insert",
+          "{++b++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never inside a link's title",
+      "md": "[link](u \"t {--a--}\") {++b++}",
+      "critic": [
+        [
+          "insert",
+          "{++b++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never inside an angle-bracket destination",
+      "md": "[l](<u{--a--}>) {++b++}",
+      "critic": [
+        [
+          "insert",
+          "{++b++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never inside a reference label",
+      "md": "[ref][{--a--}] {++b++}",
+      "critic": [
+        [
+          "insert",
+          "{++b++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a link's text is read; an image's destination is not",
+      "md": "[a {--b--} c](u) ![i](u{--a--}) ![j {++k++}](v)",
+      "critic": [
+        [
+          "delete",
+          "{--b--}"
+        ],
+        [
+          "insert",
+          "{++k++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "no link in a link: the outer one's tail is text",
+      "md": "[a [b](c{--d--}) e](f{++g++})",
+      "critic": [
+        [
+          "insert",
+          "{++g++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "not a link (a space in the destination): the span is read",
+      "md": "[x](y {--z--})",
+      "critic": [
+        [
+          "delete",
+          "{--z--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never inside an HTML tag; between tags it is read",
+      "md": "<span title=\"{--x--}\">y {--z--}</span> <b>{++w++}</b>",
+      "critic": [
+        [
+          "delete",
+          "{--z--}"
+        ],
+        [
+          "insert",
+          "{++w++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never inside an autolink",
+      "md": "<http://a{--b--}> {++c++}",
+      "critic": [
+        [
+          "insert",
+          "{++c++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "not an autolink (a brace in an email): the span is read",
+      "md": "<a@b.c{--b--}>",
+      "critic": [
+        [
+          "delete",
+          "{--b--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never inside a GFM bare link (www., http://)",
+      "md": "see http://x.com/{--a--} or www.x.com/{++b++} and {==c==}",
+      "critic": [
+        [
+          "highlight",
+          "{==c==}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a bare link's trailing punctuation is not its own",
+      "md": "go to http://x.com/{--a--}. {++b++}",
+      "critic": [
+        [
+          "insert",
+          "{++b++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "not a bare link (no domain): the span is read",
+      "md": "see http://{--a--}",
+      "critic": [
+        [
+          "delete",
+          "{--a--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a bare email ends before a brace",
+      "md": "mail me@x.com{--a--} now",
+      "critic": [
+        [
+          "delete",
+          "{--a--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "an inline HTML comment never crosses a blank line",
+      "md": "a <!-- c\n\n{--x--} -->",
+      "critic": [
+        [
+          "delete",
+          "{--x--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "never inside a processing instruction or a declaration",
+      "md": "a <?php {--x--} ?> b <!DOCTYPE {--y--}> {++z++}",
+      "critic": [
+        [
+          "insert",
+          "{++z++}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "a span opened in a link's text runs over its brackets",
+      "md": "a [b {--c](d) e--}",
+      "critic": [
+        [
+          "delete",
+          "{--c](d) e--}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "M9b: an AI edit is a substitution plus a point comment",
+      "md": "a {~~b~>c~~}{>>@ai: why<<} d",
+      "critic": [
+        [
+          "substitute",
+          "{~~b~>c~~}"
+        ],
+        [
+          "comment",
+          "{>>@ai: why<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "M9b: an AI note is an anchored comment",
+      "md": "{==the red door==}{>>@ai: It was blue in chapter 2.<<} opened",
+      "critic": [
+        [
+          "highlight",
+          "{==the red door==}"
+        ],
+        [
+          "comment",
+          "{>>@ai: It was blue in chapter 2.<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "M9b: an AI point note",
+      "md": "Mara left. {>>@ai: Too abrupt?<<} Kai stayed.",
+      "critic": [
+        [
+          "comment",
+          "{>>@ai: Too abrupt?<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "M9b: an AI note after a human comment on the same highlight",
+      "md": "{==q==}{>>human<<}{>>@ai: x<<}",
+      "critic": [
+        [
+          "highlight",
+          "{==q==}"
+        ],
+        [
+          "comment",
+          "{>>human<<}"
+        ],
+        [
+          "comment",
+          "{>>@ai: x<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "M9b: a follower after an insertion and a deletion",
+      "md": "{++new++}{>>@ai: why<<} and {--old--}{>>@ai: cut<<}",
+      "critic": [
+        [
+          "insert",
+          "{++new++}"
+        ],
+        [
+          "comment",
+          "{>>@ai: why<<}"
+        ],
+        [
+          "delete",
+          "{--old--}"
+        ],
+        [
+          "comment",
+          "{>>@ai: cut<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "M9b: a space before the comment: still two spans",
+      "md": "{~~a~>b~~} {>>@ai: x<<}",
+      "critic": [
+        [
+          "substitute",
+          "{~~a~>b~~}"
+        ],
+        [
+          "comment",
+          "{>>@ai: x<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "M9b: an uppercase or spaced tag is a comment like any other",
+      "md": "{>>@AI: x<<} {>> @ai: y<<} {>>see @ai: z<<}",
+      "critic": [
+        [
+          "comment",
+          "{>>@AI: x<<}"
+        ],
+        [
+          "comment",
+          "{>> @ai: y<<}"
+        ],
+        [
+          "comment",
+          "{>>see @ai: z<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "M9b: an escaped closer inside an AI note",
+      "md": "{==q==}{>>@ai: a << } b<<} c",
+      "critic": [
+        [
+          "highlight",
+          "{==q==}"
+        ],
+        [
+          "comment",
+          "{>>@ai: a << } b<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "M9b: an AI note in a list item and a heading",
+      "md": "# {==Bab==}{>>@ai: n<<}\n\n- {~~item~>items~~}{>>@ai: plural<<}\n",
+      "critic": [
+        [
+          "highlight",
+          "{==Bab==}"
+        ],
+        [
+          "comment",
+          "{>>@ai: n<<}"
+        ],
+        [
+          "substitute",
+          "{~~item~>items~~}"
+        ],
+        [
+          "comment",
+          "{>>@ai: plural<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    },
+    {
+      "name": "M9b: an AI edit across a soft break",
+      "md": "{~~one\ntwo~>one two~~}{>>@ai: join<<}",
+      "critic": [
+        [
+          "substitute",
+          "{~~one\ntwo~>one two~~}"
+        ],
+        [
+          "comment",
+          "{>>@ai: join<<}"
+        ]
+      ],
+      "refs": [],
+      "defs": []
+    }
+  ]
+}

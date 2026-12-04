@@ -1,0 +1,39 @@
+# M11 E0: the workspace root (a virtual manifest: no package here). `kalem`
+# (src-tauri) and the sync crates share one lockfile (Cargo.lock, at this root) and
+# one target directory (src-tauri/target, via .cargo/config.toml), so the engine
+# builds and tests where the app does and never grows a second target folder. Run
+# cargo from src-tauri as before (`cargo test`, `cargo test -p kalem-sync-engine`).
+# `crates/xbuild-spike` stays standalone, with its own lockfile and target.
+[workspace]
+resolver = "3"
+members = ["src-tauri", "crates/kalem-sync-engine", "crates/kalem-sync-crypto", "crates/kalem-installer"]
+exclude = ["crates/xbuild-spike", "tools/packs/harper-wasm"]
+
+# Profiles (moved here from src-tauri/Cargo.toml at E0: cargo reads them only from
+# the workspace root). Unchanged: deps get some optimisation in dev builds.
+# Disk: full debug info made target/ grow past 20 GB. Line tables keep backtraces readable.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1
+debug = false
+
+# Issue #8: optimize Argon2id and the sans-IO sync crates in dev/test builds.
+# Workspace members are not covered by `package."*"`, so unoptimized engine/crypto
+# code dominated `cargo test (engine)` (88s -> 15s) and `cargo test (sync)` (401s -> 130s).
+[profile.dev.package.argon2]
+opt-level = 3
+debug = false
+
+[profile.dev.package.kalem-sync-engine]
+opt-level = 2
+
+[profile.dev.package.kalem-sync-crypto]
+opt-level = 2
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

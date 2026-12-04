@@ -1,0 +1,52 @@
+---
+source: src/core/tests/compile_writers.rs
+expression: chapter
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="id" xml:lang="id">
+<head>
+<meta charset="utf-8" />
+<title>The Ferry</title>
+<link rel="stylesheet" type="text/css" href="style.css" />
+</head>
+<body>
+<section class="chapter" id="ch-1">
+<h2>The Ferry</h2>
+<p>The ferry left at <em>dusk</em>, and <strong>nobody</strong> waved. It was <s>late</s> early, and the <code>lamp</code> code said <code>ON</code>.</p>
+<h4>On deck</h4>
+<p>She read the <a href="https://example.com/notice" title="Notice">harbour notice</a> twice<sup><a id="ref-1" href="notes.xhtml#fn-1" epub:type="noteref" role="doc-noteref">1</a></sup> and again<sup><a id="ref-1-2" href="notes.xhtml#fn-1" epub:type="noteref" role="doc-noteref">1</a></sup>, then the address <a href="https://example.com/ferry">https://example.com/ferry</a> and <a href="http://www.example.org">www.example.org</a> on the wall.</p>
+<p>Rain fell on the deck. Lanterns burned. The end of the first part.</p>
+<hr class="scene-break" />
+<p>After the break the river was quiet.<sup><a id="ref-2" href="notes.xhtml#fn-2" epub:type="noteref" role="doc-noteref">2</a></sup></p>
+<hr class="scene-break" />
+<p>Things she carried:</p>
+<ul>
+<li><p>a lantern</p>
+</li>
+<li><p>a map</p>
+<ul>
+<li><p>folded twice</p>
+</li>
+<li><p>torn</p>
+</li>
+</ul>
+</li>
+<li><p>a letter</p>
+</li>
+</ul>
+<ol start="3">
+<li><p>first stop</p>
+</li>
+<li><p>second stop</p>
+</li>
+</ol>
+<blockquote>
+<p>The river keeps what it is given. It gives back less.</p>
+</blockquote>
+<p>He said: wait<br />
+here.</p>
+<p>Then she slept.<sup><a id="ref-3" href="notes.xhtml#fn-3" epub:type="noteref" role="doc-noteref">3</a></sup></p>
+</section>
+</body>
+</html>

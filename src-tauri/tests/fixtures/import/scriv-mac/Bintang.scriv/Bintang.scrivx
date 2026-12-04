@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ScrivenerProject Template="No" Version="2.0" Identifier="0A1B2C3D-4E5F-4607-8192-A3B4C5D6E7F8" Creator="SCRMAC-3.3.6-16444" Device="fixture" Modified="2025-03-02 11:00:00 +0700">
+<Binder>
+<BinderItem UUID="6F1C2A9E-0D3B-4C41-9A55-0E1B7C2D3A01" Type="DraftFolder" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Draft</Title>
+<Children>
+<BinderItem UUID="1B2C3D4E-5F60-4718-8293-A4B5C6D7E802" Type="Folder" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Part One</Title>
+<MetaData><IncludeInCompile>Yes</IncludeInCompile></MetaData>
+<Children>
+<BinderItem UUID="2C3D4E5F-6071-4829-93A4-B5C6D7E8F903" Type="Folder" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Arrival</Title>
+<MetaData><LabelID>1</LabelID><IncludeInCompile>Yes</IncludeInCompile></MetaData>
+<Children>
+<BinderItem UUID="3D4E5F60-7182-4930-A4B5-C6D7E8F90A04" Type="Text" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Platform</Title>
+<MetaData><LabelID>0</LabelID><StatusID>1</StatusID><IncludeInCompile>Yes</IncludeInCompile></MetaData>
+<Keywords><KeywordID>0</KeywordID><KeywordID>1</KeywordID></Keywords>
+</BinderItem>
+<BinderItem UUID="4E5F6071-8293-4A41-B5C6-D7E8F90A1B05" Type="Text" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Ferry</Title>
+<MetaData><StatusID>0</StatusID><IncludeInCompile>No</IncludeInCompile></MetaData>
+</BinderItem>
+</Children>
+</BinderItem>
+</Children>
+</BinderItem>
+<BinderItem UUID="5F607182-93A4-4B52-C6D7-E8F90A1B2C06" Type="Text" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Pelabuhan</Title>
+<MetaData><StatusID>2</StatusID><IncludeInCompile>Yes</IncludeInCompile></MetaData>
+<Children>
+<BinderItem UUID="60718293-A4B5-4C63-D7E8-F90A1B2C3D07" Type="Text" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Dermaga</Title>
+<MetaData><LabelID>3</LabelID><StatusID>4</StatusID><IncludeInCompile>Yes</IncludeInCompile></MetaData>
+</BinderItem>
+</Children>
+</BinderItem>
+</Children>
+</BinderItem>
+<BinderItem UUID="718293A4-B5C6-4D74-E8F9-0A1B2C3D4E08" Type="Folder" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Characters</Title>
+<Children>
+<BinderItem UUID="8293A4B5-C6D7-4E85-F90A-1B2C3D4E5F09" Type="Text" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Mara</Title>
+<MetaData><LabelID>-1</LabelID><StatusID>-1</StatusID></MetaData>
+</BinderItem>
+</Children>
+</BinderItem>
+<BinderItem UUID="93A4B5C6-D7E8-4F96-0A1B-2C3D4E5F600A" Type="ResearchFolder" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Research</Title>
+<Children>
+<BinderItem UUID="A4B5C6D7-E8F9-4A07-1B2C-3D4E5F60710B" Type="Text" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Harbour notes</Title>
+</BinderItem>
+<BinderItem UUID="B5C6D7E8-F90A-4B18-2C3D-4E5F6071820C" Type="Image" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>map</Title>
+<MetaData><FileExtension>png</FileExtension></MetaData>
+</BinderItem>
+</Children>
+</BinderItem>
+<BinderItem UUID="C6D7E8F9-0A1B-4C29-3D4E-5F60718293DE" Type="TrashFolder" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Trash</Title>
+<Children>
+<BinderItem UUID="D7E8F90A-1B2C-4D3A-4E5F-60718293A40E" Type="Text" Created="2025-03-01 10:00:00 +0700" Modified="2025-03-02 11:00:00 +0700">
+<Title>Old opening</Title>
+</BinderItem>
+</Children>
+</BinderItem>
+</Binder>
+<Collections>
+<Collection ID="0" Type="Binder" Color="0.5 0.5 0.5"><Title>Binder</Title></Collection>
+</Collections>
+<LabelSettings>
+<Title>Label</Title>
+<DefaultLabelID>-1</DefaultLabelID>
+<Labels>
+<Label ID="-1">No Label</Label>
+<Label ID="0" Color="0.4 0.6 0.9">Scene</Label>
+<Label ID="1" Color="0.9 0.6 0.3">Chapter</Label>
+<Label ID="2" Color="0.6 0.9 0.4">Idea</Label>
+<Label ID="3" Color="0.7 0.4 0.8">Flashback</Label>
+</Labels>
+</LabelSettings>
+<StatusSettings>
+<Title>Status</Title>
+<DefaultStatusID>-1</DefaultStatusID>
+<StatusItems>
+<Status ID="-1">No Status</Status>
+<Status ID="0">To Do</Status>
+<Status ID="1">First Draft</Status>
+<Status ID="2">Revised Draft</Status>
+<Status ID="3">Final Draft</Status>
+<Status ID="4">Needs Work</Status>
+</StatusItems>
+</StatusSettings>
+<Keywords>
+<Keyword ID="0"><Title>night</Title><Color>0.2 0.2 0.5</Color></Keyword>
+<Keyword ID="1"><Title>rain</Title><Color>0.3 0.5 0.7</Color></Keyword>
+</Keywords>
+<CustomMetaDataSettings>
+<MetaDataField Type="Text" ID="pov" Wraps="No" Align="Left"><Title>POV</Title></MetaDataField>
+</CustomMetaDataSettings>
+<ProjectTargets Notify="No"><DraftTarget Type="Words">0</DraftTarget><SessionTarget Type="Words">0</SessionTarget></ProjectTargets>
+</ScrivenerProject>

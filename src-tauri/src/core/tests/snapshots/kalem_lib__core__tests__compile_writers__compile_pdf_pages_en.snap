@@ -1,0 +1,5 @@
+---
+source: src/core/tests/compile_writers.rs
+expression: pages.to_string()
+---
+8

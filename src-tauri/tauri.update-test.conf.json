@@ -1,0 +1,29 @@
+{
+  "identifier": "ink.kalem.updatetest",
+  "productName": "Kalem Update Test",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Kalem",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 720,
+        "minHeight": 480,
+        "decorations": false,
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--remote-debugging-port=9333 --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding"
+      }
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNCNzJBMDhDNzVENTYwMDYKUldRR1lOVjFqS0J5T3h5L1cwcCttTUp3aGxDK3J0bmxKQmh0QUswcGF3eE1WZ2dOOHhjN2NDMUcK",
+      "endpoints": [
+        "http://127.0.0.1:47613/alpha.json"
+      ],
+      "dangerousInsecureTransportProtocol": true
+    }
+  }
+}

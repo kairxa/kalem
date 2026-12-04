@@ -1,0 +1,239 @@
+---
+source: src/core/tests/compile_critic.rs
+expression: book
+---
+id: crtfix01
+title: Notes in the Margin
+author: Ayu Lestari
+lang: en
+title_page: true
+chapter_level: 1
+divisions:
+  - t: chapter
+    title: Harbour
+    scenes:
+      - id: scen0001
+        blocks:
+          - t: para
+            c:
+              - t: text
+                v: "Paper lanterns, "
+              - t: del
+                c:
+                  - t: text
+                    v: hundreds
+                sub: true
+              - t: ins
+                c:
+                  - t: text
+                    v: dozens
+              - t: text
+                v: " of them, drifted out from the shrine steps in "
+              - t: del
+                c:
+                  - t: text
+                    v: "loose "
+              - t: text
+                v: constellations.
+          - t: para
+            c:
+              - t: text
+                v: “Tokio says a lot of things
+              - t: ins
+                c:
+                  - t: text
+                    v: ", most of them wrong"
+              - t: text
+                v: ".”"
+          - t: para
+            c:
+              - t: text
+                v: "Its flame burned "
+              - t: comment
+                id: 1
+                text: Decide the colour; echo it in ch. 4?
+                c:
+                  - t: text
+                    v: a colour that was not quite orange
+              - t: text
+                v: " and not quite anything else."
+              - t: comment
+                id: 2
+                text: A point comment.
+                c: []
+          - t: para
+            c:
+              - t: text
+                v: "A plain highlight with no comment, and "
+              - t: emph
+                c:
+                  - t: text
+                    v: "an "
+                  - t: ins
+                    c:
+                      - t: text
+                        v: emphasised
+                  - t: text
+                    v: " insert"
+              - t: text
+                v: ", and "
+              - t: comment
+                id: 3
+                text: Too loud?
+                c:
+                  - t: strong
+                    c:
+                      - t: text
+                        v: bold
+                  - t: text
+                    v: " words"
+              - t: text
+                v: " here."
+          - t: para
+            c:
+              - t: text
+                v: "A span that "
+              - t: strong
+                c:
+                  - t: text
+                    v: crosses an emphasis
+              - t: text
+                v: " boundary here, a [link too, and "
+              - t: code
+                v: "code {--stays--}"
+              - t: text
+                v: " as code."
+          - t: para
+            c:
+              - t: text
+                v: "A strange character: xyz stays out."
+          - t: para
+            c:
+              - t: text
+                v: The last ferry stopped in eighty-nine
+              - t: note
+                id: scen0001-1
+                n: 1
+              - t: text
+                v: ", or so the timetable"
+              - t: note
+                id: scen0001-2
+                n: 2
+              - t: text
+                v: " says"
+              - t: ins
+                c:
+                  - t: text
+                    v: " again"
+                  - t: note
+                    id: scen0001-3
+                    n: 3
+              - t: text
+                v: "."
+      - id: scen0002
+        blocks:
+          - t: para
+            c:
+              - t: text
+                v: "Hujan "
+              - t: del
+                c:
+                  - t: text
+                    v: turun
+                sub: true
+              - t: ins
+                c:
+                  - t: text
+                    v: jatuh
+              - t: text
+                v: " di atap peron. "
+              - t: comment
+                id: 5
+                text: Ponsel di 1998? Pager?
+                c:
+                  - t: text
+                    v: Mara memeriksa ponselnya lagi.
+          - t: para
+            c:
+              - t: text
+                v: "Anak-anak "
+              - t: ins
+                c:
+                  - t: text
+                    v: "berlari "
+              - t: text
+                v: ke dermaga
+              - t: del
+                c:
+                  - t: text
+                    v: ", tertawa"
+              - t: text
+                v: "."
+              - t: note
+                id: scen0002-1
+                n: 4
+notes:
+  - id: scen0001-1
+    n: 1
+    blocks:
+      - t: para
+        c:
+          - t: text
+            v: Check against the 1989 timetable.
+          - t: comment
+            id: 4
+            text: Is this the right year?
+            c: []
+  - id: scen0001-2
+    n: 2
+    blocks:
+      - t: para
+        c:
+          - t: text
+            v: "The "
+          - t: del
+            c:
+              - t: text
+                v: old
+          - t: ins
+            c:
+              - t: text
+                v: new
+          - t: text
+            v: " timetable, "
+          - t: del
+            c:
+              - t: text
+                v: blue
+            sub: true
+          - t: ins
+            c:
+              - t: text
+                v: green
+          - t: text
+            v: " cover."
+  - id: scen0001-3
+    n: 3
+    blocks:
+      - t: para
+        c:
+          - t: text
+            v: Added with the insertion.
+  - id: scen0002-1
+    n: 4
+    blocks:
+      - t: para
+        c:
+          - t: text
+            v: "Catatan "
+          - t: ins
+            c:
+              - t: text
+                v: kaki
+          - t: text
+            v: " pertama."
+docs: 2
+excluded: 0
+images: 0
+images_skipped: 0
+dropped: []

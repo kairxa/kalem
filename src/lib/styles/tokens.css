@@ -1,0 +1,156 @@
+/* Utsuwa tokens (design-demos/3-designer.html). Dark is the default (:root); the light
+   variant is washi paper with sumi ink. tokens.test.ts keeps the dark set identical to the
+   demo and checks contrast in both themes. <html data-theme> always holds the resolved base.
+   P2 themes (src/lib/themes, docs/themes.md): a theme sets these same names inline on <html>
+   (never Utsuwa Dark/Light, which this file alone paints); the list is src/lib/themes/tokens.ts. */
+:root {
+  color-scheme: dark;
+
+  /* neutrals: sumi -> washi, one lightness ladder, hue 70-82 */
+  --bg: oklch(0.158 0.006 70);
+  --bg-rail: oklch(0.138 0.005 70);
+  --bg-drawer: oklch(0.18 0.007 72);
+  --bg-raise: oklch(0.212 0.008 74);
+  --bg-hover: oklch(0.24 0.009 74);
+  --line: oklch(0.285 0.008 72);
+  --line-soft: oklch(0.228 0.007 72);
+  --ink: oklch(0.91 0.016 82); /* washi */
+  --ink-2: oklch(0.77 0.012 78);
+  --ink-3: oklch(0.64 0.01 75); /* labels: >= 4.5:1 on --bg */
+  --ink-dim: oklch(0.625 0.008 72); /* focus-mode recession only */
+
+  /* inks */
+  --akari: oklch(0.8 0.125 68); /* lantern: caret, open scene, progress */
+  --shu: oklch(0.71 0.13 32); /* red pencil: comments */
+  --kaki: oklch(0.77 0.09 52); /* people */
+  --koke: oklch(0.76 0.075 140); /* places, Done */
+  --ai: oklch(0.73 0.075 240); /* Draft, research */
+  --fuji: oklch(0.77 0.07 310); /* Revised */
+  --kuchiba: oklch(0.77 0.07 85); /* folders */
+  --nezumi: oklch(0.67 0.01 75); /* To Do, trash */
+  --seiji: oklch(0.76 0.06 190); /* celadon: items (alpha.2 U13: akari is only "where you are") */
+  /* the Writing chart: ai and nezumi stepped down so the bars stay below the prose (>= 3:1) */
+  --chart-ink: oklch(0.53 0.05 240);
+  --chart-neg: oklch(0.5 0.008 75);
+
+  /* light that pools behind the text column, and the shadow under sheets */
+  --glow: oklch(0.8 0.125 68 / 0.028);
+  --glow-focus: oklch(0.8 0.125 68 / 0.045);
+  --glow-welcome: oklch(0.8 0.125 68 / 0.035);
+  --shadow: #000;
+  --close-hover: oklch(0.55 0.17 27);
+
+  /* layout */
+  --titlebar-h: 36px;
+  --spine-w: 60px;
+  --sheet-w: 300px;
+  --text-w: 680px;
+  --focus-w: 640px;
+  --margin-gap: 48px;
+  --margin-w: 236px;
+  /* alpha.2 U17: every room's header starts this far below the title bar (typography.css .room-*) */
+  --room-top: 44px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* alpha.2 U17: a narrow window's rooms start nearer the title bar, all alike */
+@media (max-width: 900px) {
+  :root {
+    --room-top: 32px;
+  }
+}
+
+/* The desk sheet's centring width (Write.svelte). Registered so it can transition with the
+   window's grid columns: the text column then glides between its desk and focus positions. */
+@property --sheet-span {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 964px;
+}
+
+/* Light: washi ground, sumi ink. The same dye names, darkened until each still reads as
+   ink on paper (every ink >= 4.5:1 on --bg and --bg-drawer, >= 3:1 on its 15 % tile). */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: oklch(0.96 0.012 82);
+  --bg-rail: oklch(0.93 0.014 80);
+  --bg-drawer: oklch(0.945 0.013 80);
+  --bg-raise: oklch(0.935 0.013 79);
+  --bg-hover: oklch(0.92 0.014 78);
+  --line: oklch(0.85 0.013 78);
+  --line-soft: oklch(0.895 0.012 80);
+  --ink: oklch(0.25 0.012 70); /* sumi */
+  --ink-2: oklch(0.38 0.012 72);
+  --ink-3: oklch(0.475 0.012 75);
+  --ink-dim: oklch(0.515 0.01 75);
+
+  --akari: oklch(0.51 0.115 60);
+  --shu: oklch(0.54 0.15 32);
+  --kaki: oklch(0.535 0.105 50);
+  --koke: oklch(0.515 0.09 140);
+  --ai: oklch(0.505 0.09 245);
+  --fuji: oklch(0.515 0.09 310);
+  --kuchiba: oklch(0.525 0.08 80);
+  --nezumi: oklch(0.52 0.01 75);
+  --seiji: oklch(0.5 0.07 195);
+  --chart-ink: oklch(0.6 0.07 245);
+  --chart-neg: oklch(0.62 0.008 75);
+
+  /* lantern light on paper: a brighter, barely warmer pool (a darker tint read as a stain,
+     and its chroma stepped each sRGB channel at a different radius: visible rings) */
+  --glow: oklch(0.99 0.02 85 / 0.5);
+  --glow-focus: oklch(0.99 0.02 85 / 0.7);
+  --glow-welcome: oklch(0.99 0.02 85 / 0.6);
+  --shadow: oklch(0.4 0.02 70 / 0.35);
+  --close-hover: oklch(0.55 0.17 27);
+}
+
+/* Tint classes: set --c for icon tiles, dots and marks. One per ink (TagDef.color)… */
+.c-nezumi { --c: var(--nezumi); }
+.c-ai { --c: var(--ai); }
+.c-fuji { --c: var(--fuji); }
+.c-koke { --c: var(--koke); }
+.c-kaki { --c: var(--kaki); }
+.c-kuchiba { --c: var(--kuchiba); }
+.c-akari { --c: var(--akari); }
+.c-shu { --c: var(--shu); }
+.c-seiji { --c: var(--seiji); }
+/* …and one per kind (the demo's names). */
+.c-book { --c: var(--ink-2); }
+.c-doc { --c: var(--ink-2); }
+.c-folder { --c: var(--kuchiba); }
+.c-script { --c: var(--ai); }
+.c-person { --c: var(--kaki); }
+.c-place { --c: var(--koke); }
+.c-item { --c: var(--seiji); }
+.c-lore { --c: var(--fuji); }
+.c-research { --c: var(--ai); }
+.c-collection { --c: var(--fuji); }
+.c-codex { --c: var(--kaki); }
+.c-trash { --c: var(--nezumi); }
+.c-search { --c: var(--ink-2); }
+.c-history { --c: var(--ink-2); }
+.c-aside { --c: var(--ink-2); }
+
+/* Derived tokens: a theme may set them, else they follow its own inks.
+   Compare (M3): an addition is a quiet koke wash with an underline, a deletion is struck
+   through in nezumi. The text keeps its ink (tokens.test.ts checks both read >= 4.5:1).
+   Selection and the keyboard focus ring are the lantern's light (P2: one place for both). */
+:root {
+  --ins-bg: color-mix(in oklch, var(--koke) 16%, transparent);
+  --ins-line: var(--koke);
+  --del-ink: var(--nezumi);
+  /* M6b: revision marks, by round (round n → rev-((n − 1) mod 4 + 1)); fuji is round 2 as in the mockup */
+  --rev-1: var(--ai);
+  --rev-2: var(--fuji);
+  --rev-3: var(--kuchiba);
+  --rev-4: var(--kaki);
+  --selection: color-mix(in oklch, var(--akari) 26%, transparent);
+  --focus-ring: color-mix(in oklch, var(--akari) 70%, transparent);
+  --focus-ring-width: 1px;
+}
+/* on paper the ring needs a little more ink to keep 3:1 against a raised surface */
+:root[data-theme='light'] {
+  --focus-ring: color-mix(in oklch, var(--akari) 75%, transparent);
+}

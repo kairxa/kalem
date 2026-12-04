@@ -1,0 +1,43 @@
+---
+source: src/core/tests/project.rs
+expression: "tree_listing(&root, &[&snap.project.id, &snap.tree.manuscript.id])"
+---
+.gitattributes
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.heic binary
+*.docx binary
+*.epub binary
+*.zip binary
+
+.gitignore
+.kalem/local/
+.kalem/cache/
+.kalem/conflicts/
+.kalem/recovery/
+*.kalem-tmp
+*.sync-conflict-*
+*conflicted copy*
+
+.kalem/
+kalem.yaml
+format: 1
+id: <ID1>
+title: Bintang Jatuh
+lang: en
+targets: {project: null, session: null, unit: words}
+labels: [scene, chapter, interlude]
+statuses: [todo, draft, revised, done]
+
+manuscript/
+manuscript/_folder.yaml
+id: <ID2>
+title: Manuscript
+order: []
+
+trash/

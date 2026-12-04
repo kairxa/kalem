@@ -1,0 +1,401 @@
+<script lang="ts">
+  import { tick } from 'svelte';
+  import { helpTextFor, searchHelp, TOPIC_NAMES, type HelpEntry } from '../../help';
+  import entriesJson from '../../help/entries.json';
+  import { mergeSyncEntries, type SyncHelp } from '../../help/sync';
+  import { highlight, waitForGone, waitForTarget } from '../../help/highlight';
+  import { isNotYetPlace, SHOW_PLACE_NAMES, SHOW_PLACES, showTargetFor, type CompactKind, type ShowPlace } from '../../help/show';
+  import { getLocale, t } from '../../i18n';
+  import type { BinderNode } from '../../ipc/types/BinderNode';
+  import { mobile } from '../../mobile/hooks.svelte';
+  import { shortcutsFor } from '../../platform';
+  import { binder } from '../../stores/binder.svelte';
+  import { board } from '../../stores/board.svelte';
+  import { editorSession } from '../../stores/editorSession.svelte';
+  import { history } from '../../stores/history.svelte';
+  import { project } from '../../stores/project.svelte';
+  import { ui } from '../../stores/ui.svelte';
+  import { update } from '../../update/update.svelte';
+  import { revealSection } from '../binder/reveal';
+  import Icon from '../ui/Icon.svelte';
+
+  let { onclose, syncHelp }: { onclose: () => void; syncHelp: SyncHelp | null } = $props();
+
+  const uid = $props.id();
+  const baseEntries = entriesJson as HelpEntry[];
+  const entries = $derived(syncHelp ? mergeSyncEntries(baseEntries, syncHelp.entries) : baseEntries);
+  const lang = $derived(getLocale());
+  const topics = $derived(syncHelp ? [...TOPIC_NAMES[lang], syncHelp.topic[lang]] : TOPIC_NAMES[lang]);
+  const topBar = $derived(!mobile.isCompact);
+  const found = $derived(searchHelp(entries, ui.helpQuery, lang, topics, undefined, topBar));
+  const groups = $derived.by(() => {
+    const byTopic = new Map<number, HelpEntry[]>();
+    for (const e of found) {
+      const list = byTopic.get(e.topic) ?? [];
+      list.push(e);
+      byTopic.set(e.topic, list);
+    }
+    return [...byTopic].sort(([a], [b]) => a - b);
+  });
+
+  async function openGuide() {
+    if (await project.openGuide(getLocale())) {
+      void update.markNoteSeen();
+      onclose();
+      setTimeout(() => editorSession.focus());
+    }
+  }
+
+  function onSearchKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && ui.helpQuery) {
+      e.preventDefault();
+      e.stopPropagation();
+      ui.helpQuery = '';
+    }
+  }
+
+  function firstDoc(node: BinderNode): string | null {
+    if (node.kind === 'doc') return node.id;
+    for (const child of node.children) {
+      const id = firstDoc(child);
+      if (id) return id;
+    }
+    return null;
+  }
+
+  async function ensureScene(): Promise<void> {
+    if (!binder.tree) return;
+    const at = editorSession.activeId ? binder.find(editorSession.activeId) : null;
+    if (at && at.node.kind === 'doc' && !at.inTrash) return;
+    const id = firstDoc(binder.tree.manuscript);
+    if (id) await binder.select(id);
+  }
+
+  const manuscriptEmpty = $derived.by(() => {
+    const tree = binder.tree;
+    return !!tree && firstDoc(tree.manuscript) === null;
+  });
+
+  const compactKind = $derived<CompactKind>(
+    mobile.isPhone ? 'phone' : mobile.isTabletPortrait ? 'tablet' : null,
+  );
+
+  async function navigate(place: ShowPlace): Promise<void> {
+    if (isNotYetPlace(place, compactKind)) {
+      mobile.openNotYet(place);
+      return;
+    }
+    if (mobile.active) mobile.closeNotYet();
+    switch (place) {
+      case 'save-state':
+      case 'format':
+      case 'status-chip':
+        if (mobile.isCompact) mobile.closeLayers();
+        if (ui.view !== 'write') ui.view = 'write';
+        await ensureScene();
+        break;
+      case 'contents':
+      case 'contents-new':
+        await revealSection('manuscript');
+        break;
+      case 'trash':
+        await revealSection('trash');
+        break;
+      case 'codex':
+        await revealSection('codex');
+        break;
+      case 'research':
+        await revealSection('research');
+        break;
+      case 'corkboard': {
+        if (mobile.isCompact) mobile.closeLayers();
+        const tree = binder.tree;
+        if (tree) board.open({ kind: 'folder', id: tree.manuscript.id });
+        board.show('corkboard');
+        break;
+      }
+      case 'names':
+        if (mobile.isCompact) mobile.closeLayers();
+        ui.view = 'names';
+        break;
+      case 'history':
+        if (mobile.isCompact) mobile.closeLayers();
+        history.tab = 'versions';
+        ui.view = 'history';
+        break;
+      case 'conflicts':
+        if (mobile.isCompact) mobile.closeLayers();
+        history.tab = 'conflicts';
+        ui.view = 'history';
+        break;
+      case 'snapshot':
+        ui.snapshotOpen = true;
+        break;
+      case 'plot':
+        ui.view = 'plot';
+        break;
+      case 'plan':
+        if (mobile.isCompact) mobile.closeLayers();
+        ui.view = 'plan';
+        break;
+      case 'timeline':
+        if (mobile.isCompact) mobile.closeLayers();
+        ui.openTimeline();
+        break;
+      case 'compile':
+        ui.compileOpen = true;
+        break;
+      case 'focus':
+      case 'sync-state':
+        if (mobile.isCompact) mobile.closeLayers();
+        break;
+      case 'marks-setting':
+      case 'language-packs':
+      case 'targets-setting':
+      case 'sync-settings':
+        break;
+    }
+  }
+
+  async function showPlace(place: ShowPlace): Promise<void> {
+    const target = showTargetFor(place, compactKind);
+    if (target.needsProject && !project.info) return;
+    if (target.needsScene && manuscriptEmpty) return;
+    if (place === 'sync-state' && !ui.syncPill) return;
+    if (ui.focus) ui.setFocus(false);
+    if (target.settingsPage) {
+      ui.settingsPage = target.settingsPage;
+    } else {
+      mobile.settingsFromContents = false;
+      if (ui.settingsOpen) ui.settingsOpen = false;
+      await navigate(place);
+      await waitForGone('[data-testid="settings-sheet"]');
+      if (place === 'plot' && !isNotYetPlace(place, compactKind)) ui.plotShowSeq++;
+    }
+    await tick();
+    const el = await waitForTarget(target.selector);
+    if (!el) {
+      if (target.settingsPage) document.querySelector<HTMLElement>(`[data-testid="settings-tab-${target.settingsPage}"]`)?.focus();
+      return;
+    }
+    if (target.focus && target.focusSelector) {
+      highlight(el, { focus: false });
+      const control = document.querySelector<HTMLElement>(target.focusSelector);
+      if (control && !control.matches(':disabled')) control.focus({ preventScroll: true });
+      else document.querySelector<HTMLElement>(`[data-testid="settings-tab-${target.settingsPage}"]`)?.focus();
+    } else if (target.settingsPage && target.focus && el.matches(':disabled')) {
+      highlight(el, { focus: false });
+      document.querySelector<HTMLElement>(`[data-testid="settings-tab-${target.settingsPage}"]`)?.focus();
+    } else {
+      highlight(el, { focus: target.focus });
+    }
+    ui.showMessage = '';
+    await tick();
+    const name = place === 'sync-settings' || place === 'sync-state' ? syncHelp?.topic[lang] : SHOW_PLACE_NAMES[place][lang];
+    if (name) ui.showMessage = t('help.showing', { place: name });
+  }
+  function openReport() {
+    ui.settingsOpen = false;
+    ui.openReport(null, () => {
+      ui.openSettings?.('help');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const btn = document.querySelector<HTMLElement>('[data-testid="help-report"]');
+          if (btn?.isConnected) btn.focus();
+          else (document.querySelector<HTMLElement>('[data-testid="settings-open"]') ?? document.querySelector<HTMLElement>('[data-testid="contents-toggle"]'))?.focus();
+        });
+      });
+    });
+  }
+</script>
+
+<section class="group" aria-labelledby="{uid}-guide" data-testid="help-page">
+  <p class="lead" id="{uid}-guide">{t('help.guideLead')}</p>
+  <div class="lead-actions">
+    <button type="button" class="quiet" data-testid="help-guide-open" disabled={project.busy} onclick={openGuide}>
+      {t('help.guideOpen')}
+    </button>
+    <button type="button" class="quiet" data-testid="help-report" aria-haspopup="dialog" onclick={openReport}>
+      {t('report.open')}
+    </button>
+  </div>
+  <div class="search">
+    <label class="visually-hidden" for="{uid}-search">{t('help.searchLabel')}</label>
+    <input
+      id="{uid}-search"
+      type="search"
+      data-testid="help-search"
+      placeholder={t('help.searchPlaceholder')}
+      bind:value={ui.helpQuery}
+      onkeydown={onSearchKey}
+    />
+  </div>
+  {#if groups.length}
+    <p class="visually-hidden" role="status" data-testid="help-count">
+      {found.length === 1 ? t('help.foundOne') : t('help.found', { n: found.length })}
+    </p>
+    {#each groups as [topic, items] (topic)}
+      <h3 class="label-caps" id="{uid}-topic-{topic}" data-topic={topic}>{topics[topic - 1]}</h3>
+      {#each items as entry (entry.slug)}
+        {@const text = helpTextFor(entry, lang, undefined, topBar)}
+        {@const target = entry.show ? SHOW_PLACES[entry.show] : null}
+        <details class="entry" data-testid="help-entry" data-slug={entry.slug}>
+          <summary><span class="chev" aria-hidden="true"><Icon name="chev" size={10} /></span>{text.q}</summary>
+          <p class="answer">{shortcutsFor(text.a)}</p>
+          <p class="where">{t('help.where')} {shortcutsFor(text.where)}</p>
+          {#if target && entry.show}
+            {#if target.needsProject && !project.info}
+              <p class="show-row">
+                <button type="button" class="show" data-testid="help-show" data-place={entry.show} disabled>{t('help.showMe')}</button>
+                <span class="show-hint">{t('help.showFirst')}</span>
+              </p>
+            {:else if target.needsScene && manuscriptEmpty}
+              <p class="show-row">
+                <button type="button" class="show" data-testid="help-show" data-place={entry.show} disabled>{t('help.showMe')}</button>
+                <span class="show-hint">{t('help.showSceneFirst')}</span>
+              </p>
+            {:else if entry.show === 'sync-state' && !ui.syncPill}
+              <p class="show-row">
+                <button type="button" class="show" data-testid="help-show" data-place={entry.show} disabled>{t('help.showMe')}</button>
+                <span class="show-hint" data-testid="help-show-pill-first">{syncHelp?.pillFirst[lang]}</span>
+              </p>
+            {:else}
+              <p class="show-row">
+                <button type="button" class="show" data-testid="help-show" data-place={entry.show} onclick={() => void showPlace(entry.show!)}>{t('help.showMe')}</button>
+              </p>
+            {/if}
+          {/if}
+          {#if text.keys}
+            <p class="keys"><span class="visually-hidden">{t('help.shortcut')} </span><kbd>{shortcutsFor(text.keys)}</kbd></p>
+          {/if}
+        </details>
+      {/each}
+    {/each}
+  {:else}
+    <p class="empty" role="status" data-testid="help-empty">{t('help.empty')}</p>
+  {/if}
+</section>
+
+<style>
+  .group {
+    border-top: 1px solid var(--line-soft);
+    padding: 18px 0 6px;
+  }
+  .lead {
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .lead-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+  }
+  .quiet {
+    padding: 3px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .quiet:hover:not(:disabled) {
+    color: var(--ink);
+    border-color: var(--ink-3);
+  }
+  .quiet:disabled {
+    opacity: 0.5;
+  }
+  .search {
+    margin: 14px 0 4px;
+  }
+  .search input {
+    width: 100%;
+    padding: 5px 8px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--ink);
+  }
+  .search input::placeholder {
+    color: var(--ink-3);
+  }
+  .group h3 {
+    margin: 18px 0 4px;
+    font-weight: 400;
+  }
+  .entry {
+    margin: 0 -6px;
+    padding: 0 6px 8px;
+  }
+  .entry + .entry {
+    border-top: 1px solid var(--line-soft);
+  }
+  .entry + .entry summary {
+    padding-top: 9px;
+  }
+  .entry summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 0;
+    font-size: 14px;
+    color: var(--ink);
+    cursor: pointer;
+    list-style: none;
+  }
+  .entry summary::-webkit-details-marker {
+    display: none;
+  }
+  .entry .chev {
+    display: grid;
+    place-items: center;
+    width: 12px;
+    height: 12px;
+    flex: none;
+    color: var(--ink-3);
+    transition: transform 0.2s;
+  }
+  .entry[open] > summary .chev {
+    transform: rotate(90deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .entry .chev {
+      transition: none;
+    }
+  }
+  .entry p {
+    margin: 0 0 8px 18px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .entry .where {
+    color: var(--ink-3);
+  }
+  .entry .show {
+    padding: 0;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .entry .show:hover:not(:disabled) {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .entry .show:disabled {
+    opacity: 0.5;
+  }
+  .entry .show-hint {
+    margin-left: 8px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .entry .keys {
+    margin-bottom: 4px;
+  }
+  .empty {
+    margin: 18px 0 8px;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+</style>

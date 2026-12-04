@@ -1,0 +1,398 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+import { AI_ENDPOINT, PLAIN_ENDPOINT } from './release';
+
+const AI_HOOK = 'nsis/ai-hooks.nsh';
+const STUB_CONFIG = 'crates/kalem-installer/src/config.rs';
+const STUB_PUBKEY_CHECK = 'stub installer embeds the shipped pubkey';
+const TEST_KEYS = ['src-tauri/tests/fixtures/update/test.key', 'src-tauri/tests/fixtures/update/foreign.key'];
+const SECRET_COMMENT = ['untrusted comment:', 'rsign', 'encrypted', 'secret', 'key'].join(' ');
+const SECRET_MARKERS = [SECRET_COMMENT, Buffer.from(SECRET_COMMENT).toString('base64').slice(0, 56)];
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+
+interface Row { check: string; ok: boolean; detail: string }
+
+const decode = (b64: string) => {
+  try {
+    return Buffer.from(b64, 'base64').toString('utf8');
+  } catch {
+    return '';
+  }
+};
+
+function runChecks(root: string, tracked: string[]): Row[] {
+  const rows: Row[] = [];
+  const push = (check: string, ok: boolean, detail: string) => rows.push({ check, ok, detail });
+  const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
+  const json = (rel: string) => JSON.parse(read(rel));
+
+  const conf = json('src-tauri/tauri.conf.json');
+  const up = conf.plugins?.updater ?? {};
+  const pub = decode(up.pubkey ?? '');
+  const testPubs = TEST_KEYS.map((k) => (existsSync(join(root, `${k}.pub`)) ? read(`${k}.pub`).trim() : '')).filter(Boolean);
+  const problems: string[] = [];
+  if (!/^untrusted comment: minisign public key: [0-9A-F]{16}\n[A-Za-z0-9+/=]{56}\n?$/.test(pub)) problems.push('pubkey is not a minisign public key');
+  if (testPubs.includes((up.pubkey ?? '').trim())) problems.push('pubkey is a test key');
+  if (JSON.stringify(up.endpoints) !== JSON.stringify([PLAIN_ENDPOINT])) problems.push(`endpoints ${JSON.stringify(up.endpoints)}`);
+  if (up.requireSignedVersion !== true) problems.push('requireSignedVersion is not true');
+  if ('allowDowngrades' in up) problems.push('allowDowngrades is set');
+  for (const k of Object.keys(up)) if (/^dangerous/.test(k)) problems.push(`${k} is set`);
+  if (up.windows?.installerArgs !== undefined) problems.push('windows.installerArgs is set');
+  if (up.windows?.installMode !== 'passive') problems.push(`windows.installMode ${JSON.stringify(up.windows?.installMode)}`);
+  if (conf.bundle?.createUpdaterArtifacts) problems.push('bundle.createUpdaterArtifacts is on');
+  push('tauri.conf.json updater', problems.length === 0, problems.length ? problems.join('; ') : `pubkey ${pub.split('\n')[0].slice(-16)}, ${PLAIN_ENDPOINT}, signed version required, passive`);
+
+  const ai = json('src-tauri/tauri.ai.conf.json');
+  const aiProblems: string[] = [];
+  if (JSON.stringify(ai.plugins?.updater?.endpoints) !== JSON.stringify([AI_ENDPOINT])) aiProblems.push(`endpoints ${JSON.stringify(ai.plugins?.updater?.endpoints)}`);
+  if (ai.bundle?.windows?.nsis?.installerHooks !== AI_HOOK) aiProblems.push(`installerHooks ${JSON.stringify(ai.bundle?.windows?.nsis?.installerHooks)}`);
+  else if (!existsSync(join(root, 'src-tauri', AI_HOOK))) aiProblems.push(`${AI_HOOK} is missing`);
+  const aiOther = Object.keys(ai.plugins?.updater ?? {}).filter((k) => k !== 'endpoints');
+  if (aiOther.length) aiProblems.push(`it overrides ${aiOther.join(', ')} (only endpoints may differ)`);
+  push('tauri.ai.conf.json updater', aiProblems.length === 0, aiProblems.length ? aiProblems.join('; ') : `${AI_ENDPOINT}, ${AI_HOOK}`);
+
+  const stubProblems: string[] = [];
+  if (!existsSync(join(root, STUB_CONFIG))) {
+    stubProblems.push(`${STUB_CONFIG} is missing`);
+  } else {
+    const stubSrc = read(STUB_CONFIG);
+    const stubPub = /pub\s+const\s+RELEASE_PUBKEY\s*:\s*&str\s*=\s*"([^"]+)"\s*;/.exec(stubSrc)?.[1]?.trim();
+    const expectedPub = (up.pubkey ?? '').trim();
+    if (!stubPub) stubProblems.push(`RELEASE_PUBKEY not found in ${STUB_CONFIG}`);
+    else if (testPubs.includes(stubPub)) stubProblems.push('RELEASE_PUBKEY is a test key');
+    else if (stubPub !== expectedPub) stubProblems.push(`RELEASE_PUBKEY differs from src-tauri/tauri.conf.json`);
+  }
+  push(STUB_PUBKEY_CHECK, stubProblems.length === 0, stubProblems.length ? stubProblems.join('; ') : STUB_CONFIG);
+
+  const shipped = ['src-tauri/tauri.conf.json', 'src-tauri/tauri.ai.conf.json'];
+  const leaks = shipped.filter((f) => {
+    const c = json(f);
+    return /remote-debugging|127\.0\.0\.1|localhost/.test(JSON.stringify([c.plugins ?? {}, c.app?.windows ?? []]));
+  });
+  push('shipped configs hold no test endpoint or CDP flag', leaks.length === 0, leaks.length ? leaks.join(', ') : shipped.join(', '));
+  const capDir = join(root, 'src-tauri/capabilities');
+  const caps = existsSync(capDir) ? readdirSync(capDir).filter((f) => f.endsWith('.json')) : [];
+  const granting = caps.filter((f) => /"updater:/.test(readFileSync(join(capDir, f), 'utf8')));
+  push('no capability grants updater:*', granting.length === 0, granting.length ? granting.join(', ') : `${caps.length} capability files`);
+  const csp = createHash('sha256').update(JSON.stringify(conf.app?.security?.csp ?? null)).digest('hex');
+  push('the CSP is unchanged since M9b', csp === CSP_SHA256, csp === CSP_SHA256 ? 'sha256 matches' : `sha256 ${csp.slice(0, 12)}…, expected ${CSP_SHA256.slice(0, 12)}…`);
+  const commands = readFileSync(join(root, 'src/lib/ipc/types/commands.ts'), 'utf8');
+  const aiCommands = existsSync(join(root, 'src/lib/ipc/types/ai-commands.ts')) ? readFileSync(join(root, 'src/lib/ipc/types/ai-commands.ts'), 'utf8') : '';
+  const missing = UPDATE_COMMANDS.filter((c) => !commands.includes(`"${c}"`));
+  const inAi = UPDATE_COMMANDS.filter((c) => aiCommands.includes(`"${c}"`));
+  push('update commands are in COMMANDS, not AI_COMMANDS', missing.length + inAi.length === 0, [missing.length ? `missing: ${missing.join(', ')}` : '', inAi.length ? `in AI_COMMANDS: ${inAi.join(', ')}` : ''].filter(Boolean).join('; ') || `${UPDATE_COMMANDS.length} commands`);
+
+  const overlays = readdirSync(join(root, 'src-tauri')).filter((f) => /^tauri\.update-test.*\.conf\.json$/.test(f));
+  const overlayProblems: string[] = [];
+  for (const f of overlays) {
+    const o = json(`src-tauri/${f}`);
+    if (o.identifier !== undefined && o.identifier === conf.identifier) overlayProblems.push(`${f}: the shipped identifier`);
+  }
+  if (overlays.includes('tauri.update-test.conf.json')) {
+    const base = json('src-tauri/tauri.update-test.conf.json');
+    if (typeof base.identifier !== 'string' || base.identifier === conf.identifier) overlayProblems.push('tauri.update-test.conf.json: no identifier of its own');
+    const shippedMain = (conf.app?.windows ?? []).find((w: { label?: string }) => w.label === 'main');
+    const testMain = (base.app?.windows ?? []).find((w: { label?: string }) => w.label === 'main');
+    const { additionalBrowserArgs: _cdp, ...rest } = testMain ?? {};
+    if (!testMain) overlayProblems.push('tauri.update-test.conf.json: no main window (the relaunch would have no CDP)');
+    else if (JSON.stringify(rest) !== JSON.stringify(shippedMain)) overlayProblems.push('tauri.update-test.conf.json: its main window differs from the shipped one beyond additionalBrowserArgs');
+  }
+  push('test overlays keep their own identifier', overlayProblems.length === 0, overlayProblems.length ? overlayProblems.join('; ') : `${overlays.length} overlay(s)`);
+
+  const versions: Record<string, string | undefined> = {
+    'package.json': json('package.json').version,
+    'tauri.conf.json': conf.version,
+    'Cargo.toml': /^\[package\][\s\S]*?^version = "([^"]+)"/m.exec(read('src-tauri/Cargo.toml'))?.[1],
+    'Cargo.lock': /\[\[package\]\]\nname = "kalem"\nversion = "([^"]+)"/.exec(read('Cargo.lock'))?.[1],
+  };
+  const vals = [...new Set(Object.values(versions))];
+  const oneVersion = vals.length === 1 && typeof vals[0] === 'string' && SEMVER.test(vals[0]);
+  push('one version everywhere', oneVersion, Object.entries(versions).map(([k, v]) => `${k} ${v}`).join(', ') + (oneVersion ? '' : ' (bump with bun scripts/bump-version.ts <version>)'));
+
+  const holders = tracked.filter((f) => {
+    if (TEST_KEYS.includes(f)) return false;
+    let text: string;
+    try {
+      text = readFileSync(join(root, f), 'latin1');
+    } catch {
+      return false;
+    }
+    return SECRET_MARKERS.some((m) => text.includes(m));
+  });
+  push('no tracked secret key (but the two test keys)', holders.length === 0, holders.length ? holders.join(', ') : `${tracked.length} files`);
+  return rows;
+}
+
+const STAGING_HOST = ['sync-staging', 'kalem.ink'].join('.');
+const STAGING_SOURCE = {
+  URL: `https://${STAGING_HOST}`,
+  host: STAGING_HOST,
+  cfg: ['kalem', 'staging'].join('_'),
+  env: ['KALEM', 'SYNC', 'STAGING'].join('_'),
+};
+const SHIPPED_SOURCE = ['src', 'public', 'src-tauri/src', 'src-tauri/resources', 'src-tauri/nsis',
+  'src-tauri/capabilities', 'src-tauri/icons', '.cargo', 'src-tauri/.cargo', 'crates'];
+const STAGING_CHECK = 'staging values stay in their source files';
+
+function stagingSource(root: string, files: string[]): Row {
+  const allowed = (file: string) => file.startsWith('src-tauri/src/sync/') ||
+    file === 'src-tauri/build.rs' || file === 'scripts/build-staging.sh';
+  const walk = (dir: string): string[] => {
+    if (!existsSync(join(root, dir))) return [];
+    return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
+      const file = `${dir}/${entry.name}`;
+      if (entry.isDirectory() && !['target', 'node_modules'].includes(entry.name)) return walk(file);
+      return entry.isDirectory() ? [] : [file];
+    });
+  };
+  const candidates = new Set([...files, ...SHIPPED_SOURCE.flatMap(walk),
+    ...readdirSync(root).filter((file) => file.startsWith('.env'))]);
+  const needles = Object.entries(STAGING_SOURCE).map(([name, value]) =>
+    ({ name, narrow: Buffer.from(value), wide: Buffer.from(value, 'utf16le') }));
+  const holders: string[] = [];
+  for (const file of candidates) {
+    if (allowed(file)) continue;
+    const shipped = SHIPPED_SOURCE.some((dir) => file.startsWith(`${dir}/`)) ||
+      file.startsWith('.env') || /^src-tauri\/tauri[^/]*\.json$/.test(file);
+    if (!shipped && !/\.(?:rs|toml|json|jsonc|[cm]?[jt]s|svelte|sh|html|css|ya?ml|ps1|nsi)$/.test(file)) continue;
+    const path = join(root, file);
+    if (!existsSync(path)) continue;
+    const contents = readFileSync(path);
+    const hits = needles.filter(({ narrow, wide }) => contents.includes(narrow) || contents.includes(wide))
+      .map(({ name }) => name);
+    if (hits.length) holders.push(`${file} (${hits.join(', ')})`);
+  }
+  return { check: STAGING_CHECK, ok: holders.length === 0, detail: holders.join(', ') || 'only the allowed source files' };
+}
+
+const GUIDE_RS = 'src-tauri/src/core/guide.rs';
+const GUIDE_DIR = 'src-tauri/resources/guide';
+const GUIDE_CHECK = 'GUIDE_VERSION bumped when guide scenes change';
+
+function parseGuideVersions(source: string): { base: number; syncOffset: number; android: number | null } | null {
+  const base = /\bconst\s+BASE_GUIDE_VERSION\s*:\s*u32\s*=\s*(\d+)\s*;/.exec(source)?.[1];
+  const syncOffset = /\bpub\s+const\s+GUIDE_VERSION\s*:\s*u32\s*=\s*BASE_GUIDE_VERSION\s*\+\s*if\s+cfg!\(\s*feature\s*=\s*"sync"\s*\)\s*\{\s*(\d+)\s*\}\s*else\s*\{\s*0\s*\}\s*;/.exec(source)?.[1];
+  const android = /\bconst\s+ANDROID_GUIDE_VERSION\s*:\s*u32\s*=\s*(\d+)\s*;/.exec(source)?.[1];
+  if (base === undefined || syncOffset === undefined) return null;
+  return { base: Number(base), syncOffset: Number(syncOffset), android: android === undefined ? null : Number(android) };
+}
+
+function isAndroidGuideScene(relPath: string): boolean {
+  const name = relPath.slice(relPath.lastIndexOf('/') + 1);
+  return name.endsWith('.android.md');
+}
+
+function isSyncGuideScene(relPath: string): boolean {
+  const name = relPath.slice(relPath.lastIndexOf('/') + 1);
+  return name.endsWith('.sync.md') || name.startsWith('13-');
+}
+
+function checkGuideVersionBump(changedScenes: string[], prevSource: string, curSource: string): Row {
+  const cur = parseGuideVersions(curSource);
+  if (!cur) return { check: GUIDE_CHECK, ok: false, detail: `could not parse versions in ${GUIDE_RS}` };
+  if (cur.syncOffset <= 0) return { check: GUIDE_CHECK, ok: false, detail: `Sync offset must stay > 0 (got ${cur.syncOffset})` };
+  const scenes = changedScenes.filter((f) => f.endsWith('.md'));
+  if (scenes.length === 0) return { check: GUIDE_CHECK, ok: true, detail: `no guide scenes changed (base ${cur.base}, sync ${cur.base + cur.syncOffset}, android ${cur.android ?? 0})` };
+  const prev = parseGuideVersions(prevSource);
+  if (!prev) return { check: GUIDE_CHECK, ok: false, detail: `could not parse baseline versions in ${GUIDE_RS}` };
+  const androidChanged = scenes.some((f) => isAndroidGuideScene(f));
+  const nonAndroid = scenes.filter((f) => !isAndroidGuideScene(f));
+  const baseChanged = nonAndroid.some((f) => !isSyncGuideScene(f));
+  const syncChanged = nonAndroid.some((f) => isSyncGuideScene(f));
+  const problems: string[] = [];
+  if (baseChanged && cur.base <= prev.base) {
+    problems.push(`base guide scene changed without bumping BASE_GUIDE_VERSION (still ${cur.base})`);
+  }
+  if (syncChanged && cur.base + cur.syncOffset <= prev.base + prev.syncOffset) {
+    problems.push(`Sync guide scene changed without bumping GUIDE_VERSION (still ${cur.base + cur.syncOffset})`);
+  }
+  if (androidChanged) {
+    const prevAndroid = prev.android ?? 0;
+    const curAndroid = cur.android ?? 0;
+    if (curAndroid <= prevAndroid) {
+      problems.push(`Android guide scene changed without bumping ANDROID_GUIDE_VERSION (still ${curAndroid})`);
+    }
+  }
+  return {
+    check: GUIDE_CHECK,
+    ok: problems.length === 0,
+    detail: problems.length
+      ? `${problems.join('; ')} — changed: ${scenes.join(', ')}`
+      : `bumped ${prev.base}/${prev.base + prev.syncOffset}/a${prev.android ?? 0} -> ${cur.base}/${cur.base + cur.syncOffset}/a${cur.android ?? 0} (${scenes.length} scene file(s))`,
+  };
+}
+
+function gitText(root: string, args: string[]): string | null {
+  try {
+    return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return null;
+  }
+}
+
+function guideVersionBump(root: string): Row {
+  const curPath = join(root, GUIDE_RS);
+  if (!existsSync(curPath)) return { check: GUIDE_CHECK, ok: false, detail: `missing ${GUIDE_RS}` };
+  const curSource = readFileSync(curPath, 'utf8');
+  const mergeBase = gitText(root, ['merge-base', 'origin/main', 'HEAD'])?.trim();
+  const baseRef = mergeBase || (gitText(root, ['rev-parse', '--verify', '--quiet', 'HEAD']) ? 'HEAD' : null);
+  if (!baseRef) return checkGuideVersionBump([], curSource, curSource);
+  const prevSource = gitText(root, ['show', `${baseRef}:${GUIDE_RS}`]);
+  if (prevSource === null) return checkGuideVersionBump([], curSource, curSource);
+  const diffOut = gitText(root, ['diff', '--name-only', '-z', baseRef, '--', GUIDE_DIR]) ?? '';
+  const untrackedOut = gitText(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', GUIDE_DIR]) ?? '';
+  const changed = [...new Set([...diffOut.split('\0'), ...untrackedOut.split('\0')].filter(Boolean))];
+  return checkGuideVersionBump(changed, prevSource, curSource);
+}
+
+function tracked(root: string): string[] {
+  return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
+}
+
+function report(rows: Row[]): number {
+  for (const r of rows) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.check.padEnd(48)} ${r.detail}`);
+  const bad = rows.filter((r) => !r.ok).length;
+  console.log(bad ? `update config: ${bad} FAILED` : 'update config: ok');
+  return bad ? 1 : 0;
+}
+
+const CSP_SHA256 = 'fa8f85d8175249c65cf48cb4d1fad160ad3f0e2f86e09259d58301c034202af5';
+const UPDATE_COMMANDS = ['update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart'];
+
+const COPY = ['package.json', 'src-tauri/tauri.conf.json', 'src-tauri/tauri.ai.conf.json', 'src-tauri/tauri.update-test.conf.json', 'src/lib/ipc/types/commands.ts', 'src/lib/ipc/types/ai-commands.ts', 'src-tauri/Cargo.toml', 'Cargo.lock', `src-tauri/${AI_HOOK}`, STUB_CONFIG, ...TEST_KEYS.map((k) => `${k}.pub`), ...TEST_KEYS];
+
+function selfTest(root = '.'): number {
+  const tmp = mkdtempSync(join(tmpdir(), 'kalem-update-config-'));
+  let failed = 0;
+  try {
+    let n = 0;
+    const world = (mutate?: (dir: string) => void, extraTracked: string[] = []) => {
+      const d = join(tmp, `w${n++}`);
+      for (const f of COPY) {
+        if (!existsSync(join(root, f))) continue;
+        mkdirSync(dirname(join(d, f)), { recursive: true });
+        writeFileSync(join(d, f), readFileSync(join(root, f)));
+      }
+      mkdirSync(join(d, 'src-tauri/capabilities'), { recursive: true });
+      for (const f of readdirSync(join(root, 'src-tauri/capabilities'))) writeFileSync(join(d, 'src-tauri/capabilities', f), readFileSync(join(root, 'src-tauri/capabilities', f)));
+      mutate?.(d);
+      const files = [...COPY.filter((f) => existsSync(join(d, f))), ...extraTracked];
+      return [...runChecks(d, files), stagingSource(d, files)];
+    };
+    const editJson = (d: string, rel: string, f: (o: Record<string, any>) => void) => {
+      const o = JSON.parse(readFileSync(join(d, rel), 'utf8'));
+      f(o);
+      writeFileSync(join(d, rel), JSON.stringify(o, null, 2));
+    };
+    const expect = (name: string, rows: Row[], check: string | null, detail?: RegExp) => {
+      const bad = rows.filter((r) => !r.ok);
+      const hit = check === null ? bad.length === 0 :
+        bad.some((row) => row.check === check && (!detail || detail.test(row.detail)));
+      console.log(`${hit ? 'ok  ' : 'FAIL'} ${name}${hit ? '' : `: failing ${JSON.stringify(bad)}`}`);
+      if (!hit) failed++;
+    };
+    const sourceControls = ['https://' + 'sync-staging.' + 'kalem.ink',
+      'sync-staging.' + 'kalem.ink', 'kalem_' + 'staging', 'KALEM_SYNC_' + 'STAGING'];
+    const sourceForms = ['URL', 'host', 'cfg', 'env'];
+    for (const [i, value] of sourceControls.entries()) {
+      const file = 'src-tauri/src/elsewhere.rs';
+      for (const allowed of ['src-tauri/src/sync/local.rs', 'src-tauri/build.rs', 'scripts/build-staging.sh', file]) {
+        const rows = world((d) => {
+          mkdirSync(dirname(join(d, allowed)), { recursive: true });
+          writeFileSync(join(d, allowed), value);
+        }, [allowed]);
+        expect(`staging source value ${i + 1} in ${allowed}`, rows, allowed === file ? STAGING_CHECK : null,
+          new RegExp(`[(, ]${sourceForms[i]}[,)]`));
+      }
+    }
+    for (const file of ['public/public-asset.txt', 'src-tauri/nsis/local.nsh',
+      '.cargo/config.local.toml', 'src-tauri/.cargo/config.toml']) {
+      const value = file.includes('.cargo/') ? `[env]\n${sourceControls[3]} = "1"` : sourceControls[1];
+      expect(`staging source in ${file}`, world((d) => {
+        mkdirSync(dirname(join(d, file)), { recursive: true });
+        writeFileSync(join(d, file), value);
+      }), STAGING_CHECK);
+    }
+    expect('the repo as it is passes', world(), null);
+    expect('dangerousInsecureTransportProtocol planted', world((d) => editJson(d, 'src-tauri/tauri.conf.json', (o) => (o.plugins.updater.dangerousInsecureTransportProtocol = true))), 'tauri.conf.json updater');
+    expect('the test pubkey swapped in', world((d) => editJson(d, 'src-tauri/tauri.conf.json', (o) => (o.plugins.updater.pubkey = readFileSync(join(d, `${TEST_KEYS[0]}.pub`), 'utf8').trim()))), 'tauri.conf.json updater');
+    expect('the test pubkey planted in the stub installer', world((d) => {
+      const f = join(d, STUB_CONFIG);
+      const testPub = readFileSync(join(d, `${TEST_KEYS[0]}.pub`), 'utf8').trim();
+      writeFileSync(f, readFileSync(f, 'utf8').replace(/pub const RELEASE_PUBKEY: &str = "[^"]+";/, `pub const RELEASE_PUBKEY: &str = "${testPub}";`));
+    }), STUB_PUBKEY_CHECK);
+    expect('a drifted pubkey in the stub installer', world((d) => {
+      const f = join(d, STUB_CONFIG);
+      writeFileSync(f, readFileSync(f, 'utf8').replace(/pub const RELEASE_PUBKEY: &str = "[^"]+";/, 'pub const RELEASE_PUBKEY: &str = "ZHJpZnRlZA==";'));
+    }), STUB_PUBKEY_CHECK);
+    expect('requireSignedVersion off', world((d) => editJson(d, 'src-tauri/tauri.conf.json', (o) => (o.plugins.updater.requireSignedVersion = false))), 'tauri.conf.json updater');
+    expect('a loopback endpoint in the shipped config', world((d) => editJson(d, 'src-tauri/tauri.conf.json', (o) => (o.plugins.updater.endpoints = ['http://127.0.0.1:47613/alpha.json']))), 'shipped configs hold no test endpoint or CDP flag');
+    expect('the AI config pointing at the plain manifest', world((d) => editJson(d, 'src-tauri/tauri.ai.conf.json', (o) => (o.plugins.updater.endpoints = [PLAIN_ENDPOINT]))), 'tauri.ai.conf.json updater');
+    expect('an update command in AI_COMMANDS', world((d) => {
+      const f = join(d, 'src/lib/ipc/types/ai-commands.ts');
+      writeFileSync(f, readFileSync(f, 'utf8').replace('[', '["update_check", '));
+    }), 'update commands are in COMMANDS, not AI_COMMANDS');
+    expect('a changed CSP', world((d) => editJson(d, 'src-tauri/tauri.conf.json', (o) => (o.app.security.csp += "; frame-src 'self'"))), 'the CSP is unchanged since M9b');
+    expect('updater:default granted', world((d) => editJson(d, 'src-tauri/capabilities/default.json', (o) => o.permissions.push('updater:default'))), 'no capability grants updater:*');
+    expect('a version that differs in package.json', world((d) => editJson(d, 'package.json', (o) => (o.version = `${o.version}-drift`))), 'one version everywhere');
+    expect('a copy of test.key under docs/', world((d) => {
+      mkdirSync(join(d, 'docs'), { recursive: true });
+      writeFileSync(join(d, 'docs/leak.txt'), readFileSync(join(d, TEST_KEYS[0])));
+    }, ['docs/leak.txt']), 'no tracked secret key (but the two test keys)');
+    expect('an overlay with the shipped identifier', world((d) => writeFileSync(join(d, 'src-tauri/tauri.update-test.conf.json'), JSON.stringify({ identifier: 'ink.kalem' }))), 'test overlays keep their own identifier');
+    const baseOverlay = () => JSON.parse(readFileSync(join(root, 'src-tauri/tauri.update-test.conf.json'), 'utf8'));
+    expect('the base overlay without an identifier', world((d) => {
+      const o = baseOverlay();
+      delete o.identifier;
+      writeFileSync(join(d, 'src-tauri/tauri.update-test.conf.json'), JSON.stringify(o));
+    }), 'test overlays keep their own identifier');
+    expect("the base overlay's window drifting from the shipped one", world((d) => {
+      const o = baseOverlay();
+      o.app.windows[0].width = 999;
+      writeFileSync(join(d, 'src-tauri/tauri.update-test.conf.json'), JSON.stringify(o));
+    }), 'test overlays keep their own identifier');
+    const guideSrc = (base: number, syncOffset: number, android?: number) =>
+      `const BASE_GUIDE_VERSION: u32 = ${base};\npub const GUIDE_VERSION: u32 = BASE_GUIDE_VERSION + if cfg!(feature = "sync") { ${syncOffset} } else { 0 };\n${android === undefined ? '' : `const ANDROID_GUIDE_VERSION: u32 = ${android};\n`}`;
+    expect('unchanged guide scenes pass', [checkGuideVersionBump([], guideSrc(5, 14, 1), guideSrc(5, 14, 1))], null);
+    expect('base guide scene changed without bumping BASE_GUIDE_VERSION', [checkGuideVersionBump([`${GUIDE_DIR}/en/01-start-here.md`], guideSrc(5, 14, 1), guideSrc(5, 14, 1))], GUIDE_CHECK);
+    expect('base guide scene changed with only Sync offset bumped', [checkGuideVersionBump([`${GUIDE_DIR}/en/01-start-here.md`], guideSrc(5, 14, 1), guideSrc(5, 15, 1))], GUIDE_CHECK);
+    expect('base guide scene changed with BASE_GUIDE_VERSION bumped', [checkGuideVersionBump([`${GUIDE_DIR}/en/01-start-here.md`], guideSrc(5, 14, 1), guideSrc(6, 14, 1))], null);
+    expect('Sync guide scene changed without bumping GUIDE_VERSION', [checkGuideVersionBump([`${GUIDE_DIR}/en/13-sync.md`], guideSrc(5, 14, 1), guideSrc(5, 14, 1))], GUIDE_CHECK);
+    expect('Sync sibling scene changed without bumping GUIDE_VERSION', [checkGuideVersionBump([`${GUIDE_DIR}/id/07-history.sync.md`], guideSrc(5, 14, 1), guideSrc(5, 14, 1))], GUIDE_CHECK);
+    expect('Sync guide scene changed with Sync offset bumped', [checkGuideVersionBump([`${GUIDE_DIR}/en/13-sync.md`], guideSrc(5, 14, 1), guideSrc(5, 15, 1))], null);
+    expect('Sync guide scene changed with BASE_GUIDE_VERSION bumped', [checkGuideVersionBump([`${GUIDE_DIR}/en/13-sync.md`], guideSrc(5, 14, 1), guideSrc(6, 14, 1))], null);
+    expect('Android guide scene changed without bumping ANDROID_GUIDE_VERSION', [checkGuideVersionBump([`${GUIDE_DIR}/en/01-start-here.android.md`], guideSrc(5, 14, 1), guideSrc(5, 14, 1))], GUIDE_CHECK);
+    expect('Android guide scene introduced with ANDROID_GUIDE_VERSION = 1 passes without bumping BASE', [checkGuideVersionBump([`${GUIDE_DIR}/en/01-start-here.android.md`], guideSrc(5, 14), guideSrc(5, 14, 1))], null);
+    expect('Android guide scene changed with ANDROID_GUIDE_VERSION bumped passes without bumping BASE', [checkGuideVersionBump([`${GUIDE_DIR}/en/01-start-here.android.md`], guideSrc(5, 14, 1), guideSrc(5, 14, 2))], null);
+    expect('zero Sync offset fails', [checkGuideVersionBump([], guideSrc(5, 14, 1), guideSrc(5, 0, 1))], GUIDE_CHECK);
+    const guideRepo = join(tmp, 'guide-git');
+    mkdirSync(join(guideRepo, 'src-tauri/src/core'), { recursive: true });
+    mkdirSync(join(guideRepo, `${GUIDE_DIR}/en`), { recursive: true });
+    writeFileSync(join(guideRepo, GUIDE_RS), guideSrc(5, 14));
+    writeFileSync(join(guideRepo, `${GUIDE_DIR}/en/13-sync.md`), '# Sync\n');
+    execFileSync('git', ['init', '-q'], { cwd: guideRepo });
+    execFileSync('git', ['add', '.'], { cwd: guideRepo });
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'init'], { cwd: guideRepo });
+    expect('git guide repo clean passes', [guideVersionBump(guideRepo)], null);
+    writeFileSync(join(guideRepo, `${GUIDE_DIR}/en/13-sync.md`), '# Sync updated\n');
+    expect('git guide repo dirty Sync scene without bump fails', [guideVersionBump(guideRepo)], GUIDE_CHECK);
+    writeFileSync(join(guideRepo, GUIDE_RS), guideSrc(5, 15));
+    expect('git guide repo dirty Sync scene with bump passes', [guideVersionBump(guideRepo)], null);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  console.log(failed ? `self-test: ${failed} FAILED` : 'self-test: ok');
+  return failed ? 1 : 0;
+}
+
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  if (args.includes('--self-test')) process.exit(selfTest());
+  const files = tracked('.');
+  const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  process.exit(report([...runChecks('.', files), stagingSource('.', [...files, ...untracked]), guideVersionBump('.')]));
+}

@@ -1,0 +1,93 @@
+{
+ "_comment": "title -> file stem. Checked against Rust stem_for_title (naming.rs) and the mock's stemFromTitle (mock-backend.test.ts).",
+ "cases": [
+  [
+   "Rooftop",
+   "Rooftop"
+  ],
+  [
+   "Bab 1 Pulang",
+   "Bab 1 Pulang"
+  ],
+  [
+   "Bab 1: Pulang?",
+   "Bab 1 Pulang"
+  ],
+  [
+   " a/b\\c *d* \"e\" <f> |g| ",
+   "abc d e f g"
+  ],
+  [
+   "line\none\ttab",
+   "line one tab"
+  ],
+  [
+   "two   spaces",
+   "two spaces"
+  ],
+  [
+   "bell\u0007",
+   "bell"
+  ],
+  [
+   "...hidden",
+   "hidden"
+  ],
+  [
+   "The end...",
+   "The end"
+  ],
+  [
+   "???",
+   "untitled"
+  ],
+  [
+   "   ",
+   "untitled"
+  ],
+  [
+   "_folder",
+   "untitled"
+  ],
+  [
+   "CON",
+   "CON_"
+  ],
+  [
+   "nul.txt",
+   "nul_.txt"
+  ],
+  [
+   "Lpt1",
+   "Lpt1_"
+  ],
+  [
+   "com0",
+   "com0"
+  ],
+  [
+   "Console",
+   "Console"
+  ],
+  [
+   "Café Mélancolie",
+   "Café Mélancolie"
+  ],
+  [
+   "駅のホーム",
+   "駅のホーム"
+  ],
+  [
+   "Satō: Yūki",
+   "Satō Yūki"
+  ],
+  [
+   "ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ",
+   "ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ"
+  ],
+  [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  end",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ]
+ ]
+}

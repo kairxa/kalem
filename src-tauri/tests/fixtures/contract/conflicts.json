@@ -1,0 +1,207 @@
+{
+ "about": "M3 contract for sync-conflict detection (src/lib/ipc/contract.md § Sync conflicts). For each case: a file at `path` appears; `siblings` exist next to it; `same_id` says whether its frontmatter/yaml `id` equals the original's (null: the file has no id to compare). `expect` is null (not a conflict copy: left alone, e.g. adopted as a scene as before) or the source and the original's project-relative path. Rules: Syncthing `<stem>.sync-conflict-<8 digits>-<6 digits>[-<7 [A-Z0-9]>]<ext>`; Dropbox `<stem> (<anything>conflicted copy<anything>)[ (<n>)]<ext>`; OneDrive (only when the project is under a OneDrive folder: `onedrive`, default true; and only for Kalem's own files: .md, _folder.yaml, kalem.yaml, collections.yaml) `<stem>-<MACHINE><ext>` where MACHINE is 1-15 of [A-Z0-9-], starts with [A-Z0-9] and holds a letter, the sibling `<stem><ext>` exists, and (for .md, _folder.yaml, kalem.yaml) both have the same id; split points are tried left to right. `ours` lists names of our own copies in .kalem/conflicts/ (`<stem>.<doc id>.<unix secs>.theirs.md`) and what conflicts_list reports for them. Rust and the mock both run every case.",
+ "cases": [
+  {
+   "name": "Syncthing scene",
+   "path": "manuscript/kedatangan/rooftop.sync-conflict-20261022-101500-ABCDEFG.md",
+   "siblings": [
+    "manuscript/kedatangan/rooftop.md"
+   ],
+   "same_id": true,
+   "expect": {
+    "source": "syncthing",
+    "original": "manuscript/kedatangan/rooftop.md"
+   }
+  },
+  {
+   "name": "Syncthing _folder.yaml",
+   "path": "manuscript/kedatangan/_folder.sync-conflict-20261022-101500-ABCDEFG.yaml",
+   "siblings": [
+    "manuscript/kedatangan/_folder.yaml"
+   ],
+   "same_id": true,
+   "expect": {
+    "source": "syncthing",
+    "original": "manuscript/kedatangan/_folder.yaml"
+   }
+  },
+  {
+   "name": "Syncthing without the device suffix (older versions)",
+   "path": "collections.sync-conflict-20261022-101500.yaml",
+   "siblings": [
+    "collections.yaml"
+   ],
+   "same_id": null,
+   "expect": {
+    "source": "syncthing",
+    "original": "collections.yaml"
+   }
+  },
+  {
+   "name": "Dropbox with a name",
+   "path": "manuscript/kedatangan/rooftop (Kai's conflicted copy 2026-10-22).md",
+   "siblings": [
+    "manuscript/kedatangan/rooftop.md"
+   ],
+   "same_id": true,
+   "expect": {
+    "source": "dropbox",
+    "original": "manuscript/kedatangan/rooftop.md"
+   }
+  },
+  {
+   "name": "Dropbox without a name, kalem.yaml",
+   "path": "kalem (conflicted copy 2026-10-22).yaml",
+   "siblings": [
+    "kalem.yaml"
+   ],
+   "same_id": true,
+   "expect": {
+    "source": "dropbox",
+    "original": "kalem.yaml"
+   }
+  },
+  {
+   "name": "Dropbox with a counter",
+   "path": "manuscript/kedatangan/rooftop (Kai's conflicted copy 2026-10-22) (1).md",
+   "siblings": [
+    "manuscript/kedatangan/rooftop.md"
+   ],
+   "same_id": true,
+   "expect": {
+    "source": "dropbox",
+    "original": "manuscript/kedatangan/rooftop.md"
+   }
+  },
+  {
+   "name": "Dropbox, Japanese file name",
+   "path": "manuscript/departure/駅のホーム (Mara's conflicted copy 2026-10-22).md",
+   "siblings": [
+    "manuscript/departure/駅のホーム.md"
+   ],
+   "same_id": true,
+   "expect": {
+    "source": "dropbox",
+    "original": "manuscript/departure/駅のホーム.md"
+   }
+  },
+  {
+   "name": "OneDrive machine suffix with a hyphen",
+   "path": "manuscript/kedatangan/rooftop-DESKTOP-AB12CD3.md",
+   "siblings": [
+    "manuscript/kedatangan/rooftop.md"
+   ],
+   "same_id": true,
+   "expect": {
+    "source": "onedrive",
+    "original": "manuscript/kedatangan/rooftop.md"
+   }
+  },
+  {
+   "name": "OneDrive collections.yaml (no id to compare)",
+   "path": "collections-LAPTOP7.yaml",
+   "siblings": [
+    "collections.yaml"
+   ],
+   "same_id": null,
+   "expect": {
+    "source": "onedrive",
+    "original": "collections.yaml"
+   }
+  },
+  {
+   "name": "OneDrive pattern outside a OneDrive folder: a scene, not a copy",
+   "path": "manuscript/kedatangan/rooftop-DESKTOP-AB12CD3.md",
+   "siblings": [
+    "manuscript/kedatangan/rooftop.md"
+   ],
+   "same_id": true,
+   "onedrive": false,
+   "expect": null
+  },
+  {
+   "name": "OneDrive pattern on the writer's own file (not Kalem's): left alone",
+   "path": "research/report-FINAL.pdf",
+   "siblings": [
+    "research/report.pdf"
+   ],
+   "same_id": null,
+   "expect": null
+  },
+  {
+   "name": "Syncthing outside a OneDrive folder is still a copy",
+   "path": "manuscript/kedatangan/rooftop.sync-conflict-20261022-101500-ABCDEFG.md",
+   "siblings": [
+    "manuscript/kedatangan/rooftop.md"
+   ],
+   "same_id": true,
+   "onedrive": false,
+   "expect": {
+    "source": "syncthing",
+    "original": "manuscript/kedatangan/rooftop.md"
+   }
+  },
+  {
+   "name": "OneDrive pattern, but a different id: a real scene",
+   "path": "manuscript/kedatangan/notes-DRAFT.md",
+   "siblings": [
+    "manuscript/kedatangan/notes.md"
+   ],
+   "same_id": false,
+   "expect": null
+  },
+  {
+   "name": "OneDrive pattern, but no original next to it",
+   "path": "manuscript/kedatangan/rooftop-LAPTOP.md",
+   "siblings": [],
+   "same_id": null,
+   "expect": null
+  },
+  {
+   "name": "lower-case suffix is not a machine name",
+   "path": "manuscript/kedatangan/rooftop-Desktop-ab.md",
+   "siblings": [
+    "manuscript/kedatangan/rooftop.md"
+   ],
+   "same_id": true,
+   "expect": null
+  },
+  {
+   "name": "machine names are at most 15 characters",
+   "path": "manuscript/kedatangan/rooftop-ABCDEFGHIJKLMNOP.md",
+   "siblings": [
+    "manuscript/kedatangan/rooftop.md"
+   ],
+   "same_id": true,
+   "expect": null
+  },
+  {
+   "name": "words, not the pattern",
+   "path": "manuscript/kedatangan/sync-conflict notes.md",
+   "siblings": [],
+   "same_id": null,
+   "expect": null
+  },
+  {
+   "name": "a plain scene",
+   "path": "manuscript/kedatangan/rooftop.md",
+   "siblings": [],
+   "same_id": null,
+   "expect": null
+  }
+ ],
+ "ours": [
+  {
+   "name": "our doc_write conflict copy",
+   "file": "rooftop.k7f3q2xd.1792630000.theirs.md",
+   "doc_id": "k7f3q2xd",
+   "source": "kalem"
+  },
+  {
+   "name": "a Japanese stem",
+   "file": "駅のホーム.m4ta8ke1.1792630000.theirs.md",
+   "doc_id": "m4ta8ke1",
+   "source": "kalem"
+  }
+ ]
+}

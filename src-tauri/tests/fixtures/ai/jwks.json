@@ -1,0 +1,12 @@
+{
+  "keys": [
+    {
+      "kty": "RSA",
+      "kid": "kalem-test-1",
+      "use": "sig",
+      "alg": "RS256",
+      "n": "5oCFTht1w_QZEhCYm2YLt7DBbWATID8h7THjs0cWL6iKsvMF3n9leqNRYsxz7SCqizMk3-47JVhP9V72geXHpuMJrBn9LYnhtKkTH13n--guEGzvW7ooKlZxC9BNw874gDnv2OkSQV4hNwhJVK-8rZev6vLngBC9peH7XIndDzGDifGXLrdOnmFNWkQEclw2_id93p94Nn5TIVWdOW1UcpPXWBmYWBPoezZYrM52CRWmLu6BOxaG8M3h1rJoAD8-7cWCzXs-YQIuZFA2Qz_hsmFw9Xaet9SPfq1Ztj3z8xuB6v7oGOSQJtPobPq2cRg7VF-BDNYB7fRd39FmghqJUw",
+      "e": "AQAB"
+    }
+  ]
+}

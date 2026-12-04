@@ -1,0 +1,493 @@
+{
+  "_doc": "M5b contract (ARCHITECTURE §12 M5b #1, contract § Assets). Run by Rust core/assets.rs tests and Vitest src/lib/assets.test.ts. want null = the reference can't point into the project. round_trip: resolve(doc, relative(doc, asset)) == asset for every pair. prepare: each e2e/fixtures/images file through asset_add (ext written, converted, pixel size), run by Rust core/tests/assets.rs and the mock's src/dev/mock-assets.test.ts. refusals: the exact `invalid` message of each refusal code (the frontend's image.reason.<code>; `convert` is followed by `: <detail>`), and the fixtures refused with each.",
+  "resolve": [
+    {
+      "doc": "manuscript/arrival/rooftop.md",
+      "src": "../../_assets/lanterns-0f3a9c21b7d4.png",
+      "want": "_assets/lanterns-0f3a9c21b7d4.png",
+      "why": "as written at insert, two folders deep"
+    },
+    {
+      "doc": "manuscript/arrival/rooftop.md",
+      "src": "../_assets/x.png",
+      "want": "_assets/x.png",
+      "why": "wrong depth after a move: still the project's _assets"
+    },
+    {
+      "doc": "trash/rooftop.md",
+      "src": "../../../_assets/x.png",
+      "want": "_assets/x.png",
+      "why": "a trashed doc keeps its images"
+    },
+    {
+      "doc": "notes.md",
+      "src": "_assets/x.png",
+      "want": "_assets/x.png",
+      "why": "a doc at the root"
+    },
+    {
+      "doc": "codex/characters/mara.md",
+      "src": "../../_assets/x.png",
+      "want": "_assets/x.png",
+      "why": "a Codex entry"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "<../../_assets/x y.png>",
+      "want": "_assets/x y.png",
+      "why": "angle-bracket destination"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "../../_assets/x%20y.png",
+      "want": "_assets/x y.png",
+      "why": "percent-encoded space"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "  ../../_assets/x.png  ",
+      "want": "_assets/x.png",
+      "why": "surrounding spaces"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "../../_assets/x.png?raw=1",
+      "want": "_assets/x.png",
+      "why": "query cut"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "../../_assets/x.png#frag",
+      "want": "_assets/x.png",
+      "why": "fragment cut"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "..%2F..%2F_assets%2Fx.png",
+      "want": "_assets/x.png",
+      "why": "encoded slashes decode first"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "a/_assets/b/_assets/c.png",
+      "want": "_assets/c.png",
+      "why": "the last _assets segment wins"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "img/rain.png",
+      "want": "manuscript/a/img/rain.png",
+      "why": "relative to the doc's folder"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "./img/rain.png",
+      "want": "manuscript/a/img/rain.png",
+      "why": "./ dropped"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "../../research/map.png",
+      "want": "research/map.png",
+      "why": "another project folder"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "caf%C3%A9.png",
+      "want": "manuscript/a/café.png",
+      "why": "UTF-8 percent escapes"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "../../../outside.png",
+      "want": null,
+      "why": "climbs above the project root"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "%2e%2e/%2e%2e/%2e%2e/x.png",
+      "want": null,
+      "why": "encoded dots climb above the root"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "../..",
+      "want": null,
+      "why": "lands on the root itself"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "../../..",
+      "want": null,
+      "why": "above the root"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "/etc/passwd",
+      "want": null,
+      "why": "absolute"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "%2Fetc%2Fpasswd",
+      "want": null,
+      "why": "absolute once decoded"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "C:/Windows/win.ini",
+      "want": null,
+      "why": "drive letter"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "C:\\Windows\\win.ini",
+      "want": null,
+      "why": "backslashes"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "\\\\server\\share\\x.png",
+      "want": null,
+      "why": "UNC path"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "x%5C..%5Cy.png",
+      "want": null,
+      "why": "a backslash once decoded"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "x%00.png",
+      "want": null,
+      "why": "NUL"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "https://example.com/x.png",
+      "want": null,
+      "why": "remote URL: never fetched"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "data:image/png;base64,AAAA",
+      "want": null,
+      "why": "data URI"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "file:///C:/x.png",
+      "want": null,
+      "why": "file URL"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "kalem-asset://localhost/_assets%2Fx.png",
+      "want": null,
+      "why": "our own scheme"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "../../.kalem/x.png",
+      "want": null,
+      "why": "dot folder"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "../../.git/x.png",
+      "want": null,
+      "why": "dot folder"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "../../_assets/../kalem.yaml",
+      "want": null,
+      "why": ".. after _assets"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "_assets/",
+      "want": null,
+      "why": "nothing after _assets"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "",
+      "want": null,
+      "why": "empty"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "   ",
+      "want": null,
+      "why": "blank"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "%E9.png",
+      "want": null,
+      "why": "invalid UTF-8"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "%zz.png",
+      "want": null,
+      "why": "bad escape"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "src": "x%2.png",
+      "want": null,
+      "why": "short escape"
+    }
+  ],
+  "relative": [
+    {
+      "doc": "manuscript/arrival/rooftop.md",
+      "asset": "_assets/lanterns-0f3a9c21b7d4.png",
+      "want": "../../_assets/lanterns-0f3a9c21b7d4.png"
+    },
+    {
+      "doc": "manuscript/rooftop.md",
+      "asset": "_assets/x.png",
+      "want": "../_assets/x.png"
+    },
+    {
+      "doc": "notes.md",
+      "asset": "_assets/x.png",
+      "want": "_assets/x.png"
+    },
+    {
+      "doc": "trash/old.md",
+      "asset": "_assets/x.png",
+      "want": "../_assets/x.png"
+    },
+    {
+      "doc": "manuscript/Part One/Arrival/Platform.md",
+      "asset": "_assets/image-0123456789ab.png",
+      "want": "../../../_assets/image-0123456789ab.png"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "asset": "manuscript/a/img/r.png",
+      "want": "img/r.png"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "asset": "research/map.png",
+      "want": "../../research/map.png"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "asset": "_assets/x y(1).png",
+      "want": "../../_assets/x%20y%281%29.png"
+    },
+    {
+      "doc": "manuscript/a/b.md",
+      "asset": "_assets/café.png",
+      "want": "../../_assets/caf%C3%A9.png"
+    }
+  ],
+  "round_trip": {
+    "docs": [
+      "notes.md",
+      "manuscript/a.md",
+      "manuscript/a/b.md",
+      "manuscript/Part One/Arrival/Platform.md",
+      "trash/old.md",
+      "codex/characters/mara.md",
+      "templates/scene.md"
+    ],
+    "assets": [
+      "_assets/x.png",
+      "_assets/lanterns-0f3a9c21b7d4.png",
+      "_assets/x y(1).png",
+      "_assets/café.png",
+      "research/map.png",
+      "manuscript/a/img/r.png"
+    ]
+  },
+  "names": [
+    {
+      "name": "Lantern Festival.PNG",
+      "slug": "lantern-festival"
+    },
+    {
+      "name": "café au lait.jpeg",
+      "slug": "cafe-au-lait"
+    },
+    {
+      "name": "Ünïcödé.png",
+      "slug": "unicode"
+    },
+    {
+      "name": "ﬁle.png",
+      "slug": "file"
+    },
+    {
+      "name": "龍.png",
+      "slug": "image"
+    },
+    {
+      "name": "",
+      "slug": "image"
+    },
+    {
+      "name": " --x-- .gif",
+      "slug": "x"
+    },
+    {
+      "name": "IMG_2041 (copy).HEIC.jpg",
+      "slug": "img-2041-copy-heic"
+    },
+    {
+      "name": "pasted-image.png",
+      "slug": "pasted-image"
+    },
+    {
+      "name": "Rain_drop.v2.png",
+      "slug": "rain-drop-v2"
+    },
+    {
+      "name": "noext",
+      "slug": "noext"
+    },
+    {
+      "name": ".png",
+      "slug": "png"
+    },
+    {
+      "name": "The quick brown fox jumps over the lazy dog again and again.png",
+      "slug": "the-quick-brown-fox-jumps-over-the-lazy"
+    }
+  ],
+  "prepare": [
+    {
+      "fixture": "lanterns-1600x900.png",
+      "ext": "png",
+      "converted": false,
+      "width": 1600,
+      "height": 900,
+      "why": "PNG within the limits: kept"
+    },
+    {
+      "fixture": "small-64x48.png",
+      "ext": "png",
+      "converted": false,
+      "width": 64,
+      "height": 48,
+      "why": "never upscaled"
+    },
+    {
+      "fixture": "wide-2400x1200.png",
+      "ext": "png",
+      "converted": false,
+      "width": 2400,
+      "height": 1200,
+      "why": "long edge ≤ 4096: kept"
+    },
+    {
+      "fixture": "tall-400x2000.png",
+      "ext": "png",
+      "converted": false,
+      "width": 400,
+      "height": 2000,
+      "why": "portrait, kept"
+    },
+    {
+      "fixture": "alpha-200x200.png",
+      "ext": "png",
+      "converted": false,
+      "width": 200,
+      "height": 200,
+      "why": "PNG with alpha: kept"
+    },
+    {
+      "fixture": "photo-8x8.jpg",
+      "ext": "jpg",
+      "converted": false,
+      "width": 8,
+      "height": 8,
+      "why": "JPEG: kept"
+    },
+    {
+      "fixture": "tiny-1x1.webp",
+      "ext": "jpg",
+      "converted": true,
+      "width": 1,
+      "height": 1,
+      "why": "WebP without alpha (VP8X flags 0x20: ICC, no alpha bit 0x10): JPEG"
+    },
+    {
+      "fixture": "plain-40x30.bmp",
+      "ext": "png",
+      "converted": true,
+      "width": 40,
+      "height": 30,
+      "why": "BMP: PNG"
+    }
+  ],
+  "refusals": {
+    "messages": [
+      {
+        "code": "empty",
+        "message": "the file is empty"
+      },
+      {
+        "code": "too_big",
+        "message": "the file is over 50 MB"
+      },
+      {
+        "code": "folder",
+        "message": "a folder isn't an image"
+      },
+      {
+        "code": "pdf",
+        "message": "PDF files can't be used as images"
+      },
+      {
+        "code": "heic",
+        "message": "HEIC images aren't supported: save it as JPEG or PNG first"
+      },
+      {
+        "code": "svg",
+        "message": "SVG images aren't supported"
+      },
+      {
+        "code": "format",
+        "message": "not an image Kalem can use (PNG, JPEG, GIF, WebP, BMP or TIFF)"
+      },
+      {
+        "code": "undecodable",
+        "message": "the image doesn't decode"
+      },
+      {
+        "code": "convert",
+        "message": "the image can't be converted"
+      },
+      {
+        "code": "bad_data",
+        "message": "the image data is broken (not base64)"
+      }
+    ],
+    "fixtures": [
+      {
+        "fixture": "drawing.svg",
+        "code": "svg"
+      },
+      {
+        "fixture": "not-an-image.png",
+        "code": "format"
+      },
+      {
+        "fixture": "notes.txt",
+        "code": "format"
+      },
+      {
+        "fixture": "empty.png",
+        "code": "empty"
+      }
+    ]
+  }
+}

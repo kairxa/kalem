@@ -1,0 +1,4619 @@
+{
+ "about": "M4 contract for the Codex on disk, codex commands, templates and the mentions index (src/lib/ipc/contract.md § Codex, § Codex linking, § Templates; ARCHITECTURE §12 M4 #1–#3, #6, #17, #22). Rust (src-tauri/src/core/tests/codex.rs) and the mock (src/dev Vitest) both run every case. `projects`: each project is a map of project-relative path → exact file text; write every file, open the project (the clock reads `clock`, so {{date}} is `today`) and run the case on a FRESH copy. `en` and `id` hold the same files except `lang:` in kalem.yaml. A case's `setup` adds (or, with null, removes) files before opening; `before` lists calls made first. `list`, `patterns` and `trash`: codex_list, codex_patterns and the BinderTree.trash ids of the `en` project as opened (files at the top of codex/, other folders under it and non-.md files are not entries; a trashed entry is in the trash with trashed_from codex-<kind>). `read`: write `text` at `path` into the `en` project, open it: codex_list holds `expect` (null: no entry has that id) and the open never fails. `create`, `set`, `templates`: run `call` ({cmd, …args as named in the contract}); `expect.error` is the IpcError kind (nothing written: every path in `expect.files` is as listed); else `expect.entry` (codex_create/codex_from_name: the new entry; codex_set: the returned entry), `expect.list` (templates_list/template_save) and `expect.files` (path → exact text after the call; null = no such file). \"<id>\" stands for the id the call returned (CodexCreated.id / CreatedNode.id), in texts and objects alike. `patterns_include`: those patterns are in codex_patterns right after the call; `mentions`: mentions(<id>) right after it. `mentions`: mentions(entry) on the `en` project (binder order, UTF-16 offsets into the body; the trash and entry bodies never count). `sequence`: steps run in order on ONE `en` project (doc_write takes the hash of a doc_read just before); after each step MENTIONS_UPDATED carries exactly `updated` (sorted ids; [] = no event), CODEX_CHANGED is sent exactly once with the codex_list of that moment when `codex_changed` is true and never otherwise (the codex commands return the list or the entry; node_* commands don't, so an entry they change is announced), and `check` gives mentions(entry) at that point. Change a case only together with both implementations. M7b (contract § Lore, § Families › On disk): `m7b_read`, `m7b_create`, `m7b_set` and `m7b_templates` have exactly the shapes of `read`, `create`, `set` and `templates` (lore entries in codex/lore/, `link`, `family`, `name` with `patronym`, four sheets on first use and the lore sheet added to a templates/ without one; `m7b_set` also runs node_trash / node_restore of a lore entry). `m7b_list`: the `en` project with `setup` applied, opened: codex_list ids are exactly `expect` (lore last) and no codex_patterns entry_id is in `patterns_exclude` (an unlinked entry makes none).",
+ "clock": "2026-10-22T21:14:00+07:00",
+ "today": "2026-10-22",
+ "projects": {
+  "en": {
+   "kalem.yaml": "format: 1\nid: fixcdx01\ntitle: Codex fixture\nlang: en\ntargets: { project: null, session: null, unit: words }\nlabels: [scene, chapter, interlude]\nstatuses: [todo, draft, revised, done]\n",
+   "manuscript/_folder.yaml": "id: root0001\ntitle: Manuscript\norder: [chap0001, scen0004]\n",
+   "manuscript/Chapter 1/_folder.yaml": "id: chap0001\ntitle: Chapter 1\nlabel: chapter\norder: [scen0001, scen0002, scen0003]\n",
+   "trash/Old Opening.md": "---\nid: scen0099\ntitle: Old Opening\ntrashed_from: chap0001\n---\nMara and Kai at Shiomi Harbour, long ago.\n",
+   "trash/Ghost.md": "---\nid: ghos0001\ntitle: Ghost\nkind: character\ntrashed_from: codex-character\n---\nNobody remembers Mara.\n",
+   "codex/characters/Mara Kisaragi.md": "---\nid: mara0001\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nsummary: Sumi's granddaughter, back in Shiomi after eleven years.\ntint: kaki\nmeta:\n  age: \"34\"\n  role: lead\n---\n## Appearance\n\nKai says she walks like her grandmother.\n",
+   "codex/characters/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: character\naliases: [Kai, { text: Asano, case: sensitive }]\n---\nMara's oldest friend.\n",
+   "codex/characters/family/Sumi Kisaragi.md": "---\nid: sumi0001\ntitle: Sumi Kisaragi\nkind: character\naliases: [Sumi, Grandma Sumi]\nsummary: Runs the stationery shop.\n---\n",
+   "codex/places/Shiomi Harbour.md": "---\nid: shio0001\ntitle: Shiomi Harbour\nkind: place\naliases: [Shiomi, { text: Pelabuhan Shiomi }]\ntint: ai\n---\nFerries leave at dusk.\n",
+   "codex/places/Kisaragi Stationery.md": "---\nid: kisa0001\ntitle: Kisaragi Stationery\nkind: place\nsummary: The family shop.\n---\n",
+   "codex/items/The Brass Lantern.md": "---\nid: lant0001\ntitle: The Brass Lantern\nkind: item\naliases: [brass lantern, { text: lentera, case: insensitive }, { text: Lamp, disabled: true }]\n---\n",
+   "codex/notes.md": "---\nid: note0001\ntitle: Notes\n---\nKai is not an entry here.\n",
+   "codex/factions/Harbour Guild.md": "---\nid: guil0001\ntitle: Harbour Guild\n---\n",
+   "codex/characters/portrait.txt": "not an entry\n",
+   "manuscript/Chapter 1/Arrival.md": "---\nid: scen0001\ntitle: Arrival\nstatus: draft\nmeta:\n  pov: Mara\n---\nMara Kisaragi stepped off the ferry at Shiomi Harbour. Kai's letter was in her pocket.\n\nMara waited. The brass lantern on the pier was dark.\n",
+   "manuscript/Chapter 1/The Shop.md": "---\nid: scen0002\ntitle: The Shop\nstatus: revised\n---\nToko itu sepi. Kainya basah, tapi Kai tidak datang. Lentera di jendela menyala.\n",
+   "manuscript/Chapter 1/Lanterns.md": "---\nid: scen0003\ntitle: Lanterns\n---\nNo one is named here, not even the Ghost. Tokio rowed past.\n",
+   "manuscript/Epilogue.md": "---\nid: scen0004\ntitle: Epilogue\n---\n😀 Shiomi at dawn. MARA KISARAGI laughed; Grandma Sumi waved.\n"
+  },
+  "id": {
+   "kalem.yaml": "format: 1\nid: fixcdx01\ntitle: Codex fixture\nlang: id\ntargets: { project: null, session: null, unit: words }\nlabels: [scene, chapter, interlude]\nstatuses: [todo, draft, revised, done]\n",
+   "manuscript/_folder.yaml": "id: root0001\ntitle: Manuscript\norder: [chap0001, scen0004]\n",
+   "manuscript/Chapter 1/_folder.yaml": "id: chap0001\ntitle: Chapter 1\nlabel: chapter\norder: [scen0001, scen0002, scen0003]\n",
+   "trash/Old Opening.md": "---\nid: scen0099\ntitle: Old Opening\ntrashed_from: chap0001\n---\nMara and Kai at Shiomi Harbour, long ago.\n",
+   "trash/Ghost.md": "---\nid: ghos0001\ntitle: Ghost\nkind: character\ntrashed_from: codex-character\n---\nNobody remembers Mara.\n",
+   "codex/characters/Mara Kisaragi.md": "---\nid: mara0001\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nsummary: Sumi's granddaughter, back in Shiomi after eleven years.\ntint: kaki\nmeta:\n  age: \"34\"\n  role: lead\n---\n## Appearance\n\nKai says she walks like her grandmother.\n",
+   "codex/characters/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: character\naliases: [Kai, { text: Asano, case: sensitive }]\n---\nMara's oldest friend.\n",
+   "codex/characters/family/Sumi Kisaragi.md": "---\nid: sumi0001\ntitle: Sumi Kisaragi\nkind: character\naliases: [Sumi, Grandma Sumi]\nsummary: Runs the stationery shop.\n---\n",
+   "codex/places/Shiomi Harbour.md": "---\nid: shio0001\ntitle: Shiomi Harbour\nkind: place\naliases: [Shiomi, { text: Pelabuhan Shiomi }]\ntint: ai\n---\nFerries leave at dusk.\n",
+   "codex/places/Kisaragi Stationery.md": "---\nid: kisa0001\ntitle: Kisaragi Stationery\nkind: place\nsummary: The family shop.\n---\n",
+   "codex/items/The Brass Lantern.md": "---\nid: lant0001\ntitle: The Brass Lantern\nkind: item\naliases: [brass lantern, { text: lentera, case: insensitive }, { text: Lamp, disabled: true }]\n---\n",
+   "codex/notes.md": "---\nid: note0001\ntitle: Notes\n---\nKai is not an entry here.\n",
+   "codex/factions/Harbour Guild.md": "---\nid: guil0001\ntitle: Harbour Guild\n---\n",
+   "codex/characters/portrait.txt": "not an entry\n",
+   "manuscript/Chapter 1/Arrival.md": "---\nid: scen0001\ntitle: Arrival\nstatus: draft\nmeta:\n  pov: Mara\n---\nMara Kisaragi stepped off the ferry at Shiomi Harbour. Kai's letter was in her pocket.\n\nMara waited. The brass lantern on the pier was dark.\n",
+   "manuscript/Chapter 1/The Shop.md": "---\nid: scen0002\ntitle: The Shop\nstatus: revised\n---\nToko itu sepi. Kainya basah, tapi Kai tidak datang. Lentera di jendela menyala.\n",
+   "manuscript/Chapter 1/Lanterns.md": "---\nid: scen0003\ntitle: Lanterns\n---\nNo one is named here, not even the Ghost. Tokio rowed past.\n",
+   "manuscript/Epilogue.md": "---\nid: scen0004\ntitle: Epilogue\n---\n😀 Shiomi at dawn. MARA KISARAGI laughed; Grandma Sumi waved.\n"
+  }
+ },
+ "list": [
+  {
+   "id": "kaia0001",
+   "kind": "character",
+   "title": "Kai Asano",
+   "aliases": [
+    {
+     "text": "Kai",
+     "case": "auto",
+     "disabled": false
+    },
+    {
+     "text": "Asano",
+     "case": "sensitive",
+     "disabled": false
+    }
+   ],
+   "summary": null,
+   "tint": null,
+   "meta": {},
+   "path": "codex/characters/Kai Asano.md",
+   "link": true,
+   "family": [],
+   "name": null
+  },
+  {
+   "id": "mara0001",
+   "kind": "character",
+   "title": "Mara Kisaragi",
+   "aliases": [
+    {
+     "text": "Mara",
+     "case": "auto",
+     "disabled": false
+    }
+   ],
+   "summary": "Sumi's granddaughter, back in Shiomi after eleven years.",
+   "tint": "kaki",
+   "meta": {
+    "age": "34",
+    "role": "lead"
+   },
+   "path": "codex/characters/Mara Kisaragi.md",
+   "link": true,
+   "family": [],
+   "name": null
+  },
+  {
+   "id": "sumi0001",
+   "kind": "character",
+   "title": "Sumi Kisaragi",
+   "aliases": [
+    {
+     "text": "Sumi",
+     "case": "auto",
+     "disabled": false
+    },
+    {
+     "text": "Grandma Sumi",
+     "case": "auto",
+     "disabled": false
+    }
+   ],
+   "summary": "Runs the stationery shop.",
+   "tint": null,
+   "meta": {},
+   "path": "codex/characters/family/Sumi Kisaragi.md",
+   "link": true,
+   "family": [],
+   "name": null
+  },
+  {
+   "id": "kisa0001",
+   "kind": "place",
+   "title": "Kisaragi Stationery",
+   "aliases": [],
+   "summary": "The family shop.",
+   "tint": null,
+   "meta": {},
+   "path": "codex/places/Kisaragi Stationery.md",
+   "link": true,
+   "family": [],
+   "name": null
+  },
+  {
+   "id": "shio0001",
+   "kind": "place",
+   "title": "Shiomi Harbour",
+   "aliases": [
+    {
+     "text": "Shiomi",
+     "case": "auto",
+     "disabled": false
+    },
+    {
+     "text": "Pelabuhan Shiomi",
+     "case": "auto",
+     "disabled": false
+    }
+   ],
+   "summary": null,
+   "tint": "ai",
+   "meta": {},
+   "path": "codex/places/Shiomi Harbour.md",
+   "link": true,
+   "family": [],
+   "name": null
+  },
+  {
+   "id": "lant0001",
+   "kind": "item",
+   "title": "The Brass Lantern",
+   "aliases": [
+    {
+     "text": "brass lantern",
+     "case": "auto",
+     "disabled": false
+    },
+    {
+     "text": "lentera",
+     "case": "insensitive",
+     "disabled": false
+    },
+    {
+     "text": "Lamp",
+     "case": "auto",
+     "disabled": true
+    }
+   ],
+   "summary": null,
+   "tint": null,
+   "meta": {},
+   "path": "codex/items/The Brass Lantern.md",
+   "link": true,
+   "family": [],
+   "name": null
+  }
+ ],
+ "patterns": [
+  {
+   "entry_id": "kisa0001",
+   "text": "Kisaragi Stationery",
+   "case": "auto"
+  },
+  {
+   "entry_id": "lant0001",
+   "text": "The Brass Lantern",
+   "case": "auto"
+  },
+  {
+   "entry_id": "shio0001",
+   "text": "Pelabuhan Shiomi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "shio0001",
+   "text": "Shiomi Harbour",
+   "case": "auto"
+  },
+  {
+   "entry_id": "mara0001",
+   "text": "Mara Kisaragi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sumi0001",
+   "text": "Sumi Kisaragi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "lant0001",
+   "text": "brass lantern",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sumi0001",
+   "text": "Grandma Sumi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "kaia0001",
+   "text": "Kai Asano",
+   "case": "auto"
+  },
+  {
+   "entry_id": "lant0001",
+   "text": "lentera",
+   "case": "insensitive"
+  },
+  {
+   "entry_id": "shio0001",
+   "text": "Shiomi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "kaia0001",
+   "text": "Asano",
+   "case": "sensitive"
+  },
+  {
+   "entry_id": "mara0001",
+   "text": "Mara",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sumi0001",
+   "text": "Sumi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "kaia0001",
+   "text": "Kai",
+   "case": "auto"
+  }
+ ],
+ "trash": [
+  "ghos0001",
+  "scen0099"
+ ],
+ "read": [
+  {
+   "name": "a plain entry",
+   "path": "codex/characters/Yui.md",
+   "text": "---\nid: yuia0001\ntitle: Yui\nkind: character\naliases: [Yui-chan, { text: YUI, case: sensitive }]\nsummary: A neighbour.\ntint: fuji\nmeta:\n  age: \"12\"\n---\nBody.\n",
+   "expect": {
+    "id": "yuia0001",
+    "kind": "character",
+    "title": "Yui",
+    "aliases": [
+     {
+      "text": "Yui-chan",
+      "case": "auto",
+      "disabled": false
+     },
+     {
+      "text": "YUI",
+      "case": "sensitive",
+      "disabled": false
+     }
+    ],
+    "summary": "A neighbour.",
+    "tint": "fuji",
+    "meta": {
+     "age": "12"
+    },
+    "path": "codex/characters/Yui.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "the folder decides the kind, not the kind line",
+   "path": "codex/places/Lighthouse.md",
+   "text": "---\nid: lite0001\ntitle: Lighthouse\nkind: character\n---\n",
+   "expect": {
+    "id": "lite0001",
+    "kind": "place",
+    "title": "Lighthouse",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/places/Lighthouse.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "an unknown kind, case or tint is ignored; a tint is matched trimmed and case-insensitively",
+   "path": "codex/items/Bell.md",
+   "text": "---\nid: bell0001\ntitle: Bell\nkind: dragon\naliases: [{ text: Ryu, case: shouting }]\ntint: \" Kaki \"\n---\n",
+   "expect": {
+    "id": "bell0001",
+    "kind": "item",
+    "title": "Bell",
+    "aliases": [
+     {
+      "text": "Ryu",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "summary": null,
+    "tint": "kaki",
+    "meta": {},
+    "path": "codex/items/Bell.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "an unknown tint is null",
+   "path": "codex/items/Oar.md",
+   "text": "---\nid: oara0001\ntitle: Oar\ntint: purple\n---\n",
+   "expect": {
+    "id": "oara0001",
+    "kind": "item",
+    "title": "Oar",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/items/Oar.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "odd aliases: numbers become text; blanks, maps without text, lists and nulls are skipped; disabled true is kept",
+   "path": "codex/characters/Odd.md",
+   "text": "---\nid: odda0001\ntitle: Odd\naliases: [42, \"  \", { case: sensitive }, [a, b], ~, { text: 7, disabled: true }, Kai]\n---\n",
+   "expect": {
+    "id": "odda0001",
+    "kind": "character",
+    "title": "Odd",
+    "aliases": [
+     {
+      "text": "42",
+      "case": "auto",
+      "disabled": false
+     },
+     {
+      "text": "7",
+      "case": "auto",
+      "disabled": true
+     },
+     {
+      "text": "Kai",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/characters/Odd.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "a lone alias string is a one-item list",
+   "path": "codex/characters/Lone.md",
+   "text": "---\nid: lone0001\ntitle: Lone\naliases: Kai\n---\n",
+   "expect": {
+    "id": "lone0001",
+    "kind": "character",
+    "title": "Lone",
+    "aliases": [
+     {
+      "text": "Kai",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/characters/Lone.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "a block list of aliases",
+   "path": "codex/characters/Block.md",
+   "text": "---\nid: blok0001\ntitle: Block\naliases:\n  - Bee\n  - text: Bloc\n    case: insensitive\n---\n",
+   "expect": {
+    "id": "blok0001",
+    "kind": "character",
+    "title": "Block",
+    "aliases": [
+     {
+      "text": "Bee",
+      "case": "auto",
+      "disabled": false
+     },
+     {
+      "text": "Bloc",
+      "case": "insensitive",
+      "disabled": false
+     }
+    ],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/characters/Block.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "no title: the file name",
+   "path": "codex/places/Old Mill.md",
+   "text": "---\nid: mill0001\n---\n",
+   "expect": {
+    "id": "mill0001",
+    "kind": "place",
+    "title": "Old Mill",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/places/Old Mill.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "a blank summary is null; a number is its text",
+   "path": "codex/items/Coin.md",
+   "text": "---\nid: coin0001\ntitle: Coin\nsummary: 1998\n---\n",
+   "expect": {
+    "id": "coin0001",
+    "kind": "item",
+    "title": "Coin",
+    "aliases": [],
+    "summary": "1998",
+    "tint": null,
+    "meta": {},
+    "path": "codex/items/Coin.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "a blank summary",
+   "path": "codex/items/Cup.md",
+   "text": "---\nid: cupa0001\ntitle: Cup\nsummary: \"  \"\n---\n",
+   "expect": {
+    "id": "cupa0001",
+    "kind": "item",
+    "title": "Cup",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/items/Cup.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "an entry in a subfolder of a kind folder is of that kind",
+   "path": "codex/items/keys/Iron Key.md",
+   "text": "---\nid: ikey0001\ntitle: Iron Key\n---\n",
+   "expect": {
+    "id": "ikey0001",
+    "kind": "item",
+    "title": "Iron Key",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/items/keys/Iron Key.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "meta as written; name as written (M7b: CodexEntry.name)",
+   "path": "codex/characters/Rin.md",
+   "text": "---\nid: rina0001\ntitle: Rin\nname: { culture: ja, given: Rin }\nmeta:\n  age: 34\n  tags: [a, b]\n---\n",
+   "expect": {
+    "id": "rina0001",
+    "kind": "character",
+    "title": "Rin",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {
+     "age": 34,
+     "tags": [
+      "a",
+      "b"
+     ]
+    },
+    "path": "codex/characters/Rin.md",
+    "link": true,
+    "family": [],
+    "name": {
+     "culture": "ja",
+     "given": "Rin",
+     "family": null,
+     "single": null,
+     "patronym": null,
+     "native": null
+    }
+   }
+  },
+  {
+   "name": "a file at the top of codex/ is no entry",
+   "path": "codex/Rin.md",
+   "text": "---\nid: rina0002\ntitle: Rin\n---\n",
+   "expect": null
+  },
+  {
+   "name": "another folder under codex/ is no entry",
+   "path": "codex/factions/Guild.md",
+   "text": "---\nid: guil0002\ntitle: Guild\n---\n",
+   "expect": null
+  }
+ ],
+ "create": [
+  {
+   "name": "EN project, kind default on first use: the built-in sheet, and templates/ gets the four built-ins (EN)",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "Tokio",
+    "aliases": [
+     {
+      "text": "the ferryman",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Tokio",
+     "aliases": [
+      {
+       "text": "the ferryman",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "",
+      "occupation": "",
+      "origin": "",
+      "role": ""
+     },
+     "path": "codex/characters/Tokio.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Tokio.md": "---\nid: <id>\ntitle: Tokio\nkind: character\naliases: [the ferryman]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+     "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+     "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n",
+     "templates/item.md": "---\ntitle: Item sheet\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Description\n\n## Where it came from\n\n## What it means\n\n## Notes\n",
+     "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n"
+    },
+    "patterns_include": [
+     {
+      "entry_id": "<id>",
+      "text": "Tokio",
+      "case": "auto"
+     },
+     {
+      "entry_id": "<id>",
+      "text": "the ferryman",
+      "case": "auto"
+     }
+    ],
+    "mentions": [
+     {
+      "doc": "scen0003",
+      "title": "Lanterns",
+      "path": "manuscript/Chapter 1/Lanterns.md",
+      "count": 1,
+      "first_start": 42,
+      "first_end": 47
+     }
+    ]
+   }
+  },
+  {
+   "name": "ID project: the Indonesian built-in place sheet, and templates/ in Indonesian",
+   "project": "id",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "place",
+    "title": "Pelabuhan Lama",
+    "aliases": [],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "place",
+     "title": "Pelabuhan Lama",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "era": "",
+      "region": "",
+      "setting": ""
+     },
+     "path": "codex/places/Pelabuhan Lama.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/places/Pelabuhan Lama.md": "---\nid: <id>\ntitle: Pelabuhan Lama\nkind: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Deskripsi\n\n## Suasana\n\n## Sejarah\n\n## Siapa di sini\n\n## Catatan\n",
+     "templates/character.md": "---\ntitle: Lembar tokoh\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Penampilan\n\n## Kepribadian\n\n## Latar belakang\n\n## Hubungan\n\n## Catatan\n",
+     "templates/place.md": "---\ntitle: Lembar tempat\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Deskripsi\n\n## Suasana\n\n## Sejarah\n\n## Siapa di sini\n\n## Catatan\n",
+     "templates/item.md": "---\ntitle: Lembar benda\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Deskripsi\n\n## Asal-usul\n\n## Maknanya\n\n## Catatan\n",
+     "templates/lore.md": "---\ntitle: Lembar pakem\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## Faktanya\n\n## Di mana terlihat\n\n## Pengecualian\n\n## Catatan\n"
+    }
+   }
+  },
+  {
+   "name": "an explicit built-in id (first use writes templates/ too)",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "item",
+    "title": "Old Compass",
+    "aliases": [],
+    "template": "builtin:item"
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "item",
+     "title": "Old Compass",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "origin": "",
+      "owner": ""
+     },
+     "path": "codex/items/Old Compass.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/items/Old Compass.md": "---\nid: <id>\ntitle: Old Compass\nkind: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Description\n\n## Where it came from\n\n## What it means\n\n## Notes\n",
+     "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+     "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n",
+     "templates/item.md": "---\ntitle: Item sheet\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Description\n\n## Where it came from\n\n## What it means\n\n## Notes\n",
+     "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "templates/ exists without the kind's sheet: a blank entry (frontmatter only), templates/ untouched",
+   "project": "en",
+   "setup": {
+    "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n"
+   },
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "Nadia",
+    "aliases": [],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Nadia",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/characters/Nadia.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Nadia.md": "---\nid: <id>\ntitle: Nadia\nkind: character\n---\n",
+     "templates/character.md": null,
+     "templates/item.md": null,
+     "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "template \"\" = no template: a blank entry (frontmatter only), though templates/ is still set up on first use",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "the clerk",
+    "aliases": [],
+    "template": ""
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "the clerk",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/characters/the clerk.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/the clerk.md": "---\nid: <id>\ntitle: the clerk\nkind: character\n---\n",
+     "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+     "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n",
+     "templates/item.md": "---\ntitle: Item sheet\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Description\n\n## Where it came from\n\n## What it means\n\n## Notes\n",
+     "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "a user template: its keys in entry order (aliases, summary, tint, meta, then the rest as the template had them), {{title}} and {{date}} filled in the body only",
+   "project": "en",
+   "setup": {
+    "templates/villain.md": "---\ntitle: Villain\ntemplate_for: character\nsummary: A rival with a reason.\ntint: shu\nkeywords: [antagonist]\nmood: dark\nmeta:\n  motive: \"\"\n  age: \"\"\n---\n# {{title}}\n\nCreated {{date}}. {{unknown}} stays.\n"
+   },
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "Captain Hiro",
+    "aliases": [
+     {
+      "text": "Hiro",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "template": "templates/villain.md"
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Captain Hiro",
+     "aliases": [
+      {
+       "text": "Hiro",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": "A rival with a reason.",
+     "tint": "shu",
+     "meta": {
+      "age": "",
+      "motive": ""
+     },
+     "path": "codex/characters/Captain Hiro.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Captain Hiro.md": "---\nid: <id>\ntitle: Captain Hiro\nkind: character\naliases: [Hiro]\nsummary: A rival with a reason.\ntint: shu\nmeta:\n  age: \"\"\n  motive: \"\"\nkeywords: [antagonist]\nmood: dark\n---\n# Captain Hiro\n\nCreated 2026-10-22. {{unknown}} stays.\n",
+     "templates/villain.md": "---\ntitle: Villain\ntemplate_for: character\nsummary: A rival with a reason.\ntint: shu\nkeywords: [antagonist]\nmood: dark\nmeta:\n  motive: \"\"\n  age: \"\"\n---\n# {{title}}\n\nCreated {{date}}. {{unknown}} stays.\n",
+     "templates/character.md": null
+    }
+   }
+  },
+  {
+   "name": "a user template's own aliases come after the given ones (same text once)",
+   "project": "en",
+   "setup": {
+    "templates/crew.md": "---\ntitle: Crew\ntemplate_for: character\naliases: [Crew, { text: hand, case: insensitive }]\n---\n"
+   },
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "Ren",
+    "aliases": [
+     {
+      "text": "Crew",
+      "case": "sensitive",
+      "disabled": false
+     },
+     {
+      "text": "Deckhand",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "template": "templates/crew.md"
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Ren",
+     "aliases": [
+      {
+       "text": "Crew",
+       "case": "sensitive",
+       "disabled": false
+      },
+      {
+       "text": "Deckhand",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "hand",
+       "case": "insensitive",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/characters/Ren.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Ren.md": "---\nid: <id>\ntitle: Ren\nkind: character\naliases: [{ text: Crew, case: sensitive }, Deckhand, { text: hand, case: insensitive }]\n---\n"
+    }
+   }
+  },
+  {
+   "name": "aliases with case and disabled: a plain string when auto and enabled, else a flow map with defaults left out",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "Nadia Putri",
+    "aliases": [
+     {
+      "text": "Nadia",
+      "case": "auto",
+      "disabled": false
+     },
+     {
+      "text": "Putri",
+      "case": "sensitive",
+      "disabled": false
+     },
+     {
+      "text": "NP",
+      "case": "auto",
+      "disabled": true
+     },
+     {
+      "text": "putri",
+      "case": "insensitive",
+      "disabled": true
+     }
+    ],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Nadia Putri",
+     "aliases": [
+      {
+       "text": "Nadia",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Putri",
+       "case": "sensitive",
+       "disabled": false
+      },
+      {
+       "text": "NP",
+       "case": "auto",
+       "disabled": true
+      },
+      {
+       "text": "putri",
+       "case": "insensitive",
+       "disabled": true
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "",
+      "occupation": "",
+      "origin": "",
+      "role": ""
+     },
+     "path": "codex/characters/Nadia Putri.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Nadia Putri.md": "---\nid: <id>\ntitle: Nadia Putri\nkind: character\naliases: [Nadia, { text: Putri, case: sensitive }, { text: NP, disabled: true }, { text: putri, case: insensitive, disabled: true }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "a title whose file name is taken gets -2",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "Mara Kisaragi",
+    "aliases": [],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Mara Kisaragi",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "",
+      "occupation": "",
+      "origin": "",
+      "role": ""
+     },
+     "path": "codex/characters/Mara Kisaragi-2.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Mara Kisaragi-2.md": "---\nid: <id>\ntitle: Mara Kisaragi\nkind: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+     "codex/characters/Mara Kisaragi.md": "---\nid: mara0001\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nsummary: Sumi's granddaughter, back in Shiomi after eleven years.\ntint: kaki\nmeta:\n  age: \"34\"\n  role: lead\n---\n## Appearance\n\nKai says she walks like her grandmother.\n"
+    }
+   }
+  },
+  {
+   "name": "the title is trimmed; the file name is cleaned like a scene's",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "place",
+    "title": "  Kai's Room: Upstairs?  ",
+    "aliases": [],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "place",
+     "title": "Kai's Room: Upstairs?",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "era": "",
+      "region": "",
+      "setting": ""
+     },
+     "path": "codex/places/Kai's Room Upstairs.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/places/Kai's Room Upstairs.md": "---\nid: <id>\ntitle: \"Kai's Room: Upstairs?\"\nkind: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "codex_from_name: Satō Yūki → aliases [Yūki, Satō] and a name map (natives joined, no space for CJK)",
+   "project": "en",
+   "call": {
+    "cmd": "codex_from_name",
+    "name": {
+     "display": "Satō Yūki",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "u",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Satō",
+       "native": "佐藤",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Yūki",
+       "native": "悠希",
+       "culture": "ja"
+      }
+     ]
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Satō Yūki",
+     "aliases": [
+      {
+       "text": "Yūki",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Satō",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "",
+      "occupation": "",
+      "origin": "",
+      "role": ""
+     },
+     "path": "codex/characters/Satō Yūki.md",
+     "link": true,
+     "family": [],
+     "name": {
+      "culture": "ja",
+      "given": "Yūki",
+      "family": "Satō",
+      "single": null,
+      "patronym": null,
+      "native": "佐藤悠希"
+     }
+    },
+    "files": {
+     "codex/characters/Satō Yūki.md": "---\nid: <id>\ntitle: Satō Yūki\nkind: character\naliases: [Yūki, Satō]\nname: { culture: ja, given: Yūki, family: Satō, native: 佐藤悠希 }\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+     "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+     "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n",
+     "templates/item.md": "---\ntitle: Item sheet\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Description\n\n## Where it came from\n\n## What it means\n\n## Notes\n",
+     "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n"
+    },
+    "patterns_include": [
+     {
+      "entry_id": "<id>",
+      "text": "Satou Yuuki",
+      "case": "auto"
+     },
+     {
+      "entry_id": "<id>",
+      "text": "Sato Yuki",
+      "case": "auto"
+     },
+     {
+      "entry_id": "<id>",
+      "text": "Yuuki",
+      "case": "auto"
+     },
+     {
+      "entry_id": "<id>",
+      "text": "Yuki",
+      "case": "auto"
+     }
+    ]
+   }
+  },
+  {
+   "name": "codex_from_name: a single name equal to the title gets no alias",
+   "project": "en",
+   "call": {
+    "cmd": "codex_from_name",
+    "name": {
+     "display": "Sutrisno",
+     "culture": "jv",
+     "order": "single",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "single",
+       "text": "Sutrisno",
+       "native": null,
+       "culture": "jv"
+      }
+     ]
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Sutrisno",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "",
+      "occupation": "",
+      "origin": "",
+      "role": ""
+     },
+     "path": "codex/characters/Sutrisno.md",
+     "link": true,
+     "family": [],
+     "name": {
+      "culture": "jv",
+      "given": null,
+      "family": null,
+      "single": "Sutrisno",
+      "patronym": null,
+      "native": null
+     }
+    },
+    "files": {
+     "codex/characters/Sutrisno.md": "---\nid: <id>\ntitle: Sutrisno\nkind: character\nname: { culture: jv, single: Sutrisno }\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "codex_from_name: two family names (Spanish) → given, then each family part; family joined in the name map",
+   "project": "en",
+   "call": {
+    "cmd": "codex_from_name",
+    "name": {
+     "display": "Lucía García López",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "f",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Lucía",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "García",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "López",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Lucía García López",
+     "aliases": [
+      {
+       "text": "Lucía",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "García",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "López",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "",
+      "occupation": "",
+      "origin": "",
+      "role": ""
+     },
+     "path": "codex/characters/Lucía García López.md",
+     "link": true,
+     "family": [],
+     "name": {
+      "culture": "es",
+      "given": "Lucía",
+      "family": "García López",
+      "single": null,
+      "patronym": null,
+      "native": null
+     }
+    },
+    "files": {
+     "codex/characters/Lucía García López.md": "---\nid: <id>\ntitle: Lucía García López\nkind: character\naliases: [Lucía, García, López]\nname: { culture: es, given: Lucía, family: García López }\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "codex_from_name: a mixed name keeps both cultures; native only when every part has one; a part under 2 letters is no alias",
+   "project": "en",
+   "call": {
+    "cmd": "codex_from_name",
+    "name": {
+     "display": "Satō Budi A",
+     "culture": "id+ja",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Satō",
+       "native": "佐藤",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Budi",
+       "native": null,
+       "culture": "id"
+      },
+      {
+       "kind": "given",
+       "text": "A",
+       "native": null,
+       "culture": "id"
+      }
+     ]
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Satō Budi A",
+     "aliases": [
+      {
+       "text": "Budi",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Satō",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "",
+      "occupation": "",
+      "origin": "",
+      "role": ""
+     },
+     "path": "codex/characters/Satō Budi A.md",
+     "link": true,
+     "family": [],
+     "name": {
+      "culture": "id+ja",
+      "given": "Budi A",
+      "family": "Satō",
+      "single": null,
+      "patronym": null,
+      "native": null
+     }
+    },
+    "files": {
+     "codex/characters/Satō Budi A.md": "---\nid: <id>\ntitle: Satō Budi A\nkind: character\naliases: [Budi, Satō]\nname: { culture: id+ja, given: Budi A, family: Satō }\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "a blank title",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "   ",
+    "aliases": [],
+    "template": null
+   },
+   "expect": {
+    "error": "invalid",
+    "files": {
+     "templates/character.md": null,
+     "templates/place.md": null,
+     "templates/item.md": null
+    }
+   }
+  },
+  {
+   "name": "a blank alias",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "Ren",
+    "aliases": [
+     {
+      "text": "  ",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "template": null
+   },
+   "expect": {
+    "error": "invalid",
+    "files": {
+     "templates/character.md": null,
+     "templates/place.md": null,
+     "templates/item.md": null,
+     "codex/characters/Ren.md": null
+    }
+   }
+  },
+  {
+   "name": "a built-in for another kind",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "Ren",
+    "aliases": [],
+    "template": "builtin:place"
+   },
+   "expect": {
+    "error": "invalid",
+    "files": {
+     "templates/character.md": null,
+     "templates/place.md": null,
+     "templates/item.md": null,
+     "codex/characters/Ren.md": null
+    }
+   }
+  },
+  {
+   "name": "an unknown template",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "Ren",
+    "aliases": [],
+    "template": "templates/nope.md"
+   },
+   "expect": {
+    "error": "not_found",
+    "files": {
+     "templates/character.md": null,
+     "templates/place.md": null,
+     "templates/item.md": null,
+     "codex/characters/Ren.md": null
+    }
+   }
+  },
+  {
+   "name": "a scene template for an entry",
+   "project": "en",
+   "setup": {
+    "templates/scene-basic.md": "---\ntitle: Basic scene\ntemplate_for: scene\nstatus: todo\nsynopsis: What changes in {{title}}?\nkeywords: [draft]\nmeta:\n  pov: \"\"\n  location: \"\"\ntype: prose\n---\n## {{title}}\n\nWritten {{date}}.\n"
+   },
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "Ren",
+    "aliases": [],
+    "template": "templates/scene-basic.md"
+   },
+   "expect": {
+    "error": "invalid",
+    "files": {
+     "codex/characters/Ren.md": null
+    }
+   }
+  }
+ ],
+ "set": [
+  {
+   "name": "summary added: one new line after aliases",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "kaia0001",
+    "patch": {
+     "summary": "Runs the ferry at night."
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "kaia0001",
+     "kind": "character",
+     "title": "Kai Asano",
+     "aliases": [
+      {
+       "text": "Kai",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Asano",
+       "case": "sensitive",
+       "disabled": false
+      }
+     ],
+     "summary": "Runs the ferry at night.",
+     "tint": null,
+     "meta": {},
+     "path": "codex/characters/Kai Asano.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: character\naliases: [Kai, { text: Asano, case: sensitive }]\nsummary: Runs the ferry at night.\n---\nMara's oldest friend.\n"
+    }
+   }
+  },
+  {
+   "name": "summary changed: only its line; line breaks become spaces (one paragraph)",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "mara0001",
+    "patch": {
+     "summary": "  Back in Shiomi.\nFor good.  "
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "mara0001",
+     "kind": "character",
+     "title": "Mara Kisaragi",
+     "aliases": [
+      {
+       "text": "Mara",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": "Back in Shiomi. For good.",
+     "tint": "kaki",
+     "meta": {
+      "age": "34",
+      "role": "lead"
+     },
+     "path": "codex/characters/Mara Kisaragi.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Mara Kisaragi.md": "---\nid: mara0001\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nsummary: Back in Shiomi. For good.\ntint: kaki\nmeta:\n  age: \"34\"\n  role: lead\n---\n## Appearance\n\nKai says she walks like her grandmother.\n"
+    }
+   }
+  },
+  {
+   "name": "summary cleared (null or blank): the line goes",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "mara0001",
+    "patch": {
+     "summary": "  "
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "mara0001",
+     "kind": "character",
+     "title": "Mara Kisaragi",
+     "aliases": [
+      {
+       "text": "Mara",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": "kaki",
+     "meta": {
+      "age": "34",
+      "role": "lead"
+     },
+     "path": "codex/characters/Mara Kisaragi.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Mara Kisaragi.md": "---\nid: mara0001\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\ntint: kaki\nmeta:\n  age: \"34\"\n  role: lead\n---\n## Appearance\n\nKai says she walks like her grandmother.\n"
+    }
+   }
+  },
+  {
+   "name": "aliases replaced: one flow-list line",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "mara0001",
+    "patch": {
+     "aliases": [
+      {
+       "text": "Mara",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": " Kisaragi ",
+       "case": "sensitive",
+       "disabled": false
+      }
+     ]
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "mara0001",
+     "kind": "character",
+     "title": "Mara Kisaragi",
+     "aliases": [
+      {
+       "text": "Mara",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Kisaragi",
+       "case": "sensitive",
+       "disabled": false
+      }
+     ],
+     "summary": "Sumi's granddaughter, back in Shiomi after eleven years.",
+     "tint": "kaki",
+     "meta": {
+      "age": "34",
+      "role": "lead"
+     },
+     "path": "codex/characters/Mara Kisaragi.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Mara Kisaragi.md": "---\nid: mara0001\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara, { text: Kisaragi, case: sensitive }]\nsummary: Sumi's granddaughter, back in Shiomi after eleven years.\ntint: kaki\nmeta:\n  age: \"34\"\n  role: lead\n---\n## Appearance\n\nKai says she walks like her grandmother.\n"
+    }
+   }
+  },
+  {
+   "name": "aliases cleared: the line goes",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "kaia0001",
+    "patch": {
+     "aliases": []
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "kaia0001",
+     "kind": "character",
+     "title": "Kai Asano",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/characters/Kai Asano.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: character\n---\nMara's oldest friend.\n"
+    }
+   }
+  },
+  {
+   "name": "aliases added where there were none: after kind",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "kisa0001",
+    "patch": {
+     "aliases": [
+      {
+       "text": "Toko Alat Tulis Kisaragi",
+       "case": "auto",
+       "disabled": false
+      }
+     ]
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "kisa0001",
+     "kind": "place",
+     "title": "Kisaragi Stationery",
+     "aliases": [
+      {
+       "text": "Toko Alat Tulis Kisaragi",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": "The family shop.",
+     "tint": null,
+     "meta": {},
+     "path": "codex/places/Kisaragi Stationery.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/places/Kisaragi Stationery.md": "---\nid: kisa0001\ntitle: Kisaragi Stationery\nkind: place\naliases: [Toko Alat Tulis Kisaragi]\nsummary: The family shop.\n---\n"
+    }
+   }
+  },
+  {
+   "name": "tint set, after the nearest earlier key",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "kisa0001",
+    "patch": {
+     "tint": "fuji"
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "kisa0001",
+     "kind": "place",
+     "title": "Kisaragi Stationery",
+     "aliases": [],
+     "summary": "The family shop.",
+     "tint": "fuji",
+     "meta": {},
+     "path": "codex/places/Kisaragi Stationery.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/places/Kisaragi Stationery.md": "---\nid: kisa0001\ntitle: Kisaragi Stationery\nkind: place\nsummary: The family shop.\ntint: fuji\n---\n"
+    }
+   }
+  },
+  {
+   "name": "tint cleared (the kind's ink): the line goes",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "mara0001",
+    "patch": {
+     "tint": null
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "mara0001",
+     "kind": "character",
+     "title": "Mara Kisaragi",
+     "aliases": [
+      {
+       "text": "Mara",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": "Sumi's granddaughter, back in Shiomi after eleven years.",
+     "tint": null,
+     "meta": {
+      "age": "34",
+      "role": "lead"
+     },
+     "path": "codex/characters/Mara Kisaragi.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Mara Kisaragi.md": "---\nid: mara0001\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nsummary: Sumi's granddaughter, back in Shiomi after eleven years.\nmeta:\n  age: \"34\"\n  role: lead\n---\n## Appearance\n\nKai says she walks like her grandmother.\n"
+    }
+   }
+  },
+  {
+   "name": "several keys: one line each (an unchanged list writes nothing for that key)",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "kaia0001",
+    "patch": {
+     "aliases": [
+      {
+       "text": "Kai",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Asano",
+       "case": "sensitive",
+       "disabled": false
+      }
+     ],
+     "summary": "Ferryman.",
+     "tint": "koke"
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "kaia0001",
+     "kind": "character",
+     "title": "Kai Asano",
+     "aliases": [
+      {
+       "text": "Kai",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Asano",
+       "case": "sensitive",
+       "disabled": false
+      }
+     ],
+     "summary": "Ferryman.",
+     "tint": "koke",
+     "meta": {},
+     "path": "codex/characters/Kai Asano.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: character\naliases: [Kai, { text: Asano, case: sensitive }]\nsummary: Ferryman.\ntint: koke\n---\nMara's oldest friend.\n"
+    }
+   }
+  },
+  {
+   "name": "kind moves the file to the other kind's folder; the kind line is rewritten; the id stays",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "kaia0001",
+    "patch": {
+     "kind": "place"
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "kaia0001",
+     "kind": "place",
+     "title": "Kai Asano",
+     "aliases": [
+      {
+       "text": "Kai",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Asano",
+       "case": "sensitive",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/places/Kai Asano.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Kai Asano.md": null,
+     "codex/places/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: place\naliases: [Kai, { text: Asano, case: sensitive }]\n---\nMara's oldest friend.\n"
+    }
+   }
+  },
+  {
+   "name": "kind: a taken name in the new folder gets -2",
+   "project": "en",
+   "setup": {
+    "codex/places/The Brass Lantern.md": "---\nid: lant0002\ntitle: The Brass Lantern\nkind: place\n---\n"
+   },
+   "call": {
+    "cmd": "codex_set",
+    "id": "lant0001",
+    "patch": {
+     "kind": "place"
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "lant0001",
+     "kind": "place",
+     "title": "The Brass Lantern",
+     "aliases": [
+      {
+       "text": "brass lantern",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "lentera",
+       "case": "insensitive",
+       "disabled": false
+      },
+      {
+       "text": "Lamp",
+       "case": "auto",
+       "disabled": true
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/places/The Brass Lantern-2.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/items/The Brass Lantern.md": null,
+     "codex/places/The Brass Lantern-2.md": "---\nid: lant0001\ntitle: The Brass Lantern\nkind: place\naliases: [brass lantern, { text: lentera, case: insensitive }, { text: Lamp, disabled: true }]\n---\n"
+    }
+   }
+  },
+  {
+   "name": "kind: an entry in a subfolder moves to the top of the other kind's folder (created on first use)",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "sumi0001",
+    "patch": {
+     "kind": "item"
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "sumi0001",
+     "kind": "item",
+     "title": "Sumi Kisaragi",
+     "aliases": [
+      {
+       "text": "Sumi",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Grandma Sumi",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": "Runs the stationery shop.",
+     "tint": null,
+     "meta": {},
+     "path": "codex/items/Sumi Kisaragi.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/family/Sumi Kisaragi.md": null,
+     "codex/items/Sumi Kisaragi.md": "---\nid: sumi0001\ntitle: Sumi Kisaragi\nkind: item\naliases: [Sumi, Grandma Sumi]\nsummary: Runs the stationery shop.\n---\n"
+    }
+   }
+  },
+  {
+   "name": "kind: a missing kind line is added after title",
+   "project": "en",
+   "setup": {
+    "codex/items/Rope.md": "---\nid: rope0001\ntitle: Rope\n---\nCoarse.\n"
+   },
+   "call": {
+    "cmd": "codex_set",
+    "id": "rope0001",
+    "patch": {
+     "kind": "place"
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "rope0001",
+     "kind": "place",
+     "title": "Rope",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/places/Rope.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/items/Rope.md": null,
+     "codex/places/Rope.md": "---\nid: rope0001\ntitle: Rope\nkind: place\n---\nCoarse.\n"
+    }
+   }
+  },
+  {
+   "name": "CRLF, comments and unknown keys stay as they are",
+   "project": "en",
+   "setup": {
+    "codex/items/Net.md": "---\r\nid: neta0001\r\ntitle: Net\r\n# hand-written\r\nkind: item\r\nmood: calm\r\n---\r\nTorn.\r\n"
+   },
+   "call": {
+    "cmd": "codex_set",
+    "id": "neta0001",
+    "patch": {
+     "summary": "Old.",
+     "aliases": [
+      {
+       "text": "the net",
+       "case": "auto",
+       "disabled": false
+      }
+     ]
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "neta0001",
+     "kind": "item",
+     "title": "Net",
+     "aliases": [
+      {
+       "text": "the net",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": "Old.",
+     "tint": null,
+     "meta": {},
+     "path": "codex/items/Net.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/items/Net.md": "---\r\nid: neta0001\r\ntitle: Net\r\n# hand-written\r\nkind: item\r\naliases: [the net]\r\nsummary: Old.\r\nmood: calm\r\n---\r\nTorn.\r\n"
+    }
+   }
+  },
+  {
+   "name": "the same values: nothing is written",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "mara0001",
+    "patch": {
+     "kind": "character",
+     "aliases": [
+      {
+       "text": "Mara",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": "Sumi's granddaughter, back in Shiomi after eleven years.",
+     "tint": "kaki"
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "mara0001",
+     "kind": "character",
+     "title": "Mara Kisaragi",
+     "aliases": [
+      {
+       "text": "Mara",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": "Sumi's granddaughter, back in Shiomi after eleven years.",
+     "tint": "kaki",
+     "meta": {
+      "age": "34",
+      "role": "lead"
+     },
+     "path": "codex/characters/Mara Kisaragi.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Mara Kisaragi.md": "---\nid: mara0001\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nsummary: Sumi's granddaughter, back in Shiomi after eleven years.\ntint: kaki\nmeta:\n  age: \"34\"\n  role: lead\n---\n## Appearance\n\nKai says she walks like her grandmother.\n"
+    }
+   }
+  },
+  {
+   "name": "a blank alias text",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "mara0001",
+    "patch": {
+     "aliases": [
+      {
+       "text": "",
+       "case": "auto",
+       "disabled": false
+      }
+     ]
+    }
+   },
+   "expect": {
+    "error": "invalid",
+    "files": {
+     "codex/characters/Mara Kisaragi.md": "---\nid: mara0001\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nsummary: Sumi's granddaughter, back in Shiomi after eleven years.\ntint: kaki\nmeta:\n  age: \"34\"\n  role: lead\n---\n## Appearance\n\nKai says she walks like her grandmother.\n"
+    }
+   }
+  },
+  {
+   "name": "a scene id",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "scen0001",
+    "patch": {
+     "summary": "x"
+    }
+   },
+   "expect": {
+    "error": "invalid"
+   }
+  },
+  {
+   "name": "a folder id",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "chap0001",
+    "patch": {
+     "summary": "x"
+    }
+   },
+   "expect": {
+    "error": "invalid"
+   }
+  },
+  {
+   "name": "an entry in the trash",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "ghos0001",
+    "patch": {
+     "summary": "x"
+    }
+   },
+   "expect": {
+    "error": "invalid"
+   }
+  },
+  {
+   "name": "an unknown id",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "nope0001",
+    "patch": {
+     "summary": "x"
+    }
+   },
+   "expect": {
+    "error": "not_found"
+   }
+  }
+ ],
+ "templates": [
+  {
+   "name": "before first use: the four built-ins in the project's lang (EN)",
+   "project": "en",
+   "call": {
+    "cmd": "templates_list"
+   },
+   "expect": {
+    "list": [
+     {
+      "id": "builtin:character",
+      "title": "Character sheet",
+      "for": "character",
+      "builtin": true,
+      "fields": [
+       "age",
+       "occupation",
+       "origin",
+       "role"
+      ],
+      "headings": [
+       "Appearance",
+       "Personality",
+       "Background",
+       "Relationships",
+       "Notes"
+      ]
+     },
+     {
+      "id": "builtin:place",
+      "title": "Location sheet",
+      "for": "place",
+      "builtin": true,
+      "fields": [
+       "era",
+       "region",
+       "setting"
+      ],
+      "headings": [
+       "Description",
+       "Sights and sounds",
+       "History",
+       "Who is here",
+       "Notes"
+      ]
+     },
+     {
+      "id": "builtin:item",
+      "title": "Item sheet",
+      "for": "item",
+      "builtin": true,
+      "fields": [
+       "origin",
+       "owner"
+      ],
+      "headings": [
+       "Description",
+       "Where it came from",
+       "What it means",
+       "Notes"
+      ]
+     },
+     {
+      "id": "builtin:lore",
+      "title": "Lore sheet",
+      "for": "lore",
+      "builtin": true,
+      "fields": [
+       "applies_to",
+       "category"
+      ],
+      "headings": [
+       "The fact",
+       "Where it shows",
+       "Exceptions",
+       "Notes"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "before first use: Indonesian built-ins",
+   "project": "id",
+   "call": {
+    "cmd": "templates_list"
+   },
+   "expect": {
+    "list": [
+     {
+      "id": "builtin:character",
+      "title": "Lembar tokoh",
+      "for": "character",
+      "builtin": true,
+      "fields": [
+       "age",
+       "occupation",
+       "origin",
+       "role"
+      ],
+      "headings": [
+       "Penampilan",
+       "Kepribadian",
+       "Latar belakang",
+       "Hubungan",
+       "Catatan"
+      ]
+     },
+     {
+      "id": "builtin:place",
+      "title": "Lembar tempat",
+      "for": "place",
+      "builtin": true,
+      "fields": [
+       "era",
+       "region",
+       "setting"
+      ],
+      "headings": [
+       "Deskripsi",
+       "Suasana",
+       "Sejarah",
+       "Siapa di sini",
+       "Catatan"
+      ]
+     },
+     {
+      "id": "builtin:item",
+      "title": "Lembar benda",
+      "for": "item",
+      "builtin": true,
+      "fields": [
+       "origin",
+       "owner"
+      ],
+      "headings": [
+       "Deskripsi",
+       "Asal-usul",
+       "Maknanya",
+       "Catatan"
+      ]
+     },
+     {
+      "id": "builtin:lore",
+      "title": "Lembar pakem",
+      "for": "lore",
+      "builtin": true,
+      "fields": [
+       "applies_to",
+       "category"
+      ],
+      "headings": [
+       "Faktanya",
+       "Di mana terlihat",
+       "Pengecualian",
+       "Catatan"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "after first use: the project's files",
+   "project": "en",
+   "before": [
+    {
+     "cmd": "codex_create",
+     "kind": "item",
+     "title": "Old Compass",
+     "aliases": [],
+     "template": null
+    }
+   ],
+   "call": {
+    "cmd": "templates_list"
+   },
+   "expect": {
+    "list": [
+     {
+      "id": "templates/character.md",
+      "title": "Character sheet",
+      "for": "character",
+      "builtin": false,
+      "fields": [
+       "age",
+       "occupation",
+       "origin",
+       "role"
+      ],
+      "headings": [
+       "Appearance",
+       "Personality",
+       "Background",
+       "Relationships",
+       "Notes"
+      ]
+     },
+     {
+      "id": "templates/place.md",
+      "title": "Location sheet",
+      "for": "place",
+      "builtin": false,
+      "fields": [
+       "era",
+       "region",
+       "setting"
+      ],
+      "headings": [
+       "Description",
+       "Sights and sounds",
+       "History",
+       "Who is here",
+       "Notes"
+      ]
+     },
+     {
+      "id": "templates/item.md",
+      "title": "Item sheet",
+      "for": "item",
+      "builtin": false,
+      "fields": [
+       "origin",
+       "owner"
+      ],
+      "headings": [
+       "Description",
+       "Where it came from",
+       "What it means",
+       "Notes"
+      ]
+     },
+     {
+      "id": "templates/lore.md",
+      "title": "Lore sheet",
+      "for": "lore",
+      "builtin": false,
+      "fields": [
+       "applies_to",
+       "category"
+      ],
+      "headings": [
+       "The fact",
+       "Where it shows",
+       "Exceptions",
+       "Notes"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a project's own templates: sorted by for, then title; missing or unknown template_for is scene; unparseable files and non-.md files are left out",
+   "project": "en",
+   "setup": {
+    "templates/scene-basic.md": "---\ntitle: Basic scene\ntemplate_for: scene\nstatus: todo\nsynopsis: What changes in {{title}}?\nkeywords: [draft]\nmeta:\n  pov: \"\"\n  location: \"\"\ntype: prose\n---\n## {{title}}\n\nWritten {{date}}.\n",
+    "templates/chase.md": "---\ntitle: chase\n---\n# Setup\n\n## Payoff ##\n\n```\n# not a heading\n```\n",
+    "templates/weird.md": "---\ntitle: Weird\ntemplate_for: dragon\nmeta:\n  b: 1\n  a: x\n---\n",
+    "templates/broken.md": "---\ntitle: [unclosed\n---\n",
+    "templates/villain.md": "---\ntitle: Villain\ntemplate_for: character\nsummary: A rival with a reason.\ntint: shu\nkeywords: [antagonist]\nmood: dark\nmeta:\n  motive: \"\"\n  age: \"\"\n---\n# {{title}}\n\nCreated {{date}}. {{unknown}} stays.\n",
+    "templates/notitle.md": "---\ntemplate_for: item\n---\nPlain.\n",
+    "templates/readme.txt": "not a template\n"
+   },
+   "call": {
+    "cmd": "templates_list"
+   },
+   "expect": {
+    "list": [
+     {
+      "id": "templates/scene-basic.md",
+      "title": "Basic scene",
+      "for": "scene",
+      "builtin": false,
+      "fields": [
+       "location",
+       "pov"
+      ],
+      "headings": [
+       "{{title}}"
+      ]
+     },
+     {
+      "id": "templates/chase.md",
+      "title": "chase",
+      "for": "scene",
+      "builtin": false,
+      "fields": [],
+      "headings": [
+       "Setup",
+       "Payoff"
+      ]
+     },
+     {
+      "id": "templates/weird.md",
+      "title": "Weird",
+      "for": "scene",
+      "builtin": false,
+      "fields": [
+       "a",
+       "b"
+      ],
+      "headings": []
+     },
+     {
+      "id": "templates/villain.md",
+      "title": "Villain",
+      "for": "character",
+      "builtin": false,
+      "fields": [
+       "age",
+       "motive"
+      ],
+      "headings": [
+       "{{title}}"
+      ]
+     },
+     {
+      "id": "templates/notitle.md",
+      "title": "notitle",
+      "for": "item",
+      "builtin": false,
+      "fields": [],
+      "headings": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "node_create from a scene template: its frontmatter in Front order (unknown keys last), {{title}}/{{date}} in the body only",
+   "project": "en",
+   "setup": {
+    "templates/scene-basic.md": "---\ntitle: Basic scene\ntemplate_for: scene\nstatus: todo\nsynopsis: What changes in {{title}}?\nkeywords: [draft]\nmeta:\n  pov: \"\"\n  location: \"\"\ntype: prose\n---\n## {{title}}\n\nWritten {{date}}.\n"
+   },
+   "call": {
+    "cmd": "node_create",
+    "parent": "chap0001",
+    "kind": "doc",
+    "title": "The Storm",
+    "index": null,
+    "template": "templates/scene-basic.md"
+   },
+   "expect": {
+    "files": {
+     "manuscript/Chapter 1/The Storm.md": "---\nid: <id>\ntitle: The Storm\nstatus: todo\nsynopsis: What changes in {{title}}?\nkeywords: [draft]\nmeta:\n  location: \"\"\n  pov: \"\"\ntype: prose\n---\n## The Storm\n\nWritten 2026-10-22.\n",
+     "manuscript/Chapter 1/_folder.yaml": "id: chap0001\ntitle: Chapter 1\nlabel: chapter\norder: [scen0001, scen0002, scen0003, <id>]\n",
+     "templates/character.md": null
+    }
+   }
+  },
+  {
+   "name": "node_create with an entry template",
+   "project": "en",
+   "call": {
+    "cmd": "node_create",
+    "parent": "chap0001",
+    "kind": "doc",
+    "title": "X",
+    "index": null,
+    "template": "builtin:character"
+   },
+   "expect": {
+    "error": "invalid",
+    "files": {
+     "manuscript/Chapter 1/X.md": null
+    }
+   }
+  },
+  {
+   "name": "node_create with an unknown template",
+   "project": "en",
+   "call": {
+    "cmd": "node_create",
+    "parent": "chap0001",
+    "kind": "doc",
+    "title": "X",
+    "index": null,
+    "template": "templates/nope.md"
+   },
+   "expect": {
+    "error": "not_found",
+    "files": {
+     "manuscript/Chapter 1/X.md": null
+    }
+   }
+  },
+  {
+   "name": "node_create of a folder with a template",
+   "project": "en",
+   "setup": {
+    "templates/scene-basic.md": "---\ntitle: Basic scene\ntemplate_for: scene\nstatus: todo\nsynopsis: What changes in {{title}}?\nkeywords: [draft]\nmeta:\n  pov: \"\"\n  location: \"\"\ntype: prose\n---\n## {{title}}\n\nWritten {{date}}.\n"
+   },
+   "call": {
+    "cmd": "node_create",
+    "parent": "root0001",
+    "kind": "folder",
+    "title": "X",
+    "index": null,
+    "template": "templates/scene-basic.md"
+   },
+   "expect": {
+    "error": "invalid",
+    "files": {
+     "manuscript/X/_folder.yaml": null
+    }
+   }
+  },
+  {
+   "name": "template_save from a scene (first use writes the built-ins too): title and template_for first, then its other keys as written, the body as on disk",
+   "project": "en",
+   "call": {
+    "cmd": "template_save",
+    "from": "scen0001",
+    "title": "Arrival scene"
+   },
+   "expect": {
+    "list": [
+     {
+      "id": "templates/Arrival scene.md",
+      "title": "Arrival scene",
+      "for": "scene",
+      "builtin": false,
+      "fields": [
+       "pov"
+      ],
+      "headings": []
+     },
+     {
+      "id": "templates/character.md",
+      "title": "Character sheet",
+      "for": "character",
+      "builtin": false,
+      "fields": [
+       "age",
+       "occupation",
+       "origin",
+       "role"
+      ],
+      "headings": [
+       "Appearance",
+       "Personality",
+       "Background",
+       "Relationships",
+       "Notes"
+      ]
+     },
+     {
+      "id": "templates/place.md",
+      "title": "Location sheet",
+      "for": "place",
+      "builtin": false,
+      "fields": [
+       "era",
+       "region",
+       "setting"
+      ],
+      "headings": [
+       "Description",
+       "Sights and sounds",
+       "History",
+       "Who is here",
+       "Notes"
+      ]
+     },
+     {
+      "id": "templates/item.md",
+      "title": "Item sheet",
+      "for": "item",
+      "builtin": false,
+      "fields": [
+       "origin",
+       "owner"
+      ],
+      "headings": [
+       "Description",
+       "Where it came from",
+       "What it means",
+       "Notes"
+      ]
+     },
+     {
+      "id": "templates/lore.md",
+      "title": "Lore sheet",
+      "for": "lore",
+      "builtin": false,
+      "fields": [
+       "applies_to",
+       "category"
+      ],
+      "headings": [
+       "The fact",
+       "Where it shows",
+       "Exceptions",
+       "Notes"
+      ]
+     }
+    ],
+    "files": {
+     "templates/Arrival scene.md": "---\ntitle: Arrival scene\ntemplate_for: scene\nstatus: draft\nmeta:\n  pov: Mara\n---\nMara Kisaragi stepped off the ferry at Shiomi Harbour. Kai's letter was in her pocket.\n\nMara waited. The brass lantern on the pier was dark.\n",
+     "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+     "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n",
+     "templates/item.md": "---\ntitle: Item sheet\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Description\n\n## Where it came from\n\n## What it means\n\n## Notes\n",
+     "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "template_save from an entry: template_for is its kind; its id, title, kind, aliases and name are not copied",
+   "project": "en",
+   "setup": {
+    "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n"
+   },
+   "call": {
+    "cmd": "template_save",
+    "from": "mara0001",
+    "title": "Heroine"
+   },
+   "expect": {
+    "list": [
+     {
+      "id": "templates/Heroine.md",
+      "title": "Heroine",
+      "for": "character",
+      "builtin": false,
+      "fields": [
+       "age",
+       "role"
+      ],
+      "headings": [
+       "Appearance"
+      ]
+     },
+     {
+      "id": "templates/place.md",
+      "title": "Location sheet",
+      "for": "place",
+      "builtin": false,
+      "fields": [
+       "era",
+       "region",
+       "setting"
+      ],
+      "headings": [
+       "Description",
+       "Sights and sounds",
+       "History",
+       "Who is here",
+       "Notes"
+      ]
+     }
+    ],
+    "files": {
+     "templates/Heroine.md": "---\ntitle: Heroine\ntemplate_for: character\nsummary: Sumi's granddaughter, back in Shiomi after eleven years.\ntint: kaki\nmeta:\n  age: \"34\"\n  role: lead\n---\n## Appearance\n\nKai says she walks like her grandmother.\n",
+     "templates/character.md": null
+    }
+   }
+  },
+  {
+   "name": "template_save: a taken file name gets -2 (names compare case-insensitively)",
+   "project": "en",
+   "call": {
+    "cmd": "template_save",
+    "from": "scen0003",
+    "title": "Character"
+   },
+   "expect": {
+    "list": [
+     {
+      "id": "templates/Character-2.md",
+      "title": "Character",
+      "for": "scene",
+      "builtin": false,
+      "fields": [],
+      "headings": []
+     },
+     {
+      "id": "templates/character.md",
+      "title": "Character sheet",
+      "for": "character",
+      "builtin": false,
+      "fields": [
+       "age",
+       "occupation",
+       "origin",
+       "role"
+      ],
+      "headings": [
+       "Appearance",
+       "Personality",
+       "Background",
+       "Relationships",
+       "Notes"
+      ]
+     },
+     {
+      "id": "templates/place.md",
+      "title": "Location sheet",
+      "for": "place",
+      "builtin": false,
+      "fields": [
+       "era",
+       "region",
+       "setting"
+      ],
+      "headings": [
+       "Description",
+       "Sights and sounds",
+       "History",
+       "Who is here",
+       "Notes"
+      ]
+     },
+     {
+      "id": "templates/item.md",
+      "title": "Item sheet",
+      "for": "item",
+      "builtin": false,
+      "fields": [
+       "origin",
+       "owner"
+      ],
+      "headings": [
+       "Description",
+       "Where it came from",
+       "What it means",
+       "Notes"
+      ]
+     },
+     {
+      "id": "templates/lore.md",
+      "title": "Lore sheet",
+      "for": "lore",
+      "builtin": false,
+      "fields": [
+       "applies_to",
+       "category"
+      ],
+      "headings": [
+       "The fact",
+       "Where it shows",
+       "Exceptions",
+       "Notes"
+      ]
+     }
+    ],
+    "files": {
+     "templates/Character-2.md": "---\ntitle: Character\ntemplate_for: scene\n---\nNo one is named here, not even the Ghost. Tokio rowed past.\n"
+    }
+   }
+  },
+  {
+   "name": "template_save with a blank title",
+   "project": "en",
+   "call": {
+    "cmd": "template_save",
+    "from": "scen0001",
+    "title": " "
+   },
+   "expect": {
+    "error": "invalid",
+    "files": {
+     "templates/character.md": null,
+     "templates/place.md": null,
+     "templates/item.md": null
+    }
+   }
+  },
+  {
+   "name": "template_save from a folder",
+   "project": "en",
+   "call": {
+    "cmd": "template_save",
+    "from": "chap0001",
+    "title": "X"
+   },
+   "expect": {
+    "error": "invalid",
+    "files": {
+     "templates/character.md": null,
+     "templates/place.md": null,
+     "templates/item.md": null
+    }
+   }
+  },
+  {
+   "name": "template_save from an unknown id",
+   "project": "en",
+   "call": {
+    "cmd": "template_save",
+    "from": "nope0001",
+    "title": "X"
+   },
+   "expect": {
+    "error": "not_found",
+    "files": {
+     "templates/character.md": null,
+     "templates/place.md": null,
+     "templates/item.md": null
+    }
+   }
+  }
+ ],
+ "mentions": [
+  {
+   "name": "mentions of mara0001",
+   "entry": "mara0001",
+   "expect": [
+    {
+     "doc": "scen0001",
+     "title": "Arrival",
+     "path": "manuscript/Chapter 1/Arrival.md",
+     "count": 2,
+     "first_start": 0,
+     "first_end": 13
+    },
+    {
+     "doc": "scen0004",
+     "title": "Epilogue",
+     "path": "manuscript/Epilogue.md",
+     "count": 1,
+     "first_start": 19,
+     "first_end": 32
+    }
+   ]
+  },
+  {
+   "name": "mentions of kaia0001",
+   "entry": "kaia0001",
+   "expect": [
+    {
+     "doc": "scen0001",
+     "title": "Arrival",
+     "path": "manuscript/Chapter 1/Arrival.md",
+     "count": 1,
+     "first_start": 55,
+     "first_end": 58
+    },
+    {
+     "doc": "scen0002",
+     "title": "The Shop",
+     "path": "manuscript/Chapter 1/The Shop.md",
+     "count": 2,
+     "first_start": 15,
+     "first_end": 18
+    }
+   ]
+  },
+  {
+   "name": "mentions of sumi0001",
+   "entry": "sumi0001",
+   "expect": [
+    {
+     "doc": "scen0004",
+     "title": "Epilogue",
+     "path": "manuscript/Epilogue.md",
+     "count": 1,
+     "first_start": 42,
+     "first_end": 54
+    }
+   ]
+  },
+  {
+   "name": "mentions of kisa0001",
+   "entry": "kisa0001",
+   "expect": []
+  },
+  {
+   "name": "mentions of shio0001",
+   "entry": "shio0001",
+   "expect": [
+    {
+     "doc": "scen0001",
+     "title": "Arrival",
+     "path": "manuscript/Chapter 1/Arrival.md",
+     "count": 1,
+     "first_start": 39,
+     "first_end": 53
+    },
+    {
+     "doc": "scen0004",
+     "title": "Epilogue",
+     "path": "manuscript/Epilogue.md",
+     "count": 1,
+     "first_start": 3,
+     "first_end": 9
+    }
+   ]
+  },
+  {
+   "name": "mentions of lant0001",
+   "entry": "lant0001",
+   "expect": [
+    {
+     "doc": "scen0001",
+     "title": "Arrival",
+     "path": "manuscript/Chapter 1/Arrival.md",
+     "count": 1,
+     "first_start": 101,
+     "first_end": 118
+    },
+    {
+     "doc": "scen0002",
+     "title": "The Shop",
+     "path": "manuscript/Chapter 1/The Shop.md",
+     "count": 1,
+     "first_start": 52,
+     "first_end": 59
+    }
+   ]
+  },
+  {
+   "name": "an entry in the trash",
+   "entry": "ghos0001",
+   "error": "not_found"
+  },
+  {
+   "name": "a scene id",
+   "entry": "scen0001",
+   "error": "not_found"
+  },
+  {
+   "name": "an unknown id",
+   "entry": "nope0001",
+   "error": "not_found"
+  }
+ ],
+ "sequence": [
+  {
+   "step": {
+    "cmd": "doc_write",
+    "id": "scen0003",
+    "body": "Kai and Mara at the harbour.\n"
+   },
+   "updated": [
+    "kaia0001",
+    "mara0001"
+   ],
+   "check": {
+    "entry": "kaia0001",
+    "expect": [
+     {
+      "doc": "scen0001",
+      "title": "Arrival",
+      "path": "manuscript/Chapter 1/Arrival.md",
+      "count": 1,
+      "first_start": 55,
+      "first_end": 58
+     },
+     {
+      "doc": "scen0002",
+      "title": "The Shop",
+      "path": "manuscript/Chapter 1/The Shop.md",
+      "count": 2,
+      "first_start": 15,
+      "first_end": 18
+     },
+     {
+      "doc": "scen0003",
+      "title": "Lanterns",
+      "path": "manuscript/Chapter 1/Lanterns.md",
+      "count": 1,
+      "first_start": 0,
+      "first_end": 3
+     }
+    ]
+   }
+  },
+  {
+   "step": {
+    "cmd": "doc_write",
+    "id": "scen0003",
+    "body": "Mara and Kai, at dusk.\n"
+   },
+   "updated": []
+  },
+  {
+   "step": {
+    "cmd": "node_trash",
+    "id": "scen0001"
+   },
+   "updated": [
+    "kaia0001",
+    "lant0001",
+    "mara0001",
+    "shio0001"
+   ]
+  },
+  {
+   "step": {
+    "cmd": "node_restore",
+    "id": "scen0001"
+   },
+   "updated": [
+    "kaia0001",
+    "lant0001",
+    "mara0001",
+    "shio0001"
+   ]
+  },
+  {
+   "step": {
+    "cmd": "node_move",
+    "id": "scen0004",
+    "parent": "chap0001",
+    "index": 0
+   },
+   "updated": [],
+   "check": {
+    "entry": "shio0001",
+    "expect": [
+     {
+      "doc": "scen0004",
+      "title": "Epilogue",
+      "path": "manuscript/Chapter 1/Epilogue.md",
+      "count": 1,
+      "first_start": 3,
+      "first_end": 9
+     },
+     {
+      "doc": "scen0001",
+      "title": "Arrival",
+      "path": "manuscript/Chapter 1/Arrival.md",
+      "count": 1,
+      "first_start": 39,
+      "first_end": 53
+     }
+    ]
+   }
+  },
+  {
+   "step": {
+    "cmd": "codex_set",
+    "id": "kaia0001",
+    "patch": {
+     "aliases": []
+    }
+   },
+   "updated": [
+    "kaia0001"
+   ]
+  },
+  {
+   "step": {
+    "cmd": "node_trash",
+    "id": "lant0001"
+   },
+   "updated": [
+    "lant0001"
+   ],
+   "codex_changed": true
+  },
+  {
+   "step": {
+    "cmd": "node_restore",
+    "id": "lant0001"
+   },
+   "updated": [
+    "lant0001"
+   ],
+   "codex_changed": true
+  },
+  {
+   "step": {
+    "cmd": "codex_create",
+    "kind": "place",
+    "title": "Pelabuhan Shiomi",
+    "aliases": [],
+    "template": null
+   },
+   "updated": []
+  },
+  {
+   "step": {
+    "cmd": "node_rename",
+    "id": "sumi0001",
+    "title": "Grandma Sumi"
+   },
+   "updated": [],
+   "codex_changed": true
+  },
+  {
+   "step": {
+    "cmd": "doc_write",
+    "id": "mara0001",
+    "body": "Kai, Mara, Sumi.\n"
+   },
+   "updated": []
+  }
+ ],
+ "m7b_read": [
+  {
+   "name": "a lore entry: codex/lore/, kind lore",
+   "path": "codex/lore/Lantern festival.md",
+   "text": "---\nid: lorefest\ntitle: Lantern festival\nkind: lore\naliases: [festival]\nsummary: Paper lanterns on the water for Obon.\n---\nEvery August.\n",
+   "expect": {
+    "id": "lorefest",
+    "kind": "lore",
+    "title": "Lantern festival",
+    "aliases": [
+     {
+      "text": "festival",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "summary": "Paper lanterns on the water for Obon.",
+    "tint": null,
+    "meta": {},
+    "path": "codex/lore/Lantern festival.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "link: false turns linking off",
+   "path": "codex/lore/The ferry stopped in 1978.md",
+   "text": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: lore\naliases: [last ferry]\nlink: false\n---\n",
+   "expect": {
+    "id": "loreferr",
+    "kind": "lore",
+    "title": "The ferry stopped in 1978",
+    "aliases": [
+     {
+      "text": "last ferry",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/lore/The ferry stopped in 1978.md",
+    "link": false,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "only the boolean false is unlinked: a string \"false\" is linked",
+   "path": "codex/lore/Curfew.md",
+   "text": "---\nid: lorecurf\ntitle: Curfew\nlink: \"false\"\n---\n",
+   "expect": {
+    "id": "lorecurf",
+    "kind": "lore",
+    "title": "Curfew",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/lore/Curfew.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "link: true (as written) is linked",
+   "path": "codex/items/Oar.md",
+   "text": "---\nid: oara0001\ntitle: Oar\nkind: item\nlink: true\n---\n",
+   "expect": {
+    "id": "oara0001",
+    "kind": "item",
+    "title": "Oar",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/items/Oar.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "family: a flow list of links, in file order",
+   "path": "codex/characters/Sora.md",
+   "text": "---\nid: sora0001\ntitle: Sora\nkind: character\nfamily: [{ relation: mother, of: mara0001 }, { relation: spouse, of: kaia0001 }]\n---\n",
+   "expect": {
+    "id": "sora0001",
+    "kind": "character",
+    "title": "Sora",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/characters/Sora.md",
+    "link": true,
+    "family": [
+     {
+      "relation": "mother",
+      "of": "mara0001"
+     },
+     {
+      "relation": "spouse",
+      "of": "kaia0001"
+     }
+    ],
+    "name": null
+   }
+  },
+  {
+   "name": "family: a block list reads the same",
+   "path": "codex/characters/Sora.md",
+   "text": "---\nid: sora0001\ntitle: Sora\nfamily:\n  - relation: grandchild\n    of: sumi0001\n  - { relation: sibling, of: kaia0001 }\n---\n",
+   "expect": {
+    "id": "sora0001",
+    "kind": "character",
+    "title": "Sora",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/characters/Sora.md",
+    "link": true,
+    "family": [
+     {
+      "relation": "grandchild",
+      "of": "sumi0001"
+     },
+     {
+      "relation": "sibling",
+      "of": "kaia0001"
+     }
+    ],
+    "name": null
+   }
+  },
+  {
+   "name": "family read leniently: an unknown relation, a blank or missing of, a number, a string item are skipped; the first of a repeated pair wins; values are trimmed",
+   "path": "codex/characters/Sora.md",
+   "text": "---\nid: sora0001\ntitle: Sora\nfamily: [{ relation: godparent, of: kaia0001 }, { relation: mother, of: \"  \" }, { relation: father }, { relation: child, of: 12345678 }, Kai, { relation: \" child \", of: \" mara0001 \" }, { relation: child, of: mara0001 }, { relation: parent, of: mara0001 }]\n---\n",
+   "expect": {
+    "id": "sora0001",
+    "kind": "character",
+    "title": "Sora",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/characters/Sora.md",
+    "link": true,
+    "family": [
+     {
+      "relation": "child",
+      "of": "mara0001"
+     },
+     {
+      "relation": "parent",
+      "of": "mara0001"
+     }
+    ],
+    "name": null
+   }
+  },
+  {
+   "name": "family that isn't a list is ignored",
+   "path": "codex/characters/Sora.md",
+   "text": "---\nid: sora0001\ntitle: Sora\nfamily: { relation: mother, of: mara0001 }\n---\n",
+   "expect": {
+    "id": "sora0001",
+    "kind": "character",
+    "title": "Sora",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/characters/Sora.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  },
+  {
+   "name": "name: with a patronym, as written",
+   "path": "codex/characters/Ahmad bin Yusuf.md",
+   "text": "---\nid: ahma0001\ntitle: Ahmad bin Yusuf\nkind: character\naliases: [Ahmad]\nname: { culture: ar, given: Ahmad, patronym: bin Yusuf }\nfamily: [{ relation: child, of: yusu0001 }]\n---\n",
+   "expect": {
+    "id": "ahma0001",
+    "kind": "character",
+    "title": "Ahmad bin Yusuf",
+    "aliases": [
+     {
+      "text": "Ahmad",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/characters/Ahmad bin Yusuf.md",
+    "link": true,
+    "family": [
+     {
+      "relation": "child",
+      "of": "yusu0001"
+     }
+    ],
+    "name": {
+     "culture": "ar",
+     "given": "Ahmad",
+     "family": null,
+     "single": null,
+     "patronym": "bin Yusuf",
+     "native": null
+    }
+   }
+  },
+  {
+   "name": "name: string values only; not a map is null",
+   "path": "codex/characters/Odd Name.md",
+   "text": "---\nid: oddn0001\ntitle: Odd Name\nname: { given: 7, family: Doe, native: [x] }\n---\n",
+   "expect": {
+    "id": "oddn0001",
+    "kind": "character",
+    "title": "Odd Name",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/characters/Odd Name.md",
+    "link": true,
+    "family": [],
+    "name": {
+     "culture": "",
+     "given": null,
+     "family": "Doe",
+     "single": null,
+     "patronym": null,
+     "native": null
+    }
+   }
+  },
+  {
+   "name": "name: a plain string is no name",
+   "path": "codex/characters/Plain.md",
+   "text": "---\nid: plai0001\ntitle: Plain\nname: Plain\n---\n",
+   "expect": {
+    "id": "plai0001",
+    "kind": "character",
+    "title": "Plain",
+    "aliases": [],
+    "summary": null,
+    "tint": null,
+    "meta": {},
+    "path": "codex/characters/Plain.md",
+    "link": true,
+    "family": [],
+    "name": null
+   }
+  }
+ ],
+ "m7b_create": [
+  {
+   "name": "EN: a lore entry goes to codex/lore/ (never lores) from the lore sheet; templates/ gets the four built-ins",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "lore",
+    "title": "Lantern festival",
+    "aliases": [
+     {
+      "text": "festival",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "lore",
+     "title": "Lantern festival",
+     "aliases": [
+      {
+       "text": "festival",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "applies_to": "",
+      "category": ""
+     },
+     "path": "codex/lore/Lantern festival.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+     "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n",
+     "templates/item.md": "---\ntitle: Item sheet\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Description\n\n## Where it came from\n\n## What it means\n\n## Notes\n",
+     "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n",
+     "codex/lore/Lantern festival.md": "---\nid: <id>\ntitle: Lantern festival\nkind: lore\naliases: [festival]\nmeta:\n  applies_to: \"\"\n  category: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n",
+     "codex/lores/Lantern festival.md": null
+    }
+   }
+  },
+  {
+   "name": "ID: the Indonesian lore sheet, and templates/ in Indonesian",
+   "project": "id",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "lore",
+    "title": "Festival lampion",
+    "aliases": [],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "lore",
+     "title": "Festival lampion",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "applies_to": "",
+      "category": ""
+     },
+     "path": "codex/lore/Festival lampion.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "templates/character.md": "---\ntitle: Lembar tokoh\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Penampilan\n\n## Kepribadian\n\n## Latar belakang\n\n## Hubungan\n\n## Catatan\n",
+     "templates/place.md": "---\ntitle: Lembar tempat\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Deskripsi\n\n## Suasana\n\n## Sejarah\n\n## Siapa di sini\n\n## Catatan\n",
+     "templates/item.md": "---\ntitle: Lembar benda\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Deskripsi\n\n## Asal-usul\n\n## Maknanya\n\n## Catatan\n",
+     "templates/lore.md": "---\ntitle: Lembar pakem\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## Faktanya\n\n## Di mana terlihat\n\n## Pengecualian\n\n## Catatan\n",
+     "codex/lore/Festival lampion.md": "---\nid: <id>\ntitle: Festival lampion\nkind: lore\nmeta:\n  applies_to: \"\"\n  category: \"\"\n---\n## Faktanya\n\n## Di mana terlihat\n\n## Pengecualian\n\n## Catatan\n"
+    }
+   }
+  },
+  {
+   "name": "templates/ without a lore template: the first lore entry writes the built-in to templates/lore.md and uses it",
+   "project": "en",
+   "setup": {
+    "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+   },
+   "call": {
+    "cmd": "codex_create",
+    "kind": "lore",
+    "title": "Curfew",
+    "aliases": [],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "lore",
+     "title": "Curfew",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "applies_to": "",
+      "category": ""
+     },
+     "path": "codex/lore/Curfew.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/lore/Curfew.md": "---\nid: <id>\ntitle: Curfew\nkind: lore\nmeta:\n  applies_to: \"\"\n  category: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n",
+     "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n",
+     "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+     "templates/place.md": null,
+     "templates/item.md": null
+    }
+   }
+  },
+  {
+   "name": "…and only then: the second lore entry uses templates/lore.md as it is now",
+   "project": "en",
+   "setup": {
+    "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+   },
+   "before": [
+    {
+     "cmd": "codex_create",
+     "kind": "lore",
+     "title": "Curfew",
+     "aliases": [],
+     "template": null
+    }
+   ],
+   "call": {
+    "cmd": "codex_create",
+    "kind": "lore",
+    "title": "Tide rule",
+    "aliases": [],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "lore",
+     "title": "Tide rule",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "applies_to": "",
+      "category": ""
+     },
+     "path": "codex/lore/Tide rule.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/lore/Tide rule.md": "---\nid: <id>\ntitle: Tide rule\nkind: lore\nmeta:\n  applies_to: \"\"\n  category: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n",
+     "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n",
+     "templates/lore-2.md": null
+    }
+   }
+  },
+  {
+   "name": "templates/ with another lore template: no sheet is added and, without templates/lore.md, the entry is blank",
+   "project": "en",
+   "setup": {
+    "templates/Facts.md": "---\ntitle: Facts\ntemplate_for: lore\nmeta:\n  source: \"\"\n---\n## Fact\n"
+   },
+   "call": {
+    "cmd": "codex_create",
+    "kind": "lore",
+    "title": "Curfew",
+    "aliases": [],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "lore",
+     "title": "Curfew",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/lore/Curfew.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/lore/Curfew.md": "---\nid: <id>\ntitle: Curfew\nkind: lore\n---\n",
+     "templates/lore.md": null,
+     "templates/Facts.md": "---\ntitle: Facts\ntemplate_for: lore\nmeta:\n  source: \"\"\n---\n## Fact\n"
+    }
+   }
+  },
+  {
+   "name": "the lore sheet is named like any template: -2 when templates/lore.md is taken by another kind's template",
+   "project": "en",
+   "setup": {
+    "templates/lore.md": "---\ntitle: lore\n---\nA scene template that happens to be called lore.\n"
+   },
+   "call": {
+    "cmd": "codex_create",
+    "kind": "lore",
+    "title": "Curfew",
+    "aliases": [],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "lore",
+     "title": "Curfew",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "applies_to": "",
+      "category": ""
+     },
+     "path": "codex/lore/Curfew.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/lore/Curfew.md": "---\nid: <id>\ntitle: Curfew\nkind: lore\nmeta:\n  applies_to: \"\"\n  category: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n",
+     "templates/lore.md": "---\ntitle: lore\n---\nA scene template that happens to be called lore.\n",
+     "templates/lore-2.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "a character in templates/ without a lore template adds no lore sheet",
+   "project": "en",
+   "setup": {
+    "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+   },
+   "call": {
+    "cmd": "codex_create",
+    "kind": "character",
+    "title": "Tokio",
+    "aliases": [],
+    "template": null
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Tokio",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "",
+      "occupation": "",
+      "origin": "",
+      "role": ""
+     },
+     "path": "codex/characters/Tokio.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "templates/lore.md": null
+    }
+   }
+  },
+  {
+   "name": "an explicit lore template id; template \"\" = a blank lore entry",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "lore",
+    "title": "Curfew",
+    "aliases": [],
+    "template": ""
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "lore",
+     "title": "Curfew",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/lore/Curfew.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+     "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n",
+     "templates/item.md": "---\ntitle: Item sheet\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Description\n\n## Where it came from\n\n## What it means\n\n## Notes\n",
+     "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n",
+     "codex/lore/Curfew.md": "---\nid: <id>\ntitle: Curfew\nkind: lore\n---\n"
+    }
+   }
+  },
+  {
+   "name": "a lore template that says link: false makes unlinked entries (link after tint)",
+   "project": "en",
+   "setup": {
+    "templates/Quiet facts.md": "---\ntitle: Quiet facts\ntemplate_for: lore\nlink: false\ntint: kaki\n---\n"
+   },
+   "call": {
+    "cmd": "codex_create",
+    "kind": "lore",
+    "title": "Curfew",
+    "aliases": [],
+    "template": "templates/Quiet facts.md"
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "lore",
+     "title": "Curfew",
+     "aliases": [],
+     "summary": null,
+     "tint": "kaki",
+     "meta": {},
+     "path": "codex/lore/Curfew.md",
+     "link": false,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/lore/Curfew.md": "---\nid: <id>\ntitle: Curfew\nkind: lore\ntint: kaki\nlink: false\n---\n"
+    }
+   }
+  },
+  {
+   "name": "a character template for a lore entry is invalid",
+   "project": "en",
+   "call": {
+    "cmd": "codex_create",
+    "kind": "lore",
+    "title": "Curfew",
+    "aliases": [],
+    "template": "builtin:character"
+   },
+   "expect": {
+    "error": "invalid",
+    "files": {
+     "codex/lore/Curfew.md": null,
+     "templates/lore.md": null
+    }
+   }
+  },
+  {
+   "name": "codex_from_name with a patronym part: name gains patronym (after single); a patronym is never an alias; native only when every part has one",
+   "project": "en",
+   "call": {
+    "cmd": "codex_from_name",
+    "name": {
+     "display": "Ahmad bin Yusuf",
+     "culture": "ar",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Ahmad",
+       "native": "أحمد",
+       "culture": "ar"
+      },
+      {
+       "kind": "patronym",
+       "text": "bin Yusuf",
+       "native": null,
+       "culture": "ar"
+      }
+     ]
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Ahmad bin Yusuf",
+     "aliases": [
+      {
+       "text": "Ahmad",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "",
+      "occupation": "",
+      "origin": "",
+      "role": ""
+     },
+     "path": "codex/characters/Ahmad bin Yusuf.md",
+     "link": true,
+     "family": [],
+     "name": {
+      "culture": "ar",
+      "given": "Ahmad",
+      "family": null,
+      "single": null,
+      "patronym": "bin Yusuf",
+      "native": null
+     }
+    },
+    "files": {
+     "codex/characters/Ahmad bin Yusuf.md": "---\nid: <id>\ntitle: Ahmad bin Yusuf\nkind: character\naliases: [Ahmad]\nname: { culture: ar, given: Ahmad, patronym: bin Yusuf }\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "codex_from_name of an id name with a bare patronym (Line \"Father's name\"): the father's given name is no alias; given, then family",
+   "project": "en",
+   "call": {
+    "cmd": "codex_from_name",
+    "name": {
+     "display": "Sari Budi Santoso",
+     "culture": "id",
+     "order": "given-family",
+     "gender": "f",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Sari",
+       "native": null,
+       "culture": "id"
+      },
+      {
+       "kind": "patronym",
+       "text": "Budi",
+       "native": null,
+       "culture": "id"
+      },
+      {
+       "kind": "family",
+       "text": "Santoso",
+       "native": null,
+       "culture": "id"
+      }
+     ]
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Sari Budi Santoso",
+     "aliases": [
+      {
+       "text": "Sari",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Santoso",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "",
+      "occupation": "",
+      "origin": "",
+      "role": ""
+     },
+     "path": "codex/characters/Sari Budi Santoso.md",
+     "link": true,
+     "family": [],
+     "name": {
+      "culture": "id",
+      "given": "Sari",
+      "family": "Santoso",
+      "single": null,
+      "patronym": "Budi",
+      "native": null
+     }
+    },
+    "files": {
+     "codex/characters/Sari Budi Santoso.md": "---\nid: <id>\ntitle: Sari Budi Santoso\nkind: character\naliases: [Sari, Santoso]\nname: { culture: id, given: Sari, family: Santoso, patronym: Budi }\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "codex_from_name of a Korean name: Hangul natives join without a space (as CJK)",
+   "project": "en",
+   "call": {
+    "cmd": "codex_from_name",
+    "name": {
+     "display": "Kim Minjun",
+     "culture": "ko",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kim",
+       "native": "김",
+       "culture": "ko"
+      },
+      {
+       "kind": "given",
+       "text": "Minjun",
+       "native": "민준",
+       "culture": "ko"
+      }
+     ]
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "<id>",
+     "kind": "character",
+     "title": "Kim Minjun",
+     "aliases": [
+      {
+       "text": "Minjun",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Kim",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "",
+      "occupation": "",
+      "origin": "",
+      "role": ""
+     },
+     "path": "codex/characters/Kim Minjun.md",
+     "link": true,
+     "family": [],
+     "name": {
+      "culture": "ko",
+      "given": "Minjun",
+      "family": "Kim",
+      "single": null,
+      "patronym": null,
+      "native": "김민준"
+     }
+    },
+    "files": {
+     "codex/characters/Kim Minjun.md": "---\nid: <id>\ntitle: Kim Minjun\nkind: character\naliases: [Minjun, Kim]\nname: { culture: ko, given: Minjun, family: Kim, native: 김민준 }\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+    }
+   }
+  }
+ ],
+ "m7b_set": [
+  {
+   "name": "link false: one new line after tint",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "mara0001",
+    "patch": {
+     "link": false
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "mara0001",
+     "kind": "character",
+     "title": "Mara Kisaragi",
+     "aliases": [
+      {
+       "text": "Mara",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": "Sumi's granddaughter, back in Shiomi after eleven years.",
+     "tint": "kaki",
+     "meta": {
+      "age": "34",
+      "role": "lead"
+     },
+     "path": "codex/characters/Mara Kisaragi.md",
+     "link": false,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Mara Kisaragi.md": "---\nid: mara0001\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nsummary: Sumi's granddaughter, back in Shiomi after eleven years.\ntint: kaki\nlink: false\nmeta:\n  age: \"34\"\n  role: lead\n---\n## Appearance\n\nKai says she walks like her grandmother.\n"
+    }
+   }
+  },
+  {
+   "name": "link false where there is no tint: after the nearest earlier key",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "kaia0001",
+    "patch": {
+     "link": false
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "kaia0001",
+     "kind": "character",
+     "title": "Kai Asano",
+     "aliases": [
+      {
+       "text": "Kai",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Asano",
+       "case": "sensitive",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/characters/Kai Asano.md",
+     "link": false,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: character\naliases: [Kai, { text: Asano, case: sensitive }]\nlink: false\n---\nMara's oldest friend.\n"
+    }
+   }
+  },
+  {
+   "name": "link true removes the line",
+   "project": "en",
+   "setup": {
+    "codex/lore/The ferry stopped in 1978.md": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: lore\naliases: [last ferry]\nlink: false\n---\n"
+   },
+   "call": {
+    "cmd": "codex_set",
+    "id": "loreferr",
+    "patch": {
+     "link": true
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "loreferr",
+     "kind": "lore",
+     "title": "The ferry stopped in 1978",
+     "aliases": [
+      {
+       "text": "last ferry",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/lore/The ferry stopped in 1978.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/lore/The ferry stopped in 1978.md": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: lore\naliases: [last ferry]\n---\n"
+    },
+    "patterns_include": [
+     {
+      "entry_id": "loreferr",
+      "text": "last ferry",
+      "case": "auto"
+     }
+    ]
+   }
+  },
+  {
+   "name": "link unchanged writes nothing (false on false)",
+   "project": "en",
+   "setup": {
+    "codex/lore/The ferry stopped in 1978.md": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: lore\naliases: [last ferry]\nlink: false\n---\n"
+   },
+   "call": {
+    "cmd": "codex_set",
+    "id": "loreferr",
+    "patch": {
+     "link": false
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "loreferr",
+     "kind": "lore",
+     "title": "The ferry stopped in 1978",
+     "aliases": [
+      {
+       "text": "last ferry",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/lore/The ferry stopped in 1978.md",
+     "link": false,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/lore/The ferry stopped in 1978.md": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: lore\naliases: [last ferry]\nlink: false\n---\n"
+    }
+   }
+  },
+  {
+   "name": "link true on a hand-written link: true writes nothing",
+   "project": "en",
+   "setup": {
+    "codex/items/Oar.md": "---\nid: oara0001\ntitle: Oar\nkind: item\nlink: true # as written\n---\n"
+   },
+   "call": {
+    "cmd": "codex_set",
+    "id": "oara0001",
+    "patch": {
+     "link": true
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "oara0001",
+     "kind": "item",
+     "title": "Oar",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/items/Oar.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/items/Oar.md": "---\nid: oara0001\ntitle: Oar\nkind: item\nlink: true # as written\n---\n"
+    }
+   }
+  },
+  {
+   "name": "link false replaces a hand-written link: true in place",
+   "project": "en",
+   "setup": {
+    "codex/items/Oar.md": "---\nid: oara0001\ntitle: Oar\nkind: item\nlink: true # as written\n---\n"
+   },
+   "call": {
+    "cmd": "codex_set",
+    "id": "oara0001",
+    "patch": {
+     "link": false
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "oara0001",
+     "kind": "item",
+     "title": "Oar",
+     "aliases": [],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/items/Oar.md",
+     "link": false,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/items/Oar.md": "---\nid: oara0001\ntitle: Oar\nkind: item\nlink: false\n---\n"
+    }
+   }
+  },
+  {
+   "name": "kind character → lore moves the file to codex/lore/ with one kind line; the id stays",
+   "project": "en",
+   "call": {
+    "cmd": "codex_set",
+    "id": "kaia0001",
+    "patch": {
+     "kind": "lore"
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "kaia0001",
+     "kind": "lore",
+     "title": "Kai Asano",
+     "aliases": [
+      {
+       "text": "Kai",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Asano",
+       "case": "sensitive",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/lore/Kai Asano.md",
+     "link": true,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/lore/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: lore\naliases: [Kai, { text: Asano, case: sensitive }]\n---\nMara's oldest friend.\n",
+     "codex/characters/Kai Asano.md": null,
+     "codex/lores/Kai Asano.md": null
+    }
+   }
+  },
+  {
+   "name": "kind lore → character moves it back",
+   "project": "en",
+   "setup": {
+    "codex/lore/The ferry stopped in 1978.md": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: lore\naliases: [last ferry]\nlink: false\n---\n"
+   },
+   "call": {
+    "cmd": "codex_set",
+    "id": "loreferr",
+    "patch": {
+     "kind": "character"
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "loreferr",
+     "kind": "character",
+     "title": "The ferry stopped in 1978",
+     "aliases": [
+      {
+       "text": "last ferry",
+       "case": "auto",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {},
+     "path": "codex/characters/The ferry stopped in 1978.md",
+     "link": false,
+     "family": [],
+     "name": null
+    },
+    "files": {
+     "codex/characters/The ferry stopped in 1978.md": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: character\naliases: [last ferry]\nlink: false\n---\n",
+     "codex/lore/The ferry stopped in 1978.md": null
+    }
+   }
+  },
+  {
+   "name": "a kind move keeps the family line byte for byte",
+   "project": "en",
+   "setup": {
+    "codex/characters/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: character\naliases: [Kai, { text: Asano, case: sensitive }]\nfamily: [{ relation: spouse, of: mara0001 }]\nmeta:\n  age: \"30\"\n---\nMara's oldest friend.\n"
+   },
+   "call": {
+    "cmd": "codex_set",
+    "id": "kaia0001",
+    "patch": {
+     "kind": "lore"
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "kaia0001",
+     "kind": "lore",
+     "title": "Kai Asano",
+     "aliases": [
+      {
+       "text": "Kai",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Asano",
+       "case": "sensitive",
+       "disabled": false
+      }
+     ],
+     "summary": null,
+     "tint": null,
+     "meta": {
+      "age": "30"
+     },
+     "path": "codex/lore/Kai Asano.md",
+     "link": true,
+     "family": [
+      {
+       "relation": "spouse",
+       "of": "mara0001"
+      }
+     ],
+     "name": null
+    },
+    "files": {
+     "codex/lore/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: lore\naliases: [Kai, { text: Asano, case: sensitive }]\nfamily: [{ relation: spouse, of: mara0001 }]\nmeta:\n  age: \"30\"\n---\nMara's oldest friend.\n"
+    }
+   }
+  },
+  {
+   "name": "summary and link on an entry with family: one line each, family kept",
+   "project": "en",
+   "setup": {
+    "codex/characters/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: character\naliases: [Kai, { text: Asano, case: sensitive }]\nfamily: [{ relation: spouse, of: mara0001 }]\nmeta:\n  age: \"30\"\n---\nMara's oldest friend.\n"
+   },
+   "call": {
+    "cmd": "codex_set",
+    "id": "kaia0001",
+    "patch": {
+     "summary": "Runs the ferry.",
+     "link": false
+    }
+   },
+   "expect": {
+    "entry": {
+     "id": "kaia0001",
+     "kind": "character",
+     "title": "Kai Asano",
+     "aliases": [
+      {
+       "text": "Kai",
+       "case": "auto",
+       "disabled": false
+      },
+      {
+       "text": "Asano",
+       "case": "sensitive",
+       "disabled": false
+      }
+     ],
+     "summary": "Runs the ferry.",
+     "tint": null,
+     "meta": {
+      "age": "30"
+     },
+     "path": "codex/characters/Kai Asano.md",
+     "link": false,
+     "family": [
+      {
+       "relation": "spouse",
+       "of": "mara0001"
+      }
+     ],
+     "name": null
+    },
+    "files": {
+     "codex/characters/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: character\naliases: [Kai, { text: Asano, case: sensitive }]\nsummary: Runs the ferry.\nlink: false\nfamily: [{ relation: spouse, of: mara0001 }]\nmeta:\n  age: \"30\"\n---\nMara's oldest friend.\n"
+    }
+   }
+  },
+  {
+   "name": "node_trash of a lore entry: trash/ with trashed_from codex-lore (one line)",
+   "project": "en",
+   "setup": {
+    "codex/lore/The ferry stopped in 1978.md": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: lore\naliases: [last ferry]\nlink: false\n---\n"
+   },
+   "call": {
+    "cmd": "node_trash",
+    "id": "loreferr"
+   },
+   "expect": {
+    "files": {
+     "trash/The ferry stopped in 1978.md": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: lore\naliases: [last ferry]\nlink: false\ntrashed_from: codex-lore\n---\n",
+     "codex/lore/The ferry stopped in 1978.md": null
+    }
+   }
+  },
+  {
+   "name": "node_restore puts a lore entry back into codex/lore/",
+   "project": "en",
+   "setup": {
+    "codex/lore/The ferry stopped in 1978.md": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: lore\naliases: [last ferry]\nlink: false\n---\n"
+   },
+   "before": [
+    {
+     "cmd": "node_trash",
+     "id": "loreferr"
+    }
+   ],
+   "call": {
+    "cmd": "node_restore",
+    "id": "loreferr"
+   },
+   "expect": {
+    "files": {
+     "codex/lore/The ferry stopped in 1978.md": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: lore\naliases: [last ferry]\nlink: false\n---\n",
+     "trash/The ferry stopped in 1978.md": null
+    }
+   }
+  }
+ ],
+ "m7b_templates": [
+  {
+   "name": "before first use: four built-ins, lore last (EN)",
+   "project": "en",
+   "call": {
+    "cmd": "templates_list"
+   },
+   "expect": {
+    "list": [
+     {
+      "id": "builtin:character",
+      "title": "Character sheet",
+      "for": "character",
+      "builtin": true,
+      "fields": [
+       "age",
+       "occupation",
+       "origin",
+       "role"
+      ],
+      "headings": [
+       "Appearance",
+       "Personality",
+       "Background",
+       "Relationships",
+       "Notes"
+      ]
+     },
+     {
+      "id": "builtin:place",
+      "title": "Location sheet",
+      "for": "place",
+      "builtin": true,
+      "fields": [
+       "era",
+       "region",
+       "setting"
+      ],
+      "headings": [
+       "Description",
+       "Sights and sounds",
+       "History",
+       "Who is here",
+       "Notes"
+      ]
+     },
+     {
+      "id": "builtin:item",
+      "title": "Item sheet",
+      "for": "item",
+      "builtin": true,
+      "fields": [
+       "origin",
+       "owner"
+      ],
+      "headings": [
+       "Description",
+       "Where it came from",
+       "What it means",
+       "Notes"
+      ]
+     },
+     {
+      "id": "builtin:lore",
+      "title": "Lore sheet",
+      "for": "lore",
+      "builtin": true,
+      "fields": [
+       "applies_to",
+       "category"
+      ],
+      "headings": [
+       "The fact",
+       "Where it shows",
+       "Exceptions",
+       "Notes"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "after the lore sheet was added to an existing templates/: listed with the others",
+   "project": "en",
+   "setup": {
+    "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+   },
+   "before": [
+    {
+     "cmd": "codex_create",
+     "kind": "lore",
+     "title": "Curfew",
+     "aliases": [],
+     "template": null
+    }
+   ],
+   "call": {
+    "cmd": "templates_list"
+   },
+   "expect": {
+    "list": [
+     {
+      "id": "templates/character.md",
+      "title": "Character sheet",
+      "for": "character",
+      "builtin": false,
+      "fields": [
+       "age",
+       "occupation",
+       "origin",
+       "role"
+      ],
+      "headings": [
+       "Appearance",
+       "Personality",
+       "Background",
+       "Relationships",
+       "Notes"
+      ]
+     },
+     {
+      "id": "templates/lore.md",
+      "title": "Lore sheet",
+      "for": "lore",
+      "builtin": false,
+      "fields": [
+       "applies_to",
+       "category"
+      ],
+      "headings": [
+       "The fact",
+       "Where it shows",
+       "Exceptions",
+       "Notes"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "template_save from a lore entry: template_for lore; its summary is kept, its aliases are not",
+   "project": "en",
+   "setup": {
+    "codex/lore/Lantern festival.md": "---\nid: lorefest\ntitle: Lantern festival\nkind: lore\naliases: [festival]\nsummary: Paper lanterns on the water for Obon.\n---\nEvery August.\n"
+   },
+   "call": {
+    "cmd": "template_save",
+    "from": "lorefest",
+    "title": "Festival sheet"
+   },
+   "expect": {
+    "files": {
+     "templates/Festival sheet.md": "---\ntitle: Festival sheet\ntemplate_for: lore\nsummary: Paper lanterns on the water for Obon.\n---\nEvery August.\n",
+     "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n"
+    }
+   }
+  },
+  {
+   "name": "template_save from an entry with family links: the family line is not copied",
+   "project": "en",
+   "setup": {
+    "codex/characters/Kai Asano.md": "---\nid: kaia0001\ntitle: Kai Asano\nkind: character\naliases: [Kai, { text: Asano, case: sensitive }]\nfamily: [{ relation: spouse, of: mara0001 }]\nmeta:\n  age: \"30\"\n---\nMara's oldest friend.\n"
+   },
+   "call": {
+    "cmd": "template_save",
+    "from": "kaia0001",
+    "title": "Kai sheet"
+   },
+   "expect": {
+    "files": {
+     "templates/Kai sheet.md": "---\ntitle: Kai sheet\ntemplate_for: character\nmeta:\n  age: \"30\"\n---\nMara's oldest friend.\n"
+    }
+   }
+  },
+  {
+   "name": "node_create with the lore sheet is invalid (not a scene template)",
+   "project": "en",
+   "before": [
+    {
+     "cmd": "codex_create",
+     "kind": "lore",
+     "title": "Curfew",
+     "aliases": [],
+     "template": null
+    }
+   ],
+   "call": {
+    "cmd": "node_create",
+    "parent": "chap0001",
+    "kind": "doc",
+    "title": "X",
+    "index": null,
+    "template": "templates/lore.md"
+   },
+   "expect": {
+    "error": "invalid",
+    "files": {
+     "manuscript/Chapter 1/X.md": null
+    }
+   }
+  }
+ ],
+ "m7b_list": {
+  "setup": {
+   "codex/lore/Lantern festival.md": "---\nid: lorefest\ntitle: Lantern festival\nkind: lore\naliases: [festival]\nsummary: Paper lanterns on the water for Obon.\n---\nEvery August.\n",
+   "codex/lore/The ferry stopped in 1978.md": "---\nid: loreferr\ntitle: The ferry stopped in 1978\nkind: lore\naliases: [last ferry]\nlink: false\n---\n",
+   "codex/items/Anchor.md": "---\nid: anch0001\ntitle: anchor\nkind: item\n---\n"
+  },
+  "expect": [
+   "kaia0001",
+   "mara0001",
+   "sumi0001",
+   "kisa0001",
+   "shio0001",
+   "anch0001",
+   "lant0001",
+   "lorefest",
+   "loreferr"
+  ],
+  "patterns_exclude": [
+   "loreferr"
+  ]
+ }
+}

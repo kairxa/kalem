@@ -1,0 +1,30 @@
+{
+  "publishedFull": {
+    "archive": {
+      "Draft.md": ["snrzsjm43cxf2mw4q4plqr5dbe", 15, "p76lfagaewsytege6x6fkfuve4", null]
+    },
+    "witnesses": {
+      "mbxssgr4rcbyqbxsmkuaxiu3sa": [31, "gfjbpirf"]
+    },
+    "coverage": {"fileMax": 5000000, "omitted": {"Image.png": "too_large"}, "unknown": []}
+  },
+  "publishedDelta": {
+    "archive": {
+      "Manuscript.md": ["snrzsjm43cxf2mw4q4plqr5dbe", 15, "ye4tzjsjavcd3cwpmdmuhm3ybm", null]
+    },
+    "witnesses": {
+      "mbxssgr4rcbyqbxsmkuaxiu3sa": [42, "gfjbpirf"]
+    },
+    "coverage": {"fileMax": 5000000, "omitted": {"Image.png": "too_large"}, "unknown": []}
+  },
+  "contradictoryFull": {
+    "archive": {
+      "Draft.md": ["snrzsjm43cxf2mw4q4plqr5dbe", 15, "p76lfagaewsytege6x6fkfuve4", null]
+    },
+    "witnesses": {
+      "mbxssgr4rcbyqbxsmkuaxiu3sa": [42, "gfjbpirf"]
+    },
+    "coverage": {"fileMax": 5000000, "omitted": {"Image.png": "too_large"}, "unknown": []}
+  },
+  "canonicalPayload": "{\"files\":{\"z.md\":[\"aaaaaaaaaaaaaaaaaaaaaaaaaa\",0,null,null],\"é.md\":[\"aaaaaaaaaaaaaaaaaaaaaaaaaa\",1,null,null]},\"removed\":[\"Z.md\",\"à.md\"],\"observations\":\"\",\"coverage\":{\"fileMax\":1,\"omitted\":{\".kalem/cache/item\":\"excluded\"},\"unknown\":[\"\",\"Images\"]}}"
+}

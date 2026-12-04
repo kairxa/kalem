@@ -1,0 +1,120 @@
+---
+source: src/core/tests/compile_critic.rs
+expression: book
+---
+id: crtfix01
+title: Notes in the Margin
+author: Ayu Lestari
+lang: en
+title_page: true
+chapter_level: 1
+divisions:
+  - t: chapter
+    title: Harbour
+    scenes:
+      - id: scen0001
+        blocks:
+          - t: para
+            c:
+              - t: text
+                v: "Paper lanterns, hundreds of them, drifted out from the shrine steps in loose constellations."
+          - t: para
+            c:
+              - t: text
+                v: “Tokio says a lot of things.”
+          - t: para
+            c:
+              - t: text
+                v: Its flame burned a colour that was not quite orange and not quite anything else.
+          - t: para
+            c:
+              - t: text
+                v: "A plain highlight with no comment, and "
+              - t: emph
+                c:
+                  - t: text
+                    v: an insert
+              - t: text
+                v: ", and "
+              - t: strong
+                c:
+                  - t: text
+                    v: bold
+              - t: text
+                v: " words here."
+          - t: para
+            c:
+              - t: text
+                v: "A span that **crosses here, a "
+              - t: link
+                url: "https://example.com"
+                title: ""
+                auto: false
+                c:
+                  - t: text
+                    v: link that
+              - t: text
+                v: " breaks too, and "
+              - t: code
+                v: "code {--stays--}"
+              - t: text
+                v: " as code."
+          - t: para
+            c:
+              - t: text
+                v: "A strange character: xyz stays out."
+          - t: para
+            c:
+              - t: text
+                v: The last ferry stopped in eighty-nine
+              - t: note
+                id: scen0001-1
+                n: 1
+              - t: text
+                v: ", or so the timetable"
+              - t: note
+                id: scen0001-2
+                n: 2
+              - t: text
+                v: " says."
+      - id: scen0002
+        blocks:
+          - t: para
+            c:
+              - t: text
+                v: Hujan turun di atap peron. Mara memeriksa ponselnya lagi.
+          - t: para
+            c:
+              - t: text
+                v: "Anak-anak ke dermaga, tertawa."
+              - t: note
+                id: scen0002-1
+                n: 3
+notes:
+  - id: scen0001-1
+    n: 1
+    blocks:
+      - t: para
+        c:
+          - t: text
+            v: Check against the 1989 timetable.
+  - id: scen0001-2
+    n: 2
+    blocks:
+      - t: para
+        c:
+          - t: text
+            v: "The old timetable, blue cover."
+  - id: scen0002-1
+    n: 3
+    blocks:
+      - t: para
+        c:
+          - t: text
+            v: Catatan pertama.
+docs: 2
+excluded: 0
+images: 0
+images_skipped: 0
+dropped:
+  - "Added with the insertion.\n"

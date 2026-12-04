@@ -1,0 +1,4 @@
+data: {"candidates":[{"content":{"parts":[{"text":"Hello, Mara"}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":2050,"totalTokenCount":2050},"modelVersion":"gemini-2.5-flash"}
+
+data: {"candidates":[{"content":{"parts":[{"text":" — the ferry waits. 灯籠"}],"role":"model"},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":2050,"candidatesTokenCount":9,"totalTokenCount":2059},"modelVersion":"gemini-2.5-flash"}
+

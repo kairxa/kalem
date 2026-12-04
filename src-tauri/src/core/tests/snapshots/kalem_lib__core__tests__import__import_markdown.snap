@@ -1,0 +1,128 @@
+---
+source: src/core/tests/import.rs
+expression: snapshot
+---
+==== .gitattributes
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.heic binary
+*.docx binary
+*.epub binary
+*.zip binary
+
+==== .gitignore
+.kalem/local/
+.kalem/cache/
+.kalem/conflicts/
+.kalem/recovery/
+*.kalem-tmp
+*.sync-conflict-*
+*conflicted copy*
+
+==== .kalem/import-report.md
+# Laporan impor
+
+- Diimpor dari: <source> (Folder Markdown)
+- Proyek baru: Hujan
+
+## Yang terbawa
+
+- 5 adegan
+- 2 folder
+- 1 gambar
+- 0 di Sampah
+- 0 file riset
+
+## Yang perlu diperiksa
+
+### File yang nggak diimpor (1)
+
+- notes.txt: txt
+
+### Teks dengan pengodean lain (sudah dikonversi) (1)
+
+- 03 Epilogue.md: Windows-1252
+
+### Link wiki yang dibiarkan sebagai teks (1)
+
+- 02 Bagian Satu/Malam.md: 1
+
+
+==== _assets/rain-5a2fdedaab06.png
+<89 bytes, blake3 5a2fdedaab06835c>
+==== kalem.yaml
+format: 1
+id: <id1>
+title: Hujan
+lang: en
+targets: {project: null, session: null, unit: words}
+labels: [scene, chapter, interlude]
+statuses: [todo, draft, revised, done]
+
+==== manuscript/Bagian Satu/Malam.md
+---
+id: <id2>
+title: Malam
+status: draft
+aliases:
+- Malam hari
+---
+Malam datang.
+
+![Hujan di malam](../../_assets/rain-5a2fdedaab06.png)
+
+Seperti [[Pagi]], tapi lebih gelap.
+
+==== manuscript/Bagian Satu/Pagi.md
+---
+id: <id3>
+title: Pagi
+---
+Pagi yang basah.
+
+==== manuscript/Bagian Satu/Siang.md
+---
+id: <id4>
+title: Siang
+---
+Siang itu mendung.
+
+![Hujan siang](../../_assets/rain-5a2fdedaab06.png)
+
+Lalu hujan reda.
+
+==== manuscript/Bagian Satu/_folder.yaml
+id: <id5>
+title: Bagian Satu
+order: [<id4>, <id3>, <id2>]
+
+==== manuscript/Epilogue.md
+---
+id: <id6>
+title: Epilogue
+---
+Di café itu, hujan berhenti.
+
+==== manuscript/Prolog.md
+---
+id: <id7>
+title: Prolog
+synopsis: Hujan pertama.
+keywords: [hujan, malam]
+---
+Hujan turun untuk pertama kali.
+
+==== manuscript/_folder.yaml
+id: <id8>
+title: Manuscript
+order: [<id7>, <id5>, <id6>, <id9>]
+
+==== manuscript/empty folder/_folder.yaml
+id: <id9>
+title: empty folder
+order: []

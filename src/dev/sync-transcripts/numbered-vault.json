@@ -1,0 +1,689 @@
+[
+  {
+    "fixture": "ask-bulk",
+    "initial": {
+      "counts": {
+        "folders": 0,
+        "scenes": 6
+      },
+      "id": {
+        "kind": "bulk_delete"
+      },
+      "kind": "bulk_delete",
+      "n": 6,
+      "question": 2,
+      "titles": []
+    },
+    "reopen": true,
+    "rows": [
+      {
+        "args": {
+          "choice": "keep_them",
+          "id": {
+            "kind": "bulk_delete"
+          },
+          "question": 1,
+          "submission": 1,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "refused_stale",
+            "submission": 1
+          },
+          "ask": {
+            "counts": {
+              "folders": 0,
+              "scenes": 6
+            },
+            "id": {
+              "kind": "bulk_delete"
+            },
+            "kind": "bulk_delete",
+            "n": 6,
+            "question": 2,
+            "titles": []
+          }
+        }
+      },
+      {
+        "args": {
+          "choice": "keep_them",
+          "id": {
+            "kind": "bulk_delete"
+          },
+          "question": 2,
+          "submission": 2,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 2,
+            "result": "accepted",
+            "submission": 2
+          },
+          "ask": null
+        }
+      }
+    ]
+  },
+  {
+    "fixture": "ask-bulk",
+    "initial": {
+      "counts": {
+        "folders": 0,
+        "scenes": 6
+      },
+      "id": {
+        "kind": "bulk_delete"
+      },
+      "kind": "bulk_delete",
+      "n": 6,
+      "question": 1,
+      "titles": [
+        "Rooftop 3",
+        "Rooftop 4",
+        "Rooftop 5",
+        "Rooftop 6",
+        "Rooftop 7",
+        "Rooftop 8"
+      ]
+    },
+    "reopen": false,
+    "rows": [
+      {
+        "args": {
+          "choice": "delete_them",
+          "id": {
+            "kind": "bulk_delete"
+          },
+          "question": 1,
+          "submission": 1,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "accepted",
+            "submission": 1
+          },
+          "ask": null
+        }
+      }
+    ]
+  },
+  {
+    "fixture": "ask-first-history-off",
+    "initial": {
+      "cover": {
+        "kind": "history_off"
+      },
+      "covered": false,
+      "id": {
+        "kind": "first_sync"
+      },
+      "kind": "first_sync",
+      "n": 1,
+      "question": 1,
+      "uncovered": 0
+    },
+    "reopen": false,
+    "rows": [
+      {
+        "args": {
+          "choice": "use_synced",
+          "id": {
+            "kind": "first_sync"
+          },
+          "question": 1,
+          "submission": 1,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "refused_other",
+            "submission": 1
+          },
+          "ask": {
+            "cover": {
+              "kind": "history_off"
+            },
+            "covered": false,
+            "id": {
+              "kind": "first_sync"
+            },
+            "kind": "first_sync",
+            "n": 1,
+            "question": 1,
+            "uncovered": 0
+          }
+        }
+      },
+      {
+        "args": {
+          "choice": "keep_both",
+          "id": {
+            "kind": "bulk_delete"
+          },
+          "question": 1,
+          "submission": 2,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "refused_other",
+            "submission": 2
+          },
+          "ask": {
+            "cover": {
+              "kind": "history_off"
+            },
+            "covered": false,
+            "id": {
+              "kind": "first_sync"
+            },
+            "kind": "first_sync",
+            "n": 1,
+            "question": 1,
+            "uncovered": 0
+          }
+        }
+      },
+      {
+        "args": {
+          "choice": "keep_them",
+          "id": {
+            "kind": "bulk_delete"
+          },
+          "question": 1,
+          "submission": 3,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "refused_stale",
+            "submission": 3
+          },
+          "ask": {
+            "cover": {
+              "kind": "history_off"
+            },
+            "covered": false,
+            "id": {
+              "kind": "first_sync"
+            },
+            "kind": "first_sync",
+            "n": 1,
+            "question": 1,
+            "uncovered": 0
+          }
+        }
+      },
+      {
+        "args": {
+          "choice": "join",
+          "id": {
+            "handle": "fixture-discovery",
+            "kind": "join_existing"
+          },
+          "question": 1,
+          "submission": 4,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "refused_other",
+            "submission": 4
+          },
+          "ask": {
+            "cover": {
+              "kind": "history_off"
+            },
+            "covered": false,
+            "id": {
+              "kind": "first_sync"
+            },
+            "kind": "first_sync",
+            "n": 1,
+            "question": 1,
+            "uncovered": 0
+          }
+        }
+      },
+      {
+        "args": {
+          "choice": "keep_both",
+          "id": {
+            "kind": "first_sync"
+          },
+          "question": 0,
+          "submission": 5,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 0,
+            "result": "refused_stale",
+            "submission": 5
+          },
+          "ask": {
+            "cover": {
+              "kind": "history_off"
+            },
+            "covered": false,
+            "id": {
+              "kind": "first_sync"
+            },
+            "kind": "first_sync",
+            "n": 1,
+            "question": 1,
+            "uncovered": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "fixture": "ask-first-covered",
+    "initial": {
+      "cover": {
+        "kind": "verified"
+      },
+      "covered": true,
+      "id": {
+        "kind": "first_sync"
+      },
+      "kind": "first_sync",
+      "n": 1,
+      "question": 1,
+      "uncovered": 0
+    },
+    "reopen": false,
+    "rows": [
+      {
+        "args": {
+          "choice": "use_synced",
+          "id": {
+            "kind": "first_sync"
+          },
+          "question": 1,
+          "submission": 1,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "accepted",
+            "submission": 1
+          },
+          "ask": null
+        }
+      }
+    ]
+  },
+  {
+    "fixture": "ask-first-covered",
+    "initial": {
+      "cover": {
+        "kind": "verified"
+      },
+      "covered": true,
+      "id": {
+        "kind": "first_sync"
+      },
+      "kind": "first_sync",
+      "n": 1,
+      "question": 1,
+      "uncovered": 0
+    },
+    "reopen": false,
+    "rows": [
+      {
+        "args": {
+          "choice": "keep_both",
+          "id": {
+            "kind": "first_sync"
+          },
+          "question": 1,
+          "submission": 1,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "accepted",
+            "submission": 1
+          },
+          "ask": null
+        }
+      }
+    ]
+  },
+  {
+    "fixture": "ask-first-covered",
+    "initial": {
+      "cover": {
+        "kind": "verified"
+      },
+      "covered": true,
+      "id": {
+        "kind": "first_sync"
+      },
+      "kind": "first_sync",
+      "n": 1,
+      "question": 1,
+      "uncovered": 0
+    },
+    "reopen": false,
+    "rows": [
+      {
+        "args": {
+          "choice": "use_this",
+          "id": {
+            "kind": "first_sync"
+          },
+          "question": 1,
+          "submission": 1,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "accepted",
+            "submission": 1
+          },
+          "ask": null
+        }
+      }
+    ]
+  },
+  {
+    "fixture": "ask-first-oversize",
+    "initial": {
+      "cover": {
+        "kind": "oversize",
+        "n": 1
+      },
+      "covered": false,
+      "id": {
+        "kind": "first_sync"
+      },
+      "kind": "first_sync",
+      "n": 1,
+      "question": 1,
+      "uncovered": 1
+    },
+    "reopen": false,
+    "rows": [
+      {
+        "args": {
+          "choice": "use_synced",
+          "id": {
+            "kind": "first_sync"
+          },
+          "question": 1,
+          "submission": 1,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "refused_other",
+            "submission": 1
+          },
+          "ask": {
+            "cover": {
+              "kind": "oversize",
+              "n": 1
+            },
+            "covered": false,
+            "id": {
+              "kind": "first_sync"
+            },
+            "kind": "first_sync",
+            "n": 1,
+            "question": 1,
+            "uncovered": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "fixture": "ask-first-unverified",
+    "initial": {
+      "cover": {
+        "kind": "unverified"
+      },
+      "covered": false,
+      "id": {
+        "kind": "first_sync"
+      },
+      "kind": "first_sync",
+      "n": 1,
+      "question": 1,
+      "uncovered": 0
+    },
+    "reopen": false,
+    "rows": [
+      {
+        "args": {
+          "choice": "use_synced",
+          "id": {
+            "kind": "first_sync"
+          },
+          "question": 1,
+          "submission": 1,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "refused_other",
+            "submission": 1
+          },
+          "ask": {
+            "cover": {
+              "kind": "unverified"
+            },
+            "covered": false,
+            "id": {
+              "kind": "first_sync"
+            },
+            "kind": "first_sync",
+            "n": 1,
+            "question": 1,
+            "uncovered": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "fixture": "ask-missing-named",
+    "initial": {
+      "id": {
+        "key": "f/uzdfrdmezlbxgwkjexdbxdliri",
+        "kind": "remote_missing"
+      },
+      "kind": "remote_missing",
+      "name": "Perjalanan",
+      "question": 1
+    },
+    "reopen": false,
+    "rows": [
+      {
+        "args": {
+          "choice": "reupload",
+          "id": {
+            "key": "f/aaaaaaaaaaaaaaaaaaaaaaaaab",
+            "kind": "remote_missing"
+          },
+          "question": 1,
+          "submission": 1,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "refused_other",
+            "submission": 1
+          },
+          "ask": {
+            "id": {
+              "key": "f/uzdfrdmezlbxgwkjexdbxdliri",
+              "kind": "remote_missing"
+            },
+            "kind": "remote_missing",
+            "name": "Perjalanan",
+            "question": 1
+          }
+        }
+      },
+      {
+        "args": {
+          "choice": "reupload",
+          "id": {
+            "key": "f/ce2mk2s5glpec6zzihkhlj33qa",
+            "kind": "remote_missing"
+          },
+          "question": 1,
+          "submission": 2,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "refused_stale",
+            "submission": 2
+          },
+          "ask": {
+            "id": {
+              "key": "f/uzdfrdmezlbxgwkjexdbxdliri",
+              "kind": "remote_missing"
+            },
+            "kind": "remote_missing",
+            "name": "Perjalanan",
+            "question": 1
+          }
+        }
+      },
+      {
+        "args": {
+          "choice": "dismiss",
+          "id": {
+            "key": "f/uzdfrdmezlbxgwkjexdbxdliri",
+            "kind": "remote_missing"
+          },
+          "question": 1,
+          "submission": 3,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "accepted",
+            "submission": 3
+          },
+          "ask": null
+        }
+      }
+    ]
+  },
+  {
+    "fixture": "ask-missing-nameless",
+    "initial": {
+      "id": {
+        "key": "f/uirckaqawqny4qxlqzvdfvvawq",
+        "kind": "remote_missing"
+      },
+      "kind": "remote_missing",
+      "name": null,
+      "question": 1
+    },
+    "reopen": false,
+    "rows": [
+      {
+        "args": {
+          "choice": "reupload",
+          "id": {
+            "key": "f/aaaaaaaaaaaaaaaaaaaaaaaaab",
+            "kind": "remote_missing"
+          },
+          "question": 1,
+          "submission": 1,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "refused_other",
+            "submission": 1
+          },
+          "ask": {
+            "id": {
+              "key": "f/uirckaqawqny4qxlqzvdfvvawq",
+              "kind": "remote_missing"
+            },
+            "kind": "remote_missing",
+            "name": null,
+            "question": 1
+          }
+        }
+      },
+      {
+        "args": {
+          "choice": "reupload",
+          "id": {
+            "key": "f/ce2mk2s5glpec6zzihkhlj33qa",
+            "kind": "remote_missing"
+          },
+          "question": 1,
+          "submission": 2,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "refused_stale",
+            "submission": 2
+          },
+          "ask": {
+            "id": {
+              "key": "f/uirckaqawqny4qxlqzvdfvvawq",
+              "kind": "remote_missing"
+            },
+            "kind": "remote_missing",
+            "name": null,
+            "question": 1
+          }
+        }
+      },
+      {
+        "args": {
+          "choice": "reupload",
+          "id": {
+            "key": "f/uirckaqawqny4qxlqzvdfvvawq",
+            "kind": "remote_missing"
+          },
+          "question": 1,
+          "submission": 3,
+          "workerSession": 1
+        },
+        "snapshot": {
+          "answer_done": {
+            "question": 1,
+            "result": "accepted",
+            "submission": 3
+          },
+          "ask": null
+        }
+      }
+    ]
+  }
+]

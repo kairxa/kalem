@@ -1,0 +1,209 @@
+use std::collections::{BTreeSet, HashMap};
+use std::path::Path;
+use std::time::SystemTime;
+
+use super::{Inner, Project, Shared};
+use crate::core::assets::{
+    self, ASSETS_DIR, MAX_INPUT, Prepared, Refusal, is_image_path, prepare, source_hash,
+};
+use crate::core::fs::{Entry, TMP_SUFFIX, io_err};
+use crate::core::git::MAX_FILE;
+use crate::core::model::{AssetAdded, AssetInfo};
+use crate::core::{Error, Result};
+
+pub(super) type ProbeCache = HashMap<String, (u64, Option<SystemTime>, u32, u32)>;
+
+pub fn doc_assets(doc_path: &str, body: &str) -> BTreeSet<String> {
+    assets::image_refs(body)
+        .iter()
+        .filter_map(|src| assets::resolve(doc_path, src))
+        .filter(|p| p.starts_with(&format!("{ASSETS_DIR}/")) && is_image_path(p))
+        .collect()
+}
+
+impl Inner {
+    pub(super) fn asset_refs(&self) -> HashMap<String, u32> {
+        let mut out: HashMap<String, u32> = HashMap::new();
+        for n in self.store.nodes.values() {
+            if let Ok(d) = n.doc() {
+                let mut refs = doc_assets(&n.path, &d.body);
+                if let Some(p) = crate::core::codex::read_portrait(d.front.extra.get("portrait")) {
+                    refs.insert(p);
+                }
+                for a in refs {
+                    *out.entry(a).or_default() += 1;
+                }
+            }
+        }
+        if self.has_templates_dir().unwrap_or(false) {
+            for t in self.templates().unwrap_or_default() {
+                for a in doc_assets(&t.info.id, &t.body) {
+                    *out.entry(a).or_default() += 1;
+                }
+            }
+        }
+        out
+    }
+
+    pub(super) fn assets_list(&mut self) -> Result<Vec<AssetInfo>> {
+        if !self.disk.stat(ASSETS_DIR)?.is_some_and(|e| e.is_dir) {
+            return Ok(Vec::new());
+        }
+        let refs = self.asset_refs();
+        let mut out = Vec::new();
+        for e in self.disk.list(ASSETS_DIR)? {
+            if e.is_dir || e.name.ends_with(TMP_SUFFIX) || !is_image_path(&e.name) {
+                continue;
+            }
+            let path = format!("{ASSETS_DIR}/{}", e.name);
+            let n = refs.get(&path).copied().unwrap_or(0);
+            out.push(self.info(&path, &e, n));
+        }
+        out.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(out)
+    }
+
+    fn info(&mut self, path: &str, e: &Entry, refs: u32) -> AssetInfo {
+        let cached = self
+            .asset_probes
+            .get(path)
+            .filter(|(size, mtime, ..)| *size == e.size && *mtime == e.modified)
+            .map(|(.., w, h)| (*w, *h));
+        let (width, height) = cached.unwrap_or_else(|| {
+            let wh = self
+                .disk
+                .read(path)
+                .ok()
+                .and_then(|b| assets::probe(&b))
+                .map_or((0, 0), |p| (p.width, p.height));
+            self.asset_probes
+                .insert(path.to_string(), (e.size, e.modified, wh.0, wh.1));
+            wh
+        });
+        AssetInfo {
+            path: path.to_string(),
+            bytes: u32::try_from(e.size).unwrap_or(u32::MAX),
+            width,
+            height,
+            format: path
+                .rsplit_once('.')
+                .map(|(_, x)| x.to_ascii_lowercase())
+                .unwrap_or_default(),
+            refs,
+        }
+    }
+
+    fn asset_info(&mut self, path: &str) -> Result<AssetInfo> {
+        let e = self
+            .disk
+            .stat(path)?
+            .ok_or_else(|| Error::NotFound(path.to_string()))?;
+        let refs = self.asset_refs().get(path).copied().unwrap_or(0);
+        Ok(self.info(path, &e, refs))
+    }
+
+    fn find_asset(&self, hash: &str) -> Result<Option<String>> {
+        if !self.disk.stat(ASSETS_DIR)?.is_some_and(|e| e.is_dir) {
+            return Ok(None);
+        }
+        let hash12 = &hash[..12];
+        Ok(self
+            .disk
+            .list(ASSETS_DIR)?
+            .into_iter()
+            .filter(|e| !e.is_dir)
+            .find(|e| {
+                ["png", "jpg", "gif"]
+                    .iter()
+                    .any(|x| e.name.ends_with(&format!("-{hash12}.{x}")))
+            })
+            .map(|e| format!("{ASSETS_DIR}/{}", e.name)))
+    }
+
+    fn deduped(&mut self, path: &str, source: &[u8]) -> Result<AssetAdded> {
+        let asset = self.asset_info(path)?;
+        let same = u64::from(asset.bytes) == source.len() as u64
+            && self.disk.read(path).is_ok_and(|b| b == source);
+        Ok(AssetAdded {
+            large: u64::from(asset.bytes) > MAX_FILE,
+            asset,
+            deduped: true,
+            converted: !same,
+        })
+    }
+
+    fn store_asset(&mut self, p: &Prepared) -> Result<AssetAdded> {
+        if self.disk.stat(ASSETS_DIR)?.is_none() {
+            self.disk.mkdir(ASSETS_DIR)?;
+        }
+        let path = format!("{ASSETS_DIR}/{}", p.file_name);
+        self.disk.write(&path, &p.bytes)?;
+        let asset = self.asset_info(&path)?;
+        Ok(AssetAdded {
+            asset,
+            deduped: false,
+            converted: p.converted,
+            large: p.bytes.len() as u64 > MAX_FILE,
+        })
+    }
+}
+
+impl Shared {
+    pub fn assets_list(&self) -> Result<Vec<AssetInfo>> {
+        self.inner().assets_list()
+    }
+
+    pub fn asset_add(&self, name: &str, bytes: &[u8]) -> Result<AssetAdded> {
+        let hash = source_hash(bytes);
+        if !bytes.is_empty() {
+            let mut g = self.inner();
+            if let Some(path) = g.find_asset(&hash)? {
+                return g.deduped(&path, bytes);
+            }
+        }
+        let prepared = prepare(name, bytes)?;
+        let mut g = self.inner();
+        if let Some(path) = g.find_asset(&hash)? {
+            return g.deduped(&path, bytes);
+        }
+        g.store_asset(&prepared)
+    }
+
+    pub fn asset_import(&self, path: &Path) -> Result<AssetAdded> {
+        let fs = self.inner().disk.fs.clone();
+        let not_found = || Error::NotFound(path.display().to_string());
+        let entry = fs
+            .stat(path)
+            .map_err(|e| io_err(path, e))?
+            .ok_or_else(not_found)?;
+        if entry.is_dir {
+            return Err(Refusal::Folder.err(None));
+        }
+        if entry.size > MAX_INPUT {
+            return Err(Refusal::TooBig.err(None));
+        }
+        let bytes = fs.read(path).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => not_found(),
+            _ => io_err(path, e),
+        })?;
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        self.asset_add(&name, &bytes)
+    }
+}
+
+impl Project {
+    pub fn assets_list(&self) -> Result<Vec<AssetInfo>> {
+        self.shared.assets_list()
+    }
+
+    pub fn asset_add(&mut self, name: &str, bytes: &[u8]) -> Result<AssetAdded> {
+        self.shared.asset_add(name, bytes)
+    }
+
+    pub fn asset_import(&mut self, path: &Path) -> Result<AssetAdded> {
+        self.shared.asset_import(path)
+    }
+}

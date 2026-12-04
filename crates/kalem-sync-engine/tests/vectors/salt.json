@@ -1,0 +1,86 @@
+{
+  "about": "CONTRACT \u00a78.1 salt = derive(\"kalem-sync/v1 salt\", utf8(fold(login)) || 0x00 || serverSalt)[0..16]. Own storage (`own`: true) uses the empty string itself, not fold(\"\"), which is refused: its input is 0x00 || serverSalt. README.md.",
+  "contract": "0.15",
+  "cases": [
+    {
+      "name": "a username",
+      "own": false,
+      "login": "Pena Biru",
+      "loginCodePoints": ["U+0050", "U+0065", "U+006E", "U+0061", "U+0020", "U+0042", "U+0069", "U+0072", "U+0075"],
+      "fold": "pena biru",
+      "serverSalt": "b404c3e28924e8c9ab12de2f3195410e",
+      "input": "70656e61206269727500b404c3e28924e8c9ab12de2f3195410e",
+      "salt": "bb5e36371568caada81e5a93802550e5"
+    },
+    {
+      "name": "the same username typed with other case and spacing: the same salt",
+      "own": false,
+      "login": "  PENA   biru ",
+      "loginCodePoints": ["U+0020", "U+0020", "U+0050", "U+0045", "U+004E", "U+0041", "U+0020", "U+0020", "U+0020", "U+0062", "U+0069", "U+0072", "U+0075", "U+0020"],
+      "fold": "pena biru",
+      "serverSalt": "b404c3e28924e8c9ab12de2f3195410e",
+      "input": "70656e61206269727500b404c3e28924e8c9ab12de2f3195410e",
+      "salt": "bb5e36371568caada81e5a93802550e5"
+    },
+    {
+      "name": "the same username, another serverSalt",
+      "own": false,
+      "login": "Pena Biru",
+      "loginCodePoints": ["U+0050", "U+0065", "U+006E", "U+0061", "U+0020", "U+0042", "U+0069", "U+0072", "U+0075"],
+      "fold": "pena biru",
+      "serverSalt": "04493c98e49eca9744fe3aee1407fb3e",
+      "input": "70656e6120626972750004493c98e49eca9744fe3aee1407fb3e",
+      "salt": "5716b4f118ef90ccd76c740a304c7739"
+    },
+    {
+      "name": "an account number",
+      "own": false,
+      "login": "1234567890123456",
+      "loginCodePoints": ["U+0031", "U+0032", "U+0033", "U+0034", "U+0035", "U+0036", "U+0037", "U+0038", "U+0039", "U+0030", "U+0031", "U+0032", "U+0033", "U+0034", "U+0035", "U+0036"],
+      "fold": "1234567890123456",
+      "serverSalt": "b404c3e28924e8c9ab12de2f3195410e",
+      "input": "3132333435363738393031323334353600b404c3e28924e8c9ab12de2f3195410e",
+      "salt": "b64eaf19793a7fb8479f9f4039fc3754"
+    },
+    {
+      "name": "a username in NFD",
+      "own": false,
+      "login": "Cafe\u0301 Pagi",
+      "loginCodePoints": ["U+0043", "U+0061", "U+0066", "U+0065", "U+0301", "U+0020", "U+0050", "U+0061", "U+0067", "U+0069"],
+      "fold": "caf\u00e9 pagi",
+      "serverSalt": "b404c3e28924e8c9ab12de2f3195410e",
+      "input": "636166c3a9207061676900b404c3e28924e8c9ab12de2f3195410e",
+      "salt": "8a1143d08a05f2c703b11929e67319ed"
+    },
+    {
+      "name": "the longest fold: 64 code points, 256 UTF-8 bytes",
+      "own": false,
+      "login": "\ud840\udc00\ud840\udc01\ud840\udc02\ud840\udc03\ud840\udc04\ud840\udc05\ud840\udc06\ud840\udc07\ud840\udc08\ud840\udc09\ud840\udc0a\ud840\udc0b\ud840\udc0c\ud840\udc0d\ud840\udc0e\ud840\udc0f\ud840\udc10\ud840\udc11\ud840\udc12\ud840\udc13\ud840\udc14\ud840\udc15\ud840\udc16\ud840\udc17\ud840\udc18\ud840\udc19\ud840\udc1a\ud840\udc1b\ud840\udc1c\ud840\udc1d\ud840\udc1e\ud840\udc1f\ud840\udc20\ud840\udc21\ud840\udc22\ud840\udc23\ud840\udc24\ud840\udc25\ud840\udc26\ud840\udc27\ud840\udc28\ud840\udc29\ud840\udc2a\ud840\udc2b\ud840\udc2c\ud840\udc2d\ud840\udc2e\ud840\udc2f\ud840\udc30\ud840\udc31\ud840\udc32\ud840\udc33\ud840\udc34\ud840\udc35\ud840\udc36\ud840\udc37\ud840\udc38\ud840\udc39\ud840\udc3a\ud840\udc3b\ud840\udc3c\ud840\udc3d\ud840\udc3e\ud840\udc3f",
+      "loginCodePoints": ["U+20000", "U+20001", "U+20002", "U+20003", "U+20004", "U+20005", "U+20006", "U+20007", "U+20008", "U+20009", "U+2000A", "U+2000B", "U+2000C", "U+2000D", "U+2000E", "U+2000F", "U+20010", "U+20011", "U+20012", "U+20013", "U+20014", "U+20015", "U+20016", "U+20017", "U+20018", "U+20019", "U+2001A", "U+2001B", "U+2001C", "U+2001D", "U+2001E", "U+2001F", "U+20020", "U+20021", "U+20022", "U+20023", "U+20024", "U+20025", "U+20026", "U+20027", "U+20028", "U+20029", "U+2002A", "U+2002B", "U+2002C", "U+2002D", "U+2002E", "U+2002F", "U+20030", "U+20031", "U+20032", "U+20033", "U+20034", "U+20035", "U+20036", "U+20037", "U+20038", "U+20039", "U+2003A", "U+2003B", "U+2003C", "U+2003D", "U+2003E", "U+2003F"],
+      "fold": "\ud840\udc00\ud840\udc01\ud840\udc02\ud840\udc03\ud840\udc04\ud840\udc05\ud840\udc06\ud840\udc07\ud840\udc08\ud840\udc09\ud840\udc0a\ud840\udc0b\ud840\udc0c\ud840\udc0d\ud840\udc0e\ud840\udc0f\ud840\udc10\ud840\udc11\ud840\udc12\ud840\udc13\ud840\udc14\ud840\udc15\ud840\udc16\ud840\udc17\ud840\udc18\ud840\udc19\ud840\udc1a\ud840\udc1b\ud840\udc1c\ud840\udc1d\ud840\udc1e\ud840\udc1f\ud840\udc20\ud840\udc21\ud840\udc22\ud840\udc23\ud840\udc24\ud840\udc25\ud840\udc26\ud840\udc27\ud840\udc28\ud840\udc29\ud840\udc2a\ud840\udc2b\ud840\udc2c\ud840\udc2d\ud840\udc2e\ud840\udc2f\ud840\udc30\ud840\udc31\ud840\udc32\ud840\udc33\ud840\udc34\ud840\udc35\ud840\udc36\ud840\udc37\ud840\udc38\ud840\udc39\ud840\udc3a\ud840\udc3b\ud840\udc3c\ud840\udc3d\ud840\udc3e\ud840\udc3f",
+      "serverSalt": "b404c3e28924e8c9ab12de2f3195410e",
+      "input": "f0a08080f0a08081f0a08082f0a08083f0a08084f0a08085f0a08086f0a08087f0a08088f0a08089f0a0808af0a0808bf0a0808cf0a0808df0a0808ef0a0808ff0a08090f0a08091f0a08092f0a08093f0a08094f0a08095f0a08096f0a08097f0a08098f0a08099f0a0809af0a0809bf0a0809cf0a0809df0a0809ef0a0809ff0a080a0f0a080a1f0a080a2f0a080a3f0a080a4f0a080a5f0a080a6f0a080a7f0a080a8f0a080a9f0a080aaf0a080abf0a080acf0a080adf0a080aef0a080aff0a080b0f0a080b1f0a080b2f0a080b3f0a080b4f0a080b5f0a080b6f0a080b7f0a080b8f0a080b9f0a080baf0a080bbf0a080bcf0a080bdf0a080bef0a080bf00b404c3e28924e8c9ab12de2f3195410e",
+      "salt": "e3d3b1faebd35e3c870325d97c7bad35"
+    },
+    {
+      "name": "own storage: the empty login",
+      "own": true,
+      "login": null,
+      "loginCodePoints": null,
+      "fold": "",
+      "serverSalt": "b404c3e28924e8c9ab12de2f3195410e",
+      "input": "00b404c3e28924e8c9ab12de2f3195410e",
+      "salt": "b1991cb4083b25a90523b75022101021"
+    },
+    {
+      "name": "own storage, another serverSalt",
+      "own": true,
+      "login": null,
+      "loginCodePoints": null,
+      "fold": "",
+      "serverSalt": "04493c98e49eca9744fe3aee1407fb3e",
+      "input": "0004493c98e49eca9744fe3aee1407fb3e",
+      "salt": "215142e72f79701ccedcbbbcda75228a"
+    }
+  ]
+}

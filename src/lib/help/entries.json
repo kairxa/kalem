@@ -1,0 +1,841 @@
+[
+ {
+  "slug": "do-i-need-to-save",
+  "topic": 1,
+  "show": "save-state",
+  "en": {
+   "q": "Do I need to save my work?",
+   "a": "No. Kalem saves by itself as you type. The top of the window says Saved when everything is stored.",
+   "where": "Top of the window: Saved, Saving…, Edited, or Not saved",
+   "keys": "",
+   "android": {
+    "a": "No. Kalem saves by itself as you type and when you switch away. The bottom bar says Saved when everything is stored.",
+    "where": "Bottom bar: Saved, Saving…, Edited, or Not saved"
+   },
+   "androidTopBar": {
+    "a": "No. Kalem saves by itself as you type and when you switch away. The top of the window says Saved when everything is stored."
+   }
+  },
+  "id": {
+   "q": "Aku perlu menekan simpan?",
+   "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik. Bagian atas jendela menulis Tersimpan kalau semuanya sudah aman.",
+   "where": "Atas jendela: Tersimpan, Menyimpan…, Diubah, atau Belum tersimpan",
+   "keys": "",
+   "android": {
+    "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik dan saat kamu berpindah aplikasi. Bilah bawah menulis Tersimpan kalau semuanya sudah aman.",
+    "where": "Bilah bawah: Tersimpan, Menyimpan…, Diubah, atau Belum tersimpan"
+   },
+   "androidTopBar": {
+    "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik dan saat kamu berpindah aplikasi. Bagian atas jendela menulis Tersimpan kalau semuanya sudah aman."
+   }
+  }
+ },
+ {
+  "slug": "where-are-my-chapters",
+  "topic": 1,
+  "show": "contents",
+  "en": {
+   "q": "Where are my chapters?",
+   "a": "In Contents on the left. Click any scene to open it in the middle of the window.",
+   "where": "Contents (left side)",
+   "keys": "Ctrl \\",
+   "android": {
+    "a": "Tap Contents at the bottom left to see your chapters and scenes. Tap any scene to open it.",
+    "where": "Bottom bar: Contents",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bab-babku ada di mana?",
+   "a": "Di Daftar Isi sebelah kiri. Klik salah satu adegan untuk membukanya di tengah jendela.",
+   "where": "Daftar Isi (sisi kiri)",
+   "keys": "Ctrl \\",
+   "android": {
+    "a": "Ketuk Daftar Isi di kiri bawah untuk melihat bab dan adeganmu. Ketuk adegan mana saja untuk membukanya.",
+    "where": "Bilah bawah: Daftar Isi",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "what-does-edited-mean",
+  "topic": 1,
+  "show": "save-state",
+  "en": {
+   "q": "It says Edited at the top. What does that mean?",
+   "a": "It means you changed the text and Kalem is storing it. It turns to Saved in a moment, with no action from you.",
+   "where": "Top of the window",
+   "keys": "",
+   "android": {
+    "q": "It says Edited in the bottom bar. What does that mean?",
+    "a": "It means you changed the text and Kalem is storing it. It turns to Saved in a moment, with no action from you.",
+    "where": "Bottom bar"
+   }
+  },
+  "id": {
+   "q": "Di atas tertulis Diubah. Artinya apa?",
+   "a": "Artinya teksmu berubah dan Kalem sedang menyimpannya. Sebentar lagi menjadi Tersimpan, tanpa perlu kamu apa-apakan.",
+   "where": "Atas jendela",
+   "keys": "",
+   "android": {
+    "q": "Di bilah bawah tertulis Diubah. Artinya apa?",
+    "a": "Artinya teksmu berubah dan Kalem sedang menyimpannya. Sebentar lagi menjadi Tersimpan, tanpa perlu kamu apa-apakan.",
+    "where": "Bilah bawah"
+   }
+  }
+ },
+ {
+  "slug": "english-thesaurus",
+  "topic": 1,
+  "show": "language-packs",
+  "en": {
+   "q": "How do I look up synonyms or definitions?",
+   "a": "Install the optional English dictionary and thesaurus pack in Settings › General › Language packs (English). Then place the cursor on a word and press Shift+F7, or open the editor menu on a selection and choose Synonyms & definitions. Click any synonym to replace the word while keeping its capitalisation.",
+   "where": "Settings › General › Language packs (English), or Shift+F7 in Write",
+   "keys": "Shift F7",
+   "android": {
+    "a": "Install the optional English dictionary and thesaurus pack in Settings › General › Language packs (English). Select a word, tap ⋯ in the bottom format bar, and choose Synonyms & definitions — or press Shift+F7 with a hardware keyboard.",
+    "where": "Settings › General › Language packs (English), or ⋯ in the format bar",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara mencari sinonim atau definisi kata?",
+   "a": "Pasang paket kamus & tesaurus Inggris opsional di Pengaturan › Umum › Paket bahasa (Inggris). Lalu letakkan kursor di sebuah kata dan tekan Shift+F7, atau buka menu editor saat teks dipilih dan pilih Sinonim & definisi. Klik sinonim mana saja untuk mengganti kata sambil menjaga huruf kapitalnya.",
+   "where": "Pengaturan › Umum › Paket bahasa (Inggris), atau Shift+F7 di Tulis",
+   "keys": "Shift F7",
+   "android": {
+    "a": "Pasang paket kamus & tesaurus Inggris opsional di Pengaturan › Umum › Paket bahasa (Inggris). Pilih sebuah kata, ketuk ⋯ di bilah format bawah, lalu pilih Sinonim & definisi, atau tekan Shift+F7 dengan papan ketik fisik.",
+    "where": "Pengaturan › Umum › Paket bahasa (Inggris), atau ⋯ di bilah format",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "english-grammar",
+  "topic": 1,
+  "show": "language-packs",
+  "en": {
+   "q": "Does Kalem check English grammar and spelling?",
+   "a": "Yes, as an optional offline download. Install the English grammar & spelling pack in Settings › General › Language packs (English), then turn on Check English grammar while writing. It runs locally on your device, skips Codex names and Indonesian paragraphs automatically, and lets you press Alt+Enter or click a proofreading mark to apply a fix, add a word, ignore a rule, or pause checking on a scene.",
+   "where": "Settings › General › Language packs (English)",
+   "keys": "Alt Enter",
+   "android": {
+    "a": "Yes, as an optional offline download. Install the English grammar & spelling pack in Settings › General › Language packs (English), then turn on Check English grammar while writing. It runs locally on your device and skips Codex names and Indonesian paragraphs automatically. Tap any proofreading mark to apply a fix, add a word, ignore a rule, or pause checking on a scene.",
+    "where": "Settings › General › Language packs (English)",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Apakah Kalem bisa memeriksa tata bahasa dan ejaan Inggris?",
+   "a": "Bisa, lewat unduhan offline opsional. Pasang paket Tata bahasa & ejaan Inggris di Pengaturan › Umum › Paket bahasa (Inggris), lalu aktifkan Periksa tata bahasa Inggris sambil menulis. Pemeriksaan berjalan lokal di perangkatmu, otomatis melewati nama dari Kodeks dan paragraf bahasa Indonesia, dan kamu bisa menekan Alt+Enter atau mengklik garis pemeriksa untuk menerapkan perbaikan, menambah kata, mengabaikan aturan, atau menjeda pemeriksaan di satu adegan.",
+   "where": "Pengaturan › Umum › Paket bahasa (Inggris)",
+   "keys": "Alt Enter",
+   "android": {
+    "a": "Bisa, lewat unduhan offline opsional. Pasang paket Tata bahasa & ejaan Inggris di Pengaturan › Umum › Paket bahasa (Inggris), lalu aktifkan Periksa tata bahasa Inggris sambil menulis. Pemeriksaan berjalan lokal di perangkatmu dan otomatis melewati nama dari Kodeks serta paragraf bahasa Indonesia. Ketuk garis pemeriksa untuk menerapkan perbaikan, menambah kata, mengabaikan aturan, atau menjeda pemeriksaan di satu adegan.",
+    "where": "Pengaturan › Umum › Paket bahasa (Inggris)",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "new-scene",
+  "topic": 2,
+  "show": "contents-new",
+  "en": {
+   "q": "How do I add a new scene or chapter?",
+   "a": "Use the New scene and New folder buttons beside Manuscript at the top of Contents. A chapter's menu (… or right-click) has New scene too. The new scene opens in Write, ready for you to type. To rename one, open its menu and choose Rename. In Settings › Writing, Keep file names matching scene titles is on by default. Renaming a scene renames its file too. Turn this off to name files yourself.",
+   "where": "Contents: the buttons beside Manuscript",
+   "keys": "",
+   "android": {
+    "a": "Tap Contents at the bottom left and use New scene or New folder beside Manuscript. A chapter's menu (… or long-press) has New scene too. The new scene opens in Write, ready for you to type. To rename one, open its menu and choose Rename. In Settings › Writing, Keep file names matching scene titles is on by default.",
+    "where": "Contents: the buttons beside Manuscript"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menambah adegan atau bab?",
+   "a": "Pakai tombol Adegan baru dan Folder baru di samping Naskah di bagian atas Daftar Isi. Menu bab (… atau klik kanan) juga punya Adegan baru. Adegan baru terbuka di Tulis, dan kamu bisa langsung mengetik. Untuk mengganti judul, buka menunya lalu pilih Ganti nama. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan. Mengganti judul adegan juga mengganti nama filenya. Matikan kalau kamu ingin menamai file sendiri.",
+   "where": "Daftar Isi: tombol di samping Naskah",
+   "keys": "",
+   "android": {
+    "a": "Ketuk Daftar Isi di kiri bawah lalu pakai Adegan baru atau Folder baru di samping Naskah. Menu bab (… atau tekan lama) juga punya Adegan baru. Adegan baru terbuka di Tulis dan kamu bisa langsung mengetik. Untuk mengganti judul, buka menunya lalu pilih Ganti nama. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan.",
+    "where": "Daftar Isi: tombol di samping Naskah"
+   }
+  }
+ },
+ {
+  "slug": "move-scene",
+  "topic": 2,
+  "show": "contents",
+  "en": {
+   "q": "How do I move a scene to another chapter?",
+   "a": "Drag it in Contents and drop it where you want. The text moves with it.",
+   "where": "Contents (drag and drop)",
+   "keys": "",
+   "android": {
+    "a": "In Contents, drag a scene or chapter by its drag handle and drop it where you want. The text moves with it.",
+    "where": "Contents: drag handle beside each row"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara memindah adegan ke bab lain?",
+   "a": "Seret di Daftar Isi lalu jatuhkan di tempat yang kamu mau. Teksnya ikut pindah.",
+   "where": "Daftar Isi (seret dan letakkan)",
+   "keys": "",
+   "android": {
+    "a": "Di Daftar Isi, seret adegan atau bab dari pegangan seretnya lalu jatuhkan di tempat yang kamu mau. Teksnya ikut pindah.",
+    "where": "Daftar Isi: pegangan seret di samping setiap baris"
+   }
+  }
+ },
+ {
+  "slug": "undo-delete",
+  "topic": 2,
+  "show": "trash",
+  "en": {
+   "q": "How do I undo a delete?",
+   "a": "Open Trash in Contents and choose Restore. If you already chose Delete permanently or Empty trash, look in History for a copy.",
+   "where": "Contents: Trash, then Restore; or History",
+   "keys": "",
+   "android": {
+    "a": "Open Contents, scroll to Trash, and choose Restore. If you already chose Delete permanently or Empty trash, open the project on your computer to restore from History.",
+    "where": "Contents: Trash, then Restore; or History on your computer"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara mengembalikan yang terhapus?",
+   "a": "Buka Sampah di Daftar Isi lalu pilih Pulihkan. Kalau sudah Hapus permanen atau Kosongkan Sampah, cari salinannya di Riwayat.",
+   "where": "Daftar Isi: Sampah, lalu Pulihkan; atau Riwayat",
+   "keys": "",
+   "android": {
+    "a": "Buka Daftar Isi, gulir ke Sampah, lalu pilih Pulihkan. Kalau sudah Hapus permanen atau Kosongkan Sampah, buka proyeknya di komputermu untuk memulihkan dari Riwayat.",
+    "where": "Daftar Isi: Sampah, lalu Pulihkan; atau Riwayat di komputermu"
+   }
+  }
+ },
+ {
+  "slug": "make-text-bold",
+  "topic": 3,
+  "show": "format",
+  "en": {
+   "q": "How do I make text bold?",
+   "a": "Select the text and press Ctrl+B. For italics, press Ctrl+I.",
+   "where": "Format menu, or the bubble on selected text",
+   "keys": "Ctrl B",
+   "android": {
+    "a": "Select some text and the bar at the bottom turns into Bold, Italic, Heading, Comment, and the rest. Clear the selection and it turns back.",
+    "where": "Bottom bar on selected text",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menebalkan teks?",
+   "a": "Pilih teksnya lalu tekan Ctrl+B. Untuk miring, tekan Ctrl+I.",
+   "where": "Menu Format, atau gelembung di teks yang dipilih",
+   "keys": "Ctrl B",
+   "android": {
+    "a": "Pilih teks, lalu bilah di bawah berubah jadi Tebal, Miring, Judul, Komentar, dan lainnya. Batalkan pilihan, bilahnya kembali seperti semula.",
+    "where": "Bilah bawah saat teks dipilih",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "make-heading",
+  "topic": 3,
+  "show": "format",
+  "en": {
+   "q": "How do I make a heading?",
+   "a": "Put the cursor in the line and press Ctrl+Alt+1 for Heading 1. Use Ctrl+Alt+2 and Ctrl+Alt+3 for smaller headings.",
+   "where": "Format menu, or the bubble on selected text",
+   "keys": "Ctrl Alt 1",
+   "android": {
+    "a": "Select text in the line and tap Heading in the bottom bar. Clear the selection and the bar turns back.",
+    "where": "Bottom bar on selected text",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara membuat judul?",
+   "a": "Letakkan kursor di barisnya lalu tekan Ctrl+Alt+1 untuk Judul 1. Pakai Ctrl+Alt+2 dan Ctrl+Alt+3 untuk judul yang lebih kecil.",
+   "where": "Menu Format, atau gelembung di teks yang dipilih",
+   "keys": "Ctrl Alt 1",
+   "android": {
+    "a": "Pilih teks di barisnya lalu ketuk Judul di bilah bawah. Batalkan pilihan, bilahnya kembali seperti semula.",
+    "where": "Bilah bawah saat teks dipilih",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "hide-marks",
+  "topic": 3,
+  "show": "marks-setting",
+  "en": {
+   "q": "How do I stop seeing the ** marks?",
+   "a": "Those are marks: put the caret on a bold word, like **this**, and its two small stars show; move on and they hide again. To hide them fully, go to General in Settings and choose Never show marks under Formatting marks.",
+   "where": "Settings: General, Formatting marks, then Never show marks",
+   "keys": ""
+  },
+  "id": {
+   "q": "Bagaimana cara menghilangkan tanda **?",
+   "a": "Itu namanya tanda: letakkan kursor di kata bercetak tebal, seperti **ini**, dan dua bintangnya tampil; pindah, dan mereka sembunyi lagi. Untuk menyembunyikannya total, buka Umum di Pengaturan, lalu pilih Sembunyikan tanda di bawah Tanda format.",
+   "where": "Pengaturan: Umum, Tanda format, lalu Sembunyikan tanda",
+   "keys": ""
+  }
+ },
+ {
+  "slug": "see-chapters-at-once",
+  "topic": 4,
+  "show": "corkboard",
+  "en": {
+   "q": "How do I see all my chapters at once?",
+   "a": "Open the Corkboard (Ctrl+2) for cards, or the Outliner (Ctrl+3) for a table. Either shows the chapter you are in; choose Up to Manuscript above the cards to see the whole book. Both let you edit.",
+   "where": "Corkboard or Outliner view",
+   "keys": "Ctrl 2",
+   "android": {
+    "a": "On a tablet, open Corkboard from the bottom bar for cards; Outliner isn't on Android yet. On a phone, Corkboard and Outliner aren't here yet. Open the project on your computer to use them.",
+    "where": "Tablet: Corkboard; Phone: open on your computer",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara melihat semua bab sekaligus?",
+   "a": "Buka Papan (Ctrl+2) untuk kartu, atau Kerangka (Ctrl+3) untuk tabel. Keduanya menampilkan bab yang sedang kamu buka; pilih Naik ke Naskah di atas kartu untuk melihat seluruh buku. Keduanya bisa diedit.",
+   "where": "Tampilan Papan atau Kerangka",
+   "keys": "Ctrl 2",
+   "android": {
+    "a": "Di tablet, buka Papan dari bilah bawah untuk kartu; Kerangka belum ada di Android. Di ponsel, Papan dan Kerangka belum ada. Buka proyeknya di komputermu untuk memakainya.",
+    "where": "Tablet: Papan; Ponsel: buka di komputermu",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "track-draft-status",
+  "topic": 4,
+  "show": "status-chip",
+  "en": {
+   "q": "How do I track which scenes are done?",
+   "a": "Set a Status on each scene: To Do, Draft, Revised, or Done. Write a Synopsis too, so each card reminds you what happens.",
+   "where": "The status chip by the scene title; Synopsis in the margin",
+   "keys": "",
+   "android": {
+    "a": "Set a Status on each scene: To Do, Draft, Revised, or Done. Tap Margin at the bottom right to write a Synopsis.",
+    "where": "Status chip by the scene title; Margin at the bottom right"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menandai adegan yang sudah selesai?",
+   "a": "Atur Status tiap adegan: Belum, Draf, Direvisi, atau Selesai. Tulis juga Sinopsis, supaya tiap kartu mengingatkanmu isinya.",
+   "where": "Chip status di samping judul adegan; Sinopsis di margin",
+   "keys": "",
+   "android": {
+    "a": "Atur Status tiap adegan: Belum, Draf, Direvisi, atau Selesai. Ketuk Margin di kanan bawah untuk menulis Sinopsis.",
+    "where": "Chip status di samping judul adegan; Margin di kanan bawah"
+   }
+  }
+ },
+ {
+  "slug": "add-character",
+  "topic": 5,
+  "show": "codex",
+  "en": {
+   "q": "How do I add a character?",
+   "a": "Select the name in your text and press Ctrl+Shift+E, or open the Cast & world gallery from the grid button beside Codex. Pick Character, Place, Item, or Lore, and choose Create. Open the entry to add a portrait, adjust its framing, and write about them. Switch to Family tree to map generations and direct cousin, aunt, or uncle ties, or open Pin-board to arrange story webs, clues, and faction frames in JSON Canvas boards.",
+   "where": "Codex: Cast & world, Family tree, or Pin-board; or select text, then Create Codex entry",
+   "keys": "Ctrl Shift E",
+   "android": {
+    "a": "Open Contents at the bottom left and tap the grid button or New under Codex, or select a name in your scene and choose Create Codex entry in the bottom bar. Open any entry to add a portrait and adjust its framing, or switch tabs to view Family tree and Pin-board.",
+    "where": "Contents: Codex (Cast & world, Family tree, Pin-board); or select text in the scene",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menambah tokoh?",
+   "a": "Pilih namanya di teks lalu tekan Ctrl+Shift+E, atau buka galeri Tokoh & dunia dari tombol kisi di samping Kodeks. Pilih Tokoh, Tempat, Benda, atau Lore, lalu pilih Buat. Buka entrinya untuk menambahkan potret, mengatur bingkainya, dan menulis tentangnya. Pindah ke tab Silsilah untuk memetakan generasi serta ikatan sepupu, bibi, atau paman langsung, atau buka Papan pin untuk menyusun jejaring cerita, petunjuk, dan bingkai faksi di papan JSON Canvas.",
+   "where": "Kodeks: Tokoh & dunia, Silsilah, atau Papan pin; atau pilih teks, lalu Buat entri Kodeks",
+   "keys": "Ctrl Shift E",
+   "android": {
+    "a": "Buka Daftar Isi di kiri bawah lalu ketuk tombol kisi atau Baru di bawah Kodeks, atau pilih nama di adeganmu lalu pilih Buat entri Kodeks di bilah bawah. Buka entri mana saja untuk menambahkan potret dan mengatur bingkainya, atau pindah tab untuk melihat Silsilah dan Papan pin.",
+    "where": "Daftar Isi: Kodeks (Tokoh & dunia, Silsilah, Papan pin); atau pilih teks di adegan",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "dotted-underline",
+  "topic": 5,
+  "en": {
+   "q": "Why do some words have a dotted underline?",
+   "a": "Those are Codex names. Kalem underlines them in the entry's colour, and shows the entry's card in the margin.",
+   "where": "Codex; card in the margin",
+   "keys": "",
+   "android": {
+    "a": "Those are Codex names. Kalem underlines them in the entry's colour; tap an underlined name to see its card.",
+    "where": "Tap an underlined name in your scene"
+   }
+  },
+  "id": {
+   "q": "Kenapa ada kata yang bergaris bawah?",
+   "a": "Itu nama dari Kodeks. Kalem menggarisbawahinya dengan warna entrinya, dan menampilkan kartunya di margin.",
+   "where": "Kodeks; kartu di margin",
+   "keys": "",
+   "android": {
+    "a": "Itu nama dari Kodeks. Kalem menggarisbawahinya dengan warna entrinya; ketuk nama bergaris bawah untuk melihat kartunya.",
+    "where": "Ketuk nama bergaris bawah di adeganmu"
+   }
+  }
+ },
+ {
+  "slug": "find-name-ideas",
+  "topic": 5,
+  "show": "names",
+  "en": {
+   "q": "How do I find a name for a character?",
+   "a": "Open the Name generator and pick the cultures you like. One click turns any result into a Codex entry.",
+   "where": "Codex: Name generator",
+   "keys": "",
+   "android": {
+    "a": "On a tablet, open Names from the bottom bar and pick the cultures you like. On a phone, the Name generator isn't here yet. Open the project on your computer to use it.",
+    "where": "Tablet: Names; Phone: open on your computer"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara mencari nama tokoh?",
+   "a": "Buka Pembuat nama lalu pilih budaya yang kamu suka. Sekali klik menjadikan salah satu hasilnya entri Kodeks.",
+   "where": "Kodeks: Pembuat nama",
+   "keys": "",
+   "android": {
+    "a": "Di tablet, buka Pembuat nama dari bilah bawah lalu pilih budaya yang kamu suka. Di ponsel, Pembuat nama belum ada. Buka proyeknya di komputermu untuk memakainya.",
+    "where": "Tablet: Pembuat nama; Ponsel: buka di komputermu"
+   }
+  }
+ },
+ {
+  "slug": "leave-note",
+  "topic": 6,
+  "show": "format",
+  "en": {
+   "q": "How do I leave myself a note?",
+   "a": "Select the text and choose Comment. The note opens in the margin; choose Resolve when it is done.",
+   "where": "Format menu or bubble: Comment",
+   "keys": "Ctrl Alt M",
+   "android": {
+    "a": "Select some text and tap Comment in the bottom bar. Tap Margin at the bottom right for the scene's synopsis, comments, and footnotes, or turn on Notes under the line in the Margin sheet or Settings › General to keep notes inline under the paragraph.",
+    "where": "Bottom bar: Comment; Margin sheet or Notes under the line",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara meninggalkan catatan untuk diri sendiri?",
+   "a": "Pilih teksnya lalu pilih Komentar. Catatannya terbuka di margin; pilih Selesaikan kalau sudah beres.",
+   "where": "Menu Format atau gelembung: Komentar",
+   "keys": "Ctrl Alt M",
+   "android": {
+    "a": "Pilih teks lalu ketuk Komentar di bilah bawah. Ketuk Margin di kanan bawah untuk sinopsis, komentar, dan catatan kaki adegan ini, atau nyalakan Catatan di bawah baris di lembar Margin atau Pengaturan › Umum agar catatan tampil di bawah paragraf.",
+    "where": "Bilah bawah: Komentar; lembar Margin atau Catatan di bawah baris",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "add-footnote",
+  "topic": 6,
+  "show": "format",
+  "en": {
+   "q": "How do I add a footnote?",
+   "a": "Put the cursor where the number should go and choose Footnote. Write the note in the margin; Kalem numbers it in reading order.",
+   "where": "Format menu or bubble: Footnote",
+   "keys": "Ctrl Alt F",
+   "android": {
+    "a": "Select where the number should go, tap Footnote in the bottom bar, and write the note in the Margin sheet. Kalem numbers it in reading order.",
+    "where": "Bottom bar: Footnote; Margin sheet",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menambah catatan kaki?",
+   "a": "Letakkan kursor di tempat nomornya lalu pilih Catatan kaki. Tulis isinya di margin; Kalem memberi nomor sesuai urutan baca.",
+   "where": "Menu Format atau gelembung: Catatan kaki",
+   "keys": "Ctrl Alt F",
+   "android": {
+    "a": "Pilih tempat nomornya, ketuk Catatan kaki di bilah bawah, lalu tulis isinya di lembar Margin. Kalem memberi nomor sesuai urutan baca.",
+    "where": "Bilah bawah: Catatan kaki; lembar Margin",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "accept-suggestion",
+  "topic": 6,
+  "en": {
+   "q": "How do I accept or reject a suggestion?",
+   "a": "Put the caret in the suggestion and choose Accept or Reject. You can also accept or reject every suggestion in the scene at once.",
+   "where": "Suggestion: Accept or Reject; Accept all suggestions or Reject all suggestions",
+   "keys": "",
+   "android": {
+    "a": "Open Margin at the bottom right and choose Accept or Reject on any suggestion. You can also accept or reject every suggestion in the scene at once.",
+    "where": "Margin sheet: Accept or Reject"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menerima atau menolak saran?",
+   "a": "Letakkan kursor di dalam saran lalu pilih Terima atau Tolak. Kamu juga bisa menerima atau menolak semua saran di adegan itu sekaligus.",
+   "where": "Saran: Terima atau Tolak; Terima semua saran atau Tolak semua saran",
+   "keys": "",
+   "android": {
+    "a": "Buka Margin di kanan bawah lalu pilih Terima atau Tolak pada saran mana saja. Kamu juga bisa menerima atau menolak semua saran di adegan itu sekaligus.",
+    "where": "Lembar Margin: Terima atau Tolak"
+   }
+  }
+ },
+ {
+  "slug": "find-version-history",
+  "topic": 7,
+  "show": "history",
+  "en": {
+   "q": "Where's version history?",
+   "a": "Open History. It keeps checkpoints as you write, plus named snapshots you take yourself.",
+   "where": "History view",
+   "keys": "Ctrl 4",
+   "android": {
+    "a": "On a tablet, open History from the bottom bar to read checkpoints and snapshots. Restoring versions is on your computer; on a phone, open the project on your computer for History.",
+    "where": "Tablet: History (read-only); Phone: open on your computer",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Riwayat versi ada di mana?",
+   "a": "Buka Riwayat. Isinya titik simpan otomatis sambil kamu menulis, plus snapshot bernama yang kamu buat sendiri.",
+   "where": "Tampilan Riwayat",
+   "keys": "Ctrl 4",
+   "android": {
+    "a": "Di tablet, buka Riwayat dari bilah bawah untuk membaca titik simpan dan snapshot. Pemulihan versi ada di komputermu; di ponsel, buka proyeknya di komputermu untuk Riwayat.",
+    "where": "Tablet: Riwayat (baca saja); Ponsel: buka di komputermu",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "get-old-version-back",
+  "topic": 7,
+  "show": "history",
+  "en": {
+   "q": "How do I get my old version back?",
+   "a": "In History, pick the version and choose Restore this version. Kalem keeps your current text as a checkpoint first.",
+   "where": "History: Restore this version, or Restore the whole project",
+   "keys": "",
+   "android": {
+    "a": "Restoring an earlier version isn't on Android yet. Open the project on your computer and choose Restore this version in History.",
+    "where": "Open on your computer: History"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara mengembalikan versi lamaku?",
+   "a": "Di Riwayat, pilih versinya lalu pilih Pulihkan versi ini. Kalem menyimpan teksmu sekarang sebagai titik simpan dulu.",
+   "where": "Riwayat: Pulihkan versi ini, atau Pulihkan seluruh proyek",
+   "keys": "",
+   "android": {
+    "a": "Memulihkan versi lama belum ada di Android. Buka proyeknya di komputermu lalu pilih Pulihkan versi ini di Riwayat.",
+    "where": "Buka di komputermu: Riwayat"
+   }
+  }
+ },
+ {
+  "slug": "name-version",
+  "topic": 7,
+  "show": "snapshot",
+  "en": {
+   "q": "How do I name a version?",
+   "a": "Take a snapshot and give it a name, like Before the rooftop rewrite. Snapshots keep the whole project as it is now.",
+   "where": "History: Take snapshot",
+   "keys": "Ctrl Shift S",
+   "android": {
+    "a": "Taking a named snapshot isn't on Android yet. Kalem still keeps automatic checkpoints as you write and when you switch away; open the project on your computer to name a snapshot.",
+    "where": "Open on your computer: History",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara memberi nama pada versi?",
+   "a": "Buat snapshot lalu beri nama, misalnya Sebelum menulis ulang adegan atap. Snapshot menyimpan seluruh proyek seperti sekarang.",
+   "where": "Riwayat: Buat snapshot",
+   "keys": "Ctrl Shift S",
+   "android": {
+    "a": "Membuat snapshot bernama belum ada di Android. Kalem tetap menyimpan titik simpan otomatis saat kamu menulis dan berpindah aplikasi; buka proyeknya di komputermu untuk memberi nama snapshot.",
+    "where": "Buka di komputermu: Riwayat",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "plan-book-grid",
+  "topic": 8,
+  "show": "plot",
+  "en": {
+   "q": "How do I plan my book before writing?",
+   "a": "Open the Plot view for a grid of plotlines and chapters. Click the + where a thread crosses a chapter to make a stub scene, marked Idea and Not written yet. Click a card to edit its synopsis, beat, and plotlines in the margin, and press ? to see what each mark means.",
+   "where": "Plot view",
+   "keys": "Ctrl 5",
+   "android": {
+    "a": "On a tablet, open Plot from the bottom bar for the same grid of plotlines and chapters. On a phone, the Plot grid isn't here yet. Open the project on your computer to use it.",
+    "where": "Tablet: Plot; Phone: open on your computer",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara merencanakan buku sebelum menulis?",
+   "a": "Buka tampilan Alur untuk tabel jalur cerita dan bab. Klik + di persilangan benang dan bab untuk membuat adegan rintisan, bertanda Ide dan Belum ditulis. Klik kartu untuk mengubah sinopsis, beat, dan jalur ceritanya di margin, dan tekan ? untuk melihat arti tiap tanda.",
+   "where": "Tampilan Alur",
+   "keys": "Ctrl 5",
+   "android": {
+    "a": "Di tablet, buka Alur dari bilah bawah untuk tabel jalur cerita dan bab yang sama. Di ponsel, tabel Alur belum ada. Buka proyeknya di komputermu untuk memakainya.",
+    "where": "Tablet: Alur; Ponsel: buka di komputermu",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "plan-step-by-step",
+  "topic": 8,
+  "show": "plan",
+  "en": {
+   "q": "Is there a step-by-step way to plan?",
+   "a": "Yes. Open the Plan for seven steps, from One sentence to Scene notes. Each answer becomes part of your real book. Switch between Grid and Plan at the top of the Plot view, or press P.",
+   "where": "Plot view: Grid · Plan; or Or start with one sentence",
+   "keys": "P",
+   "android": {
+    "a": "On a tablet, open Plan from the bottom bar for seven steps, from One sentence to Scene notes. On a phone, Plan isn't here yet. Open the project on your computer to use it.",
+    "where": "Tablet: Plan; Phone: open on your computer"
+   }
+  },
+  "id": {
+   "q": "Ada cara merencana langkah demi langkah?",
+   "a": "Ada. Buka Rencana untuk tujuh langkah, dari Satu kalimat sampai Catatan adegan. Setiap jawaban menjadi bagian bukumu yang sebenarnya. Pindah antara Tabel dan Rencana di atas tampilan Alur, atau tekan P.",
+   "where": "Tampilan Alur: Tabel · Rencana; atau Atau mulai dari satu kalimat",
+   "keys": "P",
+   "android": {
+    "a": "Di tablet, buka Rencana dari bilah bawah untuk tujuh langkah, dari Satu kalimat sampai Catatan adegan. Di ponsel, Rencana belum ada. Buka proyeknya di komputermu untuk memakainya.",
+    "where": "Tablet: Rencana; Ponsel: buka di komputermu"
+   }
+  }
+ },
+ {
+  "slug": "see-story-in-time",
+  "topic": 8,
+  "show": "timeline",
+  "en": {
+   "q": "How do I see when things happen in my story?",
+   "a": "Open the Timeline. Pick a slip and set its year, month, day, and time in the Margin, or type a date like 14 August 1989 or ~1920 when you add one, and scenes line up by story time, lane by plotline. Lifespans show each character's age, and a red pencil query flags anyone who appears after the Codex says they died.",
+   "where": "Spine: Timeline",
+   "keys": "Ctrl Shift T",
+   "android": {
+    "a": "Open the Timeline from the bottom bar. On a phone the scenes run down a rail by story time; tap one to set its year, month, day, and time in the sheet. On a tablet, the Margin slides in from the right.",
+    "where": "Bottom bar: Timeline"
+   }
+  },
+  "id": {
+   "q": "Bagaimana melihat kapan kejadian di ceritaku terjadi?",
+   "a": "Buka Lini masa. Pilih slip lalu atur tahun, bulan, tanggal, dan jamnya di Margin, atau ketik tanggal seperti 14 Agustus 1989 atau ~1920 saat menambahkannya, dan adegan berjajar menurut waktu cerita, satu jalur per alur. Rentang hidup menunjukkan umur tiap tokoh, dan catatan pensil merah menandai tokoh yang muncul sesudah Kodeks mencatatnya wafat.",
+   "where": "Spine: Lini masa",
+   "keys": "Ctrl Shift T",
+   "android": {
+    "a": "Buka Lini masa dari bilah bawah. Di ponsel, adegan berjajar di rel menurut waktu cerita; ketuk salah satunya untuk mengatur tahun, bulan, tanggal, dan jamnya di lembar bawah. Di tablet, Margin muncul dari kanan.",
+    "where": "Bilah bawah: Lini masa"
+   }
+  }
+ },
+ {
+  "slug": "write-without-distractions",
+  "topic": 9,
+  "show": "focus",
+  "en": {
+   "q": "How do I write without distractions?",
+   "a": "Turn on Focus mode. Only your scene stays on screen; press Esc to return to the desk.",
+   "where": "Focus mode",
+   "keys": "Ctrl .",
+   "android": {
+    "a": "Tap Focus mode in the bottom bar. Only your scene stays on screen. To leave focus mode, tap Return to the desk at the bottom left, or go Back. Back closes what's on top: a menu, a card, or a sheet, then focus mode. With nothing open, it puts Kalem in the background; your text is already saved.",
+    "where": "Bottom bar: Focus mode; Return to the desk or Back",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menulis tanpa gangguan?",
+   "a": "Nyalakan Mode fokus. Hanya adeganmu yang tampil di layar; tekan Esc untuk kembali ke meja.",
+   "where": "Mode fokus",
+   "keys": "Ctrl .",
+   "android": {
+    "a": "Ketuk Mode fokus di bilah bawah. Hanya adeganmu yang tampil di layar. Untuk keluar dari mode fokus, ketuk Kembali ke meja di kiri bawah, atau pakai Kembali. Kembali menutup yang paling atas: menu, kartu, atau lembar, lalu mode fokus. Kalau tak ada yang terbuka, Kalem pindah ke latar belakang; tulisanmu sudah tersimpan.",
+    "where": "Bilah bawah: Mode fokus; Kembali ke meja atau Kembali",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "set-word-goal",
+  "topic": 9,
+  "show": "targets-setting",
+  "en": {
+   "q": "How do I set a word goal?",
+   "a": "In Settings, go to General. Under Targets, fill in a Project target or a Session target. Turn on Show targets to see the meter.",
+   "where": "Settings: General, Targets, then Project target or Session target",
+   "keys": ""
+  },
+  "id": {
+   "q": "Bagaimana cara mengatur target kata?",
+   "a": "Di Pengaturan, buka Umum. Di bawah Target, isi Target proyek atau Target sesi. Nyalakan Tampilkan target supaya meternya terlihat.",
+   "where": "Pengaturan: Umum, Target, lalu Target proyek atau Target sesi",
+   "keys": ""
+  }
+ },
+ {
+  "slug": "keep-research",
+  "topic": 10,
+  "show": "research",
+  "en": {
+   "q": "Where do I keep PDFs and pictures?",
+   "a": "In Research in Contents. Add files, notes, and web clips there; they stay beside your writing and out of your book.",
+   "where": "Contents: Research; Add files…, New note, or Clip a web page…",
+   "keys": "",
+   "android": {
+    "a": "Research isn't on Android yet. Open the project on your computer to keep PDFs, pictures, notes, and web clips.",
+    "where": "Open on your computer: Research"
+   }
+  },
+  "id": {
+   "q": "Di mana menyimpan PDF dan gambar?",
+   "a": "Di Riset dalam Daftar Isi. Tambahkan file, catatan, dan kliping web di sana; semuanya di samping tulisanmu dan di luar bukumu.",
+   "where": "Daftar Isi: Riset; Tambah file…, Catatan baru, atau Kliping halaman web…",
+   "keys": "",
+   "android": {
+    "a": "Riset belum ada di Android. Buka proyeknya di komputermu untuk menyimpan PDF, gambar, catatan, dan kliping web.",
+    "where": "Buka di komputermu: Riset"
+   }
+  }
+ },
+ {
+  "slug": "save-web-page",
+  "topic": 10,
+  "show": "research",
+  "en": {
+   "q": "How do I save a web page?",
+   "a": "Choose Clip a web page… and paste the address. Kalem saves the article with its address and the date; if the page cannot be reached, paste the text instead.",
+   "where": "Research: Clip a web page…",
+   "keys": "",
+   "android": {
+    "a": "Web clipping isn't on Android yet. Open the project on your computer to clip web pages into Research.",
+    "where": "Open on your computer: Research"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menyimpan halaman web?",
+   "a": "Pilih Kliping halaman web… lalu tempel alamatnya. Kalem menyimpan artikelnya dengan alamat dan tanggalnya; kalau halamannya tidak bisa dijangkau, tempel teksnya saja.",
+   "where": "Riset: Kliping halaman web…",
+   "keys": "",
+   "android": {
+    "a": "Kliping halaman web belum ada di Android. Buka proyeknya di komputermu untuk menyimpan halaman web ke Riset.",
+    "where": "Buka di komputermu: Riset"
+   }
+  }
+ },
+ {
+  "slug": "export-to-word",
+  "topic": 11,
+  "show": "compile",
+  "en": {
+   "q": "How do I export to Word?",
+   "a": "Choose Compile and pick Word (DOCX). Choose Whole manuscript, or narrow it to parts, chapters, or collections.",
+   "where": "Compile: Word (DOCX)",
+   "keys": "",
+   "android": {
+    "a": "Compile isn't on Android yet. Open the project on your computer to export to Word (DOCX).",
+    "where": "Open on your computer: Compile"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara mengekspor ke Word?",
+   "a": "Pilih Kompilasi lalu pilih Word (DOCX). Pilih Seluruh naskah, atau persempit ke bagian, bab, atau koleksi.",
+   "where": "Kompilasi: Word (DOCX)",
+   "keys": "",
+   "android": {
+    "a": "Kompilasi belum ada di Android. Buka proyeknya di komputermu untuk mengekspor ke Word (DOCX).",
+    "where": "Buka di komputermu: Kompilasi"
+   }
+  }
+ },
+ {
+  "slug": "leave-scene-out",
+  "topic": 11,
+  "en": {
+   "q": "How do I leave a scene out of the book?",
+   "a": "Switch off Include in compile for that scene. It stays in your project but never reaches the compiled file.",
+   "where": "Scene menu: Include in compile",
+   "keys": ""
+  },
+  "id": {
+   "q": "Bagaimana cara mengeluarkan adegan dari buku?",
+   "a": "Matikan Sertakan dalam kompilasi untuk adegan itu. Adegan tetap di proyekmu tapi tidak masuk ke file hasil kompilasi.",
+   "where": "Menu adegan: Sertakan dalam kompilasi",
+   "keys": ""
+  }
+ },
+ {
+  "slug": "open-drive-project",
+  "topic": 12,
+  "en": {
+   "q": "How do I open a project from Google Drive?",
+   "a": "Keep the project folder on this device with Available offline. Then choose Open project and pick the folder.",
+   "where": "Open project",
+   "keys": "",
+   "android": {
+    "a": "On Android, Kalem keeps books inside its own app folder rather than opening folders from Google Drive directly. Open a Google Drive folder on your computer, or sync your book with Kalem Sync.",
+    "where": "Welcome: Create or Sync"
+   },
+   "androidTopBar": {
+    "a": "On Android, Kalem keeps books inside its own app folder rather than opening folders from Google Drive directly. Open a Google Drive folder on your computer, or sync your book with Kalem Sync.",
+    "where": "Welcome: Create or Sync"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara membuka proyek dari Google Drive?",
+   "a": "Simpan folder proyek di perangkat ini dengan Tersedia offline. Lalu pilih Buka proyek dan pilih foldernya.",
+   "where": "Buka proyek",
+   "keys": "",
+   "android": {
+    "a": "Di Android, Kalem menyimpan buku di folder aplikasinya sendiri, bukan membuka folder langsung dari Google Drive. Buka folder Google Drive di komputermu, atau sinkronkan bukumu dengan Kalem Sync.",
+    "where": "Beranda: Buat atau Sync"
+   },
+   "androidTopBar": {
+    "a": "Di Android, Kalem menyimpan buku di folder aplikasinya sendiri, bukan membuka folder langsung dari Google Drive. Buka folder Google Drive di komputermu, atau sinkronkan bukumu dengan Kalem Sync.",
+    "where": "Beranda: Buat atau Sync"
+   }
+  }
+ },
+ {
+  "slug": "edit-at-same-time",
+  "topic": 12,
+  "show": "conflicts",
+  "en": {
+   "q": "What happens if my friend and I edit at the same time?",
+   "a": "Kalem has no live co-editing. With Dropbox, OneDrive, or Syncthing, if two copies clash, both wait in History under Conflicts, where you keep one with Keep mine, Take theirs, or Merge by hand. With any other sync tool the clash isn't detected: the extra copy shows up in Contents as a new scene.",
+   "where": "History: Conflicts",
+   "keys": "",
+   "android": {
+    "a": "Kalem has no live co-editing. Conflict resolution waits in History › Conflicts on your computer, where you can keep one with Keep mine, Take theirs, or Merge by hand.",
+    "where": "Open on your computer: History › Conflicts"
+   }
+  },
+  "id": {
+   "q": "Bagaimana kalau aku dan temanku mengedit bersamaan?",
+   "a": "Kalem tidak punya edit bareng langsung. Dengan Dropbox, OneDrive, atau Syncthing, kalau dua salinan bertabrakan, keduanya menunggu di Riwayat bawah Konflik, dan kamu memilih dengan Pakai versiku, Pakai versi lain, atau Gabungkan manual. Dengan alat sinkron lain tabrakannya tidak terdeteksi: salinan tambahannya muncul di Daftar Isi sebagai adegan baru.",
+   "where": "Riwayat: Konflik",
+   "keys": "",
+   "android": {
+    "a": "Kalem tidak punya edit bareng langsung. Penyelesaian konflik menunggu di Riwayat › Konflik di komputermu, tempat kamu memilih Pakai versiku, Pakai versi lain, atau Gabungkan manual.",
+    "where": "Buka di komputermu: Riwayat › Konflik"
+   }
+  }
+ }
+]

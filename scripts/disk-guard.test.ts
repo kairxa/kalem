@@ -1,0 +1,227 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const SCRATCH = '/tmp/kalem-scratch/cachetrim';
+const KEPT = ['flavours', 'flavours-linux', 'compile-fixtures', 'release-out', 'update-test'];
+
+function fixture() {
+  mkdirSync(SCRATCH, { recursive: true });
+  const root = mkdtempSync(join(SCRATCH, 'run-'));
+  const target = join(root, 'target');
+  const bin = join(root, 'bin');
+  const log = join(root, '.cache/kalem-check-m1/disk-guard.tsv');
+  mkdirSync(target);
+  mkdirSync(bin);
+
+  function helper(name: string, code: string) {
+    writeFileSync(join(bin, name), '#!/bin/bash\n' + code + '\n', { mode: 0o755 });
+  }
+  helper('du', '[[ $2 == --block-size=1G ]] || exit 2\nshift 2\nexec /usr/bin/du -s --block-size=128K "$@"');
+  helper('rustc', '[[ $1 == --version ]] && echo "rustc test-version"');
+  helper('cargo', '[[ $1 == --version ]] && echo "cargo test-version"');
+
+  function plant(path: string, kib = 1, mtime = 100) {
+    const file = join(target, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, Buffer.alloc(kib * 1024, 120));
+    utimesSync(file, mtime, mtime);
+  }
+
+  return {
+    target, log, helper, plant,
+    listing: () => readdirSync(target).sort(),
+    rows: () => readFileSync(log, 'utf8').trimEnd().split('\n').map(line => line.split('\t')),
+    guard: (...args: string[]) => spawnSync('bash', ['scripts/disk-guard.sh', ...args], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        HOME: root,
+        PATH: bin + ':' + process.env.PATH,
+        KALEM_TARGET_DIR: target,
+        KALEM_MAX_TARGET_GB: '1',
+        KALEM_MIN_FREE_GB: '0',
+      },
+    }),
+  };
+}
+
+describe('disk-guard.sh', () => {
+  it('removes incremental directories first and stops when they free enough', () => {
+    const f = fixture();
+    f.plant('debug/incremental/a/data', 80);
+    f.plant('custom-target/profile/incremental/b/data', 80);
+    f.plant('debug/deps/a.rlib');
+    f.plant('custom-target/profile/deps/b.rlib');
+
+    expect(f.guard().stdout).toBe('disk-guard: ok\n');
+    expect(existsSync(join(f.target, 'debug/incremental'))).toBe(false);
+    expect(existsSync(join(f.target, 'custom-target/profile/incremental'))).toBe(false);
+    expect(existsSync(join(f.target, 'debug/deps/a.rlib'))).toBe(true);
+    expect(existsSync(join(f.target, 'custom-target/profile/deps/b.rlib'))).toBe(true);
+  });
+
+  describe('--android (P3: Android outputs live on the D: VHDX)', () => {
+    function android(f: ReturnType<typeof fixture>, mounted: { fstype: string; label: string } | null, freeGb = 120) {
+      f.helper('findmnt', mounted ? `echo "/dev/sdz ${mounted.fstype}"` : 'exit 1');
+      f.helper('lsblk', mounted ? `echo "${mounted.label}"` : 'exit 1');
+      f.helper('df', `echo Avail; echo "${freeGb}G"`);
+      return f.guard('--android');
+    }
+
+    it('passes when the labelled ext4 disk is mounted with room', () => {
+      const r = android(fixture(), { fstype: 'ext4', label: 'kalem-android' });
+      expect(r.status).toBe(0);
+    });
+
+    it('refuses when the disk is not mounted, so nothing falls back to the WSL image', () => {
+      const r = android(fixture(), null);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('the Android disk is not mounted');
+    });
+
+    it('refuses an ext4 mount with another label', () => {
+      const r = android(fixture(), { fstype: 'ext4', label: 'something-else' });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('the Android disk is not mounted');
+    });
+
+    it('refuses when the Android disk is nearly full', () => {
+      const r = android(fixture(), { fstype: 'ext4', label: 'kalem-android' }, 3);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('free on the Android disk');
+    });
+  });
+
+  it('keeps both compilation fingerprints when checking only free space', () => {
+    const f = fixture();
+    const fingerprint = 'x86_64-pc-windows-msvc/release/.fingerprint/kalem/output';
+    f.plant(fingerprint, 160);
+    expect(f.guard('--space-only').status).toBe(0);
+    expect(existsSync(join(f.target, fingerprint))).toBe(true);
+  });
+
+  it('evicts the least recently used cache and keeps the recent one', () => {
+    const f = fixture();
+    f.plant('z-old/.fingerprint/dep/newest', 76, 200);
+    f.plant('a-recent/release/.fingerprint/dep/oldest', 1, 100);
+    f.plant('a-recent/release/.fingerprint/dep/newest', 76, 300);
+    utimesSync(join(f.target, 'z-old'), 400, 400);
+    utimesSync(join(f.target, 'a-recent'), 150, 150);
+
+    expect(f.guard().stdout).toBe('disk-guard: ok\n');
+    expect(f.listing()).toEqual(['a-recent']);
+    expect(f.rows()[1]?.[2]).toBe('lru:z-old');
+  });
+
+  it('evicts release profiles before debug profiles even when release is newer', () => {
+    const f = fixture();
+    f.plant('debug/.fingerprint/dep/newest', 50, 200);
+    f.plant('x86_64-pc-windows-msvc/debug/.fingerprint/dep/newest', 35, 250);
+    f.plant('x86_64-pc-windows-msvc/release/.fingerprint/dep/newest', 80, 300);
+
+    expect(f.guard().stdout).toBe('disk-guard: ok\n');
+    expect(existsSync(join(f.target, 'debug/.fingerprint/dep/newest'))).toBe(true);
+    expect(existsSync(join(f.target, 'x86_64-pc-windows-msvc/debug/.fingerprint/dep/newest'))).toBe(true);
+    expect(existsSync(join(f.target, 'x86_64-pc-windows-msvc/release'))).toBe(false);
+    expect(f.rows()[1]?.[2]).toBe('lru:x86_64-pc-windows-msvc/release');
+  });
+
+  it('removes an emptied target-triple directory when its only profile is evicted', () => {
+    const f = fixture();
+    f.plant('debug/.fingerprint/dep/newest', 60, 100);
+    f.plant('x86_64-pc-windows-msvc/release/.fingerprint/dep/newest', 80, 300);
+
+    expect(f.guard().stdout).toBe('disk-guard: ok\n');
+    expect(f.listing()).toEqual(['debug']);
+    expect(f.rows()[1]?.[2]).toBe('lru:x86_64-pc-windows-msvc/release');
+  });
+
+  it('keeps all five output entries, including their incremental directories', () => {
+    const f = fixture();
+    for (const name of KEPT) f.plant(name + '/incremental/output');
+    f.plant('debug/deps/a.rlib', 140);
+
+    expect(f.guard().stdout).toBe('disk-guard: ok\n');
+    expect(f.listing()).toEqual([...KEPT].sort());
+    for (const name of KEPT) {
+      expect(readFileSync(join(f.target, name, 'incremental/output'))).toEqual(Buffer.alloc(1024, 120));
+    }
+  });
+
+  it('clears remaining cache in the fallback when the ordered pass leaves it over cap', () => {
+    const f = fixture();
+    f.plant('.rustc_info.json', 140);
+    f.plant('update-test/out');
+    f.helper('rm', [
+      'marker="${0%/*}/rm-called"',
+      'if [[ ! -e "$marker" ]]; then',
+      '  touch "$marker"',
+      '  exit 1',
+      'fi',
+      'exec /usr/bin/rm "$@"',
+    ].join('\n'));
+
+    expect(f.guard().stdout).toBe('disk-guard: ok\n');
+    expect(f.listing()).toEqual(['update-test']);
+    expect(f.rows()[1]?.slice(2, 4)).toEqual(['fallback:.rustc_info.json', '1']);
+  });
+
+  it('fails loudly when kept outputs alone exceed the cap', () => {
+    const f = fixture();
+    f.plant('release-out/setup.exe', 140);
+    f.plant('debug/deps/a.rlib');
+
+    const result = f.guard();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('still 2 GB after trimming (limit 1 GB)');
+    expect(f.listing()).toEqual(['release-out']);
+    expect(f.rows()[1]?.slice(1, 4)).toEqual(['2', 'lru:debug', '2']);
+  });
+
+  it('appends one six-column TSV row per trim and skips runs that leave the cache alone', () => {
+    const f = fixture();
+    expect(f.guard().status).toBe(0);
+    expect(existsSync(f.log)).toBe(false);
+    f.plant('debug/incremental/a/data', 76);
+    f.plant('custom-target/profile/incremental/b/data', 76);
+    expect(f.guard().status).toBe(0);
+    expect(f.guard().status).toBe(0);
+    f.plant('tmp/data', 140);
+    utimesSync(join(f.target, 'tmp'), 100, 100);
+    expect(f.guard().status).toBe(0);
+
+    const [header, incremental, lru] = f.rows();
+    expect(f.rows()).toHaveLength(3);
+    expect(header).toEqual(['utc', 'before_gb', 'removed', 'after_gb', 'rustc', 'cargo']);
+    const utc = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    expect(incremental).toEqual([utc, '2', 'incremental:custom-target/profile/incremental incremental:debug/incremental',
+      '1', 'rustc test-version', 'cargo test-version']);
+    expect(lru).toEqual([utc, '2', 'lru:tmp', '1', 'rustc test-version', 'cargo test-version']);
+  });
+
+  it('leaves an under-cap cache alone', () => {
+    const f = fixture();
+    f.plant('debug/incremental/a/data');
+    f.plant('release-out/setup.exe');
+
+    expect(f.guard().stdout).toBe('disk-guard: ok\n');
+    for (const file of ['debug/incremental/a/data', 'release-out/setup.exe']) {
+      expect(readFileSync(join(f.target, file))).toEqual(Buffer.alloc(1024, 120));
+    }
+    expect(existsSync(f.log)).toBe(false);
+  });
+
+  it('fails without trimming when it cannot measure the cache', () => {
+    const f = fixture();
+    f.plant('debug/incremental/a/data', 140);
+    f.helper('du', 'exit 1');
+
+    const result = f.guard();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('could not measure');
+    expect(existsSync(join(f.target, 'debug/incremental/a/data'))).toBe(true);
+    expect(existsSync(f.log)).toBe(false);
+  });
+});

@@ -1,0 +1,67 @@
+/* P2 (§14 #20): the Glass theme's frosted chrome, only under <html data-glass="on"> (set by
+   src/lib/themes/glass.svelte.ts once the window shows Mica / Acrylic / vibrancy). The page,
+   main[data-page], always stays solid --bg: only the chrome around it is glass. Surfaces:
+   [data-chrome="bar|spine|contents|menu|popover|sheet|toast"]. Values come from the theme's
+   glass block (--glass-bg-rail, --glass-bg-drawer, --glass-bg-raise, --glass-blur,
+   --glass-edge). Selectors start at (0,3,0) so they out-rank the components' scoped
+   backgrounds (0,2,0). */
+
+/* the window material shows through the document */
+:root[data-glass='on'],
+:root[data-glass='on'] body {
+  background: transparent;
+}
+
+/* the writing surface is never glass */
+:root[data-glass='on'] main[data-page] {
+  background: var(--bg);
+}
+
+:root[data-glass='on'] [data-focus='false'] [data-chrome='bar'],
+:root[data-glass='on'] [data-chrome='spine'],
+:root[data-glass='on'] [data-chrome='contents'],
+:root[data-glass='on'] [data-chrome='menu'],
+:root[data-glass='on'] [data-chrome='popover'],
+:root[data-glass='on'] [data-chrome='sheet'],
+:root[data-glass='on'] [data-chrome='toast'] {
+  --glass-filter: blur(var(--glass-blur, 28px)) saturate(1.3);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  /* the hairline where each surface already has a border */
+  border-color: var(--glass-edge, var(--line-soft));
+}
+
+:root[data-glass='on'] [data-focus='false'] [data-chrome='bar'],
+:root[data-glass='on'] [data-chrome='spine'] {
+  background: var(--glass-bg-rail, var(--bg-rail));
+}
+:root[data-glass='on'] [data-chrome='contents'] {
+  background: var(--glass-bg-drawer, var(--bg-drawer));
+}
+:root[data-glass='on'] [data-chrome='menu'],
+:root[data-glass='on'] [data-chrome='popover'],
+:root[data-glass='on'] [data-chrome='sheet'],
+:root[data-glass='on'] [data-chrome='toast'] {
+  background: var(--glass-bg-raise, var(--bg-raise));
+}
+
+/* a sheet's sticky footer (Compile, Import) is painted solid --bg-drawer so the controls
+   scroll under it; on glass that solid band would show as a darker box at the sheet's foot,
+   so it takes the sheet's own glass: see-through, blurring whatever scrolls beneath it */
+:root[data-glass='on'] [data-chrome='sheet'] footer {
+  background: transparent;
+  -webkit-backdrop-filter: blur(var(--glass-blur, 28px));
+  backdrop-filter: blur(var(--glass-blur, 28px));
+}
+
+/* Chromium (WebView2): a refraction rim, the SVG displacement glass.svelte.ts injects,
+   before the blur */
+:root[data-glass='on'][data-engine='chromium'] [data-focus='false'] [data-chrome='bar'],
+:root[data-glass='on'][data-engine='chromium'] [data-chrome='spine'],
+:root[data-glass='on'][data-engine='chromium'] [data-chrome='contents'],
+:root[data-glass='on'][data-engine='chromium'] [data-chrome='menu'],
+:root[data-glass='on'][data-engine='chromium'] [data-chrome='popover'],
+:root[data-glass='on'][data-engine='chromium'] [data-chrome='sheet'],
+:root[data-glass='on'][data-engine='chromium'] [data-chrome='toast'] {
+  --glass-filter: url(#kalem-refract) blur(var(--glass-blur, 28px)) saturate(1.3);
+}

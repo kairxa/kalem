@@ -1,0 +1,366 @@
+{
+  "flow": "signout-with-kit-pending",
+  "steps": [
+    {
+      "args": {},
+      "command": "sync_signup_start",
+      "reply": {},
+      "snapshot": {
+        "account": null,
+        "answer_done": null,
+        "ask": null,
+        "book": null,
+        "bound": false,
+        "deleted_on": null,
+        "enable": {
+          "kind": "idle"
+        },
+        "enable_done": 0,
+        "fetch": {
+          "kind": "idle"
+        },
+        "fetch_done": 0,
+        "keychain_ok": true,
+        "limits_now": null,
+        "notice_code": null,
+        "offline": false,
+        "run": {
+          "kind": "running"
+        },
+        "stop": null,
+        "worker_session": 1
+      }
+    },
+    {
+      "args": {},
+      "command": "sync_challenge_poll",
+      "reply": {
+        "kind": "passed"
+      },
+      "snapshot": {
+        "account": null,
+        "answer_done": null,
+        "ask": null,
+        "book": null,
+        "bound": false,
+        "deleted_on": null,
+        "enable": {
+          "kind": "idle"
+        },
+        "enable_done": 0,
+        "fetch": {
+          "kind": "idle"
+        },
+        "fetch_done": 0,
+        "keychain_ok": true,
+        "limits_now": null,
+        "notice_code": null,
+        "offline": false,
+        "run": {
+          "kind": "running"
+        },
+        "stop": null,
+        "worker_session": 1
+      }
+    },
+    {
+      "args": {
+        "login": {
+          "kind": "username",
+          "value": "[redacted]"
+        },
+        "password": "[redacted]"
+      },
+      "command": "sync_signup_finish",
+      "reply": {
+        "account": {
+          "checkout": true,
+          "code_until": null,
+          "delete_on": 1794709600000,
+          "limits": {
+            "devices": 3,
+            "objects": 20000,
+            "storage": 100000000,
+            "vaults": 100
+          },
+          "login_kind": "username",
+          "notice": null,
+          "paid_until": null,
+          "paused": [],
+          "state": "trial",
+          "trial_until": 1793500000000,
+          "usage": {
+            "bytes": 0,
+            "devices": 1,
+            "objects": 0,
+            "vaults": 0
+          }
+        },
+        "kind": "signed_up"
+      },
+      "snapshot": {
+        "account": {
+          "keys_store": "keychain",
+          "kit_pending": true,
+          "kit_saved_day": null,
+          "view": {
+            "checkout": true,
+            "code_until": null,
+            "delete_on": 1794709600000,
+            "limits": {
+              "devices": 3,
+              "objects": 20000,
+              "storage": 100000000,
+              "vaults": 100
+            },
+            "login_kind": "username",
+            "notice": null,
+            "paid_until": null,
+            "paused": [],
+            "state": "trial",
+            "trial_until": 1793500000000,
+            "usage": {
+              "bytes": 0,
+              "devices": 1,
+              "objects": 0,
+              "vaults": 0
+            }
+          }
+        },
+        "answer_done": null,
+        "ask": null,
+        "book": null,
+        "bound": false,
+        "deleted_on": null,
+        "enable": {
+          "kind": "idle"
+        },
+        "enable_done": 0,
+        "fetch": {
+          "kind": "idle"
+        },
+        "fetch_done": 0,
+        "keychain_ok": true,
+        "limits_now": null,
+        "notice_code": null,
+        "offline": false,
+        "run": {
+          "kind": "running"
+        },
+        "stop": null,
+        "worker_session": 1
+      }
+    },
+    {
+      "args": {},
+      "command": "sync_signout",
+      "reply": {
+        "kind": "kit_pending"
+      },
+      "snapshot": {
+        "account": {
+          "keys_store": "keychain",
+          "kit_pending": true,
+          "kit_saved_day": null,
+          "view": {
+            "checkout": true,
+            "code_until": null,
+            "delete_on": 1794709600000,
+            "limits": {
+              "devices": 3,
+              "objects": 20000,
+              "storage": 100000000,
+              "vaults": 100
+            },
+            "login_kind": "username",
+            "notice": null,
+            "paid_until": null,
+            "paused": [],
+            "state": "trial",
+            "trial_until": 1793500000000,
+            "usage": {
+              "bytes": 0,
+              "devices": 1,
+              "objects": 0,
+              "vaults": 0
+            }
+          }
+        },
+        "answer_done": null,
+        "ask": null,
+        "book": null,
+        "bound": false,
+        "deleted_on": null,
+        "enable": {
+          "kind": "idle"
+        },
+        "enable_done": 0,
+        "fetch": {
+          "kind": "idle"
+        },
+        "fetch_done": 0,
+        "keychain_ok": true,
+        "limits_now": null,
+        "notice_code": null,
+        "offline": false,
+        "run": {
+          "kind": "running"
+        },
+        "stop": null,
+        "worker_session": 1
+      }
+    },
+    {
+      "args": {},
+      "command": "sync_kit",
+      "reply": {
+        "key": "<kit>",
+        "login": "layang-layang",
+        "unconfirmed": false
+      },
+      "snapshot": {
+        "account": {
+          "keys_store": "keychain",
+          "kit_pending": true,
+          "kit_saved_day": null,
+          "view": {
+            "checkout": true,
+            "code_until": null,
+            "delete_on": 1794709600000,
+            "limits": {
+              "devices": 3,
+              "objects": 20000,
+              "storage": 100000000,
+              "vaults": 100
+            },
+            "login_kind": "username",
+            "notice": null,
+            "paid_until": null,
+            "paused": [],
+            "state": "trial",
+            "trial_until": 1793500000000,
+            "usage": {
+              "bytes": 0,
+              "devices": 1,
+              "objects": 0,
+              "vaults": 0
+            }
+          }
+        },
+        "answer_done": null,
+        "ask": null,
+        "book": null,
+        "bound": false,
+        "deleted_on": null,
+        "enable": {
+          "kind": "idle"
+        },
+        "enable_done": 0,
+        "fetch": {
+          "kind": "idle"
+        },
+        "fetch_done": 0,
+        "keychain_ok": true,
+        "limits_now": null,
+        "notice_code": null,
+        "offline": false,
+        "run": {
+          "kind": "running"
+        },
+        "stop": null,
+        "worker_session": 1
+      }
+    },
+    {
+      "args": {},
+      "command": "sync_kit_done",
+      "reply": null,
+      "snapshot": {
+        "account": {
+          "keys_store": "keychain",
+          "kit_pending": false,
+          "kit_saved_day": "2027-01-15",
+          "view": {
+            "checkout": true,
+            "code_until": null,
+            "delete_on": 1794709600000,
+            "limits": {
+              "devices": 3,
+              "objects": 20000,
+              "storage": 100000000,
+              "vaults": 100
+            },
+            "login_kind": "username",
+            "notice": null,
+            "paid_until": null,
+            "paused": [],
+            "state": "trial",
+            "trial_until": 1793500000000,
+            "usage": {
+              "bytes": 0,
+              "devices": 1,
+              "objects": 0,
+              "vaults": 0
+            }
+          }
+        },
+        "answer_done": null,
+        "ask": null,
+        "book": null,
+        "bound": false,
+        "deleted_on": null,
+        "enable": {
+          "kind": "idle"
+        },
+        "enable_done": 0,
+        "fetch": {
+          "kind": "idle"
+        },
+        "fetch_done": 0,
+        "keychain_ok": true,
+        "limits_now": null,
+        "notice_code": null,
+        "offline": false,
+        "run": {
+          "kind": "running"
+        },
+        "stop": null,
+        "worker_session": 1
+      }
+    },
+    {
+      "args": {},
+      "command": "sync_signout",
+      "reply": {
+        "keys_removed": true,
+        "kind": "signed_out",
+        "revoked": true
+      },
+      "snapshot": {
+        "account": null,
+        "answer_done": null,
+        "ask": null,
+        "book": null,
+        "bound": false,
+        "deleted_on": null,
+        "enable": {
+          "kind": "idle"
+        },
+        "enable_done": 0,
+        "fetch": {
+          "kind": "idle"
+        },
+        "fetch_done": 0,
+        "keychain_ok": true,
+        "limits_now": null,
+        "notice_code": null,
+        "offline": false,
+        "run": {
+          "kind": "running"
+        },
+        "stop": null,
+        "worker_session": 1
+      }
+    }
+  ]
+}

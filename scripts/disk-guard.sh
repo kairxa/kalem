@@ -1,0 +1,210 @@
+#!/bin/bash
+set -uo pipefail
+cd "$(dirname "$0")/.."
+min_free=${KALEM_MIN_FREE_GB:-25}
+max_target=${KALEM_MAX_TARGET_GB:-30}
+gb() { df -BG --output=avail "$1" 2>/dev/null | tail -1 | tr -dc '0-9'; }
+
+ok=1
+for mount in / /mnt/c; do
+  [ -d "$mount" ] || continue
+  free=$(gb "$mount")
+  if [ -n "$free" ] && [ "$free" -lt "$min_free" ]; then
+    echo "disk-guard: only ${free} GB free on $mount (need ${min_free})" >&2
+    ok=0
+  fi
+done
+
+if [[ ${1:-} == --android ]]; then
+  label=${KALEM_ANDROID_LABEL:-kalem-android}
+  root=${KALEM_ANDROID_ROOT:-}
+  if [ -z "$root" ]; then
+    root=$(findmnt -rn -o TARGET -S "LABEL=$label" 2>/dev/null | awk '{print $1; exit}')
+  fi
+  if [ -z "$root" ]; then
+    root=$(findmnt --fstab -rn -o TARGET -S "LABEL=$label" 2>/dev/null | awk '{print $1; exit}')
+  fi
+  if [ -n "$root" ]; then
+    timeout 5 stat -- "$root/." >/dev/null 2>&1
+    source=$(findmnt -n -o SOURCE,FSTYPE --mountpoint "$root" 2>/dev/null | awk '$2 == "ext4" { print $1; exit }')
+  else
+    source=""
+  fi
+  if [ -z "$root" ] || [ -z "$source" ] || [ "$(lsblk -no LABEL -- "$source" 2>/dev/null)" != "$label" ]; then
+    echo "disk-guard: the Android disk is not mounted${root:+ at $root} (mount the labelled ext4 volume or set KALEM_ANDROID_ROOT)" >&2
+    exit 1
+  fi
+  free=$(gb "$root")
+  if [ -z "$free" ] || [ "$free" -lt "${KALEM_ANDROID_MIN_FREE_GB:-10}" ]; then
+    echo "disk-guard: only ${free:-?} GB free on the Android disk (need ${KALEM_ANDROID_MIN_FREE_GB:-10})" >&2
+    ok=0
+  fi
+  exit "$((1 - ok))"
+fi
+
+if [[ ${1:-} == --space-only ]]; then
+  exit "$((1 - ok))"
+fi
+
+KEEP=(flavours flavours-linux compile-fixtures release-out update-test)
+target=${KALEM_TARGET_DIR:-src-tauri/target}
+[[ "$target" != -* ]] || target=./$target
+
+measure_target() {
+  if ! target_gb=$(du -s --block-size=1G --null -- "$target/." | cut -zf1 | tr -d '\0') ||
+    [[ ! "$target_gb" =~ ^[0-9]+$ ]]; then
+    echo "disk-guard: could not measure $target" >&2
+    target_gb=unknown
+    ok=0
+    return 1
+  fi
+}
+
+over_cap() { [ "$target_gb" != unknown ] && [ "$target_gb" -gt "$max_target" ]; }
+
+is_profile_dir() {
+  local dir=$1
+  [[ -d "$dir" && ! -L "$dir" ]] || return 1
+  [[ -d "$dir/.fingerprint" || -d "$dir/deps" || -d "$dir/build" || -d "$dir/incremental" ]]
+}
+
+is_triple_container() {
+  local dir=$1 child
+  [[ -d "$dir" && ! -L "$dir" ]] || return 1
+  ! is_profile_dir "$dir" || return 1
+  for child in "$dir"/*; do
+    if is_profile_dir "$child"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+cache_entries() {
+  local entry k
+  entries=()
+  for entry in "$target"/*; do
+    for k in "${KEEP[@]}"; do [[ ${entry##*/} = "$k" ]] && continue 2; done
+    entries+=("$entry")
+  done
+}
+
+evict_entries() {
+  local entry child
+  evictable=()
+  for entry in "${entries[@]}"; do
+    if is_triple_container "$entry"; then
+      for child in "$entry"/*; do
+        evictable+=("$child")
+      done
+    else
+      evictable+=("$entry")
+    fi
+  done
+}
+
+remove_cache() {
+  local step=$1 entry=$2 name parent
+  [[ -e "$entry" || -L "$entry" ]] || return 0
+  if rm -rf -- "$entry"; then
+    if [[ "$step" == lru ]]; then
+      parent=${entry%/*}
+      if [[ "$parent" != "$target" ]]; then
+        rmdir -- "$parent" 2>/dev/null || true
+      fi
+    fi
+    printf -v name '%q' "${entry#"$target"/}"
+    removed+=("$step:$name")
+  else
+    return 1
+  fi
+}
+
+cache_order() {
+  local entry fingerprints stamp tier
+  local -x LC_ALL=C
+  for entry in "${evictable[@]}"; do
+    if [[ "${entry##*/}" == debug ]]; then
+      tier=1
+    else
+      tier=0
+    fi
+    stamp=
+    if [[ -d "$entry" && ! -L "$entry" ]]; then
+      stamp=$(for fingerprints in "$entry"/.fingerprint "$entry"/*/.fingerprint; do
+        if [[ -d "$fingerprints" ]]; then
+          find "$fingerprints" -type f -printf '%T@\n'
+        fi
+      done | sort -n | tail -1)
+    fi
+    [[ -n "$stamp" ]] || stamp=$(find "$entry" -maxdepth 0 -printf '%T@' 2>/dev/null) || continue
+    printf '%d\t%s\t%s\0' "$tier" "$stamp" "$entry"
+  done | sort -z -t $'\t' -k1,1n -k2,2n
+}
+
+log_trim() (
+  log="$HOME/.cache/kalem-check-m1/disk-guard.tsv"
+  mkdir -p -- "${log%/*}" || exit 1
+  utc=$(date -u +'%Y-%m-%dT%H:%M:%SZ') || exit 1
+  rustc_version=$(rustc --version 2>/dev/null) || rustc_version=unavailable
+  cargo_version=$(cargo --version 2>/dev/null) || cargo_version=unavailable
+  exec 9>>"$log" || exit 1
+  flock -x 9 || exit 1
+  if [[ ! -s "$log" ]]; then
+    printf 'utc\tbefore_gb\tremoved\tafter_gb\trustc\tcargo\n' >&9 || exit 1
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$utc" "$before_gb" "${removed[*]}" "$target_gb" "$rustc_version" "$cargo_version" >&9
+)
+
+if ! [ "$max_target" -eq "$max_target" ] 2>/dev/null; then
+  echo "disk-guard: invalid KALEM_MAX_TARGET_GB: $max_target" >&2
+  ok=0
+elif [[ -e "$target" || -L "$target" ]] && measure_target && over_cap; then
+  before_gb=$target_gb
+  echo "disk-guard: $target is ${before_gb} GB; cleaning the build cache (it rebuilds; kept: ${KEEP[*]})" >&2
+  shopt -s dotglob nullglob
+  removed=()
+  cache_entries
+  if (( ${#entries[@]} )); then
+    attempted=0
+    while IFS= read -r -d '' entry; do
+      attempted=1
+      remove_cache incremental "$entry" || true
+    done < <(find "${entries[@]}" -type d -name incremental -prune -print0)
+    (( ! attempted )) || measure_target
+  fi
+
+  if over_cap; then
+    cache_entries
+    evict_entries
+    while IFS= read -r -d '' record; do
+      entry=${record#*$'\t'}
+      entry=${entry#*$'\t'}
+      remove_cache lru "$entry" || true
+      measure_target
+      over_cap || break
+    done < <(cache_order)
+  fi
+
+  if over_cap; then
+    cache_entries
+    for entry in "${entries[@]}"; do
+      remove_cache fallback "$entry" || ok=0
+    done
+    measure_target
+  fi
+  if over_cap; then
+    echo "disk-guard: $target is still ${target_gb} GB after trimming (limit ${max_target} GB)" >&2
+    ok=0
+  fi
+  if (( ${#removed[@]} )) && ! log_trim; then
+    echo "disk-guard: could not append to $HOME/.cache/kalem-check-m1/disk-guard.tsv" >&2
+    ok=0
+  fi
+fi
+
+if [ $ok -eq 0 ]; then
+  echo "disk-guard: free space before building: cargo clean in src-tauri and crates/*, rm -rf test-results /tmp/kalem-*" >&2
+  exit 1
+fi
+echo "disk-guard: ok"

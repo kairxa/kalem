@@ -1,0 +1,60 @@
+[
+  {
+    "beat": null,
+    "chapter": "Bab 1: Kedatangan",
+    "id": "k7f3q2xd",
+    "path": "manuscript/kedatangan/stasiun.md",
+    "plotlines": [
+      "main",
+      "kai-letters"
+    ],
+    "status": "draft",
+    "synopsis": "Mara menunggu kereta terakhir. Kai tidak datang.",
+    "title": "Stasiun Gambir",
+    "words": 15
+  },
+  {
+    "beat": null,
+    "chapter": "Bab 1: Kedatangan",
+    "id": "r8w1n0te",
+    "path": "manuscript/kedatangan/rooftop.md",
+    "plotlines": [],
+    "status": "todo",
+    "synopsis": null,
+    "title": "The Rooftop",
+    "words": 14
+  },
+  {
+    "beat": null,
+    "chapter": "Departure",
+    "id": "h8n2v5qa",
+    "path": "manuscript/departure/café.md",
+    "plotlines": [],
+    "status": "draft",
+    "synopsis": null,
+    "title": "Café Mélancolie",
+    "words": 11
+  },
+  {
+    "beat": null,
+    "chapter": "Departure",
+    "id": "e5k1m3wz",
+    "path": "manuscript/departure/駅のホーム.md",
+    "plotlines": [],
+    "status": null,
+    "synopsis": null,
+    "title": "駅のホーム",
+    "words": 6
+  },
+  {
+    "beat": null,
+    "chapter": "Departure",
+    "id": null,
+    "path": "manuscript/departure/untitled draft.md",
+    "plotlines": [],
+    "status": null,
+    "synopsis": null,
+    "title": "untitled draft",
+    "words": 6
+  }
+]

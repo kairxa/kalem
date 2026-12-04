@@ -1,0 +1,31 @@
+{
+  "kalem_theme": 1,
+  "id": "paper",
+  "name": {
+    "en": "Clash",
+    "id": "Bentrok"
+  },
+  "base": "dark",
+  "author": "Test Author",
+  "tokens": {
+    "bg": "#12170f",
+    "bg-rail": "#0e130c",
+    "bg-drawer": "#161c13",
+    "bg-raise": "#1c2318",
+    "bg-hover": "#232b1e",
+    "line": "#323c2c",
+    "line-soft": "#272f22",
+    "ink": "#e4ead9",
+    "ink-2": "#bcc6ae",
+    "ink-3": "#9aa68b",
+    "ink-dim": "#8a9680",
+    "akari": "#e8b25a",
+    "shu": "#e0795f",
+    "kaki": "#e0a070",
+    "koke": "#9fc78a",
+    "ai": "#8ab0d8",
+    "fuji": "#b79ad4",
+    "kuchiba": "#cfc16f",
+    "nezumi": "#9aa08f"
+  }
+}

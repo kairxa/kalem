@@ -1,0 +1,40 @@
+[package]
+name = "xbuild-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Cross-compile smoke test for x86_64-pc-windows-msvc: git2 (vendored libgit2, M1a) and embedded Typst (M5a)"
+
+# Standalone: not part of any workspace.
+[workspace]
+
+[features]
+default = ["typst"]
+# M5a: the Typst half (typst + typst-pdf + typst-kit, embedded fonts, no network).
+# `--no-default-features` builds the git2-only exe, to measure Typst's size delta.
+typst = ["dep:typst", "dep:typst-layout", "dep:typst-pdf", "dep:typst-kit"]
+
+[dependencies]
+git2 = { version = "=0.21.0", default-features = false, features = ["vendored-libgit2", "https"] }
+typst = { version = "=0.15.1", optional = true }
+# typst-layout only to name `PagedDocument` (already in typst's graph).
+typst-layout = { version = "=0.15.1", optional = true }
+typst-pdf = { version = "=0.15.1", optional = true }
+typst-kit = { version = "=0.15.1", default-features = false, features = ["scan-fonts", "embedded-fonts"], optional = true }
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+
+# Same as Kalem's release profile, so the size delta is the one kalem.exe will see.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1
+debug = false

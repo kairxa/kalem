@@ -1,0 +1,857 @@
+{
+  "about": "CONTRACT \u00a78.3 must-fail objects (\u00a711 item 9 and the rest of the reader rules): edits of a seal.json case (`base`, `mutations`) or fresh seals of a bad plaintext (`p`). Each names the reference reader's reason. README.md.",
+  "contract": "0.15",
+  "cases": [
+    {
+      "id": "tag-bit",
+      "name": "a flipped tag bit",
+      "base": "file-inline",
+      "mutations": [
+        {
+          "op": "flip",
+          "offset": 431,
+          "bit": 0
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 432,
+      "objectSha256": "c1d8148eff42ced3f0cf41950e4f70ec27b6c3499d500dd08a6adf69c45dc030",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e6bccc048c76509a0b6bea938a45085fe3a4e6a4ed29431975cdf74c16d92418a02d67de1e1d64c8f5670efa8c5f633b103330763c6f1c96761cd68771cb3ed0a9b21e21a92059d845afe90830d5a42076f3f7a7bf7145cf6dd3548968f30dddb0236670c01cf1f4ea940a9fdb3fd4edb64b57e683951c43e4c99be1ea1ec9c63044e274421d94b22f24933d98d55d5aeb34c0e97758a16711f84800ea17aea73c0d345c5e623e5b60c4438a2be1a6e22cae5503bd1f79f4bdc31707c9f42102b7063d8cdba74fdd0cf1dfa250f12824482f54f7221f11f0648505e1afd53781d16730966811cf4439bc43faef6bfc7ed28498e82904463d37534bd91e002d127a34d7ad0fe33ede12be560559ff29d950453af5fb85ad18736128127e4d60da1c52d40475f6565efe37176ec1ed39c170e773921dd7286715440e60ddc9288e6c0a34792635fe2de93b2347032ba0af0b8b7fb3df0128ff3cd3e6c500dc4aafdaa962d465bc812bb2abc3d17b2c74b313e46dd7d819b8d8ff51894b96a1aae5a09b0e9c3dd50210728373eda532b477b1775272e",
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "header-bit",
+      "name": "a flipped header bit (in the nonce prefix)",
+      "base": "file-inline",
+      "mutations": [
+        {
+          "op": "flip",
+          "offset": 12,
+          "bit": 4
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 432,
+      "objectSha256": "edb58cd11860179a380d26aea4601324381dc9ae4917bba44413a10c782e8a70",
+      "object": "4b535931011010887ab53f4267fd16bd3cddec5647a2a6cfcc63398e6bccc048c76509a0b6bea938a45085fe3a4e6a4ed29431975cdf74c16d92418a02d67de1e1d64c8f5670efa8c5f633b103330763c6f1c96761cd68771cb3ed0a9b21e21a92059d845afe90830d5a42076f3f7a7bf7145cf6dd3548968f30dddb0236670c01cf1f4ea940a9fdb3fd4edb64b57e683951c43e4c99be1ea1ec9c63044e274421d94b22f24933d98d55d5aeb34c0e97758a16711f84800ea17aea73c0d345c5e623e5b60c4438a2be1a6e22cae5503bd1f79f4bdc31707c9f42102b7063d8cdba74fdd0cf1dfa250f12824482f54f7221f11f0648505e1afd53781d16730966811cf4439bc43faef6bfc7ed28498e82904463d37534bd91e002d127a34d7ad0fe33ede12be560559ff29d950453af5fb85ad18736128127e4d60da1c52d40475f6565efe37176ec1ed39c170e773921dd7286715440e60ddc9288e6c0a34792635fe2de93b2347032ba0af0b8b7fb3df0128ff3cd3e6c500dc4aafdaa962d465bc812bb2abc3d17b2c74b313e46dd7d819b8d8ff51894b96a1aae5a09b0e9c3dd50210728373eda532b477b1775272f",
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "ciphertext-bit",
+      "name": "a flipped ciphertext bit",
+      "base": "file-inline",
+      "mutations": [
+        {
+          "op": "flip",
+          "offset": 28,
+          "bit": 6
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 432,
+      "objectSha256": "bd468503d5575839d6347139b45a9d3e59703fa7f53d188b0dbe26177246fc66",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e2bccc048c76509a0b6bea938a45085fe3a4e6a4ed29431975cdf74c16d92418a02d67de1e1d64c8f5670efa8c5f633b103330763c6f1c96761cd68771cb3ed0a9b21e21a92059d845afe90830d5a42076f3f7a7bf7145cf6dd3548968f30dddb0236670c01cf1f4ea940a9fdb3fd4edb64b57e683951c43e4c99be1ea1ec9c63044e274421d94b22f24933d98d55d5aeb34c0e97758a16711f84800ea17aea73c0d345c5e623e5b60c4438a2be1a6e22cae5503bd1f79f4bdc31707c9f42102b7063d8cdba74fdd0cf1dfa250f12824482f54f7221f11f0648505e1afd53781d16730966811cf4439bc43faef6bfc7ed28498e82904463d37534bd91e002d127a34d7ad0fe33ede12be560559ff29d950453af5fb85ad18736128127e4d60da1c52d40475f6565efe37176ec1ed39c170e773921dd7286715440e60ddc9288e6c0a34792635fe2de93b2347032ba0af0b8b7fb3df0128ff3cd3e6c500dc4aafdaa962d465bc812bb2abc3d17b2c74b313e46dd7d819b8d8ff51894b96a1aae5a09b0e9c3dd50210728373eda532b477b1775272f",
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "magic",
+      "name": "unknown magic",
+      "base": "file-inline",
+      "mutations": [
+        {
+          "op": "set",
+          "offset": 0,
+          "hex": "4b535932"
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 432,
+      "objectSha256": "57fddb5adee38ffa0ce626b1bb79da167469204dd5d5da12145074d575529b67",
+      "object": "4b535932011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e6bccc048c76509a0b6bea938a45085fe3a4e6a4ed29431975cdf74c16d92418a02d67de1e1d64c8f5670efa8c5f633b103330763c6f1c96761cd68771cb3ed0a9b21e21a92059d845afe90830d5a42076f3f7a7bf7145cf6dd3548968f30dddb0236670c01cf1f4ea940a9fdb3fd4edb64b57e683951c43e4c99be1ea1ec9c63044e274421d94b22f24933d98d55d5aeb34c0e97758a16711f84800ea17aea73c0d345c5e623e5b60c4438a2be1a6e22cae5503bd1f79f4bdc31707c9f42102b7063d8cdba74fdd0cf1dfa250f12824482f54f7221f11f0648505e1afd53781d16730966811cf4439bc43faef6bfc7ed28498e82904463d37534bd91e002d127a34d7ad0fe33ede12be560559ff29d950453af5fb85ad18736128127e4d60da1c52d40475f6565efe37176ec1ed39c170e773921dd7286715440e60ddc9288e6c0a34792635fe2de93b2347032ba0af0b8b7fb3df0128ff3cd3e6c500dc4aafdaa962d465bc812bb2abc3d17b2c74b313e46dd7d819b8d8ff51894b96a1aae5a09b0e9c3dd50210728373eda532b477b1775272f",
+      "reason": "magic",
+      "chunk": null
+    },
+    {
+      "id": "version-2",
+      "name": "version 2",
+      "base": "file-inline",
+      "mutations": [
+        {
+          "op": "set",
+          "offset": 4,
+          "hex": "02"
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 432,
+      "objectSha256": "149af2469e2343704464a0e7342d1fde22ee7b5a8ac263f1b493312b55d15199",
+      "object": "4b535931021010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e6bccc048c76509a0b6bea938a45085fe3a4e6a4ed29431975cdf74c16d92418a02d67de1e1d64c8f5670efa8c5f633b103330763c6f1c96761cd68771cb3ed0a9b21e21a92059d845afe90830d5a42076f3f7a7bf7145cf6dd3548968f30dddb0236670c01cf1f4ea940a9fdb3fd4edb64b57e683951c43e4c99be1ea1ec9c63044e274421d94b22f24933d98d55d5aeb34c0e97758a16711f84800ea17aea73c0d345c5e623e5b60c4438a2be1a6e22cae5503bd1f79f4bdc31707c9f42102b7063d8cdba74fdd0cf1dfa250f12824482f54f7221f11f0648505e1afd53781d16730966811cf4439bc43faef6bfc7ed28498e82904463d37534bd91e002d127a34d7ad0fe33ede12be560559ff29d950453af5fb85ad18736128127e4d60da1c52d40475f6565efe37176ec1ed39c170e773921dd7286715440e60ddc9288e6c0a34792635fe2de93b2347032ba0af0b8b7fb3df0128ff3cd3e6c500dc4aafdaa962d465bc812bb2abc3d17b2c74b313e46dd7d819b8d8ff51894b96a1aae5a09b0e9c3dd50210728373eda532b477b1775272f",
+      "reason": "version",
+      "chunk": null
+    },
+    {
+      "id": "chunk-log2-15",
+      "name": "chunk_log2 = 15",
+      "base": "file-inline",
+      "mutations": [
+        {
+          "op": "set",
+          "offset": 5,
+          "hex": "0f"
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 432,
+      "objectSha256": "093c1dec88aaeffac6af51ef06e81646518daf1c144da96150658668fe03d62c",
+      "object": "4b535931010f10887ab53f4277fd16bd3cddec5647a2a6cfcc63398e6bccc048c76509a0b6bea938a45085fe3a4e6a4ed29431975cdf74c16d92418a02d67de1e1d64c8f5670efa8c5f633b103330763c6f1c96761cd68771cb3ed0a9b21e21a92059d845afe90830d5a42076f3f7a7bf7145cf6dd3548968f30dddb0236670c01cf1f4ea940a9fdb3fd4edb64b57e683951c43e4c99be1ea1ec9c63044e274421d94b22f24933d98d55d5aeb34c0e97758a16711f84800ea17aea73c0d345c5e623e5b60c4438a2be1a6e22cae5503bd1f79f4bdc31707c9f42102b7063d8cdba74fdd0cf1dfa250f12824482f54f7221f11f0648505e1afd53781d16730966811cf4439bc43faef6bfc7ed28498e82904463d37534bd91e002d127a34d7ad0fe33ede12be560559ff29d950453af5fb85ad18736128127e4d60da1c52d40475f6565efe37176ec1ed39c170e773921dd7286715440e60ddc9288e6c0a34792635fe2de93b2347032ba0af0b8b7fb3df0128ff3cd3e6c500dc4aafdaa962d465bc812bb2abc3d17b2c74b313e46dd7d819b8d8ff51894b96a1aae5a09b0e9c3dd50210728373eda532b477b1775272f",
+      "reason": "chunk_log2",
+      "chunk": null
+    },
+    {
+      "id": "wrong-purpose",
+      "name": "the wrong purpose",
+      "base": "file-inline",
+      "mutations": [],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "blob",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 432,
+      "objectSha256": "e50ea7d2fa5d26243c74af9a99f4efd516c230dba42b331e2cdf7f935c183286",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e6bccc048c76509a0b6bea938a45085fe3a4e6a4ed29431975cdf74c16d92418a02d67de1e1d64c8f5670efa8c5f633b103330763c6f1c96761cd68771cb3ed0a9b21e21a92059d845afe90830d5a42076f3f7a7bf7145cf6dd3548968f30dddb0236670c01cf1f4ea940a9fdb3fd4edb64b57e683951c43e4c99be1ea1ec9c63044e274421d94b22f24933d98d55d5aeb34c0e97758a16711f84800ea17aea73c0d345c5e623e5b60c4438a2be1a6e22cae5503bd1f79f4bdc31707c9f42102b7063d8cdba74fdd0cf1dfa250f12824482f54f7221f11f0648505e1afd53781d16730966811cf4439bc43faef6bfc7ed28498e82904463d37534bd91e002d127a34d7ad0fe33ede12be560559ff29d950453af5fb85ad18736128127e4d60da1c52d40475f6565efe37176ec1ed39c170e773921dd7286715440e60ddc9288e6c0a34792635fe2de93b2347032ba0af0b8b7fb3df0128ff3cd3e6c500dc4aafdaa962d465bc812bb2abc3d17b2c74b313e46dd7d819b8d8ff51894b96a1aae5a09b0e9c3dd50210728373eda532b477b1775272f",
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "wrong-scope",
+      "name": "the wrong scope (another vault)",
+      "base": "file-inline",
+      "mutations": [],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "tv4aougzzdqmqsiodau2xblufu",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 432,
+      "objectSha256": "e50ea7d2fa5d26243c74af9a99f4efd516c230dba42b331e2cdf7f935c183286",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e6bccc048c76509a0b6bea938a45085fe3a4e6a4ed29431975cdf74c16d92418a02d67de1e1d64c8f5670efa8c5f633b103330763c6f1c96761cd68771cb3ed0a9b21e21a92059d845afe90830d5a42076f3f7a7bf7145cf6dd3548968f30dddb0236670c01cf1f4ea940a9fdb3fd4edb64b57e683951c43e4c99be1ea1ec9c63044e274421d94b22f24933d98d55d5aeb34c0e97758a16711f84800ea17aea73c0d345c5e623e5b60c4438a2be1a6e22cae5503bd1f79f4bdc31707c9f42102b7063d8cdba74fdd0cf1dfa250f12824482f54f7221f11f0648505e1afd53781d16730966811cf4439bc43faef6bfc7ed28498e82904463d37534bd91e002d127a34d7ad0fe33ede12be560559ff29d950453af5fb85ad18736128127e4d60da1c52d40475f6565efe37176ec1ed39c170e773921dd7286715440e60ddc9288e6c0a34792635fe2de93b2347032ba0af0b8b7fb3df0128ff3cd3e6c500dc4aafdaa962d465bc812bb2abc3d17b2c74b313e46dd7d819b8d8ff51894b96a1aae5a09b0e9c3dd50210728373eda532b477b1775272f",
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "wrong-key-string",
+      "name": "the wrong key string (another file)",
+      "base": "file-inline",
+      "mutations": [],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/qu4smvv4cqj547hpdwl3tj5zda",
+      "objectLength": 432,
+      "objectSha256": "e50ea7d2fa5d26243c74af9a99f4efd516c230dba42b331e2cdf7f935c183286",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e6bccc048c76509a0b6bea938a45085fe3a4e6a4ed29431975cdf74c16d92418a02d67de1e1d64c8f5670efa8c5f633b103330763c6f1c96761cd68771cb3ed0a9b21e21a92059d845afe90830d5a42076f3f7a7bf7145cf6dd3548968f30dddb0236670c01cf1f4ea940a9fdb3fd4edb64b57e683951c43e4c99be1ea1ec9c63044e274421d94b22f24933d98d55d5aeb34c0e97758a16711f84800ea17aea73c0d345c5e623e5b60c4438a2be1a6e22cae5503bd1f79f4bdc31707c9f42102b7063d8cdba74fdd0cf1dfa250f12824482f54f7221f11f0648505e1afd53781d16730966811cf4439bc43faef6bfc7ed28498e82904463d37534bd91e002d127a34d7ad0fe33ede12be560559ff29d950453af5fb85ad18736128127e4d60da1c52d40475f6565efe37176ec1ed39c170e773921dd7286715440e60ddc9288e6c0a34792635fe2de93b2347032ba0af0b8b7fb3df0128ff3cd3e6c500dc4aafdaa962d465bc812bb2abc3d17b2c74b313e46dd7d819b8d8ff51894b96a1aae5a09b0e9c3dd50210728373eda532b477b1775272f",
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "wrong-key",
+      "name": "the wrong key (nameKey for contentKey)",
+      "base": "file-inline",
+      "mutations": [],
+      "p": null,
+      "keyName": "nameKey",
+      "key": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 432,
+      "objectSha256": "e50ea7d2fa5d26243c74af9a99f4efd516c230dba42b331e2cdf7f935c183286",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e6bccc048c76509a0b6bea938a45085fe3a4e6a4ed29431975cdf74c16d92418a02d67de1e1d64c8f5670efa8c5f633b103330763c6f1c96761cd68771cb3ed0a9b21e21a92059d845afe90830d5a42076f3f7a7bf7145cf6dd3548968f30dddb0236670c01cf1f4ea940a9fdb3fd4edb64b57e683951c43e4c99be1ea1ec9c63044e274421d94b22f24933d98d55d5aeb34c0e97758a16711f84800ea17aea73c0d345c5e623e5b60c4438a2be1a6e22cae5503bd1f79f4bdc31707c9f42102b7063d8cdba74fdd0cf1dfa250f12824482f54f7221f11f0648505e1afd53781d16730966811cf4439bc43faef6bfc7ed28498e82904463d37534bd91e002d127a34d7ad0fe33ede12be560559ff29d950453af5fb85ad18736128127e4d60da1c52d40475f6565efe37176ec1ed39c170e773921dd7286715440e60ddc9288e6c0a34792635fe2de93b2347032ba0af0b8b7fb3df0128ff3cd3e6c500dc4aafdaa962d465bc812bb2abc3d17b2c74b313e46dd7d819b8d8ff51894b96a1aae5a09b0e9c3dd50210728373eda532b477b1775272f",
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "wrap-wrong-scope",
+      "name": "a password wrap opened as own storage",
+      "base": "wrap-pw",
+      "mutations": [],
+      "p": null,
+      "keyName": "unlockKey",
+      "key": "2fc6202fecb2d75a990e0b861c18168f1cd213fbd8985584b9d5bdae2f2efae2",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "wrap-pw",
+      "scope": "own",
+      "keyString": "",
+      "objectLength": 117,
+      "objectSha256": "ada6dabb36863f317086595d89e9e49af49e8c657e70639d9235e775b799337e",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcceef63e01ed4f07be667b1928a8c7582a6261b6b52e8177d9497bed5fbfb3f9dcc78ecaee3384dd2d45746c4b9ee8f325bbd79256d8d671445ab7f0b7fe1e9b2fbb30fb4be87115357a95e80470722c1cfbc469e8cd3a5513d2e3ef3f",
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "missing-last-chunk",
+      "name": "a missing last chunk (4 chunks cut to 3)",
+      "base": "blob-200000",
+      "mutations": [
+        {
+          "op": "truncate",
+          "length": 196681
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "blob",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "b/5s3l3s6r54ejcmasgn4f4luqey",
+      "objectLength": 196681,
+      "objectSha256": "af301257966a9ee8f1bc9087ba819ac3ffe87da88cd5083276aba3cda4173f8e",
+      "object": null,
+      "reason": "tag",
+      "chunk": 2
+    },
+    {
+      "id": "missing-last-chunk-2",
+      "name": "a missing last chunk (2 chunks cut to 1)",
+      "base": "p-65537",
+      "mutations": [
+        {
+          "op": "truncate",
+          "length": 65577
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "blob",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "b/d2oewi5kt7u66doc32whx6gsqe",
+      "objectLength": 65577,
+      "objectSha256": "f80c6a48945e71842660be337955e6ba3227d920a8a1230b599426ab1ced17c0",
+      "object": null,
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "extra-chunk",
+      "name": "an extra chunk after the last (validly sealed as chunk 1, flagged last)",
+      "base": "p-65536",
+      "mutations": [
+        {
+          "op": "append",
+          "hex": "1302365b5d59cca4628c82f8f8841dd5f7"
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "blob",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "b/s65qr4wxj45rerm7o5o5433rbm",
+      "objectLength": 65594,
+      "objectSha256": "587ba6cb2061260608d30662b14ad710fc705c97a732bdbe2755a677ab6dbe1d",
+      "object": null,
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "trailing-short",
+      "name": "5 bytes after a full last chunk: too short to be a chunk",
+      "base": "p-65536",
+      "mutations": [
+        {
+          "op": "append",
+          "hex": "0000000000"
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "blob",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "b/s65qr4wxj45rerm7o5o5433rbm",
+      "objectLength": 65582,
+      "objectSha256": "2651e901e561be4f085f3be94b43d7e0853990409269aee063a35ea2eb5a1f2d",
+      "object": null,
+      "reason": "truncated",
+      "chunk": null
+    },
+    {
+      "id": "trailing-garbage",
+      "name": "5 bytes after a small last chunk",
+      "base": "file-inline",
+      "mutations": [
+        {
+          "op": "append",
+          "hex": "0000000000"
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 437,
+      "objectSha256": "bc98d188150d4a7a5394048e2cd6f378e2b4765cdd32295120edc332cfae467e",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e6bccc048c76509a0b6bea938a45085fe3a4e6a4ed29431975cdf74c16d92418a02d67de1e1d64c8f5670efa8c5f633b103330763c6f1c96761cd68771cb3ed0a9b21e21a92059d845afe90830d5a42076f3f7a7bf7145cf6dd3548968f30dddb0236670c01cf1f4ea940a9fdb3fd4edb64b57e683951c43e4c99be1ea1ec9c63044e274421d94b22f24933d98d55d5aeb34c0e97758a16711f84800ea17aea73c0d345c5e623e5b60c4438a2be1a6e22cae5503bd1f79f4bdc31707c9f42102b7063d8cdba74fdd0cf1dfa250f12824482f54f7221f11f0648505e1afd53781d16730966811cf4439bc43faef6bfc7ed28498e82904463d37534bd91e002d127a34d7ad0fe33ede12be560559ff29d950453af5fb85ad18736128127e4d60da1c52d40475f6565efe37176ec1ed39c170e773921dd7286715440e60ddc9288e6c0a34792635fe2de93b2347032ba0af0b8b7fb3df0128ff3cd3e6c500dc4aafdaa962d465bc812bb2abc3d17b2c74b313e46dd7d819b8d8ff51894b96a1aae5a09b0e9c3dd50210728373eda532b477b1775272f0000000000",
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "swapped-chunks",
+      "name": "chunks 0 and 1 swapped",
+      "base": "blob-200000",
+      "mutations": [
+        {
+          "op": "swap",
+          "a": 25,
+          "b": 65577,
+          "length": 65552
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "blob",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "b/5s3l3s6r54ejcmasgn4f4luqey",
+      "objectLength": 200144,
+      "objectSha256": "5449d4acbc0582675dc358aace109733b3cfba6043ded38a7770ac22a8fec71b",
+      "object": null,
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "middle-last-flag",
+      "name": "a last flag on a middle chunk",
+      "base": "p-65537",
+      "mutations": [
+        {
+          "op": "reseal",
+          "chunk": 0,
+          "last": true
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "blob",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "b/d2oewi5kt7u66doc32whx6gsqe",
+      "objectLength": 65594,
+      "objectSha256": "6b77756e696938ab1fe5c89e4b452480f624a5d5a736963a93aef476c957c03b",
+      "object": null,
+      "reason": "tag",
+      "chunk": 0
+    },
+    {
+      "id": "short-header",
+      "name": "20 bytes: shorter than a header",
+      "base": "file-inline",
+      "mutations": [
+        {
+          "op": "truncate",
+          "length": 20
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 20,
+      "objectSha256": "822600e05909615d987441563d12c1115515d8185ac4b73e7c861570d535c310",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec56",
+      "reason": "truncated",
+      "chunk": null
+    },
+    {
+      "id": "header-only",
+      "name": "a header and no chunk",
+      "base": "file-inline",
+      "mutations": [
+        {
+          "op": "truncate",
+          "length": 25
+        }
+      ],
+      "p": null,
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 25,
+      "objectSha256": "1fd0420fe1e6d4a75fe635ba7caea0573af04bf0a1c87805bd8a254030893d3b",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "reason": "truncated",
+      "chunk": null
+    },
+    {
+      "id": "meta-v-2",
+      "name": "meta.v = 2",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "0000003f7b2276223a322c226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a313739333530303030303030307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 108,
+      "objectSha256": "28447fb52916d454026b9d2f051886d038d8661e039188f8bbb66d4ab9ff3443",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e88ccc048c7650aa0b6bea938a45085fe30486540d294318358dd7580329238c004c063e6e39f0fc6273fa8b3cea26bf34c6d1478ddb188363c8d7a7d77b7ef5bfb37b6fbe66942b24f7bc76b2288b54c",
+      "reason": "newer",
+      "chunk": null
+    },
+    {
+      "id": "meta-v-missing",
+      "name": "meta without v",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000397b226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a313739333530303030303030307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 102,
+      "objectSha256": "72f26273d5877a67ed415fe887c2a8767c19a0b554a6fa32ba3d433c399ddb68",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e8eccc0558c315caeaef7ac39a3199df07e43635d99db76c507897b853dd2728b11c02ba8b18313d46c7fa8fc91e13bac5b67157fd4b28d363cc0e7fb709d6b8bc8cc2bbacea6667440c2",
+      "reason": "meta_v",
+      "chunk": null
+    },
+    {
+      "id": "meta-v-string",
+      "name": "meta.v = \"1\", a string",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000417b2276223a2231222c226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a313739333530303030303030307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 110,
+      "objectSha256": "f08a97e365089529afdfa272260f5fdf1591065209442e9e6ec9d8095241642e",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ef6ccc048c7651abdb6f9e23da91cdbfe66056a4493d331cb1fcf79953ed367c059846ee2f9940dc97775a8ea82a36ceb073b0775d5b58435398d7a7d77b7ef16893b0067236fd2b22682d177a6e7621aa65a",
+      "reason": "meta_v",
+      "chunk": null
+    },
+    {
+      "id": "meta-too-long",
+      "name": "a meta of 65,537 bytes",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "concat": [
+          {
+            "hex": "00010001"
+          },
+          {
+            "mod251": 65537
+          }
+        ]
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 65598,
+      "objectSha256": "9b727deb43438305ff7e3e9c733239e73548d6220b4768896a02091947ce3e9a",
+      "object": null,
+      "reason": "meta_length",
+      "chunk": null
+    },
+    {
+      "id": "meta-past-end",
+      "name": "a meta length past the end of P",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000647b2276223a317d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 52,
+      "objectSha256": "ed8140c4c314f713022f73279024224c3b41bebed01972a7fef790ad8abae4f6",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ed3ccc048c76509f1af992450f6f2cfbad3d446cf590b7dfe",
+      "reason": "meta_length",
+      "chunk": null
+    },
+    {
+      "id": "p-short",
+      "name": "P of 2 bytes: no room for the meta length",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "0000"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 43,
+      "objectSha256": "d65f5d9e041af854950c555698b9d58bd1f324c16b6b360bb6b98a2a269cd828",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc633990940353c53136cf928f5b9f1f1c2005",
+      "reason": "meta_length",
+      "chunk": null
+    },
+    {
+      "id": "meta-not-json",
+      "name": "a meta that is not JSON",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000086e6f74206a736f6e"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 53,
+      "objectSha256": "f1ce238804583fdb6bb4c2c372743efda74a7f87e57c6a5e1e428809d644319f",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ebfd98d4ac5354be3fa44ab29819bab508f0e1685ac2449c701",
+      "reason": "meta_json",
+      "chunk": null
+    },
+    {
+      "id": "meta-not-utf8",
+      "name": "a meta that is not UTF-8",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000087b2276223a31ff7d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 53,
+      "objectSha256": "5b58959e13e6a7e7164275f0c9f4bad8bac797f79b9a4171ae558245f1e33fd3",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ebfccc048c7650973e95b371325f27946761f2789ea0503fb00",
+      "reason": "meta_json",
+      "chunk": null
+    },
+    {
+      "id": "meta-array",
+      "name": "a meta that is a JSON array",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000035b315d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 48,
+      "objectSha256": "7884d01c7e6d546159d32f569a0b7ca95f42b2e5a37961d613bb99e46746d571",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398eb4ecd36320f3737c3962816c0d6c926a162db4f9",
+      "reason": "meta_json",
+      "chunk": null
+    },
+    {
+      "id": "meta-bom",
+      "name": "a meta with a UTF-8 byte order mark",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "0000000aefbbbf7b2276223a317d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 55,
+      "objectSha256": "5adbb413310c59d2537c59394a749be6a2b670f08f752dbeb7f5134a0b654b46",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ebd5859819e7d4eaeaee4bd7ebec09d0985904fb49e81a98cc6cd0d",
+      "reason": "meta_json",
+      "chunk": null
+    },
+    {
+      "id": "meta-dup-key",
+      "name": "a duplicate key",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000557b2276223a312c226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a313739333530303030303030302c22756e74696c223a313739333530303030303030307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 130,
+      "objectSha256": "0dc3d1b8393196509f434e401852d89081080bd2c9c0ce12b3ab3e81cd8d6a61",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ee2ccc048c76509a0b6bea938a45085fe30486540d294318358dd7580329238c004c063e6e39f0fc6273fa8b3cea26bf34c6d1478ddb188363c8d7a7d77b7ef0a9b33ea049919d6cc0debf49c1a0813443a2d7010f3586f8e7df7a8e873481aad8c739bb53b5d",
+      "reason": "meta_json",
+      "chunk": null
+    },
+    {
+      "id": "meta-lone-surrogate",
+      "name": "a lone surrogate escape",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "0000003d7b2276223a312c226b696e64223a226c6f636b222c22646576696365223a225c7564383030222c22756e74696c223a313739333530303030303030307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 106,
+      "objectSha256": "56360476d217dbaf60f2a51449ae8b30276ebabf941a020f47e79e54f1efb09a",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e8accc048c76509a0b6bea938a45085fe30486540d294318358dd7580329238c03fd36dbca3c65f8c2766e4b2c9ba20a55f601c7cd1b28d363c8d7a7d77fa1f8b68dbd0069c6e9945debc1b91ebf0",
+      "reason": "meta_json",
+      "chunk": null
+    },
+    {
+      "id": "meta-number-range",
+      "name": "a number outside the double range",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000377b2276223a312c226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a31653430307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 100,
+      "objectSha256": "13aad901e2bddb9fd52ae44130e1cfd19852607bb4fde0e3ef0b5e2a523ecc81",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e80ccc048c76509a0b6bea938a45085fe30486540d294318358dd7580329238c004c063e6e39f0fc6273fa8b3cea26bf34c6d142ad0b28d7b8c838578dbe707f68ac4a045e925c403",
+      "reason": "meta_json",
+      "chunk": null
+    },
+    {
+      "id": "meta-depth-33",
+      "name": "an array at depth 33: 32 arrays under x",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000857b2276223a312c226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a313739333530303030303030302c2278223a5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b315d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d7d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 178,
+      "objectSha256": "18aef5e2ddaded76e0fe6bc1cce4a2ce5b67425d88d76eccc6988a26dd9400fa",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398e32ccc048c76509a0b6bea938a45085fe30486540d294318358dd7580329238c004c063e6e39f0fc6273fa8b3cea26bf34c6d1478ddb188363c8d7a7d77b7ef0a9b3ea64aab2eafad678796f47463782f51461b7b987e2b8fe10879afa402f4e67b30107543fb3876d627c596d98c31e455894850572ea3414381822893d7ae723143326b4fcae09d1ca97acf2c345978e4b3c61e3db2",
+      "reason": "meta_json",
+      "chunk": null
+    },
+    {
+      "id": "meta-v-1-0",
+      "name": "meta.v spelled 1.0",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000417b2276223a312e302c226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a313739333530303030303030307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 110,
+      "objectSha256": "dab9e2104376c92bb2fbc8c876267cead0b92f2b104682983b90175b1548fdae",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ef6ccc048c76509a2a4f9e23da91cdbfe66056a4493d331cb1fcf79953ed367c059846ee2f9940dc97775a8ea82a36ceb073b0775d5b58435398d7a7d77b7ef16893b48b01a824063004bb1a7f56949cebd50",
+      "reason": "meta_v",
+      "chunk": null
+    },
+    {
+      "id": "meta-v-1e0",
+      "name": "meta.v spelled 1e0",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000417b2276223a3165302c226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a313739333530303030303030307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 110,
+      "objectSha256": "d34fd27d06eeadcb3eb7a673c6eb7d9b5b7c9e5361a42464ae2179d945d1e8d1",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ef6ccc048c76509e9a4f9e23da91cdbfe66056a4493d331cb1fcf79953ed367c059846ee2f9940dc97775a8ea82a36ceb073b0775d5b58435398d7a7d77b7ef16893beabeed6511e269f9214a96ecfa0ccd38",
+      "reason": "meta_v",
+      "chunk": null
+    },
+    {
+      "id": "meta-v-1-plus-2e-53",
+      "name": "meta.v spelled 1 + 2^-53 in full (it reads as 1)",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000757b2276223a312e30303030303030303030303030303031313130323233303234363235313536353430343233363331363638303930383230333132352c226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a313739333530303030303030307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 162,
+      "objectSha256": "72c8f1d62eb33125704c09ea28acebd2f04f31546d1c325d379df8cba7fab6e5",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ec2ccc048c76509a2a4e5f066f0428fec6c17361bc08823d60c9a2cd1658332d057903bb1a2c34b953123bef493e031ae58611d7fddb285343c8e7b7f72abfd4dd028e052ca5798995fb7ef830d5c4602637e2502f90717b2d031529d8d3f8d91021e255a1bca4711ba4da1f8b1e15c8938e4253d3a0e3e9eee1c922527291fead536121fa67f",
+      "reason": "meta_v",
+      "chunk": null
+    },
+    {
+      "id": "meta-v-01",
+      "name": "meta.v spelled 01",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000407b2276223a30312c226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a313739333530303030303030307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 109,
+      "objectSha256": "ac6f47f1bc6e1b9aea6241b8f1c46686eee8bc0f18d4a93820697c7fe0c06d2e",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ef7ccc048c76508bdb8f7ab3fae169de67e4b69489b9a3fc559ce6a8a34d520d841c16feef18614d26331a6e4d5b876f602751f7ed3bb8e333c8d7a7d77b7ef16c4953a141595b22ddb78f37e83911e9a1d",
+      "reason": "meta_json",
+      "chunk": null
+    },
+    {
+      "id": "meta-v-neg-0",
+      "name": "meta.v spelled -0",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "000000407b2276223a2d302c226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a313739333530303030303030307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 109,
+      "objectSha256": "895febdf64164bed715ef38c0f3c9b65e9a87d718d971b0fd92f695c3c8694cd",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ef7ccc048c76515bcb8f7ab3fae169de67e4b69489b9a3fc559ce6a8a34d520d841c16feef18614d26331a6e4d5b876f602751f7ed3bb8e333c8d7a7d77b7ef16c412fcc3d6db21c3722c009127c2d45b8c",
+      "reason": "meta_v",
+      "chunk": null
+    },
+    {
+      "id": "meta-v-2pow53",
+      "name": "meta.v at 2^53",
+      "base": null,
+      "mutations": [],
+      "p": {
+        "hex": "0000004e7b2276223a393030373139393235343734303939322c226b696e64223a226c6f636b222c22646576696365223a2267666a6270697266222c22756e74696c223a313739333530303030303030307d"
+      },
+      "keyName": "contentKey",
+      "key": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "prefix": "10887ab53f4277fd16bd3cddec5647a2a6cfcc",
+      "purpose": "file",
+      "scope": "3cgsrdpukeqcwpu2q56j5p5ffy",
+      "keyString": "f/vkoke3krgk22vkpuvrkp3j5ouy",
+      "objectLength": 123,
+      "objectSha256": "366bdf8bd5f8e8b7c3c56807f7bc35ac8e1f55e5cf44b97dadf77f33abf41f04",
+      "object": "4b535931011010887ab53f4277fd16bd3cddec5647a2a6cfcc63398ef9ccc048c76501bca4e2f16ff9408ae86b133612c98a3fc556c27287758a208e0cc562a6bfd419c5737ae9a382ec20f8083d473f8df0db24209f3f2333eeb3048377b349c340c4c60cecfd9f1f085eaec18a9d8347a5acd43e29a8ce7eca04",
+      "reason": "meta_v",
+      "chunk": null
+    }
+  ]
+}

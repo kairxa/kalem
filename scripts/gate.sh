@@ -1,0 +1,3717 @@
+#!/bin/bash
+set -uo pipefail
+for v in $(compgen -e | grep '^LC_'); do unset "$v"; done
+export LANG=C.UTF-8 LC_ALL=C.UTF-8 LC_CTYPE=C.UTF-8
+source "$HOME/.cargo/env"
+cd "$(dirname "$0")/.."
+export XWIN_CACHE_DIR="${XWIN_CACHE_DIR:-$HOME/.cache/xwin}"
+export CARGO_TERM_COLOR=never NO_COLOR=1
+
+fast=0 release=0 plan=0 verbose=0 full=0 selftest_only=0 real_disk_only=0 force_android=0 wait=0 keep_going=0
+sync_require_fake_env=${KALEM_SYNC_REQUIRE_FAKE:-}
+for arg in "$@"; do
+  case "$arg" in
+    --fast) fast=1 ;;
+    --release) release=1 ;;
+    --android) force_android=1 ;;
+    --real-disk-timing) real_disk_only=1 ;;
+    --plan) plan=1 ;;
+    --verbose) verbose=1 ;;
+    --full) full=1 ;;
+    --resume) ;;
+    --keep-going) keep_going=1 ;;
+    --self-test-inputs) selftest_only=1 ;;
+    --wait) wait=4500 ;;
+    --wait=*)
+      wait=${arg#--wait=}
+      [[ "$wait" =~ ^[0-9]+$ ]] || { echo "--wait takes whole seconds: $arg" >&2; exit 2; } ;;
+    -h|--help) sed -n '/^# Usage:/,/^#   KALEM_CHECK_STATE/p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $arg" >&2; exit 2 ;;
+  esac
+done
+
+[ "$fast" = 1 ] && [ "$release" = 1 ] && { echo "check-m1: --fast and --release exclude each other" >&2; exit 2; }
+if [ "$real_disk_only" = 1 ] && (( fast || release || plan || full || selftest_only || force_android )); then
+  echo "check-m1: --real-disk-timing runs on its own" >&2; exit 2
+fi
+
+require_idle_for_real_disk_timing() {
+  local load="" pressure=""
+  local limit=1.50 pressure_limit=0.25
+  if [ -r /proc/loadavg ]; then
+    read -r load _ </proc/loadavg
+  fi
+  if ! LC_ALL=C awk -v avg="$load" -v limit="$limit" '
+      BEGIN { exit !(avg ~ /^[0-9]+[.][0-9]+$/ && avg + 0 <= limit + 0) }
+    '; then
+    echo "Real-disk timing tests deferred: wait for an idle machine (1-minute load ${load:-unavailable}; limit $limit)."
+    return 75
+  fi
+  if [ -r /proc/pressure/io ]; then
+    pressure=$(LC_ALL=C awk '$1 == "full" {
+      for (i = 2; i <= NF; i++) if ($i ~ /^avg10=/) { print substr($i, 7); exit }
+    }' /proc/pressure/io)
+    if ! LC_ALL=C awk -v avg="$pressure" -v limit="$pressure_limit" '
+        BEGIN { exit !(avg ~ /^[0-9]+[.][0-9]+$/ && avg + 0 <= limit + 0) }
+      '; then
+      echo "Real-disk timing tests deferred: wait for an idle disk (I/O full avg10 ${pressure:-unavailable}; limit $pressure_limit%)."
+      return 75
+    fi
+  fi
+  pressure=${pressure:+$pressure%}
+  echo "Real-disk timing tests: 1-minute load $load (limit $limit), I/O full avg10 ${pressure:-unavailable} (limit $pressure_limit%)."
+}
+
+real_disk_timing() {
+  require_idle_for_real_disk_timing || return $?
+  (cd src-tauri && cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 --nocapture timing_tests::real_disk::)
+}
+
+BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-sync-(engine|crypto)/Cargo\.toml|crates/kalem-installer/|(\.cargo|src-tauri/\.cargo)/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|core/ai|mcp|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|scripts/(build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-staging\.sh|build-receipt\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
+ANDROID_PATHS='^(src-tauri/(gen/android/|src/mobile/|tauri\.android\.conf\.json$)|scripts/(android-[^/]+|build-android\.sh|sign-android\.sh|check-android[^/]+)$)'
+android_paths_changed() {
+  local changed
+  changed=$({ git diff --name-only --no-renames HEAD -- . && git ls-files -o --exclude-standard; }) || return 0
+  if [ -z "$changed" ]; then
+    changed=$(git diff-tree --root -r --no-commit-id --name-only --no-renames -m HEAD) || return 0
+  fi
+  grep -qE "$ANDROID_PATHS" <<<"$changed"
+}
+# changed_files_base: ref for BUILD_PATHS: @{upstream}, else merge-base with origin/main (the published baseline).
+# Prints "<label>\t<sha>" and returns 0, or returns 1 with neither (fail closed -> builds run).
+changed_files_base() {
+  local base
+  if base=$(git rev-parse -q --verify '@{upstream}' 2>/dev/null) && [ -n "$base" ]; then
+    printf 'upstream\t%s\n' "$base"
+    return 0
+  fi
+  if base=$(git merge-base HEAD origin/main 2>/dev/null) && [ -n "$base" ]; then
+    printf 'origin/main\t%s\n' "$base"
+    return 0
+  fi
+  return 1
+}
+# changed_files: what differs from the base (committed, staged, unstaged, untracked); "no-upstream" without one
+changed_files() {
+  local info base diff_out untracked_out
+  info=$(changed_files_base) || { echo no-upstream; return; }
+  base=${info#*$'\t'}
+  [ -n "$base" ] || { echo no-upstream; return; }
+  diff_out=$(git -c core.quotepath=false diff --name-only --no-renames "$base" -- . 2>/dev/null) || { echo no-upstream; return; }
+  untracked_out=$(git -c core.quotepath=false ls-files -o --exclude-standard 2>/dev/null) || { echo no-upstream; return; }
+  {
+    [ -z "$diff_out" ] || printf '%s\n' "$diff_out"
+    [ -z "$untracked_out" ] || printf '%s\n' "$untracked_out"
+  } | LC_ALL=C sort -u
+}
+# burn_in_base: what the burn-in compares the tree with: the upstream branch, else the
+# merge-base with origin/main, else the merge-base with main. Fails when there is no base
+# at all. (The builds decision above falls back only to origin/main, never local main.)
+burn_in_base() {
+  local base
+  base=$(git rev-parse -q --verify '@{upstream}' 2>/dev/null) && [ -n "$base" ] && { printf '%s\n' "$base"; return 0; }
+  base=$(git merge-base HEAD origin/main 2>/dev/null) && [ -n "$base" ] && { printf '%s\n' "$base"; return 0; }
+  base=$(git merge-base HEAD main 2>/dev/null) && [ -n "$base" ] && { printf '%s\n' "$base"; return 0; }
+  return 1
+}
+# io_full: the IO "full" stall total from /proc/pressure/io (microseconds since boot), or
+# nothing when the kernel doesn't report it (non-Linux). The e2e, burn-in and timing-tests
+# steps print it before and after, so a red reads as "the disk stood still for N s" from the log alone.
+io_full() {
+  [ -r /proc/pressure/io ] || return 1
+  awk '/^full/ { for (i = 1; i <= NF; i++) if ($i ~ /^total=/) { sub(/^total=/, "", $i); print $i; exit } }' /proc/pressure/io
+}
+# keep_e2e_artifacts <out-dir> <label> <step>: after a Playwright step (pass or fail),
+# copy every failing test's folder (one holding a trace.zip or test-failed-*.png; only
+# failing tests leave those: traces are kept on failure only) from that step's output
+# dir into the run's own log folder, capped at 200 MB per step. The next Playwright run
+# empties its output dir, so without this a red's trace is gone by the next run. Never
+# changes the step's result: every failure inside is swallowed (call it with `|| true`).
+# Defined up here (like burn_in_base): the inputs self-test below calls it and exits
+# before the step functions are defined.
+keep_e2e_artifacts() {
+  local out=$1 label=$2 step=$3
+  shift 3
+  local dest log d size kept=0 bytes=0 skipped=0 line
+  [ -n "${ran[$step]:-}" ] || return 0
+  dest=$logs/e2e-artifacts/$label
+  log=$logs/${step//[^a-zA-Z0-9_-]/_}.log
+  for out in "$out" "$@"; do
+    [ -d "$out" ] || continue
+    for d in "$out"/*/; do
+      [ -d "$d" ] || continue
+      # e2e/meta/guard.spec.ts fails on purpose (it proves the console guard): never a red's evidence
+      case $(basename "$d") in meta-guard-*) continue ;; esac
+      find "$d" -maxdepth 2 \( -name 'trace.zip' -o -name 'test-failed-*.png' \) -print -quit 2>/dev/null | grep -q . || continue
+      size=$(du -sb "$d" 2>/dev/null | cut -f1) || size=0
+      case $size in ''|*[!0-9]*) size=0 ;; esac
+      if [ $((bytes + size)) -gt 209715200 ]; then skipped=$((skipped + 1)); continue; fi
+      mkdir -p "$dest" 2>/dev/null || return 0
+      cp -r "${d%/}" "$dest/" 2>/dev/null || continue
+      kept=$((kept + 1)); bytes=$((bytes + size))
+    done
+  done
+  if [ "$kept" -gt 0 ]; then
+    line="e2e artifacts: kept $kept failing-test folder(s) in $dest"
+    echo "$line"; printf '%s\n' "$line" >>"$log" 2>/dev/null || true
+  fi
+  if [ "$skipped" -gt 0 ]; then
+    line="e2e artifacts: skipped $skipped folder(s) over the 200 MB cap ($dest)"
+    echo "$line"; printf '%s\n' "$line" >>"$log" 2>/dev/null || true
+  fi
+  return 0
+}
+# ---- Opt-in remote Playwright e2e runner (outside the repo) ----
+# Reads an optional $state/remote-e2e.conf (default ~/.cache/kalem-check-m1/remote-e2e.conf):
+#   runner=/abs/path/to/executable
+# Blank lines and `#` comments are ignored; a leading `~/` expands to $HOME/.
+# Without the file, `playwright e2e` runs locally unchanged. No env var switches it on.
+# When configured, the runner provides `fingerprint` (VM image, Bun/Playwright versions and font
+# set hash, hashed into `playwright e2e`'s reuse key only) and `run` (returns 0=PASS, 1=test FAIL,
+# 75=host unavailable/preempted -> fall back to local under the local key).
+remote_e2e_conf() {
+  local s=${state:-${KALEM_CHECK_STATE:-${KALEM_CHECK_LOGS:-${XDG_CACHE_HOME:-$HOME/.cache}/kalem-check-m1}}}
+  printf '%s/remote-e2e.conf\n' "$s"
+}
+# remote_e2e_runner [conf]: prints the executable path (rc 0), rc 1 if conf is absent,
+# rc 2 with reason on stderr if conf is invalid or the runner is not executable.
+remote_e2e_runner() {
+  local conf=${1:-$(remote_e2e_conf)}
+  [ -e "$conf" ] || return 1
+  if [ ! -f "$conf" ] || [ ! -r "$conf" ]; then
+    echo "cannot read $conf" >&2
+    return 2
+  fi
+  local line key val runner=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    line=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"$line")
+    [ -z "$line" ] && continue
+    case "$line" in '#'* ) continue ;; esac
+    case "$line" in
+      *=*)
+        key=$(sed -e 's/[[:space:]]*$//' <<<"${line%%=*}")
+        val=$(sed -e 's/^[[:space:]]*//' <<<"${line#*=}")
+        case "$key" in
+          runner) runner=$val ;;
+          *) echo "unknown key '$key' in $conf" >&2; return 2 ;;
+        esac ;;
+      *) echo "invalid line in $conf (expected runner=<path>)" >&2; return 2 ;;
+    esac
+  done <"$conf"
+  if [ -z "$runner" ]; then
+    echo "no 'runner=<path>' entry in $conf" >&2
+    return 2
+  fi
+  case "$runner" in
+    '~/'*) runner="$HOME/${runner#\~/}" ;;
+    */*) ;;
+    *)
+      echo "runner '$runner' from $conf must be an explicit path (not a bare command name)" >&2
+      return 2 ;;
+  esac
+  local real
+  real=$(realpath -- "$runner" 2>/dev/null) || {
+    echo "runner '$runner' from $conf cannot be resolved" >&2
+    return 2
+  }
+  if [ ! -f "$real" ] || [ ! -x "$real" ]; then
+    echo "runner '$runner' from $conf is missing or not executable" >&2
+    return 2
+  fi
+  printf '%s\n' "$real"
+  return 0
+}
+remote_e2e_file_id() {
+  local real
+  real=$(realpath -- "$1" 2>/dev/null) || { echo missing; return; }
+  sha256sum -- "$real" 2>/dev/null | cut -c1-16
+}
+remote_e2e_hash_text() {
+  printf '%s\n' "$1" | sha256sum | cut -c1-16
+}
+# remote_e2e_step_key <local-key> <conf> <run-id>: prints the reuse key for `playwright e2e`.
+# Returns 1 when conf is absent (local key unchanged), 0 when remote is configured, 2 if conf is invalid.
+remote_e2e_step_key() {
+  local local_key=$1 conf=$2 run_id=$3 runner rc=0 file_id fp_text fp_hash
+  runner=$(remote_e2e_runner "$conf" 2>/dev/null); rc=$?
+  if [ "$rc" = 1 ]; then
+    printf '%s\n' "$local_key"
+    return 1
+  fi
+  if [ "$rc" != 0 ]; then
+    printf '%s-remote-invalid-%s\n' "$local_key" "$run_id"
+    return 2
+  fi
+  file_id=$(remote_e2e_file_id "$runner")
+  if fp_text=$("$runner" fingerprint 2>/dev/null) && [ -n "$fp_text" ]; then
+    fp_hash=$(remote_e2e_hash_text "$fp_text")
+    printf '%s-remote-%s-%s\n' "$local_key" "$file_id" "$fp_hash"
+  else
+    printf '%s-remote-%s-unmeasured-%s\n' "$local_key" "$file_id" "$run_id"
+  fi
+  return 0
+}
+# remote_e2e_clear_partial: remove partial remote outputs before falling back to local.
+remote_e2e_clear_partial() {
+  rm -f "$logs"/e2e-inventory.json "$logs"/e2e-changed.json "$logs"/e2e-affected.json "$logs"/e2e-rest.json \
+    "$logs"/e2e-shadow.json "$logs"/*-pattern.txt "$logs"/changed-output "$logs"/affected-output \
+    "$logs"/main-output "$logs/remote-e2e-fingerprint.txt"
+  rm -rf "$logs/.remote-artifacts"
+}
+# remote_e2e_run_only <runner> <tree-hash> <local-env> <scope...>:
+# Runs only the configured remote runner (no local fallback) and returns its exit code.
+# Used both by remote_e2e_dispatch (sequential) and by the parallel remote e2e background job.
+remote_e2e_run_only() {
+  local runner=$1 tree_h=$2 local_env=$3
+  shift 3
+  local file_id base_env fp_out
+  file_id=$(remote_e2e_file_id "$runner")
+  base_env="${local_env}-remote-${file_id}"
+  fp_out="$logs/remote-e2e-fingerprint.txt"
+  rm -f "$fp_out"
+  echo "remote e2e: running via $runner"
+  "$runner" run \
+    --repo "$PWD" \
+    --logs "$logs" \
+    --state "$state" \
+    --run "$run" \
+    --mode "$mode" \
+    --tree-hash "$tree_h" \
+    --base-env "$base_env" \
+    --burn-base "$burn_base" \
+    --historical "$historical" \
+    --fp-out "$fp_out" \
+    -- "$@"
+}
+# remote_e2e_finalize_or_fallback <runner> <rc> <local-fn> <tree-hash> <local-env> <local-key> <scope...>:
+# Evaluates a completed remote runner exit code: writes live fingerprint override on PASS/FAIL,
+# or clears partial outputs and falls back to <local-fn> on exit 75 or missing PASS evidence.
+remote_e2e_finalize_or_fallback() {
+  local runner=$1 rc=$2 local_fn=$3 tree_h=$4 local_env=$5 local_key=$6
+  shift 6
+  local file_id base_env fp_out live_fp_hash
+  file_id=$(remote_e2e_file_id "$runner")
+  base_env="${local_env}-remote-${file_id}"
+  fp_out="$logs/remote-e2e-fingerprint.txt"
+  if [ "$rc" = 75 ]; then
+    echo "remote e2e: runner unavailable or preempted (exit 75); falling back to local"
+    remote_e2e_clear_partial
+    printf '%s\n' "$local_key" >"$logs/.e2e-key-override"
+    "$local_fn" "$local_key" "$local_env" "$@"
+    return $?
+  fi
+  if [ "$rc" = 0 ] && { [ ! -s "$fp_out" ] || [ ! -s "$logs/e2e-shadow.json" ]; }; then
+    echo "remote e2e: runner exited 0 without fingerprint or e2e-shadow.json; refusing fake PASS and falling back to local"
+    remote_e2e_clear_partial
+    printf '%s\n' "$local_key" >"$logs/.e2e-key-override"
+    "$local_fn" "$local_key" "$local_env" "$@"
+    return $?
+  fi
+  if [ "$rc" = 0 ] && { [ "${mode:-}" != "commit" ] || [ "${historical:-0}" = "1" ] || [ "${KALEM_E2E_FULL:-}" = "1" ]; } && grep -Eq '"filtered"[[:space:]]*:[[:space:]]*true' "$logs/e2e-shadow.json"; then
+    echo "remote e2e: full suite was required but runner returned a filtered run; refusing fake PASS and falling back to local"
+    remote_e2e_clear_partial
+    printf '%s\n' "$local_key" >"$logs/.e2e-key-override"
+    "$local_fn" "$local_key" "$local_env" "$@"
+    return $?
+  fi
+  if [ -s "$fp_out" ]; then
+    live_fp_hash=$(remote_e2e_hash_text "$(cat "$fp_out")")
+    printf '%s\n' "${tree_h}-${base_env}-${live_fp_hash}" >"$logs/.e2e-key-override"
+  fi
+  return "$rc"
+}
+# remote_e2e_dispatch <conf> <local-fn> <tree-hash> <local-env> <local-key> <scope...>:
+# Runs `playwright e2e` via the configured remote runner, falling back to <local-fn> on exit 75
+# (unavailable, unreachable, or preempted) or broken remote config/output, never faking PASS/FAIL.
+remote_e2e_dispatch() {
+  local conf=$1 local_fn=$2 tree_h=$3 local_env=$4 local_key=$5
+  shift 5
+  local runner err rc=0
+  err=$(remote_e2e_runner "$conf" 2>&1 >/dev/null); rc=$?
+  if [ "$rc" = 1 ]; then
+    "$local_fn" "$local_key" "$local_env" "$@"
+    return $?
+  fi
+  if [ "$rc" != 0 ]; then
+    echo "remote e2e: falling back to local ($err)"
+    printf '%s\n' "$local_key" >"$logs/.e2e-key-override"
+    "$local_fn" "$local_key" "$local_env" "$@"
+    return $?
+  fi
+  runner=$(remote_e2e_runner "$conf")
+  remote_e2e_run_only "$runner" "$tree_h" "$local_env" "$@"
+  rc=$?
+  remote_e2e_finalize_or_fallback "$runner" "$rc" "$local_fn" "$tree_h" "$local_env" "$local_key" "$@"
+}
+# ---- Opt-in remote build runner (outside the repo) ----
+# Reads an optional $state/remote-build.conf in the remote-e2e.conf format (runner=<path>,
+# blank lines, `#` comments, a leading `~/`). Without the file, the three heavy build steps
+# (build-win, build-linux, staging build order) run locally unchanged. When configured, the
+# runner's `fingerprint` output is hashed into those steps' reuse keys only, and
+# `run --step <id> --repo <path> --flavour both` must leave the step's artifacts in this
+# checkout's target/ (remote_build_verify lists them) and return 0=PASS, 75=unavailable, busy
+# or preempted (falls back to local under the local key), anything else=a real build FAIL.
+declare -A REMOTE_BUILD_ID=(["build-win"]=build-win ["build-linux"]=build-linux ["staging build order"]=staging-build-order)
+REMOTE_BUILD_STATE="" REMOTE_BUILD_RUNNER="" REMOTE_BUILD_FILE_ID="" REMOTE_BUILD_FP_TEXT="" REMOTE_BUILD_ERR="" REMOTE_BUILD_SUFFIX=""
+remote_build_conf() {
+  local s=${state:-${KALEM_CHECK_STATE:-${KALEM_CHECK_LOGS:-${XDG_CACHE_HOME:-$HOME/.cache}/kalem-check-m1}}}
+  printf '%s/remote-build.conf\n' "$s"
+}
+remote_build_runner() { remote_e2e_runner "${1:-$(remote_build_conf)}"; }
+remote_build_init() {
+  local conf=$1 run_id=$2 runner err rc=0 fp_hash
+  REMOTE_BUILD_STATE="absent" REMOTE_BUILD_RUNNER="" REMOTE_BUILD_FILE_ID="" REMOTE_BUILD_FP_TEXT="" REMOTE_BUILD_ERR="" REMOTE_BUILD_SUFFIX=""
+  err=$(remote_build_runner "$conf" 2>&1 >/dev/null); rc=$?
+  if [ "$rc" = 1 ]; then
+    return 1
+  fi
+  if [ "$rc" != 0 ]; then
+    REMOTE_BUILD_STATE="invalid"
+    REMOTE_BUILD_ERR=$err
+    REMOTE_BUILD_SUFFIX="-remote-invalid-$run_id"
+    return 2
+  fi
+  runner=$(remote_build_runner "$conf")
+  REMOTE_BUILD_STATE="ok"
+  REMOTE_BUILD_RUNNER=$runner
+  REMOTE_BUILD_FILE_ID=$(remote_e2e_file_id "$runner")
+  if REMOTE_BUILD_FP_TEXT=$("$runner" fingerprint 2>/dev/null) && [ -n "$REMOTE_BUILD_FP_TEXT" ]; then
+    fp_hash=$(remote_e2e_hash_text "$REMOTE_BUILD_FP_TEXT")
+    REMOTE_BUILD_SUFFIX="-remote-$REMOTE_BUILD_FILE_ID-$fp_hash"
+  else
+    REMOTE_BUILD_FP_TEXT=""
+    REMOTE_BUILD_SUFFIX="-remote-$REMOTE_BUILD_FILE_ID-unmeasured-$run_id"
+  fi
+  return 0
+}
+repo_version() { sed -n 's/^  "version": "\(.*\)",$/\1/p' src-tauri/tauri.conf.json; }
+# remote_build_clear <id>: empties the step's output folders before the runner fills them, so
+# a file found afterwards came from the runner (or the local build), never from an older tree.
+# Fails closed if cleanup cannot remove existing files.
+remote_build_safe_dir() {
+  local root=$1 rel=$2 cur=$1 part
+  [ ! -L "$root" ] || { echo "remote build: output root '$root' is a symlink" >&2; return 1; }
+  local IFS='/'
+  for part in $rel; do
+    [ -n "$part" ] || continue
+    cur="$cur/$part"
+    if [ -L "$cur" ]; then
+      echo "remote build: output path '$cur' is a symlink" >&2
+      return 1
+    fi
+  done
+  return 0
+}
+remote_build_clear() {
+  local f=${KALEM_FLAVOURS_DIR:-src-tauri/target/flavours} fl=${KALEM_FLAVOURS_LINUX_DIR:-src-tauri/target/flavours-linux}
+  local root rel d leftover
+  local -a rels=()
+  case $1 in
+    build-win) root=$f; rels=(plain ai stub) ;;
+    build-linux) root=$fl; rels=(plain ai) ;;
+    staging-build-order) root=$f; rels=(staging/order) ;;
+    *) echo "remote build: unknown step id '$1'" >&2; return 1 ;;
+  esac
+  if [ -z "${KALEM_FLAVOURS_DIR:-}" ] && [ -z "${KALEM_FLAVOURS_LINUX_DIR:-}" ]; then
+    local target_real root_real
+    target_real=$(realpath -m -- "$PWD/src-tauri/target")
+    root_real=$(realpath -m -- "$root")
+    case "$root_real" in
+      "$target_real"/*) ;;
+      *) echo "remote build: output root '$root' escapes src-tauri/target" >&2; return 1 ;;
+    esac
+  fi
+  for rel in "${rels[@]}"; do
+    remote_build_safe_dir "$root" "$rel" || return 1
+    d="$root/$rel"
+    [ -d "$d" ] || continue
+    find "$d" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + || return 1
+    leftover=$(find "$d" -mindepth 1 -maxdepth 1 -print -quit) || return 1
+    [ -z "$leftover" ] || return 1
+  done
+}
+# remote_build_missing <id>: prints the first expected output that is missing, empty, or a symlink.
+remote_build_missing() {
+  local f=${KALEM_FLAVOURS_DIR:-src-tauri/target/flavours} fl=${KALEM_FLAVOURS_LINUX_DIR:-src-tauri/target/flavours-linux}
+  local v p
+  v=$(repo_version)
+  local -a want=()
+  case $1 in
+    build-win) want=("$f/plain/kalem.exe" "$f/plain/kalem_${v}_x64-setup.exe" "$f/plain/build-receipt.json"
+      "$f/ai/kalem.exe" "$f/ai/kalem-mcp.exe" "$f/ai/kalem-ai_${v}_x64-setup.exe" "$f/ai/build-receipt.json"
+      "$f/stub/kalem-installer.exe" "$f/stub/kalem-ai-installer.exe" "$f/stub/build-receipt.json") ;;
+    build-linux) want=("$fl/plain/kalem" "$fl/plain/kalem_${v}_amd64.deb" "$fl/plain/build-receipt.json"
+      "$fl/ai/kalem" "$fl/ai/kalem-mcp" "$fl/ai/kalem-ai_${v}_amd64.deb" "$fl/ai/build-receipt.json") ;;
+    staging-build-order) want=("$f/staging/order/kalem.exe" "$f/staging/order/plain-control.exe" "$f/staging/order/build-receipt.json") ;;
+    *) printf 'an unknown step id %s\n' "$1"; return 0 ;;
+  esac
+  for p in "${want[@]}"; do
+    [ -f "$p" ] && [ ! -L "$p" ] && [ -s "$p" ] || { printf '%s\n' "$p"; return 0; }
+  done
+  return 1
+}
+# remote_build_verify_receipts <id>: verifies that every returned artifact matches a build receipt
+# bound to the current checkout's source digest and version.
+remote_build_verify_receipts() {
+  local f=${KALEM_FLAVOURS_DIR:-src-tauri/target/flavours} fl=${KALEM_FLAVOURS_LINUX_DIR:-src-tauri/target/flavours-linux}
+  local v
+  v=$(repo_version)
+  case $1 in
+    build-win)
+      bun scripts/build-receipt.ts verify --dest "$f/plain" --kind win-plain --version "$v" \
+        kalem.exe "kalem_${v}_x64-setup.exe" &&
+      bun scripts/build-receipt.ts verify --dest "$f/ai" --kind win-ai --version "$v" \
+        kalem.exe kalem-mcp.exe "kalem-ai_${v}_x64-setup.exe" &&
+      bun scripts/build-receipt.ts verify --dest "$f/stub" --kind win-stub --version "$v" \
+        kalem-installer.exe kalem-ai-installer.exe ;;
+    build-linux)
+      bun scripts/build-receipt.ts verify --dest "$fl/plain" --kind linux-plain --version "$v" \
+        kalem "kalem_${v}_amd64.deb" &&
+      bun scripts/build-receipt.ts verify --dest "$fl/ai" --kind linux-ai --version "$v" \
+        kalem kalem-mcp "kalem-ai_${v}_amd64.deb" ;;
+    staging-build-order)
+      bun scripts/build-receipt.ts verify --dest "$f/staging/order" --kind staging-order --version "$v" \
+        plain-control.exe kalem.exe ;;
+    *) return 1 ;;
+  esac
+}
+# remote_build_check <id>: re-runs, on this machine, the checks the local build makes inside
+# its own script (the stubs' purity scan, the staging order scan); the later gate steps
+# (exe + setup exist, both no-AI gates) re-check the rest as they do after a local build.
+remote_build_check() {
+  local f=${KALEM_FLAVOURS_DIR:-src-tauri/target/flavours}
+  case $1 in
+    build-win) scripts/build-stub-win.sh --verify --dest "$f/stub" ;;
+    staging-build-order) bun scripts/check-noai.ts --staging-order "$f/staging/order/plain-control.exe" "$f/staging/order/kalem.exe" ;;
+  esac
+}
+# remote_build_dispatch <step-name> <local-key> <local command...>: runs the step on the
+# configured runner, or the local command when the runner is absent, invalid, answers 75,
+# drifts in fingerprint, or returns 0 without valid receipt-bound artifacts (then the step
+# files under <local-key>, never the remote one).
+remote_build_dispatch() {
+  local name=$1 local_key=$2
+  shift 2
+  local id=${REMOTE_BUILD_ID[$name]:-} conf runner file_id fp_text rc=0 missing override
+  local post_file_id post_fp_text
+  [ -n "$id" ] || { echo "remote build: gate bug: '$name' has no runner step id"; return 2; }
+  override="$logs/.remote-build-key-$id"
+  rm -f "$override"
+  if [ -z "$REMOTE_BUILD_STATE" ]; then
+    conf=$(remote_build_conf)
+    remote_build_init "$conf" "${run:-dispatch}" || true
+  fi
+  if [ "$REMOTE_BUILD_STATE" = "absent" ]; then
+    "$@"
+    return $?
+  fi
+  if [ "$REMOTE_BUILD_STATE" != "ok" ]; then
+    echo "remote build: falling back to local ($REMOTE_BUILD_ERR)"
+    printf '%s\n' "$local_key" >"$override"
+    "$@"
+    return $?
+  fi
+  runner=$REMOTE_BUILD_RUNNER
+  file_id=$REMOTE_BUILD_FILE_ID
+  fp_text=$REMOTE_BUILD_FP_TEXT
+  if ! remote_build_clear "$id"; then
+    echo "remote build: cannot clear $id output folders; refusing stale artifacts" >&2
+    return 1
+  fi
+  echo "remote build: running $id via $runner"
+  "$runner" run --step "$id" --repo "$PWD" --flavour both; rc=$?
+  if [ "$rc" = 0 ]; then
+    local post_fp_rc=0
+    post_file_id=$(remote_e2e_file_id "$runner")
+    post_fp_text=$("$runner" fingerprint 2>/dev/null) || post_fp_rc=$?
+    if [ "$post_fp_rc" != 0 ] || [ "$post_file_id" != "$file_id" ] || [ -z "$fp_text" ] || [ "$post_fp_text" != "$fp_text" ]; then
+      echo "remote build: runner binary or fingerprint changed during $id; refusing fake PASS and falling back to local"
+    elif missing=$(remote_build_missing "$id"); then
+      echo "remote build: runner exited 0 without $missing; refusing fake PASS and falling back to local"
+    elif ! remote_build_verify_receipts "$id"; then
+      echo "remote build: runner exited 0 with stale or invalid build receipts for $id; refusing fake PASS and falling back to local"
+    else
+      remote_build_check "$id" || { echo "remote build: $id artifacts from the runner fail the local check"; return 1; }
+      echo "remote build: $id passed on the runner; receipts and artifacts verified here"
+      return 0
+    fi
+  elif [ "$rc" = 75 ]; then
+    echo "remote build: runner unavailable, busy or preempted (exit 75); falling back to local"
+  else
+    echo "remote build: $id failed on the runner (exit $rc)"
+    return "$rc"
+  fi
+  if ! remote_build_clear "$id"; then
+    echo "remote build: cannot clear partial $id outputs before local fallback" >&2
+    return 1
+  fi
+  printf '%s\n' "$local_key" >"$override"
+  "$@"
+}
+# ---- The sibling checkout (kalem-sync) beside this repo: the gate tests its HEAD ----
+# The sync tests run against the sibling's fake, so `cargo test (sync)` materialises the
+# sibling's committed HEAD as a detached worktree and points the harness at it
+# (KALEM_SYNC_DIR), then removes the worktree: uncommitted sibling edits never reach what
+# runs, and the step's reuse key is that HEAD (a contract bump re-runs it).
+# KALEM_SYNC_DIR points elsewhere; the default is the checkout beside this repo. A dirty
+# sibling prints one loud line, never a failure. Defined up here (like burn_in_base):
+# --plan and the inputs self-test call them and exit before the steps are defined.
+sync_sibling() {
+  if [ -n "${KALEM_SYNC_DIR:-}" ]; then printf '%s\n' "$KALEM_SYNC_DIR"; else realpath -m "$PWD/../kalem-sync"; fi
+}
+# sibling_head: the sibling's HEAD sha, or nothing when there is no commit to test
+# (absent, not a repo, or no commit yet).
+sibling_head() {
+  local sib
+  sib=$(sync_sibling)
+  [ -d "$sib" ] || return 1
+  git -C "$sib" rev-parse HEAD 2>/dev/null || return 1
+}
+# sibling_dirty: the sibling's tree holds staged, unstaged or untracked (non-ignored)
+# changes. Only meaningful with a HEAD (the step and --plan check that first).
+sibling_dirty() {
+  [ -n "$(git -C "$(sync_sibling)" status --porcelain 2>/dev/null)" ]
+}
+# sibling_hash: the HEAD sha plus the content of the listed sibling paths at that commit
+# (the fake, the contract, the manifests it resolves: ls-tree blob ids, exactly what the
+# worktree below materialises), `none` when the sibling is absent, `nogit-<run>` when it
+# holds no commit to test (never reused: as tree_hash without git).
+sibling_hash() {
+  local sib head
+  sib=$(sync_sibling)
+  [ -d "$sib" ] || { echo none; return; }
+  head=$(git -C "$sib" rev-parse HEAD 2>/dev/null) || { printf 'nogit-%s\n' "${run:-plan}"; return; }
+  printf '%s-%s\n' "$head" "$(git -C "$sib" ls-tree -r "$head" -- fake contract package.json bun.lock 2>/dev/null | sha256sum | cut -d' ' -f1)"
+}
+# sync_fake_mode: `strict` whenever the sibling path exists (directory, file, or symlink),
+# in --release, when KALEM_SYNC_SERVE_PATH is set, or when the caller explicitly passed
+# KALEM_SYNC_REQUIRE_FAKE=1; `no-sibling` only for non-release contributor runs when absent.
+sync_fake_mode() {
+  local sib
+  sib=$(sync_sibling)
+  if [ -e "$sib" ] || [ -L "$sib" ] || [ "${release:-0}" = 1 ] || [ "${sync_require_fake_env:-}" = 1 ] || [ -n "${KALEM_SYNC_SERVE_PATH:-}" ]; then
+    echo strict
+  else
+    echo no-sibling
+  fi
+}
+# sync_step_suffix: combines fake mode and sibling hash for `cargo test (sync)`'s reuse key so
+# a contributor no-sibling PASS (`no-sibling-none`) can never be reused under --release or
+# explicit KALEM_SYNC_REQUIRE_FAKE=1 (`strict-none`), or once a sibling checkout is added.
+sync_step_suffix() {
+  printf '%s-%s\n' "$(sync_fake_mode)" "$(sibling_hash)"
+}
+# sync_head_prepare <sib>: materialise the sibling's HEAD as a detached worktree and print
+# its path. The worktree lives in the sibling's git dir (kalem-gate-head under
+# --git-common-dir): inside .git, so it never dirties the sibling's status (kalem-sync's
+# .gitignore covers no scratch dir of ours), while bun still resolves <sib>/node_modules
+# walking up from it (the fake imports only zod, @noble/hashes and node builtins beside
+# its relative files). A stale worktree of ours from a killed run is removed first (our
+# path only). Touches neither the sibling's working tree, index nor branches. Fails when
+# there is no HEAD or the worktree disagrees with it.
+sync_head_prepare() {
+  local sib=$1 head wt got
+  head=$(git -C "$sib" rev-parse HEAD 2>/dev/null) || return 1
+  wt=$(git -C "$sib" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/kalem-gate-head || return 1
+  git -C "$sib" worktree remove --force "$wt" >/dev/null 2>&1 || true
+  git -C "$sib" worktree prune >/dev/null 2>&1 || true
+  git -C "$sib" worktree add --detach "$wt" "$head" >&2 || return 1
+  got=$(git -C "$wt" rev-parse HEAD 2>/dev/null) || { sync_head_cleanup "$sib" "$wt"; return 1; }
+  [ "$got" = "$head" ] || { echo "sync_head_prepare: $wt is at ${got:-<none>}, want $head" >&2; sync_head_cleanup "$sib" "$wt"; return 1; }
+  printf '%s\n' "$wt"
+}
+# sync_head_cleanup <sib> <worktree>: remove our worktree and prune it. Never fails.
+sync_head_cleanup() {
+  git -C "$1" worktree remove --force "$2" >/dev/null 2>&1 || true
+  git -C "$1" worktree prune >/dev/null 2>&1 || true
+}
+# check_sync_floor <cargo-output> <seen-file> [floor-dir]: the fake-backed floor
+# over a passed `cargo test (sync)` (docs/sync-e3.md D6.1), run by the step itself
+# and reading tracked files: never one cargo test, never a number in this script.
+# <cargo-output> holds cargo's output (the `test … ok` lines); <seen-file> is the
+# file KALEM_SYNC_SEEN_FILE named (each fake-backed test's harness appends its
+# fake's /test/seen rows there as `method<TAB>route<TAB>status[<TAB>code]`, the
+# code left out when null). [floor-dir] (default src-tauri/src/sync/hosted_fake)
+# holds the tracked floor: `floor-count` (the number of
+# `test sync::hosted_fake::… ok` lines) and `floor.tsv` (appendix B's F rows as
+# method, route, status, code, one per line, an optional `method…` header first).
+# A missing floor file means a floor of zero. Before commit 5 neither file exists
+# and no fake-backed test runs: that prints `floor: none yet (E3 commit 5)` and
+# passes, loudly. Anything else short of the floor fails naming the gap. Trailing
+# whitespace is ignored on both sides (a code-less row may or may not keep its
+# trailing tab); blank lines are skipped.
+check_sync_floor() {
+  local cap=$1 seen=$2 dir=${3:-src-tauri/src/sync/hosted_fake}
+  local have=0 want row norm total=0 bad=0 seen_norm
+  have=$(grep -c '^test sync::hosted_fake::.* ok$' "$cap" 2>/dev/null || true)
+  have=${have:-0}
+  if [ ! -f "$dir/floor-count" ] && [ ! -f "$dir/floor.tsv" ] && [ "$have" = 0 ]; then
+    echo "floor: none yet (E3 commit 5)"
+    return 0
+  fi
+  if [ -f "$dir/floor-count" ]; then
+    want=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$dir/floor-count")
+    case $want in ''|*[!0-9]*)
+      echo "floor: $dir/floor-count holds '${want:-<empty>}', not a number"; return 1 ;;
+    esac
+  else
+    want=0
+  fi
+  if [ "$have" != "$want" ]; then
+    echo "floor: $have sync::hosted_fake tests ok, floor-count says $want"
+    return 1
+  fi
+  echo "floor: $have/$want sync::hosted_fake tests ok"
+  [ -f "$dir/floor.tsv" ] || { echo "floor: no floor.tsv (no rows to check)"; return 0; }
+  seen_norm=$(sed -e 's/[[:space:]]*$//' "$seen" 2>/dev/null)
+  while IFS= read -r row || [ -n "$row" ]; do
+    norm=$(sed -e 's/[[:space:]]*$//' <<<"$row")
+    [ -z "$norm" ] && continue
+    case $norm in method*) continue ;; esac
+    total=$((total + 1))
+    grep -qxF -- "$norm" <<<"$seen_norm" || { echo "floor: row not seen: $norm"; bad=1; }
+  done <"$dir/floor.tsv"
+  [ "$bad" = 0 ] && echo "floor: $total/$total floor.tsv rows seen"
+  return "$bad"
+}
+# tree_hash [pathspec...]: the content of every tracked file (index blob ids plus unstaged changes,
+# binary included; never HEAD's id) and every untracked file that is not ignored, within the pathspecs (the whole tree without any:
+# positive pathspecs narrow, a lone `:!` excludes from everything). Without git it is unique
+# per run, so reuse never trusts anything. Untracked names go through NUL (`-z`, `sort -z`,
+# `xargs -0`): with the default quotepath a non-ASCII name (the repo has café.md-style fixtures)
+# comes out quoted, hash-object fails on it, and every later file is hashed by name only.
+# Defined up here (Sync E3 commit G moved it): the step keys below and the self-test need
+# it before the run state exists.
+tree_hash() {
+  git rev-parse --git-dir >/dev/null 2>&1 || { printf 'nogit-%s\n' "$run"; return; }
+  tree_manifest "$@" | sha256sum | cut -d' ' -f1
+}
+
+# Shared with the shadow comparison, which verifies the exact manifest against the gate key.
+tree_manifest() {
+  local -a scope=(.)
+  [ "$#" = 0 ] || scope=("$@")
+  # Content, never the commit id: every tracked file as "path<TAB>mode blob", where the blob is the
+  # index's for a file the work tree leaves alone and `git hash-object` of the work tree's file
+  # (with the same filters `git add` applies) where it differs; a deleted file is left out, as
+  # after staging the deletion; then untracked files. So the same content hashes the same whether
+  # it is unstaged, staged, or committed, and a commit that changes nothing a step reads keeps
+  # its key (a key that held HEAD's id voided every reuse at every commit, 2026-10-31).
+  local mods f
+  # raw names (-z), never git's quoted form: a quoted name would fail the existence test below
+  mods=$(git diff --name-only -z -- "${scope[@]}" 2>/dev/null |
+    while IFS= read -r -d '' f; do
+      if [ -e "$f" ] || [ -L "$f" ]; then
+        printf '%s\t%s %s\n' "$f" "$( { [ -x "$f" ] && [ ! -L "$f" ]; } && echo 100755 || { [ -L "$f" ] && echo 120000 || echo 100644; })" \
+          "$(git hash-object -- "$f" 2>/dev/null || echo unreadable)"
+      else
+        printf '%s\tdeleted\n' "$f"
+      fi
+    done)
+  # Untracked files are listed exactly like tracked ones ("path<TAB>mode blob", the blob from
+  # `git hash-object`), so a new file keys the same untracked, staged, and committed (hashing it
+  # with sha256sum made every first commit of a new file void the reuse of each step that reads it).
+  local untracked
+  untracked=$(git ls-files -z -o --exclude-standard -- "${scope[@]}" 2>/dev/null |
+    while IFS= read -r -d '' f; do
+      [ -e "$f" ] || [ -L "$f" ] || continue
+      printf '%s\t%s %s\n' "$f" "$( { [ -x "$f" ] && [ ! -L "$f" ]; } && echo 100755 || { [ -L "$f" ] && echo 120000 || echo 100644; })" \
+        "$(git hash-object -- "$f" 2>/dev/null || echo unreadable)"
+    done)
+  {
+    {
+      git ls-files -s -z -- "${scope[@]}" 2>/dev/null | tr '\0' '\n' |
+        awk -v mods="$mods" '
+          BEGIN { n = split(mods, L, "\n"); for (i = 1; i <= n; i++) { if (L[i] == "") continue; t = index(L[i], "\t"); M[substr(L[i], 1, t - 1)] = substr(L[i], t + 1) } }
+          { t = index($0, "\t"); split(substr($0, 1, t - 1), a, " "); p = substr($0, t + 1)
+            if (p in M) { if (M[p] != "deleted") print p "\t" M[p] } else print p "\t" a[1] " " a[2] }'
+      [ -z "$untracked" ] || printf '%s\n' "$untracked"
+    } | LC_ALL=C sort
+  }
+}
+builds=0 builds_why=
+if [ "$fast" = 1 ]; then builds_why="--fast"
+elif [ "$release" = 1 ]; then builds=1 builds_why="--release"
+else
+  changed_base_info=$(changed_files_base 2>/dev/null || true)
+  changed_base_label=${changed_base_info%%$'\t'*}
+  changed=$(changed_files)
+  if [ "$changed" = no-upstream ]; then builds=1 builds_why="no upstream branch or origin/main to compare with"
+  else
+    hits=$(grep -E "$BUILD_PATHS" <<<"$changed" || true)
+    if [ -n "$hits" ]; then
+      builds=1 builds_why="the change touches $(wc -l <<<"$hits") build path(s) since ${changed_base_label:-upstream}: $(head -5 <<<"$hits" | paste -sd' ')$([ "$(wc -l <<<"$hits")" -gt 5 ] && echo ' ...')"
+    else
+      changed_count=$(printf '%s\n' "$changed" | grep -c . || true)
+      builds_why="no build path in the change ($changed_count file(s) since ${changed_base_label:-upstream})"
+    fi
+  fi
+fi
+mode=$([ "$fast" = 1 ] && echo fast || { [ "$release" = 1 ] && echo release || echo commit; })
+
+android_policy=skip
+if [ "$force_android" = 1 ] || [ "$fast" = 0 ] || android_paths_changed; then
+  android_policy=required
+fi
+
+# ---- per-step inputs: a PASS stands for the files its step reads, not the whole tree ----
+# (user, 2026-10-31: a one-line fix must not cost a full gate). inputs_of <step> prints the
+# git pathspecs of the files that step reads, one per line, derived from its command, the
+# scripts it calls and the files those read (see each arm's reason). A step's PASS is reused
+# while THOSE files are byte-identical, with the same env, mode and maker/reader files as
+# before. When in doubt a path is included; scripts/check-m1.sh is in every set, because each
+# step's command lives here. `update config` scans every tracked file for a secret key, and the
+# self-test scans the tree for paths the steps read (below), and `dead code` reads every source file
+# and manifest, so all three keep the whole tree (`.`). The narrowed sets list the docs they
+# read: docs/themes.md for Vitest and timing, and docs/sync-engine-map.md for sync legibility.
+# An unknown step gets `.`.
+# Fail-safe defaults (2026-10-31: hand-written allowlists fail open): every set other than `.`
+# also holds all root files (`:(glob)*`: Cargo-adjacent configs, package files, vite/ts/svelte
+# configs, index.html, .gitattributes), both cargo config dirs (a `[patch]` or `rustflags` there
+# changes what `cargo tree` and the builds see) and the Vite env files (`:(glob).env*`), minus the
+# seven root docs by name (AGENTS, CLAUDE, CONTRIBUTING, FEATURES, LICENSE, README, SPEC: no step reads
+# them, proven by grep and the scanner; a new root *.md stays covered by the glob and reruns:
+# fail closed).
+# A new root file, cargo config or .env then reruns every narrowed step instead of none. Docs stay
+# excluded per step. Vitest and timing tests list docs/themes.md for tokens.test.ts.
+# Sync legibility lists docs/sync-engine-map.md. Keep every narrowed set multi-positive: git empties a lone directory
+# positive combined with any exclude (measured 2026-10-31: `src-tauri/resources` + one exclude
+# lists nothing); the self-test asserts every set lists its files.
+SELF=scripts/gate.sh
+inputs_of() {
+  case $1 in
+    "update config"|"step inputs self-test"|"dead code"|"comment ratchet")
+      # the secret scan reads every tracked file; the self-test's path scanner reads the tests
+      # and the Rust sources; knip and cargo-machete read every source file and manifest (job 7b):
+      # all three must rerun on any tree change (dead code takes ~4 s)
+      printf '%s\n' .; return ;;
+    "sync legibility")
+      printf '%s\n' scripts/check-sync-legibility.py scripts/oracle-excuses.json \
+        crates/kalem-sync-engine/src crates/kalem-sync-crypto/src src-tauri/src/sync \
+        docs/sync-engine-map.md docs/sync-oracle-excuses.md clippy.toml "$SELF" ;;
+    "cargo fmt --check"|"cargo clippy"|"cargo clippy (Windows)")
+      # the backend package and the sync crates (a workspace member: fmt --all and clippy -p
+      # name it explicitly); clippy also compiles the include_str!s (package.json's version check);
+      # crates-level configs (a crates/rustfmt.toml or crates/clippy.toml applies to sync
+      # files: both tools search parent folders)
+      # (E4 2c-1: commands/sync.rs include_str!s src/lib/ipc/sync-args.json, the S7 table)
+      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-installer package.json src/lib/ipc/sync-args.json "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
+    "cargo clippy (Android)")
+      # scripts/check-android.sh clippy runs `cargo clippy --locked -p kalem --lib` (plain and
+      # --features sync): no tests, no dev-dependencies, and no `sim` feature, so src/sim/ is
+      # never compiled here.
+      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/sync-args.json scripts/check-android.sh \
+        scripts/android-env.sh scripts/disk-guard.sh "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' \
+        ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+    "android gradle")
+      # Includes the Cargo check (`--lib`, no `sync`/`sim`) that regenerates the Gradle and Kotlin sources.
+      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto scripts/check-android.sh scripts/android-env.sh \
+        scripts/disk-guard.sh scripts/check-android-backup.py scripts/check-android-config.ts scripts/android-version.ts "$SELF" \
+        ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+    "cargo test"|"cargo test --features ai"|"ts-rs types clean")
+      # the app tests (src, tests, fixtures, resources via include_str!/CARGO_MANIFEST_DIR) plus the
+      # generated types the export tests read back (write_if_changed) and types clean compares;
+      # versions_agree reads package.json, research.rs reads src/lib/research/opens.ts, assets.rs
+      # reads e2e/fixtures/images, core/sync_model.rs reads src/dev/sync-fixtures.json.
+      # Sync-gated modules (`src-tauri/src/sync`, `src-tauri/src/commands/sync.rs`) and the sync
+      # workspace crates (`crates/kalem-sync-*`) are excluded: `no-sync deps` proves they never
+      # enter the shipped plain or `ai` graphs, and `cargo test (engine)` + `cargo test (sync)`
+      # cover them under their own keys.
+      printf '%s\n' src-tauri crates/kalem-installer src/lib/ipc/types package.json \
+        src/lib/research/opens.ts src/dev/sync-fixtures.json \
+        e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' \
+        ':(exclude)src-tauri/src/sync' ':(exclude)src-tauri/src/commands/sync.rs' ;;
+    "cargo test (engine)")
+      # the sans-IO sync engine and crypto tests (`-p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors`),
+      # including src/sim/ and tests/vectors/.
+      printf '%s\n' crates/kalem-sync-engine crates/kalem-sync-crypto src-tauri/Cargo.toml "$SELF" ;;
+    "cargo test (sync)")
+      # the sync-gated app tests (`cargo test -p kalem --features sync --lib -- ...`), reading the
+      # sync driver, syncapply, sync commands, and the mock sync fixtures/transcripts/strength table.
+      # (E4 2c-3: src/dev/sync-fixtures.json; E4 3a-0: sync-state-fixtures.json, sync-transcripts/;
+      # E4 3a-3: sync-strength.json; E4 2c-1: src/lib/ipc/sync-args.json)
+      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
+        src/lib/research/opens.ts src/lib/ipc/sync-args.json src/dev/sync-fixtures.json \
+        src/dev/sync-state-fixtures.json src/dev/sync-transcripts src/dev/sync-strength.json e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' ;;
+    "no openssl"|"updater deps")
+      # `cargo tree` resolves the dep graph from the manifests and the lock only; no .rs file can
+      # change it, but a cargo config [patch] or rustflags can (plus the common config dirs).
+      # The lock lives at the workspace root since M11 E0; the sync crates are in the
+      # same resolve (fail closed: their deps resolve with the app's), while src/sim/
+      # is excluded (gated behind cfg(test)/feature="sim", never read by cargo tree).
+      printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-installer \
+        src-tauri/.cargo/config.toml "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+    "no-AI deps")
+      # `cargo tree` for the plain graph plus the M9a #2 AI-boundary source scan over the
+      # sync-gated modules excluded from `cargo test --features ai` (`src-tauri/src/sync`,
+      # `src-tauri/src/commands/sync.rs`).
+      printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-sync-engine crates/kalem-sync-crypto \
+        src-tauri/src/sync src-tauri/src/commands/sync.rs \
+        src-tauri/.cargo/config.toml "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+    "sans-IO sync")
+      # Both sync dependency graphs and all their Rust sources, including engine src/sim/.
+      # The root Cargo files and both .cargo dirs come from the shared defaults below.
+      printf '%s\n' crates/kalem-sync-engine crates/kalem-sync-crypto src-tauri/Cargo.toml "$SELF" ;;
+    "sync wasm32")
+      # Both libraries build for wasm32-unknown-unknown without tests or the sim feature,
+      # so src/sim/ is never compiled here.
+      printf '%s\n' crates/kalem-sync-engine crates/kalem-sync-crypto src-tauri/Cargo.toml "$SELF" \
+        ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+    "no-sync deps")
+      # `cargo tree` for the shipped feature sets (default and `ai`), plus the grep over
+      # the shipped build scripts and every src-tauri tauri* config (Tauri merges
+      # tauri.windows.conf.json-style files on its own) that must never enable `sync` (dev
+      # scripts and update-test overlays are excluded from the grep on purpose: sync work
+      # runs there; the overlays stay inputs, fail closed). src/sim/ is never read here.
+      printf '%s\n' crates/kalem-sync-engine crates/kalem-sync-crypto src-tauri/Cargo.toml scripts/build-win.sh scripts/build-stub-win.sh \
+        scripts/build-linux.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts \
+        ':(glob)src-tauri/[tT]auri*' "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+    "svelte-check")
+      # tsconfig's set (src/**, the vite and svelte configs), whose static imports reach the
+      # src-tauri jsons; the preprocess reads the vite config; resolution reads the package files
+      printf '%s\n' src src-tauri/resources src-tauri/tests/fixtures tsconfig.json vite.config.ts \
+        svelte.config.js package.json bun.lock "$SELF" ;;
+    "e2e typecheck")
+      # e2e/tsconfig (e2e/**, the playwright configs, mock-ipc) over the root tsconfig, following
+      # static imports into src/ and the src-tauri jsons; tsc executes nothing, so no
+      # runtime-read files (design-demos, tauri.conf.json, public/, index.html)
+      printf '%s\n' e2e src src-tauri/resources src-tauri/tests/fixtures tsconfig.json e2e/tsconfig.json \
+        playwright.config.ts playwright.e2e-build.config.ts vite.config.ts e2e/vite.e2e.config.ts svelte.config.js package.json bun.lock "$SELF" ;;
+    "vitest")
+      # src/**/*.test.ts, whose static imports and readFileSyncs reach the src-tauri jsons,
+      # public/theme-boot.js and design-demos/3-designer.html; the mock globs the templates;
+      # tokens.test.ts checks docs/themes.md, index.test.ts reads guide.rs, mock-import.test.ts the
+      # import insta snapshots, the theme tests e2e/fixtures/themes, boot.test.ts index.html
+      printf '%s\n' src public src-tauri/resources src-tauri/tests/fixtures docs/themes.md \
+        src-tauri/src/core/guide.rs src-tauri/src/core/tests/snapshots e2e/fixtures index.html \
+        design-demos/3-designer.html vite.config.ts svelte.config.js tsconfig.json package.json \
+        bun.lock "$SELF" ;;
+    "i18n lint")
+      # the harness vitest (scripts/**, whose tests read src/ and the names/fixtures/tauri config;
+      # startup-trend.test.ts imports e2e/real/startup.js; check-noai.test.ts runs its --self-test,
+      # which reads the engine's marker from its lib.rs); e2e-gate.test.ts checks the map,
+      # risk order and shadow report. Also the .svelte scan of src/.
+      printf '%s\n' scripts src src-tauri/resources src-tauri/tests/fixtures src-tauri/tauri.conf.json src-tauri/gen/android/gradle/wrapper \
+        e2e/real/startup.js e2e/affected-specs.ts e2e/risk-order.ts e2e/shadow-result.ts \
+        crates/kalem-sync-engine/src/lib.rs crates/kalem-sync-crypto package.json bun.lock "$SELF" ;;
+    "names dataset")
+      # the checker over the dataset file only (its test runs in `i18n lint`)
+      printf '%s\n' scripts/check-names.ts src-tauri/resources/names.v1.json "$SELF" ;;
+    "timing tests")
+      # the ignored cargo tests (both Sync variants in release mode) and the vitest `timing:` files
+      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
+        src/lib/research/opens.ts e2e/fixtures \
+        index.html src public src-tauri/resources src-tauri/tests/fixtures docs/themes.md \
+        src-tauri/src/core/guide.rs src-tauri/src/core/tests/snapshots \
+        design-demos/3-designer.html vite.config.ts svelte.config.js tsconfig.json bun.lock "$SELF" ':(exclude)src-tauri/gen/android' ;;
+    "exe + setup exist")
+      # the ls of the flavour outputs is inline here (it judges build outputs through files_id,
+      # not the tree, but keeps the fail-safe defaults like every narrowed set)
+      printf '%s\n' "$SELF" ;;
+    "epubcheck")
+      # the script (self-test, then the jar) over the fixture EPUBs (files_id)
+      printf '%s\n' scripts/epubcheck.sh "$SELF" ;;
+    "playwright e2e"|"playwright burn-in"|"playwright e2e review"|"playwright perf")
+      # the mock Vite servers serve src/, public/ and index.html; the mock globs the templates and
+      # imports the src-tauri jsons; helpers read the fixtures, beats and tauri.conf.json (CSP);
+      # fidelity.spec reads the design-demos mockup; baselines live under e2e/. No Rust runs.
+      printf '%s\n' e2e src public index.html src-tauri/resources src-tauri/tests/fixtures \
+        src-tauri/tauri.conf.json design-demos vite.config.ts e2e/vite.e2e.config.ts svelte.config.js \
+        tsconfig.json e2e/tsconfig.json playwright.config.ts playwright.e2e-build.config.ts package.json bun.lock "$SELF" ;;
+    "web build")
+      # vite bundles index.html and the src/ graph (whose static imports reach the src-tauri
+      # resources; the dead mock-ipc branch still parses the fixture jsons) and copies public/
+      printf '%s\n' src public index.html src-tauri/resources src-tauri/tests/fixtures vite.config.ts \
+        svelte.config.js tsconfig.json package.json bun.lock "$SELF" ;;
+    "bundle")
+      # the script over the dist outputs (files_id), reading the AI command names for the startup-set check
+      printf '%s\n' scripts/check-bundle.ts src/lib/ipc/types/ai-commands.ts "$SELF" ;;
+    "no-AI dist"|"no-AI gate"|"no-AI gate (Linux)")
+      # the script over the build outputs (files_id), reading the marker sources: the command lists,
+      # the AI and app-wide strings, the AI prompts and the test-key pubs, and importing release.ts
+      # (the update endpoints, job 5); the engine joins fail closed (its strings ship in the binary
+      # it is compiled into), excluding src/sim/ which is never compiled into shipped binaries
+      printf '%s\n' scripts/check-noai.ts scripts/release.ts scripts/build-receipt.ts src/lib/ipc/types src/lib/ai/i18n src/lib/i18n src/lib/sync/i18n \
+        src-tauri/resources/ai src-tauri/tests/fixtures/update crates/kalem-sync-engine crates/kalem-sync-crypto "$SELF" \
+        ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+    "staging build order"|"build-win")
+      # The order test builds the same sources and also runs the staging marker scan.
+      if [[ $1 == "staging build order" ]]; then
+        printf '%s\n' scripts/build-staging.sh scripts/build-receipt.ts scripts/disk-guard.sh scripts/check-noai.ts scripts/release.ts
+      else
+        printf '%s\n' scripts/build-win.sh scripts/build-stub-win.sh scripts/build-receipt.ts crates/kalem-installer
+      fi
+      # the Tauri build: the frontend (as `web build`) plus the whole backend (code, resources,
+      # configs, capabilities, icons) and the engine crate it resolves with, driven by the script;
+      # release app builds never enable `sim` or compile tests, so src/sim/ is excluded
+      printf '%s\n' src public index.html src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto vite.config.ts \
+        svelte.config.js tsconfig.json package.json bun.lock "$SELF" ':(exclude)src-tauri/gen/android' \
+        ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+    "build-linux")
+      # as build-win, driven by its script (which runs disk-guard.sh first); src/sim/ is excluded
+      printf '%s\n' src public index.html src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto vite.config.ts \
+        svelte.config.js tsconfig.json package.json bun.lock scripts/build-linux.sh scripts/build-receipt.ts \
+        scripts/disk-guard.sh "$SELF" ':(exclude)src-tauri/gen/android' \
+        ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+    "xbuild-spike")
+      # its own workspace (a standalone crate) plus the gitattributes.txt its test includes
+      printf '%s\n' crates/xbuild-spike src-tauri/src/core/project/gitattributes.txt "$SELF" ;;
+    *) printf '%s\n' .; return ;;
+  esac
+  # fail-safe defaults: every narrowed set (see the header above)
+  printf '%s\n' ':(glob)*' ':(exclude)AGENTS.md' ':(exclude)CLAUDE.md' ':(exclude)CONTRIBUTING.md' ':(exclude)FEATURES.md' \
+    ':(exclude)LICENSE' ':(exclude)README.md' ':(exclude)SPEC.md' .cargo src-tauri/.cargo ':(glob).env*'
+}
+
+# every step the gate can run, in run order (the start-of-run keys, --plan, the self-test)
+FAST_STEPS=("step inputs self-test" "cargo fmt --check" "sync legibility" "comment ratchet" "update config" "i18n lint" "names dataset" "dead code"
+  "cargo clippy" "cargo clippy (Windows)" "cargo clippy (Android)"
+  "cargo test (engine)" "cargo test" "cargo test --features ai" "no openssl" "no-AI deps" "sans-IO sync" "sync wasm32" "no-sync deps"
+  "updater deps"
+  "ts-rs types clean" "svelte-check" "e2e typecheck" "vitest" "timing tests")
+# The first seven steps are quick checks. A red one stops the run unless --keep-going.
+COMMIT_ONLY_STEPS=("android gradle" "cargo test (sync)" "epubcheck" "playwright e2e" "playwright burn-in" "web build" "bundle" "no-AI dist")
+BUILD_STEPS=("build-win" "exe + setup exist" "no-AI gate")
+RELEASE_ONLY_STEPS=("playwright e2e review" "playwright perf" "build-linux" "no-AI gate (Linux)" "xbuild-spike" "staging build order")
+ALL_STEPS=("${FAST_STEPS[@]}" "${COMMIT_ONLY_STEPS[@]}" "${BUILD_STEPS[@]}" "${RELEASE_ONLY_STEPS[@]}")
+declare -A stepkey0=()
+
+if [ "$plan" = 1 ]; then
+  echo "mode:   $mode"
+  echo "android: $android_policy (clippy$([ "$fast" = 1 ] || echo ' and Gradle'))"
+  echo "builds: $([ "$builds" = 1 ] && echo yes || echo no) ($builds_why)"
+  case $mode in
+    fast) echo "steps:  the fast steps (the inputs self-test, Rust incl. clippy for Windows, frontend, timing)" ;;
+    commit) echo "steps:  the fast steps, cargo test (sync), epubcheck, playwright e2e, playwright burn-in, web build, bundle, no-AI dist$([ "$builds" = 1 ] && echo ', build-win, exe + setup exist, no-AI gate')" ;;
+    release) echo "steps:  the fast steps, cargo test (sync), epubcheck, playwright e2e, playwright burn-in, playwright e2e review, playwright perf, web build, bundle, no-AI dist, build-win, exe + setup exist, no-AI gate, build-linux, no-AI gate (Linux), xbuild-spike, staging build order" ;;
+  esac
+  if [ "$release" = 1 ]; then
+    echo "timing: simulated and real-disk Sync autosave tests (real disk needs 1-minute load at or below 1.50)"
+  else
+    echo "timing: simulated Sync autosave tests"
+  fi
+  echo "reuse:  the default: a step whose inputs (below) are unchanged since its last PASS is reused; --full forces every step"
+  sib_path=$(sync_sibling) sib_head=$(sibling_head 2>/dev/null || true)
+  if [ -z "$sib_head" ]; then
+    if [ -d "$sib_path" ]; then
+      echo "sibling: $sib_path (no HEAD to test: 'cargo test (sync)' runs the live tree and always re-runs)"
+    else
+      if [ "$(sync_fake_mode)" = strict ]; then
+        echo "sibling: $sib_path (absent: strict mode requires kalem-sync; set KALEM_SYNC_DIR to point at kalem-sync)"
+      else
+        echo "sibling: $sib_path (absent: contributor fallback runs non-fake Sync tests with a WARN and skips hosted-fake conformance; set KALEM_SYNC_DIR to point at kalem-sync or KALEM_SYNC_REQUIRE_FAKE=1 to fail closed)"
+      fi
+    fi
+  elif sibling_dirty; then
+    echo "sibling: $sib_path (HEAD $sib_head; tree dirty; keys 'cargo test (sync)' only)"
+  else
+    echo "sibling: $sib_path (HEAD $sib_head; tree clean; keys 'cargo test (sync)' only)"
+  fi
+  remote_conf=$(remote_e2e_conf)
+  if remote_runner=$(remote_e2e_runner "$remote_conf" 2>/dev/null); then
+    echo "remote e2e: $remote_runner (from $remote_conf; keys 'playwright e2e' only, falls back to local)"
+  elif [ -e "$remote_conf" ]; then
+    echo "remote e2e: invalid config at $remote_conf (will fall back to local)"
+  else
+    echo "remote e2e: off (no $remote_conf)"
+  fi
+  remote_conf=$(remote_build_conf)
+  if remote_runner=$(remote_build_runner "$remote_conf" 2>/dev/null); then
+    echo "remote build: $remote_runner (from $remote_conf; keys 'build-win', 'build-linux' and 'staging build order' only, falls back to local)"
+  elif [ -e "$remote_conf" ]; then
+    echo "remote build: invalid config at $remote_conf (will fall back to local)"
+  else
+    echo "remote build: off (no $remote_conf)"
+  fi
+  echo "inputs: (each step's PASS stands for these paths being byte-identical)"
+  plan_list=("${FAST_STEPS[@]}")
+  [ "$mode" = fast ] || plan_list+=("${COMMIT_ONLY_STEPS[@]}")
+  { { [ "$mode" = commit ] && [ "$builds" = 1 ]; } || [ "$mode" = release ]; } && plan_list+=("${BUILD_STEPS[@]}")
+  [ "$mode" = release ] && plan_list+=("${RELEASE_ONLY_STEPS[@]}")
+  for s in "${plan_list[@]}"; do printf '  %-24s %s\n' "$s" "$(inputs_of "$s" | paste -sd' ' -)"; done
+  exit 0
+fi
+
+# The gate never runs with its own guards off: a focused test, a single perf sample or a forced
+# snapshot pass checks less than the gate claims, and the ledger would record it as a PASS.
+if [ -n "${PW_ALLOW_ONLY:-}" ]; then
+  echo "check-m1: unset PW_ALLOW_ONLY: the gate must fail on a focused test (.only)" >&2; exit 2
+fi
+if [ -n "${KALEM_PERF_SAMPLES:-}" ] && ! { [[ "$KALEM_PERF_SAMPLES" =~ ^[0-9]+$ ]] && [ "$KALEM_PERF_SAMPLES" -ge 3 ]; }; then
+  echo "check-m1: KALEM_PERF_SAMPLES must be a whole number >= 3 (got '$KALEM_PERF_SAMPLES')" >&2; exit 2
+fi
+# The wall-clock budget tests run alone, in their own step; with KALEM_TIMING set, vitest would also
+# run them in its parallel run, where they fail on load, not on the code.
+if [ -n "${KALEM_TIMING:-}" ]; then
+  echo "check-m1: unset KALEM_TIMING: the timing tests run alone in their own step" >&2; exit 2
+fi
+for v in INSTA_FORCE_PASS INSTA_FORCE_UPDATE; do
+  case "${!v:-}" in ''|0|false) ;; *) echo "check-m1: unset $v: snapshot mismatches must fail" >&2; exit 2 ;; esac
+done
+# The sync fixtures are compared, never written, by the gate (S11): with the
+# write var set, `cargo test` would rewrite them and skip the comparison.
+if [ -n "${KALEM_SYNC_FIXTURES_WRITE:-}" ]; then
+  echo "check-m1: unset KALEM_SYNC_FIXTURES_WRITE: the gate compares the sync fixtures, never writes them" >&2; exit 2
+fi
+# insta must not write .snap.new files into the tree (a mismatch fails either way); Playwright
+# gets --update-snapshots=none below for the same reason.
+export INSTA_UPDATE=no
+
+# ---- run state: one owner, one run dir, an append-only ledger ----
+# Every step's result is appended to the ledger as it finishes, so a run that is killed, or
+# that went red on a flake, keeps its evidence; a re-run then reuses the rest and re-runs only what is still red.
+state=${KALEM_CHECK_STATE:-${KALEM_CHECK_LOGS:-${XDG_CACHE_HOME:-$HOME/.cache}/kalem-check-m1}}
+# alpha-3: the default moved out of /tmp (a reboot wiped it, and with it every step's reuse). The first
+# run with the new default carries the old ledger over, once; the old run logs stay where they were.
+if [ -z "${KALEM_CHECK_STATE:-}${KALEM_CHECK_LOGS:-}" ] && [ ! -e "$state/history.tsv" ] &&
+  [ -s "${TMPDIR:-/tmp}/kalem-check-m1/history.tsv" ]; then
+  mkdir -p "$state" && cp "${TMPDIR:-/tmp}/kalem-check-m1/history.tsv" "$state/history.tsv" &&
+    echo "check-m1: carried the ledger over from ${TMPDIR:-/tmp}/kalem-check-m1 to $state" >&2
+fi
+# the self-test's stand-in folders are never honoured from the environment in a real run (the self-test
+# sets them inline for its own subshells only)
+unset KALEM_FLAVOURS_DIR KALEM_FLAVOURS_LINUX_DIR KALEM_DIST_DIR KALEM_DIST_AI_DIR
+# Only the e2e runner sets a phase filter or reuses the builds it just made.
+unset KALEM_E2E_PREVIEW_ONLY KALEM_E2E_PHASE_PATTERN
+
+# (tree_hash lives with the early helpers above: --plan prints the sibling id through it.)
+# src_id: the same without the generated IPC types, which cargo test rewrites while the gate
+# runs. types_id covers those; check_tree compares both, the types outside cargo test's window.
+src_id() { tree_hash ':!src/lib/ipc/types'; }
+types_id() { find src/lib/ipc/types -type f -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 -r sha256sum | sha256sum | cut -c1-16; }
+
+# env_id: what changes a step's verdict without changing the tree: the toolchains, the installed
+# packages, ignored env files Vite reads, and the variables the steps read. The state dir, the
+# Playwright output dirs and ports, the disk-guard / hook knobs, and (Sync E3 commit G) the
+# three KALEM_SYNC_* paths the sync step sets for its own run are left out, so a set path
+# never reruns a step. Not covered:
+# the xwin SDK cache and the Playwright browsers beyond the @playwright/test version.
+env_id() {
+  {
+    rustc -Vv 2>&1; cargo -V 2>&1; (cd src-tauri && cargo clippy -V 2>&1); bun -v 2>&1; node -v 2>&1
+    cargo machete --version 2>&1 # the dead code step's Rust half (knip is in node_modules, below)
+    command -v java 2>&1; ls "${KALEM_TOOLS:-$HOME/.cache/kalem-tools}" 2>&1
+    ls -l --time-style=+%s node_modules/.bin 2>&1
+    cat node_modules/*/package.json node_modules/@*/*/package.json 2>/dev/null | sha256sum
+    cat .env.local .env.*.local 2>/dev/null | sha256sum
+    env | LC_ALL=C sort |
+      grep -E '^(PW_|PWTEST_|PLAYWRIGHT_|KALEM_|TAURI_|VITE_|RUST|CARGO_|XWIN_|NODE_|INSTA_|PROPTEST_|CI=|TF_BUILD=|TZ=|LANG=|LC_)' |
+      grep -vE '^(KALEM_CHECK_STATE|KALEM_CHECK_LOGS|KALEM_ANDROID_ROOT|KALEM_ANDROID_MIN_FREE_GB|KALEM_E2E_OUT|KALEM_E2E_REPORT|KALEM_E2E_PORT|KALEM_E2E_AI_PORT|KALEM_MIN_FREE_GB|KALEM_MAX_TARGET_GB|KALEM_HOOK_BUDGET|KALEM_STOP_MAX_BLOCKS|KALEM_SYNC_''STAGING_SECRET_FILE|KALEM_SYNC_SEEN_FILE|KALEM_SYNC_REQUIRE_FAKE|CARGO_TERM_COLOR|INSTA_UPDATE)='
+  } | sha256sum | cut -c1-16
+}
+
+# Only steps that use a tool inherit its resolved path and current bytes.
+tool_inputs() {
+  local -a requested
+  local path
+  case $1 in
+    "no-AI gate") requested=${KALEM_7Z:-'/mnt/c/Program Files/7-Zip/7z.exe'} ;;
+    "no-AI gate (Linux)") requested=(dpkg-deb tar) ;;
+    "no-AI dist") requested=(dpkg-deb tar) ;;
+    "staging build order"|"build-win"|"cargo clippy (Windows)") requested=cargo-xwin ;;
+    "sync legibility"|"comment ratchet") requested=python3 ;;
+    "update config") requested=(dpkg-deb tar) ;;
+    *) return 0 ;;
+  esac
+  local tool
+  for tool in "${requested[@]}"; do
+    if path=$(command -v -- "$tool") && [[ -f $path ]]; then
+      printf '%s\n' "$path"
+      sha256sum -- "$(realpath -- "$path")"
+    else
+      printf 'missing: %s\n' "$tool"
+    fi
+  done
+}
+
+with_tool_key() {
+  local key=$2 identity
+  identity=$(tool_inputs "$1")
+  if [[ -n $identity ]]; then
+    key+=-$(sha256sum <<<"$identity" | cut -c1-16)
+  fi
+  printf '%s\n' "$key"
+}
+
+# files_id <step>: a hash of the files on disk a step made for later steps, or read from an
+# earlier one, "-" for the rest. A PASS is reused only while its files are the same bytes, so a
+# reader re-checks exactly what its maker's PASS made, and after disk-guard's cargo clean or a
+# build in between, the maker re-runs (and with it, through the hash, each reader).
+# Each step hashes only its OWN files (alpha.3 job 2: the old whole-dir hash coupled unrelated
+# steps, so a web build reran build-win with unchanged inputs): the exe/setup paths for the
+# Windows build steps, dist/ + dist-ai/ for the web steps, the compile fixtures for cargo test
+# and epubcheck, the Linux outputs for the Linux steps. A maker and its reader still share
+# their files (cargo test + epubcheck, build-win + exe + setup exist), so the reader still
+# reruns when the maker rewrote them; the maker/reader rule in can_reuse is unchanged.
+fixtures=${KALEM_COMPILE_FIXTURES_OUT:-src-tauri/target/compile-fixtures}
+# _win_exe_input: presence and content of the five Windows flavour outputs (build-win.sh:
+# plain/{kalem.exe, setup}, ai/{kalem.exe, kalem-mcp.exe, setup}). A glob matching nothing
+# stays literal, so sha256sum's error records the absence. KALEM_FLAVOURS_DIR stands in for
+# the real dir in the self-test only (it is a KALEM_* var, so env_id keys it: a set var can
+# never silently reuse another tree's PASS).
+_win_exe_input() {
+  local f=${KALEM_FLAVOURS_DIR:-src-tauri/target/flavours}
+  # the five expected outputs' presence, then every file in both flavour folders (build-win.sh
+  # empties them before copying, so they hold exactly its outputs: a new artifact, say an MSI,
+  # is covered without editing this list: fails closed)
+  ls -d "$f"/plain/kalem.exe "$f"/plain/kalem_*_x64-setup.exe \
+    "$f"/ai/kalem.exe "$f"/ai/kalem-mcp.exe "$f"/ai/kalem-ai_*_x64-setup.exe \
+    "$f"/stub/kalem-installer.exe "$f"/stub/kalem-ai-installer.exe 2>&1
+  find "$f/plain" "$f/ai" "$f/stub" -type f -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 -r sha256sum
+}
+# _linux_exe_input: the same for build-linux.sh's five outputs (plain/{kalem, .deb},
+# ai/{kalem, kalem-mcp, .deb}).
+_linux_exe_input() {
+  local f=${KALEM_FLAVOURS_LINUX_DIR:-src-tauri/target/flavours-linux}
+  ls -d "$f"/plain/kalem "$f"/plain/kalem_*_amd64.deb \
+    "$f"/ai/kalem "$f"/ai/kalem-mcp "$f"/ai/kalem-ai_*_amd64.deb 2>&1
+  find "$f/plain" "$f/ai" -type f -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 -r sha256sum
+}
+# _dist_input: presence and content of every file under dist/ and dist-ai/ (`web build`
+# makes them; `bundle`, `no-AI dist` and both full no-AI gates read them).
+_dist_input() {
+  local d=${KALEM_DIST_DIR:-dist} da=${KALEM_DIST_AI_DIR:-dist-ai}
+  ls -d "$d" "$da" 2>&1
+  find "$d" "$da" -type f -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 -r sha256sum
+}
+_staging_order_input() {
+  local f=${KALEM_FLAVOURS_DIR:-src-tauri/target/flavours}
+  ls -d "$f"/staging/order/plain-control.exe "$f"/staging/order/kalem.exe "$f"/staging/order/build-receipt.json 2>&1
+  find "$f/staging/order" -type f -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 -r sha256sum
+}
+files_id() {
+  case $1 in
+    "cargo test"|"epubcheck")
+      [ "$fast" = 1 ] && { echo -; return; }   # epubcheck, the only reader of the fixtures, is not a --fast step
+      { find "$fixtures" -type f -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 -r sha256sum; echo end; } |
+        sha256sum | cut -c1-16 ;;
+    "build-win"|"exe + setup exist")
+      _win_exe_input | sha256sum | cut -c1-16 ;;
+    "web build"|"bundle"|"no-AI dist")
+      _dist_input | sha256sum | cut -c1-16 ;;
+    "no-AI gate")
+      { _win_exe_input; _dist_input; } | sha256sum | cut -c1-16 ;;
+    "build-linux")
+      _linux_exe_input | sha256sum | cut -c1-16 ;;
+    "staging build order")
+      _staging_order_input | sha256sum | cut -c1-16 ;;
+    "android gradle")
+      local project=src-tauri/gen/android
+      local app=$project/build/gate/app
+      {
+        sha256sum "$project/tauri.settings.gradle" "$project/app/tauri.build.gradle.kts" \
+          "$project/app/proguard-tauri.pro" \
+          "$app/intermediates/merged_manifest/universalDebug/processUniversalDebugMainManifest/AndroidManifest.xml" \
+          "$app/outputs/apk/universal/debug/app-universal-debug.apk"
+        find "$project/app/src/main/java/ink/kalem/generated" -type f -name '*.kt' -print0 |
+          LC_ALL=C sort -z | xargs -0 -r sha256sum
+      } 2>&1 | sha256sum | cut -c1-16 ;;
+    "no-AI gate (Linux)")
+      { _linux_exe_input; _dist_input; } | sha256sum | cut -c1-16 ;;
+    *) echo - ;;
+  esac
+}
+# ts-rs types clean compares the types before and after the two cargo tests regenerate them, so it
+# leaves no files to hash: it is reused only together with both of them.
+readers_of() {
+  case $1 in "cargo test"|"cargo test --features ai") echo "ts-rs types clean" ;; esac
+}
+makers_of() {
+  case $1 in "ts-rs types clean") printf '%s\n' "cargo test" "cargo test --features ai" ;; esac
+}
+# ---- Sync E2 commit 6: the sans-IO source bans (docs/sync-e2.md §9, the rules for engine sources) ----
+# One grep over the engine's sources bans IO, time, print and nondeterminism-shaped APIs; a
+# second bans std::env outside src/sim/ (the seed variables). The patterns live here so the
+# step and the self-test run the same greps: they cannot drift apart.
+SANS_IO_SRC_GREP='std::net|tokio|reqwest|std::(fs|thread|time|process|path)|std::io::(stdin|stdout|stderr)|\b(e?print(ln)?|dbg)!|\b(Instant|SystemTime|UNIX_EPOCH)\b|\b(HashMap|HashSet|RandomState)\b|std::\{|std::\*|use std as|extern crate std'
+sans_io_src_hits() { # <dir>: the banned-API hits under it, if any
+  grep -rnE -- "$SANS_IO_SRC_GREP" "$1"
+}
+sans_io_env_hits() { # <dir>: the std::env hits outside src/sim/, if any (the exclusion
+  # is anchored to the path part: a same-line mention of src/sim/ hides nothing)
+  grep -rnE -- 'std::env' "$1" | grep -v '^[^:]*src/sim/'
+}
+
+# ledger_add <step> <result> <seconds> [files] [origin]: filed under the step's own key
+# (stepkey0: its inputs id plus the env); after a mid-run tree change, under a key no tree
+# matches. A step this run never keyed (a gate bug: not in ALL_STEPS) files under the
+# whole-tree key instead, and is never reused.
+ledger_add() {
+  local k
+  if [ "$tree_changed" = 1 ]; then k="changed-$run"; else k="${stepkey0[$1]:-$key0}"; fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$k" "$mode" "$run" "$1" "$2" "$3" "${4:--}" "${5:--}" >>"$history"
+}
+
+# latest_pass <step>: "<run>\t<files>" when the latest row that ran this step for this step's
+# key and mode is a PASS (REUSED rows only point back at one, and a SKIP judged nothing, as
+# when a quick check went red first, so neither can shadow a PASS on the same inputs).
+latest_pass() {
+  [ -s "$history" ] || return 1
+  awk -F'\t' -v k="${stepkey0[$1]:-$key0}" -v m="$mode" -v s="$1" '
+    $1 == k && $2 == m && $4 == s && $5 != "REUSED" && $5 != "SKIP" { r = $5; id = $3; o = ($7 == "" ? "-" : $7) }
+    END { if (r == "PASS") { print id "\t" o; ok = 1 } exit !ok }' "$history"
+}
+
+# fails_on_key <step>: how many times the step went red on this step's key and mode
+fails_on_key() {
+  [ -s "$history" ] || { echo 0; return; }
+  awk -F'\t' -v k="${stepkey0[$1]:-$key0}" -v m="$mode" -v s="$1" '$1 == k && $2 == m && $4 == s && $5 == "FAIL" { n++ } END { print n + 0 }' "$history"
+}
+
+# can_reuse <step>: exit 0 and print the run that passed it when that PASS can stand for this
+# run; otherwise exit 1 and print why not (nothing when there is simply no PASS to reuse)
+declare -A ran=()
+can_reuse() {
+  [ "$full" = 0 ] && [ "$tree_changed" = 0 ] || return 1
+  [ -n "${stepkey0[$1]:-}" ] || { echo "gate bug: no inputs listed for '$1' (runs, never reuses)"; return 1; }
+  local row origin files m mrow r
+  row=$(latest_pass "$1") || return 1
+  origin=${row%%$'\t'*} files=${row#*$'\t'}
+  [ "$files" = "$(files_id "$1")" ] || { echo "its files on disk changed since $origin (target/ cleaned or rebuilt)"; return 1; }
+  # every maker either re-ran in this run (so this reader must too) or will be reused
+  while IFS= read -r m; do
+    [ -n "$m" ] || continue
+    [ -z "${ran[$m]:-}" ] || { echo "'$m' re-ran in this run"; return 1; }
+    mrow=$(latest_pass "$m") && [ "${mrow#*$'\t'}" = "$(files_id "$m")" ] || { echo "'$m' must re-run"; return 1; }
+  done < <(makers_of "$1")
+  # and a maker is reused only when every reader can be
+  while IFS= read -r r; do
+    [ -z "$r" ] || can_reuse "$r" >/dev/null || { echo "'$r', which judges what it regenerates, must re-run"; return 1; }
+  done < <(readers_of "$1")
+  printf '%s\n' "$origin"
+}
+
+# ---- the inputs self-test: prove the keys do what inputs_of claims ----
+# `scripts/check-m1.sh --self-test-inputs`, and the gate's first fast step. Four parts, none of
+# which writes to the real tree (2026-10-31: the old test appended to tracked files mid-run):
+# (1) a path scanner over the live tree (read-only): every literal path it can resolve (the
+# quoted literals, template prefixes and Rust includes scan_refs lists) must lie inside the
+# inputs of the step that runs it, else FAIL naming the file; what it can't resolve (split
+# join args, Rust file lists far from CARGO_MANIFEST_DIR, cwd-relative Rust reads) stays on
+# the hand-written lists in inputs_of; (2) key rounds in a tiny throwaway git repo under
+# $TMPDIR (a few dozen one-line files mirroring the pathspec shapes, not a repo copy):
+# changing one file changes its set's key while other sets stand still, the root-*.md
+# exclude holds, and an untracked non-ASCII name (src/café.md) is hashed by content;
+# (3) files rounds in a throwaway outputs dir (the KALEM_* overrides stand in, never the
+# real target/): each step's files_id changes on its own outputs and on nothing else, an
+# unrelated file in target/ changes none, and a missing output hashes unlike a present one;
+# (4) mapping checks: shared sets, every called step listed, unknown steps fail safe.
+# The file scan runs once; the negative control and the restore check re-judge its rows.
+# A trap removes the temp dir on Ctrl-C and stops the gate (130/143), as before.
+selftest_inputs() {
+  # Run in a subshell so its INT/TERM/HUP traps never erase check-m1.sh's parent signal traps.
+  (
+    local tmp fails
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/kalem-inputs-selftest-XXXXXX") || { echo "self-test: cannot make a temp dir"; exit 1; }
+    trap 'rm -rf "$tmp"; exit 130' INT HUP
+    trap 'rm -rf "$tmp"; exit 143' TERM
+    selftest_main "$tmp"; fails=$?
+    trap - INT TERM HUP
+    rm -rf "$tmp"
+    exit "$fails"
+  )
+}
+
+# covered_in <repo-path> <pathspec...>: the scanner's coverage check. A plain pathspec covers
+# the path itself and everything under it; `:(glob)*` covers root files; `:(glob).env*` covers
+# root .env files; `:(glob)crates/*` covers files directly under crates/; the
+# `:(glob)src-tauri/[tT]auri*` glob covers the src-tauri tauri* configs; `.` covers all;
+# an exclusion removes the named path and its descendants. Unknown magic covers nothing (fail
+# closed: the scanner then reports a gap to fix, in inputs or here).
+covered_in() {
+  local path=$1 spec pos=0 neg=0 rest
+  shift
+  for spec in "$@"; do
+    case $spec in
+      .) return 0 ;;
+      ':(exclude)'*) rest=${spec#':(exclude)'}
+        case $path in "$rest"|"$rest"/*) neg=1 ;; esac ;;
+      ':!'*) ;; # tree_hash-only excludes; inputs_of never prints them
+      ':(glob)*')
+        case $path in */*) ;; *) pos=1 ;; esac ;;
+      ':(glob).env*')
+        case $path in .env*) case $path in */*) ;; *) pos=1 ;; esac ;; esac ;;
+      ':(glob)crates/*')
+        case $path in crates/*) case $path in */*/*) ;; *) pos=1 ;; esac ;; esac ;;
+      ':(glob)src-tauri/['tT']auri*')
+        case $path in src-tauri/[tT]auri*) case $path in */*/*) ;; *) pos=1 ;; esac ;; esac ;;
+      ':('*) ;; # unknown magic: covers nothing
+      *) [ "$path" = "$spec" ] && pos=1; case $path in "$spec"/*) pos=1 ;; esac ;;
+    esac
+  done
+  [ "$pos" = 1 ] && [ "$neg" = 0 ]
+}
+# covered_by <step> <repo-path>: the path lies inside the step's inputs_of set. Each
+# step's set is cached: the scanner checks hundreds of refs against a few sets, and
+# re-deriving inputs_of per ref cost minutes. Clear _set_cache while inputs_of is
+# overridden (the negative control does).
+declare -A _set_cache=()
+covered_by() {
+  if [ -z "${_set_cache[$1]+x}" ]; then _set_cache[$1]=$(inputs_of "$1"); fi
+  local -a p
+  mapfile -t p <<<"${_set_cache[$1]}"
+  covered_in "$2" "${p[@]}"
+}
+# normpath <outvar> <path>: collapse ./ and dir/.. lexically (no filesystem access), for
+# resolving the relative literals the scanner finds against the file that holds them.
+# Pure bash, no forks: the scanner resolves thousands of literals.
+normpath() {
+  local __out=$1 rest=$2 seg
+  local -a o=()
+  while [ -n "$rest" ]; do
+    seg=${rest%%/*}
+    case $rest in */*) rest=${rest#*/} ;; *) rest= ;; esac
+    case $seg in
+      ''|.) ;;
+      ..) [ "${#o[@]}" -gt 0 ] && unset "o[$((${#o[@]} - 1))]" ;;
+      *) o+=("$seg") ;;
+    esac
+  done
+  local IFS=/
+  printf -v "$__out" '%s' "${o[*]}"
+}
+# try_resolve <outvar> <literal> <from-file>: the literal as an existing repo path (a
+# file or a directory), file-relative first (imports, __dirname), then repo-relative
+# (vitest runs from the root), never outside the repo
+try_resolve() {
+  local __out=$1 lit=$2 from=$3 dir cand
+  dir=${from%/*}; [ "$dir" = "$from" ] && dir=.
+  normpath cand "$dir/$lit"
+  case $cand in ''|..|../*) ;; *) [ -e "$cand" ] && { printf -v "$__out" '%s' "$cand"; return 0; } ;; esac
+  case $lit in ..|../*) return 1 ;; esac
+  normpath cand "$lit"
+  [ -e "$cand" ] && { printf -v "$__out" '%s' "$cand"; return 0; }
+  return 1
+}
+# resolve_lit <outvar> <literal> <from-file>: the repo-relative path the literal names,
+# or nothing when it names no repo path. A `?query` suffix (Vite `?raw`/`?url` imports)
+# is also tried stripped; a template literal whose prefix ends in the middle of a file
+# name resolves to its folder when that folder exists. No forks.
+resolve_lit() {
+  local __out=$1 lit=$2 from=$3 template=0
+  case $lit in *'$'*) template=1 ;; esac
+  # an extensionless relative import (`from './release'`) names a .ts or .js module
+  case $lit in ./*|../*)
+    case ${lit##*/} in *.*|*'$'*) ;; *)
+      try_resolve "$__out" "$lit.ts" "$from" && return 0
+      try_resolve "$__out" "$lit.js" "$from" && return 0 ;;
+    esac ;;
+  esac
+  lit=${lit%%\$\{*}; lit=${lit%%\$*}          # template prefix before ${...}
+  lit=${lit#/}; lit=${lit#./}                  # strip leading / and ./
+  case $lit in ''|*://*|*:*|/*) return 1 ;; esac   # URL, drive/absolute, absolute
+  case $lit in *'$'*|*'*'*|*'\n'*|*'\'*) return 1 ;; esac # variable, glob, multiline, backslash (regex, never a repo path)
+  case $lit in */*|*.*) ;; *) return 1 ;; esac      # neither a slash nor a dot: not a path
+  try_resolve "$__out" "$lit" "$from" && return 0
+  case $lit in *'?'*)
+    try_resolve "$__out" "${lit%%\?*}" "$from" && return 0 ;;
+  esac
+  case $template/$lit in 1/*/*)               # a mid-name cut: the folder, when it names one
+    try_resolve "$__out" "${lit%/*}" "$from" && return 0 ;;
+  esac
+  return 1
+}
+# scan_refs: collect every literal repo path the tests read, one `from<TAB>ref<TAB>steps`
+# row per reference (steps are `|`-separated: step names hold spaces). Scans the TS/JS
+# test files (`:(glob)src/**/*.test.ts`, so the top-level ones too), the mock helpers the
+# tests load (`src/dev`, `src/lib/test`), `e2e/**`, `scripts/**/*.test.ts` and the scripts
+# the no-AI, bundle and names steps run (tracked or new: a helper not yet committed is read too),
+# for path literals (imports, extensionless ones
+# too; fs reads, join/resolve args, plain repo-relative strings), and the
+# Rust sources for include_str!, include_bytes! and the literals within 2 lines of
+# CARGO_MANIFEST_DIR. Runs ONCE per self-test; check_refs judges the rows. Read-only.
+# Skips URLs, absolute paths and literals that resolve to no repo file or directory.
+# What it still can't resolve stays on the hand-written lists in inputs_of (and must stay
+# there): paths split across join arguments, Rust file lists more than 2 lines from
+# CARGO_MANIFEST_DIR, and Rust reads relative to the working directory.
+scan_refs() {
+  local f lit ref manifest
+  # TS/JS test, mock and e2e files: every quoted literal that resolves to a repo path
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    case $f in *.ts|*.js) ;; *) continue ;; esac
+    while IFS= read -r lit; do
+      [ -n "$lit" ] || continue
+      resolve_lit ref "$lit" "$f" || continue
+      case $f in
+        src/*) printf '%s\t%s\t%s\n' "$f" "$ref" "vitest|timing tests" ;;
+        # the scripts a step runs (job 5: check-noai.ts began importing release.ts, and
+        # nothing caught it); their build outputs are judged by files_id, not the tree
+        scripts/check-noai.ts|scripts/check-bundle.ts|scripts/check-names.ts)
+          case $ref in dist|dist/*|dist-ai|dist-ai/*) continue ;; esac
+          case $f in
+            scripts/check-noai.ts) printf '%s\t%s\t%s\n' "$f" "$ref" "no-AI dist" ;;
+            scripts/check-bundle.ts) printf '%s\t%s\t%s\n' "$f" "$ref" "bundle" ;;
+            *) printf '%s\t%s\t%s\n' "$f" "$ref" "names dataset" ;;
+          esac ;;
+        scripts/*) printf '%s\t%s\t%s\n' "$f" "$ref" "i18n lint" ;;
+        e2e/*) printf '%s\t%s\t%s\n' "$f" "$ref" "playwright e2e" ;;
+      esac
+    done < <(sed 's|//.*||' "$f" | grep -oE "'[^']+'|\"[^\"]+\"|\`[^\`]*\`" | sed -E "s/^['\"\`]//; s/['\"\`]$//")
+  done < <(git -c core.quotepath=false ls-files --cached --others --exclude-standard -- ':(glob)src/**/*.test.ts' ':(glob)scripts/**/*.test.ts' ':(glob)e2e/**' 'src/dev' 'src/lib/test' \
+    scripts/check-noai.ts scripts/check-bundle.ts scripts/check-names.ts 2>/dev/null | LC_ALL=C sort -u)
+  # Rust includes: relative to the file that holds them
+  while IFS= read -r line; do
+    f=${line%%:*}; lit=$(sed -nE 's/.*include_(str|bytes)!\("([^"]+)".*/\2/p' <<<"$line" | head -n1)
+    [ -n "${lit:-}" ] || continue
+    case $lit in *'$'*|*'('*|*')'*) continue ;; esac   # concat!/env! handled below
+    resolve_lit ref "$lit" "$f" || continue
+    case $f in
+      crates/xbuild-spike/*) printf '%s\t%s\t%s\n' "$f" "$ref" "xbuild-spike" ;;
+      crates/kalem-sync-engine/*|crates/kalem-sync-crypto/*) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test (engine)|cargo test (sync)|timing tests|cargo clippy" ;;
+      crates/kalem-installer/*) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test|cargo clippy" ;;
+      src-tauri/src/sync/*|src-tauri/src/commands/sync.rs) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test (sync)|timing tests|cargo clippy" ;;
+      *) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test|timing tests|cargo clippy" ;;
+    esac
+  done < <(grep -rnE 'include_(str|bytes)!\("' src-tauri crates --include='*.rs' 2>/dev/null)
+  # Rust CARGO_MANIFEST_DIR joins and concat!(env!(...), "/..."): relative to the crate root
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    case $f in crates/xbuild-spike/*) manifest=crates/xbuild-spike ;; crates/kalem-sync-engine/*) manifest=crates/kalem-sync-engine ;; crates/kalem-sync-crypto/*) manifest=crates/kalem-sync-crypto ;; crates/kalem-installer/*) manifest=crates/kalem-installer ;; *) manifest=src-tauri ;; esac
+    while IFS= read -r lit; do
+      [ -n "$lit" ] || continue
+      lit=${lit#/}
+      case $lit in *'$'*|*'('*|*')'*|*'*'*|*'\'*|target/*|*/target/*) continue ;; esac
+      normpath ref "$manifest/$lit"
+      [ -e "$ref" ] || continue
+      case $f in
+        crates/xbuild-spike/*) printf '%s\t%s\t%s\n' "$f" "$ref" "xbuild-spike" ;;
+        crates/kalem-sync-engine/*|crates/kalem-sync-crypto/*) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test (engine)|cargo test (sync)|timing tests" ;;
+        crates/kalem-installer/*) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test" ;;
+        src-tauri/src/sync/*|src-tauri/src/commands/sync.rs) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test (sync)|timing tests" ;;
+        *) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test|timing tests" ;;
+      esac
+    done < <(grep -A2 'CARGO_MANIFEST_DIR' "$f" | grep -oE '"[^"]+"' | sed -E 's/^"//; s/"$//' | LC_ALL=C sort -u)
+  done < <(grep -rl 'CARGO_MANIFEST_DIR' src-tauri crates --include='*.rs' 2>/dev/null | LC_ALL=C sort -u)
+  return 0
+}
+# check_refs <refs-file>: every collected row's ref must lie inside its running steps'
+# inputs. Prints each gap as FAIL naming the referenced path and the file that reads it.
+# Cheap (no file scan: covered_by caches each step's set), so the negative control and
+# the restore check re-run it, not the scanner. Skips build outputs and temp dirs.
+check_refs() {
+  local refs=$1 fails=0 checked=0
+  local from ref steps s
+  local -a sl
+  while IFS=$'\t' read -r from ref steps; do
+    [ -n "$from" ] && [ -n "$ref" ] || continue
+    case $ref in */target/*|target/*|*/node_modules/*|node_modules/*|.git/*) continue ;; esac
+    checked=$((checked + 1))
+    IFS='|' read -ra sl <<<"$steps"
+    for s in "${sl[@]}"; do
+      covered_by "$s" "$ref" || { echo "FAIL scan: $ref is read by $from but outside $s's inputs"; fails=$((fails + 1)); }
+    done
+  done <"$refs"
+  [ "$fails" = 0 ] && echo "ok   scan: $checked path references inside their steps' inputs"
+  return "$fails"
+}
+selftest_main() {
+  local tmp=$1 fails=0
+  local s r hit unmapped missing f spec scan_out res_out scan_rc neg_out inputs_saved throw want from ref
+  local -a reps p
+  ok() { echo "ok   $1"; }
+  fail() { echo "FAIL $1${2:+: $2}"; fails=$((fails + 1)); }
+
+  # every step's set, canonicalized, once: the mapping checks below compare pairs
+  declare -A _spec_of=()
+  for s in "${ALL_STEPS[@]}"; do _spec_of[$s]=$(inputs_of "$s" | LC_ALL=C sort | paste -sd' ' -); done
+
+  # every set holds this script, or the whole tree (which holds it)
+  for s in "${ALL_STEPS[@]}"; do
+    grep -qx "$SELF" < <(inputs_of "$s") || grep -qx '\.' < <(inputs_of "$s") ||
+      { fail "$s" "holds neither $SELF nor the whole tree"; return 1; }
+  done
+  ok "every set holds $SELF (or the whole tree)"
+
+  # pathspec shapes, read-only on the real tree: every set must list its files (git empties a
+  # lone directory positive combined with any exclude, so a future single-positive set would
+  # silently reuse across everything); root docs stay out of narrowed sets; nested .md stays in.
+  st_member() { # <step>: git must list SELF (or all, for `.`) and never a named root doc
+    local -a p
+    local listed d whole=0
+    mapfile -t p < <(inputs_of "$1")
+    listed=$(git -c core.quotepath=false ls-files -- "${p[@]}")
+    [ -n "$listed" ] || { fail "$1" "lists no files at all (pathspec-shape bug)"; return; }
+    [ "$(inputs_of "$1")" = . ] && whole=1
+    for d in AGENTS.md CLAUDE.md CONTRIBUTING.md FEATURES.md LICENSE README.md SPEC.md; do
+      if [ "$whole" = 1 ]; then
+        grep -qx "$d" <<<"$listed" || { fail "$1" "the whole tree must list $d"; return; }
+      else
+        grep -qx "$d" <<<"$listed" && { fail "$1" "lists root $d (must be excluded)"; return; }
+      fi
+    done
+    [ "$whole" = 1 ] || grep -qx "$SELF" <<<"$listed" || { fail "$1" "does not list $SELF"; return; }
+  }
+  declare -A st_seen=()
+  for s in "${ALL_STEPS[@]}"; do
+    spec=${_spec_of[$s]}
+    [ -n "${st_seen[$spec]:-}" ] && continue
+    st_seen[$spec]=1
+    st_member "$s"
+  done
+  ok "every distinct set lists its files, without the seven root docs (unless '.')"
+  for probe in src-tauri/resources/guide/en/01-start-here.md src-tauri/resources/templates/en/character.md; do
+    for s in vitest "timing tests" "playwright e2e" "build-win" "build-linux" "cargo test"; do
+      mapfile -t p < <(inputs_of "$s")
+      grep -qx "$probe" < <(git -c core.quotepath=false ls-files -- "${p[@]}") ||
+        fail "$s" "lost nested $probe (exclude misfire)"
+    done
+  done
+  mapfile -t p < <(inputs_of "vitest")
+  grep -qx docs/themes.md < <(git -c core.quotepath=false ls-files -- "${p[@]}") ||
+    fail "vitest" "lost docs/themes.md"
+  mapfile -t p < <(inputs_of "timing tests")
+  grep -qx docs/themes.md < <(git -c core.quotepath=false ls-files -- "${p[@]}") ||
+    fail "timing tests" "lost docs/themes.md"
+  [ "$fails" = 0 ] && ok "nested .md and docs/themes.md stay inside their sets"
+
+  # the path scanner over the live tree (read-only): the real guard against a missing
+  # path. The file scan runs ONCE; the negative control and the restore check re-judge
+  # its rows (check_refs: no file scan), so all three prove as much as before.
+  scan_refs >"$tmp/refs"
+  scan_out=$(check_refs "$tmp/refs" 2>&1); scan_rc=$?
+  printf '%s\n' "$scan_out"
+  [ "$scan_rc" = 0 ] || fails=$((fails + $(grep -c '^FAIL' <<<"$scan_out")))
+
+  # the tricky resolutions stay resolved: a resolver regression would skip these
+  # silently (no gap to fail on), so the self-test names them: the `?raw` import, the
+  # template-literal folder, the top-level test, the mock helpers the tests load, and an
+  # extensionless import in a step script (job 5)
+  for want in \
+    'src/dev/mock-mockup.test.ts|design-demos/3-designer.html' \
+    'src/dev/mock-import.test.ts|src-tauri/src/core/tests/snapshots' \
+    'src/App.test.ts|src/App.svelte' \
+    'src/dev/mock-resources.ts|src-tauri/resources/beats.v1.json' \
+    'src/lib/test/mock-adapter.ts|src-tauri/tests/fixtures/contract/import.json' \
+    'e2e/vite.e2e.config.ts|vite.config.ts' \
+    'scripts/check-noai.ts|scripts/release.ts'; do
+    from=${want%%|*}; ref=${want##*|}
+    grep -qF -- "$from"$'\t'"$ref"$'\t' "$tmp/refs" ||
+      fail "scanner resolution" "$from no longer resolves $ref (resolver regression?)"
+  done
+  [ "$fails" = 0 ] && ok "the scanner still resolves ?query imports, template folders, top-level and helper files, extensionless imports"
+
+  # negative control: without package.json in cargo test's set the check must fail naming it
+  inputs_saved=$(declare -f inputs_of)
+  eval "${inputs_saved/inputs_of /inputs_of_saved }"
+  inputs_of() {
+    if [ "$1" = "cargo test" ]; then
+      inputs_of_saved "$1" | grep -vx 'package.json' | grep -vx ':(glob)\*'
+    else
+      inputs_of_saved "$1"
+    fi
+  }
+  _set_cache=()
+  if neg_out=$(check_refs "$tmp/refs" 2>&1); then
+    fail "scanner negative control" "dropping package.json from cargo test did not fail"
+  elif grep -q 'package\.json' <<<"$neg_out"; then
+    ok "scanner fails naming package.json when cargo test drops it (negative control)"
+  else
+    fail "scanner negative control" "failed without naming package.json"
+    printf '%s\n' "$neg_out" | head -n 10
+  fi
+  eval "$inputs_saved"
+  _set_cache=()
+  [ "$(declare -f inputs_of)" = "$inputs_saved" ] ||
+    fail "inputs_of restore" "inputs_of differs after the negative control"
+  res_out=$(check_refs "$tmp/refs" 2>&1) || { fail "scanner restore" "still red after restoring inputs_of"; printf '%s\n' "$res_out" | head -n 10; }
+
+  # key rounds in a throwaway git repo under $TMPDIR (never the real tree): a few dozen
+  # one-line files mirroring the pathspec shapes inputs_of uses (not a repo copy: disk rule)
+  throw=$tmp/throw
+  mkdir -p "$throw" || { fail "throwaway" "cannot make $throw"; return 1; }
+  ( cd "$throw" || exit 1
+    git init -q . || exit 1
+    git config user.email selftest@kalem.test
+    git config user.name selftest
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      mkdir -p "$(dirname "$f")"
+      printf 'x\n' >"$f"
+    done <<'FILES'
+scripts/gate.sh
+scripts/other.sh
+scripts/check-names.ts
+scripts/epubcheck.sh
+scripts/check-bundle.ts
+scripts/check-noai.ts
+scripts/build-win.sh
+scripts/build-linux.sh
+scripts/build-staging.sh
+scripts/build-receipt.ts
+scripts/build-mac.sh
+scripts/build-android.sh
+scripts/release.ts
+scripts/disk-guard.sh
+Cargo.toml
+Cargo.lock
+package.json
+AGENTS.md
+CLAUDE.md
+README.md
+CONTRIBUTING.md
+LICENSE
+index.html
+.env
+vite.config.ts
+svelte.config.js
+tsconfig.json
+bun.lock
+playwright.config.ts
+playwright.e2e-build.config.ts
+e2e/tsconfig.json
+e2e/vite.e2e.config.ts
+e2e/helpers/h.ts
+e2e/real/startup.js
+e2e/fixtures/images/i.png
+e2e/fixtures/themes/t.json
+src/lib/other.ts
+src/lib/ipc/types/t.ts
+src/lib/ipc/types/ai-commands.ts
+src/lib/research/opens.ts
+src/lib/i18n/en.json
+src/lib/ai/i18n/en.json
+public/theme-boot.js
+docs/themes.md
+docs/sync.md
+docs/sync-engine-map.md
+design-demos/3-designer.html
+src-tauri/src/a.rs
+src-tauri/gen/android/app/build.gradle.kts
+src-tauri/src/sync/hosted_fake/floor-count
+src-tauri/src/core/guide.rs
+src-tauri/src/core/tests/snapshots/s.snap
+src-tauri/src/core/project/gitattributes.txt
+src-tauri/Cargo.toml
+src-tauri/tauri.conf.json
+src-tauri/tauri.ai.conf.json
+src-tauri/tauri.staging.conf.json
+src-tauri/tauri.windows.conf.json
+src-tauri/resources/names.v1.json
+src-tauri/resources/ai/p.txt
+src-tauri/tests/fixtures/contract/c.json
+src-tauri/tests/fixtures/update/k.key.pub
+src-tauri/.cargo/config.toml
+.cargo/config.toml
+crates/xbuild-spike/main.rs
+crates/kalem-sync-engine/Cargo.toml
+crates/kalem-sync-engine/src/lib.rs
+crates/kalem-sync-engine/src/shared/mod.rs
+crates/kalem-sync-crypto/Cargo.toml
+crates/kalem-sync-crypto/src/lib.rs
+crates/kalem-sync-engine/src/sim/oracle/probe.rs
+crates/rustfmt.toml
+scripts/check-sync-legibility.py
+FILES
+    git add -A || exit 1
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm init || exit 1
+  ) || { fail "throwaway" "cannot init $throw"; return 1; }
+  ok "throwaway repo under \$TMPDIR ($(git -C "$throw" ls-files | wc -l) files, no repo copy)"
+
+  # An unpublished Android commit does not make the following E-style commit
+  # require the disk. A dirty tree uses its own paths, including new files.
+  if (cd "$throw" &&
+      android_paths_changed &&
+      printf 'E\n' >>src-tauri/src/a.rs &&
+      ! android_paths_changed &&
+      git add src-tauri/src/a.rs &&
+      git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm E &&
+      ! android_paths_changed &&
+      mkdir -p src-tauri/src/mobile &&
+      touch src-tauri/src/mobile/probe.rs &&
+      android_paths_changed &&
+      rm src-tauri/src/mobile/probe.rs); then
+    ok "Android gate selects the current change, including untracked Android paths, never an older P-step commit"
+  else
+    fail "Android current-change selection"
+  fi
+
+  # content keys: the same content gives the same key unstaged, staged, and committed, and a
+  # commit that touches nothing a step reads leaves its key alone (a key that held HEAD's id made
+  # every commit void every reuse, 2026-10-31)
+  ( cd "$throw" || exit 1
+    k_all0=$(tree_hash)
+    printf 'probe\n' >>src-tauri/src/a.rs
+    k_unstaged=$(tree_hash); git add src-tauri/src/a.rs; k_staged=$(tree_hash)
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm probe || exit 3
+    k_committed=$(tree_hash)
+    [ "$k_unstaged" != "$k_all0" ] || exit 4
+    [ "$k_unstaged" = "$k_staged" ] && [ "$k_staged" = "$k_committed" ] || exit 5
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q --allow-empty -m empty || exit 3
+    [ "$(tree_hash)" = "$k_committed" ] || exit 6
+    k_src0=$(tree_hash src-tauri)
+    printf 'probe\n' >>docs/themes.md
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qam docs || exit 3
+    [ "$(tree_hash src-tauri)" = "$k_src0" ] || exit 7
+    printf '\x00\x01' >e2e/fixtures/images/i.png; k_b1=$(tree_hash e2e)
+    printf '\x00\x02' >e2e/fixtures/images/i.png; k_b2=$(tree_hash e2e)
+    [ "$k_b1" != "$k_b2" ] || exit 8
+    git checkout -q -- e2e/fixtures/images/i.png
+    # a name git would quote (a quote and a tab in it): edited and new, it still counts
+    printf 'q\n' >'src/lib/we"ird\tname.ts'; k_q0=$(tree_hash src)
+    [ "$k_q0" != "$(git checkout -q -- . 2>/dev/null; rm -f 'src/lib/we"ird\tname.ts'; tree_hash src)" ] || exit 11
+    # a new file: untracked = staged = committed
+    k_n0=$(tree_hash src); printf 'new\n' >src/lib/newfile.ts; k_nu=$(tree_hash src)
+    [ "$k_nu" != "$k_n0" ] || exit 9
+    git add src/lib/newfile.ts; k_ns=$(tree_hash src)
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm newfile || exit 3
+    k_nc=$(tree_hash src)
+    [ "$k_nu" = "$k_ns" ] && [ "$k_ns" = "$k_nc" ] || exit 10
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null reset -q --hard HEAD~4 || exit 3
+  ) && ok "content keys: unstaged = staged = committed (edits and new files); an empty or unrelated commit keeps keys; binary edits differ" ||
+    fail "content keys" "a key depends on more than content (exit $?)"
+
+  t_key() { # <step>: the step's inputs id inside the throwaway repo
+    local -a p
+    mapfile -t p < <(inputs_of "$1")
+    (cd "$throw" && tree_hash "${p[@]}")
+  }
+  (
+    mkdir -p "$throw/tools"
+    export KALEM_7Z="$throw/tools/seven zip"
+    export PATH="$throw/tools:$PATH"
+    printf '#!/bin/sh\nexit 0\n' >"$KALEM_7Z"
+    cp "$KALEM_7Z" "$throw/tools/cargo-xwin"
+    chmod +x "$KALEM_7Z" "$throw/tools/cargo-xwin"
+    for spec in 'no-AI gate' 'staging build order'; do
+      case $spec in 'no-AI gate') path=$KALEM_7Z ;; *) path=$throw/tools/cargo-xwin ;; esac
+      before=$(with_tool_key "$spec" fixed)
+      printf '# replaced in place\n' >>"$path"
+      after=$(with_tool_key "$spec" fixed)
+      [[ $before == fixed-* && $before != "$after" ]] || exit 1
+    done
+    mv "$KALEM_7Z" "$KALEM_7Z moved"
+    [[ $(tool_inputs 'no-AI gate') == 'missing: '* ]] &&
+      [[ $(with_tool_key 'no-AI gate' fixed) != "$(KALEM_7Z="$KALEM_7Z moved" with_tool_key 'no-AI gate' fixed)" ]]
+  ) && ok "release keys detect in-place replacement and missing tools" ||
+    fail "release tool keys" "tool replacement or removal did not change the key"
+  # t_round <probe> <changed> <unchanged...>: the tracked probe is inside the changed set only
+  # (checked via covered_by, the same logic the scanner uses); changing it changes that key
+  # and no other; then it is checked out again.
+  t_round() {
+    local probe=$1 ch=$2 id bad=0
+    shift 2
+    [ -f "$throw/$probe" ] || { fail "$ch round" "missing throwaway file $probe"; return; }
+    covered_by "$ch" "$probe" || { fail "$ch round" "$probe is not in its inputs"; return; }
+    for id in "$@"; do
+      covered_by "$id" "$probe" && { fail "$ch round" "$probe is also in $id's inputs (bad control)"; return; }
+    done
+    local k0c k1c k1u
+    declare -A k0=()
+    k0c=$(t_key "$ch")
+    for id in "$@"; do k0[$id]=$(t_key "$id"); done
+    printf 'probe\n' >>"$throw/$probe"
+    k1c=$(t_key "$ch")
+    [ "$k1c" != "$k0c" ] || { fail "$ch key" "unchanged after changing $probe"; bad=1; }
+    for id in "$@"; do
+      k1u=$(t_key "$id")
+      [ "$k1u" = "${k0[$id]}" ] || { fail "$id key" "changed after changing $probe (outside its inputs)"; bad=1; }
+    done
+    (cd "$throw" && git checkout -q -- "$probe") || { fail "$probe" "restore failed"; return; }
+    [ "$bad" = 0 ] && ok "$ch changes on $probe; $* do not"
+  }
+  # t_round_changes <probe> <step>: no control (common files are in every narrowed set)
+  t_round_changes() {
+    local probe=$1 ch=$2 k0c k1c
+    [ -f "$throw/$probe" ] || { fail "$ch round" "missing throwaway file $probe"; return; }
+    covered_by "$ch" "$probe" || { fail "$ch round" "$probe is not in its inputs"; return; }
+    k0c=$(t_key "$ch")
+    printf 'probe\n' >>"$throw/$probe"
+    k1c=$(t_key "$ch")
+    (cd "$throw" && git checkout -q -- "$probe") || { fail "$probe" "restore failed"; return; }
+    [ "$k1c" != "$k0c" ] && ok "$ch changes on $probe" || fail "$ch key" "unchanged after changing $probe"
+  }
+  # t_round_untracked <probe> <changed> <unchanged>: an untracked file behaves the same; for
+  # café.md a second content change must change the key again (hashed by content, NUL-safe)
+  t_round_untracked() {
+    local probe=$1 ch=$2 un=$3 k0c k0u k1c k1u k2c bad=0
+    [ -e "$throw/$probe" ] && { fail "$ch round" "$probe already exists"; return; }
+    covered_by "$ch" "$probe" || { fail "$ch round" "$probe is not in its inputs"; return; }
+    covered_by "$un" "$probe" && { fail "$ch round" "$probe is also in $un's inputs (bad control)"; return; }
+    k0c=$(t_key "$ch"); k0u=$(t_key "$un")
+    mkdir -p "$(dirname "$throw/$probe")"
+    printf 'untracked one\n' >"$throw/$probe"
+    k1c=$(t_key "$ch"); k1u=$(t_key "$un")
+    [ "$k1c" != "$k0c" ] || { fail "$ch key" "unchanged by untracked $probe"; bad=1; }
+    [ "$k1u" = "$k0u" ] || { fail "$un key" "changed by untracked $probe (outside its inputs)"; bad=1; }
+    printf 'untracked two\n' >"$throw/$probe"
+    k2c=$(t_key "$ch")
+    [ "$k2c" != "$k1c" ] || { fail "$ch key" "content change to untracked $probe ignored (name-only hash?)"; bad=1; }
+    rm -f "$throw/$probe"
+    [ "$bad" = 0 ] && ok "$ch changes on untracked $probe (by content); $un does not"
+  }
+
+  t_round src-tauri/src/a.rs "cargo clippy" "no openssl"
+  t_round src-tauri/src/a.rs "cargo clippy (Android)" "no openssl"
+  for s in "cargo fmt --check" "cargo clippy (Android)" "cargo test" "timing tests" "build-win" "build-linux"; do
+    t_round src-tauri/gen/android/app/build.gradle.kts "android gradle" "$s"
+  done
+  t_round scripts/build-android.sh "no-sync deps" "names dataset"
+  t_round src-tauri/Cargo.toml "no openssl" "names dataset"
+  t_round src-tauri/Cargo.toml "no-sync deps" "names dataset"
+  t_round src-tauri/Cargo.toml "sans-IO sync" "names dataset"
+  t_round crates/kalem-sync-engine/src/lib.rs "cargo clippy" "names dataset"
+  t_round crates/kalem-sync-engine/src/lib.rs "sync legibility" "names dataset"
+  t_round docs/sync-engine-map.md "sync legibility" "cargo clippy"
+  t_round scripts/check-sync-legibility.py "sync legibility" "names dataset"
+  t_round crates/rustfmt.toml "cargo clippy" "names dataset"
+  t_round crates/kalem-sync-engine/src/lib.rs "cargo test (engine)" "cargo test" "cargo test --features ai" "ts-rs types clean" "names dataset"
+  t_round crates/kalem-sync-engine/src/lib.rs "i18n lint" "names dataset"
+  t_round crates/kalem-sync-engine/Cargo.toml "sans-IO sync" "names dataset"
+  t_round crates/kalem-sync-engine/Cargo.toml "no-sync deps" "names dataset"
+  t_round crates/kalem-sync-engine/src/sim/oracle/probe.rs "cargo clippy" "cargo clippy (Android)" "android gradle" "no openssl" "no-AI deps" "updater deps" "no-sync deps" "sync wasm32" "no-AI dist" "build-win" "build-linux" "staging build order"
+  t_round crates/kalem-sync-engine/src/sim/oracle/probe.rs "sans-IO sync" "sync wasm32" "cargo clippy (Android)" "no-sync deps"
+  t_round crates/kalem-sync-engine/src/shared/mod.rs "cargo clippy (Android)" "names dataset"
+  t_round crates/kalem-sync-engine/src/shared/mod.rs "sync wasm32" "names dataset"
+  t_round crates/kalem-sync-engine/src/shared/mod.rs "build-win" "names dataset"
+  for s in "sync legibility" "cargo fmt --check" "cargo clippy" "cargo clippy (Windows)" \
+    "cargo clippy (Android)" "android gradle" "cargo test (engine)" \
+    "cargo test (sync)" "no openssl" "no-AI deps" "updater deps" \
+    "sans-IO sync" "sync wasm32" "no-sync deps" "i18n lint" "timing tests" \
+    "no-AI dist" "no-AI gate" "no-AI gate (Linux)" "build-win" "build-linux" "staging build order"; do
+    t_round crates/kalem-sync-crypto/src/lib.rs "$s" "names dataset"
+  done
+  t_round crates/kalem-sync-crypto/src/lib.rs "cargo test (engine)" "cargo test" "cargo test --features ai" "ts-rs types clean"
+  t_round crates/kalem-sync-crypto/Cargo.toml "sans-IO sync" "names dataset"
+  t_round scripts/build-win.sh "no-sync deps" "sans-IO sync"
+  t_round scripts/build-mac.sh "no-sync deps" "names dataset"
+  t_round scripts/release.ts "no-sync deps" "names dataset"
+  t_round src-tauri/tauri.ai.conf.json "no-sync deps" "names dataset"
+  t_round src-tauri/tauri.windows.conf.json "no-sync deps" "names dataset"
+  t_round src/lib/ipc/types/t.ts "cargo test" "cargo clippy"
+  t_round src/lib/other.ts "svelte-check" "cargo clippy"
+  t_round e2e/helpers/h.ts "e2e typecheck" "svelte-check"
+  t_round scripts/other.sh "i18n lint" "svelte-check"
+  t_round src-tauri/resources/names.v1.json "names dataset" "no openssl"
+  t_round src-tauri/tauri.conf.json "playwright e2e" "svelte-check"
+  t_round src-tauri/tests/fixtures/contract/c.json "vitest" "names dataset"
+  t_round src-tauri/tests/fixtures/contract/c.json "web build" "names dataset"
+  t_round design-demos/3-designer.html "vitest" "svelte-check"
+  t_round public/theme-boot.js "vitest" "svelte-check"
+  t_round src-tauri/src/core/guide.rs "vitest" "svelte-check"
+  t_round src-tauri/src/core/tests/snapshots/s.snap "vitest" "names dataset"
+  t_round e2e/fixtures/themes/t.json "vitest" "svelte-check"
+  t_round e2e/fixtures/themes/t.json "timing tests" "cargo clippy"
+  t_round src/lib/research/opens.ts "cargo test" "cargo clippy"
+  t_round e2e/fixtures/images/i.png "cargo test" "svelte-check"
+  t_round e2e/real/startup.js "i18n lint" "svelte-check"
+  t_round scripts/disk-guard.sh "build-linux" "build-win"
+  t_round src-tauri/src/core/project/gitattributes.txt "xbuild-spike" "exe + setup exist"
+  t_round crates/xbuild-spike/main.rs "xbuild-spike" "cargo clippy"
+  t_round scripts/epubcheck.sh "epubcheck" "names dataset"
+  t_round scripts/check-bundle.ts "bundle" "names dataset"
+  t_round scripts/check-noai.ts "no-AI dist" "names dataset"
+  t_round scripts/release.ts "no-AI dist" "names dataset"
+  t_round scripts/build-win.sh "build-win" "build-linux"
+  t_round scripts/build-linux.sh "build-linux" "names dataset"
+  t_round scripts/build-staging.sh "staging build order" "build-win" "build-linux"
+  t_round scripts/check-noai.ts "staging build order" "build-win"
+  t_round scripts/release.ts "staging build order" "build-win"
+  t_round scripts/disk-guard.sh "staging build order" "build-win"
+  t_round src-tauri/tauri.staging.conf.json "staging build order" "names dataset"
+  t_round docs/themes.md "vitest" "cargo clippy"
+  t_round docs/themes.md "timing tests" "cargo clippy"
+  t_round docs/sync.md "update config" "cargo clippy" "playwright e2e" "build-win"
+  t_round AGENTS.md "update config" "exe + setup exist" "cargo clippy"
+  t_round CLAUDE.md "update config" "exe + setup exist" "cargo clippy"
+  t_round README.md "update config" "exe + setup exist" "cargo clippy"
+  t_round CONTRIBUTING.md "update config" "exe + setup exist" "cargo clippy"
+  t_round LICENSE "update config" "exe + setup exist" "cargo clippy"
+  t_round_changes index.html "exe + setup exist"
+  t_round_changes package.json "cargo test"
+  t_round_changes Cargo.toml "sans-IO sync"
+  t_round_changes Cargo.lock "no openssl"
+  t_round_changes Cargo.lock "no-sync deps"
+  t_round_changes src-tauri/.cargo/config.toml "no openssl"
+  t_round_changes .cargo/config.toml "exe + setup exist"
+  t_round_changes .env "exe + setup exist"
+  t_round_changes scripts/gate.sh "cargo clippy"
+  t_round_changes scripts/gate.sh "names dataset"
+  t_round_untracked src/café.md "vitest" "cargo clippy"
+  t_round_untracked docs/probe.md "update config" "cargo clippy"
+  t_round_untracked src/probe2.ts "svelte-check" "cargo clippy"
+  t_round src-tauri/src/sync/hosted_fake/floor-count "cargo test (sync)" "cargo test" "cargo test --features ai" "ts-rs types clean" "names dataset"
+  t_round src-tauri/src/sync/hosted_fake/floor-count "no-AI deps" "no openssl" "names dataset"
+
+  # The sync step's sibling key: the HEAD id plus the listed paths' content at that
+  # commit. A throwaway kalem-sync-shaped repo under $TMPDIR stands in
+  # (KALEM_SYNC_DIR points at it; never the real sibling): an uncommitted edit
+  # neither changes the key nor reaches the HEAD worktree the step tests; a new
+  # commit changes the key; a commit outside the listed paths does not; a missing
+  # sibling hashes as `none`; and the worktree is gone after the step's helpers
+  # run. And no repo-side inputs key moves when the sibling changes: the hash
+  # joins only the sync step's reuse key (the wiring beside the burn-in's base),
+  # never inputs_of.
+  local sib_repo sib_h0 sib_h1 k_sync0 k_cargo0 k_names0 sib_wt
+  sib_repo=$tmp/sibling
+  mkdir -p "$sib_repo" || { fail "sibling" "cannot make $sib_repo"; return 1; }
+  ( cd "$sib_repo" || exit 1
+    git init -q . || exit 1
+    git config user.email selftest@kalem.test
+    git config user.name selftest
+    mkdir -p fake contract docs
+    printf 'fake\n' >fake/fake.ts
+    printf 'contract\n' >contract/case.json
+    printf 'pkg\n' >package.json
+    printf 'lock\n' >bun.lock
+    printf 'docs\n' >docs/note.md
+    git add -A || exit 1
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm init || exit 1
+  ) || { fail "sibling" "cannot init $sib_repo"; return 1; }
+  s_hash() { KALEM_SYNC_DIR=$sib_repo sibling_hash; }
+  s_head() { KALEM_SYNC_DIR=$sib_repo sibling_head; }
+  s_commit() { # <file> <msg>: append a probe line and commit it
+    printf 'probe\n' >>"$sib_repo/$1"
+    (cd "$sib_repo" && git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qam "$2") ||
+      { fail "$1" "commit failed"; return 1; }
+  }
+  s_round_dirty() { # <file>: an uncommitted edit to it changes no key; then restore
+    local h0 h1
+    h0=$(s_hash)
+    printf 'probe\n' >>"$sib_repo/$1"
+    h1=$(s_hash)
+    (cd "$sib_repo" && git checkout -q -- "$1") || { fail "$1" "restore failed"; return; }
+    if [ "$h1" = "$h0" ]; then ok "an uncommitted edit to $1 changes no key"; else fail "sibling hash" "changed on an uncommitted edit to $1"; fi
+  }
+  s_round_dirty fake/fake.ts
+  s_round_dirty contract/case.json
+  s_round_dirty package.json
+  s_round_dirty bun.lock
+  # the dirty flag and the HEAD worktree, with an uncommitted edit in place
+  printf 'probe-dirty\n' >>"$sib_repo/fake/fake.ts"
+  if KALEM_SYNC_DIR=$sib_repo sibling_dirty; then ok "the sibling reads dirty with an uncommitted edit"; else fail "sibling dirty" "clean despite an uncommitted edit"; fi
+  sib_wt=$(sync_head_prepare "$sib_repo") || fail "sibling worktree" "prepare failed"
+  if [ -n "${sib_wt:-}" ]; then
+    if grep -q probe-dirty "$sib_wt/fake/fake.ts" 2>/dev/null; then
+      fail "sibling worktree" "the uncommitted edit reaches what runs"
+    else
+      ok "the uncommitted edit never reaches the HEAD worktree"
+    fi
+    if [ "$(git -C "$sib_wt" rev-parse HEAD 2>/dev/null)" = "$(s_head)" ]; then
+      ok "the worktree is the keyed HEAD"
+    else
+      fail "sibling worktree" "not at the keyed HEAD"
+    fi
+    sync_head_cleanup "$sib_repo" "$sib_wt"
+    if [ -e "$sib_wt" ] || git -C "$sib_repo" worktree list 2>/dev/null | grep -q kalem-gate-head; then
+      fail "sibling worktree" "still there after cleanup"
+    else
+      ok "the worktree is gone after the step"
+    fi
+    if git -C "$sib_repo" status --porcelain 2>/dev/null | grep -q kalem-gate-head; then
+      fail "sibling worktree" "dirties the sibling's status"
+    else
+      ok "the worktree never dirties the sibling's status"
+    fi
+  fi
+  (cd "$sib_repo" && git checkout -q -- fake/fake.ts) || fail "fake/fake.ts" "restore failed"
+  if KALEM_SYNC_DIR=$sib_repo sibling_dirty; then fail "sibling dirty" "dirty on a clean tree"; else ok "the sibling reads clean on a clean tree"; fi
+  # a new commit moves the key; the key is HEAD-keyed, so any commit moves it, even
+  # outside the listed paths, while its listed-paths component (after the last `-`)
+  # moves only with those paths
+  sib_h0=$(s_hash)
+  s_commit fake/fake.ts probe-fake || return 1
+  sib_h1=$(s_hash)
+  if [ "$sib_h1" != "$sib_h0" ]; then ok "the sibling hash changes on a new commit touching fake/fake.ts"; else fail "sibling hash" "unchanged after committing fake/fake.ts"; fi
+  if [ "${sib_h1##*-}" != "${sib_h0##*-}" ]; then ok "the listed-paths component changes with fake/fake.ts"; else fail "sibling hash" "listed-paths component unchanged after committing fake/fake.ts"; fi
+  sib_h0=$(s_hash)
+  s_commit docs/note.md probe-docs || return 1
+  sib_h1=$(s_hash)
+  if [ "$sib_h1" != "$sib_h0" ]; then ok "any new sibling commit moves the key (HEAD-keyed)"; else fail "sibling hash" "unchanged after a new commit"; fi
+  if [ "${sib_h1##*-}" = "${sib_h0##*-}" ]; then ok "the listed-paths component ignores a commit outside its paths (docs/note.md)"; else fail "sibling hash" "listed-paths component changed on docs/note.md"; fi
+  if [ "$(KALEM_SYNC_DIR=$tmp/no-such-sibling sibling_hash)" = none ]; then
+    ok "a missing sibling hashes as none"
+  else
+    fail "sibling hash" "a missing sibling is not none"
+  fi
+  local suf_nosib suf_rel suf_req suf_serve suf_present suf_file suf_link
+  suf_nosib=$(KALEM_SYNC_DIR=$tmp/no-such-sibling KALEM_SYNC_SERVE_PATH="" release=0 sync_require_fake_env="" sync_step_suffix)
+  suf_rel=$(KALEM_SYNC_DIR=$tmp/no-such-sibling KALEM_SYNC_SERVE_PATH="" release=1 sync_require_fake_env="" sync_step_suffix)
+  suf_req=$(KALEM_SYNC_DIR=$tmp/no-such-sibling KALEM_SYNC_SERVE_PATH="" release=0 sync_require_fake_env=1 sync_step_suffix)
+  suf_serve=$(KALEM_SYNC_DIR=$tmp/no-such-sibling KALEM_SYNC_SERVE_PATH=/tmp/fake.ts release=0 sync_require_fake_env="" sync_step_suffix)
+  suf_present=$(KALEM_SYNC_DIR=$sib_repo KALEM_SYNC_SERVE_PATH="" release=0 sync_require_fake_env="" sync_step_suffix)
+  : >"$tmp/not-a-dir"
+  ln -s "$tmp/dangling-target" "$tmp/dangling-link"
+  suf_file=$(KALEM_SYNC_DIR=$tmp/not-a-dir KALEM_SYNC_SERVE_PATH="" release=0 sync_require_fake_env="" sync_step_suffix)
+  suf_link=$(KALEM_SYNC_DIR=$tmp/dangling-link KALEM_SYNC_SERVE_PATH="" release=0 sync_require_fake_env="" sync_step_suffix)
+  if [ "$suf_nosib" = no-sibling-none ] && [ "$suf_rel" = strict-none ] && [ "$suf_req" = strict-none ] &&
+     [ "$suf_serve" = strict-none ] && [ "$suf_file" = strict-none ] && [ "$suf_link" = strict-none ] &&
+     [ "$suf_present" = "strict-$(s_hash)" ]; then
+    ok "sync_step_suffix isolates contributor no-sibling runs from strict (--release, REQUIRE_FAKE, SERVE_PATH, file/symlink, present sibling)"
+  else
+    fail "sync_step_suffix" "got nosib=$suf_nosib rel=$suf_rel req=$suf_req serve=$suf_serve file=$suf_file link=$suf_link present=$suf_present"
+  fi
+  k_sync0=$(t_key "cargo test (sync)"); k_cargo0=$(t_key "cargo test"); k_names0=$(t_key "names dataset")
+  s_commit fake/fake.ts probe-again || return 1
+  if [ "$(t_key "cargo test (sync)")" = "$k_sync0" ] &&
+     [ "$(t_key "cargo test")" = "$k_cargo0" ] &&
+     [ "$(t_key "names dataset")" = "$k_names0" ]; then
+    ok "a new sibling commit moves no repo-side inputs key"
+  else
+    fail "sibling key" "a repo-side inputs key moved when the sibling changed"
+  fi
+
+  # changed_files() fallback: a local branch without @{upstream} falls back to merge-base
+  # with origin/main so non-build commits do not trigger build-win; with neither, it fails closed.
+  local cf_repo cf_out
+  cf_repo=$tmp/changed-files
+  mkdir -p "$cf_repo" || { fail "changed_files" "cannot make $cf_repo"; return 1; }
+  ( cd "$cf_repo" || exit 1
+    git init -q -b main . || exit 1
+    git config user.email selftest@kalem.test
+    git config user.name selftest
+    printf 'a\n' >note.txt
+    git add note.txt || exit 1
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm init || exit 1
+  ) || { fail "changed_files" "cannot init $cf_repo"; return 1; }
+  cf_out=$(cd "$cf_repo" && changed_files)
+  if [ "$cf_out" = no-upstream ]; then
+    ok "changed_files fails closed with neither @{upstream} nor origin/main"
+  else
+    fail "changed_files" "expected no-upstream without remote, got: $cf_out"
+  fi
+  ( cd "$cf_repo" || exit 1
+    git update-ref refs/remotes/origin/main HEAD || exit 1
+    git checkout -qb local-land || exit 1
+    mkdir -p crates/kalem-sync-engine/src
+    printf '// sync\n' >crates/kalem-sync-engine/src/probe.rs
+    git add crates/kalem-sync-engine/src/probe.rs || exit 1
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm sync-change || exit 1
+  ) || { fail "changed_files" "cannot setup origin/main branch"; return 1; }
+  cf_out=$(cd "$cf_repo" && changed_files)
+  if [ "$cf_out" = "crates/kalem-sync-engine/src/probe.rs" ] && ! grep -qE "$BUILD_PATHS" <<<"$cf_out"; then
+    ok "changed_files falls back to origin/main on a local branch without @{upstream}"
+  else
+    fail "changed_files" "unexpected fallback output: $cf_out"
+  fi
+  printf 'x\n' >"$cf_repo/Cargo.toml"
+  cf_out=$(cd "$cf_repo" && changed_files)
+  if grep -qE "$BUILD_PATHS" <<<"$cf_out"; then
+    ok "changed_files fallback still catches BUILD_PATHS edits"
+  else
+    fail "changed_files" "fallback missed Cargo.toml in BUILD_PATHS (got: $cf_out)"
+  fi
+
+  # Sync E3 commit G: the sync floor check proves itself on fixtures (never the
+  # repo): a floor file listing a row that was not seen fails naming it; the
+  # count, the pass, and the pre-commit-5 "none yet" state are covered too.
+  local fl_repo fl_out
+  fl_repo=$tmp/floor
+  mkdir -p "$fl_repo" || { fail "floor" "cannot make $fl_repo"; return 1; }
+  printf 'test sync::hosted_fake::a ... ok\ntest sync::hosted_fake::b ... ok\ntest core::project::x ... ok\ntest sync::hosted_fake::c ... FAILED\n' >"$fl_repo/cap"
+  printf '2\n' >"$fl_repo/floor-count"
+  printf 'method\troute\tstatus\tcode\nPOST\t/challenge\t201\t\nGET\t/meta\t200\t\n' >"$fl_repo/floor.tsv"
+  printf 'POST\t/challenge\t201\n' >"$fl_repo/seen"
+  if fl_out=$(check_sync_floor "$fl_repo/cap" "$fl_repo/seen" "$fl_repo" 2>&1); then
+    fail "floor check" "a floor row that was not seen did not fail"
+  elif grep -q '/meta' <<<"$fl_out"; then
+    ok "the floor check fails naming a floor row that was not seen"
+  else
+    fail "floor check" "failed without naming the unseen row (got: $fl_out)"
+  fi
+  printf 'GET\t/meta\t200\n' >>"$fl_repo/seen"
+  if fl_out=$(check_sync_floor "$fl_repo/cap" "$fl_repo/seen" "$fl_repo" 2>&1); then
+    ok "the floor check passes when every row was seen"
+  else
+    fail "floor check" "failed with every row seen (got: $fl_out)"
+  fi
+  printf '3\n' >"$fl_repo/floor-count"
+  if fl_out=$(check_sync_floor "$fl_repo/cap" "$fl_repo/seen" "$fl_repo" 2>&1); then
+    fail "floor check" "a wrong floor-count did not fail"
+  elif grep -q 'floor-count' <<<"$fl_out"; then
+    ok "the floor check fails when the count differs from floor-count"
+  else
+    fail "floor check" "failed without naming floor-count (got: $fl_out)"
+  fi
+  mkdir -p "$fl_repo/empty"
+  printf 'test core::project::x ... ok\n' >"$fl_repo/empty-cap"
+  : >"$fl_repo/empty-seen"
+  if fl_out=$(check_sync_floor "$fl_repo/empty-cap" "$fl_repo/empty-seen" "$fl_repo/empty" 2>&1); then
+    if grep -q 'none yet' <<<"$fl_out"; then
+      ok "the floor check prints 'floor: none yet' with no floor files and no fake-backed tests"
+    else
+      fail "floor check" "the empty floor passed silently (got: $fl_out)"
+    fi
+  else
+    fail "floor check" "the empty floor failed (got: $fl_out)"
+  fi
+
+  # files_id rounds: each step hashes only its own files on disk (never the real target/:
+  # the KALEM_* overrides stand in, so no real PASS is voided; fast=0, because in --fast
+  # mode cargo test hashes `-`). Changing one output changes its steps' hashes while the
+  # rest stand still; an unrelated file in target/ (a test binary beside the exes, which
+  # the old whole-dir hash covered) changes none; a missing output hashes unlike a present
+  # one. The maker/reader pairs still share their files (cargo test + epubcheck, build-win
+  # + exe + setup exist).
+  f_root=$tmp/files
+  mkdir -p "$f_root/flavours/plain" "$f_root/flavours/ai" "$f_root/flavours/stub" "$f_root/linux/plain" "$f_root/linux/ai" \
+    "$f_root/dist/assets" "$f_root/dist-ai" "$f_root/fixtures" ||
+    { fail "files throwaway" "cannot make $f_root"; return 1; }
+  printf 'plain-exe\n' >"$f_root/flavours/plain/kalem.exe"
+  printf 'plain-setup\n' >"$f_root/flavours/plain/kalem_0.1.0_x64-setup.exe"
+  printf 'ai-exe\n' >"$f_root/flavours/ai/kalem.exe"
+  printf 'ai-mcp\n' >"$f_root/flavours/ai/kalem-mcp.exe"
+  printf 'ai-setup\n' >"$f_root/flavours/ai/kalem-ai_0.1.0_x64-setup.exe"
+  printf 'plain-stub\n' >"$f_root/flavours/stub/kalem-installer.exe"
+  printf 'ai-stub\n' >"$f_root/flavours/stub/kalem-ai-installer.exe"
+  printf 'kalem\n' >"$f_root/linux/plain/kalem"
+  printf 'deb\n' >"$f_root/linux/plain/kalem_0.1.0_amd64.deb"
+  printf 'kalem\n' >"$f_root/linux/ai/kalem"
+  printf 'mcp\n' >"$f_root/linux/ai/kalem-mcp"
+  printf 'deb\n' >"$f_root/linux/ai/kalem-ai_0.1.0_amd64.deb"
+  printf 'index\n' >"$f_root/dist/index.html"
+  printf 'js\n' >"$f_root/dist/assets/app.js"
+  printf 'ai-index\n' >"$f_root/dist-ai/index.html"
+  printf 'epub\n' >"$f_root/fixtures/book.epub"
+  f_id() { # <step>: files_id with the throwaway outputs standing in for the real ones
+    ( fast=0 fixtures="$f_root/fixtures" \
+      KALEM_FLAVOURS_DIR="$f_root/flavours" KALEM_FLAVOURS_LINUX_DIR="$f_root/linux" \
+      KALEM_DIST_DIR="$f_root/dist" KALEM_DIST_AI_DIR="$f_root/dist-ai" \
+      files_id "$1" )
+  }
+  # f_probe <file> <changed...> + <unchanged...>: appending to the file changes the first
+  # group's files hashes and none of the second's; then it is truncated back.
+  f_probe() {
+    local file=$1 bad=0 in_ch=1 id h1
+    shift
+    local -a ch=() un=()
+    for id in "$@"; do
+      if [ "$id" = + ]; then in_ch=0; continue; fi
+      if [ "$in_ch" = 1 ]; then ch+=("$id"); else un+=("$id"); fi
+    done
+    [ -f "$f_root/$file" ] || { fail "files round" "missing throwaway file $file"; return; }
+    local -A h0=()
+    for id in "${ch[@]}" "${un[@]}"; do h0[$id]=$(f_id "$id"); done
+    printf 'probe\n' >>"$f_root/$file"
+    for id in "${ch[@]}"; do
+      h1=$(f_id "$id")
+      [ "$h1" != "${h0[$id]}" ] || { fail "$id files" "unchanged after changing $file"; bad=1; }
+    done
+    for id in "${un[@]}"; do
+      h1=$(f_id "$id")
+      [ "$h1" = "${h0[$id]}" ] || { fail "$id files" "changed after changing $file (outside its files)"; bad=1; }
+    done
+    truncate -s -6 "$f_root/$file" || { fail "$file" "restore failed"; return; }
+    [ "$bad" = 0 ] && ok "files: $file changes ${ch[*]}; ${un[*]} stand"
+  }
+  f_probe flavours/plain/kalem.exe "build-win" "exe + setup exist" "no-AI gate" + \
+    "web build" "build-linux" "cargo test"
+  f_probe flavours/stub/kalem-installer.exe "build-win" "exe + setup exist" "no-AI gate" + \
+    "web build" "build-linux" "cargo test"
+  f_probe dist/assets/app.js "web build" "bundle" "no-AI dist" "no-AI gate" + \
+    "build-win" "build-linux" "cargo test"
+  f_probe dist-ai/index.html "web build" "no-AI dist" + "build-win" "cargo test"
+  f_probe fixtures/book.epub "cargo test" "epubcheck" + "build-win" "web build"
+  f_probe linux/ai/kalem "build-linux" "no-AI gate (Linux)" + "build-win" "web build" "cargo test"
+  # an unrelated file in target/ (a test binary beside the exes) changes no step's hash
+  f_unrelated() {
+    local id bad=0
+    local -A h0=()
+    for id in "build-win" "exe + setup exist" "no-AI gate" "web build" "bundle" "no-AI dist" \
+      "build-linux" "no-AI gate (Linux)" "cargo test" "epubcheck"; do h0[$id]=$(f_id "$id"); done
+    mkdir -p "$f_root/flavours/debug"
+    printf 'test-binary\n' >"$f_root/flavours/debug/kalem-test-binary"
+    for id in "build-win" "exe + setup exist" "no-AI gate" "web build" "bundle" "no-AI dist" \
+      "build-linux" "no-AI gate (Linux)" "cargo test" "epubcheck"; do
+      [ "$(f_id "$id")" = "${h0[$id]}" ] || { fail "$id files" "changed by an unrelated file in target/"; bad=1; }
+    done
+    rm -f "$f_root/flavours/debug/kalem-test-binary"
+    [ "$bad" = 0 ] && ok "files: an unrelated file in target/ changes no step's hash"
+  }
+  f_unrelated
+  # a missing output hashes unlike a present one (presence, not just content)
+  f_missing() {
+    local h0="$1" h1
+    mv "$f_root/flavours/ai/kalem-ai_0.1.0_x64-setup.exe" "$f_root/ai-setup.bak" ||
+      { fail "build-win files" "cannot move the setup aside"; return; }
+    h1=$(f_id "build-win")
+    [ "$h1" != "$h0" ] || fail "build-win files" "a missing setup hashes like a present one"
+    mv "$f_root/ai-setup.bak" "$f_root/flavours/ai/kalem-ai_0.1.0_x64-setup.exe" ||
+      { fail "build-win files" "restore failed"; return; }
+    [ "$(f_id "build-win")" = "$h0" ] || { fail "build-win files" "restore changed the hash"; return; }
+    ok "files: a missing setup hashes unlike a present one"
+  }
+  f_missing "$(f_id "build-win")"
+
+  # steps that share one set with a proven representative above
+  st_same() {
+    [ "${_spec_of[$1]}" = "${_spec_of[$2]}" ] && ok "$1 shares its inputs with $2" ||
+      fail "$1 vs $2" "inputs differ"
+  }
+  st_same "cargo fmt --check" "cargo clippy"
+  st_same "cargo clippy (Windows)" "cargo clippy"
+  st_same "cargo test --features ai" "cargo test"
+  st_same "cargo test (engine)" "sans-IO sync"
+  st_same "ts-rs types clean" "cargo test"
+  st_same "updater deps" "no openssl"
+  st_same "playwright perf" "playwright e2e"
+  st_same "playwright e2e review" "playwright e2e"
+  st_same "playwright burn-in" "playwright e2e"
+  st_same "no-AI gate" "no-AI dist"
+  st_same "no-AI gate (Linux)" "no-AI dist"
+  st_same "step inputs self-test" "update config"
+
+  # the sans-IO greps prove themselves on samples under the self-test's own temp dir
+  # (never the repo): every banned pattern hits its one-line sample, a clean sample hits
+  # nothing, and std::env hits outside src/sim/ only. The step's own greps run them.
+  local sans sans_hits sans_want sans_got sans_clean sans_env
+  sans=$tmp/sansio
+  mkdir -p "$sans/bad" "$sans/clean" "$sans/env/src/sim" ||
+    { fail "sans-IO probes" "cannot make $sans"; return 1; }
+  cat >"$sans/bad/engine.rs" <<'SAMPLES'
+use std::net::TcpListener;
+tokio::spawn(async {});
+let _client = reqwest::blocking::get(url);
+let _text = std::fs::read_to_string(path);
+let _handle = std::thread::spawn(work);
+let _wait = std::time::Duration::from_secs(1);
+let _child = std::process::Command::new("true");
+let _dir = std::path::Path::new("x");
+let _in = std::io::stdin().lock();
+let _out = std::io::stdout().lock();
+let _err = std::io::stderr().lock();
+print!("quiet");
+println!("loud");
+eprint!("err");
+eprintln!("err line");
+dbg!(value);
+let _start = Instant::now();
+let _wall = SystemTime::now();
+let _epoch = UNIX_EPOCH;
+let _map: HashMap<String, String>;
+let _set: HashSet<String>;
+let _rnd = RandomState::new();
+use std::{collections::BTreeMap};
+use std::*;
+use std as core_std;
+extern crate std;
+SAMPLES
+  cat >"$sans/clean/clean.rs" <<'SAMPLES'
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+// a hash map in words, and instant coffee, are fine here
+fn lookup(map: &BTreeMap<String, String>) -> Option<&String> { map.get("k") }
+SAMPLES
+  printf 'let _home = std::env::var("HOME"); // unlike src/sim/seed.rs\n' >"$sans/env/src/engine.rs"
+  printf 'let _seed = std::env::var("KALEM_SEED");\n' >"$sans/env/src/sim/seed.rs"
+  sans_want=$(wc -l <"$sans/bad/engine.rs")
+  if sans_hits=$(sans_io_src_hits "$sans/bad"); then
+    sans_got=$(printf '%s\n' "$sans_hits" | wc -l)
+    [ "$sans_got" -eq "$sans_want" ] && ok "the sans-IO grep hits each banned-pattern sample ($sans_got/$sans_want)" ||
+      fail "sans-IO probes" "hit $sans_got of $sans_want samples: $sans_hits"
+  else
+    fail "sans-IO probes" "the sans-IO grep hit none of its samples"
+  fi
+  if sans_clean=$(sans_io_src_hits "$sans/clean" 2>/dev/null); then
+    fail "sans-IO probes" "the sans-IO grep hits the clean sample: $sans_clean"
+  else
+    ok "the sans-IO grep misses the clean sample (BTreeMap, 'hash map' in words)"
+  fi
+  sans_env=$(sans_io_env_hits "$sans/env" 2>/dev/null || true)
+  if [ -n "$sans_env" ] && grep -q 'engine\.rs' <<<"$sans_env" && ! grep -q 'sim/seed\.rs:' <<<"$sans_env"; then
+    ok "std::env hits outside src/sim/ only (a same-line mention hides nothing)"
+  else
+    fail "sans-IO probes" "std::env probe wrong: '$sans_env'"
+  fi
+
+  # the burn-in's comparison base resolves the upstream branch first, then the merge-base
+  # with origin/main, then main, and fails with no base at all (a throwaway repo: branch
+  # `work` one commit past `main`, so each fallback resolves a different sha)
+  local base_repo base_a base_b base_got
+  base_repo=$tmp/base
+  mkdir -p "$base_repo" || { fail "burn-in base" "cannot make $base_repo"; return 1; }
+  ( cd "$base_repo" || exit 1
+    git init -q . || exit 1
+    git config user.email selftest@kalem.test
+    git config user.name selftest
+    printf 'a\n' >f && git add f || exit 1
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm a || exit 1
+    git checkout -qb work || exit 1
+    printf 'b\n' >>f || exit 1
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qam b || exit 1
+  ) || { fail "burn-in base" "cannot init $base_repo"; return 1; }
+  base_a=$(git -C "$base_repo" rev-parse HEAD~1)
+  base_b=$(git -C "$base_repo" rev-parse HEAD)
+  git -C "$base_repo" branch -D main >/dev/null 2>&1 || true
+  base_got=$(cd "$base_repo" && burn_in_base 2>/dev/null) &&
+    fail "burn-in base" "resolved '$base_got' with no base to compare with" ||
+    ok "the burn-in base fails with no upstream, origin/main or main"
+  git -C "$base_repo" branch -f main HEAD~1 >/dev/null
+  base_got=$(cd "$base_repo" && burn_in_base 2>/dev/null)
+  [ "$base_got" = "$base_a" ] && ok "the burn-in base falls back to the merge-base with main" ||
+    fail "burn-in base" "main fallback gave '$base_got', want '$base_a'"
+  git -C "$base_repo" update-ref refs/remotes/origin/main HEAD
+  base_got=$(cd "$base_repo" && burn_in_base 2>/dev/null)
+  [ "$base_got" = "$base_b" ] && ok "the burn-in base prefers origin/main over main" ||
+    fail "burn-in base" "origin/main gave '$base_got', want '$base_b'"
+  git -C "$base_repo" branch --set-upstream-to=main >/dev/null
+  base_got=$(cd "$base_repo" && burn_in_base 2>/dev/null)
+  [ "$base_got" = "$base_a" ] && ok "the burn-in base prefers the upstream branch" ||
+    fail "burn-in base" "upstream gave '$base_got', want '$base_a'"
+
+  # keep_e2e_artifacts copies a failing test's folder (trace.zip or test-failed-*.png)
+  # into the run's log folder and leaves a passing one behind (a fake output dir here;
+  # sparse files stand in for the 200 MB cap without costing disk)
+  local fake_out logs_saved keep_out
+  fake_out=$tmp/fake-e2e-out
+  mkdir -p "$fake_out/pass-test-chromium" "$fake_out/fail-trace-chromium" "$fake_out/fail-shot-ai" \
+    "$fake_out/big1-chromium" "$fake_out/big2-chromium" "$fake_out/meta-guard-x-chromium" "$tmp/fake-logs" "$tmp/empty-out" ||
+    { fail "e2e artifacts" "cannot make $fake_out"; return 1; }
+  touch "$fake_out/pass-test-chromium/attachment.txt"
+  touch "$fake_out/fail-trace-chromium/trace.zip" "$fake_out/fail-shot-ai/test-failed-1.png" \
+    "$fake_out/meta-guard-x-chromium/trace.zip"
+  truncate -s 150M "$fake_out/big1-chromium/trace.zip" "$fake_out/big2-chromium/trace.zip" 2>/dev/null ||
+    { fail "e2e artifacts" "truncate failed"; return 1; }
+  logs_saved=${logs:-}
+  logs=$tmp/fake-logs
+  ran["playwright e2e"]=1
+  keep_out=$(keep_e2e_artifacts "$fake_out" e2e "playwright e2e")
+  grep -qF "kept 3 failing-test folder(s) in $tmp/fake-logs/e2e-artifacts/e2e" <<<"$keep_out" ||
+    fail "e2e artifacts" "no kept-3 summary line (got: $keep_out)"
+  grep -qF "skipped 1 folder(s) over the 200 MB cap" <<<"$keep_out" ||
+    fail "e2e artifacts" "no skipped-1 cap line (got: $keep_out)"
+  { [ -f "$tmp/fake-logs/e2e-artifacts/e2e/fail-trace-chromium/trace.zip" ] &&
+    [ -f "$tmp/fake-logs/e2e-artifacts/e2e/fail-shot-ai/test-failed-1.png" ] &&
+    [ -f "$tmp/fake-logs/e2e-artifacts/e2e/big1-chromium/trace.zip" ] &&
+    [ ! -e "$tmp/fake-logs/e2e-artifacts/e2e/big2-chromium" ] &&
+    [ ! -e "$tmp/fake-logs/e2e-artifacts/e2e/pass-test-chromium" ] &&
+    [ ! -e "$tmp/fake-logs/e2e-artifacts/e2e/meta-guard-x-chromium" ]; } ||
+    fail "e2e artifacts" "copied $(ls "$tmp/fake-logs/e2e-artifacts/e2e" 2>/dev/null | paste -sd' ' -), want big1 fail-shot fail-trace only"
+  grep -qF "kept 3 failing-test folder(s)" "$tmp/fake-logs/playwright_e2e.log" 2>/dev/null ||
+    fail "e2e artifacts" "the step log names no folder"
+  keep_out=$(keep_e2e_artifacts "$tmp/empty-out" e2e "playwright e2e")
+  [ -z "$keep_out" ] || fail "e2e artifacts" "an empty output dir prints '$keep_out'"
+  unset 'ran[playwright e2e]'
+  keep_out=$(keep_e2e_artifacts "$fake_out" e2e "playwright e2e")
+  [ -z "$keep_out" ] || fail "e2e artifacts" "an unrun step prints '$keep_out'"
+  logs=$logs_saved; [ -n "$logs" ] || unset logs
+  [ "$fails" = 0 ] && ok "keep_e2e_artifacts keeps failing-test folders only, capped, and says where"
+
+  # remote e2e: opt-in conf parsing, honest runner-fingerprint keying (isolated to playwright e2e),
+  # live-fingerprint override on pass, no fallback on real failure, and local fallback on exit 75
+  # or missing/invalid runner/output. Uses a throwaway conf and fake runner under $tmp.
+  local re_dir re_conf re_runner re_logs re_state re_k0 re_k1 re_k2 re_k3 re_k4 re_k_other0 re_out re_rc re_ov
+  re_dir=$tmp/remote-e2e
+  re_conf=$re_dir/remote-e2e.conf
+  re_runner=$re_dir/fake-runner.sh
+  re_logs=$re_dir/logs
+  re_state=$re_dir/state
+  mkdir -p "$re_logs" "$re_state" || { fail "remote e2e" "cannot make $re_dir"; return 1; }
+  re_k0=$(remote_e2e_step_key "abc-env0" "$re_conf" "run1" || true)
+  [ "$re_k0" = "abc-env0" ] || fail "remote e2e" "absent conf changed local key (got '$re_k0')"
+  cat >"$re_runner" <<'RUNNER'
+#!/usr/bin/env bash
+set -euo pipefail
+dir=$(dirname "$0")
+case "${1:-}" in
+  fingerprint)
+    cat "$dir/fp.txt" ;;
+  run)
+    fp_out="" logs_dir=""
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --fp-out) fp_out=$2; shift 2 ;;
+        --logs) logs_dir=$2; shift 2 ;;
+        --) break ;;
+        *) shift ;;
+      esac
+    done
+    mode=$(cat "$dir/mode.txt")
+    case "$mode" in
+      pass)
+        cat "$dir/live-fp.txt" >"$fp_out"
+        printf '{"verdict":"PASS"}\n' >"$logs_dir/e2e-shadow.json"
+        exit 0 ;;
+      fail)
+        cat "$dir/live-fp.txt" >"$fp_out"
+        exit 1 ;;
+      preempt)
+        printf '{"partial":true}\n' >"$logs_dir/e2e-shadow.json"
+        exit 75 ;;
+      missing-fp)
+        exit 0 ;;
+    esac ;;
+esac
+RUNNER
+  chmod +x "$re_runner"
+  printf 'vm_image=img1\nbun_version=1.3.14\nplaywright_version=1.50\nvm_fonts_hash=f1\n' >"$re_dir/fp.txt"
+  printf 'vm_image=img1\nbun_version=1.3.14\nplaywright_version=1.50\nvm_fonts_hash=f1\n' >"$re_dir/live-fp.txt"
+  printf '# local remote runner config\n\nrunner = %s\n' "$re_runner" >"$re_conf"
+  re_k_other0=$(t_key "cargo test")
+  re_k1=$(remote_e2e_step_key "abc-env0" "$re_conf" "run1" || true)
+  [ "$re_k1" != "abc-env0" ] || fail "remote e2e" "remote key matched local key"
+  printf 'vm_image=img2\nbun_version=1.3.14\nplaywright_version=1.50\nvm_fonts_hash=f1\n' >"$re_dir/fp.txt"
+  re_k2=$(remote_e2e_step_key "abc-env0" "$re_conf" "run1" || true)
+  [ "$re_k2" != "$re_k1" ] || fail "remote e2e" "VM image change kept the same key"
+  printf 'vm_image=img2\nbun_version=1.3.15\nplaywright_version=1.50\nvm_fonts_hash=f1\n' >"$re_dir/fp.txt"
+  re_k3=$(remote_e2e_step_key "abc-env0" "$re_conf" "run1" || true)
+  [ "$re_k3" != "$re_k2" ] || fail "remote e2e" "Bun version change kept the same key"
+  printf '# runner script edit\n' >>"$re_runner"
+  re_k4=$(remote_e2e_step_key "abc-env0" "$re_conf" "run1" || true)
+  [ "$re_k4" != "$re_k3" ] || fail "remote e2e" "runner script replacement kept the same key"
+  [ "$(t_key "cargo test")" = "$re_k_other0" ] || fail "remote e2e" "remote conf moved another step's key"
+  re_local_stub() { printf 'LOCAL:%s:%s\n' "$1" "$2" >"$re_dir/local-ran"; return 0; }
+  logs_saved=${logs:-}
+  local state_saved=${state:-} run_saved=${run:-} mode_saved=${mode:-} burn_saved=${burn_base:-} hist_saved=${historical:-}
+  logs=$re_logs state=$re_state run=selftest-run mode=commit burn_base="" historical=0
+  # pass: runs remote, writes live fingerprint override, never runs local
+  printf 'pass\n' >"$re_dir/mode.txt"
+  printf 'vm_image=img-live\nbun_version=1.3.14\nplaywright_version=1.50\nvm_fonts_hash=f2\n' >"$re_dir/live-fp.txt"
+  rm -f "$re_dir/local-ran" "$re_logs/.e2e-key-override" "$re_logs/e2e-shadow.json"
+  re_out=$(remote_e2e_dispatch "$re_conf" re_local_stub "abc" "env0" "abc-env0" "e2e" 2>&1); re_rc=$?
+  re_ov=$(cat "$re_logs/.e2e-key-override" 2>/dev/null || true)
+  if [ "$re_rc" != 0 ] || [ -e "$re_dir/local-ran" ] || [ "$re_ov" != "abc-env0-remote-$(remote_e2e_file_id "$re_runner")-$(remote_e2e_hash_text "$(cat "$re_dir/live-fp.txt")")" ]; then
+    fail "remote e2e pass" "rc=$re_rc local=$([ -e "$re_dir/local-ran" ] && echo yes || echo no) override='$re_ov'"
+  fi
+  # real test fail (exit 1): stays red, never falls back to local
+  printf 'fail\n' >"$re_dir/mode.txt"
+  rm -f "$re_dir/local-ran" "$re_logs/.e2e-key-override"
+  re_out=$(remote_e2e_dispatch "$re_conf" re_local_stub "abc" "env0" "abc-env0" "e2e" 2>&1); re_rc=$?
+  if [ "$re_rc" != 1 ] || [ -e "$re_dir/local-ran" ]; then
+    fail "remote e2e fail" "rc=$re_rc local=$([ -e "$re_dir/local-ran" ] && echo yes || echo no)"
+  fi
+  # preemption / unreachable (exit 75): clears partial files, logs reason, runs local under local key
+  printf 'preempt\n' >"$re_dir/mode.txt"
+  rm -f "$re_dir/local-ran" "$re_logs/.e2e-key-override"
+  re_out=$(remote_e2e_dispatch "$re_conf" re_local_stub "abc" "env0" "abc-env0" "e2e" 2>&1); re_rc=$?
+  re_ov=$(cat "$re_logs/.e2e-key-override" 2>/dev/null || true)
+  if [ "$re_rc" != 0 ] || [ "$(cat "$re_dir/local-ran" 2>/dev/null)" != "LOCAL:abc-env0:env0" ] || [ "$re_ov" != "abc-env0" ] || [ -e "$re_logs/e2e-shadow.json" ] || ! grep -q 'falling back to local' <<<"$re_out"; then
+    fail "remote e2e fallback" "rc=$re_rc local='$(cat "$re_dir/local-ran" 2>/dev/null)' override='$re_ov'"
+  fi
+  # exit 0 without fingerprint/shadow: refuses fake PASS and falls back to local
+  printf 'missing-fp\n' >"$re_dir/mode.txt"
+  rm -f "$re_dir/local-ran" "$re_logs/.e2e-key-override" "$re_logs/e2e-shadow.json"
+  re_out=$(remote_e2e_dispatch "$re_conf" re_local_stub "abc" "env0" "abc-env0" "e2e" 2>&1); re_rc=$?
+  if [ "$re_rc" != 0 ] || [ "$(cat "$re_dir/local-ran" 2>/dev/null)" != "LOCAL:abc-env0:env0" ] || ! grep -q 'refusing fake PASS' <<<"$re_out"; then
+    fail "remote e2e fake-pass guard" "rc=$re_rc out='$re_out'"
+  fi
+  # missing runner in conf: falls back to local under local key
+  printf 'runner=%s/no-such-runner\n' "$re_dir" >"$re_conf"
+  rm -f "$re_dir/local-ran" "$re_logs/.e2e-key-override"
+  re_out=$(remote_e2e_dispatch "$re_conf" re_local_stub "abc" "env0" "abc-env0" "e2e" 2>&1); re_rc=$?
+  if [ "$re_rc" != 0 ] || [ "$(cat "$re_dir/local-ran" 2>/dev/null)" != "LOCAL:abc-env0:env0" ] || [ "$(cat "$re_logs/.e2e-key-override" 2>/dev/null)" != "abc-env0" ]; then
+    fail "remote e2e missing runner" "rc=$re_rc out='$re_out'"
+  fi
+  logs=$logs_saved; [ -n "$logs" ] || unset logs
+  state=$state_saved; [ -n "$state" ] || unset state
+  run=$run_saved; [ -n "$run" ] || unset run
+  mode=$mode_saved; [ -n "$mode" ] || unset mode
+  burn_base=$burn_saved; [ -n "$burn_base" ] || unset burn_base
+  historical=$hist_saved; [ -n "$historical" ] || unset historical
+  [ "$fails" = 0 ] && ok "remote e2e: conf parsing, runner-fingerprint key isolation, live key override, and exit-75 local fallback"
+
+  # ledger reuse: a SKIP row (a quick check went red, so the step never ran) never shadows an
+  # earlier PASS on the same inputs; a later FAIL does, and a later PASS replaces it.
+  local lp_out lp_hist_saved=${history:-} lp_mode_saved=${mode:-} lp_key_saved=${stepkey0["build-win"]:-}
+  history=$tmp/ledger.tsv mode=commit
+  stepkey0["build-win"]=k-same
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    k-same commit r1 build-win PASS 9 f1 - \
+    k-same commit r2 build-win SKIP - - "a quick check failed" \
+    k-other commit r3 build-win FAIL 9 - - >"$history"
+  lp_out=$(latest_pass "build-win") || lp_out=none
+  [ "$lp_out" = "r1"$'\t'"f1" ] || fail "ledger reuse" "PASS then SKIP on the same inputs gave '$lp_out', want r1's PASS"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' k-same commit r4 build-win REUSED - f1 r1 >>"$history"
+  lp_out=$(latest_pass "build-win") || lp_out=none
+  [ "$lp_out" = "r1"$'\t'"f1" ] || fail "ledger reuse" "PASS, SKIP, REUSED gave '$lp_out', want r1's PASS"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' k-same commit r5 build-win FAIL 9 - - >>"$history"
+  lp_out=$(latest_pass "build-win") && fail "ledger reuse" "PASS then FAIL on the same inputs was reused ('$lp_out')"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' k-same commit r6 build-win SKIP - - - >>"$history"
+  lp_out=$(latest_pass "build-win") && fail "ledger reuse" "FAIL then SKIP was reused ('$lp_out')"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' k-same commit r7 build-win PASS 9 f2 - \
+    k-same release r8 build-win FAIL 9 - - >>"$history"
+  lp_out=$(latest_pass "build-win") || lp_out=none
+  [ "$lp_out" = "r7"$'\t'"f2" ] || fail "ledger reuse" "a newer PASS after a FAIL gave '$lp_out', want r7 (another mode's FAIL must not count)"
+  history=$lp_hist_saved mode=$lp_mode_saved stepkey0["build-win"]=$lp_key_saved
+  [ "$fails" = 0 ] && ok "ledger reuse: SKIP never shadows a PASS on the same inputs; FAIL does; a newer PASS stands"
+
+  # remote build: the remote-e2e.conf format for remote-build.conf, the runner's fingerprint in
+  # the three build steps' keys only, a PASS that needs its artifacts here, a real FAIL that
+  # stays red, and the local fallback (under the local key) on exit 75 or an invalid config.
+  local rb_dir rb_conf rb_runner rb_k0 rb_k1 rb_k2 rb_k3 rb_out rb_rc rb_ov rb_fl rb_v
+  local rb_state_saved=${state:-} rb_logs_saved=${logs:-}
+  rb_dir=$tmp/remote-build rb_runner=$tmp/remote-build/fake-runner.sh rb_fl=$tmp/remote-build/flavours-linux
+  mkdir -p "$rb_dir/state" "$rb_dir/logs" "$rb_fl" || { fail "remote build" "cannot make $rb_dir"; return 1; }
+  state=$rb_dir/state logs=$rb_dir/logs
+  rb_conf=$(remote_build_conf)
+  [ "$rb_conf" = "$rb_dir/state/remote-build.conf" ] || fail "remote build" "conf path is '$rb_conf'"
+  rb_k0=$(remote_e2e_step_key "lk" "$rb_conf" run1 || true)
+  [ "$rb_k0" = lk ] || fail "remote build" "an absent conf changed the local key (got '$rb_k0')"
+  cat >"$rb_runner" <<'RUNNER'
+#!/usr/bin/env bash
+set -euo pipefail
+dir=$(dirname "$0")
+case "${1:-}" in
+  fingerprint) cat "$dir/fp.txt" ;;
+  run)
+    shift
+    [ "$*" = "--step build-linux --repo $PWD --flavour both" ] || { echo "bad args: $*" >&2; exit 9; }
+    v=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' src-tauri/tauri.conf.json)
+    fl=$KALEM_FLAVOURS_LINUX_DIR
+    case $(cat "$dir/mode.txt") in
+      pass|missing|stale|drift)
+        mkdir -p "$fl/plain" "$fl/ai"
+        for p in plain/kalem "plain/kalem_${v}_amd64.deb" ai/kalem ai/kalem-mcp "ai/kalem-ai_${v}_amd64.deb"; do
+          printf 'x\n' >"$fl/$p"
+        done
+        bun scripts/build-receipt.ts write --dest "$fl/plain" --kind linux-plain --version "$v" kalem "kalem_${v}_amd64.deb"
+        bun scripts/build-receipt.ts write --dest "$fl/ai" --kind linux-ai --version "$v" kalem kalem-mcp "kalem-ai_${v}_amd64.deb"
+        case $(cat "$dir/mode.txt") in
+          missing) : >"$fl/ai/kalem-mcp" ;;
+          stale) zero=$(printf '0%.0s' {1..64}); sed -i "s/\"source_sha256\": \"[^\"]*\"/\"source_sha256\": \"$zero\"/" "$fl/plain/build-receipt.json" ;;
+          drift) printf 'image=drifted\ntoolchain=2\n' >"$dir/fp.txt" ;;
+        esac
+        exit 0 ;;
+      fail) exit 1 ;;
+      busy) exit 75 ;;
+    esac ;;
+esac
+RUNNER
+  chmod +x "$rb_runner"
+  printf 'image=a\ntoolchain=1\n' >"$rb_dir/fp.txt"
+  mkdir -p "$rb_dir/home/bin" && cp "$rb_runner" "$rb_dir/home/bin/runner" && cp "$rb_dir/fp.txt" "$rb_dir/home/bin/fp.txt"
+  printf '# remote builds\n\n  runner = ~/bin/runner  \n' >"$rb_conf"
+  [ "$(HOME=$rb_dir/home remote_build_runner "$rb_conf" 2>&1)" = "$(realpath -- "$rb_dir/home/bin/runner")" ] ||
+    fail "remote build" "comments, blanks or ~/ were not parsed"
+  printf 'runner=sh\n' >"$rb_conf"
+  remote_build_runner "$rb_conf" >/dev/null 2>&1 && fail "remote build" "bare command name without / was accepted"
+  printf 'runner=%s\n' "$rb_runner" >"$rb_conf"
+  rb_k1=$(remote_e2e_step_key "lk" "$rb_conf" run1 || true)
+  [ "$rb_k1" = "lk-remote-$(remote_e2e_file_id "$rb_runner")-$(remote_e2e_hash_text "$(cat "$rb_dir/fp.txt")")" ] ||
+    fail "remote build" "the key holds no runner id and fingerprint (got '$rb_k1')"
+  printf 'image=b\ntoolchain=1\n' >"$rb_dir/fp.txt"
+  rb_k2=$(remote_e2e_step_key "lk" "$rb_conf" run1 || true)
+  [ "$rb_k2" != "$rb_k1" ] || fail "remote build" "a fingerprint change kept the same key"
+  printf '# edit\n' >>"$rb_runner"
+  rb_k3=$(remote_e2e_step_key "lk" "$rb_conf" run1 || true)
+  [ "$rb_k3" != "$rb_k2" ] || fail "remote build" "a runner edit kept the same key"
+  rb_local() { printf 'LOCAL\n' >"$rb_dir/local-ran"; return 0; }
+  rb_try() { # <mode>: runs build-linux's dispatch with the fake runner; sets rb_out, rb_rc, rb_ov
+    printf '%s\n' "$1" >"$rb_dir/mode.txt"
+    rm -f "$rb_dir/local-ran" "$logs/.remote-build-key-build-linux"
+    REMOTE_BUILD_STATE=""
+    rb_out=$(KALEM_FLAVOURS_LINUX_DIR=$rb_fl remote_build_dispatch "build-linux" "lk" rb_local 2>&1); rb_rc=$?
+    rb_ov=$(cat "$logs/.remote-build-key-build-linux" 2>/dev/null || true)
+  }
+  rb_ran() { [ -e "$rb_dir/local-ran" ] && echo yes || echo no; }
+  rb_try pass
+  [ "$rb_rc" = 0 ] && [ "$(rb_ran)" = no ] && [ -z "$rb_ov" ] ||
+    fail "remote build pass" "rc=$rb_rc local=$(rb_ran) override='$rb_ov' out='$rb_out'"
+  rb_v=$(repo_version)
+  printf 'stale\n' >"$rb_fl/plain/old.deb"
+  rb_try fail
+  [ "$rb_rc" = 1 ] && [ "$(rb_ran)" = no ] && [ -z "$rb_ov" ] && [ ! -e "$rb_fl/plain/old.deb" ] ||
+    fail "remote build fail" "a runner FAIL fell back or kept stale outputs: rc=$rb_rc local=$(rb_ran) override='$rb_ov'"
+  rb_try busy
+  [ "$rb_rc" = 0 ] && [ "$(rb_ran)" = yes ] && [ "$rb_ov" = lk ] && grep -q 'exit 75' <<<"$rb_out" ||
+    fail "remote build busy" "exit 75 did not fall back under the local key: rc=$rb_rc local=$(rb_ran) override='$rb_ov'"
+  rb_try missing
+  [ "$rb_rc" = 0 ] && [ "$(rb_ran)" = yes ] && [ "$rb_ov" = lk ] && grep -q "refusing fake PASS" <<<"$rb_out" &&
+    [ ! -e "$rb_fl/ai/kalem-mcp" ] && [ ! -e "$rb_fl/plain/kalem_${rb_v}_amd64.deb" ] ||
+    fail "remote build missing" "an empty artifact passed or left outputs behind: rc=$rb_rc local=$(rb_ran) out='$rb_out'"
+  rb_try stale
+  [ "$rb_rc" = 0 ] && [ "$(rb_ran)" = yes ] && [ "$rb_ov" = lk ] && grep -q "stale or invalid build receipts" <<<"$rb_out" ||
+    fail "remote build stale receipt" "a stale source_sha256 receipt passed: rc=$rb_rc local=$(rb_ran) out='$rb_out'"
+  rb_try drift
+  [ "$rb_rc" = 0 ] && [ "$(rb_ran)" = yes ] && [ "$rb_ov" = lk ] && grep -q "fingerprint changed" <<<"$rb_out" ||
+    fail "remote build fingerprint drift" "mid-run fingerprint drift passed: rc=$rb_rc local=$(rb_ran) out='$rb_out'"
+  printf 'image=b\ntoolchain=1\n' >"$rb_dir/fp.txt"
+  printf 'runner=%s/no-such-runner\n' "$rb_dir" >"$rb_conf"
+  rb_k0=$(remote_e2e_step_key "lk" "$rb_conf" run1 || true)
+  [ "$rb_k0" = lk-remote-invalid-run1 ] || fail "remote build" "an invalid conf keyed '$rb_k0'"
+  rb_try pass
+  [ "$rb_rc" = 0 ] && [ "$(rb_ran)" = yes ] && [ "$rb_ov" = lk ] ||
+    fail "remote build invalid conf" "rc=$rb_rc local=$(rb_ran) override='$rb_ov'"
+  printf 'runner=%s\nhost=x\n' "$rb_runner" >"$rb_conf"
+  rb_try pass
+  [ "$(rb_ran)" = yes ] && [ "$rb_ov" = lk ] || fail "remote build unknown key" "an unknown conf key did not fail closed to local"
+  rm -f "$rb_conf"
+  rb_try pass
+  [ "$rb_rc" = 0 ] && [ "$(rb_ran)" = yes ] && [ -z "$rb_ov" ] ||
+    fail "remote build absent" "no conf must run local with the key untouched: rc=$rb_rc local=$(rb_ran) override='$rb_ov'"
+  REMOTE_BUILD_STATE=""
+  state=$rb_state_saved logs=$rb_logs_saved
+  [ "$fails" = 0 ] && ok "remote build: conf parsing, canonical runner, fingerprint/receipt verification, real FAIL, and local fallback"
+
+  # io_full reads the kernel's IO stall clock (or nothing where it doesn't exist)
+  local io_probe
+  if [ -r /proc/pressure/io ]; then
+    io_probe=$(io_full)
+    case "$io_probe" in ''|*[!0-9]*) fail "io_full" "got '$io_probe', want microseconds" ;; *) ok "io_full reads the IO full total ($io_probe)" ;; esac
+  else
+    io_probe=$(io_full) || io_probe=""
+    [ -z "$io_probe" ] && ok "io_full is empty without /proc/pressure/io" || fail "io_full" "got '$io_probe' without the file"
+  fi
+
+  # every known step maps to a proven set, with non-empty inputs
+  reps=("sync legibility" "cargo clippy" "cargo clippy (Android)" "android gradle" "no openssl" "no-AI deps" "cargo test" "cargo test (sync)" "update config" "svelte-check" "e2e typecheck"
+    "vitest" "i18n lint" "names dataset" "timing tests" "exe + setup exist" "epubcheck"
+    "playwright e2e" "web build" "bundle" "no-AI dist" "build-win" "build-linux" "xbuild-spike"
+    "sans-IO sync" "sync wasm32" "no-sync deps" "staging build order")
+  unmapped=0
+  for s in "${ALL_STEPS[@]}"; do
+    [ -n "$(inputs_of "$s")" ] || { fail "$s" "empty inputs"; unmapped=1; continue; }
+    hit=0
+    for r in "${reps[@]}"; do [ "${_spec_of[$s]}" = "${_spec_of[$r]}" ] && { hit=1; break; }; done
+    [ "$hit" = 1 ] || { fail "$s" "matches no proven set"; unmapped=1; }
+  done
+  [ "$unmapped" = 0 ] && ok "every step maps to a proven set"
+
+  # an unknown step fails safe (the whole tree), and every called step is known
+  [ "$(inputs_of 'no such step')" = . ] && ok "an unknown step gets the whole tree" ||
+    fail "unknown step" "must get the whole tree"
+  grep -v '^[[:space:]]*#' "$SELF" | grep -oE '\b(step|android_step) "[^$"][^"]+"' | sed -E 's/.* "(.*)"/\1/' |
+    LC_ALL=C sort -u >"$tmp/called"
+  printf '%s\n' "${ALL_STEPS[@]}" | LC_ALL=C sort -u >"$tmp/listed"
+  missing=$(comm -23 "$tmp/called" "$tmp/listed" | paste -sd' ' -)
+  [ -z "$missing" ] && ok "every called step lists its inputs" || fail "steps without inputs" "$missing"
+
+  [ "$fails" = 0 ] && echo "self-test: ok" || echo "self-test: $fails FAILED"
+  return "$fails"
+}
+
+if [ "$selftest_only" = 1 ]; then
+  # never beside a gate run (or another self-test): it reads the tree the run is certifying
+  _lock=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/kalem-check-m1.lock
+  [ "$_lock" != /kalem-check-m1.lock ] || _lock=${TMPDIR:-/tmp}/kalem-check-m1/lock
+  if command -v flock >/dev/null 2>&1; then
+    exec 9>>"$_lock" || { echo "self-test: cannot open the lock file $_lock" >&2; exit 2; }
+    flock -n 9 || { echo "self-test: a check-m1 run holds the lock; run it alone" >&2; exit 75; }
+  fi
+  selftest_inputs
+  exit $?
+fi
+
+mkdir -p "$state/runs"
+# The lock belongs to the checkout (its target/), not to the log dir: two state dirs must not
+# let two runs in. Two runs at once make every timing test a lie and fight over target/. Git
+# worktrees share it (the git common dir): their perf numbers would fight over the CPU too.
+lockfile=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/kalem-check-m1.lock
+[ "$lockfile" != /kalem-check-m1.lock ] || lockfile=$state/lock
+if command -v flock >/dev/null 2>&1; then
+  exec 9>>"$lockfile" || { echo "check-m1: cannot open the lock file $lockfile (permissions?)" >&2; exit 2; }
+  flock -n 9; rc=$?
+  if [ "$rc" = 1 ] && [ "$wait" -gt 0 ]; then
+    echo "check-m1: another run holds the lock ($(cat "$lockfile.owner" 2>/dev/null || echo unknown)); waiting up to ${wait}s"
+    flock -w "$wait" 9; rc=$?
+  fi
+  if [ "$rc" = 1 ]; then
+    echo "another check-m1 run holds the lock ($lockfile), held by: $(cat "$lockfile.owner" 2>/dev/null || echo unknown)" >&2
+    echo "  wait for it (--wait[=SECONDS]); don't delete the file: the lock dies with its holder, and a deleted file lets two runs in" >&2
+    echo
+    echo "check-m1 summary (busy)"
+    echo "RESULT: FAIL (busy: another run holds the lock; nothing was checked)"
+    exit 75   # EX_TEMPFAIL: busy, not red
+  elif [ "$rc" != 0 ]; then
+    echo "check-m1: flock failed (exit $rc) on $lockfile" >&2; exit 2
+  fi
+fi
+
+run=$(date -u +%Y%m%dT%H%M%SZ)-$$
+e2e_bg_pid=""
+cleanup_gate() {
+  if [ -n "${e2e_bg_pid:-}" ]; then
+    kill -TERM "$e2e_bg_pid" 2>/dev/null || true
+    wait "$e2e_bg_pid" 2>/dev/null || true
+    e2e_bg_pid=""
+  fi
+  rm -f "$lockfile.owner"
+}
+echo "pid $$ run $run mode $mode started $(date -u +%FT%TZ)" >"$lockfile.owner" 2>/dev/null || true
+trap cleanup_gate EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+if [ "$real_disk_only" = 1 ]; then
+  require_idle_for_real_disk_timing || exit $?
+  scripts/disk-guard.sh || exit 1
+  (cd src-tauri && cargo test -p kalem --features sync --lib --no-run) || exit 1
+  real_disk_timing
+  exit $?
+fi
+logs=$state/runs/$run
+mkdir -p "$logs"
+ln -sfn "$logs" "$state/latest"
+ln -sfn "$logs" "$state/latest-$mode"
+history=$state/history.tsv
+
+# cargo rewrites a Cargo.lock that is behind its Cargo.toml on its first run, which would read as
+# an edit during the run: settle the lockfiles first, so the tree id is the tree cargo builds.
+locks0=$(cat Cargo.lock crates/xbuild-spike/Cargo.lock 2>/dev/null | sha256sum)
+(cd src-tauri && cargo metadata -q --format-version 1 >/dev/null 2>&1) || true
+[ "$release" = 0 ] || (cd crates/xbuild-spike && cargo metadata -q --format-version 1 >/dev/null 2>&1) || true
+if [ "$locks0" != "$(cat Cargo.lock crates/xbuild-spike/Cargo.lock 2>/dev/null | sha256sum)" ]; then
+  echo "note:   cargo refreshed a Cargo.lock for an edited Cargo.toml: commit it with the change"
+  # The tree the gate now certifies differs from the one the build decision saw (an
+  # engine-manifest edit can resettle the app's lock after the decision): build.
+  builds=1 builds_why="$builds_why; cargo refreshed a Cargo.lock after the build decision"
+fi
+
+# The run is judged on the tree as it is now: its key, and the references check_tree compares
+# with after every step. The types as they are now are what ts-rs types clean compares with.
+src0=$(src_id)
+types_ref=$(types_id) in_types_window=0
+env0=$(env_id)
+key=$(tree_hash)-$env0
+key0=$key
+# each step's reuse key on this tree: the hash of its inputs (inputs_of) plus the env, one
+# tree_hash per distinct set. Steps that share a set share a key.
+declare -A _seen=()
+for s in "${ALL_STEPS[@]}"; do
+  spec=$(inputs_of "$s" | LC_ALL=C sort | tr '\n' ' ')
+  if [ -z "${_seen[$spec]:-}" ]; then
+    mapfile -t _p < <(inputs_of "$s")
+    _seen[$spec]=$(tree_hash "${_p[@]}")
+  fi
+  stepkey0[$s]=$(with_tool_key "$s" "${_seen[$spec]}-$env0")
+done
+# The burn-in compares the tree with a base outside it (the upstream branch or the
+# merge-base fallback): a PASS that burned in nothing must not stand once the base moves,
+# so the base commit is part of its reuse key (`none` when there is no base at all).
+if burn_base=$(burn_in_base 2>/dev/null); then
+  stepkey0["playwright burn-in"]=${stepkey0["playwright burn-in"]}-$burn_base
+else
+  stepkey0["playwright burn-in"]=${stepkey0["playwright burn-in"]}-none
+fi
+# The sync tests run against the sibling checkout's HEAD (a detached worktree the step
+# materialises), so the HEAD id plus the listed paths' content at that commit joins this
+# step's reuse key the way the burn-in's base does (`none` when the sibling is absent):
+# a contract bump re-runs it, an uncommitted edit neither re-runs it nor reaches what runs.
+# inputs_of stays shared with `cargo test`: the sibling is outside this repo, so no
+# pathspec can hold it.
+sync_step_suffix0=$(sync_step_suffix)
+stepkey0["cargo test (sync)"]=${stepkey0["cargo test (sync)"]}-$sync_step_suffix0
+# Opt-in remote Playwright e2e (outside the repo): key `playwright e2e` on the remote runner's
+# fingerprint (VM image, Bun/Playwright versions, font set) so a runner change reruns it instead
+# of reusing a PASS. Without remote-e2e.conf, the local key is unchanged.
+e2e_local_key=${stepkey0["playwright e2e"]}
+e2e_tree_hash=${e2e_local_key%-"$env0"}
+if [ "$fast" = 0 ]; then
+  stepkey0["playwright e2e"]=$(remote_e2e_step_key "$e2e_local_key" "$(remote_e2e_conf)" "$run" || true)
+fi
+# Opt-in remote builds: the same keying for the three heavy build steps, from remote-build.conf
+# (one fingerprint query per run, and only when the run builds). A step that fell back to local
+# files under its local key (remote_build_dispatch writes it; step() applies it).
+declare -A build_local_key=()
+if [ "$builds" = 1 ]; then
+  remote_build_init "$(remote_build_conf)" "$run" || true
+  for s in "${!REMOTE_BUILD_ID[@]}"; do
+    build_local_key[$s]=${stepkey0[$s]}
+    stepkey0[$s]=${stepkey0[$s]}$REMOTE_BUILD_SUFFIX
+  done
+fi
+tree_changed=0 tree_msg="" quick_red=0
+git status --porcelain -uall >"$logs/status-start" 2>/dev/null || true
+types_before="$logs/types-before"
+rm -rf "$types_before" && cp -r src/lib/ipc/types "$types_before"
+
+names=() results=() times=() origins=()
+reused=0
+failed=0
+
+# a full C: crashes WSL and Windows together: stop before building
+scripts/disk-guard.sh || { echo "RESULT: FAIL (disk space)"; exit 1; }
+
+# The perf budgets are wall-clock: a run on a loaded machine reports slow frames that are not the
+# app's. Print the load with every run, so a red perf step can be triaged before it is believed
+# (and before anyone reruns the whole gate hoping for a quieter sample).
+load0=$(cut -d' ' -f1-3 /proc/loadavg)
+echo "load:   $load0 (1/5/15 min at start)"
+if [ "$full" = 0 ] && [ -s "$history" ]; then
+  last_run=$(awk -F'\t' -v m="$mode" '$2 == m { id = $3 } END { print id }' "$history")
+  prev_red=$(awk -F'\t' -v m="$mode" -v r="$last_run" '$2 == m && $3 == r && $5 == "FAIL" { n++ } END { print n + 0 }' "$history")
+  [ "$prev_red" = 0 ] || echo "note:   the last $mode run ($last_run) had $prev_red red step(s); re-running reuses every PASS whose inputs are unchanged and re-runs only the rest"
+fi
+
+# rerun_inputs_why <step>: one line saying why a step with no reusable PASS for this key
+# runs: its latest row for these inputs is a FAIL or SKIP (still red, not a changed tree),
+# else its inputs or env (the key holds both) changed since its last PASS, or it never
+# passed in this mode.
+rerun_inputs_why() {
+  local row id p f r
+  if [ -s "$history" ]; then
+    row=$(awk -F'\t' -v k="${stepkey0[$1]:-$key0}" -v m="$mode" -v s="$1" '
+      $1 == k && $2 == m && $4 == s && $5 != "REUSED" { r = $5; id = $3 }
+      END { if (r != "") print r, id }' "$history")
+    if [ -n "$row" ]; then
+      read -r r id <<<"$row"
+      printf 'latest row for these inputs is %s (in %s)' "$r" "$id"
+      return
+    fi
+    row=$(awk -F'\t' -v m="$mode" -v s="$1" '
+      $2 == m && $4 == s && ($5 == "PASS" || $5 == "FAIL") { id = $3; if ($5 == "PASS") p++; else f++ }
+      END { if (p + f > 0) print id, p + 0, f + 0 }' "$history")
+  fi
+  if [ -n "${row:-}" ]; then
+    read -r id p f <<<"$row"
+    printf 'inputs or env changed since %s (%s PASS, %s FAIL before on other inputs)' "$id" "$p" "$f"
+  else
+    printf 'no prior PASS for these inputs in %s mode' "$mode"
+  fi
+}
+
+# step <name> <command...>: runs the command (or reuses its PASS), records PASS/FAIL and duration.
+# Every step's log starts with one line saying why it was reused or ran (alpha.3 job 1), and the
+# ledger's origin holds the same: REUSED names the run whose PASS stands, RAN names --full, the
+# files on disk, the maker that must run, or the changed inputs.
+step() {
+  local name=$1; shift
+  local log="$logs/${name//[^a-zA-Z0-9_-]/_}.log"
+  local t0=$SECONDS rc from reason
+  local io0="" io1="" stalled=""
+  if [ "$tree_changed" = 1 ]; then
+    # the run is already red and nothing it does now can be reused: don't spend an hour on it
+    skip "$name" "the tree changed earlier in this run"
+    return 0
+  fi
+  if [ "$quick_red" = 1 ]; then
+    # a quick check is red: report it in a minute instead of after the whole run (--keep-going runs on)
+    skip "$name" "a quick check failed: fix it first (--keep-going runs the rest)"
+    return 0
+  fi
+  if [ "${STEP_NO_REUSE:-}" != 1 ] && from=$(can_reuse "$name"); then
+    names+=("$name") results+=(REUSED) times+=("-") origins+=("$from")
+    reused=$((reused + 1))
+    ledger_add "$name" REUSED - "$(files_id "$name")" "$from"
+    printf 'REUSED (inputs unchanged since %s)\n' "$from" >"$log"
+    printf '== %-28s REUSED (inputs unchanged since %s)\n' "$name" "$from"
+    check_tree "$name"
+    [ -z "$tree_msg" ] || { echo "$tree_msg"; tree_msg=""; }
+    return 0
+  fi
+  from=${from:-}
+  if [ "$full" = 1 ]; then
+    reason="--full: every step runs"
+  elif [ -n "$from" ]; then
+    reason="$from"
+  else
+    reason=$(rerun_inputs_why "$name")
+  fi
+  printf '   (%s: not reused: %s)\n' "$name" "$reason"
+  printf 'RAN (%s)\n' "$reason" >"$log"
+  ran[$name]=1
+  case "$name" in
+    "playwright e2e"|"playwright burn-in"|"timing tests") io0=$(io_full) || io0="" ;;
+  esac
+  printf '== %-28s ' "$name"
+  if [ "$verbose" = 1 ]; then
+    echo; { "$@" 2>&1 | tee -a "$log"; rc=${PIPESTATUS[0]}; } 9>&-
+  else
+    "$@" >>"$log" 2>&1 9>&-; rc=$?
+  fi
+  local dt=$((SECONDS - t0))
+  check_tree "$name"
+  if [ "$name" = "playwright e2e" ] && [ -s "$logs/.e2e-key-override" ] && [ "$tree_changed" = 0 ]; then
+    stepkey0["playwright e2e"]=$(cat "$logs/.e2e-key-override")
+  fi
+  if [ -n "${REMOTE_BUILD_ID[$name]:-}" ] && [ -s "$logs/.remote-build-key-${REMOTE_BUILD_ID[$name]}" ] && [ "$tree_changed" = 0 ]; then
+    stepkey0[$name]=$(cat "$logs/.remote-build-key-${REMOTE_BUILD_ID[$name]}")
+  fi
+  if [ "$rc" = 75 ] && [ "$name" = "timing tests" ] && [ "$release" = 1 ] && [ "$tree_changed" = 0 ]; then
+    [ "$verbose" = 1 ] || { echo "DEFERRED (${dt}s)"; grep '^Real-disk timing tests deferred:' "$log"; }
+    if [ "$failed" = 1 ]; then
+      skip "$name" "real-disk measurement deferred"
+      return 0
+    fi
+    echo "RESULT: DEFERRED (wait for an idle machine; log: $log)"
+    exit 75
+  fi
+  names+=("$name") times+=("${dt}s") origins+=("")
+  if [ "$rc" = 3 ] && [ "${STEP_SKIP_RC:-}" = 3 ]; then
+    ledger_add "$name" SKIP "$dt" - "$(grep -m1 '^SKIP' "$log" | tr -d '\t')"
+    # a step that reports "can't run here" with exit code 3 (epubcheck: no Java / no download): a SKIP, never a PASS
+    results+=(SKIP); echo "SKIP (${dt}s)  $(grep -m1 '^SKIP' "$log")"
+  elif [ "$rc" != 0 ] && [ "$android_policy" = advisory ] &&
+       [[ "$name" == "cargo clippy (Android)" || "$name" == "android gradle" ]]; then
+    ledger_add "$name" WARN "$dt" - "$reason"
+    results+=(WARN); echo "WARN (${dt}s)  log: $log"
+    [ "$verbose" = 1 ] || tail -n 12 "$log" | sed 's/^/   | /'
+  elif [ "$rc" = 0 ]; then
+    ledger_add "$name" PASS "$dt" "$(files_id "$name")" "$reason"
+    results+=(PASS); echo "PASS (${dt}s)"
+  else
+    ledger_add "$name" FAIL "$dt" - "$reason"
+    results+=(FAIL); failed=1; echo "FAIL (${dt}s)  log: $log"
+    [ "$verbose" = 1 ] || tail -n 25 "$log" | sed 's/^/   | /'
+  fi
+  case "$name" in
+    "playwright e2e"|"playwright burn-in"|"timing tests")
+      io1=$(io_full) || io1=""
+      if [ -n "$io0" ] && [ -n "$io1" ]; then
+        stalled=$(awk -v a="$io0" -v b="$io1" 'BEGIN { printf "%.1f", (b - a) / 1000000 }')
+        printf '   io:   full %s -> %s (the disk stood still %ss during this step; load %s)\n' "$io0" "$io1" "$stalled" "$(cut -d' ' -f1-3 /proc/loadavg)" | tee -a "$log"
+      else
+        echo "   io:   /proc/pressure/io is not available: no disk-stall reading" | tee -a "$log"
+      fi
+      ;;
+  esac
+  [ -z "$tree_msg" ] || { echo "$tree_msg"; tree_msg=""; }
+}
+
+# check_tree <step>: after every step, the sources must still be the ones the run started on, and
+# the generated types too, except between the cargo tests and ts-rs types clean, which regenerate
+# and judge them. If not, the run is red, this step's row goes under a key that never matches a
+# tree, and every later step is skipped.
+check_tree() {
+  [ "$tree_changed" = 1 ] && return 0
+  [ "$(src_id)" = "$src0" ] && { [ "$in_types_window" = 1 ] || [ "$(types_id)" = "$types_ref" ]; } && return 0
+  tree_changed=1 failed=1 key=changed-$run
+  local what
+  what=$(git status --porcelain -uall 2>/dev/null | diff "$logs/status-start" - | grep '^[<>]' | head -5 | sed 's/^/        /')
+  tree_msg="   !! the tree changed while '$1' ran: the rest of the run is skipped, and nothing in it certifies either tree${what:+
+      changed (< at start, > now; a file the gate itself wrote is a gate bug: report it):
+$what}"
+}
+
+skip() {
+  names+=("$1") results+=(SKIP) times+=("-") origins+=("")
+  ledger_add "$1" SKIP - - "$2"
+  printf '== %-28s SKIP (%s)\n' "$1" "$2"
+}
+
+android_step() {
+  local name=$1 check=$2
+  if [ "$android_policy" = skip ]; then
+    skip "$name" "no Android path in this change"
+  elif [ "$android_policy" = advisory ] && ! scripts/disk-guard.sh --android >/dev/null 2>&1; then
+    skip "$name" "Android disk unavailable (advisory before P8)"
+  elif ! scripts/check-android.sh toolchain >/dev/null 2>&1; then
+    # Check the mount and toolchain even when the inputs have a cached PASS.
+    STEP_NO_REUSE=1 step "$name" scripts/check-android.sh toolchain
+  else
+    step "$name" scripts/check-android.sh "$check"
+  fi
+}
+
+# ---- the reuse mapping proves itself first: nothing is reused on a broken key ----
+step "step inputs self-test" selftest_inputs
+
+# ---- Rust gates ----
+# M11 E0: fmt --all (the sync engine is a second workspace member: a bare `cargo fmt`
+# from src-tauri covers the current package only and would never flag the engine).
+step "cargo fmt --check"   bash -c 'cd src-tauri && cargo fmt --all --check -- --color never'
+
+# ---- the quick checks (no build, about a minute): a red one stops the run unless --keep-going ----
+step "sync legibility"     python3 scripts/check-sync-legibility.py
+step "comment ratchet"     bash -c 'python3 scripts/check-comments.py --self-test && python3 scripts/check-comments.py'
+# M10 #1, #2: the shipped updater config, one version everywhere, no secret key in the repo (self-test first)
+step "update config"       bash -c 'bun scripts/check-update-config.ts --self-test && bun scripts/check-update-config.ts && bun scripts/check-android-config.ts && bun scripts/check-noai.ts --staging-self-test && bun scripts/release.ts --staging-self-test'
+# The lint's own self-test first, then the tree: no hard-coded UI text or emoji in .svelte files.
+step "i18n lint"           bash -c 'bun x vitest run --config scripts/vitest.config.ts && bun scripts/lint-i18n.ts'
+# M4 #28: the bundled name dataset: < 2 MB and the v1 schema (contract § Names), open licences only.
+step "names dataset"       bun scripts/check-names.ts
+# alpha-3 job 7b: no dead code (scripts/check-dead-code.sh: knip, cargo-machete, no opaque dynamic imports).
+step "dead code"           bash scripts/check-dead-code.sh
+if [ "$failed" = 1 ] && [ "$keep_going" = 0 ] && [ "$tree_changed" = 0 ]; then
+  quick_red=1
+  echo "   !! a quick check is red: the rest of the run is skipped (fix it, or pass --keep-going to run everything)"
+fi
+# Release and scheduled full runs also replay the six fixed historical pixel checks.
+historical=0
+if [ "$release" = 1 ] || [ "$full" = 1 ]; then historical=1; fi
+# Issue #8 (gate-speed-plan Item 2): when remote e2e is configured and `playwright e2e` is not
+# reusable, launch the remote VM runner in parallel with the local Rust/frontend/sync steps.
+# Because Playwright runs on the GCP VM, local `timing tests` stay unloaded; any exit-75 local
+# fallback happens only at join time (after `timing tests` have already finished).
+e2e_bg_runner="" e2e_bg_log="" e2e_bg_t0=0 e2e_bg_reason=""
+e2e_bg_scope=()
+e2e_bg_start() {
+  # Run parallel remote e2e in commit mode only: --release runs real_disk_timing which needs an
+  # unloaded machine (load <= 1.50, I/O full <= 0.25%), so avoid overlapping VM scp/tar/gcloud.
+  [ "$fast" = 0 ] && [ "$release" = 0 ] && [ "$tree_changed" = 0 ] && [ "$quick_red" = 0 ] || return 0
+  local conf runner from=""
+  conf=$(remote_e2e_conf)
+  runner=$(remote_e2e_runner "$conf" 2>/dev/null) || return 0
+  if [ "${STEP_NO_REUSE:-}" != 1 ] && from=$(can_reuse "playwright e2e"); then
+    return 0
+  fi
+  if [ "$full" = 1 ]; then
+    e2e_bg_reason="--full: every step runs"
+  elif [ -n "$from" ]; then
+    e2e_bg_reason="$from"
+  else
+    e2e_bg_reason=$(rerun_inputs_why "playwright e2e")
+  fi
+  mapfile -t e2e_bg_scope < <(inputs_of "playwright e2e")
+  tree_manifest "${e2e_bg_scope[@]}" >"$logs/e2e-inputs.tsv" || return 0
+  e2e_bg_runner=$runner
+  e2e_bg_log="$logs/playwright_e2e.log"
+  e2e_bg_t0=$SECONDS
+  ran["playwright e2e"]=1
+  printf '   (playwright e2e: not reused: %s)\n' "$e2e_bg_reason"
+  printf 'RAN (%s; parallel remote)\n' "$e2e_bg_reason" >"$e2e_bg_log"
+  printf '== %-28s STARTED in background (remote; overlaps local checks)\n' "playwright e2e"
+  local file_id base_env fp_out ready_file
+  file_id=$(remote_e2e_file_id "$e2e_bg_runner")
+  base_env="${env0}-remote-${file_id}"
+  fp_out="$logs/remote-e2e-fingerprint.txt"
+  ready_file="$logs/.e2e-snapshot-ready"
+  rm -f "$fp_out" "$ready_file"
+  printf 'remote e2e: running via %s (parallel)\n' "$e2e_bg_runner" >>"$e2e_bg_log"
+  (
+    exec "$e2e_bg_runner" run \
+      --repo "$PWD" \
+      --logs "$logs" \
+      --state "$state" \
+      --run "$run" \
+      --mode "$mode" \
+      --tree-hash "$e2e_tree_hash" \
+      --base-env "$base_env" \
+      --burn-base "$burn_base" \
+      --historical "$historical" \
+      --fp-out "$fp_out" \
+      --snapshot-ready "$ready_file" \
+      -- "${e2e_bg_scope[@]}"
+  ) >>"$e2e_bg_log" 2>&1 9>&- &
+  e2e_bg_pid=$!
+  # Barrier: wait briefly (<100 ms typical) for the remote runner to snapshot the local git tree
+  # before local steps can enter cargo test's ts-rs types window.
+  local _i=0
+  while [ "$_i" -lt 200 ] && [ ! -f "$ready_file" ] && kill -0 "$e2e_bg_pid" 2>/dev/null; do
+    sleep 0.05
+    _i=$((_i + 1))
+  done
+}
+e2e_bg_start
+# M11 E0: clippy names the engine (-p: same current-package rule) and runs the `sync`
+# feature sets too (sync, sync+ai). The crypto crate is linted alongside the engine.
+# E1 crypto-skeptic fix #4: the engine's test-only `vectors` helpers lint under their own
+# feature (the `sync` runs above prove the app never enables it).
+step "cargo clippy"        bash -c 'cd src-tauri && cargo clippy --all-targets -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-installer -- -D warnings && cargo clippy --all-targets -p kalem-installer --no-default-features --features ai -- -D warnings && cargo clippy --all-targets -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors -- -D warnings && cargo clippy --all-targets --features ai -- -D warnings && cargo clippy --all-targets --features sync -- -D warnings && cargo clippy --all-targets --features sync,ai -- -D warnings'
+# The Windows side (§14 #31): code under #[cfg(windows)] (Mica, the updater, the pointer, the window) compiles only
+# for Windows, and the release build compiles no tests. A cross clippy catches both (warm ~1 s, cold ~3 min, no build).
+# M11 E0: the engine joins here too. Sync E3 commit G: the `sync` runs join too (the keyring, socket and file
+# code would otherwise compile for Windows only in a build-path commit; the shipped builds still never enable
+# it: "no-sync deps" proves that).
+step "cargo clippy (Windows)" bash -c 'cd src-tauri && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-installer -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem-installer --no-default-features --features ai -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features ai -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features sync -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features sync,ai -- -D warnings'
+android_step "cargo clippy (Android)" clippy
+# M11 E0 / E1: the sans-IO sync engine and crypto tests (`vectors` enables the test-only seal helpers).
+# Split from `cargo test` (Issue #8) so Sync-only changes reuse the plain and AI app test PASSes.
+step "cargo test (engine)" bash -c 'cd src-tauri && cargo test -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors'
+# Both cargo tests regenerate the types; each leaves a marker in this run's dir (a file, not a
+# shell variable: under --verbose a step runs in a pipeline subshell, which loses variables).
+regenerated="$logs/.types-regenerated"
+# M5a #21: cargo test writes the fixture EPUBs epubcheck reads; empty the folder first, so a
+# stale file from an earlier run can never pass for this run's. That happens inside the step:
+# a reused cargo test leaves the folder alone, and can_reuse only reuses it while the folder
+# still holds exactly the files that PASS made.
+in_types_window=1   # from here to ts-rs types clean, the cargo tests may rewrite src/lib/ipc/types
+cargo_test_plain() {
+  : >"$regenerated"
+  rm -rf "$fixtures"
+  (cd src-tauri && cargo test && cargo test -p kalem-installer)
+}
+step "cargo test"          cargo_test_plain
+# M9a: the AI flavour's tests (fake servers on 127.0.0.1, MemorySecrets; never the network or the real keychain); also writes the AI types
+# Its fixture EPUBs go to a throwaway folder: the EPUBs carry a timestamp, so writing over the
+# plain run's would change the files the plain PASS recorded, and every re-run would re-run both.
+cargo_test_ai() {
+  : >"$regenerated"
+  local out rc
+  out=$(realpath -m "$logs/fixtures-ai")
+  (cd src-tauri && KALEM_COMPILE_FIXTURES_OUT="$out" cargo test --features ai && cargo test -p kalem-installer --no-default-features --features ai); rc=$?
+  rm -rf "$out"
+  return $rc
+}
+step "cargo test --features ai" cargo_test_ai
+
+# ---- M3: no OpenSSL / aws-lc in the graph (git2 is built without https; remote is later) ----
+# `cargo tree -i <crate>` fails with "did not match any packages" when the crate is absent: a pass.
+# M9a: for both flavour feature sets ('' = plain, 'ai' = AI: reqwest on rustls + ring, keyring native stores).
+# M11 E0: and the sync ones (`sync`, `sync,ai`): sync ships on in both editions, so a native-tls
+# swap (E3) must fail here, not at launch.
+no_openssl() {
+  local bad=0 crate target out features
+  for features in '' ai sync sync,ai; do
+    for target in host x86_64-pc-windows-msvc aarch64-linux-android; do
+      [[ "$target" != aarch64-linux-android || "$features" == sync ]] || continue
+      for crate in openssl-sys openssl-src aws-lc-sys native-tls; do
+        local args=()
+        [ "$target" = host ] || args=(--target "$target")
+        [ -z "$features" ] || args+=(--features "$features")
+        if out=$(cd src-tauri && cargo tree -i "$crate" "${args[@]}" 2>&1); then
+          echo "FOUND $crate in the $target graph (features: ${features:-none}):"; echo "$out"; bad=1
+        elif grep -q 'did not match any packages' <<<"$out"; then
+          echo "ok: no $crate ($target, features: ${features:-none})"
+        else
+          echo "cargo tree failed for $crate ($target, features: ${features:-none}):"; echo "$out"; bad=1
+        fi
+      done
+    done
+  done
+  for features in '' ai; do
+    for target in host x86_64-pc-windows-msvc; do
+      for crate in openssl-sys openssl-src aws-lc-sys native-tls; do
+        local args=(-p kalem-installer -i "$crate")
+        [ "$target" = host ] || args+=(--target "$target")
+        [ -z "$features" ] || args+=(--no-default-features --features "$features")
+        if out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
+          echo "FOUND $crate in kalem-installer $target graph (features: ${features:-none}):"; echo "$out"; bad=1
+        elif grep -q 'did not match any packages' <<<"$out"; then
+          echo "ok: no $crate (kalem-installer, $target, features: ${features:-none})"
+        else
+          echo "cargo tree failed for kalem-installer $crate ($target, features: ${features:-none}):"; echo "$out"; bad=1
+        fi
+      done
+    done
+  done
+  return $bad
+}
+step "no openssl"          no_openssl
+
+# ---- M9a #2: nothing outside AI depends on AI: the AI-only crates are not in the plain graph ----
+no_ai_deps() {
+  local bad=0 crate target out hits
+  for target in host x86_64-pc-windows-msvc aarch64-linux-android; do
+    for crate in keyring keyring-core rmcp; do
+      local args=()
+      [ "$target" = host ] || args=(--target "$target")
+      if out=$(cd src-tauri && cargo tree -e normal -i "$crate" "${args[@]}" 2>&1); then
+        echo "FOUND $crate in the plain $target graph:"; echo "$out"; bad=1
+      elif grep -q 'did not match any packages' <<<"$out"; then
+        echo "ok: no $crate in the plain $target graph"
+      else
+        echo "cargo tree failed for $crate ($target):"; echo "$out"; bad=1
+      fi
+    done
+  done
+  # M9a #2 boundary mirror for sync-gated modules excluded from `cargo test --features ai`:
+  # matches src-tauri/src/core/ai/tests/boundary.rs (`names_ai` and `only_the_door_sends`).
+  hits=$(find src-tauri/src/sync src-tauri/src/commands/sync.rs -type f -name '*.rs' -print0 2>/dev/null |
+    LC_ALL=C sort -z | xargs -0 -r awk '
+      {
+        code = $0
+        sub(/\/\/.*/, "", code)
+        if (code ~ /(^|[^A-Za-z0-9_])(mod (ai|mcp)|(core|commands|crate|super)::(ai|mcp)|ai::|mcp::)([^A-Za-z0-9_]|$)/ || code ~ /\.complete\(/) {
+          printf "%s:%d: %s\n", FILENAME, FNR, $0
+        }
+      }' || true)
+  if [ -n "$hits" ]; then
+    echo "FOUND AI/MCP reference or .complete( in sync-gated sources (M9a #2 boundary):"; echo "$hits"; bad=1
+  else
+    echo "ok: no AI/MCP reference or .complete( in sync-gated sources"
+  fi
+  return $bad
+}
+step "no-AI deps"          no_ai_deps
+
+# ---- M11 E0: the sync engine is sans-IO: no network or async crate in its graph (kept), and since
+# Sync E2 commit 6 no banned IO/time/print API named in its sources, with std::env only under src/sim/ ----
+sans_io_sync() {
+  local bad=0 package crate target out hits
+  for package in kalem-sync-engine kalem-sync-crypto; do
+    for target in host x86_64-pc-windows-msvc; do
+      for crate in reqwest hyper tungstenite ureq tokio mio async-std surf isahc curl; do
+        local args=(-p "$package" -i "$crate")
+        [ "$target" = host ] || args+=(--target "$target")
+        if out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
+          echo "FOUND $crate in the $package $target graph:"; echo "$out"; bad=1
+        elif grep -q 'did not match any packages' <<<"$out"; then
+          echo "ok: no $crate in the $package $target graph"
+        else
+          echo "cargo tree failed in $package for $crate ($target):"; echo "$out"; bad=1
+        fi
+      done
+    done
+    if hits=$(sans_io_src_hits "crates/$package/src"); then
+      echo "$package sources name a banned IO/time/print API:"; echo "$hits"; bad=1
+    else
+      echo "ok: $package sources name no banned IO/time/print API"
+    fi
+    if hits=$(sans_io_env_hits "crates/$package/src"); then
+      echo "std::env outside src/sim/ in $package:"; echo "$hits"; bad=1
+    else
+      echo "ok: no std::env outside src/sim/ in $package"
+    fi
+  done
+  return $bad
+}
+step "sans-IO sync"        sans_io_sync
+# M11 E1: the sans-IO libraries build for wasm32 (the web client, DECISIONS §Clients).
+step "sync wasm32"          bash -c 'cd src-tauri && cargo check --target wasm32-unknown-unknown -p kalem-sync-engine -p kalem-sync-crypto'
+
+# ---- M11 E0: Sync stays out of the shipped builds (a guard like the no-AI gate) ----
+# The release path (build-win.sh / build-linux.sh / build-mac.sh / release.ts) ships two
+# feature sets, default and `ai` (the latter via the Tauri config's build.features), so both
+# graphs must hold none of the sync-only crates. And no shipped build script may enable the
+# `sync` feature (any spelling: -f/-F/--features with `sync` or `kalem/sync`, or
+# --all-features), nor any shipped Tauri config name `sync` (either would ship sync without
+# changing the default or `ai` graphs above). Dev scripts and update-test overlays are
+# excluded on purpose: E2+ sync work runs there, never in a release. The backstop is the
+# built file itself: the no-AI gate rejects a shipped exe or setup holding the engine's
+# marker string (an inline --config or a new config file can't hide from that).
+no_sync_deps() {
+  local bad=0 crate target out features
+  for features in '' ai; do
+    for target in host x86_64-pc-windows-msvc; do
+      # Shipped edges only, as no_ai_deps reads them: a dev-dependency (the
+      # app's tests enable the engine's test-only proof constructor) never ships.
+      local args=(-e normal,features --prefix none)
+      [ "$target" = host ] || args+=(--target "$target")
+      [ -z "$features" ] || args+=(--features "$features")
+      if ! out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
+        echo "cargo tree failed ($target, features: ${features:-default}):"; echo "$out"; bad=1; continue
+      fi
+      for crate in kalem-sync-engine kalem-sync-crypto argon2 chacha20poly1305 zxcvbn tungstenite jni ndk-context; do
+        if grep -q "^$crate v" <<<"$out"; then
+          echo "FOUND $crate in the ${features:-default} $target graph (sync/android-only crates must stay out of desktop shipped builds)"
+          bad=1
+        else
+          echo "ok: no $crate ($target, features: ${features:-default})"
+        fi
+      done
+    done
+  done
+  for target in host x86_64-pc-windows-msvc; do
+    local args=(-e normal,features --prefix none --features sync)
+    [ "$target" = host ] || args+=(--target "$target")
+    if ! out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
+      echo "cargo tree failed ($target, features: sync):"; echo "$out"; bad=1; continue
+    fi
+    for crate in jni ndk-context; do
+      if grep -q "^$crate v" <<<"$out"; then
+        echo "FOUND $crate in the sync $target graph (android-only crates must stay out of desktop graphs)"
+        bad=1
+      else
+        echo "ok: no $crate ($target, features: sync)"
+      fi
+    done
+  done
+  local hits
+  if hits=$(grep -rnE -- "(--features|-f|-F)[\"', =]*[^#]*\\bsync\\b|--all-features" scripts/build-win.sh scripts/build-stub-win.sh scripts/build-linux.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts); then
+    echo "a shipped build enables the sync feature:"; echo "$hits"; bad=1
+  else
+    echo "ok: no shipped build enables the sync feature"
+  fi
+  # Every src-tauri tauri* config (Tauri merges tauri.windows.conf.json-style files on its
+  # own), except the update-test overlays. Empty is a failure, not a pass (fail closed).
+  local -a cfgs
+  mapfile -t cfgs < <(git ls-files 'src-tauri/[tT]auri*' 2>/dev/null | grep -v 'update-test' || true)
+  if [ "${#cfgs[@]}" -eq 0 ]; then
+    echo "no shipped Tauri config found (git ls-files failed?)"; bad=1
+  elif hits=$(grep -rn -- '\bsync\b' "${cfgs[@]}"); then
+    echo "a shipped Tauri config names the sync feature:"; echo "$hits"; bad=1
+  else
+    echo "ok: no shipped Tauri config names the sync feature"
+  fi
+  return $bad
+}
+step "no-sync deps"        no_sync_deps
+
+# ---- M10 #3: the updater's dependencies (both feature sets, host and Windows): the plugin and minisign-verify at
+# their pins, exactly one zip / reqwest / rustls (the plugin's default features would add a second zip), and no
+# OpenSSL, aws-lc or native-tls ----
+updater_deps() {
+  local bad=0 target feat out list n
+  for target in host x86_64-pc-windows-msvc aarch64-linux-android; do
+    for feat in plain ai sync; do
+      if [[ "$target" == aarch64-linux-android ]]; then
+        [[ "$feat" == sync ]] || continue
+      else
+        [[ "$feat" != sync ]] || continue
+      fi
+      local args=(-e normal --prefix none --format '{p}')
+      [ "$target" = host ] || args+=(--target "$target")
+      [ "$feat" = plain ] || args+=(--features "$feat")
+      if ! out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
+        echo "cargo tree failed ($target $feat):"; echo "$out"; bad=1; continue
+      fi
+      list=$(sed 's/ (.*//' <<<"$out" | sort -u)
+      if [[ "$target" == aarch64-linux-android ]]; then
+        if grep -q '^tauri-plugin-updater v' <<<"$list"; then
+          echo "found desktop updater plugin ($target $feat)"
+          bad=1
+        fi
+      else
+        for want in 'tauri-plugin-updater v2.13.3' 'minisign-verify v0.3.0'; do
+          grep -qx "$want" <<<"$list" || { echo "missing $want ($target $feat)"; bad=1; }
+        done
+      fi
+      for one in zip reqwest rustls; do
+        n=$(grep -c "^$one v" <<<"$list" || true)
+        [ "$n" = 1 ] || { echo "$n versions of $one ($target $feat): $(grep "^$one v" <<<"$list" | tr '\n' ' ')"; bad=1; }
+      done
+      for no in openssl-sys aws-lc-sys native-tls; do
+        if grep -q "^$no v" <<<"$list"; then echo "$no is in the $target $feat graph"; bad=1; fi
+      done
+      echo "checked: $target $feat"
+    done
+  done
+  return $bad
+}
+step "updater deps"        updater_deps
+
+# ---- generated IPC types: regenerating them (cargo test) must change nothing ----
+# Compares with the copy taken before cargo test ran, so uncommitted work (a milestone in
+# progress) is judged on the invariant itself: the types in the tree match the Rust ones.
+# Files that differ from git HEAD are listed for information (the commit must include them).
+# It never passes without comparing: can_reuse re-runs both cargo tests whenever this step has to
+# run, so reaching here without both of them having regenerated the types is a gate bug.
+types_clean() {
+  if [ ! -e "$regenerated" ] || [ -z "${ran["cargo test"]:-}" ] || [ -z "${ran["cargo test --features ai"]:-}" ]; then
+    echo "check-m1 bug: ts-rs types clean ran, but the two cargo tests did not both regenerate the types in this run"
+    return 1
+  fi
+  diff -r "$types_before" src/lib/ipc/types || { echo "cargo test regenerated different types: commit or fix them"; return 1; }
+  if git rev-parse --verify -q HEAD >/dev/null 2>&1; then
+    local changed
+    changed=$(git status --porcelain -- src/lib/ipc/types)
+    [ -z "$changed" ] || { echo "regenerated types match; not yet committed:"; echo "$changed"; }
+  fi
+  return 0
+}
+step "ts-rs types clean" types_clean
+in_types_window=0 types_ref=$(types_id)   # whatever it found, the types on disk are the reference again
+
+# ---- frontend gates ----
+step "svelte-check"        bun run check
+step "e2e typecheck"       bun x tsc -p e2e/tsconfig.json
+step "vitest"              bun run test
+
+# ---- timing tests: the wall-clock budgets, alone (user, 2026-10-26; ARCHITECTURE §14 #24) ----
+# Inside the parallel runs above they failed on load, not on the code (scale's doc_write: 104 ms
+# against 50 in the gate, 12-18 ms alone). Rust marks them #[ignore = "timing: ..."], vitest
+# registers them with timing() from src/lib/testing/timing.ts (skipped unless KALEM_TIMING=1);
+# here they run one at a time, nothing else running, with the same budgets.
+timing_tests() {
+  local files
+  (cd src-tauri && cargo test --tests -- --ignored --test-threads=1) || return 1
+  (cd src-tauri && cargo test --tests --features ai -- --ignored --test-threads=1) || return 1
+  # M11 E1: the engine's ignored tests too (the Argon2 timing), with `vectors`
+  # (E1 crypto-skeptic fix #4: the test target needs the seal helpers to build).
+  # The sim's long runs (#[ignore = "sim: ..."]: the 128-seed sweeps, the 3-hour scenarios) are
+  # ignored for length, not timing, so they're skipped here; the report of E2 commit 5 has their commands.
+  (cd src-tauri && cargo test -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors --tests -- --ignored --test-threads=1 --skip sim::) || return 1
+  # Sync E4 commit P (docs/sync-e4.md §0/F1): the sync feature's ignored timing tests too
+  # (the simulated autosave budgets and D1.5's cancel bound). The staging smoke is
+  # #[ignore]d too and stays a hand run, so it is skipped here.
+  (cd src-tauri && cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 core::project::syncapply sync:: --skip staging:: --skip timing_tests::real_disk::) || return 1
+  if [ "$release" = 1 ]; then
+    real_disk_timing || return $?
+  fi
+  files=$(grep -rlE "testing/timing" src --include='*.test.ts' | LC_ALL=C sort)
+  [ -n "$files" ] || { echo "no vitest file imports testing/timing: check-m1 bug"; return 1; }
+  # shellcheck disable=SC2086
+  KALEM_TIMING=1 bun x vitest run --no-file-parallelism -t 'timing: ' $files
+}
+step "timing tests"        timing_tests
+
+# ---- slow: e2e, the web build and its checks; the builds when the change needs them, and at release ----
+# M5a #21: the EPUBs cargo test wrote (src-tauri/target/compile-fixtures/) must have 0 errors and 0 fatals.
+# Exit 3 = SKIP (printed with its reason), 1 = errors. The self-test proves the checker still finds a broken EPUB.
+epubcheck_all() {
+  local a b
+  scripts/epubcheck.sh --self-test; a=$?
+  [ "$a" = 1 ] && return 1
+  scripts/epubcheck.sh; b=$?
+  [ "$b" = 1 ] && return 1
+  { [ "$a" = 3 ] || [ "$b" = 3 ]; } && return 3
+  return 0
+}
+exe_and_setup() {
+  local f=src-tauri/target/flavours
+  ls -l "$f"/plain/kalem.exe "$f"/plain/kalem_*_x64-setup.exe \
+    "$f"/ai/kalem.exe "$f"/ai/kalem-mcp.exe "$f"/ai/kalem-ai_*_x64-setup.exe \
+    "$f"/stub/kalem-installer.exe "$f"/stub/kalem-ai-installer.exe
+}
+# Sync E2 commits 6-7: the sync-gated tests only (libtest takes several filters): the syncapply
+# corpus/scan/apply suites, the external_changed split, the disk hook, the log capture, and the
+# sync driver's own tests (7a: DirRemote). Sync E4 commit P adds `core::guide` (the gated
+# guide checks) and `commands::project` (the capability command now, the seeded-open tests in
+# commit 2a). Unfiltered, --features sync would also run the ts-rs export tests and rewrite
+# the app's type files outside the types window; the filters keep files_id `-` and the types
+# untouched.
+# In strict mode (sibling checkout present, --release, KALEM_SYNC_REQUIRE_FAKE=1, or
+# KALEM_SYNC_SERVE_PATH set), the run carries KALEM_SYNC_REQUIRE_FAKE=1 (a missing fake
+# fails, so `ok` means it ran) and KALEM_SYNC_SEEN_FILE (a fresh file in this run's log
+# folder, which each fake-backed test's harness appends its fake's /test/seen rows to).
+# KALEM_SYNC_DIR points at the sibling's HEAD worktree (sync_head_prepare above), so
+# uncommitted sibling edits never reach what runs; the worktree is removed after the step,
+# on success and failure (a RETURN trap), and pruned. Without a sibling HEAD the strict
+# path runs against the live tree (failing under REQUIRE_FAKE when the fake is absent), and
+# after cargo passes it enforces the floor over the captured output and seen file.
+# In contributor no-sibling mode (non-release, absent sibling, no explicit REQUIRE_FAKE),
+# the step runs non-fake Sync tests without KALEM_SYNC_REQUIRE_FAKE, skips the floor check,
+# prints a loud WARN, and records the limitation on the summary and RESULT line.
+cargo_test_sync() {
+  local cap seen sib head suffix wt="" rc=0
+  cap=$(realpath -m "$logs/cargo-test-sync.out")
+  seen=$(realpath -m "$logs/sync-seen.tsv")
+  : >"$seen"
+  sib=$(sync_sibling)
+  head=$(sibling_head) || head=""
+  # The key was taken when the run started; a sibling commit or mode shift since then must
+  # not certify under the old key (what runs is pinned to HEAD/mode, so any move re-runs).
+  suffix=$(sync_step_suffix)
+  if [ -n "${sync_step_suffix0:-}" ]; then
+    [ "$suffix" = "$sync_step_suffix0" ] || { echo "sibling state moved since the run started ($sync_step_suffix0 -> $suffix): re-run"; return 1; }
+  fi
+  case "$suffix" in
+    no-sibling-*)
+      echo "WARN: $sib is absent — running non-fake Sync tests only (hosted-fake conformance and floor check skipped; clone ../kalem-sync, set KALEM_SYNC_DIR, or pass KALEM_SYNC_REQUIRE_FAKE=1 to fail closed)"
+      (cd src-tauri && env -u KALEM_SYNC_REQUIRE_FAKE -u KALEM_SYNC_SEEN_FILE cargo test -p kalem --features sync --lib -- core::fs core::project::syncapply core::project::tests_external core::tests::disk_hook core::tests::log_capture core::tests::conflicts sync:: core::guide core::tests::guide commands::project) 2>&1 | tee "$cap" || rc=$?
+      return "$rc" ;;
+  esac
+  if [ -n "$head" ]; then
+    if sibling_dirty; then
+      echo "sibling: $sib has uncommitted changes; the gate tests its HEAD ${head:0:12}"
+    else
+      echo "sibling: $sib (HEAD ${head:0:12}, clean)"
+    fi
+    wt=$(sync_head_prepare "$sib") || { echo "sibling: cannot materialise HEAD of $sib"; return 1; }
+    echo "sibling: testing HEAD ${head:0:12} from $wt"
+    trap 'sync_head_cleanup "$sib" "$wt"' RETURN
+  else
+    echo "sibling: $sib (no HEAD to test: the live tree, as before)"
+  fi
+  if [ -n "$wt" ]; then
+    (cd src-tauri && KALEM_SYNC_DIR="$wt" KALEM_SYNC_REQUIRE_FAKE=1 KALEM_SYNC_SEEN_FILE="$seen" cargo test -p kalem --features sync --lib -- core::fs core::project::syncapply core::project::tests_external core::tests::disk_hook core::tests::log_capture core::tests::conflicts sync:: core::guide core::tests::guide commands::project) 2>&1 | tee "$cap" || rc=$?
+  else
+    (cd src-tauri && KALEM_SYNC_REQUIRE_FAKE=1 KALEM_SYNC_SEEN_FILE="$seen" cargo test -p kalem --features sync --lib -- core::fs core::project::syncapply core::project::tests_external core::tests::disk_hook core::tests::log_capture core::tests::conflicts sync:: core::guide core::tests::guide commands::project) 2>&1 | tee "$cap" || rc=$?
+  fi
+  trap - RETURN
+  if [ -n "$wt" ]; then sync_head_cleanup "$sib" "$wt"; echo "sibling: worktree removed"; fi
+  [ "$rc" = 0 ] || return 1
+  check_sync_floor "$cap" "$seen"
+}
+playwright_e2e_local() {
+  local key=$1 env=$2
+  shift 2
+  KALEM_E2E_DIST="${KALEM_E2E_DIST:-dist-e2e-gate}" \
+  KALEM_E2E_DIST_AI="${KALEM_E2E_DIST_AI:-dist-e2e-ai-gate}" \
+  bun e2e/gate.ts "$logs" "$state" "$run" "$mode" "$key" "$env" "$burn_base" "$historical" "$@"
+}
+playwright_e2e() {
+  local -a scope
+  mapfile -t scope < <(inputs_of "playwright e2e")
+  tree_manifest "${scope[@]}" >"$logs/e2e-inputs.tsv" || return 1
+  remote_e2e_dispatch "$(remote_e2e_conf)" playwright_e2e_local "$e2e_tree_hash" "$env0" "$e2e_local_key" "${scope[@]}"
+}
+e2e_bg_join() {
+  local wait_t0=$SECONDS rc=0 dt wait_dt io0="" io1="" stalled="" fell_back=0
+  if [ "$tree_changed" = 1 ]; then
+    kill -TERM "$e2e_bg_pid" 2>/dev/null || true
+    wait "$e2e_bg_pid" 2>/dev/null || true
+    e2e_bg_pid=""
+    unset 'ran[playwright e2e]'
+    remote_e2e_clear_partial
+    skip "playwright e2e" "the tree changed earlier in this run"
+    return 0
+  fi
+  printf '== %-28s ' "playwright e2e"
+  wait "$e2e_bg_pid"; rc=$?
+  e2e_bg_pid=""
+  wait_dt=$((SECONDS - wait_t0))
+  if [ "$rc" = 75 ] || { [ "$rc" = 0 ] && { [ ! -s "$logs/remote-e2e-fingerprint.txt" ] || [ ! -s "$logs/e2e-shadow.json" ] || { { [ "${mode:-}" != "commit" ] || [ "${historical:-0}" = "1" ] || [ "${KALEM_E2E_FULL:-}" = "1" ]; } && grep -Eq '"filtered"[[:space:]]*:[[:space:]]*true' "$logs/e2e-shadow.json"; }; }; }; then
+    fell_back=1
+    io0=$(io_full) || io0=""
+    if [ "$verbose" = 1 ]; then
+      echo
+      cat "$e2e_bg_log"
+      { remote_e2e_finalize_or_fallback "$e2e_bg_runner" "$rc" playwright_e2e_local "$e2e_tree_hash" "$env0" "$e2e_local_key" "${e2e_bg_scope[@]}" 2>&1 | tee -a "$e2e_bg_log"; rc=${PIPESTATUS[0]}; } 9>&-
+    else
+      remote_e2e_finalize_or_fallback "$e2e_bg_runner" "$rc" playwright_e2e_local "$e2e_tree_hash" "$env0" "$e2e_local_key" "${e2e_bg_scope[@]}" >>"$e2e_bg_log" 2>&1 9>&-; rc=$?
+    fi
+  else
+    remote_e2e_finalize_or_fallback "$e2e_bg_runner" "$rc" playwright_e2e_local "$e2e_tree_hash" "$env0" "$e2e_local_key" "${e2e_bg_scope[@]}" >>"$e2e_bg_log" 2>&1; rc=$?
+    if [ "$verbose" = 1 ]; then
+      echo
+      cat "$e2e_bg_log"
+    fi
+  fi
+  dt=$((SECONDS - e2e_bg_t0))
+  check_tree "playwright e2e"
+  if [ -s "$logs/.e2e-key-override" ] && [ "$tree_changed" = 0 ]; then
+    stepkey0["playwright e2e"]=$(cat "$logs/.e2e-key-override")
+  fi
+  names+=("playwright e2e") times+=("${dt}s") origins+=("")
+  if [ "$rc" = 0 ]; then
+    ledger_add "playwright e2e" PASS "$dt" "$(files_id "playwright e2e")" "$e2e_bg_reason"
+    results+=(PASS)
+    if [ "$fell_back" = 1 ]; then
+      echo "PASS (${dt}s; fell back to local)"
+    else
+      echo "PASS (${dt}s; parallel remote, waited ${wait_dt}s)"
+    fi
+  else
+    ledger_add "playwright e2e" FAIL "$dt" - "$e2e_bg_reason"
+    results+=(FAIL); failed=1
+    echo "FAIL (${dt}s; waited ${wait_dt}s)  log: $e2e_bg_log"
+    [ "$verbose" = 1 ] || tail -n 25 "$e2e_bg_log" | sed 's/^/   | /'
+  fi
+  if [ "$fell_back" = 1 ]; then
+    io1=$(io_full) || io1=""
+    if [ -n "$io0" ] && [ -n "$io1" ]; then
+      stalled=$(awk -v a="$io0" -v b="$io1" 'BEGIN { printf "%.1f", (b - a) / 1000000 }')
+      printf '   io:   full %s -> %s (the disk stood still %ss during local fallback; load %s)\n' "$io0" "$io1" "$stalled" "$(cut -d' ' -f1-3 /proc/loadavg)" | tee -a "$e2e_bg_log"
+    fi
+  fi
+  [ -z "$tree_msg" ] || { echo "$tree_msg"; tree_msg=""; }
+}
+keep_playwright_e2e_artifacts() {
+  local phase
+  local -a outputs=()
+  for phase in changed affected main; do
+    [ ! -f "$logs/$phase-output" ] || outputs+=("$(cat "$logs/$phase-output")")
+  done
+  if [ "${#outputs[@]}" -gt 0 ]; then
+    keep_e2e_artifacts "${outputs[0]}" e2e "playwright e2e" "${outputs[@]:1}"
+  fi
+  rm -rf "$logs/.remote-artifacts" 2>/dev/null || true
+}
+# The burn-in compares with the upstream branch; a branch without one used to PASS in 1 s
+# ("nothing to burn in"), so a changed test was never repeated. It falls back to the
+# merge-base with origin/main, then main; only with neither is there nothing to compare
+# with, and that is a loud SKIP, never a PASS.
+burn_in() {
+  local base
+  if ! base=$(burn_in_base); then
+    echo "SKIP: no upstream branch, origin/main or main to compare with: nothing to burn in"
+    return 3
+  fi
+  local -a args=()
+  if [ "$historical" = 1 ]; then args+=(--historical); fi
+  KALEM_BURN_IN_BASE=$base bun e2e/burn-in.ts "${args[@]}"
+}
+if [ "$fast" = 1 ]; then
+  for s in "android gradle" "cargo test (sync)" "epubcheck" "playwright e2e" "playwright burn-in" "web build" "bundle" "no-AI dist"; do skip "$s" "--fast"; done
+else
+  android_step "android gradle" gradle
+  if [ "$(sync_fake_mode)" = no-sibling ]; then
+    echo "   WARN  cargo test (sync): $(sync_sibling) absent — hosted-fake conformance and floor check skipped (set KALEM_SYNC_DIR or KALEM_SYNC_REQUIRE_FAKE=1 for strict mode)"
+  fi
+  step "cargo test (sync)"  cargo_test_sync
+  STEP_SKIP_RC=3 step "epubcheck" epubcheck_all
+  # M9a: project `ai` runs the AI flavour's specs on a second Vite (KALEM_AI=1, port + 1).
+  # 2026-11-09 (user): 5 workers, after each 6-worker run had one load race (load ~11 on 12 cores).
+  # Alpha.3 job 4: e2e pins --workers=6 (measured 2026-11-01, same tree: 6 = 3195 s PASS;
+  # 8 = 3260 s + 4 load timeouts at loadavg ~33; 10 = 3303 s + 21 load failures at loadavg
+  # ~40: past ~6 browsers every test inflates ~17% per added worker, so more workers only
+  # cost). The `review` screenshots run at release only (next step).
+  # Alpha.3 job 4b: e2e runs against mock-mode production builds (each webServer.command
+  # in playwright.e2e-build.config.ts builds first, ~7 s into dist-e2e/ + dist-e2e-ai/,
+  # then serves it via `vite preview`), not the dev server (370 requests and ~1 s per
+  # cold page load vs 19 and ~0.2 s): same tree 37.8 % faster wall on the 5-file sample
+  # (588→366 s), full run 28.4 m vs ~50 m dev est. The builds are made and consumed
+  # inside this step (files_id stays `-`); later risk phases serve the same builds.
+  # Issue #20: both playwright.config.ts and playwright.e2e-build.config.ts default to
+  # mock-mode static builds served by `vite preview`, and commit gates actively filter to
+  # e2e/affected-specs.ts (full suite remains mandatory on --release, --full, KALEM_E2E_FULL=1,
+  # and any unmapped/shared path). Local `bun run e2e --project=perf` or `KALEM_E2E_DEV_SERVER=1`
+  # still use the live Vite dev servers.
+  if [ -n "${e2e_bg_pid:-}" ]; then
+    e2e_bg_join
+  else
+    step "playwright e2e"    playwright_e2e
+  fi
+  # the failing tests' traces stay in this run's logs: the next Playwright run empties
+  # this step's output dir (KALEM_E2E_OUT, playwright.config.ts)
+  keep_playwright_e2e_artifacts || true
+  # alpha.4 job 4: the new and changed tests (since the upstream branch, or the merge-base fallback) 10 times
+  # over at the same 5 workers: a test that can't pass 10 in a row under load doesn't land. Seconds when nothing
+  # in e2e changed; its own output dir.
+  STEP_SKIP_RC=3 step "playwright burn-in" burn_in
+  # same for the burn-in's own output dir (KALEM_E2E_OUT/burn-in, e2e/burn-in.ts)
+  keep_e2e_artifacts "${KALEM_E2E_OUT:-test-results}/burn-in" burn-in "playwright burn-in" || true
+  if [ "$release" = 1 ]; then
+    # the plain and AI review captures. Own output dir and report, like perf: a second Playwright run empties
+    # test-results/, which would wipe the e2e run's failure traces on a red release run.
+    step "playwright e2e review" env KALEM_E2E_OUT="${KALEM_E2E_OUT:-test-results}/review" \
+      KALEM_E2E_REPORT="${KALEM_E2E_REPORT:-playwright-report}-review" bun run e2e --update-snapshots=none --project=review --project=review-ai --workers=5
+    # perf runs on its own, one worker, so other workers don't add scheduler noise to p95 (write view and focus
+    # mode, live styling on). Its own output dir and report, so it doesn't empty the e2e run's (frame strips).
+    step "playwright perf"   env KALEM_E2E_OUT="${KALEM_E2E_OUT:-test-results}/perf" \
+      KALEM_E2E_REPORT="${KALEM_E2E_REPORT:-playwright-report}-perf" bun run e2e --update-snapshots=none --project=perf --workers=1
+  else
+    skip "playwright e2e review" "release only"
+    skip "playwright perf" "release only"
+  fi
+  # the web build of both flavours (AI first, so dist/ stays the plain one's); the Windows build makes them again
+  step "web build"         bash -c 'KALEM_AI=1 bun run build && bun run build'
+  # M6b #18 / M9a #3: the bundle of dist/ (plain) and dist-ai/ (self-test first: the checker still finds each way to fail)
+  step "bundle"            bash -c 'bun scripts/check-bundle.ts --self-test && bun scripts/check-bundle.ts dist --ai dist-ai'
+  # M9a #1: the plain dist holds nothing of the AI flavour, dist-ai holds each marker group (self-test first)
+  step "no-AI dist"        bash -c 'bun scripts/check-noai.ts --self-test && bun scripts/check-noai.ts --dist-only'
+  if [ "$builds" = 1 ]; then
+    echo "builds: $builds_why"
+    # M9a #4: both flavours, AI first then plain: release/ and dist/ are the plain flavour's afterwards, dist-ai/ stays
+    step "build-win"         remote_build_dispatch "build-win" "${build_local_key["build-win"]}" \
+      bash -c 'scripts/build-win.sh --flavour both && scripts/build-stub-win.sh'
+    step "exe + setup exist" exe_and_setup
+    # M9a #1: the plain exe and setup hold nothing of the AI flavour; the positive control on the AI ones
+    step "no-AI gate"        bun scripts/check-noai.ts
+  else
+    for s in "build-win" "exe + setup exist" "no-AI gate"; do skip "$s" "$builds_why"; done
+  fi
+  if [ "$release" = 1 ]; then
+    # §14 #30: the Linux .deb of both flavours, after the Windows checks (its disk-guard may clean src-tauri/target)
+    step "build-linux"         remote_build_dispatch "build-linux" "${build_local_key["build-linux"]}" \
+      scripts/build-linux.sh --flavour both
+    step "no-AI gate (Linux)"  bun scripts/check-noai.ts --linux
+    step "staging build order" remote_build_dispatch "staging build order" "${build_local_key["staging build order"]}" \
+      scripts/build-staging.sh --order-test
+    step "xbuild-spike"        bash -c 'cd crates/xbuild-spike && cargo test && cargo xwin build --release --target x86_64-pc-windows-msvc'
+  else
+    for s in "build-linux" "no-AI gate (Linux)" "xbuild-spike" "staging build order"; do skip "$s" "release only"; done
+  fi
+fi
+
+# ---- summary ----
+# A step that is green now but went red before on these same inputs and environment is a flake:
+# say so, with the count, so a retry-until-green can't pass for a clean run (SKILL.md: a step
+# that flakes twice on one tree gets fixed or reported, not retried a third time).
+flaky=() worst=0
+echo
+echo "check-m1 summary ($mode)$([ "$full" = 1 ] && echo ' (--full)')"
+for i in "${!names[@]}"; do
+  note=""
+  [ "${results[$i]}" = REUSED ] && note="inputs unchanged since ${origins[$i]}"
+  if [ "${results[$i]}" = PASS ] || [ "${results[$i]}" = REUSED ]; then
+    n=$(fails_on_key "${names[$i]}")
+    if [ "$n" -gt 0 ]; then
+      note="${note:+$note; }failed ${n}x on these inputs before"; flaky+=("${names[$i]} ${n}x")
+      [ "$n" -le "$worst" ] || worst=$n
+    fi
+  fi
+  if [ "${names[$i]}" = "cargo test (sync)" ] && [[ "${sync_step_suffix0:-}" == no-sibling-* ]] && { [ "${results[$i]}" = PASS ] || [ "${results[$i]}" = REUSED ]; }; then
+    note="${note:+$note; }hosted-fake skipped, no kalem-sync"
+  fi
+  [ -n "$note" ] && note="  ($note)"
+  printf '  %-6s  %-28s %s%s\n' "${results[$i]}" "${names[$i]}" "${times[$i]}" "$note"
+done
+echo "logs:   $logs"
+echo "load:   $load0 (at start) -> $(cut -d' ' -f1-3 /proc/loadavg) (now)"
+echo "ledger: $history"
+if [ "$tree_changed" = 1 ]; then
+  echo "RESULT: FAIL (tree changed during the run: the results certify neither tree, and none of them can be reused)"
+  echo "  finish the edits, then run the gate once on the finished tree"
+elif [ "$failed" = 0 ]; then
+  extra=""
+  [ "$reused" = 0 ] || extra="$reused of ${#names[@]} steps reused with unchanged inputs"
+  if [ "$fast" = 0 ] && [[ "${sync_step_suffix0:-}" == no-sibling-* ]]; then
+    extra="${extra:+$extra; }cargo test (sync): hosted-fake conformance skipped, no kalem-sync"
+  fi
+  if [ "${#flaky[@]}" -gt 0 ]; then
+    extra="${extra:+$extra; }flaky on these inputs: $(IFS=,; echo "${flaky[*]}" | sed 's/,/, /g')"
+  fi
+  echo "RESULT: PASS${extra:+ ($extra)}"
+  if [ "$release" = 1 ]; then
+    ran_count=0 skipped=()
+    for i in "${!names[@]}"; do
+      [ "${results[$i]}" = PASS ] && ran_count=$((ran_count + 1))
+      [[ "${results[$i]}" =~ ^(SKIP|WARN)$ ]] && skipped+=("${names[$i]}")
+    done
+    if [ "${#skipped[@]}" = 0 ]; then
+      echo "  release: $ran_count ran, $reused reused, 0 skipped: every step either ran on this tree or was reused with byte-identical inputs"
+    else
+      echo "  release: $ran_count ran, $reused reused, ${#skipped[@]} skipped: $(IFS=,; echo "${skipped[*]}" | sed 's/,/, /g') (SKIP and WARN do not certify a step: see their logs)"
+    fi
+  fi
+  [ "$worst" -lt 2 ] || echo "  a step that failed twice on one tree is a flaky test: fix it or report it (kalem-verify SKILL.md)"
+else
+  echo "RESULT: FAIL (logs in $logs)"
+  echo "  a flake (nothing edited): re-run the same command: every PASS whose inputs are unchanged is reused, only the red steps (and what they depend on) re-run."
+  echo "  after a fix: check it with that step alone first (SKILL.md), then run the gate once."
+fi
+exit "$failed"

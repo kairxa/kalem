@@ -1,0 +1,12 @@
+/*
+ * The app's shared motion: keyframes every component may use (moved here
+ * from AiSettings.svelte in Sync E4 3a-1, so the Sync pill breathes the
+ * same breath without inventing one).
+ */
+
+/* a slow lantern breath (from opacity 0.35; callers set the rhythm) */
+@keyframes breathe {
+  from {
+    opacity: 0.35;
+  }
+}

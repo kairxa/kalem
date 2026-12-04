@@ -1,0 +1,46 @@
+{
+  "kalem_theme": 1,
+  "id": "glass",
+  "name": {
+    "en": "Glass",
+    "id": "Kaca"
+  },
+  "base": "dark",
+  "author": "Kalem",
+  "tokens": {
+    "bg": "oklch(0.158 0.006 70)",
+    "bg-rail": "oklch(0.138 0.005 70)",
+    "bg-drawer": "oklch(0.18 0.007 72)",
+    "bg-raise": "oklch(0.212 0.008 74)",
+    "bg-hover": "oklch(0.24 0.009 74)",
+    "line": "oklch(0.285 0.008 72)",
+    "line-soft": "oklch(0.228 0.007 72)",
+    "ink": "oklch(0.91 0.016 82)",
+    "ink-2": "oklch(0.77 0.012 78)",
+    "ink-3": "oklch(0.64 0.01 75)",
+    "ink-dim": "oklch(0.625 0.008 72)",
+    "akari": "oklch(0.8 0.125 68)",
+    "shu": "oklch(0.71 0.13 32)",
+    "kaki": "oklch(0.77 0.09 52)",
+    "koke": "oklch(0.76 0.075 140)",
+    "ai": "oklch(0.73 0.075 240)",
+    "fuji": "oklch(0.77 0.07 310)",
+    "kuchiba": "oklch(0.77 0.07 85)",
+    "nezumi": "oklch(0.67 0.01 75)",
+    "seiji": "oklch(0.76 0.06 190)",
+    "chart-ink": "oklch(0.53 0.05 240)",
+    "chart-neg": "oklch(0.5 0.008 75)",
+    "close-hover": "oklch(0.55 0.17 27)",
+    "shadow": "#000",
+    "glow": "oklch(0.8 0.125 68 / 0.028)",
+    "glow-focus": "oklch(0.8 0.125 68 / 0.045)",
+    "glow-welcome": "oklch(0.8 0.125 68 / 0.035)"
+  },
+  "glass": {
+    "bg-rail": "oklch(0.138 0.005 70 / 0.9)",
+    "bg-drawer": "oklch(0.18 0.007 72 / 0.93)",
+    "bg-raise": "oklch(0.212 0.008 74 / 0.96)",
+    "blur": "28px",
+    "edge": "oklch(0.91 0.016 82 / 0.14)"
+  }
+}

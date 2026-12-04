@@ -1,0 +1,242 @@
+{
+  "_doc": "M6b research folder (src/lib/ipc/contract.md § Research). Rust core/tests/research.rs and the mock src/dev/mock-research.test.ts both pass every case. Owner: rust-core track. kinds: path → kind. order: titles sorted by the listing order (natural: digit runs as numbers; case- and accent-insensitive; NFKD with marks dropped). names: research_add(source, bytes of that kind) into a research/ folder already holding `existing` → the added item's path (NFC; Windows-forbidden chars and reserved names; ≤ 80-char stem; `file` when empty; the extension lowercased, txt → md; -2, -3 on a clash, case-insensitive). refusals: research_add(name, base64 bytes) → skipped with `want`, nothing written. import_refusals: research_import of one path → skipped with `want`: `size` is a file of that many bytes (refused before reading), `path_kind` \"missing\" / \"folder\" a path that doesn't exist / is a folder. Between them every ResearchRefusal appears.",
+  "kinds": [
+    {
+      "path": "research/a.PDF",
+      "kind": "pdf"
+    },
+    {
+      "path": "research/b.jpeg",
+      "kind": "image"
+    },
+    {
+      "path": "research/c.md",
+      "kind": "note"
+    },
+    {
+      "path": "research/d.markdown",
+      "kind": "note"
+    },
+    {
+      "path": "research/e.docx",
+      "kind": "other"
+    },
+    {
+      "path": "research/sub/f.webp",
+      "kind": "image"
+    },
+    {
+      "path": "research/g",
+      "kind": "other"
+    },
+    {
+      "path": "research/h.JPG",
+      "kind": "image"
+    },
+    {
+      "path": "research/i.gif",
+      "kind": "image"
+    },
+    {
+      "path": "research/j.png",
+      "kind": "image"
+    },
+    {
+      "path": "research/k.txt",
+      "kind": "other"
+    },
+    {
+      "path": "research/l.svg",
+      "kind": "other"
+    },
+    {
+      "path": "research/.m",
+      "kind": "other"
+    }
+  ],
+  "order": {
+    "titles": [
+      "Map 10",
+      "map 2",
+      "Ångström",
+      "Zebra",
+      "alpha",
+      "Map 02b",
+      "map 1",
+      "Éclair",
+      "eclair 2",
+      "10 Downs",
+      "9 lives",
+      "Ferry timetable 1989"
+    ],
+    "want": [
+      "9 lives",
+      "10 Downs",
+      "alpha",
+      "Ångström",
+      "Éclair",
+      "eclair 2",
+      "Ferry timetable 1989",
+      "map 1",
+      "map 2",
+      "Map 02b",
+      "Map 10",
+      "Zebra"
+    ]
+  },
+  "names": [
+    {
+      "source": "Ferry: 1989?.PDF",
+      "existing": [],
+      "want": "research/Ferry 1989.pdf"
+    },
+    {
+      "source": "notes.txt",
+      "existing": [],
+      "want": "research/notes.md"
+    },
+    {
+      "source": "map.png",
+      "existing": [
+        "research/map.png"
+      ],
+      "want": "research/map-2.png"
+    },
+    {
+      "source": "map.png",
+      "existing": [
+        "research/map.png",
+        "research/map-2.png"
+      ],
+      "want": "research/map-3.png"
+    },
+    {
+      "source": "Map.PNG",
+      "existing": [
+        "research/map.png"
+      ],
+      "want": "research/Map-2.png"
+    },
+    {
+      "source": "notes.txt",
+      "existing": [
+        "research/notes.md"
+      ],
+      "want": "research/notes-2.md"
+    },
+    {
+      "source": "Café menu.jpeg",
+      "existing": [],
+      "want": "research/Café menu.jpeg"
+    },
+    {
+      "source": "a<b>c|d*e.gif",
+      "existing": [],
+      "want": "research/abcde.gif"
+    },
+    {
+      "source": "CON.pdf",
+      "existing": [],
+      "want": "research/CON_.pdf"
+    },
+    {
+      "source": "nul.txt",
+      "existing": [],
+      "want": "research/nul_.md"
+    },
+    {
+      "source": "???.pdf",
+      "existing": [],
+      "want": "research/file.pdf"
+    },
+    {
+      "source": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.webp",
+      "existing": [],
+      "want": "research/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.webp"
+    },
+    {
+      "source": "Lantern festival.markdown",
+      "existing": [],
+      "want": "research/Lantern festival.markdown"
+    },
+    {
+      "source": "  spaced   name .md",
+      "existing": [],
+      "want": "research/spaced name.md"
+    },
+    {
+      "source": "...dots.pdf",
+      "existing": [],
+      "want": "research/dots.pdf"
+    }
+  ],
+  "refusals": [
+    {
+      "name": "report.docx",
+      "bytes": "UEsDBA==",
+      "want": "unsupported"
+    },
+    {
+      "name": "drawing.svg",
+      "bytes": "PHN2Zy8+",
+      "want": "unsupported"
+    },
+    {
+      "name": "photo.heic",
+      "bytes": "AAAAGGZ0eXBoZWlj",
+      "want": "unsupported"
+    },
+    {
+      "name": "setup.exe",
+      "bytes": "TVqQAA==",
+      "want": "unsupported"
+    },
+    {
+      "name": "README",
+      "bytes": "dGV4dA==",
+      "want": "unsupported"
+    },
+    {
+      "name": "empty.pdf",
+      "bytes": "",
+      "want": "empty"
+    },
+    {
+      "name": "empty.docx",
+      "bytes": "",
+      "want": "empty"
+    },
+    {
+      "name": "fake.pdf",
+      "bytes": "aGVsbG8=",
+      "want": "unreadable"
+    },
+    {
+      "name": "fake.png",
+      "bytes": "JVBERi0xLjQ=",
+      "want": "unreadable"
+    },
+    {
+      "name": "latin1.md",
+      "bytes": "Y2Fm6Qo=",
+      "want": "unreadable"
+    }
+  ],
+  "import_refusals": [
+    {
+      "name": "big.pdf",
+      "size": 104857601,
+      "want": "too_large"
+    },
+    {
+      "name": "gone.pdf",
+      "path_kind": "missing",
+      "want": "not_found"
+    },
+    {
+      "name": "Scans",
+      "path_kind": "folder",
+      "want": "folder"
+    }
+  ]
+}

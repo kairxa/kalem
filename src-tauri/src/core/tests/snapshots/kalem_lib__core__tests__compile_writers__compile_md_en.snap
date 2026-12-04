@@ -1,0 +1,87 @@
+---
+source: src/core/tests/compile_writers.rs
+expression: out
+---
+# Lanterns on the Water
+
+*Ayu Lestari*
+
+# Part One: Harbour
+
+## The Ferry
+
+The ferry left at *dusk*, and **nobody** waved. It was ~~late~~ early, and the `lamp` code said `ON`.
+
+#### On deck
+
+She read the [harbour notice](https://example.com/notice "Notice") twice[^scen0001-1] and again[^scen0001-1], then the address <https://example.com/ferry> and [www.example.org](http://www.example.org) on the wall.
+
+Rain fell on the deck. Lanterns burned. The end of the first part.
+
+* * *
+
+After the break the river was quiet.[^scen0001-2]
+
+* * *
+
+Things she carried:
+
+- a lantern
+- a map
+  - folded twice
+  - torn
+- a letter
+
+3. first stop
+4. second stop
+
+> The river keeps what it is given. It gives back less.
+
+He said: wait\
+here.
+
+Then she slept.[^scen0002-1]
+
+## Pelabuhan
+
+Pertanyaan itu memperhatikan masyarakat yang menyanyi di pelabuhan. Perempuan itu mengambil instrumen dan memainkan lagu tentang kemerdekaan, keadaan, dan pelajaran yang tidak pernah selesai. Masyarakat pelabuhan mendengarkan dengan perhatian, dan pertanyaan tentang keberangkatan kapal tetap menggantung.
+
+Hujan turun lagi. \<\!-- belum selesai
+
+## Interlude
+
+A short interlude, with a *nested **strong** inside* emphasis.
+
+## Arrival
+
+The sign read:
+
+\<tag\> \& "double" 'single' \{braces\} \# $ \* \_ \` \[square\] @ // /\* \\ \{\{title\}\} \#set page(width: 1cm)
+
+Nothing in it was a command.
+
+* * *
+
+The harbour at dusk, seen from the ferry's rail.
+
+![The harbour at dusk](book-images/harbour-84e91f59d0ab.png)
+
+A lantern seller's stall, close up.
+
+![](book-images/lantern-307fe4b1130c.jpg)
+
+The same harbour, an hour later.
+
+![The harbour again](book-images/harbour-84e91f59d0ab.png "Harbour")
+
+The last light went out.
+
+## Epilogue
+
+The lanterns went out one by one.
+
+[^scen0001-1]: The notice was in two languages.
+
+[^scen0001-2]: Quiet, but not *empty*.
+
+[^scen0002-1]: A different note with the same label.

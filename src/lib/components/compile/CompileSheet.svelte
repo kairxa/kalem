@@ -1,0 +1,767 @@
+<script lang="ts">
+  import { tick, untrack } from 'svelte';
+  import { compileChecks } from '../../editor/extensions';
+  import { t, type MessageKey } from '../../i18n';
+  import type { CompileComments, CompileFormat, CompileParagraphs, CompileSuggestions, PageSize } from '../../ipc';
+  import { binder } from '../../stores/binder.svelte';
+  import { collections } from '../../stores/collections.svelte';
+  import { BUNDLED_FONT, compile, countText, folderOptions, FORMAT_LABEL, FORMATS, scopeOf, scopeValue, USES } from '../../stores/compile.svelte';
+  import Icon from '../ui/Icon.svelte';
+  import Select from '../ui/Select.svelte';
+  import type { SelectOption } from '../ui/select';
+  import { sheetTabbables, trapSheetTab } from '../ui/sheet';
+
+  let { open, opener: given = null, onclose }: { open: boolean; opener?: HTMLElement | null; onclose: () => void } = $props();
+
+  const uid = $props.id();
+  let sheet = $state<HTMLElement | null>(null);
+  let bodyEl = $state<HTMLElement | null>(null);
+  let hasMoreBelow = $state(false);
+
+  function syncScroll() {
+    if (!bodyEl) {
+      hasMoreBelow = false;
+      return;
+    }
+    hasMoreBelow = bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight > 4;
+  }
+
+  $effect(() => {
+    if (!open || !bodyEl) {
+      hasMoreBelow = false;
+      return;
+    }
+    void format;
+    void preset;
+    const el = bodyEl;
+    const frame = requestAnimationFrame(syncScroll);
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(syncScroll) : null;
+    ro?.observe(el);
+    if (el.firstElementChild) ro?.observe(el.firstElementChild);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro?.disconnect();
+    };
+  });
+
+  const PAGES: [PageSize, MessageKey][] = [
+    ['a5', 'compile.pageA5'],
+    ['a4', 'compile.pageA4'],
+    ['letter', 'compile.pageLetter'],
+    ['trade', 'compile.pageTrade'],
+  ];
+  const PARAGRAPHS: [CompileParagraphs, MessageKey][] = [
+    ['book', 'compile.paragraphsBook'],
+    ['spaced', 'compile.paragraphsSpaced'],
+  ];
+
+  const preset = $derived(compile.preset);
+  const format = $derived(compile.format);
+  const suggestionOptions = $derived<SelectOption[]>([
+    { value: 'accept', label: t('compile.suggestionsAccept') },
+    { value: 'reject', label: t('compile.suggestionsReject') },
+    { value: 'marked', label: t(format === 'docx' ? 'compile.suggestionsMarkedDocx' : 'compile.suggestionsMarked') },
+  ]);
+  const commentOptions = $derived<SelectOption[]>([
+    { value: 'drop', label: t('compile.commentsDrop') },
+    { value: 'keep', label: t(format === 'docx' ? 'compile.commentsKeepDocx' : 'compile.commentsKeepMd') },
+  ]);
+  const folders = $derived(folderOptions(binder.tree));
+  let warnings = $state.raw<string[]>([]);
+  $effect(() => {
+    const scope = open && !compile.running ? preset?.scope : null;
+    let live = !!scope;
+    warnings = [];
+    if (scope) {
+      void Promise.allSettled([...compileChecks].map((c) => c(scope))).then((results) => {
+        if (!live) return;
+        warnings = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+      });
+    }
+    return () => (live = false);
+  });
+  const count = $derived(compile.count);
+  const fonts = $derived.by(() => {
+    const installed = compile.fonts ?? [];
+    const list = [BUNDLED_FONT, ...installed];
+    const saved = preset?.font;
+    const missing = !!saved && !list.includes(saved);
+    return { list: missing ? [BUNDLED_FONT, saved, ...installed] : list, missing: missing && compile.fonts !== null && format === 'pdf' ? saved : null };
+  });
+
+  $effect(() => {
+    if (!open || !sheet) return;
+    let live = true;
+    const opener = untrack(() => given ?? document.activeElement) as HTMLElement | null;
+    untrack(() => {
+      void compile.load().then(() => {
+        if (!live || !sheet) return;
+        (sheet.querySelector<HTMLElement>('input[type="radio"]:checked:not(:disabled)') ?? tabbables()[0] ?? sheet).focus();
+      });
+      (tabbables()[0] ?? sheet)?.focus();
+    });
+    return () => {
+      live = false;
+      compile.close();
+      if (opener?.isConnected) opener.focus();
+    };
+  });
+
+  $effect(() => {
+    if (!open || !compile.running || !sheet) return;
+    let live = true;
+    void tick().then(() => {
+      if (!live || !open || !compile.running || !sheet) return;
+      const active = document.activeElement;
+      if (!sheet.contains(active) || (active instanceof HTMLElement && active.matches(':disabled'))) {
+        (tabbables()[0] ?? sheet).focus();
+      }
+    });
+    return () => {
+      live = false;
+    };
+  });
+
+  $effect(() => {
+    void binder.tree;
+    void collections.list;
+    if (open) untrack(() => compile.fixScopes());
+  });
+
+  function tabbables(): HTMLElement[] {
+    return sheetTabbables(sheet);
+  }
+
+  function onWindowKey(e: KeyboardEvent) {
+    if (!open || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    if (sheet?.contains(document.activeElement)) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onclose();
+    } else if (e.key === 'Tab') {
+      trapSheetTab(e, sheet, tabbables());
+    }
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      onclose();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    trapSheetTab(e, sheet, tabbables());
+  }
+
+  const scopeOptions = $derived.by<SelectOption[]>(() => {
+    const base: SelectOption[] = [
+      { value: 'manuscript', label: t('compile.scopeManuscript') },
+      ...folders.map((f) => ({ value: `folder:${f.id}`, label: f.title, group: t('compile.scopeFolders'), depth: f.depth })),
+      ...collections.list.map((c) => ({ value: `collection:${c.id}`, label: c.name, group: t('compile.scopeCollections') })),
+    ];
+    const job = compile.running ? compile.activeJob : null;
+    if (job && job.scope.kind !== 'manuscript' && job.scopeLabel) {
+      const val = scopeValue(job.scope);
+      const idx = base.findIndex((o) => o.value === val);
+      if (idx >= 0) {
+        base[idx] = { ...base[idx], label: job.scopeLabel };
+      } else {
+        base.push({
+          value: val,
+          label: job.scopeLabel,
+          group: job.scope.kind === 'collection' ? t('compile.scopeCollections') : t('compile.scopeFolders'),
+        });
+      }
+    }
+    return base;
+  });
+  const activeJobLabel = $derived.by(() => {
+    const job = compile.activeJob ?? (preset ? { format, scope: preset.scope, scopeLabel: null } : null);
+    if (!job) return '';
+    const scopeLabel =
+      (job.scope.kind !== 'manuscript' && job.scopeLabel) ||
+      scopeOptions.find((o) => o.value === scopeValue(job.scope))?.label ||
+      t('compile.scopeManuscript');
+    return `${t(FORMAT_LABEL[job.format])} · ${scopeLabel}`;
+  });
+  const progressText = $derived.by(() => {
+    const p = compile.progress;
+    if (!p) return '';
+    return p.stage === 'reading' ? t('compile.reading', { done: p.done, total: p.total }) : t('compile.writing');
+  });
+</script>
+
+<svelte:window onkeydown={onWindowKey} />
+
+{#if open}
+  <div class="scrim" role="presentation" onclick={onclose}></div>
+  <div
+    class="sheet"
+    role="dialog" data-chrome="sheet"
+    aria-modal="true"
+    aria-labelledby="{uid}-title"
+    tabindex="-1"
+    data-testid="compile-sheet"
+    bind:this={sheet}
+    {onkeydown}
+  >
+    <header class="head">
+      <h2 id="{uid}-title">{t('compile.title')}</h2>
+      <button class="x" title={t('compile.close')} aria-label={t('compile.close')} data-testid="compile-close" onclick={onclose}>
+        <Icon name="close" size={14} />
+      </button>
+    </header>
+
+    <div class="body-wrap">
+      <div class="body" bind:this={bodyEl} onscroll={syncScroll}>
+        <div class="body-inner">
+    {#if preset}
+      <fieldset class="config" disabled={compile.running}>
+      <div class="group first">
+        <fieldset data-testid="compile-format">
+          <legend class="label-caps caps">{t('compile.format')}</legend>
+          <div class="choices grid">
+            {#each FORMATS as f (f)}
+              <label class="choice">
+                <input type="radio" name="{uid}-format" value={f} data-format={f} checked={format === f} onchange={() => compile.setFormat(f as CompileFormat)} />
+                <span class="choice-lbl" data-label={t(FORMAT_LABEL[f])}>{t(FORMAT_LABEL[f])}</span>
+              </label>
+            {/each}
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="group" role="group" aria-labelledby="{uid}-what">
+        <h3 class="label-caps" id="{uid}-what">{t('compile.scope')}</h3>
+        <Select
+          testid="compile-scope"
+          labelledby="{uid}-what"
+          describedby="{uid}-count"
+          disabled={compile.running}
+          value={scopeValue(preset.scope)}
+          options={scopeOptions}
+          onchange={(v) => compile.update({ scope: scopeOf(v) })}
+        />
+        <p class="count" id="{uid}-count" data-testid="compile-scope-count">{count ? countText(count) : ' '}</p>
+        {#if compile.scopeGone.includes(format)}
+          <p class="note warn" data-testid="compile-scope-gone">{t('compile.scopeGone')}</p>
+        {/if}
+
+        <label class="choice check">
+          <input type="checkbox" data-testid="compile-front-matter" checked={preset.front_matter} onchange={(e) => compile.update({ front_matter: e.currentTarget.checked })} />
+          {t('compile.frontMatter')}
+        </label>
+        <div class="field">
+          <label for="{uid}-author">{t('compile.author')}</label>
+          <input id="{uid}-author" type="text" class="text" data-testid="compile-author" placeholder={t('compile.authorPlaceholder')} bind:value={compile.author} autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="group" role="group" aria-labelledby="{uid}-layout">
+        <h3 class="label-caps" id="{uid}-layout">{t('compile.layout')}</h3>
+        <fieldset data-testid="compile-paragraphs">
+          <legend id="{uid}-look">{t('compile.paragraphs')}</legend>
+          <div class="choices row">
+            {#each PARAGRAPHS as [value, key] (value)}
+              <label class="choice">
+                <input type="radio" name="{uid}-paragraphs" {value} checked={preset.paragraphs === value} onchange={() => compile.update({ paragraphs: value })} />
+                <span class="choice-lbl" data-label={t(key)}>{t(key)}</span>
+              </label>
+            {/each}
+          </div>
+        </fieldset>
+        {#if USES.page(format)}
+          <div class="field">
+            <label for="{uid}-page" id="{uid}-page-l">{t('compile.page')}</label>
+            <Select
+              id="{uid}-page"
+              testid="compile-page"
+              labelledby="{uid}-page-l"
+              disabled={compile.running}
+              value={preset.page}
+              options={PAGES.map(([value, key]) => ({ value, label: t(key) }))}
+              onchange={(v) => compile.update({ page: v as PageSize })}
+            />
+          </div>
+        {/if}
+        {#if USES.font(format)}
+          <div class="field">
+            <label for="{uid}-font" id="{uid}-font-l">{t('compile.font')}</label>
+            <Select
+              id="{uid}-font"
+              testid="compile-font"
+              labelledby="{uid}-font-l"
+              describedby={fonts.missing ? `${uid}-font-fallback` : undefined}
+              disabled={compile.running}
+              value={preset.font}
+              options={fonts.list.map((family) => ({ value: family, label: family === fonts.missing ? t('compile.fontNotInstalled', { font: family }) : family }))}
+              onchange={(v) => compile.update({ font: v })}
+            />
+            {#if fonts.missing}
+              <p class="field-note" id="{uid}-font-fallback" data-testid="compile-font-fallback">
+                {t('compile.fontFallback', { font: fonts.missing })}
+              </p>
+            {/if}
+          </div>
+        {/if}
+        {#if USES.heads(format)}
+          <div class="choices row checks">
+            <label class="choice check">
+              <input type="checkbox" data-testid="compile-running-heads" checked={preset.running_heads} onchange={(e) => compile.update({ running_heads: e.currentTarget.checked })} />
+              {t('compile.runningHeads')}
+            </label>
+            <label class="choice check">
+              <input type="checkbox" data-testid="compile-page-numbers" checked={preset.page_numbers} onchange={(e) => compile.update({ page_numbers: e.currentTarget.checked })} />
+              {t('compile.pageNumbers')}
+            </label>
+          </div>
+        {/if}
+        <div class="field">
+          <label for="{uid}-suggestions" id="{uid}-suggestions-l">{t('compile.suggestions')}</label>
+          <Select
+            id="{uid}-suggestions"
+            testid="compile-suggestions"
+            labelledby="{uid}-suggestions-l"
+            disabled={compile.running}
+            value={preset.suggestions}
+            options={suggestionOptions}
+            onchange={(v) => compile.update({ suggestions: v as CompileSuggestions })}
+          />
+        </div>
+        {#if USES.comments(format)}
+          <div class="field">
+            <label for="{uid}-comments" id="{uid}-comments-l">{t('compile.comments')}</label>
+            <Select
+              id="{uid}-comments"
+              testid="compile-comments"
+              labelledby="{uid}-comments-l"
+              disabled={compile.running}
+              value={preset.comments}
+              options={commentOptions}
+              onchange={(v) => compile.update({ comments: v as CompileComments })}
+            />
+          </div>
+        {/if}
+      </div>
+      </fieldset>
+    {/if}
+        </div>
+      </div>
+    </div>
+
+    <footer class="foot" class:more-below={hasMoreBelow}>
+      {#if compile.error}
+        <p class="error" id="{uid}-error" role="alert" data-testid="compile-error">{compile.error}</p>
+      {/if}
+      {#if compile.progress}
+        {@const p = compile.progress}
+        {@const writing = p.stage !== 'reading' || p.total === 0}
+        <div class="progress-wrap">
+          {#if activeJobLabel}
+            <p class="job-meta" data-testid="compile-job-meta">{activeJobLabel}</p>
+          {/if}
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label={t('compile.progress')}
+            aria-valuemin={0}
+            aria-valuemax={writing ? undefined : p.total}
+            aria-valuenow={writing ? undefined : p.done}
+            aria-valuetext={progressText}
+            data-testid="compile-progress"
+          >
+            <span class="bar"><i style:width={writing ? undefined : `${(100 * p.done) / p.total}%`} class:writing></i></span>
+            <span class="ptext">{progressText}</span>
+          </div>
+        </div>
+      {/if}
+      {#each warnings as w (w)}
+        <p class="note warn" data-testid="compile-warning">{w}</p>
+      {/each}
+      {#if compile.nothing && !compile.running}
+        <p class="note" id="{uid}-nothing" data-testid="compile-nothing">{t('compile.nothing')}</p>
+      {/if}
+      <button
+        class="btn-action run"
+        data-testid="compile-run"
+        disabled={compile.running || !preset || compile.nothing}
+        aria-describedby={[compile.nothing ? `${uid}-nothing` : null, compile.error ? `${uid}-error` : null].filter(Boolean).join(' ') || undefined}
+        onclick={() => void compile.run()}>{t('compile.run')}</button
+      >
+    </footer>
+  </div>
+{/if}
+
+<style>
+  .scrim {
+    position: fixed;
+    inset: var(--titlebar-h) 0 0 0;
+    background: color-mix(in oklch, var(--bg) 60%, transparent);
+    z-index: 40;
+    animation: fade 0.24s var(--ease);
+  }
+  .sheet {
+    position: fixed;
+    top: var(--titlebar-h);
+    right: 0;
+    bottom: 0;
+    width: min(380px, 100vw);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg-drawer);
+    border-left: 1px solid var(--line-soft);
+    box-shadow: -12px 0 32px -24px var(--shadow);
+    z-index: 41;
+    animation: slide 0.32s var(--ease);
+    outline: none;
+  }
+  .head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 22px 12px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .head h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 21px;
+    letter-spacing: -0.005em;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .body-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 22px 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+  .config {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .config:disabled .choice,
+  .config:disabled .text,
+  .config:disabled :global(.select) {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .x {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+  .x:hover {
+    background: var(--bg-raise);
+    color: var(--ink-2);
+  }
+  .x:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+  .group {
+    border: 0;
+    border-top: 1px solid var(--line-soft);
+    margin: 0;
+    padding: 12px 0 2px;
+    min-width: 0;
+  }
+  .group.first {
+    border-top: 0;
+  }
+  .group h3,
+  legend.caps {
+    margin: 0 0 9px;
+    padding: 0;
+    font-weight: 400;
+  }
+  fieldset {
+    border: 0;
+    margin: 0 0 10px;
+    padding: 0;
+    min-width: 0;
+  }
+  legend:not(.caps),
+  .field label {
+    padding: 0;
+    margin-bottom: 5px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 2px 0;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .choice-lbl {
+    display: inline-grid;
+  }
+  .choice-lbl::after {
+    content: attr(data-label);
+    font-weight: 500;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .choice:hover,
+  .choice:has(input:checked) {
+    color: var(--ink);
+  }
+  .choice:has(input[type='radio']:checked) {
+    font-weight: 500;
+  }
+  .choice.check {
+    margin-bottom: 6px;
+    color: var(--ink);
+  }
+  .choices.grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 22px;
+  }
+  .choices.row {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 22px;
+  }
+  .choices.checks {
+    margin-bottom: 12px;
+  }
+  .choices.checks .choice.check {
+    margin-bottom: 0;
+  }
+  .choice input {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    flex: none;
+    margin: 0;
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--ink-3);
+    background: var(--bg);
+    cursor: inherit;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  .choice input[type='checkbox'] {
+    border-radius: 3px;
+  }
+  .choice input[type='radio'] {
+    border-radius: 999px;
+  }
+  .choice:hover input:not(:checked) {
+    border-color: var(--ink-2);
+  }
+  .choice input[type='checkbox']:checked {
+    background: var(--akari);
+    border-color: var(--akari);
+  }
+  .choice input[type='checkbox']:checked::after {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 2px;
+    width: 6.5px;
+    height: 3.5px;
+    border-left: 1.7px solid var(--bg);
+    border-bottom: 1.7px solid var(--bg);
+    transform: rotate(-45deg);
+  }
+  .choice input[type='radio']:checked {
+    border-color: var(--akari);
+  }
+  .choice input[type='radio']:checked::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border-radius: 999px;
+    background: var(--akari);
+  }
+  .choice input:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    margin: 0 0 10px;
+  }
+  .field-note {
+    margin: 5px 0 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .text {
+    width: 100%;
+    padding: 5px 8px;
+    background: var(--bg);
+    border: 1px solid color-mix(in srgb, var(--ink-3) 72%, var(--bg-drawer));
+    border-radius: 4px;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+  }
+  .text::placeholder {
+    color: var(--ink-3);
+  }
+  .text:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 0;
+    border-color: color-mix(in oklch, var(--akari) 60%, transparent);
+  }
+  .sheet :global(.select:not(:focus-visible)) {
+    border-color: color-mix(in srgb, var(--ink-3) 72%, var(--bg-drawer));
+  }
+  .count {
+    margin: 5px 0 10px;
+    font-size: 12px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .foot {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    padding: 14px 22px 20px;
+    background: var(--bg-drawer);
+    border-top: 1px solid var(--line-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .foot.more-below {
+    border-top-color: var(--line);
+    box-shadow: 0 -8px 18px -8px color-mix(in oklch, var(--shadow) 65%, transparent);
+  }
+  .note {
+    margin: -8px 0 14px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .note.warn {
+    margin: -2px 0 12px;
+    border-left: 2px solid var(--akari);
+    padding-left: 8px;
+  }
+  .foot .note {
+    margin: 0;
+  }
+  .error {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--shu);
+    overflow-wrap: anywhere;
+  }
+  .progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .job-meta {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .progress {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .bar {
+    position: relative;
+    display: block;
+    height: 2px;
+    background: var(--line-soft);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    background: var(--akari);
+    transition: width 0.2s var(--ease);
+  }
+  .bar i.writing {
+    width: 42% !important;
+    animation: writing-slide 1.2s var(--ease) infinite;
+  }
+  .ptext {
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .run {
+    align-self: flex-end;
+  }
+  @keyframes writing-slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(260%);
+    }
+  }
+  @keyframes slide {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet,
+    .scrim {
+      animation: none;
+    }
+    .bar i {
+      transition: none;
+    }
+    .bar i.writing {
+      width: 42% !important;
+      margin-inline: auto;
+      animation: none;
+    }
+  }
+</style>

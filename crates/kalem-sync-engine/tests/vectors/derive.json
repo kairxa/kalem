@@ -1,0 +1,96 @@
+{
+  "about": "CONTRACT \u00a78.1, every derive row: derive(ctx, input) is BLAKE3 derive_key with the context string, 32 bytes. `derive` is the full output and `output` the value (salt keeps the first 16 bytes). README.md.",
+  "contract": "0.15",
+  "cases": [
+    {
+      "value": "salt",
+      "ctx": "kalem-sync/v1 salt",
+      "inputName": "utf8(fold(\"Pena Biru\")) || 0x00 || serverSalt",
+      "input": "70656e61206269727500b404c3e28924e8c9ab12de2f3195410e",
+      "derive": "bb5e36371568caada81e5a93802550e598fbd44e7a6d1d74601683e9b8d1a316",
+      "length": 16,
+      "output": "bb5e36371568caada81e5a93802550e5"
+    },
+    {
+      "value": "authKey",
+      "ctx": "kalem-sync/v1 auth",
+      "inputName": "master",
+      "input": "7367dba11281d465836806dd4e4254af24988c8f1bd36c8c727561f6662d421c",
+      "derive": "e7849adca4e3185a110443512d095532d872b2ec8c3c8f7e9d404015df790ff4",
+      "length": 32,
+      "output": "e7849adca4e3185a110443512d095532d872b2ec8c3c8f7e9d404015df790ff4"
+    },
+    {
+      "value": "unlockKey",
+      "ctx": "kalem-sync/v1 unlock",
+      "inputName": "master",
+      "input": "7367dba11281d465836806dd4e4254af24988c8f1bd36c8c727561f6662d421c",
+      "derive": "2fc6202fecb2d75a990e0b861c18168f1cd213fbd8985584b9d5bdae2f2efae2",
+      "length": 32,
+      "output": "2fc6202fecb2d75a990e0b861c18168f1cd213fbd8985584b9d5bdae2f2efae2"
+    },
+    {
+      "value": "recoveryAuth",
+      "ctx": "kalem-sync/v1 recovery auth",
+      "inputName": "R",
+      "input": "b82b3f77a448d30f440e20995ef275d3",
+      "derive": "faeff271a81704f563a6a9b129d59998cc4c0d36ec94265d1b154eaf5731caa3",
+      "length": 32,
+      "output": "faeff271a81704f563a6a9b129d59998cc4c0d36ec94265d1b154eaf5731caa3"
+    },
+    {
+      "value": "recoveryUnseal",
+      "ctx": "kalem-sync/v1 recovery unseal",
+      "inputName": "R",
+      "input": "b82b3f77a448d30f440e20995ef275d3",
+      "derive": "5f2a3e13d65a044f2b3332dcab4359408504c6f89896eb262515267b481504bc",
+      "length": 32,
+      "output": "5f2a3e13d65a044f2b3332dcab4359408504c6f89896eb262515267b481504bc"
+    },
+    {
+      "value": "contentKey",
+      "ctx": "kalem-sync/v1 content",
+      "inputName": "PK",
+      "input": "ec743ddb98ec313df955f3ad8c00a3225c43dec1cc59bd563522af2493d071dc",
+      "derive": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4",
+      "length": 32,
+      "output": "7620eb02444023eb25eba324f04449197228eec999b3560dee0b3b6be37df2e4"
+    },
+    {
+      "value": "nameKey",
+      "ctx": "kalem-sync/v1 name",
+      "inputName": "PK",
+      "input": "ec743ddb98ec313df955f3ad8c00a3225c43dec1cc59bd563522af2493d071dc",
+      "derive": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "length": 32,
+      "output": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b"
+    },
+    {
+      "value": "blobKey",
+      "ctx": "kalem-sync/v1 blob",
+      "inputName": "PK",
+      "input": "ec743ddb98ec313df955f3ad8c00a3225c43dec1cc59bd563522af2493d071dc",
+      "derive": "ba257dcdff67c03918cf8de22be494836467d9101b6d633ab91a021091366893",
+      "length": 32,
+      "output": "ba257dcdff67c03918cf8de22be494836467d9101b6d633ab91a021091366893"
+    },
+    {
+      "value": "identKey",
+      "ctx": "kalem-sync/v1 ident",
+      "inputName": "PK",
+      "input": "ec743ddb98ec313df955f3ad8c00a3225c43dec1cc59bd563522af2493d071dc",
+      "derive": "93242575d9c123231d0993ce424c381bf010bd99e7ae0c245ab9cc543dfff3b8",
+      "length": 32,
+      "output": "93242575d9c123231d0993ce424c381bf010bd99e7ae0c245ab9cc543dfff3b8"
+    },
+    {
+      "value": "projectClaimKey",
+      "ctx": "kalem-sync/v1 project claim",
+      "inputName": "AK",
+      "input": "ac4abb2eedbb40e6c7ea19bd7a6c565a04af5a16814f39516fe581a352783daf",
+      "derive": "a8a123abd8383672ad7dde90502d117c88a34aac2b38569cad8f42601f2820ec",
+      "length": 32,
+      "output": "a8a123abd8383672ad7dde90502d117c88a34aac2b38569cad8f42601f2820ec"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+method	route	status	code
+POST	challenge	201
+POST	solve	204
+GET	challengeState	200
+POST	params	200
+POST	signUp	201
+POST	signIn	200
+POST	recoverBegin	200
+POST	recoverFinish	200
+POST	password	204
+POST	recovery	204
+POST	signOut	204
+GET	account	200
+POST	accountDelete	202
+GET	devices	200
+PATCH	deviceLabel	204
+DELETE	deviceDelete	204
+POST	redeem	200
+GET	billing	200
+POST	portal	200
+GET	vaults	200
+PUT	vaultCreate	201
+POST	vaultDelete	202
+GET	objects	200
+GET	changes	200
+GET	get	200
+PUT	put	200
+PUT	put	201
+DELETE	delete	204
+POST	uploadCreate	201
+PUT	uploadPart	200
+POST	uploadComplete	201
+DELETE	uploadAbort	204
+POST	liveTicket	200
+GET	notices	200
+GET	meta	200
+POST	params	400	login_invalid
+POST	signUp	400	kdf_too_weak
+PUT	put	400	hash_mismatch
+GET	account	401	unauthorized
+POST	signIn	401	bad_credentials
+POST	recoverFinish	401	ticket
+PUT	put	402	payment_required
+POST	solve	403	turnstile
+POST	signUp	403	challenge
+PUT	put	403	held
+POST	signUp	403	closing
+GET	get	404	not_found
+POST	redeem	404	code_unknown
+POST	uploadComplete	404	upload_expired
+POST	portal	404	no_customer
+POST	signUp	409	login_taken
+POST	signIn	409	device_limit
+POST	redeem	409	code_used
+POST	redeem	409	not_applicable
+GET	changes	410	cursor_expired
+PUT	put	412	precondition_failed
+PUT	put	413	too_large
+GET	get	416	range
+PUT	vaultCreate	426	client_too_old
+PUT	vaultCreate	429	rate
+POST	liveTicket	429	rate
+GET	get	429	download_budget
+PUT	put	429	budget
+GET	get	429	budget
+POST	signUp	503	busy
+PUT	put	503	unavailable
+PUT	put	507	quota_storage
+PUT	put	507	quota_objects
+PUT	vaultCreate	507	quota_vaults
+PUT	put	409	stale_epoch
+PUT	put	426	update_required
+DELETE	delete	403	protected_key
+PUT	put	409	stale_tip
+PUT	put	409	stale_parent
+PUT	vaultCreate	409	project_claimed

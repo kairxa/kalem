@@ -1,0 +1,33 @@
+[workspace]
+
+[package]
+name = "kalem-sync-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[package.metadata.cargo-machete]
+ignored = ["libfuzzer-sys"]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+kalem-sync-crypto = { path = "../crates/kalem-sync-crypto", features = ["vectors"] }
+kalem-sync-engine = { path = "../crates/kalem-sync-engine" }
+zeroize = "=1.9.1"
+
+[[bin]]
+name = "envelope_open"
+path = "fuzz_targets/envelope_open.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sync_decode"
+path = "fuzz_targets/sync_decode.rs"
+test = false
+doc = false
+bench = false

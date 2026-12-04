@@ -1,0 +1,33 @@
+{
+  "kalem_theme": 1,
+  "id": "dusk",
+  "name": {
+    "en": "Dusk",
+    "id": "Senja"
+  },
+  "base": "light",
+  "author": "Test Author",
+  "css": "body{display:none}",
+  "tokens": {
+    "bg": "#f4efe4",
+    "bg-rail": "#ebe5d6",
+    "bg-drawer": "#efe9dc",
+    "bg-raise": "#e9e2d3",
+    "bg-hover": "#e2dac9",
+    "line": "#cfc6b2",
+    "line-soft": "#ddd5c3",
+    "ink": "#2a2620",
+    "ink-2": "#4a443a",
+    "ink-3": "#655e51",
+    "ink-dim": "#6e6759",
+    "akari": "#8a5a12",
+    "shu": "url(https://example.invalid/x.png)",
+    "kaki": "#944e25",
+    "koke": "#3e6b2c",
+    "ai": "#2f5c8a",
+    "fuji": "#6b4a8f",
+    "kuchiba": "#7a6a1f",
+    "nezumi": "#6a6659",
+    "sparkle": "#ff00ff"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "build": {
+    "beforeBuildCommand": "bun scripts/android-web-build.ts",
+    "frontendDist": "../dist-android"
+  },
+  "bundle": {
+    "android": {
+      "minSdkVersion": 30,
+      "versionCode": 100006,
+      "debugApplicationIdSuffix": ".debug"
+    }
+  },
+  "plugins": {
+    "updater": null
+  }
+}

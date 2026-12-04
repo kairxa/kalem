@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"],
+    "lib": ["es2022", "dom", "dom.iterable"],
+    // Specs import app modules by their Vite URL inside page.evaluate.
+    "paths": {
+      "/src/*": ["../src/*"],
+      // M9a: the flavour seams (vite.config.ts), type-checked as the AI flavour
+      "$kalem-ai": ["../src/lib/ai/hooks.ts"],
+      "$kalem-ai-mock": ["../src/dev/mock-ai.ts"]
+    }
+  },
+  "include": ["./**/*.ts", "../playwright.config.ts", "../playwright.e2e-build.config.ts", "../src/dev/mock-ipc.ts"],
+  "exclude": ["./real/**"]
+}

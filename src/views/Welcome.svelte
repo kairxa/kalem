@@ -1,0 +1,357 @@
+<script lang="ts">
+  import { open } from '../lib/ipc/dialog';
+  import { getLocale, t } from '../lib/i18n';
+  import { formatDate } from '../lib/i18n/dates';
+  import { folderName, joinPath } from '../lib/paths';
+  import { project } from '../lib/stores/project.svelte';
+  import { formatNumber } from '../lib/stores/stats.svelte';
+  import { ui } from '../lib/stores/ui.svelte';
+  import AlphaNote from '../lib/update/AlphaNote.svelte';
+  import { update } from '../lib/update/update.svelte';
+
+  const android = import.meta.env.TAURI_ENV_PLATFORM === 'android';
+  let title = $state('');
+
+  async function pickFolder(dialogTitle: string): Promise<string | null> {
+    try {
+      const picked = await open({ directory: true, multiple: false, title: dialogTitle });
+      return typeof picked === 'string' ? picked : null;
+    } catch (e) {
+      ui.report(e);
+      return null;
+    }
+  }
+
+  async function create(e: SubmitEvent) {
+    e.preventDefault();
+    const name = title.trim() || t('welcome.titlePlaceholder');
+    const folder = folderName(name);
+    let path = folder;
+    if (!android) {
+      const parent = await pickFolder(t('welcome.pickParent'));
+      if (!parent) return;
+      path = joinPath(parent, folder);
+    }
+    if (await project.create(path, name)) {
+      title = '';
+      void update.markNoteSeen();
+    }
+  }
+
+  async function openProject() {
+    const path = await pickFolder(t('welcome.pickProject'));
+    if (path && (await project.open(path))) void update.markNoteSeen();
+  }
+
+  async function openGuide() {
+    if (await project.openGuide(getLocale())) void update.markNoteSeen();
+  }
+
+  const when = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : formatDate(d);
+  };
+</script>
+
+<section class="welcome glow glow-under" data-testid="welcome">
+  <div class="vessel">
+    <h1>Kalem<b>.</b></h1>
+    <p class="tag">{t('welcome.tagline')}</p>
+    <AlphaNote />
+
+    {#if project.recent.length}
+      {@render recentBlock()}
+      {@render openingBlock()}
+      <div class="after-recent">
+        {@render startBlock()}
+      </div>
+    {:else}
+      {@render startBlock()}
+      {@render openingBlock()}
+      {@render recentBlock()}
+    {/if}
+  </div>
+</section>
+
+{#snippet startBlock()}
+  <form class="create" onsubmit={create}>
+    <label for="new-title" class="label-caps">{t('welcome.titleLabel')}</label>
+    <div class="line">
+      <input
+        id="new-title"
+        data-testid="welcome-title"
+        placeholder={t('welcome.titlePlaceholder')}
+        bind:value={title}
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button type="submit" class="primary" data-testid="welcome-create" disabled={project.busy}>{t('welcome.create')}</button>
+    </div>
+  </form>
+
+  {#if !android}
+    <div class="secondaries">
+      <button class="secondary" data-testid="welcome-open" onclick={openProject} disabled={project.busy}>{t('welcome.open')}</button>
+      <button class="secondary" data-testid="welcome-import" onclick={() => (ui.importOpen = true)} disabled={project.busy}>{t('import.open')}</button>
+    </div>
+  {/if}
+
+  <button class="guide" data-testid="welcome-guide" onclick={openGuide} disabled={project.busy}>{t('welcome.guide')}</button>
+{/snippet}
+
+{#snippet openingBlock()}
+  {#if project.openProgress || project.openPhase !== 'idle'}
+    {@const p = project.openProgress}
+    <div class="opening" data-testid="welcome-opening">
+      <p class="count" aria-hidden="true">
+        {p ? t('welcome.opening', { done: formatNumber(p.done), total: formatNumber(p.total) }) : t('welcome.openingStart')}
+      </p>
+      {#if p}
+        <div class="bar" role="progressbar" aria-label={t('welcome.openingLabel')} aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done}>
+          <span style:width="{(100 * p.done) / Math.max(p.total, 1)}%"></span>
+        </div>
+      {:else}
+        <div class="bar moving" aria-hidden="true"><span></span></div>
+      {/if}
+    </div>
+  {/if}
+  <div class="opening-hint" role="status" data-testid="welcome-opening-slow">
+    {#if project.openPhase === 'slow'}
+      <p>{t('welcome.openingSlow')}</p>
+      <p>{t('welcome.openingTip')}</p>
+    {/if}
+  </div>
+
+{/snippet}
+
+{#snippet recentBlock()}
+  <div class="recent" class:first={project.recent.length > 0} data-testid="welcome-recent">
+    <h2 class="label-caps">{t('welcome.recent')}</h2>
+    {#if project.recent.length}
+      <ul data-testid="recent-list">
+        {#each project.recent as item (item.path)}
+          <li>
+            <button data-testid="recent-item" title={item.path} disabled={project.busy} onclick={async () => (await project.open(item.path)) && void update.markNoteSeen()}>
+              <span class="rt">{item.title}</span>
+              <span class="rd">{when(item.opened_at)}</span>
+              <span class="rp">{item.path}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="none">{t('welcome.noRecent')}</p>
+    {/if}
+  </div>
+{/snippet}
+
+<style>
+  .welcome {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    display: grid;
+    place-items: center;
+    padding: 48px 24px;
+    background: var(--bg);
+    --glow-at: ellipse 520px 420px at 50% 40%;
+    --glow-tint: var(--glow-welcome);
+  }
+  .vessel {
+    width: min(460px, 100%);
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 400;
+    font-size: 44px;
+    letter-spacing: 0.01em;
+    color: var(--ink-2);
+  }
+  h1 b {
+    font-weight: 400;
+    color: var(--akari);
+  }
+  .tag {
+    margin: 6px 0 40px;
+    font-family: var(--serif);
+    font-size: 17px;
+    color: var(--ink-3);
+  }
+  .create {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .line {
+    display: flex;
+    gap: 8px;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px;
+    background: var(--bg-drawer);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-family: var(--serif);
+    font-size: 16px;
+    outline: none;
+  }
+  input:focus {
+    border-color: color-mix(in oklch, var(--akari) 60%, transparent);
+    box-shadow: 0 0 0 calc(var(--focus-ring-width, 1px) - 1px) var(--focus-ring);
+  }
+  input::placeholder {
+    color: var(--ink-3);
+  }
+  .primary,
+  .secondary {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 6px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .primary {
+    background: color-mix(in oklch, var(--akari) 16%, transparent);
+    border: 1px solid color-mix(in oklch, var(--akari) 50%, transparent);
+    color: var(--ink);
+  }
+  .primary:hover {
+    background: color-mix(in oklch, var(--akari) 24%, transparent);
+  }
+  .secondaries {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .secondary {
+    border: 1px solid var(--line);
+    color: var(--ink-2);
+  }
+  .secondary:hover {
+    background: var(--bg-raise);
+    color: var(--ink);
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .guide {
+    margin-top: 18px;
+    font-size: 13px;
+    color: var(--ink-3);
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 4px;
+  }
+  .guide:hover:not(:disabled) {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+  .opening .count {
+    margin: 14px 0 6px;
+    font-size: 13px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .opening .bar {
+    height: 2px;
+    background: var(--line-soft);
+    overflow: hidden;
+  }
+  .opening .bar span {
+    display: block;
+    height: 100%;
+    background: var(--akari);
+    transition: width 0.2s ease-out;
+  }
+  .opening .bar.moving span {
+    width: 30%;
+    animation: opening-slide 1.4s ease-in-out infinite;
+  }
+  @keyframes opening-slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(340%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .opening .bar.moving span {
+      animation: none;
+      width: 100%;
+      opacity: 0.4;
+    }
+  }
+  .opening-hint p {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ink-3);
+  }
+  .recent {
+    margin-top: 44px;
+    border-top: 1px solid var(--line-soft);
+    padding-top: 18px;
+  }
+  .recent.first {
+    margin-top: 28px;
+    border-top: 0;
+    padding-top: 0;
+  }
+  .after-recent {
+    margin-top: 32px;
+    border-top: 1px solid var(--line-soft);
+    padding-top: 18px;
+  }
+  .recent h2 {
+    margin: 0 0 8px;
+    font-weight: 400;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li button {
+    width: calc(100% + 20px);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 12px;
+    text-align: left;
+    padding: 8px 10px;
+    margin: 0 -10px;
+    border-radius: 6px;
+  }
+  li button:hover:not(:disabled) {
+    background: var(--bg-raise);
+  }
+  .rt {
+    font-family: var(--serif);
+    font-size: 16px;
+    color: var(--ink);
+  }
+  .rd {
+    font-size: 12px;
+    color: var(--ink-3);
+    align-self: center;
+  }
+  .rp {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .none {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+</style>

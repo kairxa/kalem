@@ -1,0 +1,5 @@
+# M11 E0: one target directory for the workspace (see Cargo.toml at this root).
+# Wherever cargo runs from (src-tauri, the engine crate, the root), build output goes
+# to src-tauri/target. `crates/xbuild-spike` pins its own target beside this one.
+[build]
+target-dir = "src-tauri/target"

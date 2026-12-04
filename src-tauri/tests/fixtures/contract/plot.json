@@ -1,0 +1,2621 @@
+{
+  "_doc": "M7a plot settings and beats (src/lib/ipc/contract.md § Plot). Rust core/tests/plot.rs passes config, plotlines_set, plot_set, fields and node_create_meta; the mock src/dev/mock-plot.test.ts passes the same sections; src/lib/plot/beats.test.ts passes beats. kalem.yaml texts are whole files; `after` is the whole file after the call, or `error` the ErrorKind (nothing written). `<new>` in an expected id or line is a fresh 8-char base32 id. Beat numbers are fractions of the manuscript (0-1), 3 decimals, compared within 0.0005. M7b: `book_set` (contract § Book): `before` / `input` (a BookPatch) / `after` (the whole file) and `expect` (ProjectInfo.logline / .synopsis returned and read back), or `error` (nothing written); Rust core/tests/plot.rs and the mock src/dev/mock-plot.test.ts. Owner: core track (groundwork: tech lead).",
+  "config": [
+    {
+      "name": "a new project: no plot, no logline",
+      "yaml": "format: 1\nid: p3x8c1qe\ntitle: Hoshizora\nlang: en\ntargets: { unit: words }\nlabels: [scene, chapter, interlude, vn-route]\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "plotlines": [],
+        "logline": null,
+        "synopsis": null,
+        "plot": {
+          "structure": null,
+          "columns": []
+        },
+        "beat_field": null
+      }
+    },
+    {
+      "name": "logline, synopsis, a built-in structure and two placeholder columns",
+      "yaml": "format: 1\nid: p3x8c1qe\ntitle: Hoshizora\nlogline: A woman waits for a ferry that stopped running.\nsynopsis: |\n  Mara comes home for Obon.\n  Kai finds her.\nplotlines:\n  - { id: main, name: Main plot }\n  - kai-letters\nplot:\n  structure: save-the-cat\n  columns:\n    - { id: q3m8x2ka, title: Chapter 3, parent: c2m9v4pa, after: r8w1n0te }\n    - { id: w7n2b4ce, parent: c2m9v4pa, after: q3m8x2ka }\n",
+      "expect": {
+        "plotlines": [
+          {
+            "id": "main",
+            "name": "Main plot"
+          },
+          {
+            "id": "kai-letters",
+            "name": null
+          }
+        ],
+        "logline": "A woman waits for a ferry that stopped running.",
+        "synopsis": "Mara comes home for Obon.\nKai finds her.\n",
+        "plot": {
+          "structure": {
+            "template": "save-the-cat",
+            "beats": [
+              {
+                "id": "opening-image",
+                "name": null,
+                "at": 0,
+                "end": 1
+              },
+              {
+                "id": "theme-stated",
+                "name": null,
+                "at": 5,
+                "end": null
+              },
+              {
+                "id": "setup",
+                "name": null,
+                "at": 1,
+                "end": 10
+              },
+              {
+                "id": "catalyst",
+                "name": null,
+                "at": 10,
+                "end": null
+              },
+              {
+                "id": "debate",
+                "name": null,
+                "at": 10,
+                "end": 20
+              },
+              {
+                "id": "break-into-two",
+                "name": null,
+                "at": 20,
+                "end": null
+              },
+              {
+                "id": "b-story",
+                "name": null,
+                "at": 22,
+                "end": null
+              },
+              {
+                "id": "fun-and-games",
+                "name": null,
+                "at": 20,
+                "end": 50
+              },
+              {
+                "id": "midpoint",
+                "name": null,
+                "at": 50,
+                "end": null
+              },
+              {
+                "id": "bad-guys-close-in",
+                "name": null,
+                "at": 50,
+                "end": 75
+              },
+              {
+                "id": "all-is-lost",
+                "name": null,
+                "at": 75,
+                "end": null
+              },
+              {
+                "id": "dark-night-of-the-soul",
+                "name": null,
+                "at": 75,
+                "end": 80
+              },
+              {
+                "id": "break-into-three",
+                "name": null,
+                "at": 80,
+                "end": null
+              },
+              {
+                "id": "finale",
+                "name": null,
+                "at": 80,
+                "end": 99
+              },
+              {
+                "id": "final-image",
+                "name": null,
+                "at": 99,
+                "end": 100
+              }
+            ]
+          },
+          "columns": [
+            {
+              "id": "q3m8x2ka",
+              "title": "Chapter 3",
+              "parent": "c2m9v4pa",
+              "after": "r8w1n0te"
+            },
+            {
+              "id": "w7n2b4ce",
+              "title": null,
+              "parent": "c2m9v4pa",
+              "after": "q3m8x2ka"
+            }
+          ]
+        },
+        "beat_field": {
+          "key": "beat",
+          "name": null,
+          "type": "choice",
+          "options": [
+            "opening-image",
+            "theme-stated",
+            "setup",
+            "catalyst",
+            "debate",
+            "break-into-two",
+            "b-story",
+            "fun-and-games",
+            "midpoint",
+            "bad-guys-close-in",
+            "all-is-lost",
+            "dark-night-of-the-soul",
+            "break-into-three",
+            "finale",
+            "final-image"
+          ],
+          "reserved": true
+        }
+      }
+    },
+    {
+      "name": "a custom structure; bad beats and columns are skipped, an unknown plot key is kept",
+      "yaml": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: custom\n  beats:\n    - { id: hook, name: Hook, at: 0 }\n    - { id: twist, name: The twist, at: 62.5, end: 70 }\n    - { id: Bad Id, name: Nope, at: 10 }\n    - { id: late, name: Late, at: 140 }\n    - { id: noname, at: 5 }\n    - { id: hook, name: Twice, at: 3 }\n  columns:\n    - { id: q3m8x2ka, title: Chapter 3, parent: c2m9v4pa }\n    - { title: No id, parent: c2m9v4pa }\n    - { id: z9z9z9z9, title: No parent }\n  snowflake: { step: 2 }\n",
+      "expect": {
+        "plotlines": [],
+        "logline": null,
+        "synopsis": null,
+        "plot": {
+          "structure": {
+            "template": "custom",
+            "beats": [
+              {
+                "id": "hook",
+                "name": "Hook",
+                "at": 0,
+                "end": null
+              },
+              {
+                "id": "twist",
+                "name": "The twist",
+                "at": 62.5,
+                "end": 70
+              }
+            ]
+          },
+          "columns": [
+            {
+              "id": "q3m8x2ka",
+              "title": "Chapter 3",
+              "parent": "c2m9v4pa",
+              "after": null
+            }
+          ]
+        },
+        "beat_field": {
+          "key": "beat",
+          "name": null,
+          "type": "choice",
+          "options": [
+            "hook",
+            "twist"
+          ],
+          "reserved": true
+        }
+      }
+    },
+    {
+      "name": "an unknown template, a custom one with no valid beat, a plot that is not a mapping: no structure",
+      "yaml": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: '   '\nsynopsis: [not, text]\nplot:\n  structure: snowflake\n",
+      "expect": {
+        "plotlines": [],
+        "logline": null,
+        "synopsis": null,
+        "plot": {
+          "structure": null,
+          "columns": []
+        },
+        "beat_field": null
+      }
+    },
+    {
+      "name": "a user field named beat is replaced by the derived one while a structure is set",
+      "yaml": "format: 1\nid: p3x8c1qe\ntitle: X\nfields:\n  beat: { type: text, name: My beat }\n  mood: { type: choice, options: [a, b] }\nplot:\n  structure: seven-point\n",
+      "expect": {
+        "plotlines": [],
+        "logline": null,
+        "synopsis": null,
+        "plot": {
+          "structure": {
+            "template": "seven-point",
+            "beats": [
+              {
+                "id": "hook",
+                "name": null,
+                "at": 0,
+                "end": null
+              },
+              {
+                "id": "plot-turn-1",
+                "name": null,
+                "at": 15,
+                "end": null
+              },
+              {
+                "id": "pinch-1",
+                "name": null,
+                "at": 35,
+                "end": null
+              },
+              {
+                "id": "midpoint",
+                "name": null,
+                "at": 50,
+                "end": null
+              },
+              {
+                "id": "pinch-2",
+                "name": null,
+                "at": 65,
+                "end": null
+              },
+              {
+                "id": "plot-turn-2",
+                "name": null,
+                "at": 85,
+                "end": null
+              },
+              {
+                "id": "resolution",
+                "name": null,
+                "at": 98,
+                "end": null
+              }
+            ]
+          },
+          "columns": []
+        },
+        "beat_field": {
+          "key": "beat",
+          "name": null,
+          "type": "choice",
+          "options": [
+            "hook",
+            "plot-turn-1",
+            "pinch-1",
+            "midpoint",
+            "pinch-2",
+            "plot-turn-2",
+            "resolution"
+          ],
+          "reserved": true
+        },
+        "field_keys": [
+          "mood",
+          "pov",
+          "story_date",
+          "story_sort",
+          "location",
+          "plotlines",
+          "beat"
+        ]
+      }
+    },
+    {
+      "name": "plotlines as plotlines_set takes them back: the first of a repeated id wins, an id it refuses is skipped, ids are trimmed, a name's line break reads as a space",
+      "yaml": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, name: Main }\n  - { id: main, name: Main (old) }\n  - { id: \" harbour \", name: \"The\\nharbour\" }\n  - { id: ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp, name: Long }\n  - { id: \"a\\nb\", name: Broken }\n  - kai\n",
+      "expect": {
+        "plotlines": [
+          {
+            "id": "main",
+            "name": "Main"
+          },
+          {
+            "id": "harbour",
+            "name": "The harbour"
+          },
+          {
+            "id": "kai",
+            "name": null
+          }
+        ],
+        "logline": null,
+        "synopsis": null,
+        "plot": {
+          "structure": null,
+          "columns": []
+        },
+        "beat_field": null
+      }
+    },
+    {
+      "name": "custom beats kept while no custom structure is set: custom_beats (bad ones skipped), no structure",
+      "yaml": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  beats:\n    - { id: hook, name: Hook, at: 0 }\n    - { id: late, name: Late, at: 140 }\n    - { id: twist, name: The twist, at: 62.5, end: 70 }\n",
+      "expect": {
+        "plotlines": [],
+        "logline": null,
+        "synopsis": null,
+        "plot": {
+          "structure": null,
+          "columns": [],
+          "custom_beats": [
+            {
+              "id": "hook",
+              "name": "Hook",
+              "at": 0,
+              "end": null
+            },
+            {
+              "id": "twist",
+              "name": "The twist",
+              "at": 62.5,
+              "end": 70
+            }
+          ]
+        },
+        "beat_field": null
+      }
+    },
+    {
+      "name": "plotline colors: the seven inks are read; others are ignored",
+      "yaml": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, name: Main plot, color: ai }\n  - { id: b, color: seiji }\n  - { id: c, name: C, color: akari }\n  - { id: d, name: D, color: 12 }\n  - e\n",
+      "expect": {
+        "plotlines": [
+          {
+            "id": "main",
+            "name": "Main plot",
+            "color": "ai"
+          },
+          {
+            "id": "b",
+            "name": null,
+            "color": "seiji"
+          },
+          {
+            "id": "c",
+            "name": "C"
+          },
+          {
+            "id": "d",
+            "name": "D"
+          },
+          {
+            "id": "e",
+            "name": null
+          }
+        ],
+        "logline": null,
+        "synopsis": null,
+        "plot": {
+          "structure": null,
+          "columns": []
+        },
+        "beat_field": null
+      }
+    }
+  ],
+  "plotlines_set": [
+    {
+      "name": "the first plotline: the entry goes after statuses",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nstatuses: [todo, draft, revised, done]\nfields:\n  mood: { type: text }\n",
+      "input": [
+        {
+          "id": "main",
+          "name": "Main plot"
+        }
+      ],
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nstatuses: [todo, draft, revised, done]\nplotlines:\n  - { id: main, name: Main plot }\nfields:\n  mood: { type: text }\n"
+    },
+    {
+      "name": "add one: a one-line diff; a plain id and its comment stay as written",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines: # rows of the grid\n  # the spine of the book\n  - main\n  - { id: kai-letters, name: \"Kai's letters\", color: fuji }\n",
+      "input": [
+        {
+          "id": "main",
+          "name": null
+        },
+        {
+          "id": "kai-letters",
+          "name": "Kai's letters",
+          "color": "fuji"
+        },
+        {
+          "id": "harbour",
+          "name": "The harbour"
+        }
+      ],
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines: # rows of the grid\n  # the spine of the book\n  - main\n  - { id: kai-letters, name: \"Kai's letters\", color: fuji }\n  - { id: harbour, name: The harbour }\n"
+    },
+    {
+      "name": "rename and reorder: the color and unknown keys are kept",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, name: Main plot }\n  - { id: kai-letters, name: \"Kai's letters\", color: fuji, note: kept }\n",
+      "input": [
+        {
+          "id": "kai-letters",
+          "name": "Letters",
+          "color": "fuji"
+        },
+        {
+          "id": "main",
+          "name": "Main plot"
+        }
+      ],
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: kai-letters, name: Letters, color: fuji, note: kept }\n  - { id: main, name: Main plot }\n"
+    },
+    {
+      "name": "a color: written after the name, one line changes",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, name: Main plot }\n  - { id: b, name: B }\n",
+      "input": [
+        {
+          "id": "main",
+          "name": "Main plot",
+          "color": "seiji"
+        },
+        {
+          "id": "b",
+          "name": "B"
+        }
+      ],
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, name: Main plot, color: seiji }\n  - { id: b, name: B }\n"
+    },
+    {
+      "name": "no color clears it; unknown keys stay",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, name: Main plot, color: koke, note: kept }\n",
+      "input": [
+        {
+          "id": "main",
+          "name": "Main plot"
+        }
+      ],
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, name: Main plot, note: kept }\n"
+    },
+    {
+      "name": "a plain id with a color becomes a mapping",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - main\n",
+      "input": [
+        {
+          "id": "main",
+          "name": null,
+          "color": "kaki"
+        }
+      ],
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, color: kaki }\n"
+    },
+    {
+      "name": "akari is not a plotline ink (it marks where you are)",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": [
+        {
+          "id": "a",
+          "name": "A",
+          "color": "akari"
+        }
+      ],
+      "error": "invalid"
+    },
+    {
+      "name": "shu is not a plotline ink (it marks comments)",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": [
+        {
+          "id": "a",
+          "name": "A",
+          "color": "shu"
+        }
+      ],
+      "error": "invalid"
+    },
+    {
+      "name": "an unknown color is invalid",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": [
+        {
+          "id": "a",
+          "name": "A",
+          "color": "red"
+        }
+      ],
+      "error": "invalid"
+    },
+    {
+      "name": "remove the last: the entry goes (add then remove gives the bytes back)",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nstatuses: [todo, draft, revised, done]\nplotlines:\n  - { id: main, name: Main plot }\nfields:\n  mood: { type: text }\n",
+      "input": [],
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nstatuses: [todo, draft, revised, done]\nfields:\n  mood: { type: text }\n"
+    },
+    {
+      "name": "CRLF file stays CRLF",
+      "before": "format: 1\r\nid: p3x8c1qe\r\ntitle: X\r\nplotlines:\r\n  - { id: main, name: Main plot }\r\n",
+      "input": [
+        {
+          "id": "main",
+          "name": "Main plot"
+        },
+        {
+          "id": "b",
+          "name": "B: the other side"
+        }
+      ],
+      "after": "format: 1\r\nid: p3x8c1qe\r\ntitle: X\r\nplotlines:\r\n  - { id: main, name: Main plot }\r\n  - { id: b, name: \"B: the other side\" }\r\n"
+    },
+    {
+      "name": "a new name with an apostrophe is double-quoted (serde-saphyr would leave it plain)",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nstatuses: [todo, draft]\n",
+      "input": [
+        {
+          "id": "main",
+          "name": "Main plot"
+        },
+        {
+          "id": "kai-letters",
+          "name": "Kai's letters"
+        }
+      ],
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nstatuses: [todo, draft]\nplotlines:\n  - { id: main, name: Main plot }\n  - { id: kai-letters, name: \"Kai's letters\" }\n"
+    },
+    {
+      "name": "non-ASCII names stay plain (as serde-saphyr writes them)",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nstatuses: [todo, draft, revised, done]\n",
+      "input": [
+        {
+          "id": "cafe",
+          "name": "Café Senja"
+        },
+        {
+          "id": "ota",
+          "name": "Ōta no michi"
+        },
+        {
+          "id": "mara",
+          "name": "Mara’s café"
+        }
+      ],
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nstatuses: [todo, draft, revised, done]\nplotlines:\n  - { id: cafe, name: Café Senja }\n  - { id: ota, name: Ōta no michi }\n  - { id: mara, name: Mara’s café }\n"
+    },
+    {
+      "name": "a duplicate id is invalid",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": [
+        {
+          "id": "main",
+          "name": "A"
+        },
+        {
+          "id": "main",
+          "name": "B"
+        }
+      ],
+      "error": "invalid"
+    },
+    {
+      "name": "a blank id is invalid",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": [
+        {
+          "id": "  ",
+          "name": "A"
+        }
+      ],
+      "error": "invalid"
+    },
+    {
+      "name": "a blank name is invalid (null is fine)",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": [
+        {
+          "id": "a",
+          "name": " "
+        }
+      ],
+      "error": "invalid"
+    },
+    {
+      "name": "a line break in a name is invalid",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": [
+        {
+          "id": "a",
+          "name": "A\nB"
+        }
+      ],
+      "error": "invalid"
+    },
+    {
+      "name": "a name read with its line break as a space keeps its line; a repeated id is written once",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, name: \"Main\\nplot\" }\n  - { id: main, name: Old }\n",
+      "input": [
+        {
+          "id": "main",
+          "name": "Main plot"
+        },
+        {
+          "id": "b",
+          "name": "B"
+        }
+      ],
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, name: \"Main\\nplot\" }\n  - { id: b, name: B }\n"
+    }
+  ],
+  "plot_set": [
+    {
+      "name": "choose a built-in template: one entry, beats not written; the entry goes after fields",
+      "folders": [
+        "c2m9v4pa"
+      ],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, name: Main plot }\nfields:\n  mood: { type: text }\ncompile:\n  md: { scope: manuscript }\n",
+      "input": {
+        "structure": {
+          "template": "save-the-cat",
+          "beats": []
+        },
+        "columns": []
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplotlines:\n  - { id: main, name: Main plot }\nfields:\n  mood: { type: text }\nplot:\n  structure: save-the-cat\ncompile:\n  md: { scope: manuscript }\n"
+    },
+    {
+      "name": "a placeholder column with a new id; whole numbers have no decimal point",
+      "folders": [
+        "c2m9v4pa",
+        "r00tr00t"
+      ],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: save-the-cat\n",
+      "input": {
+        "structure": {
+          "template": "save-the-cat",
+          "beats": []
+        },
+        "columns": [
+          {
+            "id": "",
+            "title": "Chapter 3",
+            "parent": "c2m9v4pa",
+            "after": "r8w1n0te"
+          },
+          {
+            "id": "",
+            "title": "  ",
+            "parent": "r00tr00t",
+            "after": null
+          }
+        ]
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: save-the-cat\n  columns:\n    - { id: <new>, title: Chapter 3, parent: c2m9v4pa, after: r8w1n0te }\n    - { id: <new>, parent: r00tr00t }\n"
+    },
+    {
+      "name": "custom beats are written; an unknown plot key is kept after the known ones",
+      "folders": [
+        "c2m9v4pa"
+      ],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  snowflake: { step: 2 }\n  structure: three-act\n",
+      "input": {
+        "structure": {
+          "template": "custom",
+          "beats": [
+            {
+              "id": "hook",
+              "name": "Hook",
+              "at": 0,
+              "end": null
+            },
+            {
+              "id": "twist",
+              "name": "The twist",
+              "at": 62.5,
+              "end": 70
+            }
+          ]
+        },
+        "columns": []
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: custom\n  beats:\n    - { id: hook, name: Hook, at: 0 }\n    - { id: twist, name: The twist, at: 62.5, end: 70 }\n  snowflake: { step: 2 }\n"
+    },
+    {
+      "name": "nothing left: the entry goes (choose then clear gives the bytes back)",
+      "folders": [],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: save-the-cat\nlang: en\n",
+      "input": {
+        "structure": null,
+        "columns": []
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\n"
+    },
+    {
+      "name": "an unchanged plot writes nothing (bytes identical, odd spacing kept)",
+      "folders": [
+        "c2m9v4pa"
+      ],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure:   save-the-cat   # STC\n  columns:\n    - {id: q3m8x2ka, title: Chapter 3, parent: c2m9v4pa}\n",
+      "input": {
+        "structure": {
+          "template": "save-the-cat",
+          "beats": []
+        },
+        "columns": [
+          {
+            "id": "q3m8x2ka",
+            "title": "Chapter 3",
+            "parent": "c2m9v4pa",
+            "after": null
+          }
+        ]
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure:   save-the-cat   # STC\n  columns:\n    - {id: q3m8x2ka, title: Chapter 3, parent: c2m9v4pa}\n"
+    },
+    {
+      "name": "custom to a built-in template: the custom beats stay as written (comment included), for Custom… to start from",
+      "folders": [],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: custom\n  # my beats\n  beats:\n    - {id: hook, name: Hook, at: 0}\n    - { id: twist, name: The twist, at: 62.5, end: 70 }\n  snowflake: { step: 2 }\n",
+      "input": {
+        "structure": {
+          "template": "save-the-cat",
+          "beats": []
+        },
+        "columns": []
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: save-the-cat\n  # my beats\n  beats:\n    - {id: hook, name: Hook, at: 0}\n    - { id: twist, name: The twist, at: 62.5, end: 70 }\n  snowflake: { step: 2 }\n"
+    },
+    {
+      "name": "clearing a custom structure keeps its beats: the entry stays with them",
+      "folders": [],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: custom\n  beats:\n    - {id: hook, name: Hook, at: 0}\n    - { id: twist, name: The twist, at: 62.5, end: 70 }\nlang: en\n",
+      "input": {
+        "structure": null,
+        "columns": []
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  beats:\n    - {id: hook, name: Hook, at: 0}\n    - { id: twist, name: The twist, at: 62.5, end: 70 }\nlang: en\n"
+    },
+    {
+      "name": "a custom structure replaces the kept beats",
+      "folders": [],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: save-the-cat\n  beats:\n    - {id: hook, name: Hook, at: 0}\n    - { id: twist, name: The twist, at: 62.5, end: 70 }\n",
+      "input": {
+        "structure": {
+          "template": "custom",
+          "beats": [
+            {
+              "id": "a",
+              "name": "A",
+              "at": 5,
+              "end": null
+            }
+          ]
+        },
+        "columns": []
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: custom\n  beats:\n    - { id: a, name: A, at: 5 }\n"
+    },
+    {
+      "name": "placeholders whose chapter folder is gone (trashed since) pass when sent back with the same parent",
+      "folders": [
+        "c2m9v4pa"
+      ],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  columns:\n    - { id: q3m8x2ka, title: Chapter 3, parent: zzzzzzzz }\n    - { id: w7n2b4ce, title: Chapter 4, parent: zzzzzzzz, after: q3m8x2ka }\n",
+      "input": {
+        "structure": {
+          "template": "save-the-cat",
+          "beats": []
+        },
+        "columns": [
+          {
+            "id": "q3m8x2ka",
+            "title": "Chapter 3",
+            "parent": "zzzzzzzz",
+            "after": null
+          },
+          {
+            "id": "w7n2b4ce",
+            "title": "Chapter 4",
+            "parent": "zzzzzzzz",
+            "after": "q3m8x2ka"
+          }
+        ]
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: save-the-cat\n  columns:\n    - { id: q3m8x2ka, title: Chapter 3, parent: zzzzzzzz }\n    - { id: w7n2b4ce, title: Chapter 4, parent: zzzzzzzz, after: q3m8x2ka }\n"
+    },
+    {
+      "name": "removing one of two such placeholders: the other takes its anchor",
+      "folders": [
+        "c2m9v4pa"
+      ],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  columns:\n    - { id: q3m8x2ka, title: Chapter 3, parent: zzzzzzzz }\n    - { id: w7n2b4ce, title: Chapter 4, parent: zzzzzzzz, after: q3m8x2ka }\n",
+      "input": {
+        "structure": null,
+        "columns": [
+          {
+            "id": "w7n2b4ce",
+            "title": "Chapter 4",
+            "parent": "zzzzzzzz",
+            "after": null
+          }
+        ]
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  columns:\n    - { id: w7n2b4ce, title: Chapter 4, parent: zzzzzzzz }\n"
+    },
+    {
+      "name": "an unknown template is invalid",
+      "folders": [],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": {
+        "structure": {
+          "template": "snowflake",
+          "beats": []
+        },
+        "columns": []
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "a custom structure with no beat is invalid",
+      "folders": [],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": {
+        "structure": {
+          "template": "custom",
+          "beats": []
+        },
+        "columns": []
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "a custom beat over 100 % is invalid",
+      "folders": [],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": {
+        "structure": {
+          "template": "custom",
+          "beats": [
+            {
+              "id": "a",
+              "name": "A",
+              "at": 101,
+              "end": null
+            }
+          ]
+        },
+        "columns": []
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "an end before its start is invalid",
+      "folders": [],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": {
+        "structure": {
+          "template": "custom",
+          "beats": [
+            {
+              "id": "a",
+              "name": "A",
+              "at": 50,
+              "end": 40
+            }
+          ]
+        },
+        "columns": []
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "a custom beat with a blank name is invalid",
+      "folders": [],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": {
+        "structure": {
+          "template": "custom",
+          "beats": [
+            {
+              "id": "a",
+              "name": "",
+              "at": 5,
+              "end": null
+            }
+          ]
+        },
+        "columns": []
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "a bad beat id is invalid",
+      "folders": [],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": {
+        "structure": {
+          "template": "custom",
+          "beats": [
+            {
+              "id": "Mid Point",
+              "name": "A",
+              "at": 5,
+              "end": null
+            }
+          ]
+        },
+        "columns": []
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "duplicate beat ids are invalid",
+      "folders": [],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": {
+        "structure": {
+          "template": "custom",
+          "beats": [
+            {
+              "id": "a",
+              "name": "A",
+              "at": 5,
+              "end": null
+            },
+            {
+              "id": "a",
+              "name": "B",
+              "at": 6,
+              "end": null
+            }
+          ]
+        },
+        "columns": []
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "a column whose parent is not a live manuscript folder is invalid",
+      "folders": [
+        "c2m9v4pa"
+      ],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": {
+        "structure": null,
+        "columns": [
+          {
+            "id": "",
+            "title": "C",
+            "parent": "zzzzzzzz",
+            "after": null
+          }
+        ]
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "duplicate column ids are invalid",
+      "folders": [
+        "c2m9v4pa"
+      ],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\n",
+      "input": {
+        "structure": null,
+        "columns": [
+          {
+            "id": "q3m8x2ka",
+            "title": "C",
+            "parent": "c2m9v4pa",
+            "after": null
+          },
+          {
+            "id": "q3m8x2ka",
+            "title": "D",
+            "parent": "c2m9v4pa",
+            "after": null
+          }
+        ]
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "an existing column moved to a parent that is not a manuscript folder is invalid",
+      "folders": [
+        "c2m9v4pa"
+      ],
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  columns:\n    - { id: q3m8x2ka, title: Chapter 3, parent: c2m9v4pa }\n",
+      "input": {
+        "structure": null,
+        "columns": [
+          {
+            "id": "q3m8x2ka",
+            "title": "Chapter 3",
+            "parent": "zzzzzzzz",
+            "after": null
+          }
+        ]
+      },
+      "error": "invalid"
+    }
+  ],
+  "fields_set": [
+    {
+      "name": "while a structure is set, a beat field in the input is never written",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nplot:\n  structure: three-act\n",
+      "input_keys": [
+        "pov",
+        "story_date",
+        "story_sort",
+        "location",
+        "plotlines",
+        "beat",
+        "mood"
+      ],
+      "note": "the input is ProjectInfo.fields as read (the derived beat included) plus a new text field mood",
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nfields:\n  pov: { type: codex-ref }\n  story_date: { type: text }\n  story_sort: { type: sort-key }\n  location: { type: text }\n  plotlines: { type: plotlines }\n  mood: { type: text }\nplot:\n  structure: three-act\n"
+    }
+  ],
+  "node_create_meta": [
+    {
+      "name": "a stub scene: status idea and the row's plotline, in the same write",
+      "title": "Mara finds the letter",
+      "kind": "doc",
+      "meta": {
+        "status": "idea",
+        "meta": {
+          "plotlines": [
+            "kai-letters"
+          ]
+        }
+      },
+      "file": "---\nid: <new>\ntitle: Mara finds the letter\nstatus: idea\nmeta:\n  plotlines: [kai-letters]\n---\n"
+    },
+    {
+      "name": "no meta: exactly node_create",
+      "title": "Plain",
+      "kind": "doc",
+      "meta": null,
+      "file": "---\nid: <new>\ntitle: Plain\n---\n"
+    },
+    {
+      "name": "the No plotline row: status only",
+      "title": "Harbour at dawn",
+      "kind": "doc",
+      "meta": {
+        "status": "idea"
+      },
+      "file": "---\nid: <new>\ntitle: Harbour at dawn\nstatus: idea\n---\n"
+    },
+    {
+      "name": "a folder with a synopsis (a placeholder column's chapter, M7b's planned parts)",
+      "title": "Chapter 3",
+      "kind": "folder",
+      "meta": {
+        "synopsis": "Kai comes back."
+      },
+      "file": "id: <new>\ntitle: Chapter 3\nsynopsis: Kai comes back.\norder: []\n",
+      "note": "the folder's _folder.yaml; Rust pins the exact key order and the empty order line, the mock copies it"
+    },
+    {
+      "name": "a bad meta value is invalid and creates nothing",
+      "title": "X",
+      "kind": "doc",
+      "meta": {
+        "target": 0
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "a blank label is invalid and creates nothing",
+      "title": "X",
+      "kind": "doc",
+      "meta": {
+        "label": "  "
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "a blank status is invalid and creates nothing",
+      "title": "X",
+      "kind": "doc",
+      "meta": {
+        "status": "  "
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "a blank meta key is invalid and creates nothing",
+      "title": "X",
+      "kind": "doc",
+      "meta": {
+        "meta": {
+          " ": 1
+        }
+      },
+      "error": "invalid"
+    }
+  ],
+  "beats": [
+    {
+      "name": "save the cat: the M7 exit test (50,000 words; the midpoint is at 38%)",
+      "note": "b-story is not placed; fun-and-games spans two scenes (a beat id is trimmed); bad-guys-close-in spans s10..s12 with s11 between; \"climax\" is not a Save the Cat beat (ignored); the folder's own beat and the trashed scene are ignored",
+      "structure": {
+        "template": "save-the-cat"
+      },
+      "unit": "words",
+      "manuscript": [
+        {
+          "folder": "Chapter 1",
+          "children": [
+            {
+              "id": "s01aaaaa",
+              "words": 1500,
+              "chars": 15000,
+              "beat": "opening-image"
+            },
+            {
+              "id": "s02aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "theme-stated"
+            },
+            {
+              "id": "s03aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "setup"
+            },
+            {
+              "id": "s04aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "catalyst"
+            }
+          ]
+        },
+        {
+          "folder": "Chapter 2",
+          "children": [
+            {
+              "id": "s05aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "debate"
+            },
+            {
+              "id": "s06aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "break-into-two"
+            },
+            {
+              "id": "s07aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "fun-and-games"
+            },
+            {
+              "id": "s08aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": " fun-and-games "
+            },
+            {
+              "id": "s09aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "midpoint"
+            }
+          ]
+        },
+        {
+          "folder": "Chapter 3",
+          "children": [
+            {
+              "id": "s10aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "bad-guys-close-in"
+            },
+            {
+              "id": "s11aaaaa",
+              "words": 2500,
+              "chars": 12500
+            },
+            {
+              "id": "s12aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "bad-guys-close-in"
+            }
+          ]
+        },
+        {
+          "folder": "Chapter 4",
+          "beat": "midpoint",
+          "children": [
+            {
+              "id": "s13aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "all-is-lost"
+            },
+            {
+              "id": "s14aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "dark-night-of-the-soul"
+            },
+            {
+              "id": "s15aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "break-into-three"
+            },
+            {
+              "id": "s16aaaaa",
+              "words": 4000,
+              "chars": 20000,
+              "beat": "finale"
+            },
+            {
+              "id": "s17aaaaa",
+              "words": 4000,
+              "chars": 20000,
+              "beat": "finale"
+            },
+            {
+              "id": "s18aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "climax"
+            },
+            {
+              "id": "s19aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "final-image"
+            }
+          ]
+        }
+      ],
+      "trash": [
+        {
+          "id": "t01aaaaa",
+          "words": 9000,
+          "chars": 45000,
+          "beat": "midpoint"
+        }
+      ],
+      "expect": [
+        {
+          "beat": "opening-image",
+          "expected": 0.0,
+          "expected_end": 0.01,
+          "actual": 0.0,
+          "actual_end": 0.03,
+          "scenes": [
+            "s01aaaaa"
+          ],
+          "delta": 0.0
+        },
+        {
+          "beat": "theme-stated",
+          "expected": 0.05,
+          "expected_end": null,
+          "actual": 0.03,
+          "actual_end": 0.08,
+          "scenes": [
+            "s02aaaaa"
+          ],
+          "delta": -0.02
+        },
+        {
+          "beat": "setup",
+          "expected": 0.01,
+          "expected_end": 0.1,
+          "actual": 0.08,
+          "actual_end": 0.14,
+          "scenes": [
+            "s03aaaaa"
+          ],
+          "delta": 0.07
+        },
+        {
+          "beat": "catalyst",
+          "expected": 0.1,
+          "expected_end": null,
+          "actual": 0.14,
+          "actual_end": 0.18,
+          "scenes": [
+            "s04aaaaa"
+          ],
+          "delta": 0.04
+        },
+        {
+          "beat": "debate",
+          "expected": 0.1,
+          "expected_end": 0.2,
+          "actual": 0.18,
+          "actual_end": 0.23,
+          "scenes": [
+            "s05aaaaa"
+          ],
+          "delta": 0.08
+        },
+        {
+          "beat": "break-into-two",
+          "expected": 0.2,
+          "expected_end": null,
+          "actual": 0.23,
+          "actual_end": 0.28,
+          "scenes": [
+            "s06aaaaa"
+          ],
+          "delta": 0.03
+        },
+        {
+          "beat": "b-story",
+          "expected": 0.22,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "fun-and-games",
+          "expected": 0.2,
+          "expected_end": 0.5,
+          "actual": 0.28,
+          "actual_end": 0.38,
+          "scenes": [
+            "s07aaaaa",
+            "s08aaaaa"
+          ],
+          "delta": 0.08
+        },
+        {
+          "beat": "midpoint",
+          "expected": 0.5,
+          "expected_end": null,
+          "actual": 0.38,
+          "actual_end": 0.42,
+          "scenes": [
+            "s09aaaaa"
+          ],
+          "delta": -0.12
+        },
+        {
+          "beat": "bad-guys-close-in",
+          "expected": 0.5,
+          "expected_end": 0.75,
+          "actual": 0.42,
+          "actual_end": 0.58,
+          "scenes": [
+            "s10aaaaa",
+            "s12aaaaa"
+          ],
+          "delta": -0.08
+        },
+        {
+          "beat": "all-is-lost",
+          "expected": 0.75,
+          "expected_end": null,
+          "actual": 0.58,
+          "actual_end": 0.64,
+          "scenes": [
+            "s13aaaaa"
+          ],
+          "delta": -0.17
+        },
+        {
+          "beat": "dark-night-of-the-soul",
+          "expected": 0.75,
+          "expected_end": 0.8,
+          "actual": 0.64,
+          "actual_end": 0.68,
+          "scenes": [
+            "s14aaaaa"
+          ],
+          "delta": -0.11
+        },
+        {
+          "beat": "break-into-three",
+          "expected": 0.8,
+          "expected_end": null,
+          "actual": 0.68,
+          "actual_end": 0.74,
+          "scenes": [
+            "s15aaaaa"
+          ],
+          "delta": -0.12
+        },
+        {
+          "beat": "finale",
+          "expected": 0.8,
+          "expected_end": 0.99,
+          "actual": 0.74,
+          "actual_end": 0.9,
+          "scenes": [
+            "s16aaaaa",
+            "s17aaaaa"
+          ],
+          "delta": -0.06
+        },
+        {
+          "beat": "final-image",
+          "expected": 0.99,
+          "expected_end": 1.0,
+          "actual": 0.94,
+          "actual_end": 1.0,
+          "scenes": [
+            "s19aaaaa"
+          ],
+          "delta": -0.05
+        }
+      ]
+    },
+    {
+      "name": "save the cat in characters (s01 is longer in chars)",
+      "structure": {
+        "template": "save-the-cat"
+      },
+      "unit": "chars",
+      "manuscript": [
+        {
+          "folder": "Chapter 1",
+          "children": [
+            {
+              "id": "s01aaaaa",
+              "words": 1500,
+              "chars": 15000,
+              "beat": "opening-image"
+            },
+            {
+              "id": "s02aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "theme-stated"
+            },
+            {
+              "id": "s03aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "setup"
+            },
+            {
+              "id": "s04aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "catalyst"
+            }
+          ]
+        },
+        {
+          "folder": "Chapter 2",
+          "children": [
+            {
+              "id": "s05aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "debate"
+            },
+            {
+              "id": "s06aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "break-into-two"
+            },
+            {
+              "id": "s07aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "fun-and-games"
+            },
+            {
+              "id": "s08aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": " fun-and-games "
+            },
+            {
+              "id": "s09aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "midpoint"
+            }
+          ]
+        },
+        {
+          "folder": "Chapter 3",
+          "children": [
+            {
+              "id": "s10aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "bad-guys-close-in"
+            },
+            {
+              "id": "s11aaaaa",
+              "words": 2500,
+              "chars": 12500
+            },
+            {
+              "id": "s12aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "bad-guys-close-in"
+            }
+          ]
+        },
+        {
+          "folder": "Chapter 4",
+          "beat": "midpoint",
+          "children": [
+            {
+              "id": "s13aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "all-is-lost"
+            },
+            {
+              "id": "s14aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "dark-night-of-the-soul"
+            },
+            {
+              "id": "s15aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "break-into-three"
+            },
+            {
+              "id": "s16aaaaa",
+              "words": 4000,
+              "chars": 20000,
+              "beat": "finale"
+            },
+            {
+              "id": "s17aaaaa",
+              "words": 4000,
+              "chars": 20000,
+              "beat": "finale"
+            },
+            {
+              "id": "s18aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "climax"
+            },
+            {
+              "id": "s19aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "final-image"
+            }
+          ]
+        }
+      ],
+      "trash": [
+        {
+          "id": "t01aaaaa",
+          "words": 9000,
+          "chars": 45000,
+          "beat": "midpoint"
+        }
+      ],
+      "expect": [
+        {
+          "beat": "opening-image",
+          "expected": 0.0,
+          "expected_end": 0.01,
+          "actual": 0.0,
+          "actual_end": 0.058,
+          "scenes": [
+            "s01aaaaa"
+          ],
+          "delta": 0.0
+        },
+        {
+          "beat": "theme-stated",
+          "expected": 0.05,
+          "expected_end": null,
+          "actual": 0.058,
+          "actual_end": 0.107,
+          "scenes": [
+            "s02aaaaa"
+          ],
+          "delta": 0.008
+        },
+        {
+          "beat": "setup",
+          "expected": 0.01,
+          "expected_end": 0.1,
+          "actual": 0.107,
+          "actual_end": 0.165,
+          "scenes": [
+            "s03aaaaa"
+          ],
+          "delta": 0.097
+        },
+        {
+          "beat": "catalyst",
+          "expected": 0.1,
+          "expected_end": null,
+          "actual": 0.165,
+          "actual_end": 0.204,
+          "scenes": [
+            "s04aaaaa"
+          ],
+          "delta": 0.065
+        },
+        {
+          "beat": "debate",
+          "expected": 0.1,
+          "expected_end": 0.2,
+          "actual": 0.204,
+          "actual_end": 0.252,
+          "scenes": [
+            "s05aaaaa"
+          ],
+          "delta": 0.104
+        },
+        {
+          "beat": "break-into-two",
+          "expected": 0.2,
+          "expected_end": null,
+          "actual": 0.252,
+          "actual_end": 0.301,
+          "scenes": [
+            "s06aaaaa"
+          ],
+          "delta": 0.052
+        },
+        {
+          "beat": "b-story",
+          "expected": 0.22,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "fun-and-games",
+          "expected": 0.2,
+          "expected_end": 0.5,
+          "actual": 0.301,
+          "actual_end": 0.398,
+          "scenes": [
+            "s07aaaaa",
+            "s08aaaaa"
+          ],
+          "delta": 0.101
+        },
+        {
+          "beat": "midpoint",
+          "expected": 0.5,
+          "expected_end": null,
+          "actual": 0.398,
+          "actual_end": 0.437,
+          "scenes": [
+            "s09aaaaa"
+          ],
+          "delta": -0.102
+        },
+        {
+          "beat": "bad-guys-close-in",
+          "expected": 0.5,
+          "expected_end": 0.75,
+          "actual": 0.437,
+          "actual_end": 0.592,
+          "scenes": [
+            "s10aaaaa",
+            "s12aaaaa"
+          ],
+          "delta": -0.063
+        },
+        {
+          "beat": "all-is-lost",
+          "expected": 0.75,
+          "expected_end": null,
+          "actual": 0.592,
+          "actual_end": 0.65,
+          "scenes": [
+            "s13aaaaa"
+          ],
+          "delta": -0.158
+        },
+        {
+          "beat": "dark-night-of-the-soul",
+          "expected": 0.75,
+          "expected_end": 0.8,
+          "actual": 0.65,
+          "actual_end": 0.689,
+          "scenes": [
+            "s14aaaaa"
+          ],
+          "delta": -0.1
+        },
+        {
+          "beat": "break-into-three",
+          "expected": 0.8,
+          "expected_end": null,
+          "actual": 0.689,
+          "actual_end": 0.748,
+          "scenes": [
+            "s15aaaaa"
+          ],
+          "delta": -0.111
+        },
+        {
+          "beat": "finale",
+          "expected": 0.8,
+          "expected_end": 0.99,
+          "actual": 0.748,
+          "actual_end": 0.903,
+          "scenes": [
+            "s16aaaaa",
+            "s17aaaaa"
+          ],
+          "delta": -0.052
+        },
+        {
+          "beat": "final-image",
+          "expected": 0.99,
+          "expected_end": 1.0,
+          "actual": 0.942,
+          "actual_end": 1.0,
+          "scenes": [
+            "s19aaaaa"
+          ],
+          "delta": -0.048
+        }
+      ]
+    },
+    {
+      "name": "no structure: no places",
+      "structure": null,
+      "unit": "words",
+      "manuscript": [
+        {
+          "folder": "Chapter 1",
+          "children": [
+            {
+              "id": "s01aaaaa",
+              "words": 1500,
+              "chars": 15000,
+              "beat": "opening-image"
+            },
+            {
+              "id": "s02aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "theme-stated"
+            },
+            {
+              "id": "s03aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "setup"
+            },
+            {
+              "id": "s04aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "catalyst"
+            }
+          ]
+        },
+        {
+          "folder": "Chapter 2",
+          "children": [
+            {
+              "id": "s05aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "debate"
+            },
+            {
+              "id": "s06aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "break-into-two"
+            },
+            {
+              "id": "s07aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "fun-and-games"
+            },
+            {
+              "id": "s08aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": " fun-and-games "
+            },
+            {
+              "id": "s09aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "midpoint"
+            }
+          ]
+        },
+        {
+          "folder": "Chapter 3",
+          "children": [
+            {
+              "id": "s10aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "bad-guys-close-in"
+            },
+            {
+              "id": "s11aaaaa",
+              "words": 2500,
+              "chars": 12500
+            },
+            {
+              "id": "s12aaaaa",
+              "words": 2500,
+              "chars": 12500,
+              "beat": "bad-guys-close-in"
+            }
+          ]
+        },
+        {
+          "folder": "Chapter 4",
+          "beat": "midpoint",
+          "children": [
+            {
+              "id": "s13aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "all-is-lost"
+            },
+            {
+              "id": "s14aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "dark-night-of-the-soul"
+            },
+            {
+              "id": "s15aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "break-into-three"
+            },
+            {
+              "id": "s16aaaaa",
+              "words": 4000,
+              "chars": 20000,
+              "beat": "finale"
+            },
+            {
+              "id": "s17aaaaa",
+              "words": 4000,
+              "chars": 20000,
+              "beat": "finale"
+            },
+            {
+              "id": "s18aaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "climax"
+            },
+            {
+              "id": "s19aaaaa",
+              "words": 3000,
+              "chars": 15000,
+              "beat": "final-image"
+            }
+          ]
+        }
+      ],
+      "trash": [],
+      "expect": []
+    },
+    {
+      "name": "an empty manuscript: every beat unplaced",
+      "structure": {
+        "template": "three-act"
+      },
+      "unit": "words",
+      "manuscript": [],
+      "trash": [],
+      "expect": [
+        {
+          "beat": "setup",
+          "expected": 0.0,
+          "expected_end": 0.25,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "inciting-incident",
+          "expected": 0.12,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "plot-point-1",
+          "expected": 0.25,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "midpoint",
+          "expected": 0.5,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "plot-point-2",
+          "expected": 0.75,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "climax",
+          "expected": 0.88,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "resolution",
+          "expected": 0.95,
+          "expected_end": 1.0,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        }
+      ]
+    },
+    {
+      "name": "a zero-count manuscript places by scene index",
+      "structure": {
+        "template": "three-act"
+      },
+      "unit": "words",
+      "manuscript": [
+        {
+          "folder": "Draft",
+          "children": [
+            {
+              "id": "z1aaaaaa",
+              "words": 0,
+              "chars": 0
+            },
+            {
+              "id": "z2aaaaaa",
+              "words": 0,
+              "chars": 0,
+              "beat": "midpoint"
+            },
+            {
+              "id": "z3aaaaaa",
+              "words": 0,
+              "chars": 0
+            },
+            {
+              "id": "z4aaaaaa",
+              "words": 0,
+              "chars": 0,
+              "beat": "climax"
+            }
+          ]
+        }
+      ],
+      "trash": [],
+      "expect": [
+        {
+          "beat": "setup",
+          "expected": 0.0,
+          "expected_end": 0.25,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "inciting-incident",
+          "expected": 0.12,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "plot-point-1",
+          "expected": 0.25,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "midpoint",
+          "expected": 0.5,
+          "expected_end": null,
+          "actual": 0.25,
+          "actual_end": 0.5,
+          "scenes": [
+            "z2aaaaaa"
+          ],
+          "delta": -0.25
+        },
+        {
+          "beat": "plot-point-2",
+          "expected": 0.75,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "climax",
+          "expected": 0.88,
+          "expected_end": null,
+          "actual": 0.75,
+          "actual_end": 1.0,
+          "scenes": [
+            "z4aaaaaa"
+          ],
+          "delta": -0.13
+        },
+        {
+          "beat": "resolution",
+          "expected": 0.95,
+          "expected_end": 1.0,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        }
+      ]
+    },
+    {
+      "name": "three-act with loose scenes at the root and a nested part",
+      "structure": {
+        "template": "three-act"
+      },
+      "unit": "words",
+      "manuscript": [
+        {
+          "id": "r1aaaaaa",
+          "words": 1000,
+          "chars": 5000,
+          "beat": "setup"
+        },
+        {
+          "folder": "Part One",
+          "children": [
+            {
+              "folder": "Chapter 1",
+              "children": [
+                {
+                  "id": "r2aaaaaa",
+                  "words": 3000,
+                  "chars": 15000,
+                  "beat": "inciting-incident"
+                },
+                {
+                  "id": "r3aaaaaa",
+                  "words": 1000,
+                  "chars": 5000,
+                  "beat": "plot-point-1"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "r4aaaaaa",
+          "words": 5000,
+          "chars": 25000,
+          "beat": "midpoint"
+        }
+      ],
+      "trash": [],
+      "expect": [
+        {
+          "beat": "setup",
+          "expected": 0.0,
+          "expected_end": 0.25,
+          "actual": 0.0,
+          "actual_end": 0.1,
+          "scenes": [
+            "r1aaaaaa"
+          ],
+          "delta": 0.0
+        },
+        {
+          "beat": "inciting-incident",
+          "expected": 0.12,
+          "expected_end": null,
+          "actual": 0.1,
+          "actual_end": 0.4,
+          "scenes": [
+            "r2aaaaaa"
+          ],
+          "delta": -0.02
+        },
+        {
+          "beat": "plot-point-1",
+          "expected": 0.25,
+          "expected_end": null,
+          "actual": 0.4,
+          "actual_end": 0.5,
+          "scenes": [
+            "r3aaaaaa"
+          ],
+          "delta": 0.15
+        },
+        {
+          "beat": "midpoint",
+          "expected": 0.5,
+          "expected_end": null,
+          "actual": 0.5,
+          "actual_end": 1.0,
+          "scenes": [
+            "r4aaaaaa"
+          ],
+          "delta": 0.0
+        },
+        {
+          "beat": "plot-point-2",
+          "expected": 0.75,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "climax",
+          "expected": 0.88,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "resolution",
+          "expected": 0.95,
+          "expected_end": 1.0,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        }
+      ]
+    },
+    {
+      "name": "custom beats (names, a span, unsorted order)",
+      "structure": {
+        "template": "custom",
+        "beats": [
+          {
+            "id": "twist",
+            "name": "The twist",
+            "at": 62.5,
+            "end": 70
+          },
+          {
+            "id": "hook",
+            "name": "Hook",
+            "at": 0,
+            "end": null
+          },
+          {
+            "id": "end",
+            "name": "The end",
+            "at": 100,
+            "end": null
+          }
+        ]
+      },
+      "unit": "words",
+      "manuscript": [
+        {
+          "folder": "C",
+          "children": [
+            {
+              "id": "c1aaaaaa",
+              "words": 4000,
+              "chars": 20000,
+              "beat": "hook"
+            },
+            {
+              "id": "c2aaaaaa",
+              "words": 4000,
+              "chars": 20000,
+              "beat": "twist"
+            },
+            {
+              "id": "c3aaaaaa",
+              "words": 2000,
+              "chars": 10000,
+              "beat": "twist"
+            }
+          ]
+        }
+      ],
+      "trash": [],
+      "expect": [
+        {
+          "beat": "twist",
+          "expected": 0.625,
+          "expected_end": 0.7,
+          "actual": 0.4,
+          "actual_end": 1.0,
+          "scenes": [
+            "c2aaaaaa",
+            "c3aaaaaa"
+          ],
+          "delta": -0.225
+        },
+        {
+          "beat": "hook",
+          "expected": 0.0,
+          "expected_end": null,
+          "actual": 0.0,
+          "actual_end": 0.4,
+          "scenes": [
+            "c1aaaaaa"
+          ],
+          "delta": 0.0
+        },
+        {
+          "beat": "end",
+          "expected": 1.0,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        }
+      ]
+    },
+    {
+      "name": "seven-point, one scene holds the whole manuscript",
+      "structure": {
+        "template": "seven-point"
+      },
+      "unit": "words",
+      "manuscript": [
+        {
+          "id": "o1aaaaaa",
+          "words": 800,
+          "chars": 4000,
+          "beat": "midpoint"
+        }
+      ],
+      "trash": [],
+      "expect": [
+        {
+          "beat": "hook",
+          "expected": 0.0,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "plot-turn-1",
+          "expected": 0.15,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "pinch-1",
+          "expected": 0.35,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "midpoint",
+          "expected": 0.5,
+          "expected_end": null,
+          "actual": 0.0,
+          "actual_end": 1.0,
+          "scenes": [
+            "o1aaaaaa"
+          ],
+          "delta": -0.5
+        },
+        {
+          "beat": "pinch-2",
+          "expected": 0.65,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "plot-turn-2",
+          "expected": 0.85,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        },
+        {
+          "beat": "resolution",
+          "expected": 0.98,
+          "expected_end": null,
+          "actual": null,
+          "actual_end": null,
+          "scenes": [],
+          "delta": null
+        }
+      ]
+    }
+  ],
+  "book_set": [
+    {
+      "name": "the first logline goes after title",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "logline": "A woman waits for a ferry that stopped running."
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: A woman waits for a ferry that stopped running.\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": "A woman waits for a ferry that stopped running.",
+        "synopsis": null
+      }
+    },
+    {
+      "name": "the first synopsis goes after logline",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: A woman waits for a ferry that stopped running.\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "synopsis": "Mara comes home for Obon. Kai finds her."
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: A woman waits for a ferry that stopped running.\nsynopsis: Mara comes home for Obon. Kai finds her.\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": "A woman waits for a ferry that stopped running.",
+        "synopsis": "Mara comes home for Obon. Kai finds her."
+      }
+    },
+    {
+      "name": "a synopsis without a logline goes after title",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "synopsis": "Mara comes home for Obon. Kai finds her."
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nsynopsis: Mara comes home for Obon. Kai finds her.\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": null,
+        "synopsis": "Mara comes home for Obon. Kai finds her."
+      }
+    },
+    {
+      "name": "both at once: logline after title, synopsis after it",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\nplotlines:\n  - { id: main, name: Main plot }\n",
+      "input": {
+        "logline": "A woman waits for a ferry that stopped running.",
+        "synopsis": "Mara comes home for Obon. Kai finds her."
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: A woman waits for a ferry that stopped running.\nsynopsis: Mara comes home for Obon. Kai finds her.\nlang: en\nstatuses: [todo, draft, revised, done]\nplotlines:\n  - { id: main, name: Main plot }\n",
+      "expect": {
+        "logline": "A woman waits for a ferry that stopped running.",
+        "synopsis": "Mara comes home for Obon. Kai finds her."
+      }
+    },
+    {
+      "name": "an existing logline changes in place; nothing else moves",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\nlogline: Old line.\nplotlines:\n  - { id: main, name: Main plot }\n",
+      "input": {
+        "logline": "A woman waits for a ferry that stopped running."
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\nlogline: A woman waits for a ferry that stopped running.\nplotlines:\n  - { id: main, name: Main plot }\n",
+      "expect": {
+        "logline": "A woman waits for a ferry that stopped running.",
+        "synopsis": null
+      }
+    },
+    {
+      "name": "only the given key changes: the logline is left alone",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: Old line.\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "synopsis": "Mara comes home for Obon. Kai finds her."
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: Old line.\nsynopsis: Mara comes home for Obon. Kai finds her.\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": "Old line.",
+        "synopsis": "Mara comes home for Obon. Kai finds her."
+      }
+    },
+    {
+      "name": "a block-scalar synopsis becomes one line in place",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: A woman waits for a ferry that stopped running.\nsynopsis: |\n  Mara comes home for Obon.\n  Kai finds her.\nplotlines:\n  - { id: main, name: Main plot }\n",
+      "input": {
+        "synopsis": "Mara comes home for Obon. Kai finds her."
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: A woman waits for a ferry that stopped running.\nsynopsis: Mara comes home for Obon. Kai finds her.\nplotlines:\n  - { id: main, name: Main plot }\n",
+      "expect": {
+        "logline": "A woman waits for a ferry that stopped running.",
+        "synopsis": "Mara comes home for Obon. Kai finds her."
+      }
+    },
+    {
+      "name": "null removes the line (set then clear gives the bytes back)",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: A woman waits for a ferry that stopped running.\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "logline": null
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": null,
+        "synopsis": null
+      }
+    },
+    {
+      "name": "blank removes the line too",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nsynopsis: Mara comes home for Obon. Kai finds her.\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "synopsis": "   "
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": null,
+        "synopsis": null
+      }
+    },
+    {
+      "name": "null for a key the file doesn't have writes nothing",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "logline": null
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": null,
+        "synopsis": null
+      }
+    },
+    {
+      "name": "an empty patch writes nothing",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline:   A ferry.   # first try\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {},
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline:   A ferry.   # first try\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": "A ferry.",
+        "synopsis": null
+      }
+    },
+    {
+      "name": "a value that reads the same writes nothing (odd spacing and the comment kept)",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline:   A ferry.   # first try\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "logline": "A ferry."
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline:   A ferry.   # first try\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": "A ferry.",
+        "synopsis": null
+      }
+    },
+    {
+      "name": "the value is trimmed",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "logline": "  A ferry.  "
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: A ferry.\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": "A ferry.",
+        "synopsis": null
+      }
+    },
+    {
+      "name": "a trailing comment stays after the new value",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: Old. # draft\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "logline": "New."
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: New. # draft\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": "New.",
+        "synopsis": null
+      }
+    },
+    {
+      "name": "an apostrophe is double-quoted",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "logline": "Mara's ferry never came."
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: \"Mara's ferry never came.\"\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": "Mara's ferry never came.",
+        "synopsis": null
+      }
+    },
+    {
+      "name": "a colon and a space are quoted",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "logline": "Obon: the ferry that never came"
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nlogline: \"Obon: the ferry that never came\"\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": "Obon: the ferry that never came",
+        "synopsis": null
+      }
+    },
+    {
+      "name": "Indonesian and accents stay plain",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "synopsis": "Mara pulang ke Shiomi untuk Obon; kafé tutup."
+      },
+      "after": "format: 1\nid: p3x8c1qe\ntitle: X\nsynopsis: Mara pulang ke Shiomi untuk Obon; kafé tutup.\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "logline": null,
+        "synopsis": "Mara pulang ke Shiomi untuk Obon; kafé tutup."
+      }
+    },
+    {
+      "name": "CRLF stays CRLF",
+      "before": "format: 1\r\nid: p3x8c1qe\r\ntitle: X\r\nlang: en\r\nstatuses: [todo, draft, revised, done]\r\n",
+      "input": {
+        "logline": "A ferry."
+      },
+      "after": "format: 1\r\nid: p3x8c1qe\r\ntitle: X\r\nlogline: A ferry.\r\nlang: en\r\nstatuses: [todo, draft, revised, done]\r\n",
+      "expect": {
+        "logline": "A ferry.",
+        "synopsis": null
+      }
+    },
+    {
+      "name": "a line break is invalid: nothing written",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "logline": "One.\nTwo."
+      },
+      "error": "invalid"
+    },
+    {
+      "name": "a line break in the synopsis is invalid too, and the logline isn't written either",
+      "before": "format: 1\nid: p3x8c1qe\ntitle: X\nlang: en\nstatuses: [todo, draft, revised, done]\n",
+      "input": {
+        "logline": "One.",
+        "synopsis": "One.\r\nTwo."
+      },
+      "error": "invalid"
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "folders": [
+    {
+      "depth": 0,
+      "id": "c2m9v4pa",
+      "synopsis": "Mara pulang ke Jakarta.",
+      "title": "Bab 1: Kedatangan"
+    },
+    {
+      "depth": 0,
+      "id": "d4p7rt2e",
+      "synopsis": null,
+      "title": "Departure"
+    }
+  ],
+  "logline": null,
+  "plotlines": [
+    {
+      "id": "main",
+      "name": "Main plot"
+    },
+    {
+      "id": "kai-letters",
+      "name": "Kai's letters"
+    }
+  ],
+  "scenes": [
+    {
+      "beat": null,
+      "folder": "c2m9v4pa",
+      "id": "k7f3q2xd",
+      "plotlines": [
+        "main",
+        "kai-letters"
+      ],
+      "status": "draft",
+      "synopsis": "Mara menunggu kereta terakhir. Kai tidak datang.",
+      "title": "Stasiun Gambir"
+    },
+    {
+      "beat": null,
+      "folder": "c2m9v4pa",
+      "id": "r8w1n0te",
+      "plotlines": [],
+      "status": "todo",
+      "synopsis": null,
+      "title": "The Rooftop"
+    },
+    {
+      "beat": null,
+      "folder": "d4p7rt2e",
+      "id": "h8n2v5qa",
+      "plotlines": [],
+      "status": "draft",
+      "synopsis": null,
+      "title": "Café Mélancolie"
+    },
+    {
+      "beat": null,
+      "folder": "d4p7rt2e",
+      "id": "e5k1m3wz",
+      "plotlines": [],
+      "status": null,
+      "synopsis": null,
+      "title": "駅のホーム"
+    },
+    {
+      "beat": null,
+      "folder": "d4p7rt2e",
+      "id": null,
+      "plotlines": [],
+      "status": null,
+      "synopsis": null,
+      "title": "untitled draft"
+    }
+  ],
+  "structure": null,
+  "synopsis": null,
+  "title": "Bintang Jatuh"
+}

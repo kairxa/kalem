@@ -1,0 +1,11 @@
+# Your files stay yours
+
+A Kalem project is a plain folder on your computer. Your words live there as plain files you own, and other tools can read them. There is no lock-in, and no need to export to feel safe.
+
+Because a project is just a folder, it works with the sync tools you already use: Dropbox, OneDrive, Google Drive, and Syncthing. Keep the folder on this device, and the next open is quicker. If the first open takes a while in a synced folder, your project is safe.
+
+What if two copies change at once? Kalem never merges them behind your back. With Dropbox, OneDrive, or Syncthing, the clash waits in History, under Conflicts, where you see both copies side by side. Choose Keep mine, Take theirs, or Merge by hand, and Kalem keeps a checkpoint first. With any other sync tool the clash isn't detected: the extra copy shows up in Contents as a new scene.
+
+Your History itself stays on this device, outside the synced folder, so versions never fight across machines.
+
+You can ignore this until you need it.

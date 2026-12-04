@@ -1,0 +1,28 @@
+{
+  "body": "Hujan mengguyur atap peron. {==Mara memeriksa ponselnya lagi.==}{>>Ponsel di 1998? Pager?<<}\n\nDia teringat Kai.[^1]\n\n[^1]: Gema adegan di atap.\n",
+  "id": "k7f3q2xd",
+  "meta": {
+    "id": "k7f3q2xd",
+    "keywords": [
+      "malam",
+      "hujan"
+    ],
+    "label": "scene",
+    "meta": {
+      "location": "Stasiun Gambir",
+      "plotlines": [
+        "main",
+        "kai-letters"
+      ],
+      "pov": "m4ta8ke1",
+      "story_date": "14 Jul 1998, malam",
+      "story_sort": "1998-07-14T22"
+    },
+    "status": "draft",
+    "synopsis": "Mara menunggu kereta terakhir. Kai tidak datang.",
+    "target": 2500,
+    "title": "Stasiun Gambir"
+  },
+  "path": "manuscript/kedatangan/stasiun.md",
+  "title": "Stasiun Gambir"
+}

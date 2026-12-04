@@ -1,0 +1,2346 @@
+{
+  "ask-bulk": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": {
+      "counts": {
+        "folders": 0,
+        "scenes": 6
+      },
+      "id": {
+        "kind": "bulk_delete"
+      },
+      "kind": "bulk_delete",
+      "n": 6,
+      "question": 1,
+      "titles": [
+        "Rooftop 3",
+        "Rooftop 4",
+        "Rooftop 5",
+        "Rooftop 6",
+        "Rooftop 7",
+        "Rooftop 8"
+      ]
+    },
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 1043,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000601000,
+      "local_pending": true,
+      "pause": {
+        "kind": "bulk_delete",
+        "n": 6
+      },
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "ask-bulk-reopened-nameless": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": {
+      "counts": {
+        "folders": 0,
+        "scenes": 6
+      },
+      "id": {
+        "kind": "bulk_delete"
+      },
+      "kind": "bulk_delete",
+      "n": 6,
+      "question": 2,
+      "titles": []
+    },
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 1043,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": {
+        "kind": "bulk_delete",
+        "n": 6
+      },
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "ask-different-book": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 0,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": {
+        "kind": "different_book"
+      },
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "ask-different-book-reopened": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": null,
+      "book_bytes": 0,
+      "book_instance": null,
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": {
+        "kind": "different_book"
+      },
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": false,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "ask-different-book-sealed": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": null,
+      "book_bytes": 0,
+      "book_instance": null,
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": {
+        "kind": "different_book"
+      },
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": false,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "ask-discovery-then-first": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": {
+      "question": 1,
+      "result": "accepted",
+      "submission": 1
+    },
+    "ask": {
+      "cover": {
+        "kind": "history_off"
+      },
+      "covered": false,
+      "id": {
+        "kind": "first_sync"
+      },
+      "kind": "first_sync",
+      "n": 1,
+      "question": 2,
+      "uncovered": 0
+    },
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 487,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": {
+        "kind": "first_sync",
+        "n": 1
+      },
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "reopen"
+    },
+    "enable_done": 1,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "ask-first-covered": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": {
+      "cover": {
+        "kind": "verified"
+      },
+      "covered": true,
+      "id": {
+        "kind": "first_sync"
+      },
+      "kind": "first_sync",
+      "n": 1,
+      "question": 1,
+      "uncovered": 0
+    },
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 493,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": {
+        "kind": "first_sync",
+        "n": 1
+      },
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "ask-first-history-off": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": {
+      "cover": {
+        "kind": "history_off"
+      },
+      "covered": false,
+      "id": {
+        "kind": "first_sync"
+      },
+      "kind": "first_sync",
+      "n": 1,
+      "question": 1,
+      "uncovered": 0
+    },
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 493,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": {
+        "kind": "first_sync",
+        "n": 1
+      },
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "ask-first-oversize": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": {
+      "cover": {
+        "kind": "oversize",
+        "n": 1
+      },
+      "covered": false,
+      "id": {
+        "kind": "first_sync"
+      },
+      "kind": "first_sync",
+      "n": 1,
+      "question": 1,
+      "uncovered": 1
+    },
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": {
+        "kind": "first_sync",
+        "n": 1
+      },
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "ask-first-unverified": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": {
+      "cover": {
+        "kind": "unverified"
+      },
+      "covered": false,
+      "id": {
+        "kind": "first_sync"
+      },
+      "kind": "first_sync",
+      "n": 1,
+      "question": 2,
+      "uncovered": 0
+    },
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": {
+        "kind": "first_sync",
+        "n": 1
+      },
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "ask-missing-named": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": {
+      "id": {
+        "key": "f/uzdfrdmezlbxgwkjexdbxdliri",
+        "kind": "remote_missing"
+      },
+      "kind": "remote_missing",
+      "name": "Perjalanan",
+      "question": 1
+    },
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [
+        {
+          "home": "sheet",
+          "n": 1
+        }
+      ],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [
+        {
+          "home": "sheet",
+          "kind": "remote_lost_object",
+          "name": "Perjalanan",
+          "node_id": "q46tmhjb"
+        }
+      ],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000061200,
+      "local_pending": false,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "ask-missing-nameless": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": {
+      "id": {
+        "key": "f/uirckaqawqny4qxlqzvdfvvawq",
+        "kind": "remote_missing"
+      },
+      "kind": "remote_missing",
+      "name": null,
+      "question": 1
+    },
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 551,
+      "book_instance": "fixture-open",
+      "counts": [
+        {
+          "home": "sheet",
+          "n": 1
+        }
+      ],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [
+        {
+          "home": "sheet",
+          "kind": "remote_lost_object",
+          "name": null,
+          "node_id": null
+        }
+      ],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000061200,
+      "local_pending": false,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "keys-other_account": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 0,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "waiting",
+      "keys_wait": "other_account",
+      "last_settled": null,
+      "local_pending": true,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "keys-signed_out": {
+    "account": null,
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 0,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "waiting",
+      "keys_wait": "signed_out",
+      "last_settled": null,
+      "local_pending": true,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "keys-store": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 0,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "waiting",
+      "keys_wait": "store",
+      "last_settled": null,
+      "local_pending": true,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "limits-day": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000000000,
+      "local_pending": false,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": {
+      "day_paused_until": 1800057600000,
+      "near_cap": false,
+      "quota": false
+    },
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "limits-near-cap": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000000000,
+      "local_pending": false,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": {
+      "day_paused_until": null,
+      "near_cap": true,
+      "quota": false
+    },
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "limits-quota": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000000000,
+      "local_pending": false,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": {
+      "day_paused_until": null,
+      "near_cap": false,
+      "quota": true
+    },
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "notice-broken-local": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [
+        {
+          "home": "row",
+          "n": 1
+        }
+      ],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [
+        {
+          "home": "row",
+          "kind": "broken_local",
+          "name": "Perjalanan",
+          "node_id": "wn8dj6kh"
+        }
+      ],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000601000,
+      "local_pending": true,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "offline": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000000000,
+      "local_pending": true,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [
+        {
+          "home": "log_only",
+          "kind": "lost_write_resend",
+          "text": "a write was lost, resending it"
+        }
+      ],
+      "stage": "execute",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": true,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "pause-no_resend": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000000000,
+      "local_pending": false,
+      "pause": {
+        "app": "2b3-test",
+        "kind": "no_resend",
+        "status": 400
+      },
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [
+        {
+          "home": "row_and_pill",
+          "kind": "reads_parked_update",
+          "text": "reads paused until the app updates"
+        }
+      ],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "persist-full": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 541,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000000000,
+      "local_pending": false,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "execute",
+      "state_error": "disk_full",
+      "state_not_saved": true,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "stop-401": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 0,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "fetch",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": "unauthorized",
+    "worker_session": 1
+  },
+  "stop-401-deleted": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 0,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "fetch",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": 1799913600000,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": "unauthorized",
+    "worker_session": 1
+  },
+  "stop-402": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": {
+        "checkout": true,
+        "code_until": null,
+        "delete_on": 1803888000000,
+        "limits": {
+          "devices": 10,
+          "objects": 200000,
+          "storage": 5000000000,
+          "vaults": 1000
+        },
+        "login_kind": "username",
+        "notice": null,
+        "paid_until": 1796112000000,
+        "paused": [],
+        "state": "read_only",
+        "trial_until": 1793520000000,
+        "usage": {
+          "bytes": 1234,
+          "devices": 3,
+          "objects": 9,
+          "vaults": 2
+        }
+      }
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000000000,
+      "local_pending": false,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": "read_only",
+    "worker_session": 1
+  },
+  "stop-410": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000000000,
+      "local_pending": false,
+      "pause": null,
+      "paused_410": true,
+      "provisional": false,
+      "round_notices": [
+        {
+          "home": "pill_and_screen",
+          "kind": "relist_pause",
+          "text": "sync paused after too many relists"
+        }
+      ],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "stop-426": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": {
+        "checkout": true,
+        "code_until": null,
+        "delete_on": 1794709600000,
+        "limits": {
+          "devices": 3,
+          "objects": 20000,
+          "storage": 100000000,
+          "vaults": 100
+        },
+        "login_kind": "username",
+        "notice": null,
+        "paid_until": null,
+        "paused": [],
+        "state": "trial",
+        "trial_until": 1793500000000,
+        "usage": {
+          "bytes": 0,
+          "devices": 1,
+          "objects": 0,
+          "vaults": 0
+        }
+      }
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000000000,
+      "local_pending": false,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": "client_too_old",
+    "worker_session": 1
+  },
+  "stop-held": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": {
+        "checkout": true,
+        "code_until": null,
+        "delete_on": 1800172800000,
+        "limits": {
+          "devices": 3,
+          "objects": 20000,
+          "storage": 100000000,
+          "vaults": 100
+        },
+        "login_kind": "username",
+        "notice": {
+          "act_by": null,
+          "code": {
+            "kind": "held"
+          },
+          "day": "2027-01-04"
+        },
+        "paid_until": null,
+        "paused": [],
+        "state": "read_only",
+        "trial_until": 1798963200000,
+        "usage": {
+          "bytes": 0,
+          "devices": 1,
+          "objects": 0,
+          "vaults": 0
+        }
+      }
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000000000,
+      "local_pending": false,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": {
+      "kind": "held"
+    },
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": "held",
+    "worker_session": 1
+  },
+  "synced": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 539,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": 1800000000000,
+      "local_pending": false,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "idle",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "syncing": {
+    "account": {
+      "keys_store": "keychain",
+      "kit_pending": false,
+      "kit_saved_day": null,
+      "view": null
+    },
+    "answer_done": null,
+    "ask": null,
+    "book": {
+      "binding_nonce": "fixture-binding",
+      "book_bytes": 0,
+      "book_instance": "fixture-open",
+      "counts": [],
+      "hidden_rows": 0,
+      "history_inventory": {
+        "bytes": null,
+        "confirmed": false,
+        "freshness": "unknown"
+      },
+      "history_publication": {
+        "enabled": false,
+        "exclusion": null,
+        "first_blocked": false,
+        "gap": false,
+        "parked_oid": null,
+        "pending_uploads": 0,
+        "reopen_pending": false,
+        "reserve": null,
+        "unprovable_signing_key": false
+      },
+      "history_wait": null,
+      "hosted_usage": null,
+      "key_notices": [],
+      "keys": "ok",
+      "keys_wait": null,
+      "last_settled": null,
+      "local_pending": true,
+      "pause": null,
+      "paused_410": false,
+      "provisional": false,
+      "round_notices": [],
+      "stage": "execute",
+      "state_error": null,
+      "state_not_saved": false,
+      "thinning_until": null,
+      "write_stop": null
+    },
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "running"
+    },
+    "stop": null,
+    "worker_session": 1
+  },
+  "window-off": {
+    "account": null,
+    "answer_done": null,
+    "ask": null,
+    "book": null,
+    "bound": true,
+    "deleted_on": null,
+    "enable": {
+      "kind": "idle"
+    },
+    "enable_done": 0,
+    "fetch": {
+      "kind": "idle"
+    },
+    "fetch_done": 0,
+    "keychain_ok": true,
+    "limits_now": null,
+    "notice_code": null,
+    "offline": false,
+    "run": {
+      "kind": "off",
+      "reason": "other_window"
+    },
+    "stop": null,
+    "worker_session": 1
+  }
+}

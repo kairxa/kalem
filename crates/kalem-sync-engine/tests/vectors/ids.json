@@ -1,0 +1,493 @@
+{
+  "about": "CONTRACT \u00a78.2 foldPath, oid, iid, and bid, and \u00a72 IDs: 16 bytes as 26 lowercase RFC 4648 base32 characters with exactly one spelling. Cases have a `type`: foldPath, oid, iid, bid, id, idDecode. README.md.",
+  "contract": "0.15",
+  "cases": [
+    {
+      "type": "foldPath",
+      "name": "a plain path",
+      "path": "Chapter 1/Scene.md",
+      "pathCodePoints": ["U+0043", "U+0068", "U+0061", "U+0070", "U+0074", "U+0065", "U+0072", "U+0020", "U+0031", "U+002F", "U+0053", "U+0063", "U+0065", "U+006E", "U+0065", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "chapter 1/scene.md",
+      "foldPathCodePoints": ["U+0063", "U+0068", "U+0061", "U+0070", "U+0074", "U+0065", "U+0072", "U+0020", "U+0031", "U+002F", "U+0073", "U+0063", "U+0065", "U+006E", "U+0065", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "6368617074657220312f7363656e652e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "the same path in other case: one oid",
+      "path": "chapter 1/scene.MD",
+      "pathCodePoints": ["U+0063", "U+0068", "U+0061", "U+0070", "U+0074", "U+0065", "U+0072", "U+0020", "U+0031", "U+002F", "U+0073", "U+0063", "U+0065", "U+006E", "U+0065", "U+002E", "U+004D", "U+0044"],
+      "foldPath": "chapter 1/scene.md",
+      "foldPathCodePoints": ["U+0063", "U+0068", "U+0061", "U+0070", "U+0074", "U+0065", "U+0072", "U+0020", "U+0031", "U+002F", "U+0073", "U+0063", "U+0065", "U+006E", "U+0065", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "6368617074657220312f7363656e652e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "NFC input",
+      "path": "Caf\u00e9/x.md",
+      "pathCodePoints": ["U+0043", "U+0061", "U+0066", "U+00E9", "U+002F", "U+0078", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "caf\u00e9/x.md",
+      "foldPathCodePoints": ["U+0063", "U+0061", "U+0066", "U+00E9", "U+002F", "U+0078", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "636166c3a92f782e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "NFD input: the same oid as NFC",
+      "path": "Cafe\u0301/x.md",
+      "pathCodePoints": ["U+0043", "U+0061", "U+0066", "U+0065", "U+0301", "U+002F", "U+0078", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "caf\u00e9/x.md",
+      "foldPathCodePoints": ["U+0063", "U+0061", "U+0066", "U+00E9", "U+002F", "U+0078", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "636166c3a92f782e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "simple folding keeps \u00df",
+      "path": "Stra\u00dfe.md",
+      "pathCodePoints": ["U+0053", "U+0074", "U+0072", "U+0061", "U+00DF", "U+0065", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "stra\u00dfe.md",
+      "foldPathCodePoints": ["U+0073", "U+0074", "U+0072", "U+0061", "U+00DF", "U+0065", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "73747261c39f652e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "so STRASSE is another file",
+      "path": "STRASSE.md",
+      "pathCodePoints": ["U+0053", "U+0054", "U+0052", "U+0041", "U+0053", "U+0053", "U+0045", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "strasse.md",
+      "foldPathCodePoints": ["U+0073", "U+0074", "U+0072", "U+0061", "U+0073", "U+0073", "U+0065", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "737472617373652e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "capital \u1e9e folds to \u00df (status S)",
+      "path": "\u1e9e.md",
+      "pathCodePoints": ["U+1E9E", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "\u00df.md",
+      "foldPathCodePoints": ["U+00DF", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "c39f2e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "the Kelvin sign is K after NFC, then k",
+      "path": "\u212a.md",
+      "pathCodePoints": ["U+212A", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "k.md",
+      "foldPathCodePoints": ["U+006B", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "6b2e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "NFC, not NFKC: full-width \uff21 folds to full-width \uff41",
+      "path": "\uff21.md",
+      "pathCodePoints": ["U+FF21", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "\uff41.md",
+      "foldPathCodePoints": ["U+FF41", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "efbd812e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "NFC keeps the \ufb01 ligature",
+      "path": "\ufb01.md",
+      "pathCodePoints": ["U+FB01", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "\ufb01.md",
+      "foldPathCodePoints": ["U+FB01", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "efac812e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "\u0130 has no C or S folding and stays",
+      "path": "\u0130.md",
+      "pathCodePoints": ["U+0130", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "\u0130.md",
+      "foldPathCodePoints": ["U+0130", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "c4b02e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "Greek capitals fold one to one",
+      "path": "\u03a3\u0391\u03a3.md",
+      "pathCodePoints": ["U+03A3", "U+0391", "U+03A3", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "\u03c3\u03b1\u03c3.md",
+      "foldPathCodePoints": ["U+03C3", "U+03B1", "U+03C3", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "cf83ceb1cf832e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "conjoining Hangul jamo compose (NFC)",
+      "path": "\u1112\u1161\u11ab.md",
+      "pathCodePoints": ["U+1112", "U+1161", "U+11AB", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "\ud55c.md",
+      "foldPathCodePoints": ["U+D55C", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "ed959c2e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "U+1C89 is unassigned in 15.1, so it stays (16.0 would fold it)",
+      "path": "ab\u1c89.md",
+      "pathCodePoints": ["U+0061", "U+0062", "U+1C89", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "ab\u1c89.md",
+      "foldPathCodePoints": ["U+0061", "U+0062", "U+1C89", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "6162e1b2892e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "a file used by seal.json",
+      "path": "Chapter 1/Scene 1.md",
+      "pathCodePoints": ["U+0043", "U+0068", "U+0061", "U+0070", "U+0074", "U+0065", "U+0072", "U+0020", "U+0031", "U+002F", "U+0053", "U+0063", "U+0065", "U+006E", "U+0065", "U+0020", "U+0031", "U+002E", "U+006D", "U+0064"],
+      "foldPath": "chapter 1/scene 1.md",
+      "foldPathCodePoints": ["U+0063", "U+0068", "U+0061", "U+0070", "U+0074", "U+0065", "U+0072", "U+0020", "U+0031", "U+002F", "U+0073", "U+0063", "U+0065", "U+006E", "U+0065", "U+0020", "U+0031", "U+002E", "U+006D", "U+0064"],
+      "foldPathUtf8": "6368617074657220312f7363656e6520312e6d64"
+    },
+    {
+      "type": "foldPath",
+      "name": "the same 8 characters as an ident below: a different key",
+      "path": "k7f3q2xd",
+      "pathCodePoints": ["U+006B", "U+0037", "U+0066", "U+0033", "U+0071", "U+0032", "U+0078", "U+0064"],
+      "foldPath": "k7f3q2xd",
+      "foldPathCodePoints": ["U+006B", "U+0037", "U+0066", "U+0033", "U+0071", "U+0032", "U+0078", "U+0064"],
+      "foldPathUtf8": "6b37663371327864"
+    },
+    {
+      "type": "oid",
+      "name": "a plain path",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "Chapter 1/Scene.md",
+      "foldPath": "chapter 1/scene.md",
+      "oid": "rtn5pjtevezwq3msxbtskkanwu"
+    },
+    {
+      "type": "oid",
+      "name": "the same path in other case: one oid",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "chapter 1/scene.MD",
+      "foldPath": "chapter 1/scene.md",
+      "oid": "rtn5pjtevezwq3msxbtskkanwu"
+    },
+    {
+      "type": "oid",
+      "name": "NFC input",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "Caf\u00e9/x.md",
+      "foldPath": "caf\u00e9/x.md",
+      "oid": "6yqlgauhlsw7kl4avvml4gtsai"
+    },
+    {
+      "type": "oid",
+      "name": "NFD input: the same oid as NFC",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "Cafe\u0301/x.md",
+      "foldPath": "caf\u00e9/x.md",
+      "oid": "6yqlgauhlsw7kl4avvml4gtsai"
+    },
+    {
+      "type": "oid",
+      "name": "simple folding keeps \u00df",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "Stra\u00dfe.md",
+      "foldPath": "stra\u00dfe.md",
+      "oid": "47p557moztke4hotyu5cffllqu"
+    },
+    {
+      "type": "oid",
+      "name": "so STRASSE is another file",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "STRASSE.md",
+      "foldPath": "strasse.md",
+      "oid": "iso6whlmtqt764czwnn7hasp2a"
+    },
+    {
+      "type": "oid",
+      "name": "capital \u1e9e folds to \u00df (status S)",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "\u1e9e.md",
+      "foldPath": "\u00df.md",
+      "oid": "2hno344duif52znixchaxespwi"
+    },
+    {
+      "type": "oid",
+      "name": "the Kelvin sign is K after NFC, then k",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "\u212a.md",
+      "foldPath": "k.md",
+      "oid": "hjc4deddll4bhsuubhopkwqheq"
+    },
+    {
+      "type": "oid",
+      "name": "NFC, not NFKC: full-width \uff21 folds to full-width \uff41",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "\uff21.md",
+      "foldPath": "\uff41.md",
+      "oid": "jhsg6shurdy4k6owsnbzje52qu"
+    },
+    {
+      "type": "oid",
+      "name": "NFC keeps the \ufb01 ligature",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "\ufb01.md",
+      "foldPath": "\ufb01.md",
+      "oid": "ubttnpep4qlr223vqqhwx5h4ky"
+    },
+    {
+      "type": "oid",
+      "name": "\u0130 has no C or S folding and stays",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "\u0130.md",
+      "foldPath": "\u0130.md",
+      "oid": "j3x7ydni7hs35557eveeobldze"
+    },
+    {
+      "type": "oid",
+      "name": "Greek capitals fold one to one",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "\u03a3\u0391\u03a3.md",
+      "foldPath": "\u03c3\u03b1\u03c3.md",
+      "oid": "uiheqpvrktw23biududoirbbbu"
+    },
+    {
+      "type": "oid",
+      "name": "conjoining Hangul jamo compose (NFC)",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "\u1112\u1161\u11ab.md",
+      "foldPath": "\ud55c.md",
+      "oid": "xgdzu6vefplllzcxqrin577pua"
+    },
+    {
+      "type": "oid",
+      "name": "U+1C89 is unassigned in 15.1, so it stays (16.0 would fold it)",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "ab\u1c89.md",
+      "foldPath": "ab\u1c89.md",
+      "oid": "k4qulrqg5s7eq4mghgjopleytu"
+    },
+    {
+      "type": "oid",
+      "name": "a file used by seal.json",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "Chapter 1/Scene 1.md",
+      "foldPath": "chapter 1/scene 1.md",
+      "oid": "ed7mdckwczcdaiozg5foeqj4ni"
+    },
+    {
+      "type": "oid",
+      "name": "the same 8 characters as an ident below: a different key",
+      "nameKey": "939fb4c0640ed857a0cbf37afa3117df5b446a54b0d52db9e50727a7b5f2756b",
+      "path": "k7f3q2xd",
+      "foldPath": "k7f3q2xd",
+      "oid": "xzklmswz5ar7uo5yntgdipp22i"
+    },
+    {
+      "type": "iid",
+      "name": "an 8-character node id, as project/ids.rs makes them",
+      "identKey": "93242575d9c123231d0993ce424c381bf010bd99e7ae0c245ab9cc543dfff3b8",
+      "ident": "k7f3q2xd",
+      "iid": "vkoke3krgk22vkpuvrkp3j5ouy"
+    },
+    {
+      "type": "iid",
+      "name": "one character",
+      "identKey": "93242575d9c123231d0993ce424c381bf010bd99e7ae0c245ab9cc543dfff3b8",
+      "ident": "a",
+      "iid": "iuqnnxet3vxcbpuybohtxocghy"
+    },
+    {
+      "type": "iid",
+      "name": "64 characters, the longest",
+      "identKey": "93242575d9c123231d0993ce424c381bf010bd99e7ae0c245ab9cc543dfff3b8",
+      "ident": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_",
+      "iid": "otcxunmzv5qyb2trrxfsy5hwi4"
+    },
+    {
+      "type": "iid",
+      "name": "a scene node id",
+      "identKey": "93242575d9c123231d0993ce424c381bf010bd99e7ae0c245ab9cc543dfff3b8",
+      "ident": "Scene_01",
+      "iid": "wxksmrgbj5sunceyaynmpl62cy"
+    },
+    {
+      "type": "iid",
+      "name": "with a hyphen",
+      "identKey": "93242575d9c123231d0993ce424c381bf010bd99e7ae0c245ab9cc543dfff3b8",
+      "ident": "a-b",
+      "iid": "lwq7uy2efnpwldk3zmjfdxleta"
+    },
+    {
+      "type": "iid",
+      "name": "uppercase",
+      "identKey": "93242575d9c123231d0993ce424c381bf010bd99e7ae0c245ab9cc543dfff3b8",
+      "ident": "ABC",
+      "iid": "5amoqi7zbf6jvhelvtxinxkhle"
+    },
+    {
+      "type": "iid",
+      "name": "lowercase: another ident",
+      "identKey": "93242575d9c123231d0993ce424c381bf010bd99e7ae0c245ab9cc543dfff3b8",
+      "ident": "abc",
+      "iid": "cav4hyjajfa444gupxabakd4la"
+    },
+    {
+      "type": "projectClaim",
+      "name": "an 8-character project id",
+      "projectClaimKey": "a8a123abd8383672ad7dde90502d117c88a34aac2b38569cad8f42601f2820ec",
+      "projectId": "k7f3q2xd",
+      "projectClaim": "7e83566334e07cc8052a72666d56b45881bc4b33958de18ba8d6a862de8e8d54"
+    },
+    {
+      "type": "projectClaim",
+      "name": "uppercase",
+      "projectClaimKey": "a8a123abd8383672ad7dde90502d117c88a34aac2b38569cad8f42601f2820ec",
+      "projectId": "ABC",
+      "projectClaim": "b65c92cd00f3829ee72301f4b32565247594393a94158e1e6082a020148aec2a"
+    },
+    {
+      "type": "projectClaim",
+      "name": "lowercase: another project id",
+      "projectClaimKey": "a8a123abd8383672ad7dde90502d117c88a34aac2b38569cad8f42601f2820ec",
+      "projectId": "abc",
+      "projectClaim": "5dd4027067be5cd72d52e26dc8412d6d8cbbf23c4c6d2d6f4b6a9d97d6f5a113"
+    },
+    {
+      "type": "projectClaim",
+      "name": "with hyphen and underscore",
+      "projectClaimKey": "a8a123abd8383672ad7dde90502d117c88a34aac2b38569cad8f42601f2820ec",
+      "projectId": "book-01_draft",
+      "projectClaim": "20fd218a78d8c2a0f1900f653a7ef9fa09ac8f8fab75bd1a4b6afbe618b94266"
+    },
+    {
+      "type": "bid",
+      "name": "empty content",
+      "blobKey": "ba257dcdff67c03918cf8de22be494836467d9101b6d633ab91a021091366893",
+      "content": {
+        "hex": ""
+      },
+      "bid": "aquiwq6ugk6vst66kiagk3mv54"
+    },
+    {
+      "type": "bid",
+      "name": "a short text",
+      "blobKey": "ba257dcdff67c03918cf8de22be494836467d9101b6d633ab91a021091366893",
+      "content": {
+        "hex": "48756a616e20747572756e2070656c616e206469206174617320617461702073656e672e0a"
+      },
+      "bid": "hltxjujf6rmjtpf5lxd2tvayny"
+    },
+    {
+      "type": "bid",
+      "name": "one byte",
+      "blobKey": "ba257dcdff67c03918cf8de22be494836467d9101b6d633ab91a021091366893",
+      "content": {
+        "hex": "78"
+      },
+      "bid": "gqqcq7hy5mju55jfakwntjw7sy"
+    },
+    {
+      "type": "bid",
+      "name": "200,000 bytes, the blob in seal.json",
+      "blobKey": "ba257dcdff67c03918cf8de22be494836467d9101b6d633ab91a021091366893",
+      "content": {
+        "mod251": 200000
+      },
+      "bid": "5s3l3s6r54ejcmasgn4f4luqey"
+    },
+    {
+      "type": "id",
+      "name": "all zero bytes",
+      "bytes": "00000000000000000000000000000000",
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "type": "id",
+      "name": "all one bits: the last character carries 2 zero bits",
+      "bytes": "ffffffffffffffffffffffffffffffff",
+      "id": "77777777777777777777777774"
+    },
+    {
+      "type": "id",
+      "name": "a random ID",
+      "bytes": "5aea93d1f5f88b99cbbb4c73d148c8ca",
+      "id": "llvjhupv7cfzts53jrz5csgizi"
+    },
+    {
+      "type": "idDecode",
+      "name": "the one spelling",
+      "text": "llvjhupv7cfzts53jrz5csgizi",
+      "result": "ok",
+      "bytes": "5aea93d1f5f88b99cbbb4c73d148c8ca"
+    },
+    {
+      "type": "idDecode",
+      "name": "all zero",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result": "ok",
+      "bytes": "00000000000000000000000000000000"
+    },
+    {
+      "type": "idDecode",
+      "name": "uppercase",
+      "text": "LLVJHUPV7CFZTS53JRZ5CSGIZI",
+      "result": "invalid",
+      "bytes": null
+    },
+    {
+      "type": "idDecode",
+      "name": "padding",
+      "text": "llvjhupv7cfzts53jrz5csgizi======",
+      "result": "invalid",
+      "bytes": null
+    },
+    {
+      "type": "idDecode",
+      "name": "25 characters",
+      "text": "llvjhupv7cfzts53jrz5csgiz",
+      "result": "invalid",
+      "bytes": null
+    },
+    {
+      "type": "idDecode",
+      "name": "27 characters",
+      "text": "llvjhupv7cfzts53jrz5csgizia",
+      "result": "invalid",
+      "bytes": null
+    },
+    {
+      "type": "idDecode",
+      "name": "24 characters (15 whole bytes)",
+      "text": "llvjhupv7cfzts53jrz5csgi",
+      "result": "invalid",
+      "bytes": null
+    },
+    {
+      "type": "idDecode",
+      "name": "nonzero spare bits in the last character",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaab",
+      "result": "invalid",
+      "bytes": null
+    },
+    {
+      "type": "idDecode",
+      "name": "a digit outside the alphabet (0)",
+      "text": "0lvjhupv7cfzts53jrz5csgizi",
+      "result": "invalid",
+      "bytes": null
+    },
+    {
+      "type": "idDecode",
+      "name": "a digit outside the alphabet (8)",
+      "text": "8lvjhupv7cfzts53jrz5csgizi",
+      "result": "invalid",
+      "bytes": null
+    },
+    {
+      "type": "idDecode",
+      "name": "a leading space",
+      "text": " lvjhupv7cfzts53jrz5csgizi",
+      "result": "invalid",
+      "bytes": null
+    },
+    {
+      "type": "idDecode",
+      "name": "empty",
+      "text": "",
+      "result": "invalid",
+      "bytes": null
+    }
+  ]
+}

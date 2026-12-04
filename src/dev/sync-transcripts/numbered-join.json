@@ -1,0 +1,155 @@
+[
+  {
+    "args": {
+      "choice": "join",
+      "id": {
+        "handle": "discovery-1-1",
+        "kind": "join_existing",
+        "question": 1,
+        "worker_session": 1
+      },
+      "question": 1,
+      "submission": 1,
+      "workerSession": 1
+    },
+    "reply": null,
+    "snapshot": {
+      "answer_done": {
+        "question": 1,
+        "result": "refused_stale",
+        "submission": 1
+      },
+      "ask": {
+        "id": {
+          "handle": "discovery-1-2",
+          "kind": "join_existing",
+          "question": 2,
+          "worker_session": 1
+        },
+        "kind": "join_existing",
+        "project_id": "open-project",
+        "question": 2,
+        "title": "Kitab"
+      },
+      "worker_session": 1
+    }
+  },
+  {
+    "args": {
+      "choice": "join",
+      "id": {
+        "handle": "discovery-1-1",
+        "kind": "join_existing",
+        "question": 1,
+        "worker_session": 1
+      },
+      "question": 2,
+      "submission": 2,
+      "workerSession": 1
+    },
+    "reply": null,
+    "snapshot": {
+      "answer_done": {
+        "question": 2,
+        "result": "refused_stale",
+        "submission": 2
+      },
+      "ask": {
+        "id": {
+          "handle": "discovery-1-2",
+          "kind": "join_existing",
+          "question": 2,
+          "worker_session": 1
+        },
+        "kind": "join_existing",
+        "project_id": "open-project",
+        "question": 2,
+        "title": "Kitab"
+      },
+      "worker_session": 1
+    }
+  },
+  {
+    "args": {
+      "choice": "use_this",
+      "id": {
+        "handle": "discovery-1-2",
+        "kind": "join_existing",
+        "question": 2,
+        "worker_session": 1
+      },
+      "question": 2,
+      "submission": 3,
+      "workerSession": 1
+    },
+    "reply": null,
+    "snapshot": {
+      "answer_done": {
+        "question": 2,
+        "result": "refused_other",
+        "submission": 3
+      },
+      "ask": {
+        "id": {
+          "handle": "discovery-1-2",
+          "kind": "join_existing",
+          "question": 2,
+          "worker_session": 1
+        },
+        "kind": "join_existing",
+        "project_id": "open-project",
+        "question": 2,
+        "title": "Kitab"
+      },
+      "worker_session": 1
+    }
+  },
+  {
+    "args": {
+      "choice": "cancel",
+      "id": {
+        "handle": "discovery-1-2",
+        "kind": "join_existing",
+        "question": 2,
+        "worker_session": 1
+      },
+      "question": 2,
+      "submission": 4,
+      "workerSession": 1
+    },
+    "reply": null,
+    "snapshot": {
+      "answer_done": {
+        "question": 2,
+        "result": "accepted",
+        "submission": 4
+      },
+      "ask": null,
+      "worker_session": 1
+    }
+  },
+  {
+    "args": {
+      "choice": "join",
+      "id": {
+        "handle": "discovery-1-2",
+        "kind": "join_existing",
+        "question": 2,
+        "worker_session": 1
+      },
+      "question": 2,
+      "submission": 5,
+      "workerSession": 1
+    },
+    "reply": null,
+    "snapshot": {
+      "answer_done": {
+        "question": 2,
+        "result": "refused_stale",
+        "submission": 5
+      },
+      "ask": null,
+      "worker_session": 1
+    }
+  }
+]

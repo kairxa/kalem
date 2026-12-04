@@ -1,0 +1,47 @@
+[package]
+name = "kalem-sync-crypto"
+version = "0.1.0"
+description = "Kalem Sync's sans-IO envelopes, keys, and strict JSON parsing"
+license = "GPL-3.0-or-later"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[features]
+# The engine's simulator seals deliberately malformed envelopes.
+sim = []
+# Fixed-prefix helpers for the contract vectors.
+vectors = []
+
+[dependencies]
+# The envelope cipher (E1 builds STREAM over XChaCha20-Poly1305 on it). MIT OR Apache-2.0.
+# `zeroize` (E1 crypto-skeptic fix #1): the cipher wipes its copy of the key on drop.
+chacha20poly1305 = { version = "=0.11.0", features = ["zeroize"] }
+# The password KDF (Argon2id, E1). No rayon (E1's timing: not needed); no
+# password-hash (the engine never parses PHC strings). `zeroize` (E1
+# crypto-skeptic fix #1): Argon2 wipes H0 and its block memory. MIT OR Apache-2.0.
+argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "zeroize"] }
+# Object IDs and the salt (already Kalem's hash). Dual MIT/Apache-2.0/CC0.
+blake3 = "=1.8.7"
+# Clearing secrets from memory (already in the graph through rustls). Apache-2.0 OR MIT.
+zeroize = "=1.9.1"
+# Random bytes. `wasm_js` is wasm-target-gated, so it adds nothing on host or Windows. MIT OR Apache-2.0.
+getrandom = { version = "=0.4.3", features = ["wasm_js"] }
+# Passphrase strength (score 4, E1). MIT.
+zxcvbn = "=3.1.1"
+# Multipart SHA-256 hashes (CONTRACT §4.2). MIT OR Apache-2.0.
+sha2 = "=0.11.1"
+# Login folding (already Kalem's). MIT/Apache-2.0.
+unicode-normalization = "=0.1.26"
+# M11 E1: the envelope's meta check (CONTRACT §8.3: meta is UTF-8 JSON holding an
+# object whose `v` is the token `1` exactly, v0.4). A real JSON parser, so the
+# reader agrees with JSON.parse on whitespace and duplicates; `raw_value` lets
+# the `v` check compare the token's bytes instead of its float value.
+# The same version the app already ships, so the lock gains only an edge
+# (a feature flag changes no pin). MIT OR Apache-2.0.
+serde_json = { version = "=1.0.154", features = ["raw_value"] }
+# The meta check's visitor (E1 crypto-skeptic fix #2): `v` is read with a
+# visitor that skips every other field (`IgnoredAny`), so secret meta (a
+# wrap's `ak`) is never built into a `serde_json::Value`. The app's own
+# version, so the lock gains only an edge. MIT OR Apache-2.0.
+serde = "=1.0.229"

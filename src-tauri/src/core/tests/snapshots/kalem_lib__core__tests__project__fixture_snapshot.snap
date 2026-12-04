@@ -1,0 +1,201 @@
+---
+source: src/core/tests/project.rs
+expression: snap
+---
+open:
+  instance: "<open>"
+  binding: unknown
+project:
+  id: p3x8c1qe
+  title: Bintang Jatuh
+  format: 1
+  root: "<root>"
+  lang: id
+  targets:
+    project: 90000
+    session: 1000
+    unit: words
+  labels:
+    - id: scene
+      name: ~
+      color: nezumi
+    - id: chapter
+      name: ~
+      color: kuchiba
+    - id: interlude
+      name: ~
+      color: kaki
+  statuses:
+    - id: todo
+      name: ~
+      color: nezumi
+    - id: draft
+      name: ~
+      color: ai
+    - id: revised
+      name: ~
+      color: fuji
+    - id: done
+      name: ~
+      color: koke
+  fields:
+    - key: pov
+      name: ~
+      type: codex-ref
+      options: []
+      reserved: true
+    - key: story_date
+      name: ~
+      type: text
+      options: []
+      reserved: true
+    - key: story_sort
+      name: ~
+      type: sort-key
+      options: []
+      reserved: true
+    - key: location
+      name: ~
+      type: text
+      options: []
+      reserved: true
+    - key: plotlines
+      name: ~
+      type: plotlines
+      options: []
+      reserved: true
+  plotlines:
+    - id: main
+      name: Main plot
+    - id: kai-letters
+      name: "Kai's letters"
+  logline: ~
+  synopsis: ~
+  plot:
+    structure: ~
+    columns: []
+  codex_kinds: []
+tree:
+  manuscript:
+    id: mnscrpt1
+    kind: folder
+    title: Manuscript
+    path: manuscript
+    label: ~
+    status: ~
+    trashed_from: ~
+    counts:
+      words: 46
+      chars: 223
+    synopsis: ~
+    keywords: []
+    meta: {}
+    doc_type: ~
+    compile: true
+    children:
+      - id: c2m9v4pa
+        kind: folder
+        title: "Bab 1: Kedatangan"
+        path: manuscript/kedatangan
+        label: chapter
+        status: revised
+        trashed_from: ~
+        counts:
+          words: 29
+          chars: 144
+        synopsis: Mara pulang ke Jakarta.
+        keywords: []
+        meta: {}
+        doc_type: ~
+        compile: true
+        children:
+          - id: k7f3q2xd
+            kind: doc
+            title: Stasiun Gambir
+            path: manuscript/kedatangan/stasiun.md
+            label: scene
+            status: draft
+            trashed_from: ~
+            counts:
+              words: 15
+              chars: 83
+            synopsis: Mara menunggu kereta terakhir. Kai tidak datang.
+            keywords:
+              - malam
+              - hujan
+            meta:
+              location: Stasiun Gambir
+              plotlines:
+                - main
+                - kai-letters
+              pov: m4ta8ke1
+              story_date: "14 Jul 1998, malam"
+              story_sort: 1998-07-14T22
+            doc_type: ~
+            compile: true
+            children: []
+          - id: r8w1n0te
+            kind: doc
+            title: The Rooftop
+            path: manuscript/kedatangan/rooftop.md
+            label: scene
+            status: todo
+            trashed_from: ~
+            counts:
+              words: 14
+              chars: 61
+            synopsis: ~
+            keywords: []
+            meta: {}
+            doc_type: ~
+            compile: true
+            children: []
+      - id: d4p7rt2e
+        kind: folder
+        title: Departure
+        path: manuscript/departure
+        label: ~
+        status: ~
+        trashed_from: ~
+        counts:
+          words: 17
+          chars: 79
+        synopsis: ~
+        keywords: []
+        meta: {}
+        doc_type: ~
+        compile: true
+        children:
+          - id: h8n2v5qa
+            kind: doc
+            title: Café Mélancolie
+            path: manuscript/departure/café.md
+            label: ~
+            status: draft
+            trashed_from: ~
+            counts:
+              words: 11
+              chars: 52
+            synopsis: ~
+            keywords: []
+            meta: {}
+            doc_type: ~
+            compile: true
+            children: []
+          - id: e5k1m3wz
+            kind: doc
+            title: 駅のホーム
+            path: manuscript/departure/駅のホーム.md
+            label: ~
+            status: ~
+            trashed_from: ~
+            counts:
+              words: 6
+              chars: 27
+            synopsis: ~
+            keywords: []
+            meta: {}
+            doc_type: ~
+            compile: true
+            children: []
+  trash: []

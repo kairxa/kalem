@@ -1,0 +1,243 @@
+/* Utsuwa type: Literata for the manuscript, IBM Plex Sans for the UI. Both are bundled
+   (fonts.css, FONTS.md); the rest of each stack is system faces. */
+:root {
+  --serif: 'Literata Variable', 'Literata', 'Noto Serif', Georgia, 'Times New Roman', serif;
+  --sans: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, 'Noto Sans', sans-serif;
+
+  --ui-size: 14px;
+  --ui-small: 12px;
+  --prose-size: 18px;
+  --prose-leading: 1.66;
+  --prose-opsz: 'opsz' 18;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--sans);
+  font-size: var(--ui-size);
+  line-height: 1.45;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* selected text outside the editor (inputs, rename boxes, the create popover) takes the
+   editor's own selection wash, not the browser's saturated blue (M4 design review) */
+::selection {
+  background: var(--selection);
+}
+
+/* alpha.2 U17 (ARCHITECTURE §14 #47): one room header. Every room (Write and its desks, the corkboard,
+   the outliner, History, Plot, Plan, Names, Research) starts --room-top below the title bar: the kicker
+   one 22 px row, the title a 38 px serif 14 px under it. Ctrl+1–5 never moves them. A room adds only
+   what is its own (a kicker's ink, the space under the title). */
+.room-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 22px;
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.room-title {
+  margin: 14px 0 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 38px;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  color: var(--ink);
+  font-variation-settings: 'opsz' 60;
+}
+/* Grid ↔ Plan (muse/polish): one head rule. The kicker and the Grid · Plan switch sit on
+   one line, 60 px from the room's left edge and 64 px from its right (24 px each at
+   ≤ 900 px), in both rooms — switching rooms moves neither. Plot's head and the Plan's
+   top row share this class; each keeps only its own vertical padding. */
+.room-head {
+  padding-left: 60px;
+  padding-right: 64px;
+}
+@media (max-width: 900px) {
+  .room-head {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+/* alpha.2 U17: one rule for a sheet's buttons. Right-aligned, Cancel first as text, then the action: an
+   akari hairline pill (shu when something is lost). No filled or blue buttons. */
+.sheet-actions {
+  --sheet-action-gap: 8px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--sheet-action-gap);
+}
+.btn-action,
+.btn-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.btn-action {
+  padding: 5px 14px;
+  border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
+  border-radius: 999px;
+  color: var(--akari);
+  background: transparent;
+  transition: background-color 0.2s;
+}
+.btn-action:hover:not(:disabled, [aria-disabled='true']),
+.btn-action:focus-visible {
+  background: color-mix(in oklch, var(--akari) 12%, transparent);
+  /* the ink, not the accent, on its own wash: 4.5:1 in every theme (akari on its wash is 4.3 in light) */
+  color: var(--ink);
+}
+.btn-action.danger {
+  border-color: color-mix(in oklch, var(--shu) 55%, transparent);
+  color: var(--shu);
+}
+.btn-action.danger:hover:not(:disabled, [aria-disabled='true']),
+.btn-action.danger:focus-visible {
+  background: color-mix(in oklch, var(--shu) 12%, transparent);
+  color: var(--ink);
+}
+.btn-cancel {
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  background: transparent;
+}
+.btn-cancel:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--bg-raise);
+}
+.btn-action:focus-visible,
+.btn-cancel:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* "Show me" (Settings › Help, §14 #49): a brief ring in the focus token on the shown
+   control, fading out over ~1.2 s (highlight.ts clears the attribute when it ends; with
+   `prefers-reduced-motion` the ring sits still for 1.5 s instead, no animation). */
+[data-show-ring] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  animation: show-ring-fade 1.2s ease-out forwards;
+}
+/* a whole view is the desk's own size, so an outside ring would clip: ring it from inside */
+[data-show-ring]:is(.board, .names, .history, .plot, .plan) {
+  outline-offset: -2px;
+}
+@keyframes show-ring-fade {
+  from {
+    outline-color: var(--focus-ring);
+  }
+  to {
+    outline-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-show-ring] {
+    animation: none;
+  }
+}
+.btn-action:disabled,
+.btn-action[aria-disabled='true'],
+.btn-cancel:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-action {
+    transition: none;
+  }
+}
+
+/* small caps label, used for section heads and kickers */
+.label-caps {
+  font-size: var(--ui-small);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+kbd {
+  font-family: var(--sans);
+  font-size: var(--ui-small);
+  color: var(--ink-3);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 5px;
+  line-height: 18px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Reduced motion: every transition and animation switches instantly (components also
+   turn theirs off; this catches the rest, e.g. hover fades). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* P2: a theme switch is instant. For two frames after a switch (src/lib/themes/apply.ts)
+   nothing transitions, so no colour fades from the old theme to the new one. */
+:root[data-theme-switching] *,
+:root[data-theme-switching] *::before,
+:root[data-theme-switching] *::after {
+  transition: none !important;
+}

@@ -1,0 +1,443 @@
+{
+ "_comment": "Counting rules (ARCHITECTURE §6, M1b DoD). body -> words, chars. A word is a run of non-whitespace containing a letter or digit, split also at em dash, en dash and ellipsis (so anak-anak and don't are one word); every Han/Hiragana/Katakana character is its own word. chars = non-whitespace grapheme clusters. Both are counted after removing Markdown markup, link/image URLs, images, HTML comments, footnote refs and definition markers, CriticMarkup deletions/comments and the old side of substitutions. M6a: CriticMarkup is read by docs/dialect.md (never inside inline, fenced or indented code, HTML blocks or inline HTML comments, never after a backslash, never across a blank line, {~~x~~} needs ~>); the mock reads spans through scanDialect. Checked by Rust core::counts and by the mock backend's JS port (src/dev).",
+ "cases": [
+  {
+   "name": "plain",
+   "body": "Hello world.",
+   "words": 2,
+   "chars": 11
+  },
+  {
+   "name": "indonesian",
+   "body": "Mara menunggu kereta terakhir.",
+   "words": 4,
+   "chars": 27
+  },
+  {
+   "name": "hyphen, apostrophe, em dash",
+   "body": "anak-anak, don't stop—never.",
+   "words": 4,
+   "chars": 26
+  },
+  {
+   "name": "smart quotes",
+   "body": "“Halo,” katanya.",
+   "words": 2,
+   "chars": 15
+  },
+  {
+   "name": "atx heading",
+   "body": "# Bab Satu\n\nIsi.",
+   "words": 3,
+   "chars": 11
+  },
+  {
+   "name": "setext heading",
+   "body": "Title\n=====\n\nBody text.",
+   "words": 3,
+   "chars": 14
+  },
+  {
+   "name": "emphasis, strong, strike",
+   "body": "She *really* **did** ~~not~~ go.",
+   "words": 5,
+   "chars": 18
+  },
+  {
+   "name": "link text counts, url and image do not",
+   "body": "See [the map](https://example.com/map \"Map\") and ![alt](x.png) now.",
+   "words": 5,
+   "chars": 16
+  },
+  {
+   "name": "inline code keeps its text",
+   "body": "Type `ls -la` here.",
+   "words": 4,
+   "chars": 14
+  },
+  {
+   "name": "lists and quote",
+   "body": "- one\n- two\n1. three\n> four five",
+   "words": 5,
+   "chars": 19
+  },
+  {
+   "name": "scene breaks count nothing",
+   "body": "Before.\n\n***\n\n* * *\n\n---\n\nAfter.",
+   "words": 2,
+   "chars": 13
+  },
+  {
+   "name": "criticmarkup accepted text only",
+   "body": "Keep {++added++} {--gone--} {~~old~>new~~} {==hi==}{>>note to self<<} end.",
+   "words": 5,
+   "chars": 18
+  },
+  {
+   "name": "html comment",
+   "body": "Visible <!-- hidden words --> text.",
+   "words": 2,
+   "chars": 12
+  },
+  {
+   "name": "footnote ref out, definition text in",
+   "body": "Rain.[^1]\n\n[^1]: Echoes the rooftop.",
+   "words": 4,
+   "chars": 22
+  },
+  {
+   "name": "escapes and numbers",
+   "body": "1\\*2 and 3,000 words",
+   "words": 4,
+   "chars": 16
+  },
+  {
+   "name": "cjk ideographs and kana are one word each",
+   "body": "Mara 駅で。",
+   "words": 3,
+   "chars": 7
+  },
+  {
+   "name": "crlf",
+   "body": "One two\r\nthree",
+   "words": 3,
+   "chars": 11
+  },
+  {
+   "name": "empty",
+   "body": "",
+   "words": 0,
+   "chars": 0
+  },
+  {
+   "name": "whitespace only",
+   "body": "   \n\n\t",
+   "words": 0,
+   "chars": 0
+  },
+  {
+   "name": "unclosed comment runs as text",
+   "body": "<!-- note\nmore text",
+   "words": 3,
+   "chars": 16
+  },
+  {
+   "name": "__strong__",
+   "body": "__bold__",
+   "words": 1,
+   "chars": 4
+  },
+  {
+   "name": "fenced code keeps its markup",
+   "body": "```\nfenced *x*\n```",
+   "words": 2,
+   "chars": 9
+  },
+  {
+   "name": "double backtick code with a backtick",
+   "body": "``a`b``",
+   "words": 1,
+   "chars": 3
+  },
+  {
+   "name": "single tilde is not strike",
+   "body": "~single~ tilde",
+   "words": 2,
+   "chars": 11
+  },
+  {
+   "name": "link with angle-bracket url",
+   "body": "[link](<http://x y>)",
+   "words": 1,
+   "chars": 4
+  },
+  {
+   "name": "underscores inside a word stay",
+   "body": "x__y__z",
+   "words": 1,
+   "chars": 7
+  },
+  {
+   "name": "trailing backslash",
+   "body": "trailing \\",
+   "words": 1,
+   "chars": 8
+  },
+  {
+   "name": "a lone **",
+   "body": "**",
+   "words": 0,
+   "chars": 2
+  },
+  {
+   "name": "4-space indent is not a list",
+   "body": "    - nested list deep",
+   "words": 3,
+   "chars": 15
+  },
+  {
+   "name": "__strong__ and ___both___",
+   "body": "__strong__ and ___both___",
+   "words": 3,
+   "chars": 13
+  },
+  {
+   "name": "unclosed comment mid-line",
+   "body": "x <!-- unclosed comment",
+   "words": 3,
+   "chars": 20
+  },
+  {
+   "name": "tilde fence keeps ~~",
+   "body": "~~~\nfence ~~tilde~~\n~~~",
+   "words": 2,
+   "chars": 14
+  },
+  {
+   "name": "fenced code with info string",
+   "body": "```js\nlet x = *y*;\n```",
+   "words": 3,
+   "chars": 9
+  },
+  {
+   "name": "code span with inner backticks",
+   "body": "``a `b` c``",
+   "words": 3,
+   "chars": 5
+  },
+  {
+   "name": "nested brackets and parens in links",
+   "body": "[a [b] c](u(1)) [x][r]",
+   "words": 4,
+   "chars": 6
+  },
+  {
+   "name": "closed ATX heading",
+   "body": "## Bab ##",
+   "words": 1,
+   "chars": 3
+  },
+  {
+   "name": "#hashtag is not a heading",
+   "body": "#hashtag",
+   "words": 1,
+   "chars": 8
+  },
+  {
+   "name": "quote, list and task markers",
+   "body": "> - [x] done",
+   "words": 1,
+   "chars": 4
+  },
+  {
+   "name": "snake_case stays, _em_ goes",
+   "body": "snake_case and _em_",
+   "words": 3,
+   "chars": 15
+  },
+  {
+   "name": "HTML tags and autolinks",
+   "body": "a <b>bold</b> <https://x.y> c",
+   "words": 3,
+   "chars": 6
+  },
+  {
+   "name": "link reference definition",
+   "body": "[ref]: https://x.y\nText",
+   "words": 1,
+   "chars": 4
+  },
+  {
+   "name": "multi-line CriticMarkup deletion",
+   "body": "{--multi\nline--} kept",
+   "words": 1,
+   "chars": 4
+  },
+  {
+   "name": "multi-line HTML comment",
+   "body": "<!-- a\nb -->c",
+   "words": 1,
+   "chars": 1
+  },
+  {
+   "name": "unclosed CriticMarkup stays text",
+   "body": "{++ unclosed",
+   "words": 1,
+   "chars": 11
+  },
+  {
+   "name": "hyphenated word",
+   "body": "anak-anak",
+   "words": 1,
+   "chars": 9
+  },
+  {
+   "name": "dashes and ellipsis alone",
+   "body": "— – …",
+   "words": 0,
+   "chars": 3
+  },
+  {
+   "name": "katakana and kanji, one word each",
+   "body": "ラーメン屋",
+   "words": 5,
+   "chars": 5
+  },
+  {
+   "name": "Han between Latin",
+   "body": "abc漢字def",
+   "words": 4,
+   "chars": 8
+  },
+  {
+   "name": "combining marks are one grapheme",
+   "body": "été",
+   "words": 1,
+   "chars": 3
+  },
+  {
+   "name": "*** scene break",
+   "body": "***\n\nAfter",
+   "words": 1,
+   "chars": 5
+  },
+  {
+   "name": "setext H2 underline",
+   "body": "Sub\n---\nBody",
+   "words": 2,
+   "chars": 7
+  },
+  {
+   "name": "hard break inside a paragraph",
+   "body": "One line\\\nthe next",
+   "words": 4,
+   "chars": 14
+  },
+  {
+   "name": "hard break, CRLF and Indonesian",
+   "body": "Satu baris\\\r\nbaris berikutnya.\r\n\r\nParagraf baru.",
+   "words": 6,
+   "chars": 38
+  },
+  {
+   "name": "blank-line runs",
+   "body": "First.\n\nSecond.\n\n\n\nThird.\n\n\nFourth.\n\n",
+   "words": 4,
+   "chars": 26
+  },
+  {
+   "name": "M6a: CriticMarkup inside inline code is text",
+   "body": "Type `{--gone--}` here.",
+   "words": 3,
+   "chars": 19
+  },
+  {
+   "name": "M6a: CriticMarkup inside fenced code is text",
+   "body": "```\n{++x++} {--y--}\n```",
+   "words": 2,
+   "chars": 14
+  },
+  {
+   "name": "M6a: CriticMarkup inside indented code is text",
+   "body": "Para.\n\n    {--kept--} code",
+   "words": 3,
+   "chars": 19
+  },
+  {
+   "name": "M6a: a span never crosses a blank line",
+   "body": "a {--b\n\nc--} d",
+   "words": 4,
+   "chars": 10
+  },
+  {
+   "name": "M6a: {~~x~~} without ~> is text (its ~~ are strike marks)",
+   "body": "{~~old~~} text",
+   "words": 2,
+   "chars": 9
+  },
+  {
+   "name": "M6a: an escaped brace opens nothing",
+   "body": "\\{--x--} y",
+   "words": 2,
+   "chars": 8
+  },
+  {
+   "name": "M6a: an insertion across a CRLF line break",
+   "body": "One {++two\r\nthree++} four{--five--}",
+   "words": 4,
+   "chars": 15
+  },
+  {
+   "name": "M6a: a deletion across quote lines",
+   "body": "> a {--b\n> c--} d",
+   "words": 2,
+   "chars": 2
+  },
+  {
+   "name": "M6a: a deletion inside a footnote definition",
+   "body": "Rain.[^1]\n\n[^1]: Echoes {--the--} rooftop.",
+   "words": 3,
+   "chars": 19
+  },
+  {
+   "name": "M6a: a comment holding [^1] is dropped whole",
+   "body": "a{>>see [^1]<<} b[^1]\n\n[^1]: n",
+   "words": 3,
+   "chars": 3
+  },
+  {
+   "name": "M6a: Indonesian with a substitution",
+   "body": "Dia {~~pergi~>berangkat~~} ke pasar.",
+   "words": 4,
+   "chars": 20
+  },
+  {
+   "name": "M6a: a heading ends a span at its line",
+   "body": "# T {--a\nb--}",
+   "words": 3,
+   "chars": 9
+  },
+  {
+   "name": "M6a: CriticMarkup inside an HTML block is text",
+   "body": "<div>\n{--x--} y\n</div>",
+   "words": 2,
+   "chars": 8
+  },
+  {
+   "name": "M6a: noncharacters U+FDD0–U+FDEF are not text (Compile drops them)",
+   "body": "x﷐y ﷯",
+   "words": 1,
+   "chars": 2
+  },
+  {
+   "name": "M6a: an HTML comment that would swallow a span across a blank line is text",
+   "body": "a <!-- c\n\n{--x--} -->",
+   "words": 2,
+   "chars": 9
+  },
+  {
+   "name": "M6a: braces in a link's destination are text, never a span",
+   "body": "[link](http://x.com/{--a--}) {++b++}",
+   "words": 2,
+   "chars": 5
+  },
+  {
+   "name": "M6a: a span inside a table cell is resolved",
+   "body": "a | b\n--|--\n| {--x--} | z |",
+   "words": 3,
+   "chars": 12
+  },
+  {
+   "name": "M6a: a span never crosses a table cell's pipe (text)",
+   "body": "a | b\n--|--\n| {--x | y--} | z |",
+   "words": 5,
+   "chars": 21
+  },
+  {
+   "name": "M6a: braces in a bare link are text",
+   "body": "see http://x.com/{--a--} now",
+   "words": 3,
+   "chars": 26
+  }
+ ]
+}

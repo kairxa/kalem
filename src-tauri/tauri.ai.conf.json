@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBuildCommand": "KALEM_AI=1 bun run build",
+    "beforeDevCommand": "KALEM_AI=1 bun run dev",
+    "frontendDist": "../dist-ai",
+    "features": [
+      "ai"
+    ]
+  },
+  "bundle": {
+    "windows": {
+      "nsis": {
+        "installerHooks": "nsis/ai-hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://updates.kalem.ink/alpha-ai.json"
+      ]
+    }
+  }
+}

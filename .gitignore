@@ -1,0 +1,47 @@
+# deps and build output
+node_modules/
+dist/
+dist-ai/
+/dist-android
+/.dist-android-next-*
+dist-e2e*/
+src-tauri/target/
+src-tauri/gen/schemas/
+crates/*/target/
+
+# test artifacts
+test-results/
+test-results-changed/
+test-results-affected/
+playwright-report/
+playwright-report-perf/
+playwright-report-*/
+blob-report/
+e2e/.artifacts/
+e2e/**/__artifacts__/
+*.trace.zip
+# insta's pending snapshots (check-m1 sets INSTA_UPDATE=no; a dev run may still write them)
+*.snap.new
+*.pending-snap
+
+# local
+.env.local
+.env.wslg
+__pycache__/
+*.py[cod]
+AGENTS.local.md
+CLAUDE.local.md
+*.log
+.DS_Store
+.claude/hooks/.last-green
+.claude/hooks/.stop-blocks-*
+
+# M4: the names dataset build caches its downloads (the built names.v1.json is committed)
+tools/names/.cache/
+
+# M11 fuzzing outputs (corpus, crash artifacts, sanitizer target dir)
+fuzz/target/
+fuzz/corpus/
+fuzz/artifacts/
+
+e2e/__screenshots__/

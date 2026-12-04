@@ -1,0 +1,502 @@
+#[cfg(feature = "ai")]
+mod ai;
+mod assets;
+mod binder;
+mod boards;
+mod codex;
+mod collections;
+mod compile;
+mod conflicts;
+mod docs;
+#[cfg(all(test, feature = "sync"))]
+pub(crate) use docs::test_editor_handler;
+#[cfg(all(test, feature = "sync"))]
+pub(crate) use docs::{doc_read, doc_write};
+mod family;
+mod fonts;
+mod guide;
+mod history;
+mod import;
+mod names;
+mod packs;
+mod plot;
+mod project;
+pub(crate) mod report;
+mod research;
+mod revision;
+mod search;
+mod stats;
+#[cfg(feature = "sync")]
+mod sync;
+mod themes;
+mod timeline;
+mod update;
+pub(crate) mod window;
+
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use crate::core::project::Project;
+use crate::core::{Error, IpcError};
+
+// adr:e4-2b-2-lanes-snapshot
+macro_rules! commands {
+    (
+        core: [$($module:ident :: $name:ident),* $(,)?],
+        ai: [$($aimodule:ident :: $ainame:ident),* $(,)?],
+        sync: [$($syncmodule:ident :: $syncname:ident),* $(,)?] $(,)?
+    ) => {
+        #[cfg_attr(not(test), allow(dead_code))]
+        pub const COMMANDS: &[&str] = &[$(stringify!($name)),*];
+
+        #[cfg(feature = "ai")]
+        #[cfg_attr(not(test), allow(dead_code))]
+        pub const AI_COMMANDS: &[&str] = &[$(stringify!($ainame)),*];
+
+        #[cfg_attr(not(test), allow(dead_code))]
+        pub const SYNC_COMMANDS: &[&str] = &[$(stringify!($syncname)),*];
+
+        #[cfg(all(not(feature = "ai"), not(feature = "sync")))]
+        pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+            tauri::generate_handler![$($module::$name),*]
+        }
+
+        #[cfg(all(feature = "ai", not(feature = "sync")))]
+        pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+            tauri::generate_handler![$($module::$name,)* $($aimodule::$ainame),*]
+        }
+
+        #[cfg(all(not(feature = "ai"), feature = "sync"))]
+        pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+            tauri::generate_handler![$($module::$name,)* $($syncmodule::$syncname),*]
+        }
+
+        #[cfg(all(feature = "ai", feature = "sync"))]
+        pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+            tauri::generate_handler![
+                $($module::$name,)* $($aimodule::$ainame,)* $($syncmodule::$syncname),*
+            ]
+        }
+    };
+}
+
+commands![
+  core: [
+    project::project_create,
+    project::project_open,
+    project::project_close,
+    project::project_flush,
+    project::recent_projects,
+    project::app_capabilities,
+    project::project_startup,
+    project::project_startup_done,
+    guide::guide_open,
+    binder::binder_tree,
+    binder::node_create,
+    binder::node_move,
+    binder::node_rename,
+    binder::node_rename_file,
+    binder::node_trash,
+    binder::node_restore,
+    docs::doc_read,
+    docs::doc_write,
+    docs::doc_set_meta,
+    docs::recovery_save,
+    stats::targets_set,
+    stats::session_status,
+    collections::collections_list,
+    collections::collection_save,
+    collections::collection_delete,
+    collections::collection_eval,
+    collections::collection_preview,
+    collections::fields_set,
+    history::history_status,
+    history::history_list,
+    history::history_changes,
+    history::history_checkpoint,
+    history::history_snapshot,
+    history::history_compare,
+    history::history_restore,
+    stats::stats_series,
+    search::regex_check,
+    search::search,
+    search::replace_preview,
+    search::replace_apply,
+    conflicts::conflicts_list,
+    conflicts::conflict_read,
+    conflicts::conflict_resolve,
+    conflicts::conflicts_open,
+    conflicts::conflict_compare,
+    conflicts::conflict_acknowledge,
+    conflicts::conflict_choose,
+    conflicts::conflict_discard,
+    fonts::fonts_list,
+    codex::codex_list,
+    codex::codex_create,
+    codex::codex_kind_create,
+    codex::codex_kind_set,
+    codex::codex_kind_delete,
+    codex::codex_set,
+    codex::codex_from_name,
+    codex::codex_patterns,
+    codex::mentions,
+    codex::templates_list,
+    codex::template_save,
+    names::names_info,
+    names::names_generate,
+    names::names_shortlist,
+    names::names_shortlist_set,
+    names::names_shortlist_toggle,
+    compile::compile_config,
+    compile::compile_config_set,
+    compile::compile,
+    compile::compile_reveal,
+    assets::assets_list,
+    assets::asset_add,
+    assets::asset_import,
+    binder::trash_delete,
+    binder::trash_empty,
+    import::import_project,
+    themes::themes_list,
+    themes::theme_import,
+    themes::theme_remove,
+    window::window_vibrancy_set,
+    revision::revision_status,
+    revision::revision_start,
+    revision::revision_end,
+    revision::revision_marks,
+    revision::revision_compare,
+    research::research_list,
+    research::research_import,
+    research::research_add,
+    research::research_note_create,
+    research::research_remove,
+    research::research_open,
+    research::research_reveal,
+    research::web_clip,
+    research::web_clip_cancel,
+    research::web_clip_text,
+    window::pointer_show,
+    plot::plotlines_set,
+    plot::plot_set,
+    plot::book_set,
+    timeline::timeline_snapshot,
+    timeline::timeline_compose,
+    timeline::timeline_parse,
+    timeline::timeline_format,
+    timeline::timeline_presets,
+    timeline::timeline_calendar_set,
+    timeline::timeline_event_create,
+    timeline::timeline_event_update,
+    timeline::timeline_event_delete,
+    timeline::timeline_event_restore,
+    timeline::timeline_scene_set,
+    timeline::timeline_codex_set,
+    family::family_suggest,
+    family::family_create,
+    family::codex_family_link,
+    family::codex_family_unlink,
+    boards::board_list,
+    boards::board_read,
+    boards::board_create,
+    boards::board_save,
+    boards::board_rename,
+    boards::board_delete,
+    update::update_status,
+    update::update_settings_set,
+    update::update_check,
+    update::update_install,
+    update::update_take_restart,
+    report::report_details,
+    report::report_send,
+    packs::packs_status,
+    packs::pack_download,
+    packs::pack_cancel,
+    packs::pack_import,
+    packs::pack_remove,
+    packs::pack_wasm_bytes,
+    packs::pack_dict_add,
+    packs::pack_dict_remove,
+    packs::pack_rule_ignore,
+    packs::pack_rule_restore,
+    packs::thesaurus_lookup,
+  ],
+  ai: [
+    ai::ai_overview,
+    ai::ai_settings_set,
+    ai::ai_key_set,
+    ai::ai_key_clear,
+    ai::ai_signin,
+    ai::ai_signin_cancel,
+    ai::ai_signout,
+    ai::ai_models,
+    ai::ai_openrouter_hosts,
+    ai::ai_test,
+    ai::ai_consent,
+    ai::ai_consent_grant,
+    ai::ai_consent_revoke,
+    ai::ai_memory_status,
+    ai::ai_memory_estimate,
+    ai::ai_memory_build,
+    ai::ai_memory_cancel,
+    ai::ai_memory_read,
+    ai::ai_memory_clear,
+    ai::ai_mcp_info,
+    ai::ai_task_estimate,
+    ai::ai_task_run,
+    ai::ai_task_cancel,
+    ai::ai_place,
+    ai::ai_resolve,
+    ai::ai_commit,
+    ai::ai_unmark,
+    ai::ai_codex_candidates,
+    ai::ai_codex_dismiss,
+  ],
+  sync: [
+    sync::sync_status,
+    sync::sync_hint,
+    sync::sync_focus,
+    sync::sync_retry,
+    sync::sync_answer,
+    sync::sync_root_check,
+    sync::sync_root_warning,
+    sync::sync_enable,
+    sync::sync_disable,
+    sync::sync_history_consent,
+    sync::sync_restart_history,
+    sync::sync_fetch_book,
+    sync::sync_account,
+    sync::sync_devices,
+    sync::sync_device_label,
+    sync::sync_device_remove,
+    sync::sync_redeem,
+    sync::sync_billing,
+    sync::sync_signout,
+    sync::sync_signup_start,
+    sync::sync_challenge_poll,
+    sync::sync_signup_finish,
+    sync::sync_signin,
+    sync::sync_signin_replace,
+    sync::sync_recover_begin,
+    sync::sync_recover_finish,
+    sync::sync_password_change,
+    sync::sync_recovery_rotate,
+    sync::sync_account_delete,
+    sync::sync_kit,
+    sync::sync_kit_done,
+    sync::sync_kit_save,
+    sync::sync_strength,
+    sync::sync_keys_retry,
+    sync::sync_passphrase,
+    sync::sync_challenge_open,
+    sync::sync_legal_open,
+    sync::sync_portal_open,
+    sync::sync_checkout_open,
+    sync::sync_notice_open,
+    sync::sync_books,
+    sync::sync_book_remove,
+    sync::sync_notices,
+    sync::sync_notice_dismiss,
+    sync::sync_sizes,
+    sync::sync_most_synced,
+    sync::sync_report_context,
+  ],
+];
+
+#[derive(Default)]
+pub struct AppState {
+    project: Mutex<Option<Project>>,
+    closes: Arc<Closes>,
+    #[cfg(feature = "sync")]
+    pub(crate) sync: Arc<crate::sync::worker::Slot>,
+    #[cfg(all(test, feature = "sync"))]
+    pub(crate) write_timing:
+        Mutex<Option<std::sync::mpsc::Sender<crate::sync::command_timing_tests::waits::Breakdown>>>,
+}
+
+const PENDING_CLOSE_WAIT: Duration = Duration::from_secs(15);
+
+#[derive(Default)]
+pub(crate) struct Closes {
+    count: Mutex<usize>,
+    idle: Condvar,
+}
+
+pub(crate) struct CloseTicket(Arc<Closes>);
+
+impl Closes {
+    fn count(&self) -> MutexGuard<'_, usize> {
+        self.count.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    pub(crate) fn begin(self: &Arc<Self>) -> CloseTicket {
+        *self.count() += 1;
+        CloseTicket(Arc::clone(self))
+    }
+
+    fn wait_idle(&self, bound: Duration) -> bool {
+        let deadline = Instant::now() + bound;
+        let mut count = self.count();
+        while *count > 0 {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return false;
+            }
+            count = self
+                .idle
+                .wait_timeout(count, left)
+                .unwrap_or_else(|p| p.into_inner())
+                .0;
+        }
+        true
+    }
+}
+
+impl Drop for CloseTicket {
+    fn drop(&mut self) {
+        let mut count = self.0.count();
+        *count = count.saturating_sub(1);
+        drop(count);
+        self.0.idle.notify_all();
+    }
+}
+
+impl AppState {
+    #[cfg(all(test, feature = "sync"))]
+    pub(crate) fn test_with_project(project: Project) -> Self {
+        Self {
+            project: Mutex::new(Some(project)),
+            ..Self::default()
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Option<Project>> {
+        #[cfg(all(test, feature = "sync"))]
+        let _wait = crate::sync::command_timing_tests::waits::Wait::AppLock.measure();
+        self.project
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn close_project(&self) {
+        let ticket = self.closes.begin();
+        let project = self.lock().take();
+        #[cfg(feature = "sync")]
+        self.sync.shutdown();
+        if let Some(project) = project
+            && let Err(e) = project.close()
+        {
+            crate::core::log(&format!("project not closed cleanly: {e}"));
+        }
+        drop(ticket);
+        if !self.closes.wait_idle(PENDING_CLOSE_WAIT) {
+            crate::core::log("a project close still runs; exiting without it");
+        }
+    }
+
+    fn close_begun(&self) -> CloseTicket {
+        self.closes.begin()
+    }
+
+    pub fn root(&self) -> Option<std::path::PathBuf> {
+        self.lock().as_ref().map(Project::root)
+    }
+
+    fn shared(&self) -> Result<std::sync::Arc<crate::core::project::Shared>, IpcError> {
+        Ok(self.lock().as_ref().ok_or(Error::NoProject)?.shared())
+    }
+
+    fn with_project<T>(
+        &self,
+        f: impl FnOnce(&mut Project) -> crate::core::Result<T>,
+    ) -> Result<T, IpcError> {
+        let mut guard = self.lock();
+        let project = guard.as_mut().ok_or(Error::NoProject)?;
+        Ok(f(project)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn command_names_are_unique() {
+        let mut names = COMMANDS.to_vec();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), COMMANDS.len());
+    }
+
+    #[test]
+    fn export_commands_ts() {
+        let mut ts = String::from(
+            "// Generated by `cargo test` from src-tauri/src/commands/mod.rs. Do not edit.\n\n",
+        );
+        ts.push_str("export const COMMANDS = [\n");
+        for name in COMMANDS {
+            ts.push_str(&format!("  \"{name}\",\n"));
+        }
+        ts.push_str("] as const;\n\nexport type CommandName = (typeof COMMANDS)[number];\n");
+        crate::core::write_generated_ts("commands.ts", &ts);
+    }
+
+    #[cfg(feature = "ai")]
+    #[test]
+    fn export_ai_commands_ts() {
+        let mut all: Vec<&str> = COMMANDS.to_vec();
+        all.extend(AI_COMMANDS);
+        let n = all.len();
+        all.sort();
+        all.dedup();
+        assert_eq!(all.len(), n, "AI command names clash with the others");
+        assert!(AI_COMMANDS.iter().all(|c| c.starts_with("ai_")));
+        let mut ts = String::from(
+            "// Generated by `cargo test --features ai` from src-tauri/src/commands/mod.rs. Do not edit.\n\n",
+        );
+        ts.push_str("export const AI_COMMANDS = [\n");
+        for name in AI_COMMANDS {
+            ts.push_str(&format!("  \"{name}\",\n"));
+        }
+        ts.push_str("] as const;\n\nexport type AiCommandName = (typeof AI_COMMANDS)[number];\n");
+        crate::core::write_generated_ts("ai-commands.ts", &ts);
+    }
+
+    #[test]
+    fn export_sync_commands_ts() {
+        #[allow(unused_mut)]
+        let mut others: Vec<&str> = COMMANDS.to_vec();
+        #[cfg(feature = "ai")]
+        others.extend(AI_COMMANDS);
+        assert!(!SYNC_COMMANDS.is_empty());
+        assert!(SYNC_COMMANDS.iter().all(|c| c.starts_with("sync_")));
+        assert!(
+            others.iter().all(|c| !c.starts_with("sync_")),
+            "a base or AI command is named sync_"
+        );
+        let mut all = others;
+        all.extend(SYNC_COMMANDS);
+        let n = all.len();
+        all.sort();
+        all.dedup();
+        assert_eq!(all.len(), n, "sync command names clash with the others");
+        let mut ts = String::from(
+            "// Generated by `cargo test` from src-tauri/src/commands/mod.rs. Do not edit.\n\n",
+        );
+        ts.push_str("export const SYNC_COMMANDS = [\n");
+        for name in SYNC_COMMANDS {
+            ts.push_str(&format!("  \"{name}\",\n"));
+        }
+        ts.push_str(
+            "] as const;\n\nexport type SyncCommandName = (typeof SYNC_COMMANDS)[number];\n",
+        );
+        crate::core::write_generated_ts("sync-commands.ts", &ts);
+    }
+
+    #[test]
+    fn no_project_is_an_error() {
+        let state = AppState::default();
+        let err = state.with_project(|p| p.binder_tree()).unwrap_err();
+        assert_eq!(err.kind, crate::core::error::ErrorKind::NoProject);
+    }
+}

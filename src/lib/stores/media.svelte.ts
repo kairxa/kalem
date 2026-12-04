@@ -1,0 +1,24 @@
+class MediaState {
+  matches = $state(false);
+
+  constructor(query: string, fallback: boolean) {
+    this.matches = fallback;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(query);
+    this.matches = mq.matches;
+    mq.addEventListener?.('change', (e) => (this.matches = e.matches));
+  }
+}
+
+export const wideDesk = new MediaState('(min-width: 1181px)', true);
+
+export const deskRoom = $state<{ tight: boolean; column: number | null; settingsDocked: boolean }>({
+  tight: false,
+  column: null,
+  settingsDocked: false,
+});
+
+export const besideRoom = new MediaState('(min-width: 900px)', true);
+export const SETTINGS_SIDE = 380;
+
+export const TEXT_MIN = 420;

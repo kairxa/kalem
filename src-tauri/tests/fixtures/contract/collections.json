@@ -1,0 +1,358 @@
+{
+  "about": "M2 contract (ARCHITECTURE §12 M2, src/lib/ipc/contract.md § Fields and § Collections). Rust (core/tests/collections.rs) and the mock (src/dev/mock-backend.test.ts) both build this project and must return exactly these results. Rust writes `kalem_yaml` to kalem.yaml, `collections_yaml` to collections.yaml, each folder as <id>/ with a _folder.yaml {id, title, label?, default_type?, order} (the manuscript root is manuscript/), each doc as <id>.md with frontmatter from its keys (`type` and `trashed_from` included) and `body` after it, and `trash` items under trash/. Binder order of the manuscript docs: scen0001..scen0007. Change a case only together with both implementations. M7b: scen0004's `meta.pov` is the entry id `kaia0001` (the Plan's POV choice writes ids): a `meta.<key>` value that is a live Codex entry's id also matches by that entry's title and enabled aliases, so the `meta.pov: [Kai]` cases still find it. M4: `codex` files (path → text) are written as they are (Codex entries, never in the binder), and the `mentions` cases run like `preview` (the smart filter `mentions`, contract § Codex linking).",
+  "kalem_yaml": "format: 1\nid: fixcoll1\ntitle: Collections fixture\nlang: en\ntargets: {project: null, session: null, unit: words}\nlabels: [scene, chapter, interlude, {id: flashback, name: Flashback, color: fuji}]\nstatuses: [todo, draft, revised, done]\nplotlines:\n  - { id: main, name: Main plot }\n  - { id: kai-letters, name: Kai's letters }\n  - { id: harbour }\nfields:\n  pov: { type: codex-ref, kind: character }\n  mood: { type: choice, options: [Tenang, Tegang] }\n  tension: { type: number }\n  location: { type: text, name: Place }\n  drafted: { type: date }\n  story_sort: { type: text }\n  weird: { type: banana }\n  Bad: { type: text }\n  1a: { type: text }\n  blank: { type: choice, options: [1, true, x, ~, [a]], name: '  ' }\n  odd: { type: date, options: [a] }\n  plain: text\n",
+  "collections_yaml": "- { id: needsrev, name: Needs revision, kind: manual, items: [scen0004, scen0099, scen0001, nosuchid, chap0001] }\n- id: kaisalt\n  name: Kai by the sea\n  kind: smart\n  color: kaki\n  query: { text: salt, filters: { meta.pov: [Kai] } }\n  note: unknown keys are kept\n- { id: brokenq, name: Broken, kind: smart, query: { text: \"(\", regex: true } }\n- { id: emptyman, name: Empty, kind: manual }\n- { id: allscenes, name: All scenes, kind: smart, color: notacolour }\n",
+  "manuscript": { "id": "rootfix1", "title": "Manuscript" },
+  "tree": [
+    {
+      "id": "chap0001",
+      "folder": true,
+      "title": "Chapter 1: The Last Ferry",
+      "label": "chapter",
+      "children": [
+        {
+          "id": "scen0001",
+          "title": "Platform at Dusk",
+          "status": "done",
+          "label": "scene",
+          "synopsis": "Mara waits for the last ferry. Kai never shows.",
+          "keywords": ["night", "rain"],
+          "meta": { "pov": "Mara", "location": "Shiomi Harbour", "tension": 3, "plotlines": ["main"] },
+          "body": "Rain drummed on the platform roof. Mara checked the timetable again.\n"
+        },
+        {
+          "id": "scen0002",
+          "title": "Toko Alat Tulis",
+          "status": "revised",
+          "synopsis": "Mara membuka toko ayahnya.",
+          "keywords": ["shop"],
+          "meta": { "pov": "Mara", "mood": "Tenang" },
+          "body": "Bel di atas pintu berbunyi pelan. Kai tidak ada.\n"
+        },
+        {
+          "id": "scen0003",
+          "title": "Lanterns on the Water",
+          "status": "draft",
+          "label": "interlude",
+          "keywords": ["Night", "lanterns"],
+          "meta": { "pov": "Kai", "tension": 5, "plotlines": ["main", "kai-letters"] },
+          "body": "The harbour smelled of salt. On the ROOFTOP a bell rang.\n"
+        }
+      ]
+    },
+    {
+      "id": "chap0002",
+      "folder": true,
+      "title": "Bab 2: Surat Garam",
+      "label": "chapter",
+      "children": [
+        {
+          "id": "scen0004",
+          "title": "Cap Pos",
+          "status": "draft",
+          "label": "flashback",
+          "synopsis": "Surat dari Kai tiba.",
+          "meta": { "pov": "kaia0001", "location": "Jakarta", "plotlines": ["kai-letters"] },
+          "body": "Surat itu tiba dengan cap pos dari kota lain.\n"
+        },
+        { "id": "scen0005", "title": "Kai Returns", "status": "todo", "type": "prose", "body": "" },
+        {
+          "id": "chap0003",
+          "folder": true,
+          "title": "Interlude",
+          "default_type": "vn",
+          "children": [
+            { "id": "scen0006", "title": "Rooftop", "status": "Draft", "meta": { "pov": "mara" }, "body": "MARA: ...thank you.\n" }
+          ]
+        }
+      ]
+    },
+    { "id": "scen0007", "title": "Epilogue", "status": "done", "meta": { "location": "  shiomi harbour " }, "body": "Salt and lanterns.\n" }
+  ],
+  "trash": [
+    {
+      "id": "scen0099",
+      "title": "Old Opening",
+      "status": "draft",
+      "trashed_from": "chap0001",
+      "keywords": ["night"],
+      "meta": { "pov": "Kai" },
+      "body": "night rooftop kai salt\n"
+    }
+  ],
+  "expect": {
+    "fields": [
+      { "key": "pov", "name": null, "type": "codex-ref", "options": [], "reserved": true },
+      { "key": "mood", "name": null, "type": "choice", "options": ["Tenang", "Tegang"], "reserved": false },
+      { "key": "tension", "name": null, "type": "number", "options": [], "reserved": false },
+      { "key": "location", "name": "Place", "type": "text", "options": [], "reserved": true },
+      { "key": "drafted", "name": null, "type": "date", "options": [], "reserved": false },
+      { "key": "story_sort", "name": null, "type": "sort-key", "options": [], "reserved": true },
+      { "key": "weird", "name": null, "type": "text", "options": [], "reserved": false },
+      { "key": "blank", "name": null, "type": "choice", "options": ["1", "true", "x"], "reserved": false },
+      { "key": "odd", "name": null, "type": "date", "options": [], "reserved": false },
+      { "key": "plain", "name": null, "type": "text", "options": [], "reserved": false },
+      { "key": "story_date", "name": null, "type": "text", "options": [], "reserved": true },
+      { "key": "plotlines", "name": null, "type": "plotlines", "options": [], "reserved": true }
+    ],
+    "plotlines": [
+      { "id": "main", "name": "Main plot" },
+      { "id": "kai-letters", "name": "Kai's letters" },
+      { "id": "harbour", "name": null }
+    ],
+    "doc_types": {
+      "scen0001": null,
+      "scen0002": null,
+      "scen0003": null,
+      "scen0004": null,
+      "scen0005": "prose",
+      "scen0006": "vn",
+      "scen0007": null,
+      "scen0099": null
+    },
+    "collections": [
+      { "id": "needsrev", "name": "Needs revision", "kind": "manual", "color": "fuji", "items": ["scen0004", "scen0099", "scen0001", "nosuchid", "chap0001"], "query": null },
+      {
+        "id": "kaisalt",
+        "name": "Kai by the sea",
+        "kind": "smart",
+        "color": "kaki",
+        "items": [],
+        "query": { "text": "salt", "regex": false, "case": false, "scope": [], "filters": { "meta.pov": ["Kai"] } }
+      },
+      {
+        "id": "brokenq",
+        "name": "Broken",
+        "kind": "smart",
+        "color": "fuji",
+        "items": [],
+        "query": { "text": "(", "regex": true, "case": false, "scope": [], "filters": {} }
+      },
+      { "id": "emptyman", "name": "Empty", "kind": "manual", "color": "fuji", "items": [], "query": null },
+      {
+        "id": "allscenes",
+        "name": "All scenes",
+        "kind": "smart",
+        "color": "fuji",
+        "items": [],
+        "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": {} }
+      }
+    ]
+  },
+  "eval": [
+    { "id": "needsrev", "expect": ["scen0004", "scen0001"] },
+    { "id": "kaisalt", "expect": ["scen0003"] },
+    { "id": "brokenq", "error": "invalid" },
+    { "id": "emptyman", "expect": [] },
+    { "id": "allscenes", "expect": ["scen0001", "scen0002", "scen0003", "scen0004", "scen0005", "scen0006", "scen0007"] },
+    { "id": "nosuch00", "error": "not_found" }
+  ],
+  "preview": [
+    {
+      "name": "empty query: every manuscript doc in binder order, no folders, no trash",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": {} },
+      "expect": ["scen0001", "scen0002", "scen0003", "scen0004", "scen0005", "scen0006", "scen0007"]
+    },
+    {
+      "name": "status, case-insensitive (Draft matches draft)",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "status": ["draft"] } },
+      "expect": ["scen0003", "scen0004", "scen0006"]
+    },
+    {
+      "name": "values of one key are OR",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "status": ["draft", "done"] } },
+      "expect": ["scen0001", "scen0003", "scen0004", "scen0006", "scen0007"]
+    },
+    {
+      "name": "label",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "label": ["interlude"] } },
+      "expect": ["scen0003"]
+    },
+    {
+      "name": "keywords, case-insensitive (Night matches night)",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "keywords": ["night"] } },
+      "expect": ["scen0001", "scen0003"]
+    },
+    {
+      "name": "keywords, filter value upper-case",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "keywords": ["LANTERNS"] } },
+      "expect": ["scen0003"]
+    },
+    {
+      "name": "meta text field, case-insensitive (mara matches Mara)",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "meta.pov": ["Mara"] } },
+      "expect": ["scen0001", "scen0002", "scen0006"]
+    },
+    {
+      "name": "meta number field compares by its text",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "meta.tension": ["3"] } },
+      "expect": ["scen0001"]
+    },
+    {
+      "name": "meta list field matches any element",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "meta.plotlines": ["kai-letters"] } },
+      "expect": ["scen0003", "scen0004"]
+    },
+    {
+      "name": "meta choice field",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "meta.mood": ["tenang"] } },
+      "expect": ["scen0002"]
+    },
+    {
+      "name": "meta value with spaces, case-insensitive",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "meta.location": ["Shiomi Harbour"] } },
+      "expect": ["scen0001", "scen0007"]
+    },
+    {
+      "name": "a meta key no doc has matches nothing (meta.* is never an unknown filter)",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "meta.nope": ["x"] } },
+      "expect": []
+    },
+    {
+      "name": "different keys are AND",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "status": ["draft"], "meta.pov": ["Kai"] } },
+      "expect": ["scen0003", "scen0004"]
+    },
+    {
+      "name": "AND with an empty result",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "status": ["revised"], "meta.pov": ["Kai"] } },
+      "expect": []
+    },
+    {
+      "name": "label AND an empty list (empty lists impose nothing)",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "label": ["flashback"], "keywords": [] } },
+      "expect": ["scen0004"]
+    },
+    {
+      "name": "an empty list alone imposes nothing",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "status": [] } },
+      "expect": ["scen0001", "scen0002", "scen0003", "scen0004", "scen0005", "scen0006", "scen0007"]
+    },
+    {
+      "name": "unknown filter keys impose nothing (mentions is a real key since M4: see `mentions`)",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "wordcount": ["3"] } },
+      "expect": ["scen0001", "scen0002", "scen0003", "scen0004", "scen0005", "scen0006", "scen0007"]
+    },
+    {
+      "name": "text: substring over title, synopsis and body, case-insensitive",
+      "query": { "text": "kai", "regex": false, "case": false, "scope": [], "filters": {} },
+      "expect": ["scen0001", "scen0002", "scen0004", "scen0005"]
+    },
+    {
+      "name": "text: case-sensitive, body only",
+      "query": { "text": "Kai", "regex": false, "case": true, "scope": ["body"], "filters": {} },
+      "expect": ["scen0002"]
+    },
+    {
+      "name": "text: case-sensitive upper-case",
+      "query": { "text": "ROOFTOP", "regex": false, "case": true, "scope": ["body"], "filters": {} },
+      "expect": ["scen0003"]
+    },
+    {
+      "name": "text: title only",
+      "query": { "text": "kai", "regex": false, "case": false, "scope": ["title"], "filters": {} },
+      "expect": ["scen0005"]
+    },
+    {
+      "name": "text: body and synopsis",
+      "query": { "text": "salt", "regex": false, "case": false, "scope": ["body", "synopsis"], "filters": {} },
+      "expect": ["scen0003", "scen0007"]
+    },
+    {
+      "name": "text: Indonesian, case-insensitive",
+      "query": { "text": "AYAHNYA", "regex": false, "case": false, "scope": [], "filters": {} },
+      "expect": ["scen0002"]
+    },
+    {
+      "name": "text: without regex, . is a literal dot",
+      "query": { "text": "a.c", "regex": false, "case": false, "scope": [], "filters": {} },
+      "expect": []
+    },
+    {
+      "name": "text: blank text imposes nothing",
+      "query": { "text": "   ", "regex": false, "case": false, "scope": [], "filters": {} },
+      "expect": ["scen0001", "scen0002", "scen0003", "scen0004", "scen0005", "scen0006", "scen0007"]
+    },
+    {
+      "name": "regex, case-insensitive",
+      "query": { "text": "rooftop|timetable", "regex": true, "case": false, "scope": [], "filters": {} },
+      "expect": ["scen0001", "scen0003", "scen0006"]
+    },
+    {
+      "name": "regex AND a filter",
+      "query": { "text": "rooftop", "regex": true, "case": false, "scope": [], "filters": { "status": ["draft"] } },
+      "expect": ["scen0003", "scen0006"]
+    },
+    {
+      "name": "filter values are compared trimmed (' Draft ' matches draft)",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "status": [" Draft "] } },
+      "expect": ["scen0003", "scen0004", "scen0006"]
+    },
+    {
+      "name": "stored values are compared trimmed ('  shiomi harbour ' matches)",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "meta.location": ["shiomi harbour"] } },
+      "expect": ["scen0001", "scen0007"]
+    },
+    {
+      "name": "regex, case-sensitive: rooftop matches neither Rooftop nor ROOFTOP",
+      "query": { "text": "rooftop", "regex": true, "case": true, "scope": ["title", "body"], "filters": {} },
+      "expect": []
+    },
+    {
+      "name": "regex, case-sensitive, title only",
+      "query": { "text": "^R[a-z]+p$", "regex": true, "case": true, "scope": ["title"], "filters": {} },
+      "expect": ["scen0006"]
+    },
+    {
+      "name": "regex, title scope only (salt is in bodies, not titles)",
+      "query": { "text": "sal+t", "regex": true, "case": false, "scope": ["title"], "filters": {} },
+      "expect": []
+    },
+    {
+      "name": "regex: Rust's inline (?i) flag works even with case on",
+      "query": { "text": "(?i)^KAI", "regex": true, "case": true, "scope": ["title"], "filters": {} },
+      "expect": ["scen0005"]
+    },
+    {
+      "name": "regex: Rust has no lookahead (a JS-only pattern is invalid)",
+      "query": { "text": "Kai(?= )", "regex": true, "case": false, "scope": [], "filters": {} },
+      "error": "invalid"
+    },
+    {
+      "name": "regex: Rust has no backreferences",
+      "query": { "text": "(a)\\1", "regex": true, "case": false, "scope": [], "filters": {} },
+      "error": "invalid"
+    },
+    {
+      "name": "an invalid regex is an error",
+      "query": { "text": "(", "regex": true, "case": false, "scope": [], "filters": {} },
+      "error": "invalid"
+    },
+    {
+      "name": "M7b: a meta value that is a live entry's id (scen0004's pov: kaia0001) matches by the entry's title",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "meta.pov": ["Kai Asano"] } },
+      "expect": ["scen0004"]
+    },
+    {
+      "name": "M7b: the entry id itself still matches as written (case-insensitively)",
+      "query": { "text": null, "regex": false, "case": false, "scope": [], "filters": { "meta.pov": ["KAIA0001"] } },
+      "expect": ["scen0004"]
+    }
+  ],
+  "codex": [
+    {"path": "codex/characters/Mara Kisaragi.md", "text": "---\nid: mara0001\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\n---\nKai and Mara grew up by the salt flats.\n"},
+    {"path": "codex/characters/Kai Asano.md", "text": "---\nid: kaia0001\ntitle: Kai Asano\nkind: character\naliases: [Kai]\n---\n"},
+    {"path": "codex/items/Sea Salt.md", "text": "---\nid: salt0001\ntitle: Sea Salt\nkind: item\naliases: [{ text: salt, case: insensitive }]\n---\n"},
+    {"path": "codex/places/Shiomi Harbour.md", "text": "---\nid: shio0001\ntitle: Shiomi Harbour\nkind: place\naliases: [Shiomi]\n---\n"}
+  ],
+  "mentions": [
+    {"name": "mentions: the docs whose body mentions the entry, binder order (MARA matches the auto alias Mara)", "query": {"text": null, "regex": false, "case": false, "scope": [], "filters": {"mentions": ["mara0001"]}}, "expect": ["scen0001", "scen0006"]},
+    {"name": "mentions values are OR", "query": {"text": null, "regex": false, "case": false, "scope": [], "filters": {"mentions": ["mara0001", "kaia0001"]}}, "expect": ["scen0001", "scen0002", "scen0006"]},
+    {"name": "an insensitive alias; trashed docs and entry bodies never count", "query": {"text": null, "regex": false, "case": false, "scope": [], "filters": {"mentions": ["salt0001"]}}, "expect": ["scen0003", "scen0007"]},
+    {"name": "metadata is not a mention (bodies only)", "query": {"text": null, "regex": false, "case": false, "scope": [], "filters": {"mentions": ["shio0001"]}}, "expect": []},
+    {"name": "an unknown entry id matches nothing", "query": {"text": null, "regex": false, "case": false, "scope": [], "filters": {"mentions": ["nope0001"]}}, "expect": []},
+    {"name": "an empty mentions list imposes nothing", "query": {"text": null, "regex": false, "case": false, "scope": [], "filters": {"mentions": []}}, "expect": ["scen0001", "scen0002", "scen0003", "scen0004", "scen0005", "scen0006", "scen0007"]},
+    {"name": "mentions AND another key", "query": {"text": null, "regex": false, "case": false, "scope": [], "filters": {"mentions": ["salt0001"], "status": ["done"]}}, "expect": ["scen0007"]},
+    {"name": "mentions AND text", "query": {"text": "rooftop", "regex": false, "case": false, "scope": [], "filters": {"mentions": ["salt0001"]}}, "expect": ["scen0003"]}
+  ]
+}

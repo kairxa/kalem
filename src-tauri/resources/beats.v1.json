@@ -1,0 +1,66 @@
+{
+  "v": 1,
+  "templates": [
+    {
+      "id": "three-act",
+      "beats": [
+        { "id": "setup", "at": 0, "end": 25 },
+        { "id": "inciting-incident", "at": 12 },
+        { "id": "plot-point-1", "at": 25 },
+        { "id": "midpoint", "at": 50 },
+        { "id": "plot-point-2", "at": 75 },
+        { "id": "climax", "at": 88 },
+        { "id": "resolution", "at": 95, "end": 100 }
+      ]
+    },
+    {
+      "id": "save-the-cat",
+      "beats": [
+        { "id": "opening-image", "at": 0, "end": 1 },
+        { "id": "theme-stated", "at": 5 },
+        { "id": "setup", "at": 1, "end": 10 },
+        { "id": "catalyst", "at": 10 },
+        { "id": "debate", "at": 10, "end": 20 },
+        { "id": "break-into-two", "at": 20 },
+        { "id": "b-story", "at": 22 },
+        { "id": "fun-and-games", "at": 20, "end": 50 },
+        { "id": "midpoint", "at": 50 },
+        { "id": "bad-guys-close-in", "at": 50, "end": 75 },
+        { "id": "all-is-lost", "at": 75 },
+        { "id": "dark-night-of-the-soul", "at": 75, "end": 80 },
+        { "id": "break-into-three", "at": 80 },
+        { "id": "finale", "at": 80, "end": 99 },
+        { "id": "final-image", "at": 99, "end": 100 }
+      ]
+    },
+    {
+      "id": "heros-journey",
+      "beats": [
+        { "id": "ordinary-world", "at": 0, "end": 10 },
+        { "id": "call-to-adventure", "at": 10 },
+        { "id": "refusal-of-the-call", "at": 15 },
+        { "id": "meeting-the-mentor", "at": 20 },
+        { "id": "crossing-the-threshold", "at": 25 },
+        { "id": "tests-allies-enemies", "at": 25, "end": 45 },
+        { "id": "approach", "at": 45 },
+        { "id": "ordeal", "at": 50 },
+        { "id": "reward", "at": 60 },
+        { "id": "road-back", "at": 75 },
+        { "id": "resurrection", "at": 90 },
+        { "id": "return-with-the-elixir", "at": 95, "end": 100 }
+      ]
+    },
+    {
+      "id": "seven-point",
+      "beats": [
+        { "id": "hook", "at": 0 },
+        { "id": "plot-turn-1", "at": 15 },
+        { "id": "pinch-1", "at": 35 },
+        { "id": "midpoint", "at": 50 },
+        { "id": "pinch-2", "at": 65 },
+        { "id": "plot-turn-2", "at": 85 },
+        { "id": "resolution", "at": 98 }
+      ]
+    }
+  ]
+}

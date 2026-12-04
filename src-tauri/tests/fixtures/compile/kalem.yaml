@@ -1,0 +1,8 @@
+format: 1
+id: cmpfix01
+title: Lanterns on the Water
+author: Ayu Lestari
+lang: en
+targets: {project: null, session: null, unit: words}
+labels: [scene, chapter, interlude]
+statuses: [todo, draft, revised, done]

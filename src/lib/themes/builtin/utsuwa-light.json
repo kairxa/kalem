@@ -1,0 +1,40 @@
+{
+  "kalem_theme": 1,
+  "id": "utsuwa-light",
+  "name": {
+    "en": "Utsuwa Light",
+    "id": "Utsuwa Terang"
+  },
+  "base": "light",
+  "author": "Kalem",
+  "tokens": {
+    "bg": "oklch(0.96 0.012 82)",
+    "bg-rail": "oklch(0.93 0.014 80)",
+    "bg-drawer": "oklch(0.945 0.013 80)",
+    "bg-raise": "oklch(0.935 0.013 79)",
+    "bg-hover": "oklch(0.92 0.014 78)",
+    "line": "oklch(0.85 0.013 78)",
+    "line-soft": "oklch(0.895 0.012 80)",
+    "ink": "oklch(0.25 0.012 70)",
+    "ink-2": "oklch(0.38 0.012 72)",
+    "ink-3": "oklch(0.475 0.012 75)",
+    "ink-dim": "oklch(0.515 0.01 75)",
+    "akari": "oklch(0.51 0.115 60)",
+    "shu": "oklch(0.54 0.15 32)",
+    "kaki": "oklch(0.535 0.105 50)",
+    "koke": "oklch(0.515 0.09 140)",
+    "ai": "oklch(0.505 0.09 245)",
+    "fuji": "oklch(0.515 0.09 310)",
+    "kuchiba": "oklch(0.525 0.08 80)",
+    "nezumi": "oklch(0.52 0.01 75)",
+    "seiji": "oklch(0.5 0.07 195)",
+    "chart-ink": "oklch(0.6 0.07 245)",
+    "chart-neg": "oklch(0.62 0.008 75)",
+    "close-hover": "oklch(0.55 0.17 27)",
+    "shadow": "oklch(0.4 0.02 70 / 0.35)",
+    "glow": "oklch(0.99 0.02 85 / 0.5)",
+    "glow-focus": "oklch(0.99 0.02 85 / 0.7)",
+    "glow-welcome": "oklch(0.99 0.02 85 / 0.6)",
+    "focus-ring-width": "1px"
+  }
+}

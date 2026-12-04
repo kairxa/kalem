@@ -1,0 +1,19 @@
+[
+  {
+    "aliases": [],
+    "id": "f3rry001",
+    "kind": "lore",
+    "summary": "The last ferry ran in 1978.",
+    "title": "Ferry Timetable"
+  },
+  {
+    "aliases": [
+      "Lantern Rite",
+      "upacara lentera"
+    ],
+    "id": "l4nt3rn0",
+    "kind": "lore",
+    "summary": "Paper lanterns set on the water once a year.",
+    "title": "The Lantern Rite"
+  }
+]

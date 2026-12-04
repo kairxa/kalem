@@ -1,0 +1,631 @@
+{
+  "_doc": "M6b revision marks (src/lib/ipc/contract.md § Revision mode › Marks). Rust core/tests/revision.rs and the mock src/dev/mock-revision.test.ts both pass every case. rounds: oldest first (only the newest four are compared, as the project passes them); this: this doc's baseline in that round (null: none); others: the other docs' baselines of that round. want: [from, to, round] in UTF-16 code units of body. Owner: rust-core track.",
+  "marks": [
+    {
+      "name": "no round",
+      "rounds": [],
+      "body": "Hello.\n",
+      "want": []
+    },
+    {
+      "name": "identical body",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "Hello world.\n",
+          "others": []
+        }
+      ],
+      "body": "Hello world.\n",
+      "want": []
+    },
+    {
+      "name": "a word typed mid-sentence",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "The cat sat.\n",
+          "others": []
+        }
+      ],
+      "body": "The black cat sat.\n",
+      "want": [
+        [4, 10, 1]
+      ]
+    },
+    {
+      "name": "a new paragraph",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "One.\n",
+          "others": []
+        }
+      ],
+      "body": "One.\n\nTwo.\n",
+      "want": [
+        [6, 10, 1]
+      ]
+    },
+    {
+      "name": "a paragraph moved from another scene stays plain",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "One.\n",
+          "others": [
+            "Moved here.\n"
+          ]
+        }
+      ],
+      "body": "One.\n\nMoved here.\n",
+      "want": []
+    },
+    {
+      "name": "a comment is never coloured",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "Hi there.\n",
+          "others": []
+        }
+      ],
+      "body": "Hi {>>note<<}there.\n",
+      "want": []
+    },
+    {
+      "name": "UTF-16 offsets after an emoji",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "Café.\n",
+          "others": []
+        }
+      ],
+      "body": "Café 😀 ok.\n",
+      "want": [
+        [4, 10, 1]
+      ]
+    },
+    {
+      "name": "two rounds: the newest round wins",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "A.\n",
+          "others": []
+        },
+        {
+          "n": 2,
+          "this": "A.\n\nB.\n",
+          "others": []
+        }
+      ],
+      "body": "A.\n\nB.\n\nC.\n",
+      "want": [
+        [4, 6, 1],
+        [8, 10, 2]
+      ]
+    },
+    {
+      "name": "a doc with no baseline is all new",
+      "rounds": [
+        {
+          "n": 1,
+          "this": null,
+          "others": []
+        }
+      ],
+      "body": "New scene.\n",
+      "want": [
+        [0, 10, 1]
+      ]
+    },
+    {
+      "name": "CRLF body",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "One.\r\n",
+          "others": []
+        }
+      ],
+      "body": "One.\r\n\r\nTwo.\r\n",
+      "want": [
+        [8, 12, 1]
+      ]
+    },
+    {
+      "name": "a doc created after round 1 but before round 2",
+      "rounds": [
+        {
+          "n": 1,
+          "this": null,
+          "others": []
+        },
+        {
+          "n": 2,
+          "this": "Old text.\n",
+          "others": []
+        }
+      ],
+      "body": "Old text.\n\nNew text.\n",
+      "want": [
+        [0, 9, 1],
+        [11, 20, 2]
+      ]
+    },
+    {
+      "name": "a changed word is coloured char by char (cat → cart)",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "The cat sat.\n",
+          "others": []
+        }
+      ],
+      "body": "The cart sat.\n",
+      "want": [
+        [6, 7, 1]
+      ]
+    },
+    {
+      "name": "a paragraph reordered inside the scene stays plain",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "Alpha one.\n\nBeta two.\n\nGamma three.\n",
+          "others": []
+        }
+      ],
+      "body": "Gamma three.\n\nAlpha one.\n\nBeta two.\n",
+      "want": []
+    },
+    {
+      "name": "a moved paragraph next to an edit in the same region: only the edit is coloured",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "A.\n\nOld line.\n",
+          "others": [
+            "Moved line."
+          ]
+        }
+      ],
+      "body": "A.\n\nMoved line.\n\nOld line, edited.\n",
+      "want": [
+        [25, 33, 1]
+      ]
+    },
+    {
+      "name": "a moved paragraph edited afterwards is new text in this scene (no deleted text in its region)",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "Intro.\n",
+          "others": [
+            "The lamps were lit."
+          ]
+        }
+      ],
+      "body": "Intro.\n\nThe lamps were lit at dusk.\n",
+      "want": [
+        [8, 35, 1]
+      ]
+    },
+    {
+      "name": "a moved paragraph keeps plain when only its edges' whitespace differs",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "One.\n",
+          "others": [
+            "Moved here."
+          ]
+        }
+      ],
+      "body": "One.\n\n   Moved here.  \n",
+      "want": []
+    },
+    {
+      "name": "two rounds: a round-1 word edited in round 2",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "The sea.\n",
+          "others": []
+        },
+        {
+          "n": 2,
+          "this": "The grey sea.\n",
+          "others": []
+        }
+      ],
+      "body": "The dark sea.\n",
+      "want": [
+        [4, 6, 2],
+        [6, 7, 1],
+        [7, 8, 2],
+        [8, 9, 1]
+      ]
+    },
+    {
+      "name": "five rounds: only the newest four are compared, round-1-only text plain",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "A.\n",
+          "others": []
+        },
+        {
+          "n": 2,
+          "this": "A.\n\nB.\n",
+          "others": []
+        },
+        {
+          "n": 3,
+          "this": "A.\n\nB.\n",
+          "others": []
+        },
+        {
+          "n": 4,
+          "this": "A.\n\nB.\n",
+          "others": []
+        },
+        {
+          "n": 5,
+          "this": "A.\n\nB.\n",
+          "others": []
+        }
+      ],
+      "body": "A.\n\nB.\n\nC.\n",
+      "want": [
+        [8, 10, 5]
+      ]
+    },
+    {
+      "name": "three rounds: each round's new paragraph in its own colour",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "A.\n",
+          "others": []
+        },
+        {
+          "n": 2,
+          "this": "A.\n\nB.\n",
+          "others": []
+        },
+        {
+          "n": 3,
+          "this": "A.\n\nB.\n\nC.\n",
+          "others": []
+        }
+      ],
+      "body": "A.\n\nB.\n\nC.\n\nD.\n",
+      "want": [
+        [4, 6, 1],
+        [8, 10, 2],
+        [12, 14, 3]
+      ]
+    },
+    {
+      "name": "a comment inside new text cuts the mark and stays plain",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "One.\n",
+          "others": []
+        }
+      ],
+      "body": "One.\n\nNew {>>why<<}text.\n",
+      "want": [
+        [6, 10, 1],
+        [19, 24, 1]
+      ]
+    },
+    {
+      "name": "a comment present in the baseline: offsets map past it",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "Hi {>>note<<}there.\n",
+          "others": []
+        }
+      ],
+      "body": "Hi {>>note<<}there, friend.\n",
+      "want": [
+        [18, 26, 1]
+      ]
+    },
+    {
+      "name": "a comment added at the end of a paragraph colours nothing",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "Hi there.\n",
+          "others": []
+        }
+      ],
+      "body": "Hi there.{>>later<<}\n",
+      "want": []
+    },
+    {
+      "name": "a highlight with a comment added to old text: nothing coloured (its marks are stripped with the comment)",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "The lamp.\n",
+          "others": []
+        }
+      ],
+      "body": "The {==lamp==}{>>check<<}.\n",
+      "want": []
+    },
+    {
+      "name": "new text holding a highlight and its comment: the text coloured, cut around the stripped marks",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "Old\n",
+          "others": []
+        }
+      ],
+      "body": "Old new {==word==}{>>c<<} here\n",
+      "want": [
+        [3, 8, 1],
+        [11, 15, 1],
+        [25, 30, 1]
+      ]
+    },
+    {
+      "name": "a suggestion typed during the round is coloured as text",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "The cat sat.\n",
+          "others": []
+        }
+      ],
+      "body": "The {++black ++}cat sat.\n",
+      "want": [
+        [4, 16, 1]
+      ]
+    },
+    {
+      "name": "a suggested deletion typed during the round: its marks are coloured",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "The black cat.\n",
+          "others": []
+        }
+      ],
+      "body": "The {--black --}cat.\n",
+      "want": [
+        [4, 7, 1],
+        [13, 16, 1]
+      ]
+    },
+    {
+      "name": "CRLF inside a paragraph",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "a\r\nb\r\n",
+          "others": []
+        }
+      ],
+      "body": "a\r\nb c\r\n",
+      "want": [
+        [4, 6, 1]
+      ]
+    },
+    {
+      "name": "CJK text: UTF-16 offsets",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "駅のホーム。\n",
+          "others": []
+        }
+      ],
+      "body": "駅の古いホーム。\n",
+      "want": [
+        [2, 4, 1]
+      ]
+    },
+    {
+      "name": "an emoji typed in new text counts two UTF-16 units",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "x\n",
+          "others": []
+        }
+      ],
+      "body": "x\n\n🏮 lantern\n",
+      "want": [
+        [3, 13, 1]
+      ]
+    },
+    {
+      "name": "blank-line runs between new paragraphs are never coloured",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "One.\n",
+          "others": []
+        }
+      ],
+      "body": "One.\n\n\n\n  \nTwo.\n\n\nThree.\n",
+      "want": [
+        [11, 15, 1],
+        [18, 24, 1]
+      ]
+    },
+    {
+      "name": "a line of spaces and tabs is a separator",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "One.\n",
+          "others": []
+        }
+      ],
+      "body": "One.\n \t \nTwo.\n",
+      "want": [
+        [9, 13, 1]
+      ]
+    },
+    {
+      "name": "deleted text only: no marks",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "One. Two.\n\nThree.\n",
+          "others": []
+        }
+      ],
+      "body": "One.\n",
+      "want": []
+    },
+    {
+      "name": "an empty body: no marks",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "Something.\n",
+          "others": []
+        }
+      ],
+      "body": "",
+      "want": []
+    },
+    {
+      "name": "text typed at the start of a paragraph",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "was dark.\n",
+          "others": []
+        }
+      ],
+      "body": "It was dark.\n",
+      "want": [
+        [0, 3, 1]
+      ]
+    },
+    {
+      "name": "text typed at the end of a paragraph",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "It was dark.\n",
+          "others": []
+        }
+      ],
+      "body": "It was dark and cold.\n",
+      "want": [
+        [11, 20, 1]
+      ]
+    },
+    {
+      "name": "a paragraph split in two: the new break's text is coloured, the joint is not",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "First half second half.\n",
+          "others": []
+        }
+      ],
+      "body": "First half.\n\nSecond half.\n",
+      "want": [
+        [10, 11, 1],
+        [13, 14, 1]
+      ]
+    },
+    {
+      "name": "two paragraphs joined",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "One.\n\nTwo.\n",
+          "others": []
+        }
+      ],
+      "body": "One. Two.\n",
+      "want": [
+        [4, 5, 1]
+      ]
+    },
+    {
+      "name": "a multi-line paragraph with a new middle line",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "line one\nline three\n",
+          "others": []
+        }
+      ],
+      "body": "line one\nline two\nline three\n",
+      "want": [
+        [15, 24, 1]
+      ]
+    },
+    {
+      "name": "a new paragraph between two kept ones",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "Top.\n\nBottom.\n",
+          "others": []
+        }
+      ],
+      "body": "Top.\n\nMiddle.\n\nBottom.\n",
+      "want": [
+        [6, 13, 1]
+      ]
+    },
+    {
+      "name": "a whole scene rewritten in round 2 after round 1 added a paragraph",
+      "rounds": [
+        {
+          "n": 1,
+          "this": "Old.\n",
+          "others": []
+        },
+        {
+          "n": 2,
+          "this": "Old.\n\nAdded.\n",
+          "others": []
+        }
+      ],
+      "body": "Fresh.\n",
+      "want": [
+        [0, 2, 2],
+        [2, 3, 1],
+        [3, 5, 2]
+      ]
+    },
+    {
+      "name": "no baseline in round 1, baseline in round 2 equal to the body",
+      "rounds": [
+        {
+          "n": 1,
+          "this": null,
+          "others": []
+        },
+        {
+          "n": 2,
+          "this": "All here.\n",
+          "others": []
+        }
+      ],
+      "body": "All here.\n",
+      "want": [
+        [0, 9, 1]
+      ]
+    }
+  ]
+}

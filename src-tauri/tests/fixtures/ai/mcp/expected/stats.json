@@ -1,0 +1,22 @@
+{
+  "chars": 244,
+  "folders": [
+    {
+      "id": "c2m9v4pa",
+      "title": "Bab 1: Kedatangan",
+      "words": 29
+    },
+    {
+      "id": "d4p7rt2e",
+      "title": "Departure",
+      "words": 23
+    }
+  ],
+  "scenes": 5,
+  "targets": {
+    "project": 90000,
+    "session": 1000,
+    "unit": "words"
+  },
+  "words": 52
+}

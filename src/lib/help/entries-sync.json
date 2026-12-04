@@ -1,0 +1,349 @@
+{
+ "topic": {
+  "en": "Sync",
+  "id": "Sync"
+ },
+ "pillFirst": {
+  "en": "Turn on Sync for this book first.",
+  "id": "Nyalakan Sync untuk buku ini dulu."
+ },
+ "entries": [
+  {
+   "slug": "what-is-sync",
+   "topic": 13,
+   "en": {
+    "q": "What is Sync?",
+    "a": "Kalem Sync keeps your book the same on all your devices. Kalem encrypts it before it leaves this device, so only you can read it. On computers you write in a folder; on Android Kalem keeps synced books in its own app folder. It's a paid service with a 14-day free trial.",
+    "where": "Settings › Sync",
+    "keys": ""
+   },
+   "id": {
+    "q": "Apa itu Sync?",
+    "a": "Kalem Sync menjaga bukumu tetap sama di semua perangkatmu. Kalem mengenkripsinya sebelum keluar dari perangkat ini, jadi hanya kamu yang bisa membacanya. Di komputer kamu tetap menulis di dalam folder; di Android Kalem menyimpan buku tersinkron di folder aplikasinya sendiri. Layanan ini berbayar dengan uji coba gratis 14 hari.",
+    "where": "Pengaturan › Sync",
+    "keys": ""
+   }
+  },
+  {
+   "slug": "sync-sign-up",
+   "topic": 13,
+   "show": "sync-settings",
+   "en": {
+    "q": "How do I get my books on every device?",
+    "a": "In Settings › Sync, choose Sign up. Kalem Sync is for people 13 or older. Read the terms and privacy policy under Before you start. Choose a username or a random account number made for you. At One quick check, continue in your browser and come back when it says you're done. Save or write down and confirm your recovery kit. Open your book and choose Turn on under Books. On your other device, choose Sign in. Under Books, find your book marked Not on this device, then choose Choose a folder… and pick an empty folder on a computer, or choose Download on Android.",
+    "where": "Settings › Sync › Books",
+    "keys": ""
+   },
+   "id": {
+    "q": "Bagaimana cara mengakses bukuku di setiap perangkat?",
+    "a": "Di Pengaturan › Sync, pilih Daftar. Kalem Sync untuk usia 13 tahun ke atas. Baca ketentuan dan kebijakan privasi di Sebelum mulai. Pilih nama pengguna atau nomor akun acak yang dibuatkan untukmu. Di Satu pengecekan singkat, lanjutkan di browsermu. Kalau di sana sudah tertulis selesai, kembali ke sini. Simpan atau catat lalu konfirmasi kit pemulihanmu. Buka bukumu dan pilih Nyalakan di bagian Buku. Di perangkatmu yang lain, pilih Masuk. Di bagian Buku, cari bukumu yang bertanda Tidak ada di perangkat ini, lalu pilih Pilih folder… dan pilih folder kosong di komputer, atau pilih Unduh di Android.",
+    "where": "Pengaturan › Sync › Buku",
+    "keys": ""
+   }
+  },
+  {
+   "slug": "sync-recovery-kit",
+   "topic": 13,
+   "show": "sync-settings",
+   "en": {
+    "q": "What is the recovery kit?",
+    "a": "Your login and recovery key, on paper. Groups are the blocks between the dashes. To finish, open the file you saved, or look at your printout or note. Type the requested group of your recovery key and press Enter. Keep the kit somewhere safe, away from your computer. If you forget your password, choose I lost my password and use the kit. Without your password and the kit, no one can open your synced books, not even Kalem.",
+    "where": "Settings › Sync › Recovery kit",
+    "keys": ""
+   },
+   "id": {
+    "q": "Apa itu kit pemulihan?",
+    "a": "Login dan kunci pemulihanmu, di atas kertas. Grup adalah bagian di antara tanda hubung. Untuk selesai, buka file yang kamu simpan, atau lihat hasil cetak atau catatanmu. Ketik grup yang diminta dari kunci pemulihanmu, lalu tekan Enter. Simpan kit di tempat yang aman, jauh dari komputermu. Kalau kamu lupa kata sandi, pilih Kata sandiku hilang lalu pakai kit pemulihan tersebut. Tanpa kata sandi dan kit pemulihan itu, tidak ada yang bisa membuka bukumu yang tersinkron, bahkan Kalem sekalipun.",
+    "where": "Pengaturan › Sync › Kit pemulihan",
+    "keys": ""
+   }
+  },
+  {
+   "slug": "sync-status",
+   "topic": 13,
+   "show": "sync-state",
+   "en": {
+    "q": "What does the Sync line say?",
+    "a": "It sits beside Saved at the top of the window. Synced · 5 minutes ago shows when your book last synced. Syncing… appears as soon as a saved change is waiting for Sync. On a book you've just got from Sync, you can read and write while Syncing… is still showing. Offline means your writing is saved here and syncs when you're back online. Sync has a question means Kalem needs a choice from you: choose it to see the question. A Sync History evidence limit appears in Settings › Sync. You can keep working in your local book. If online History pauses near a limit, your writing still syncs as usual and the reason appears in Settings › Sync. If another device is tidying this book's online History, Sync waits briefly and continues on its own. If part of this book's online History is damaged, your book still syncs, older or mismatched versions go to Conflicts, and you can start History again from Settings › Sync.",
+    "where": "Top of the window, beside the save line",
+    "keys": "",
+    "android": {
+     "where": "Bottom bar, beside the save line"
+    }
+   },
+   "id": {
+    "q": "Apa arti baris Sync?",
+    "a": "Letaknya di sebelah Tersimpan di bagian atas jendela. Tersinkron · 5 menit yang lalu menunjukkan kapan bukumu terakhir tersinkron. Menyinkronkan… langsung muncul saat ada perubahan tersimpan yang masih menunggu Sync. Di buku yang baru kamu ambil dari Sync, kamu bisa membaca dan menulis saat Menyinkronkan… masih muncul. Offline artinya tulisanmu tersimpan di sini dan akan tersinkron saat kamu kembali terhubung. Sync punya pertanyaan artinya Kalem butuh pilihan darimu: pilih baris itu untuk melihat pertanyaannya. Jika batas bukti Riwayat Sync tercapai, pesannya muncul di Pengaturan › Sync. Kamu tetap bisa mengerjakan buku di komputer ini. Kalau Riwayat online dijeda saat mendekati batas, tulisanmu tetap tersinkron seperti biasa dan alasannya muncul di Pengaturan › Sync. Kalau perangkat lain sedang merapikan Riwayat online buku ini, Sync menunggu sebentar lalu lanjut sendiri. Kalau sebagian Riwayat online buku ini rusak, bukumu tetap tersinkron, versi yang lebih lama atau nggak cocok masuk ke Konflik, dan kamu bisa memulai Riwayat lagi dari Pengaturan › Sync.",
+    "where": "Atas jendela, di sebelah baris simpan",
+    "keys": "",
+    "android": {
+     "where": "Bilah bawah, di sebelah baris simpan"
+    }
+   }
+  },
+  {
+   "slug": "sync-stop",
+   "topic": 13,
+   "show": "sync-settings",
+   "en": {
+    "q": "It says Sync needs payment",
+    "a": "New changes wait on this device, and you can still download your books. Choose Subscribe, or Redeem if you have a code. For any other message, open Settings › Sync: the page says what clears it.",
+    "where": "Settings › Sync",
+    "keys": ""
+   },
+   "id": {
+    "q": "Muncul pesan Sync perlu pembayaran",
+    "a": "Perubahan baru menunggu di perangkat ini, dan kamu tetap bisa mengunduh bukumu. Pilih Berlangganan, atau Tukarkan kalau kamu punya kode. Untuk pesan lainnya, buka Pengaturan › Sync: halaman itu menjelaskan cara menyelesaikannya.",
+    "where": "Pengaturan › Sync",
+    "keys": ""
+   }
+  },
+  {
+   "slug": "sync-first-choice",
+   "topic": 13,
+   "show": "sync-settings",
+   "en": {
+    "q": "What if this folder already has files that differ?",
+    "a": "This happens the first time a folder and Sync both have the book and some files differ. Keep both is the safe choice: the synced versions go into the book, and your earlier ones wait in History › Conflicts. Use the synced copy and Use this copy replace one side, and Kalem takes a History checkpoint first when it can.",
+    "where": "Settings › Sync",
+    "keys": ""
+   },
+   "id": {
+    "q": "Bagaimana kalau folder ini sudah berisi file yang berbeda?",
+    "a": "Ini terjadi pertama kali saat sebuah folder dan Sync sama-sama menyimpan buku yang sama, lalu beberapa file berbeda. Simpan keduanya adalah pilihan yang aman: versi yang tersinkron masuk ke dalam buku, dan versimu sebelumnya menunggu di Riwayat › Konflik. Pakai salinan dari Sync dan Pakai salinan ini akan mengganti salah satu sisi, dan Kalem membuat titik simpan di Riwayat terlebih dulu jika memungkinkan.",
+    "where": "Pengaturan › Sync",
+    "keys": ""
+   }
+  },
+  {
+   "slug": "sync-many-deletions",
+   "topic": 13,
+   "show": "sync-settings",
+   "en": {
+    "q": "Why does Sync ask before deleting many files?",
+    "a": "When a lot of files would be deleted on every device at once, Kalem pauses and asks. If you didn't mean to delete them, choose Keep them. If you did, choose Delete them.",
+    "where": "Settings › Sync",
+    "keys": ""
+   },
+   "id": {
+    "q": "Kenapa Sync bertanya sebelum menghapus banyak file?",
+    "a": "Saat banyak file akan terhapus di semua perangkat sekaligus, Kalem berhenti sejenak dan bertanya. Kalau kamu tidak bermaksud menghapusnya, pilih Tetap simpan. Kalau memang sengaja, pilih Hapus.",
+    "where": "Pengaturan › Sync",
+    "keys": ""
+   }
+  },
+  {
+   "slug": "sync-different-book",
+   "topic": 13,
+   "show": "sync-settings",
+   "en": {
+    "q": "Why does Sync say \"This is a different book\"?",
+    "a": "The folder you opened holds a different book from the one Sync expected, and nothing was changed. Open the folder you meant to use, or choose Sync it as a separate book to sync this one too. The other synced book stays as it is.",
+    "where": "Settings › Sync",
+    "keys": ""
+   },
+   "id": {
+    "q": "Kenapa Sync mengatakan \"Ini buku yang berbeda\"?",
+    "a": "Folder yang kamu buka berisi buku yang berbeda dari yang diharapkan Sync, dan tidak ada yang diubah. Buka folder yang memang ingin kamu pakai, atau pilih Sinkronkan sebagai buku terpisah untuk menyinkronkan buku ini juga. Buku lain yang sudah tersinkron tetap seperti semula.",
+    "where": "Pengaturan › Sync",
+    "keys": ""
+   }
+  },
+  {
+   "slug": "sync-keychain",
+   "topic": 13,
+   "show": "sync-settings",
+   "en": {
+    "q": "Why can't Sync start on my device?",
+    "a": "Kalem keeps your Sync keys in your device's keychain or Android Keystore, never in a plain file. Windows, Mac, and Android have one built in. On Linux, turn on a keyring such as GNOME Keyring or KWallet, then come back to Kalem and open Settings › Sync.",
+    "where": "Settings › Sync",
+    "keys": ""
+   },
+   "id": {
+    "q": "Kenapa Sync tidak bisa dimulai di perangkatku?",
+    "a": "Kalem menyimpan kunci Sync-mu di keychain sistem atau Android Keystore perangkatmu, tidak pernah di file biasa. Windows, Mac, dan Android sudah memilikinya secara bawaan. Di Linux, aktifkan keyring seperti GNOME Keyring atau KWallet, lalu kembali ke Kalem dan buka Pengaturan › Sync.",
+    "where": "Pengaturan › Sync",
+    "keys": ""
+   }
+  },
+  {
+   "slug": "do-i-need-to-save",
+   "topic": 1,
+   "show": "save-state",
+   "en": {
+    "q": "Do I need to save my work?",
+    "a": "No. Kalem saves by itself as you type. The top of the window says Saved when everything is stored on this computer. With Sync on, the line beside it says how syncing is going.",
+    "where": "Top of the window: Saved, Saving…, Edited, or Not saved",
+    "keys": "",
+    "android": {
+     "a": "No. Kalem saves by itself as you type and when you switch away. The bottom bar says Saved when everything is stored on this device. With Sync on, the line beside it says how syncing is going.",
+     "where": "Bottom bar: Saved, Saving…, Edited, or Not saved"
+    },
+    "androidTopBar": {
+     "a": "No. Kalem saves by itself as you type and when you switch away. The top of the window says Saved when everything is stored on this device. With Sync on, the line beside it says how syncing is going."
+    }
+   },
+   "id": {
+    "q": "Aku perlu menekan simpan?",
+    "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik. Bagian atas jendela menampilkan Tersimpan kalau semuanya sudah aman di komputer ini. Saat Sync menyala, baris di sebelahnya menunjukkan perkembangan proses menyinkronkan.",
+    "where": "Atas jendela: Tersimpan, Menyimpan…, Diubah, atau Belum tersimpan",
+    "keys": "",
+    "android": {
+     "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik dan saat kamu berpindah aplikasi. Bilah bawah menampilkan Tersimpan kalau semuanya sudah aman di perangkat ini. Saat Sync menyala, baris di sebelahnya menunjukkan perkembangan proses menyinkronkan.",
+     "where": "Bilah bawah: Tersimpan, Menyimpan…, Diubah, atau Belum tersimpan"
+    },
+    "androidTopBar": {
+     "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik dan saat kamu berpindah aplikasi. Bagian atas jendela menampilkan Tersimpan kalau semuanya sudah aman di perangkat ini. Saat Sync menyala, baris di sebelahnya menunjukkan perkembangan proses menyinkronkan."
+    }
+   }
+  },
+  {
+   "slug": "edit-at-same-time",
+   "topic": 12,
+   "show": "conflicts",
+   "en": {
+    "q": "What happens if my friend and I edit at the same time?",
+    "a": "Kalem has no live co-editing. With Kalem Sync, if a scene changes on two devices at once, yours stays in the book and the other copy waits in History under Conflicts, where you keep one with Keep mine, Take theirs, or Merge by hand. On the device that keeps the copy, the notice stays until you close it or open the comparison. Clashes from Dropbox, OneDrive, or Syncthing wait there too. With any other sync tool the clash isn't detected: the extra copy shows up in Contents as a new scene.",
+    "where": "History: Conflicts",
+    "keys": "",
+    "android": {
+     "a": "Kalem has no live co-editing. With Kalem Sync, if a scene changes on two devices at once, yours stays in the book and the other copy waits in History › Conflicts on your computer, where you keep one with Keep mine, Take theirs, or Merge by hand.",
+     "where": "Open on your computer: History › Conflicts"
+    }
+   },
+   "id": {
+    "q": "Bagaimana kalau aku dan temanku mengedit bersamaan?",
+    "a": "Kalem tidak punya edit bareng langsung. Dengan Kalem Sync, kalau sebuah adegan berubah di dua perangkat sekaligus, versimu tetap ada di buku dan salinan lainnya menunggu di Riwayat bagian Konflik, tempat kamu memilih salah satunya dengan Pakai versiku, Pakai versi lain, atau Gabungkan manual. Di perangkat yang menyimpan salinannya, pemberitahuan tetap muncul sampai kamu menutupnya atau membuka perbandingan. Tabrakan dari Dropbox, OneDrive, atau Syncthing juga menunggu di sana. Dengan alat sinkron lain tabrakannya tidak terdeteksi: salinan tambahannya muncul di Daftar Isi sebagai adegan baru.",
+    "where": "Riwayat: Konflik",
+    "keys": "",
+    "android": {
+     "a": "Kalem tidak punya edit bareng langsung. Dengan Kalem Sync, kalau sebuah adegan berubah di dua perangkat sekaligus, versimu tetap ada di buku dan salinan lainnya menunggu di Riwayat › Konflik di komputermu, tempat kamu memilih salah satunya dengan Pakai versiku, Pakai versi lain, atau Gabungkan manual.",
+     "where": "Buka di komputermu: Riwayat › Konflik"
+    }
+   }
+  },
+  {
+   "slug": "open-drive-project",
+   "topic": 12,
+   "en": {
+    "q": "How do I open a project from Google Drive?",
+    "a": "Keep the project folder on this device with Available offline. Then choose Open project and pick the folder. For a book in Kalem Sync, go to Settings › Sync › Books. Find the book marked Not on this device, choose Choose a folder…, and pick an empty folder.",
+    "where": "Open project, or Settings › Sync › Books",
+    "keys": "",
+    "android": {
+     "a": "On Android, Kalem keeps books inside its own app folder rather than opening folders from Google Drive directly. For a book in Kalem Sync, go to Settings › Sync › Books, find the book marked Not on this device, and choose Download.",
+     "where": "Settings › Sync › Books"
+    },
+    "androidTopBar": {
+     "a": "On Android, Kalem keeps books inside its own app folder rather than opening folders from Google Drive directly. For a book in Kalem Sync, go to Settings › Sync › Books, find the book marked Not on this device, and choose Download.",
+     "where": "Settings › Sync › Books"
+    }
+   },
+   "id": {
+    "q": "Bagaimana cara membuka proyek dari Google Drive?",
+    "a": "Simpan folder proyek di perangkat ini dengan Tersedia offline. Lalu pilih Buka proyek dan pilih foldernya. Untuk buku di Kalem Sync, buka Pengaturan › Sync › Buku. Cari buku yang bertanda Tidak ada di perangkat ini. Klik Pilih folder…, lalu pilih folder kosong.",
+    "where": "Buka proyek, atau Pengaturan › Sync › Buku",
+    "keys": "",
+    "android": {
+     "a": "Di Android, Kalem menyimpan buku di folder aplikasinya sendiri, bukan membuka folder langsung dari Google Drive. Untuk buku di Kalem Sync, buka Pengaturan › Sync › Buku, cari buku yang bertanda Tidak ada di perangkat ini, lalu pilih Unduh.",
+     "where": "Pengaturan › Sync › Buku"
+    },
+    "androidTopBar": {
+     "a": "Di Android, Kalem menyimpan buku di folder aplikasinya sendiri, bukan membuka folder langsung dari Google Drive. Untuk buku di Kalem Sync, buka Pengaturan › Sync › Buku, cari buku yang bertanda Tidak ada di perangkat ini, lalu pilih Unduh.",
+     "where": "Pengaturan › Sync › Buku"
+    }
+   }
+  },
+  {
+   "slug": "sync-history",
+   "topic": 13,
+   "show": "sync-settings",
+   "en": {
+    "q": "What does online History save?",
+    "a": "When you turn on online History for a book in Settings › Sync, Kalem encrypts each new checkpoint and snapshot before uploading it, so only you can read your drafts, file names, and version titles. A version is safe beyond this device once Kalem shows Saved online. Very large files (over 5 MB on a trial, or about 21 MB on a paid plan) are left out while the rest of the version is saved. For now, the History view still shows versions on this device; browsing and restoring online versions comes later.",
+    "where": "Settings › Sync › Books",
+    "keys": ""
+   },
+   "id": {
+    "q": "Apa yang disimpan Riwayat online?",
+    "a": "Saat kamu menyalakan Riwayat online untuk sebuah buku di Pengaturan › Sync, Kalem mengenkripsi setiap titik simpan dan snapshot baru sebelum mengunggahnya, jadi hanya kamu yang bisa membaca draf, nama file, dan judul versimu. Sebuah versi sudah terlindungi di luar perangkat ini begitu Kalem menampilkan Tersimpan online. File yang sangat besar (lebih dari 5 MB saat uji coba, atau sekitar 21 MB di paket berbayar) nggak ikut disertakan, sementara bagian lain dari versi itu tetap disimpan. Untuk saat ini, tampilan Riwayat masih menampilkan versi di perangkat ini; menjelajahi dan memulihkan versi online akan hadir nanti.",
+    "where": "Pengaturan › Sync › Buku",
+    "keys": ""
+   }
+  },
+  {
+   "slug": "sync-storage",
+   "topic": 13,
+   "show": "sync-settings",
+   "en": {
+    "q": "How do I read the Sync storage numbers?",
+    "a": "Settings › Sync › Storage separates what lives online from what is on this device. Online total is the exact encrypted size of this book on Kalem Sync. Current book is an estimate from the text and files in your book now. Online History shows at least how much space version records use; files reused across versions and archived images are already counted inside the online total, so these numbers don't add up to the online total. Below the sizes, Synced most often lately lists the open book's top files synced on this device today, or over the last 7 days.",
+    "where": "Settings › Sync › Storage",
+    "keys": ""
+   },
+   "id": {
+    "q": "Bagaimana cara membaca angka penyimpanan Sync?",
+    "a": "Pengaturan › Sync › Penyimpanan memisahkan apa yang ada secara online dan apa yang ada di perangkat ini. Total online adalah ukuran terenkripsi yang sebenarnya dari buku ini di Kalem Sync. Buku saat ini adalah perkiraan dari teks dan file di bukumu sekarang. Riwayat online menunjukkan ruang minimal yang dipakai catatan versi; file yang dipakai ulang di beberapa versi dan gambar yang diarsipkan sudah dihitung di dalam total online, jadi jumlah angka-angka ini nggak sama dengan total online. Di bawah angka ukuran, daftar Paling sering tersinkron akhir-akhir ini menampilkan file buku ini yang paling sering tersinkron di perangkat ini hari ini, atau dalam 7 hari terakhir.",
+    "where": "Pengaturan › Sync › Penyimpanan",
+    "keys": ""
+   }
+  },
+  {
+   "slug": "sync-history-paused",
+   "topic": 13,
+   "show": "sync-settings",
+   "en": {
+    "q": "Why did online History pause?",
+    "a": "When your account gets close to its storage, item, or daily upload limit, Kalem pauses online History first so your manuscript edits keep syncing. Nothing on this device is lost, and you never need to delete a book to make room. If you are on a trial, subscribe or redeem a code for more space, or wait a moment if Sync is briefly catching up.",
+    "where": "Settings › Sync",
+    "keys": ""
+   },
+   "id": {
+    "q": "Kenapa Riwayat online dijeda?",
+    "a": "Saat akunmu mendekati batas penyimpanan, item, atau unggahan harian, Kalem menjeda Riwayat online lebih dulu supaya suntingan naskahmu tetap tersinkron. Nggak ada yang hilang di perangkat ini, dan kamu nggak pernah perlu menghapus buku untuk meluangkan ruang. Kalau kamu sedang dalam masa uji coba, berlangganan atau tukarkan kode untuk ruang lebih besar, atau tunggu sebentar kalau Sync sedang menyusul.",
+    "where": "Pengaturan › Sync",
+    "keys": ""
+   }
+  },
+  {
+   "slug": "sync-book-paused",
+   "topic": 13,
+   "show": "sync-state",
+   "en": {
+    "q": "Why did Sync pause my book?",
+    "a": "If your disk doesn't confirm that the latest changes are stored for good, Kalem pauses syncing this book so nothing uncertain leaves this computer, and new History versions wait too. Your writing is still here. Open Settings › Sync and choose Reopen book, or close the book and open it again to try once more. If this keeps happening, back up your books: the disk may be failing.",
+    "where": "Top of the window, beside the save line",
+    "keys": "",
+    "android": {
+     "where": "Bottom bar, beside the save line"
+    }
+   },
+   "id": {
+    "q": "Kenapa Sync menjeda bukuku?",
+    "a": "Kalau disk-mu nggak mengonfirmasi bahwa perubahan terbaru sudah benar-benar tersimpan, Kalem menjeda Sync untuk buku ini supaya nggak ada yang belum pasti keluar dari komputer ini, dan versi Riwayat baru juga menunggu. Tulisanmu masih ada di sini. Buka Pengaturan › Sync dan pilih Buka ulang buku, atau tutup buku ini lalu buka kembali untuk mencoba lagi. Kalau ini terus terjadi, backup buku-bukumu: disk-nya mungkin mulai rusak.",
+    "where": "Atas jendela, di sebelah baris simpan",
+    "keys": "",
+    "android": {
+     "where": "Bilah bawah, di sebelah baris simpan"
+    }
+   }
+  },
+  {
+   "slug": "sync-heavy-use",
+   "topic": 13,
+   "show": "sync-settings",
+   "en": {
+    "q": "Why does Sync say it has been working harder than usual?",
+    "a": "That warning appears in Settings › Sync under Account when your account has stayed close to its daily Sync limit for many days. Right under the warning, Synced most often lately lists the files this device synced most often today, or over the last 7 days, so you can spot a file syncing in a loop or files in the project that aren't part of your book. You can check the same list anytime for the open book in Settings › Sync › Storage; the counts stay only on this device.",
+    "where": "Settings › Sync",
+    "keys": ""
+   },
+   "id": {
+    "q": "Kenapa Sync bilang kerjanya jauh lebih keras dari biasanya?",
+    "a": "Peringatan itu muncul di Pengaturan › Sync di bagian Akun kalau akunmu berhari-hari hampir menyentuh jatah harian Sync. Tepat di bawah peringatan itu, daftar Paling sering tersinkron akhir-akhir ini menampilkan file yang paling sering tersinkron di perangkat ini hari ini, atau dalam 7 hari terakhir, supaya kamu bisa melihat file yang tersinkron berulang kali atau file di proyek yang bukan bagian dari bukumu. Kamu juga bisa memeriksa daftar yang sama kapan saja untuk buku yang sedang dibuka di Pengaturan › Sync › Penyimpanan; hitungan ini hanya disimpan di perangkat ini.",
+    "where": "Pengaturan › Sync",
+    "keys": ""
+   }
+  }
+ ]
+}

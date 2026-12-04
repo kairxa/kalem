@@ -1,0 +1,7 @@
+format: 1
+id: crtfix01
+title: Notes in the Margin
+author: Ayu Lestari
+lang: en
+targets: {project: null, session: null, unit: words}
+statuses: [todo, draft, revised, done]

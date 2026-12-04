@@ -1,0 +1,809 @@
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_store::{Store, StoreExt};
+
+use super::AppState;
+use crate::core::error::ErrorKind;
+use crate::core::fs::{ProjectFs, StdFs};
+use crate::core::model::{AppCapabilities, OpenProgress, ProjectSnapshot, RecentProject};
+use crate::core::project::format::PROJECT_FILE;
+use crate::core::project::{HistoryConfig, Project};
+use crate::core::watch::CoreEvent;
+use crate::core::{IpcError, events, guide, log, recent, warm};
+
+const RECENT_KEY: &str = "projects";
+const REOPEN_KEY: &str = "reopen";
+static RECENT_WRITE: Mutex<()> = Mutex::new(());
+
+fn recent_store() -> String {
+    match crate::profile() {
+        Some(p) => format!("recent-{p}.json"),
+        None => "recent.json".into(),
+    }
+}
+
+#[tauri::command]
+pub async fn project_create(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    title: String,
+) -> Result<ProjectSnapshot, IpcError> {
+    super::history::refresh_sync_roots();
+    #[cfg(target_os = "android")]
+    let path = {
+        let name = Path::new(&path);
+        if name.file_name() != Some(name.as_os_str()) {
+            return Err(IpcError {
+                kind: ErrorKind::Invalid,
+                message: "the project folder must be a single name".into(),
+            });
+        }
+        app.path()
+            .app_local_data_dir()
+            .map_err(|e| IpcError {
+                kind: ErrorKind::Io,
+                message: format!("the app data folder is unknown: {e}"),
+            })?
+            .join("projects")
+            .join(name)
+    };
+    let project = Project::create(Path::new(&path), &title)?;
+    replace_open(&app, &state, project).await
+}
+
+#[tauri::command]
+pub async fn project_open(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<ProjectSnapshot, IpcError> {
+    super::history::refresh_sync_roots();
+    #[cfg(feature = "sync")]
+    let worker = super::sync::worker(&app, &state);
+    #[cfg(feature = "sync")]
+    let open_book = state.lock().as_ref().map(|p| (p.root(), p.shared()));
+    let handle = app.clone();
+    let guide_base = super::guide::guide_base(&app).ok();
+    let (drained, project, after) = tauri::async_runtime::spawn_blocking(move || {
+        let root = PathBuf::from(path);
+        #[allow(unused_mut)]
+        let mut drained: Option<Arc<crate::core::project::Shared>> = None;
+        #[cfg(feature = "sync")]
+        if let (Some(worker), Some((open_root, shared))) = (&worker, &open_book)
+            && same_folder(open_root, &root)
+        {
+            worker.drain(shared);
+            drained = Some(Arc::clone(shared));
+        }
+        if let Some(base) = guide_base
+            && let Some(lang) = guide::guide_lang_at(&base, &root)
+        {
+            let fs: Arc<dyn ProjectFs> = Arc::new(StdFs);
+            return (drained, guide::open_or_create(&fs, &base, lang), None);
+        }
+        warm_files(&handle, &root);
+        #[cfg(feature = "sync")]
+        if let Some(worker) = worker {
+            let (project, after) = open_bound(worker, &root, drained.as_ref());
+            return (drained, project, after);
+        }
+        (drained, Project::open(&root), None)
+    })
+    .await
+    .map_err(|e| IpcError {
+        kind: ErrorKind::Io,
+        message: format!("the project didn't open: {e}"),
+    })?;
+    replace_open_drained(&app, &state, project?, drained.as_ref(), after).await
+}
+
+#[cfg(feature = "sync")]
+fn open_bound(
+    worker: Arc<crate::sync::worker::Handle>,
+    root: &Path,
+    drained: Option<&Arc<crate::core::project::Shared>>,
+) -> (crate::core::Result<Project>, AfterOpen) {
+    let (bound, project) = crate::sync::bind::open(&worker, root);
+    let Some(bound) = bound else {
+        return (project, None);
+    };
+    if project.is_err()
+        && let Some(still_open) = drained
+    {
+        crate::sync::bind::redrive(&worker, still_open, &bound);
+    }
+    let after: AfterOpen = Some(Box::new(move |shared| {
+        crate::sync::bind::drive(&worker, shared, &bound);
+    }));
+    (project, after)
+}
+
+type AfterOpen = Option<Box<dyn FnOnce(&Arc<crate::core::project::Shared>) + Send>>;
+
+#[cfg(feature = "sync")]
+fn same_folder(a: &Path, b: &Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
+}
+
+const OPEN_PROGRESS_AFTER: Duration = Duration::from_millis(300);
+const OPEN_PROGRESS_EVERY: Duration = Duration::from_millis(100);
+
+fn warm_files(app: &AppHandle, root: &Path) {
+    if !root.join(PROJECT_FILE).is_file() {
+        return;
+    }
+    let started = Instant::now();
+    let files = warm::project_files(&StdFs, root);
+    let send = |done, total| {
+        if let Err(e) = app.emit(events::OPEN_PROGRESS, OpenProgress { done, total }) {
+            log(&format!("open progress not emitted: {e}"));
+        }
+    };
+    let throttle = Mutex::new(warm::Throttle::new(
+        started,
+        OPEN_PROGRESS_AFTER,
+        OPEN_PROGRESS_EVERY,
+    ));
+    warm::warm(
+        &files,
+        warm::THREADS,
+        |p| {
+            let _ = StdFs.read(p);
+        },
+        |done, total| {
+            let now = Instant::now();
+            if throttle
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .offer(now)
+            {
+                send(done, total);
+            }
+        },
+    );
+    if throttle.lock().unwrap_or_else(|p| p.into_inner()).finish() {
+        let total = files.len() as u32;
+        send(total, total);
+    }
+    let took = started.elapsed();
+    if took > Duration::from_secs(1) {
+        log(&format!(
+            "read the project's {} files first in {:.1} s (a folder that downloads them?)",
+            files.len(),
+            took.as_secs_f64()
+        ));
+    }
+}
+
+#[tauri::command]
+pub async fn project_flush(state: State<'_, AppState>) -> Result<(), IpcError> {
+    let shared = {
+        let open = state.lock();
+        open.as_ref().map(|p| p.shared())
+    };
+    let Some(shared) = shared else {
+        return Ok(());
+    };
+    tauri::async_runtime::spawn_blocking(move || shared.flush())
+        .await
+        .map_err(|e| IpcError {
+            kind: ErrorKind::Io,
+            message: format!("the project didn't flush: {e}"),
+        })??;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn project_close(app: AppHandle, state: State<'_, AppState>) -> Result<(), IpcError> {
+    let project = {
+        let mut open = state.lock();
+        if let Some(project) = open.as_ref() {
+            project.retire_conflicts();
+        }
+        open.take()
+    };
+    if let Some(project) = project {
+        close_old(&state, project, None).await;
+    }
+    let _ = save_reopen(&app, &recent::closed(&load_reopen(&app)));
+    Ok(())
+}
+
+pub(super) async fn close_old(
+    state: &AppState,
+    project: Project,
+    #[cfg_attr(not(feature = "sync"), allow(unused_variables))] drained: Option<
+        &Arc<crate::core::project::Shared>,
+    >,
+) {
+    let ticket = state.close_begun();
+    #[cfg(feature = "sync")]
+    let worker = state
+        .sync
+        .get()
+        .filter(|_| !drained.is_some_and(|d| Arc::ptr_eq(d, &project.shared())));
+    let closed = tauri::async_runtime::spawn_blocking(move || {
+        let _ticket = ticket;
+        #[cfg(feature = "sync")]
+        if let Some(worker) = &worker {
+            worker.drain(&project.shared());
+        }
+        project.close()
+    })
+    .await;
+    match closed {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => log(&format!("project not closed cleanly: {e}")),
+        Err(e) => log(&format!("project not closed cleanly: {e}")),
+    }
+}
+
+const STARTUP_DIR_WAIT: Duration = Duration::from_secs(2);
+
+#[tauri::command]
+pub async fn project_startup(app: AppHandle) -> Result<Option<recent::StartupProject>, IpcError> {
+    let state = load_reopen(&app);
+    let last_exists = match (&state.trying, &state.last) {
+        (None, Some(path)) => match dir_exists_within(path, STARTUP_DIR_WAIT) {
+            Some(exists) => exists,
+            None => {
+                log("not reopening the last project at start: its folder didn't answer in time");
+                return Ok(None);
+            }
+        },
+        _ => false,
+    };
+    let (answer, next) = recent::startup(&state, |_| last_exists);
+    let saved = save_reopen(&app, &next);
+    if !saved && matches!(answer, Some((_, recent::StartupOutcome::Open))) {
+        log("not reopening the last project at start: its mark couldn't be saved");
+        return Ok(None);
+    }
+    Ok(answer.map(|(path, outcome)| {
+        if outcome != recent::StartupOutcome::Open {
+            log(&format!(
+                "not reopening the last project at start: {outcome:?}"
+            ));
+        }
+        recent::StartupProject {
+            title: recent::title_for(&load_recent(&app), &path),
+            path,
+            outcome,
+        }
+    }))
+}
+
+#[tauri::command]
+pub async fn project_startup_done(app: AppHandle, opened: bool) -> Result<(), IpcError> {
+    let _ = save_reopen(&app, &recent::startup_done(&load_reopen(&app), opened));
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn recent_projects(app: AppHandle) -> Result<Vec<RecentProject>, IpcError> {
+    let list = recent::existing(load_recent(&app), |p| Path::new(p).is_dir());
+    Ok(list)
+}
+
+#[tauri::command]
+#[cfg_attr(not(feature = "sync"), allow(unused_variables))]
+pub async fn app_capabilities(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<AppCapabilities, IpcError> {
+    #[cfg(feature = "sync")]
+    super::sync::worker(&app, &state);
+    Ok(capabilities(&app.config().identifier))
+}
+
+fn capabilities(_identifier: &str) -> AppCapabilities {
+    AppCapabilities {
+        #[cfg(feature = "sync")]
+        sync: crate::sync::identity_available(_identifier),
+        #[cfg(not(feature = "sync"))]
+        sync: false,
+        #[cfg(feature = "sync")]
+        preview: crate::sync::preview(_identifier),
+        #[cfg(not(feature = "sync"))]
+        preview: None,
+    }
+}
+
+pub(super) async fn replace_open(
+    app: &AppHandle,
+    state: &AppState,
+    project: Project,
+) -> Result<ProjectSnapshot, IpcError> {
+    replace_open_drained(app, state, project, None, None).await
+}
+
+async fn replace_open_drained(
+    app: &AppHandle,
+    state: &AppState,
+    mut project: Project,
+    drained: Option<&Arc<crate::core::project::Shared>>,
+    after: AfterOpen,
+) -> Result<ProjectSnapshot, IpcError> {
+    project.set_device(&super::stats::device(app));
+    let snapshot = project.snapshot()?;
+    let handle = app.clone();
+    project.start_watching(Arc::new(move |event| emit(&handle, event)));
+    match repos_root(app) {
+        Some(root) => project.set_history(history_config(root)),
+        None => log("app data folder unknown: history is off for this project"),
+    }
+    let shared = project.shared();
+    let old = {
+        let mut guard = state.lock();
+        if let Some(old) = guard.as_ref() {
+            old.retire_conflicts();
+        }
+        guard.replace(project)
+    };
+    if let Some(old) = old {
+        close_old(state, old, drained).await;
+    }
+    if let Some(after) = after {
+        after(&shared);
+    }
+    let root = &snapshot.project.root;
+    let list = recent::touch_live(
+        load_recent(app),
+        root,
+        &snapshot.project.title,
+        SystemTime::now(),
+        |p| Path::new(p).is_dir(),
+    );
+    if let Err(e) = save_recent(app, &list) {
+        log(&format!("recent projects not saved: {e}"));
+    }
+    let _ = save_reopen(app, &recent::opened(&load_reopen(app), root));
+    Ok(snapshot)
+}
+
+pub(crate) fn repos_root(app: &AppHandle) -> Option<PathBuf> {
+    let base = app.path().app_local_data_dir().ok()?;
+    Some(match crate::profile() {
+        Some(p) => base.join("profiles").join(p).join("repos"),
+        None => base.join("repos"),
+    })
+}
+
+fn history_config(repos_root: PathBuf) -> HistoryConfig {
+    let secs = |name: &str| {
+        std::env::var(name)
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .filter(|s| *s > 0)
+            .map(Duration::from_secs)
+    };
+    let mut cfg = HistoryConfig::new(repos_root);
+    if let Some(d) = secs("KALEM_CHECKPOINT_IDLE_SECS") {
+        cfg.idle = d;
+    }
+    if let Some(d) = secs("KALEM_CHECKPOINT_INTERVAL_SECS") {
+        cfg.interval = d;
+    }
+    cfg
+}
+
+fn emit(app: &AppHandle, event: CoreEvent) {
+    let result = match event {
+        CoreEvent::External(change) => app.emit(events::EXTERNAL_CHANGE, change),
+        CoreEvent::Reloaded(snapshot) => app.emit(events::PROJECT_RELOADED, *snapshot),
+        CoreEvent::Collections(list) => app.emit(events::COLLECTIONS_CHANGED, list),
+        CoreEvent::Committed(c) => app.emit(events::COMMITTED, c),
+        CoreEvent::Conflicts(list) => app.emit(events::SYNC_CONFLICT, list),
+        CoreEvent::ConflictArrival(event) => app.emit(events::CONFLICT_ARRIVAL, event),
+        CoreEvent::Codex(list) => app.emit(events::CODEX_CHANGED, list),
+        CoreEvent::Mentions(m) => app.emit(events::MENTIONS_UPDATED, m),
+        CoreEvent::Assets(list) => app.emit(events::ASSETS_CHANGED, list),
+        CoreEvent::Revisions(status) => app.emit(events::REVISIONS_CHANGED, status),
+        CoreEvent::Research(listing) => app.emit(events::RESEARCH_CHANGED, listing),
+        CoreEvent::Timeline => app.emit(events::TIMELINE_CHANGED, ()),
+    };
+    if let Err(e) = result {
+        log(&format!("event not emitted: {e}"));
+    }
+}
+
+fn recent_storage(app: &AppHandle) -> tauri_plugin_store::Result<Arc<Store<tauri::Wry>>> {
+    app.store_builder(recent_store())
+        .disable_auto_save()
+        .build()
+}
+
+#[cfg(feature = "sync")]
+pub(super) fn root_warning(
+    app: &AppHandle,
+    state: &AppState,
+    instance: &str,
+    suppress: bool,
+) -> Result<crate::core::model::RootWarning, IpcError> {
+    use crate::core::Error;
+    use crate::core::model::{OpenBinding, RootWarning};
+
+    let project = state.lock();
+    let project = project.as_ref().ok_or(Error::NoProject)?;
+    let (open, key) = project.root_warning_context();
+    if open.instance != instance {
+        return Err(Error::NoProject.into());
+    }
+    if suppress && open.binding != OpenBinding::MatchingOn {
+        return Err(
+            Error::Invalid("this open did not qualify for the Sync root warning".into()).into(),
+        );
+    }
+    let Some(key) = key else {
+        return Ok(RootWarning {
+            open,
+            suppressed: false,
+        });
+    };
+    let key = format!("root warning {key}");
+    let _write = RECENT_WRITE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let save_error = |_| Error::Unavailable("the Sync root warning setting could not be saved");
+    let store = recent_storage(app).map_err(save_error)?;
+    let before = store.get(&key);
+    let suppressed = before
+        .as_ref()
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    if !suppress || suppressed {
+        return Ok(RootWarning { open, suppressed });
+    }
+    store.set(&key, true);
+    if let Err(error) = store.save() {
+        if let Some(value) = before {
+            store.set(&key, value);
+        } else {
+            store.delete(&key);
+        }
+        return Err(save_error(error).into());
+    }
+    Ok(RootWarning {
+        open,
+        suppressed: true,
+    })
+}
+
+fn load_recent(app: &AppHandle) -> Vec<RecentProject> {
+    recent_storage(app)
+        .ok()
+        .and_then(|s| s.get(RECENT_KEY))
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default()
+}
+
+fn save_recent(app: &AppHandle, list: &[RecentProject]) -> Result<(), String> {
+    let _write = RECENT_WRITE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let store = recent_storage(app).map_err(|e| e.to_string())?;
+    let value = serde_json::to_value(list).map_err(|e| e.to_string())?;
+    store.set(RECENT_KEY, value);
+    store.save().map_err(|e| e.to_string())
+}
+
+fn load_reopen(app: &AppHandle) -> recent::Reopen {
+    recent_storage(app)
+        .ok()
+        .and_then(|s| s.get(REOPEN_KEY))
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default()
+}
+
+fn dir_exists_within(path: &str, wait: Duration) -> Option<bool> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let path = PathBuf::from(path);
+    std::thread::spawn(move || {
+        let _ = tx.send(path.is_dir());
+    });
+    rx.recv_timeout(wait).ok()
+}
+
+fn save_reopen(app: &AppHandle, state: &recent::Reopen) -> bool {
+    let _write = RECENT_WRITE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let saved = recent_storage(app)
+        .map_err(|e| e.to_string())
+        .and_then(|store| {
+            let value = serde_json::to_value(state).map_err(|e| e.to_string())?;
+            store.set(REOPEN_KEY, value);
+            store.save().map_err(|e| e.to_string())
+        });
+    if let Err(e) = &saved {
+        log(&format!("reopen state not saved: {e}"));
+    }
+    saved.is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn app_capabilities_answers_the_compiled_sync_bit() {
+        let got = super::capabilities("ink.kalem");
+        #[cfg(feature = "sync")]
+        assert_eq!(got.sync, !crate::sync::preview_build());
+        #[cfg(not(feature = "sync"))]
+        assert!(!got.sync);
+        assert!(got.preview.is_none());
+        assert!(serde_json::to_value(got).unwrap().get("preview").is_none());
+    }
+
+    #[test]
+    fn app_capabilities_is_a_base_command() {
+        assert!(super::super::COMMANDS.contains(&"app_capabilities"));
+    }
+
+    use std::path::Path;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex, mpsc};
+    use std::time::Duration;
+
+    use crate::core::fs::{Entry, ProjectFs, StdFs, WatchFn, WatchGuard};
+    use crate::core::model::NodeKind;
+    use crate::core::project::Project;
+
+    #[derive(Default)]
+    struct SlowAppend {
+        armed: AtomicBool,
+        released: AtomicBool,
+        entered: Mutex<Option<mpsc::Sender<()>>>,
+    }
+
+    impl ProjectFs for SlowAppend {
+        fn read(&self, path: &Path) -> std::io::Result<Vec<u8>> {
+            StdFs.read(path)
+        }
+        fn write_synced(&self, path: &Path, data: &[u8]) -> std::io::Result<()> {
+            let stats = path
+                .file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with("devtest.csv"));
+            if stats && self.armed.load(Ordering::SeqCst) {
+                if let Some(tx) = self.entered.lock().unwrap().take() {
+                    let _ = tx.send(());
+                }
+                let start = std::time::Instant::now();
+                while !self.released.load(Ordering::SeqCst)
+                    && start.elapsed() < Duration::from_secs(20)
+                {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
+            StdFs.write_synced(path, data)
+        }
+        fn rename_once(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+            StdFs.rename_once(from, to)
+        }
+        fn sync_dir(&self, dir: &Path) -> std::io::Result<()> {
+            StdFs.sync_dir(dir)
+        }
+        fn create_dir_all(&self, path: &Path) -> std::io::Result<()> {
+            StdFs.create_dir_all(path)
+        }
+        fn append(&self, path: &Path, data: &[u8]) -> std::io::Result<()> {
+            StdFs.append(path, data)
+        }
+        fn list(&self, dir: &Path) -> std::io::Result<Vec<Entry>> {
+            StdFs.list(dir)
+        }
+        fn remove_file(&self, path: &Path) -> std::io::Result<()> {
+            StdFs.remove_file(path)
+        }
+        fn remove_dir(&self, path: &Path) -> std::io::Result<()> {
+            StdFs.remove_dir(path)
+        }
+        fn stat(&self, path: &Path) -> std::io::Result<Option<Entry>> {
+            StdFs.stat(path)
+        }
+        fn is_link(&self, path: &Path) -> std::io::Result<bool> {
+            StdFs.is_link(path)
+        }
+        fn remove_link(&self, path: &Path) -> std::io::Result<()> {
+            StdFs.remove_link(path)
+        }
+        fn watch(&self, root: &Path, on_change: WatchFn) -> std::io::Result<WatchGuard> {
+            StdFs.watch(root, on_change)
+        }
+    }
+
+    fn slow_book() -> (
+        tempfile::TempDir,
+        std::path::PathBuf,
+        Project,
+        Arc<SlowAppend>,
+        mpsc::Receiver<()>,
+    ) {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("book");
+        let fs = Arc::new(SlowAppend::default());
+        let mut project = Project::create_with(fs.clone(), &root, "Kitab").unwrap();
+        project.set_device("devtest");
+        let parent = project.binder_tree().unwrap().manuscript.id.clone();
+        let node = project
+            .node_create(&parent, NodeKind::Doc, "Perjalanan", None, None)
+            .unwrap();
+        let read = project.doc_read(&node.id).unwrap();
+        project
+            .doc_write(&node.id, "Hujan turun.\n", &read.hash)
+            .unwrap();
+        let (tx, entered) = mpsc::channel();
+        *fs.entered.lock().unwrap() = Some(tx);
+        fs.armed.store(true, Ordering::SeqCst);
+        (tmp, root, project, fs, entered)
+    }
+
+    fn stats_written(root: &Path) -> bool {
+        std::fs::read_to_string(root.join(".kalem/stats/devtest.csv"))
+            .is_ok_and(|text| text.lines().count() >= 2)
+    }
+
+    #[test]
+    fn close_project_waits_for_a_close_in_progress() {
+        let state = Arc::new(super::AppState::default());
+        let (_tmp, root, project, fs, entered) = slow_book();
+        let switching = Arc::clone(&state);
+        let old = std::thread::spawn(move || {
+            tauri::async_runtime::block_on(super::close_old(&switching, project, None));
+        });
+        entered
+            .recv_timeout(Duration::from_secs(20))
+            .expect("the old book's close flushes its rows");
+        let quitting = Arc::clone(&state);
+        let quit = std::thread::spawn(move || quitting.close_project());
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(!quit.is_finished(), "exit waits for the close in progress");
+        fs.released.store(true, Ordering::SeqCst);
+        quit.join().unwrap();
+        assert!(stats_written(&root), "the close's rows landed before exit");
+        old.join().unwrap();
+    }
+
+    #[test]
+    fn a_second_close_project_waits_for_the_first() {
+        let state = Arc::new(super::AppState::default());
+        let (_tmp, root, project, fs, entered) = slow_book();
+        *state.lock() = Some(project);
+        let updating = Arc::clone(&state);
+        let first = std::thread::spawn(move || updating.close_project());
+        entered
+            .recv_timeout(Duration::from_secs(20))
+            .expect("the first close flushes its rows");
+        let exiting = Arc::clone(&state);
+        let second = std::thread::spawn(move || exiting.close_project());
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(!second.is_finished(), "the second waits for the first");
+        fs.released.store(true, Ordering::SeqCst);
+        second.join().unwrap();
+        assert!(stats_written(&root));
+        first.join().unwrap();
+    }
+
+    #[cfg(feature = "sync")]
+    #[test]
+    fn close_old_skips_the_drain_a_reopen_already_ran() {
+        use crate::sync::worker_tests as w;
+        let mut opts = w::RigOpts::default();
+        opts.tuning.close = Duration::from_secs(2);
+        let rig = w::rig(opts);
+        let state = super::AppState::default();
+        let handle = state
+            .sync
+            .start(|| Some(rig.host.start_parts()))
+            .expect("the worker starts");
+        let (_tmp, _root, mut project, id) = w::book("Kitab");
+        w::open_and_settle_on(&handle, &rig.host, &project);
+        let entered = w::arm_gate(&rig.host);
+        w::write_scene(&mut project, &id, "Gerimis.\n");
+        handle.send(crate::sync::worker::Msg::Hint(
+            crate::core::sync_model::SyncHint::SceneSwitch { node_id: id },
+        ));
+        entered
+            .recv_timeout(Duration::from_secs(20))
+            .expect("the worker enters the op");
+        let shared = project.shared();
+        let start = std::time::Instant::now();
+        tauri::async_runtime::block_on(super::close_old(&state, project, Some(&shared)));
+        assert!(
+            start.elapsed() < Duration::from_secs(1),
+            "no second drain for the drained book"
+        );
+        assert!(!shared.is_open());
+        w::release_gate(&rig.host);
+        state.sync.shutdown();
+    }
+
+    #[cfg(all(feature = "sync", unix))]
+    #[test]
+    fn a_same_root_reopen_that_fails_drives_the_open_book_again() {
+        use std::os::unix::fs::PermissionsExt;
+
+        use crate::sync::store::{self, Binding};
+        use crate::sync::worker_tests as w;
+        let rig = w::rig(w::RigOpts::default());
+        let state = super::AppState::default();
+        let handle = state
+            .sync
+            .start(|| Some(rig.host.start_parts()))
+            .expect("the worker starts");
+        let (_tmp, root, project, _id) = w::book("Kitab");
+        let binding = Binding {
+            rpid: w::RPID.to_owned(),
+            project_id: project.shared().sync_book().0,
+            off: false,
+            settled: false,
+            fetched: false,
+            history: None,
+            history_closed: Default::default(),
+            extra: Default::default(),
+        };
+        let fs = crate::core::fs::StdFs;
+        store::bind(
+            &fs,
+            &rig.host.paths,
+            w::ACCOUNT,
+            &store::root_key(&root),
+            binding,
+        )
+        .unwrap();
+        let (reopened, after) = super::open_bound(Arc::clone(&handle), &root, None);
+        let reopened = reopened.expect("the bound book opens");
+        let after = after.expect("a bound open drives after the close");
+        after(&reopened.shared());
+        let patience = Duration::from_secs(20);
+        assert!(w::wait_for(patience, || handle.snapshot().book.is_some()));
+        assert!(handle.drain(&reopened.shared()));
+        assert!(
+            w::wait_for(patience, || handle.snapshot().book.is_none()),
+            "the drain dropped the driver"
+        );
+        let yaml = root.join(crate::core::project::format::PROJECT_FILE);
+        std::fs::set_permissions(&yaml, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let shared = reopened.shared();
+        let (failed, _) = super::open_bound(Arc::clone(&handle), &root, Some(&shared));
+        std::fs::set_permissions(&yaml, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(failed.is_err(), "the reopen failed");
+        assert!(
+            w::wait_for(patience, || handle.snapshot().book.is_some()),
+            "the still-open book drives again"
+        );
+        drop(project);
+        reopened.close().unwrap();
+        state.sync.shutdown();
+    }
+
+    #[cfg(feature = "sync")]
+    #[test]
+    fn close_old_drains_the_book_before_it_closes() {
+        use crate::sync::worker_tests as w;
+        let rig = w::rig(w::RigOpts::default());
+        let state = super::AppState::default();
+        let handle = state
+            .sync
+            .start(|| Some(rig.host.start_parts()))
+            .expect("the worker starts");
+        let (_tmp, _root, mut project, id) = w::book("Kitab");
+        w::open_and_settle_on(&handle, &rig.host, &project);
+        let puts = rig.host.count("Put");
+        w::write_scene(&mut project, &id, "Gerimis.\n");
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(rig.host.count("Put"), puts, "the edit is not due yet");
+        let shared = project.shared();
+        tauri::async_runtime::block_on(super::close_old(&state, project, None));
+        assert!(rig.host.count("Put") > puts, "the drain pushed the edit");
+        assert!(!shared.is_open(), "then the project closed");
+        assert!(handle.snapshot().book.is_none(), "and the driver dropped");
+        state.sync.shutdown();
+    }
+}

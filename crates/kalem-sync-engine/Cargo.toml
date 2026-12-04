@@ -1,0 +1,88 @@
+[package]
+name = "kalem-sync-engine"
+version = "0.1.0"
+description = "Kalem Sync's sans-IO engine: it plans, seals, opens and builds requests; the driver sends them (docs/sync.md §2)"
+license = "GPL-3.0-or-later"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+autotests = false
+
+[lib]
+name = "kalem_sync_engine"
+path = "src/lib.rs"
+
+# The contract vectors need the test-only seal helpers, so they build and run
+# only with `vectors` (`cargo test -p kalem-sync-engine --features vectors`,
+# as the gate runs them). Without it cargo skips this target (never silently
+# green: the gate always passes the flag).
+[[test]]
+name = "contract_vectors"
+path = "tests/contract_vectors.rs"
+required-features = ["vectors"]
+
+# Standalone simulator grid runner: builds only when `sim` is enabled.
+[[example]]
+name = "answer_delay_exam"
+path = "examples/answer_delay_exam.rs"
+required-features = ["sim"]
+
+[features]
+# Simulator, oracle, fault world, and conformance suite (`src/sim/`). Compiled
+# only in engine unit tests (`cfg(test)`), the engine's `vectors` integration
+# tests and examples, and the app's `[dev-dependencies]` — never in production
+# builds of `kalem --features sync` (proven with `cargo tree -e features`).
+sim = ["kalem-sync-crypto/sim"]
+# Test-only envelope helpers (E1 crypto-skeptic fix #4): `seal_with_prefix`
+# and `seal_p` exist only with this feature, for building the contract's
+# fixed-prefix seals and must-fail vectors. Implies `sim` because
+# `contract_vectors` exercises the independent history oracle in `sim::oracle`.
+# The app's `sync` feature never enables it (proven with `cargo tree -e features`);
+# the engine's own tests run with `--features vectors` (scripts/check-m1.sh).
+vectors = ["sim", "kalem-sync-crypto/vectors"]
+# Test-only tombstone proofs (E2 commit 6): `TombProof::for_tests` exists
+# only with this feature, for the app's `sync_apply` remove tests. The
+# app's `[dev-dependencies]` entry alone enables it (proven with
+# `cargo tree -e features`); no shipped build ever enables it, so only
+# `plan()` builds proofs there.
+tomb-proof-for-tests = []
+
+[dependencies]
+# M11 E0: every engine dependency goes in at once (docs/sync.md §1, §2, §5), so the
+# Windows and no-AI gates run once for the sync feature. Pure Rust; no Tauri, no async
+# runtime, no network crate: the gate fails if this package's tree (host and Windows)
+# lists any network or async crate, or its sources name one
+# (scripts/check-m1.sh › sans-IO sync).
+kalem-sync-crypto = { path = "../kalem-sync-crypto" }
+# Object IDs and the salt (already Kalem's hash). Dual MIT/Apache-2.0/CC0.
+blake3 = "=1.8.7"
+# Clearing secrets from memory (already in the graph through rustls). Apache-2.0 OR MIT.
+zeroize = "=1.9.1"
+# Envelope compression (E1). MIT.
+miniz_oxide = "=0.9.1"
+# E1 hashes multipart objects with it (CONTRACT §4.2). (hmac, declared ahead for
+# E5's S3 SigV4, was removed 2026-11-20 when own storage was deferred.) MIT OR Apache-2.0.
+sha2 = "=0.11.1"
+# Strict JSON for the state file, object meta (`meta.rs`), hosted replies
+# (`hosted/`), and History records: `raw_value` lets a field check compare a token's bytes instead of its
+# float value. The envelope's meta check moved to kalem-sync-crypto with
+# `strict.rs`. The same version the app already ships, so the lock gains only an
+# edge (a feature flag changes no pin). MIT OR Apache-2.0.
+serde_json = { version = "=1.0.154", features = ["raw_value"] }
+# `hist/codec.rs` serializes History records through `Serialize`,
+# `SerializeMap`, and `Serializer`. The visitor-based meta check moved to
+# kalem-sync-crypto. The app's own version, so the lock gains only an edge.
+# MIT OR Apache-2.0.
+serde = "=1.0.229"
+
+[dev-dependencies]
+# Engine unit tests compile the simulator even without the sim feature.
+kalem-sync-crypto = { path = "../kalem-sync-crypto", features = ["sim"] }
+# The contract vectors also exercise these primitives directly.
+# The envelope cipher (E1 builds STREAM over XChaCha20-Poly1305 on it). MIT OR Apache-2.0.
+# `zeroize` (E1 crypto-skeptic fix #1): the cipher wipes its copy of the key on drop.
+chacha20poly1305 = { version = "=0.11.0", features = ["zeroize"] }
+# The password KDF (Argon2id, E1). No rayon (E1's timing: not needed); no
+# password-hash (the engine never parses PHC strings). `zeroize` (E1
+# crypto-skeptic fix #1): Argon2 wipes H0 and its block memory. MIT OR Apache-2.0.
+argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "zeroize"] }

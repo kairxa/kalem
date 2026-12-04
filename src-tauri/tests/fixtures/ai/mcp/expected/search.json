@@ -1,0 +1,37 @@
+[
+  {
+    "id": "m4ta8ke1",
+    "kind": "codex",
+    "score": 1.1194,
+    "snippet": "Comes home to Jakarta after ten years away. She keeps the old ferry timetable folded in her coat.",
+    "title": "Mara Kisaragi"
+  },
+  {
+    "id": "k7f3q2xd",
+    "kind": "memory",
+    "score": 0.9795,
+    "snippet": "Mara waits at Gambir for the last train; Kai never comes.",
+    "title": "Stasiun Gambir"
+  },
+  {
+    "id": "r8w1n0te",
+    "kind": "memory",
+    "score": 0.8135,
+    "snippet": "On the rooftop Kai says goodbye.",
+    "title": "The Rooftop"
+  },
+  {
+    "id": "k7f3q2xd",
+    "kind": "scene",
+    "score": 0.7959,
+    "snippet": "Hujan mengguyur atap peron. {==Mara memeriksa ponselnya lagi.==}{>>Ponsel di 1998? Pager?<<} Dia teringat Kai.[^1] [^1]: Gema adegan di atap.",
+    "title": "Stasiun Gambir"
+  },
+  {
+    "id": "h8n2v5qa",
+    "kind": "scene",
+    "score": 0.7556,
+    "snippet": "Le café était presque vide. Mara ordered a kopi tubruk anyway.",
+    "title": "Café Mélancolie"
+  }
+]

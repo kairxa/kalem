@@ -1,0 +1,687 @@
+{
+ "about": "M4 contract for names_generate (src/lib/ipc/contract.md § Names). Rust (core::names::generate) and the mock (src/dev Vitest) both run every case against `data` (a names.v1.json in miniature) and check the listed properties; neither must match the other's exact names. Always checked, for every case: displays are distinct; `display` is the part texts joined with one space; every part text is in `data` for its culture and kind (a fixed part excepted); the same filter run twice with its seed gives the same list; seed + 1 gives a different list (when the list has 10 or more names). `expect` keys: count (exact length), name_culture (every name's `culture`), order, parts (every name's part kinds in order), part_cultures (every part's culture is one of these), gender_in, some_macron (a display holds one of āēīōūĀĒĪŌŪ), families_differ (the two family parts differ), common_only / rare_only (every part is in its list's common quarter / rare half, contract § Names), mixed (each name's given and family parts come from different cultures and its `culture` is `<given>+<family>`), fixed_family / fixed_given (that part's text in every name). `errors`: the filter must fail with that error kind.",
+ "data": {
+  "v": 1,
+  "sources": [
+   {
+    "id": "mini",
+    "title": "Kalem contract mini dataset (hand-written for tests)",
+    "url": "https://example.invalid/kalem-mini",
+    "licence": "CC0-1.0",
+    "cultures": [
+     "en",
+     "id",
+     "jv",
+     "ja",
+     "es"
+    ]
+   }
+  ],
+  "cultures": {
+   "en": {
+    "name": "English",
+    "order": "given-family",
+    "families": 1,
+    "macrons": false,
+    "given": [
+     {
+      "t": "James",
+      "g": "m",
+      "w": 90
+     },
+     {
+      "t": "Oliver",
+      "g": "m",
+      "w": 70
+     },
+     {
+      "t": "Thomas",
+      "g": "m",
+      "w": 40
+     },
+     {
+      "t": "Mary",
+      "g": "f",
+      "w": 85
+     },
+     {
+      "t": "Emma",
+      "g": "f",
+      "w": 60
+     },
+     {
+      "t": "Olivia",
+      "g": "f",
+      "w": 30
+     },
+     {
+      "t": "Alex",
+      "g": "u",
+      "w": 20
+     },
+     {
+      "t": "Rowan",
+      "g": "u",
+      "w": 5
+     }
+    ],
+    "family": [
+     {
+      "t": "Smith",
+      "w": 100
+     },
+     {
+      "t": "Jones",
+      "w": 80
+     },
+     {
+      "t": "Taylor",
+      "w": 60
+     },
+     {
+      "t": "Brown",
+      "w": 50
+     },
+     {
+      "t": "Williams",
+      "w": 40
+     },
+     {
+      "t": "Wilson",
+      "w": 10
+     }
+    ]
+   },
+   "id": {
+    "name": "Indonesian",
+    "order": "given-family",
+    "families": 1,
+    "macrons": false,
+    "given": [
+     {
+      "t": "Budi",
+      "g": "m",
+      "w": 60
+     },
+     {
+      "t": "Agus",
+      "g": "m",
+      "w": 50
+     },
+     {
+      "t": "Putra",
+      "g": "m",
+      "w": 20
+     },
+     {
+      "t": "Dewi",
+      "g": "f",
+      "w": 70
+     },
+     {
+      "t": "Siti",
+      "g": "f",
+      "w": 65
+     },
+     {
+      "t": "Rina",
+      "g": "f",
+      "w": 30
+     },
+     {
+      "t": "Ayu",
+      "g": "f",
+      "w": 25
+     },
+     {
+      "t": "Indra",
+      "g": "u",
+      "w": 10
+     }
+    ],
+    "family": [
+     {
+      "t": "Santoso",
+      "w": 50
+     },
+     {
+      "t": "Wijaya",
+      "w": 45
+     },
+     {
+      "t": "Lestari",
+      "w": 30
+     },
+     {
+      "t": "Hidayat",
+      "w": 25
+     },
+     {
+      "t": "Saputra",
+      "w": 20
+     },
+     {
+      "t": "Nugroho",
+      "w": 15
+     }
+    ]
+   },
+   "jv": {
+    "name": "Javanese",
+    "order": "single",
+    "families": 0,
+    "macrons": false,
+    "single": [
+     {
+      "t": "Sutrisno",
+      "g": "m",
+      "w": 4
+     },
+     {
+      "t": "Suharti",
+      "g": "f",
+      "w": 3
+     },
+     {
+      "t": "Paijo",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Tumini",
+      "g": "f",
+      "w": 1
+     }
+    ]
+   },
+   "ja": {
+    "name": "Japanese",
+    "order": "family-given",
+    "families": 1,
+    "macrons": true,
+    "given": [
+     {
+      "t": "Shōta",
+      "n": "翔太",
+      "g": "m",
+      "w": 50
+     },
+     {
+      "t": "Kōhei",
+      "n": "浩平",
+      "g": "m",
+      "w": 30
+     },
+     {
+      "t": "Haruto",
+      "n": "陽翔",
+      "g": "m",
+      "w": 45
+     },
+     {
+      "t": "Yūki",
+      "n": "悠希",
+      "g": "u",
+      "w": 40
+     },
+     {
+      "t": "Aoi",
+      "n": "葵",
+      "g": "u",
+      "w": 35
+     },
+     {
+      "t": "Yūko",
+      "n": "優子",
+      "g": "f",
+      "w": 30
+     },
+     {
+      "t": "Haruka",
+      "n": "遥",
+      "g": "f",
+      "w": 40
+     },
+     {
+      "t": "Yōko",
+      "n": "洋子",
+      "g": "f",
+      "w": 20
+     }
+    ],
+    "family": [
+     {
+      "t": "Satō",
+      "n": "佐藤",
+      "w": 1887
+     },
+     {
+      "t": "Suzuki",
+      "n": "鈴木",
+      "w": 1806
+     },
+     {
+      "t": "Takahashi",
+      "n": "高橋",
+      "w": 1421
+     },
+     {
+      "t": "Tanaka",
+      "n": "田中",
+      "w": 1343
+     },
+     {
+      "t": "Itō",
+      "n": "伊藤",
+      "w": 1080
+     },
+     {
+      "t": "Katō",
+      "n": "加藤",
+      "w": 890
+     },
+     {
+      "t": "Inoue",
+      "n": "井上",
+      "w": 470
+     },
+     {
+      "t": "Kōno",
+      "n": "河野",
+      "w": 200
+     }
+    ]
+   },
+   "es": {
+    "name": "Spanish",
+    "order": "given-family",
+    "families": 2,
+    "macrons": false,
+    "given": [
+     {
+      "t": "Carlos",
+      "g": "m",
+      "w": 50
+     },
+     {
+      "t": "Javier",
+      "g": "m",
+      "w": 40
+     },
+     {
+      "t": "Lucía",
+      "g": "f",
+      "w": 45
+     },
+     {
+      "t": "María",
+      "g": "f",
+      "w": 60
+     },
+     {
+      "t": "Sofía",
+      "g": "f",
+      "w": 35
+     },
+     {
+      "t": "Andrea",
+      "g": "u",
+      "w": 20
+     }
+    ],
+    "family": [
+     {
+      "t": "García",
+      "w": 100
+     },
+     {
+      "t": "Fernández",
+      "w": 80
+     },
+     {
+      "t": "González",
+      "w": 75
+     },
+     {
+      "t": "Rodríguez",
+      "w": 70
+     },
+     {
+      "t": "López",
+      "w": 60
+     },
+     {
+      "t": "Martínez",
+      "w": 55
+     }
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "Japanese list: family first, macrons",
+   "filter": {
+    "cultures": [
+     "ja"
+    ],
+    "gender": "any",
+    "commonness": "any",
+    "count": 20,
+    "mix": false,
+    "seed": 1,
+    "fixed": null
+   },
+   "expect": {
+    "count": 20,
+    "name_culture": "ja",
+    "order": "family-given",
+    "parts": [
+     "family",
+     "given"
+    ],
+    "some_macron": true
+   }
+  },
+  {
+   "name": "English list: given first",
+   "filter": {
+    "cultures": [
+     "en"
+    ],
+    "gender": "any",
+    "commonness": "any",
+    "count": 20,
+    "mix": false,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 20,
+    "name_culture": "en",
+    "order": "given-family",
+    "parts": [
+     "given",
+     "family"
+    ]
+   }
+  },
+  {
+   "name": "Javanese single names: fewer than asked when the data runs out",
+   "filter": {
+    "cultures": [
+     "jv"
+    ],
+    "gender": "any",
+    "commonness": "any",
+    "count": 20,
+    "mix": false,
+    "seed": 1,
+    "fixed": null
+   },
+   "expect": {
+    "count": 4,
+    "name_culture": "jv",
+    "order": "single",
+    "parts": [
+     "single"
+    ]
+   }
+  },
+  {
+   "name": "Spanish: two different family names",
+   "filter": {
+    "cultures": [
+     "es"
+    ],
+    "gender": "any",
+    "commonness": "any",
+    "count": 10,
+    "mix": false,
+    "seed": 3,
+    "fixed": null
+   },
+   "expect": {
+    "count": 10,
+    "order": "given-family",
+    "parts": [
+     "given",
+     "family",
+     "family"
+    ],
+    "families_differ": true
+   }
+  },
+  {
+   "name": "female filter keeps f and unisex",
+   "filter": {
+    "cultures": [
+     "en",
+     "id",
+     "ja"
+    ],
+    "gender": "f",
+    "commonness": "any",
+    "count": 15,
+    "mix": false,
+    "seed": 5,
+    "fixed": null
+   },
+   "expect": {
+    "count": 15,
+    "gender_in": [
+     "f",
+     "u"
+    ]
+   }
+  },
+  {
+   "name": "male filter on single names",
+   "filter": {
+    "cultures": [
+     "jv"
+    ],
+    "gender": "m",
+    "commonness": "any",
+    "count": 2,
+    "mix": false,
+    "seed": 9,
+    "fixed": null
+   },
+   "expect": {
+    "count": 2,
+    "gender_in": [
+     "m",
+     "u"
+    ],
+    "parts": [
+     "single"
+    ]
+   }
+  },
+  {
+   "name": "common: only the top quarter of each list",
+   "filter": {
+    "cultures": [
+     "en"
+    ],
+    "gender": "any",
+    "commonness": "common",
+    "count": 3,
+    "mix": false,
+    "seed": 11,
+    "fixed": null
+   },
+   "expect": {
+    "count": 3,
+    "common_only": true
+   }
+  },
+  {
+   "name": "rare: only the lower half of each list",
+   "filter": {
+    "cultures": [
+     "ja"
+    ],
+    "gender": "any",
+    "commonness": "rare",
+    "count": 10,
+    "mix": false,
+    "seed": 12,
+    "fixed": null
+   },
+   "expect": {
+    "count": 10,
+    "rare_only": true
+   }
+  },
+  {
+   "name": "mix Indonesian and Japanese: given and family from different cultures",
+   "filter": {
+    "cultures": [
+     "id",
+     "ja"
+    ],
+    "gender": "any",
+    "commonness": "any",
+    "count": 12,
+    "mix": true,
+    "seed": 13,
+    "fixed": null
+   },
+   "expect": {
+    "count": 12,
+    "mixed": true,
+    "part_cultures": [
+     "id",
+     "ja"
+    ]
+   }
+  },
+  {
+   "name": "a fixed family part is kept (lock and reroll)",
+   "filter": {
+    "cultures": [
+     "ja"
+    ],
+    "gender": "any",
+    "commonness": "any",
+    "count": 5,
+    "mix": false,
+    "seed": 14,
+    "fixed": {
+     "given": null,
+     "family": {
+      "kind": "family",
+      "text": "Satō",
+      "native": "佐藤",
+      "culture": "ja"
+     }
+    }
+   },
+   "expect": {
+    "count": 5,
+    "fixed_family": "Satō",
+    "parts": [
+     "family",
+     "given"
+    ]
+   }
+  },
+  {
+   "name": "a fixed given part is kept",
+   "filter": {
+    "cultures": [
+     "en"
+    ],
+    "gender": "any",
+    "commonness": "any",
+    "count": 5,
+    "mix": false,
+    "seed": 15,
+    "fixed": {
+     "given": {
+      "kind": "given",
+      "text": "Mary",
+      "native": null,
+      "culture": "en"
+     },
+     "family": null
+    }
+   },
+   "expect": {
+    "count": 5,
+    "fixed_given": "Mary"
+   }
+  },
+  {
+   "name": "every culture when none is chosen",
+   "filter": {
+    "cultures": [],
+    "gender": "any",
+    "commonness": "any",
+    "count": 30,
+    "mix": false,
+    "seed": 16,
+    "fixed": null
+   },
+   "expect": {
+    "count": 30,
+    "part_cultures": [
+     "en",
+     "id",
+     "jv",
+     "ja",
+     "es"
+    ]
+   }
+  }
+ ],
+ "errors": [
+  {
+   "name": "count 0",
+   "filter": {
+    "cultures": [
+     "en"
+    ],
+    "gender": "any",
+    "commonness": "any",
+    "count": 0,
+    "mix": false,
+    "seed": 1,
+    "fixed": null
+   },
+   "kind": "invalid"
+  },
+  {
+   "name": "count 101",
+   "filter": {
+    "cultures": [
+     "en"
+    ],
+    "gender": "any",
+    "commonness": "any",
+    "count": 101,
+    "mix": false,
+    "seed": 1,
+    "fixed": null
+   },
+   "kind": "invalid"
+  },
+  {
+   "name": "unknown culture",
+   "filter": {
+    "cultures": [
+     "xx"
+    ],
+    "gender": "any",
+    "commonness": "any",
+    "count": 20,
+    "mix": false,
+    "seed": 1,
+    "fixed": null
+   },
+   "kind": "invalid"
+  }
+ ]
+}

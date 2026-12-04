@@ -1,0 +1,1822 @@
+{
+  "S17": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_bases"
+    ],
+    "pins": [
+      "i2_base_catches_an_unpushed_edit",
+      "i2_base_excuses_a_held_external_rewrite",
+      "i2_catches_an_unpushed_edit",
+      "i2_excuses_a_held_external_rewrite"
+    ]
+  },
+  "S27": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_renames"
+    ],
+    "pins": [
+      "i3_rename_catches_a_respelling_to_a_newer_path_without_an_entry",
+      "i3_rename_catches_a_respelling_when_the_entry_matches_r",
+      "i3_rename_excuses_a_respelling_onto_r_s_newer_path",
+      "sim_s27_a_follower_respells_onto_r_s_newer_path"
+    ]
+  },
+  "S37": {
+    "status": "live",
+    "oracle_symbols": [
+      "failed_parked",
+      "locked_rename_into",
+      "locked_rename_source",
+      "r_key_parked",
+      "swap_partner_parked"
+    ],
+    "pins": [
+      "i2_catches_a_parked_download_on_an_unlocked_file",
+      "i2_catches_an_entryless_unlocked_download",
+      "i2_excuses_a_parked_download_on_a_locked_file",
+      "i2_excuses_an_entryless_locked_download",
+      "sim_s37_a_locked_download_parks"
+    ]
+  },
+  "S45": {
+    "status": "live",
+    "oracle_symbols": [
+      "p1_excused"
+    ],
+    "pins": [
+      "i2_base_catches_a_re_id_a_normal_round_pushed",
+      "i2_base_catches_a_re_id_another_device_pushed",
+      "i2_base_excuses_a_re_id_the_pairing_plan_pushed",
+      "sim_s45_pairing_pushed_re_id_holds_its_base"
+    ]
+  },
+  "S49": {
+    "status": "live",
+    "oracle_symbols": [
+      "dodge_first_claim"
+    ],
+    "pins": [
+      "sim_s49_a_smaller_onesided_claim_goes_at_a_free_name"
+    ]
+  },
+  "S54": {
+    "status": "live",
+    "oracle_symbols": [
+      "held_occupant_wait"
+    ],
+    "pins": [
+      "i2_wait_catches_a_wait_off_the_shadowed_path",
+      "i2_wait_excuses_a_key_behind_a_staying_shadow"
+    ]
+  },
+  "S55": {
+    "status": "live",
+    "oracle_symbols": [
+      "p1_excused"
+    ],
+    "pins": [
+      "p1_catches_a_displacement_past_its_pairing_round",
+      "p1_excuses_a_pairing_takeover"
+    ]
+  },
+  "S59": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_noop"
+    ],
+    "pins": [
+      "x_noop_catches_a_same_path_echo",
+      "x_noop_excuses_a_respelling_flip_flop"
+    ]
+  },
+  "S60": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_i2"
+    ],
+    "pins": [
+      "i2_base_catches_a_respelled_broken_edit_with_no_break",
+      "i2_base_excuses_a_broken_edit_at_a_respelled_fold",
+      "i2_catches_a_respelled_broken_edit_with_no_break",
+      "i2_excuses_a_broken_edit_at_a_respelled_fold",
+      "sim_s60_a_broken_edit_at_a_respelled_fold_syncs",
+      "sim_s60_a_recreate_over_an_adopted_tomb_syncs"
+    ]
+  },
+  "S62": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_reids"
+    ],
+    "pins": [
+      "sim_s62_a_claim_behind_a_parked_vacate_waits",
+      "sim_s62_a_rotation_landing_at_a_respelled_fold_syncs",
+      "sim_s62_an_over_max_vacate_holds_its_cycle"
+    ]
+  },
+  "S64": {
+    "status": "live",
+    "oracle_symbols": [
+      "id_arrived_quietly"
+    ],
+    "pins": [
+      "sim_s64_a_parked_rename_waits_quiet_and_retries_on_cadence"
+    ]
+  },
+  "S65": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_p4",
+      "p1_excused"
+    ],
+    "pins": [
+      "an_external_break_records_the_markers_it_orphans",
+      "an_external_strip_records_the_markers_it_orphans",
+      "p4_excuses_a_dodge_whose_holder_moved_on",
+      "sim_s65a_an_external_break_excuses_the_rewrite_push",
+      "sim_s65b_a_squatter_dodges_and_the_download_lands"
+    ]
+  },
+  "S66": {
+    "status": "live",
+    "oracle_symbols": [
+      "put_seq"
+    ],
+    "pins": [
+      "p4_excuses_a_race_loss_despite_a_later_same_path_push",
+      "sim_s66_a_later_same_path_push_keeps_the_race_loss_excuse"
+    ]
+  },
+  "S67": {
+    "status": "live",
+    "oracle_symbols": [
+      "rename_source_parked"
+    ],
+    "pins": [
+      "p4_excuses_a_name_waiting_on_a_locked_rename_source",
+      "sim_s67_a_failed_rename_parks_its_missing_target"
+    ]
+  },
+  "S68": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_copy_descent"
+    ],
+    "pins": [
+      "x_copy_catches_a_rename_write_pair_behind_a_live_entry",
+      "x_copy_excuses_a_one_ident_copy_renamed_then_written"
+    ]
+  },
+  "S69": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_renames"
+    ],
+    "pins": [
+      "i3_rename_catches_a_follow_without_placement_bytes",
+      "i3_rename_excuses_a_placed_loser_following_r"
+    ]
+  },
+  "S71": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_trash_delete_of_another_key",
+      "i3_tomb_excuses_a_trash_path_delete_act"
+    ]
+  },
+  "S72": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_spelling"
+    ],
+    "pins": [
+      "x_spell_catches_a_file_at_a_stale_caps_path",
+      "x_spell_skips_tombstones"
+    ]
+  },
+  "S73": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_tomb_beside_an_exact_path_write",
+      "i3_tomb_excuses_a_merge_rewrite_at_another_spelling"
+    ]
+  },
+  "S74": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_vanish"
+    ],
+    "pins": [
+      "x_vanish_catches_a_tomb_of_the_renamed_key",
+      "x_vanish_skips_a_tomb_of_another_key"
+    ]
+  },
+  "S75": {
+    "status": "live",
+    "oracle_symbols": [
+      "writer_act_at_key"
+    ],
+    "pins": [
+      "p4_catches_a_name_when_the_rival_only_deleted",
+      "p4_excuses_a_name_when_a_rival_edit_won_the_key"
+    ]
+  },
+  "S78": {
+    "status": "live",
+    "oracle_symbols": [
+      "move_to_r_path"
+    ],
+    "pins": [
+      "i3_rename_catches_a_first_claim_after_a_writer_create",
+      "i3_rename_excuses_a_first_claim_after_an_external_reid"
+    ]
+  },
+  "S79": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_twins"
+    ],
+    "pins": [
+      "i4_reid_excuses_a_folder_merge_survivor"
+    ]
+  },
+  "S87": {
+    "status": "live",
+    "oracle_symbols": [
+      "blind_dodge_chain",
+      "dodge_race_claim"
+    ],
+    "pins": [
+      "i3_rename_catches_a_blind_dodge_with_entries_showing_it",
+      "i3_rename_catches_a_dodge_onto_an_earlier_claim",
+      "i3_rename_excuses_a_blind_dodge_onto_a_same_op_claim"
+    ]
+  },
+  "S88": {
+    "status": "live",
+    "oracle_symbols": [
+      "rot_pending"
+    ],
+    "pins": [
+      "i2_catches_a_rot_key_never_fetched",
+      "i2_excuses_a_rot_key_held_pending_without_an_entry"
+    ]
+  },
+  "S89": {
+    "status": "live",
+    "oracle_symbols": [
+      "first_sync_answer_discarded"
+    ],
+    "pins": [
+      "p4_catches_a_name_after_a_use_this_answer",
+      "p4_catches_a_name_with_no_first_sync_answer",
+      "p4_excuses_a_name_a_first_sync_answer_discarded"
+    ]
+  },
+  "S90": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_renames"
+    ],
+    "pins": [
+      "i3_rename_excuses_a_same_op_respelling_follow"
+    ]
+  },
+  "S91": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_renames"
+    ],
+    "pins": [
+      "i3_rename_catches_a_respelling_superseded_before_this_op",
+      "i3_rename_excuses_a_cross_fold_follow_of_r_current_then",
+      "i3_rename_excuses_a_follow_of_r_current_then_trash_superseded",
+      "i3_rename_excuses_a_follow_superseded_same_op"
+    ]
+  },
+  "S92": {
+    "status": "live",
+    "oracle_symbols": [
+      "dodge_chain_respelt"
+    ],
+    "pins": [
+      "i3_rename_catches_a_respelled_chain_with_no_tenant",
+      "i3_rename_excuses_a_dodge_chain_through_a_respelled_link"
+    ]
+  },
+  "S94": {
+    "status": "live",
+    "oracle_symbols": [
+      "blind_dodge_chain"
+    ],
+    "pins": [
+      "i3_rename_catches_a_blind_chain_whose_key_missed_onward",
+      "i3_rename_excuses_a_blind_chain_landed_onward_by_another_push"
+    ]
+  },
+  "S97": {
+    "status": "live",
+    "oracle_symbols": [
+      "grace_settled"
+    ],
+    "pins": [
+      "i3_rename_catches_a_dodge_inside_its_seen_grace",
+      "i3_rename_excuses_a_dodge_before_its_grace_was_seen"
+    ]
+  },
+  "S98": {
+    "status": "live",
+    "oracle_symbols": [
+      "revert_stale_entry"
+    ],
+    "pins": [
+      "i3_rename_catches_a_revert_to_a_current_entry_spelling",
+      "i3_rename_catches_a_revert_with_no_rejected_push",
+      "i3_rename_excuses_a_412_revert_to_the_stale_entry_spelling"
+    ]
+  },
+  "S100": {
+    "status": "rationale",
+    "oracle_symbols": [],
+    "pins": []
+  },
+  "S105": {
+    "status": "retired",
+    "oracle_symbols": [
+      "rot_unopenable"
+    ],
+    "pins": [
+      "i2_catches_a_file_behind_a_transient_unopenable",
+      "i2_wait_catches_a_transient_unopenable_with_no_new_version"
+    ]
+  },
+  "S109": {
+    "status": "live",
+    "oracle_symbols": [
+      "dodge_race_claim"
+    ],
+    "pins": [
+      "i3_rename_catches_a_vacate_onto_a_seen_target",
+      "i3_rename_excuses_a_vacate_onto_a_race_free_target"
+    ]
+  },
+  "S113": {
+    "status": "live",
+    "oracle_symbols": [
+      "frozen_behind_shadow"
+    ],
+    "pins": [
+      "i2_catches_a_download_behind_an_unshadowed_frozen_hold",
+      "i2_excuses_a_download_behind_a_frozen_hold",
+      "i2_wait_catches_a_frozen_hold_with_no_shadow",
+      "i2_wait_excuses_a_frozen_hold_behind_a_shadow"
+    ]
+  },
+  "S114": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_bases"
+    ],
+    "pins": [
+      "i2_base_catches_a_rot_key_never_fetched",
+      "i2_base_excuses_a_rot_key_held_pending"
+    ]
+  },
+  "S115": {
+    "status": "live",
+    "oracle_symbols": [
+      "rot_file_pending"
+    ],
+    "pins": [
+      "i2_catches_a_healthy_key_s_file_at_a_non_entry_path",
+      "i2_catches_a_rot_key_s_file_never_pushed",
+      "i2_excuses_a_rot_key_s_file_at_a_non_entry_path"
+    ]
+  },
+  "S116": {
+    "status": "live",
+    "oracle_symbols": [
+      "dodge_reid_chain"
+    ],
+    "pins": [
+      "i3_rename_catches_a_dodge_into_an_established_key",
+      "i3_rename_excuses_a_dodge_into_a_re_id_s_first_claim"
+    ]
+  },
+  "S141": {
+    "status": "live",
+    "oracle_symbols": [
+      "seeded_join"
+    ],
+    "pins": [
+      "i3_rename_catches_a_join_of_the_wrong_file",
+      "i3_rename_excuses_a_seeded_file_s_first_join"
+    ]
+  },
+  "S142": {
+    "status": "live",
+    "oracle_symbols": [
+      "dodge_fold_claim"
+    ],
+    "pins": [
+      "i3_rename_catches_a_first_claim_for_another_file",
+      "i3_rename_excuses_a_first_claim_at_the_dodge_fold"
+    ]
+  },
+  "S143": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_p4"
+    ],
+    "pins": [
+      "p4_catches_a_dodge_whose_holder_left_first",
+      "p4_excuses_a_dodge_whose_holder_tombed"
+    ]
+  },
+  "S147": {
+    "status": "live",
+    "oracle_symbols": [
+      "CASE_FOLDER_NOTICE",
+      "split_waits_behind_case_folder"
+    ],
+    "pins": [
+      "l2_catches_a_case_folder_split_with_a_non_straggler_file",
+      "l2_catches_a_case_folder_straggler_without_a_notice",
+      "l2_catches_a_case_folder_straggler_without_an_id_line",
+      "l2_excuses_a_split_behind_a_noticed_case_folder_straggler",
+      "sim_l2_a_case_folder_straggler_says_why_it_stays"
+    ]
+  },
+  "S170": {
+    "status": "rationale",
+    "oracle_symbols": [
+      "write_file"
+    ],
+    "pins": [
+      "sim_s170_a_pure_append_records_no_drop",
+      "sim_s170_a_true_create_records_no_drop",
+      "sim_s170_an_external_replace_with_loss_records_the_drop"
+    ]
+  },
+  "S171": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_removes",
+      "proof_key_linked"
+    ],
+    "pins": [
+      "i3_remove_catches_a_proof_key_entry_without_descent",
+      "i3_remove_catches_an_entryless_remove_citing_another_key_s_tomb",
+      "i3_remove_excuses_a_first_sync_remove_on_its_ident_link",
+      "i3_remove_excuses_an_entryless_path_remove_with_a_descending_proof"
+    ]
+  },
+  "S172": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_break_then_clobber_chain_at_another_path",
+      "i3_tomb_catches_a_break_then_clobber_chain_without_the_lineage",
+      "i3_tomb_catches_a_break_with_only_an_orphaning_drop",
+      "i3_tomb_excuses_a_break_then_clobber_chain"
+    ]
+  },
+  "S173": {
+    "status": "live",
+    "oracle_symbols": [
+      "p1_excused"
+    ],
+    "pins": [
+      "p1_catches_a_drop_whose_move_out_happened_elsewhere",
+      "p1_catches_a_move_out_and_recreate_whose_moved_file_lost_the_markers",
+      "p1_catches_a_recreate_before_its_move_out",
+      "p1_excuses_an_overwrite_after_a_move_out_and_recreate"
+    ]
+  },
+  "S174": {
+    "status": "live",
+    "oracle_symbols": [
+      "markerless_byte_touch",
+      "writer_op_unadopted"
+    ],
+    "pins": [
+      "p1_catches_a_byte_touch_after_its_displacer",
+      "p1_catches_a_byte_touch_that_changed_nothing",
+      "p1_catches_a_byte_touch_v_already_carries",
+      "p1_catches_a_marker_adding_touch_without_novelty",
+      "p1_excuses_a_displacement_behind_a_markerless_byte_touch"
+    ]
+  },
+  "S176": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_reids"
+    ],
+    "pins": [
+      "i4_reid_catches_a_reid_of_the_entry_holder",
+      "i4_reid_catches_a_reid_onto_a_live_ident",
+      "i4_reid_excuses_a_twin_loser_reid"
+    ]
+  },
+  "S177": {
+    "status": "live",
+    "oracle_symbols": [
+      "held_occupant",
+      "held_occupant_wait"
+    ],
+    "pins": [
+      "i2_catches_a_divergence_behind_a_lone_fold_file",
+      "i2_excuses_a_divergence_behind_a_fold_shadow",
+      "i2_wait_catches_a_key_behind_a_lone_fold_file",
+      "i2_wait_excuses_a_key_behind_a_fold_shadow"
+    ]
+  },
+  "S178": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_waiting"
+    ],
+    "pins": [
+      "i2_wait_catches_an_applying_record_off_its_lock",
+      "i2_wait_catches_an_unparked_key_beside_a_parked_one",
+      "i2_wait_excuses_an_applying_record_riding_a_park"
+    ]
+  },
+  "S179": {
+    "status": "live",
+    "oracle_symbols": [
+      "rot_ident_pending",
+      "rot_unopenable"
+    ],
+    "pins": [
+      "i2_catches_a_rotted_key_with_a_successor",
+      "i2_catches_a_rotted_key_without_its_hold",
+      "i2_catches_a_transit_corrupt_divergence",
+      "i2_excuses_a_rot_key_s_file_without_an_entry"
+    ]
+  },
+  "S180": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_reids"
+    ],
+    "pins": [
+      "i4_reid_catches_a_twin_loser_reid_of_the_flip_time_holder",
+      "i4_reid_excuses_a_twin_loser_reid_before_its_entry_arrived"
+    ]
+  },
+  "S181": {
+    "status": "live",
+    "oracle_symbols": [
+      "claim_fold_looked_free"
+    ],
+    "pins": [
+      "x_order_catches_a_claim_jumping_a_lost_vacater",
+      "x_order_catches_a_claim_jumping_a_stored_vacater",
+      "x_order_catches_a_claim_on_a_known_taken_fold",
+      "x_order_excuses_an_unstored_vacater_behind_a_free_fold"
+    ]
+  },
+  "S182": {
+    "status": "live",
+    "oracle_symbols": [
+      "p1_excused"
+    ],
+    "pins": [
+      "p1_catches_a_crash_push_with_no_fork_behind_it",
+      "p1_catches_a_twin_switch_past_a_moved_remote",
+      "p1_catches_a_twin_switch_whose_markers_died_at_the_push",
+      "p1_catches_a_twin_switch_with_no_crash",
+      "p1_excuses_a_crash_settle_twin_switch"
+    ]
+  },
+  "S183": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_p4"
+    ],
+    "pins": [
+      "p4_catches_a_join_whose_copy_misses_the_bytes",
+      "p4_catches_a_tracked_name_dropped_by_a_join",
+      "p4_excuses_an_untracked_name_dropped_by_a_join"
+    ]
+  },
+  "S184": {
+    "status": "live",
+    "oracle_symbols": [
+      "rename_lost_to_a_race"
+    ],
+    "pins": [
+      "i3_rename_catches_a_move_on_with_no_race",
+      "i3_rename_catches_a_race_loss_with_no_adopt",
+      "i3_rename_catches_a_race_loss_with_no_move_on",
+      "i3_rename_excuses_a_layout_placement_lost_to_a_race"
+    ]
+  },
+  "S210": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_i1b"
+    ],
+    "pins": [
+      "i1b_excuses_a_marker_the_receiver_itself_dropped"
+    ]
+  },
+  "S211": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_vanish"
+    ],
+    "pins": [
+      "x_vanish_skips_a_folder_respell"
+    ]
+  },
+  "S212": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_move_out_whose_dodge_never_created",
+      "i3_tomb_excuses_a_dodge_then_claim_crossing"
+    ]
+  },
+  "S213": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_rekeyed_trash_delete_from_elsewhere",
+      "i3_tomb_excuses_a_rekeyed_trash_delete"
+    ]
+  },
+  "S214": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_respelling_the_engine_never_renamed",
+      "i3_tomb_catches_a_respelling_without_an_id_change",
+      "i3_tomb_excuses_a_reidentify_at_another_spelling"
+    ]
+  },
+  "S215": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_removes",
+      "proof_key_linked"
+    ],
+    "pins": [
+      "i3_remove_catches_a_mismatched_remove_citing_no_tomb",
+      "i3_remove_excuses_a_mismatched_remove_on_its_proof_link",
+      "i3_remove_excuses_a_mismatched_remove_with_descent"
+    ]
+  },
+  "S250": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_clobber_without_the_user_move",
+      "i3_tomb_catches_a_moved_clobber_without_the_lineage",
+      "i3_tomb_excuses_a_moved_then_clobbered_vanish"
+    ]
+  },
+  "S251": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_move_away_whose_target_never_created",
+      "i3_tomb_catches_a_move_away_without_a_break",
+      "i3_tomb_excuses_a_break_then_move_away_reidentify"
+    ]
+  },
+  "S252": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_dodge_whose_target_never_created",
+      "i3_tomb_catches_a_dodge_without_a_break",
+      "i3_tomb_excuses_a_break_then_dodge_reidentify"
+    ]
+  },
+  "S253": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_late_create_without_a_break",
+      "i3_tomb_catches_a_strip_whose_file_never_came_back",
+      "i3_tomb_excuses_a_strip_then_late_create_reidentify"
+    ]
+  },
+  "S254": {
+    "status": "live",
+    "oracle_symbols": [
+      "writer_op_unadopted"
+    ],
+    "pins": [
+      "p1_catches_a_writer_op_at_another_spelling_on_a_sensitive_disk",
+      "p1_excuses_a_writer_op_at_another_spelling"
+    ]
+  },
+  "S255": {
+    "status": "live",
+    "oracle_symbols": [
+      "p1_excused"
+    ],
+    "pins": [
+      "p1_catches_a_partial_copy_without_a_writer_op",
+      "p1_excuses_a_full_copy_without_a_writer_op"
+    ]
+  },
+  "S256": {
+    "status": "live",
+    "oracle_symbols": [
+      "p1_excused"
+    ],
+    "pins": [
+      "p1_catches_a_displacement_where_remote_added_bytes",
+      "p1_excuses_a_displacement_where_remote_added_nothing"
+    ]
+  },
+  "S257": {
+    "status": "live",
+    "oracle_symbols": [
+      "adopted_own_write_moved"
+    ],
+    "pins": [
+      "i4_reid_catches_a_holder_moved_only_after_the_flip",
+      "i4_reid_catches_a_holder_moved_only_by_an_edit",
+      "i4_reid_excuses_a_holder_whose_entry_moved_without_a_batch"
+    ]
+  },
+  "S258": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_twins"
+    ],
+    "pins": [
+      "i4_catches_a_locked_twin_the_engine_wrote",
+      "i4_excuses_a_locked_twin_the_engine_never_wrote"
+    ]
+  },
+  "S259": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_waiting"
+    ],
+    "pins": [
+      "i2_wait_catches_a_wait_behind_an_answered_first_sync",
+      "i2_wait_catches_an_unlabelled_wait_behind_an_unanswered_first_sync",
+      "i2_wait_excuses_a_wait_behind_an_unanswered_first_sync"
+    ]
+  },
+  "S260": {
+    "status": "live",
+    "oracle_symbols": [
+      "order_converged_retry"
+    ],
+    "pins": [
+      "x_order_catches_a_retry_at_another_path",
+      "x_order_catches_a_retry_of_an_older_rounds_vacater",
+      "x_order_excuses_a_vacater_whose_retry_landed"
+    ]
+  },
+  "S290": {
+    "status": "live",
+    "oracle_symbols": [
+      "dropped_side_keys",
+      "path_key",
+      "tomb_path_meets"
+    ],
+    "pins": [
+      "i2_catches_a_fold_spelling_rot_on_a_sensitive_disk",
+      "i2_excuses_a_rot_key_at_a_fold_spelling_on_an_insensitive_disk"
+    ]
+  },
+  "S291": {
+    "status": "live",
+    "oracle_symbols": [
+      "locked_rename_into",
+      "locked_rename_source"
+    ],
+    "pins": [
+      "i2_and_base_excuse_a_locked_rename_source",
+      "i2_catches_a_locked_path_never_tried_as_a_rename_source",
+      "i2_catches_a_rename_source_unlocked",
+      "i2_wait_catches_applying_behind_an_unlocked_rename_source",
+      "i2_wait_excuses_applying_behind_a_locked_rename_source"
+    ]
+  },
+  "S292": {
+    "status": "live",
+    "oracle_symbols": [
+      "frozen_behind_foreign_shadow"
+    ],
+    "pins": [
+      "i2_wait_catches_a_freeze_behind_a_standing_winner",
+      "i2_wait_catches_a_freeze_behind_an_unidentified_shadow",
+      "i2_wait_catches_a_freeze_with_no_blocker",
+      "i2_wait_excuses_a_freeze_behind_a_foreign_shadow"
+    ]
+  },
+  "S293": {
+    "status": "live",
+    "oracle_symbols": [
+      "order_rejected_retry_clears"
+    ],
+    "pins": [
+      "x_order_catches_a_rejected_push_whose_retry_really_vacates",
+      "x_order_excuses_a_rejected_push_whose_retry_shows_no_vacate"
+    ]
+  },
+  "S301": {
+    "status": "live",
+    "oracle_symbols": [
+      "frozen_behind_broken_non_holder"
+    ],
+    "pins": [
+      "a_merge_blocked_by_a_broken_non_holder_names_its_wait",
+      "i2_excuses_a_frozen_key_behind_a_broken_non_holder"
+    ]
+  },
+  "S302": {
+    "status": "live",
+    "oracle_symbols": [
+      "frozen_behind_held_occupant"
+    ],
+    "pins": [
+      "a_download_blocked_by_an_unopenable_holder_names_its_wait",
+      "i2_wait_excuses_a_frozen_key_behind_an_r1_held_occupant"
+    ]
+  },
+  "S391": {
+    "status": "live",
+    "oracle_symbols": [
+      "tomb_path_meets"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_folded_delete_of_another_key_or_disk",
+      "i3_tomb_links_a_delete_spelled_the_disks_way"
+    ]
+  },
+  "S392": {
+    "status": "live",
+    "oracle_symbols": [
+      "moved_from_tomb"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_folded_move_of_another_file_or_disk",
+      "i3_tomb_links_a_move_out_spelled_the_disks_way"
+    ]
+  },
+  "S393": {
+    "status": "live",
+    "oracle_symbols": [
+      "placed_into_scope"
+    ],
+    "pins": [
+      "i3_tomb_catches_an_oid_key_holding_its_own_bytes",
+      "i3_tomb_excuses_a_folded_oid_shadow_of_another_keys_version"
+    ]
+  },
+  "S394": {
+    "status": "live",
+    "oracle_symbols": [
+      "p1_excused"
+    ],
+    "pins": [
+      "p1_catches_a_holder_push_without_its_reided_copy",
+      "p1_excuses_a_holder_push_beside_a_reided_download"
+    ]
+  },
+  "S395": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_p3"
+    ],
+    "pins": [
+      "p4_catches_a_parked_name_whose_lock_lifted_or_key_moved_on",
+      "p4_excuses_a_name_parked_behind_its_own_lock"
+    ]
+  },
+  "S396": {
+    "status": "live",
+    "oracle_symbols": [
+      "frozen_behind_broken_non_holder",
+      "frozen_entry_blocked"
+    ],
+    "pins": [
+      "i2_catches_a_frozen_key_behind_a_parseable_or_holding_blocker",
+      "i2_excuses_a_frozen_key_behind_a_broken_non_holder"
+    ]
+  },
+  "S397": {
+    "status": "live",
+    "oracle_symbols": [
+      "frozen_behind_held_occupant"
+    ],
+    "pins": [
+      "i2_wait_catches_a_frozen_key_behind_an_openable_occupant",
+      "i2_wait_excuses_a_frozen_key_behind_an_r1_held_occupant"
+    ]
+  },
+  "S410": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_bases"
+    ],
+    "pins": [
+      "i2_base_catches_a_tomb_squatter_no_live_entry_folds_to",
+      "i2_base_excuses_a_tomb_whose_file_a_respelled_live_entry_owns"
+    ]
+  },
+  "S450": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_another_program_s_move_without_a_lineage_clobber",
+      "i3_tomb_excuses_a_vanish_moved_and_clobbered_by_another_program"
+    ]
+  },
+  "S451": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_late_adoption_without_the_replaced_bytes",
+      "i3_tomb_excuses_a_dodge_whose_adoption_lands_after_the_tomb"
+    ]
+  },
+  "S452": {
+    "status": "live",
+    "oracle_symbols": [
+      "placed_into_scope"
+    ],
+    "pins": [
+      "i3_tomb_catches_an_oid_shadow_placed_apart_or_edited",
+      "i3_tomb_excuses_an_oid_shadow_the_layout_respelled_into_scope"
+    ]
+  },
+  "S453": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_p3",
+      "p3_tomb_holders",
+      "p3_tomb_parked_on_lock"
+    ],
+    "pins": [
+      "p3_catches_a_lock_park_linked_by_another_key_s_lock_at_the_trash_path",
+      "p3_catches_a_lock_park_pushed_back_live_or_held_unlocked_elsewhere",
+      "p3_catches_a_parked_delete_whose_lock_lifted_or_remove_never_went",
+      "p3_excuses_a_delete_parked_behind_another_device_s_lock",
+      "p3_excuses_a_trash_delete_parked_behind_the_key_s_lock",
+      "s453_shifted_467_parks_a_trash_delete_behind_the_holder_s_lock"
+    ]
+  },
+  "S454": {
+    "status": "live",
+    "oracle_symbols": [
+      "rival_won_at_key"
+    ],
+    "pins": [
+      "p4_catches_a_lost_name_whose_later_push_built_on_another_version",
+      "p4_catches_a_lost_name_whose_live_path_no_rival_placement_explains",
+      "p4_catches_a_name_whose_device_followed_a_later_rival",
+      "p4_excuses_a_lost_name_whose_device_then_followed_the_rival",
+      "p4_excuses_a_lost_name_whose_rival_the_layout_placed_on"
+    ]
+  },
+  "S471": {
+    "status": "superseded",
+    "oracle_symbols": [
+      "id_put_back"
+    ],
+    "pins": [
+      "i1c_catches_a_put_back_that_changes_more_than_the_id",
+      "i1c_excuses_an_id_only_put_back"
+    ]
+  },
+  "S472": {
+    "status": "superseded",
+    "oracle_symbols": [
+      "unparseable_rewrite_held"
+    ],
+    "pins": [
+      "i2_wait_catches_an_unparseable_hold_with_no_rewrite",
+      "i2_wait_excuses_an_unparseable_hold_on_an_external_rewrite"
+    ]
+  },
+  "S491": {
+    "status": "live",
+    "oracle_symbols": [
+      "arrived_after_left"
+    ],
+    "pins": [
+      "i4_reid_catches_a_reid_of_the_file_that_stayed",
+      "i4_reid_excuses_a_newcomer_at_the_path_its_entry_s_file_left"
+    ]
+  },
+  "S492": {
+    "status": "live",
+    "oracle_symbols": [
+      "p1_kept_elsewhere"
+    ],
+    "pins": [
+      "p1_catches_a_displacement_whose_markers_are_gone",
+      "p1_kept_reads_a_displacement_whose_markers_live_in_another_key"
+    ]
+  },
+  "S493": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_p4"
+    ],
+    "pins": [
+      "p4_catches_a_pushed_name_whose_join_copy_is_gone",
+      "p4_excuses_a_pushed_name_whose_join_copy_stands"
+    ]
+  },
+  "S495": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_lost_with_state",
+      "p3_stateless_delete"
+    ],
+    "pins": [
+      "p3_catches_a_delete_whose_tomb_went_before_the_state_loss",
+      "p3_excuses_a_delete_lost_with_the_vault_state"
+    ]
+  },
+  "S496": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_edit_beat_delete"
+    ],
+    "pins": [
+      "p3_catches_a_delete_a_case_only_folder_respell_beat",
+      "p3_catches_a_delete_a_same_bytes_respell_beat",
+      "p3_catches_a_delete_no_edit_beat",
+      "p3_catches_a_rename_beat_whose_move_was_already_sent",
+      "p3_excuses_a_delete_a_writer_s_rename_beat",
+      "p3_excuses_a_delete_an_edit_beat"
+    ]
+  },
+  "S497": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_key_brought_back",
+      "p3_other_device_brought_back",
+      "p4_moved_by_key"
+    ],
+    "pins": [
+      "p3_catches_a_delete_no_act_on_its_key_brought_back",
+      "p3_excuses_a_delete_the_writer_brought_back_by_key"
+    ]
+  },
+  "S498": {
+    "status": "live",
+    "oracle_symbols": [
+      "frozen_onesided_uncontested"
+    ],
+    "pins": [
+      "x_frozen_catches_a_push_behind_a_live_smaller_key",
+      "x_frozen_ignores_a_smaller_key_tombed_before_the_push"
+    ]
+  },
+  "S499": {
+    "status": "superseded",
+    "oracle_symbols": [
+      "adoption_recorded"
+    ],
+    "pins": [
+      "i4_opaque_catches_a_recorded_adoption_of_a_receipt",
+      "i4_opaque_spares_an_adoption_of_other_bytes_or_after_a_writer_act"
+    ]
+  },
+  "S510": {
+    "status": "non-excuse",
+    "oracle_symbols": [
+      "key_notices"
+    ],
+    "pins": []
+  },
+  "S530": {
+    "status": "live",
+    "oracle_symbols": [
+      "id_put_back"
+    ],
+    "pins": [
+      "i1c_catches_a_put_back_that_changes_more_than_the_id",
+      "i1c_excuses_an_id_only_put_back"
+    ]
+  },
+  "S531": {
+    "status": "live",
+    "oracle_symbols": [
+      "ours_first_stored"
+    ],
+    "pins": [
+      "p4_catches_a_name_a_rival_followed_after_it_landed",
+      "p4_passes_a_rival_move_that_landed_first"
+    ]
+  },
+  "S532": {
+    "status": "superseded",
+    "oracle_symbols": [
+      "p4_name_split"
+    ],
+    "pins": [
+      "p4_catches_a_name_the_devices_split_between_two_keys",
+      "p4_passes_a_name_every_device_agrees_on"
+    ]
+  },
+  "S533": {
+    "status": "live",
+    "oracle_symbols": [
+      "p4_moved_by_key"
+    ],
+    "pins": [
+      "p4_catches_a_later_act_that_did_not_move_the_key",
+      "p4_excuses_a_name_a_later_act_at_its_key_moved"
+    ]
+  },
+  "S534": {
+    "status": "live",
+    "oracle_symbols": [
+      "adoption_recorded"
+    ],
+    "pins": [
+      "i4_opaque_catches_a_recorded_adoption_of_a_receipt",
+      "i4_opaque_spares_an_adoption_of_other_bytes_or_after_a_writer_act"
+    ]
+  },
+  "S535": {
+    "status": "live",
+    "oracle_symbols": [
+      "unparseable_rewrite_held"
+    ],
+    "pins": [
+      "i2_wait_catches_an_unparseable_hold_with_no_rewrite",
+      "i2_wait_excuses_an_unparseable_hold_on_an_external_rewrite"
+    ]
+  },
+  "S552": {
+    "status": "non-excuse",
+    "oracle_symbols": [
+      "PARKED_NOTICE"
+    ],
+    "pins": []
+  },
+  "S570": {
+    "status": "live",
+    "oracle_symbols": [
+      "split_waits_behind_shadow"
+    ],
+    "pins": [
+      "l2_catches_a_split_with_no_shadow_notice",
+      "l2_excuses_a_split_whose_placement_waits_behind_a_shadow"
+    ]
+  },
+  "S571": {
+    "status": "live",
+    "oracle_symbols": [
+      "locked_key_file"
+    ],
+    "pins": [
+      "i2_rows_catch_a_wait_with_no_locked_file_of_the_key",
+      "i2_rows_excuse_a_key_whose_file_stays_locked"
+    ]
+  },
+  "S572": {
+    "status": "live",
+    "oracle_symbols": [
+      "p4_held_broken_taken"
+    ],
+    "pins": [
+      "p4_catches_a_held_broken_name_with_no_standing_copy",
+      "p4_excuses_a_held_broken_name_r7_3_took_with_its_copy"
+    ]
+  },
+  "S573": {
+    "status": "live",
+    "oracle_symbols": [
+      "ours_first_seq"
+    ],
+    "pins": [
+      "p4_orders_a_same_op_rival_by_the_log",
+      "p4_passes_a_same_op_rival_the_log_puts_first"
+    ]
+  },
+  "S574": {
+    "status": "live",
+    "oracle_symbols": [
+      "p4_name_split"
+    ],
+    "pins": [
+      "p4_catches_a_name_the_devices_split_between_two_keys",
+      "p4_passes_a_name_every_device_agrees_on"
+    ]
+  },
+  "S610": {
+    "status": "live",
+    "oracle_symbols": [
+      "held_tomb_bytes"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_clobber_of_other_bytes_or_lineage",
+      "i3_tomb_excuses_a_clobber_where_the_file_stood"
+    ]
+  },
+  "S611": {
+    "status": "live",
+    "oracle_symbols": [
+      "adopted_after_move"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_late_adoption_without_the_break_or_bytes",
+      "i3_tomb_excuses_a_break_moved_away_and_adopted_late"
+    ]
+  },
+  "S612": {
+    "status": "live",
+    "oracle_symbols": [
+      "joined_with_copy"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_key_change_join_without_its_copy",
+      "i3_tomb_excuses_a_key_change_joined_into_a_stored_key"
+    ]
+  },
+  "S613": {
+    "status": "live",
+    "oracle_symbols": [
+      "ident_unknown"
+    ],
+    "pins": [
+      "i3_remove_catches_a_fold_remove_of_a_known_ident",
+      "i3_remove_excuses_a_copied_file_with_an_unknown_ident_at_the_fold"
+    ]
+  },
+  "S614": {
+    "status": "live",
+    "oracle_symbols": [
+      "fold_held_before",
+      "free_name_of"
+    ],
+    "pins": [
+      "p4_catches_a_later_push_at_an_unrelated_or_unforced_name",
+      "p4_excuses_a_later_act_whose_push_took_its_free_name"
+    ]
+  },
+  "S615": {
+    "status": "live",
+    "oracle_symbols": [
+      "p4_case_respell_tombed"
+    ],
+    "pins": [
+      "p4_catches_a_move_lost_with_no_tomb_or_no_recreation",
+      "p4_excuses_a_move_that_lost_to_a_recreation_over_a_tomb"
+    ]
+  },
+  "S616": {
+    "status": "live",
+    "oracle_symbols": [
+      "p4_moved_inside_hold"
+    ],
+    "pins": [
+      "p4_catches_a_move_undone_with_an_entry_or_no_hold",
+      "p4_excuses_a_move_inside_an_unopened_hold_without_an_entry"
+    ]
+  },
+  "S617": {
+    "status": "live",
+    "oracle_symbols": [
+      "frozen_labelled"
+    ],
+    "pins": [
+      "i2_rows_catch_a_locked_wait_whose_key_carries_no_notice",
+      "i2_wait_catches_frozen_and_occupied_waits_with_no_notice"
+    ]
+  },
+  "S650": {
+    "status": "live",
+    "oracle_symbols": [
+      "copied_after_act"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_late_join_without_its_copy_or_bytes",
+      "i3_tomb_excuses_a_key_change_joined_after_the_tomb"
+    ]
+  },
+  "S651": {
+    "status": "live",
+    "oracle_symbols": [
+      "held_other_version"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_broken_move_without_its_copy_or_target",
+      "i3_tomb_excuses_a_broken_file_moved_onto_another_scene"
+    ]
+  },
+  "S652": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_spelt_dodge_without_the_bytes_or_break",
+      "i3_tomb_excuses_a_late_adoption_dodged_from_another_spelling"
+    ]
+  },
+  "S653": {
+    "status": "live",
+    "oracle_symbols": [
+      "moved_off_base"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_paired_crossing_sent_before_its_create",
+      "i3_tomb_excuses_an_unpaired_scope_crossing_created_late"
+    ]
+  },
+  "S654": {
+    "status": "live",
+    "oracle_symbols": [
+      "adopted_and_created"
+    ],
+    "pins": [
+      "i3_tomb_catches_an_opaque_tomb_without_its_adoption_or_markers",
+      "i3_tomb_excuses_an_opaque_key_adopted_into_a_new_key"
+    ]
+  },
+  "S655": {
+    "status": "live",
+    "oracle_symbols": [
+      "held_key_version"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_copy_over_other_bytes_or_lineage",
+      "i3_tomb_excuses_a_move_copied_over_by_another_program"
+    ]
+  },
+  "S656": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i4_opaque_catches_an_adoption_after_a_case_only_folder_move",
+      "i4_opaque_passes_an_adoption_after_an_edit_or_of_other_bytes"
+    ]
+  },
+  "S690": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_same_op_dodge_without_the_act_or_the_bytes",
+      "i3_tomb_excuses_a_rewrite_dodged_in_its_own_op"
+    ]
+  },
+  "S691": {
+    "status": "live",
+    "oracle_symbols": [
+      "dodge_chain"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_broken_dodge_chain_or_a_late_create",
+      "i3_tomb_excuses_a_crossing_created_down_a_dodge_chain"
+    ]
+  },
+  "S692": {
+    "status": "live",
+    "oracle_symbols": [
+      "pushed_as_target"
+    ],
+    "pins": [
+      "i3_tomb_catches_a_moved_push_without_its_bytes_key_or_break",
+      "i3_tomb_excuses_a_stripped_file_moved_onto_another_scene_and_pushed"
+    ]
+  },
+  "S694": {
+    "status": "live",
+    "oracle_symbols": [
+      "twin_formed",
+      "write_landed"
+    ],
+    "pins": [
+      "i4_catches_a_locked_twin_written_after_it_formed",
+      "i4_excuses_a_locked_twin_whose_writes_never_landed"
+    ]
+  },
+  "S695": {
+    "status": "live",
+    "oracle_symbols": [
+      "move_to_r_path"
+    ],
+    "pins": [
+      "i3_rename_catches_a_held_key_moved_inside_the_grace_or_off_r",
+      "i3_rename_excuses_a_reuse_delivering_a_key_the_device_never_held"
+    ]
+  },
+  "S696": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_twins"
+    ],
+    "pins": [
+      "i4_excuses_a_locked_twin_whose_holder_got_its_own_version"
+    ]
+  },
+  "S697": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_p3",
+      "p3_act_names_key"
+    ],
+    "pins": [
+      "p3_catches_a_delete_after_an_edit_of_another_scene",
+      "p3_catches_a_delete_whose_unadopted_edit_landed_elsewhere",
+      "p3_excuses_a_delete_whose_unadopted_edit_was_superseded",
+      "p3_excuses_an_edit_elsewhere_before_the_delete_by_key"
+    ]
+  },
+  "S698": {
+    "status": "live",
+    "oracle_symbols": [
+      "shadowed_live_applies"
+    ],
+    "pins": [
+      "i3_rename_catches_a_relive_shaped_rename_with_no_live_key",
+      "i3_rename_catches_a_shadowed_live_key_matching_r_under_grace",
+      "i3_rename_catches_a_shadowed_live_key_with_an_older_move",
+      "i3_rename_catches_a_shadowed_live_key_with_an_own_move",
+      "i3_rename_catches_a_shadowed_live_key_with_an_unrelated_source",
+      "i3_rename_defers_to_a_tried_stamp_over_the_shadow",
+      "i3_rename_excuses_a_shadowed_live_key_applying_a_remote_move"
+    ]
+  },
+  "S699": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_stateless_delete"
+    ],
+    "pins": [
+      "p3_catches_a_stateless_delete_with_a_word_between",
+      "p3_excuses_a_delete_after_a_stateless_window",
+      "p3_excuses_lost_pages_in_a_stateless_window",
+      "p3_requires_the_stateless_delete_tomb_and_writeback_proofs",
+      "s699_records_get_put_and_upload_as_non_pages",
+      "s699_records_lost_and_answered_pages",
+      "s699_seed_581_hosted",
+      "s699_seed_581_list_only"
+    ]
+  },
+  "S700": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_move_beat_tomb",
+      "p3_other_device_brought_back"
+    ],
+    "pins": [
+      "p3_catches_a_case_only_respell_beating_a_tomb",
+      "p3_catches_a_move_beating_a_tomb_without_its_evidence",
+      "p3_catches_a_move_whose_child_line_passes_through_a_tomb",
+      "p3_catches_a_move_whose_mover_renamed_around_the_push",
+      "p3_catches_a_move_whose_push_cites_no_tomb_or_never_came_back",
+      "p3_catches_a_move_whose_push_left_the_renamed_folder",
+      "p3_excuses_a_delete_a_writer_s_rename_beat_over_the_tomb",
+      "p3_excuses_a_delete_whose_mover_push_revived_through_its_child"
+    ]
+  },
+  "S701": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_stale_delete_unadopted"
+    ],
+    "pins": [
+      "p3_catches_a_stale_delete_a_case_only_respell_beat",
+      "p3_catches_a_stale_delete_that_was_adopted_or_sent",
+      "p3_catches_a_stale_delete_whose_entry_had_moved_on",
+      "p3_catches_a_stale_delete_with_no_writer_change_behind_it",
+      "p3_excuses_a_delete_of_a_scene_moved_before_it_landed"
+    ]
+  },
+  "S702": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_tomb_unopenable",
+      "p3_twin_delete"
+    ],
+    "pins": [
+      "p3_catches_a_twin_delete_that_breaks_a_clause",
+      "p3_excuses_a_delete_of_a_later_born_same_id_twin"
+    ]
+  },
+  "S703": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_act_names_key",
+      "p3_other_device_brought_back"
+    ],
+    "pins": [
+      "p3_catches_a_rename_beat_whose_move_was_already_held",
+      "p3_catches_a_return_a_case_only_respell_brought_back",
+      "p3_catches_a_return_with_no_writer_change_behind_it",
+      "p3_excuses_a_delete_another_device_s_edit_beat",
+      "p3_excuses_a_delete_another_device_s_rename_beat"
+    ]
+  },
+  "S704": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_deleted_stale_copy"
+    ],
+    "pins": [
+      "p3_excuses_a_delete_of_a_stale_copy",
+      "p3_excuses_only_an_unchanged_respell_after_a_stale_copy_delete",
+      "s704_excuses_standard_571_only_while_the_respell_keeps_the_base_bytes"
+    ]
+  },
+  "S705": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_tomb_unopenable"
+    ],
+    "pins": [
+      "sim_p3_excuses_a_tomb_that_rotted_at_rest"
+    ]
+  },
+  "S706": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_copy_dodged",
+      "p3_copy_survives"
+    ],
+    "pins": [
+      "s706_shifted_474_follows_the_engine_s_dodge_of_the_copy",
+      "sim_p3_excuses_a_delete_whose_same_id_copy_stays"
+    ]
+  },
+  "S707": {
+    "status": "live",
+    "oracle_symbols": [
+      "p4_case_respell_tombed"
+    ],
+    "pins": [
+      "sim_p4_excuses_a_case_respell_that_lost_to_a_delete"
+    ]
+  },
+  "S708": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_tomb_frozen"
+    ],
+    "pins": [
+      "sim_p3_excuses_a_tomb_frozen_behind_a_held_name"
+    ]
+  },
+  "S709": {
+    "status": "live",
+    "oracle_symbols": [
+      "p3_copy_took_key_after_crash"
+    ],
+    "pins": [
+      "sim_p3_excuses_a_copy_that_took_the_key_after_a_crash"
+    ]
+  },
+  "S710": {
+    "status": "live",
+    "oracle_symbols": [
+      "first_sync_removed_tombed"
+    ],
+    "pins": [
+      "sim_p4_excuses_a_name_a_first_sync_removed_with_its_tomb"
+    ]
+  },
+  "S711": {
+    "status": "live",
+    "oracle_symbols": [
+      "rival_won_at_key",
+      "same_tick_race_followed"
+    ],
+    "pins": [
+      "p4_catches_a_refused_push_from_another_round_or_counter",
+      "p4_excuses_a_same_tick_race_our_device_lost_then_followed"
+    ]
+  },
+  "S712": {
+    "status": "live",
+    "oracle_symbols": [
+      "same_fold_intermediate_carry"
+    ],
+    "pins": [
+      "i3_rename_catches_a_follow_followed_by_a_lost_file",
+      "i3_rename_catches_a_hop_followed_by_a_lost_file",
+      "i3_rename_excuses_a_same_fold_intermediate_apply_carry",
+      "i3_rename_excuses_a_same_fold_pre_ratified_follow"
+    ]
+  },
+  "S713": {
+    "status": "live",
+    "oracle_symbols": [
+      "masked_source_follow"
+    ],
+    "pins": [
+      "i3_rename_catches_a_masked_move_over_owed_text",
+      "i3_rename_excuses_a_masked_source_follow"
+    ]
+  },
+  "S714": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_removes"
+    ],
+    "pins": [
+      "l35_oracle_checks_the_copied_first_sync_pair_against_its_tomb"
+    ]
+  },
+  "S715": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_tombs",
+      "moved_from_tomb"
+    ],
+    "pins": [
+      "i3_tomb_catches_an_unlinked_or_uncrossed_move_under_placement",
+      "i3_tomb_excuses_a_crossing_move_from_placement_s_path"
+    ]
+  },
+  "S716": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_renames"
+    ],
+    "pins": [
+      "i3_rename_catches_a_same_tick_stepping_stone_out_of_order_or_off_r",
+      "i3_rename_excuses_a_same_tick_stepping_stone_by_batch_order"
+    ]
+  },
+  "S717": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_renames",
+      "dirsplit_fold_intermediate",
+      "same_fold_intermediate_carry"
+    ],
+    "pins": [
+      "i3_rename_catches_a_fold_intermediate_outside_dirsplit_grace_or_off_r",
+      "i3_rename_excuses_a_dirsplit_fold_intermediate_respelling"
+    ]
+  },
+  "S718": {
+    "status": "live",
+    "oracle_symbols": [
+      "frozen_behind_unopened_holder"
+    ],
+    "pins": [
+      "i2_wait_catches_a_frozen_key_behind_an_openable_entry_less_holder",
+      "i2_wait_catches_a_frozen_key_whose_blocker_names_no_held_key",
+      "i2_wait_catches_an_unlabelled_wait_behind_an_entry_less_holder",
+      "i2_wait_excuses_a_frozen_key_behind_an_entry_less_r1_held_holder"
+    ]
+  },
+  "S719": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_p3",
+      "p3_act_names_key",
+      "p3_other_device_brought_back"
+    ],
+    "pins": [
+      "s719_shifted_455_counts_a_fence_break_reconcile_gave_back",
+      "sim_p3_counts_an_id_strip_at_the_keys_path_as_the_keys_edit"
+    ]
+  },
+  "S720": {
+    "status": "live",
+    "oracle_symbols": [
+      "proof_key_linked",
+      "remove_entry",
+      "removed_file_key"
+    ],
+    "pins": [
+      "i3_remove_catches_an_out_of_scope_remove_citing_its_id_line_s_key",
+      "i3_remove_excuses_an_out_of_scope_first_sync_remove_on_its_path_key",
+      "s720_standard_739_keys_an_out_of_scope_remove_by_its_path"
+    ]
+  },
+  "S721": {
+    "status": "live",
+    "oracle_symbols": [
+      "placed_base_remove"
+    ],
+    "pins": [
+      "s721_standard_754_removes_a_placed_base_under_an_unseen_tomb",
+      "sim_a_line_ending_flip_at_a_respelled_placement_loses_to_a_newer_tomb"
+    ]
+  },
+  "S722": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_frozen",
+      "frozen_group_winner"
+    ],
+    "pins": [
+      "s722_shifted_485_pushes_its_fold_group_s_winner",
+      "s722_standard_739_pushes_its_fold_group_s_winner"
+    ]
+  },
+  "S723": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_renames",
+      "dodge_left_by_tomb"
+    ],
+    "pins": [
+      "s723_standard_754_dodges_a_claim_that_left_under_its_tomb"
+    ]
+  },
+  "S724": {
+    "status": "live",
+    "oracle_symbols": [
+      "check_blob_promise"
+    ],
+    "pins": [
+      "a_skewed_clock_ages_proofs_on_its_own_time",
+      "hp_anchor_and_vouched_promise_require_a_matching_marker_and_anchor",
+      "hp_promise_ages_own_bytes_at_30_days_plus_the_skew_fall_between_events"
+    ]
+  },
+  "S725": {
+    "status": "live",
+    "oracle_symbols": [
+      "ProofEvidence::echoed",
+      "own_bytes",
+      "reply_records"
+    ],
+    "pins": [
+      "an_echo_of_a_first_create_is_read_and_not_excused",
+      "hp_promise_needs_true_bytes_of_the_last_stated_tuple",
+      "hp_promise_reads_the_writers_own_events_in_the_appends_session_and_epoch"
+    ]
+  },
+  "S726": {
+    "status": "no-excuse",
+    "oracle_symbols": [
+      "own_bytes",
+      "reply_records"
+    ],
+    "pins": [
+      "every_receipt_lie_on_a_history_create_publishes_with_no_hp_finding",
+      "hp_promise_needs_true_bytes_of_the_last_stated_tuple"
+    ]
+  },
+  "S727": {
+    "status": "live",
+    "oracle_symbols": [
+      "LISTINGS_MAX",
+      "ListingSeen"
+    ],
+    "pins": [
+      "b1_m3_pre_anchor_disputes_and_lost_anchor_retries_raise_no_finding",
+      "live_receipt_lies_raise_no_finding",
+      "s727_a_listing_a_budget_pause_refused_is_no_listing"
+    ]
+  },
+  "S728": {
+    "status": "live",
+    "oracle_symbols": [
+      "ListingSeen::mismatch_relist",
+      "ReadMismatchTracker"
+    ],
+    "pins": [
+      "issue_18_history_clock_seeds_147_331_467_pass_all_delays",
+      "s728_mismatch_relist_excuses_one_provoked_listing_only",
+      "s728_tracker_requires_repeated_mismatch_and_grants_one_shot_credit"
+    ]
+  }
+}

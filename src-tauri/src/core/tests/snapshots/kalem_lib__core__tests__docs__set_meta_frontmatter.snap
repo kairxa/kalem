@@ -1,0 +1,19 @@
+---
+source: src/core/tests/docs.rs
+expression: "String::from_utf8(frontmatter_of(&after)).unwrap()"
+---
+---
+id: k7f3q2xd
+title: Stasiun Gambir
+label: scene
+status: revised
+synopsis: Mara menunggu kereta terakhir. Kai tidak datang.
+keywords: [malam]
+target: 2500
+meta:
+  mood: sendu
+  pov: m4ta8ke1
+  story_date: 14 Jul 1998, malam
+  story_sort: 1998-07-14T22
+  plotlines: [main, kai-letters]
+---

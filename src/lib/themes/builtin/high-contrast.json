@@ -1,0 +1,41 @@
+{
+  "kalem_theme": 1,
+  "id": "high-contrast",
+  "name": {
+    "en": "High contrast",
+    "id": "Kontras tinggi"
+  },
+  "base": "dark",
+  "author": "Kalem",
+  "tokens": {
+    "bg": "oklch(0.13 0.004 70)",
+    "bg-rail": "oklch(0.1 0.003 70)",
+    "bg-drawer": "oklch(0.155 0.005 72)",
+    "bg-raise": "oklch(0.19 0.006 74)",
+    "bg-hover": "oklch(0.235 0.008 74)",
+    "line": "oklch(0.58 0.01 75)",
+    "line-soft": "oklch(0.4 0.008 72)",
+    "ink": "oklch(0.98 0.008 85)",
+    "ink-2": "oklch(0.9 0.01 82)",
+    "ink-3": "oklch(0.8 0.01 78)",
+    "ink-dim": "oklch(0.76 0.01 75)",
+    "akari": "oklch(0.88 0.16 92)",
+    "shu": "oklch(0.76 0.15 30)",
+    "kaki": "oklch(0.82 0.11 55)",
+    "koke": "oklch(0.84 0.13 145)",
+    "ai": "oklch(0.8 0.1 240)",
+    "fuji": "oklch(0.82 0.1 310)",
+    "kuchiba": "oklch(0.83 0.1 75)",
+    "nezumi": "oklch(0.78 0.012 75)",
+    "seiji": "oklch(0.83 0.09 190)",
+    "chart-ink": "oklch(0.62 0.08 240)",
+    "chart-neg": "oklch(0.58 0.01 75)",
+    "close-hover": "oklch(0.55 0.19 27)",
+    "shadow": "#000000",
+    "glow": "oklch(0.88 0.16 92 / 0.02)",
+    "glow-focus": "oklch(0.88 0.16 92 / 0.03)",
+    "glow-welcome": "oklch(0.88 0.16 92 / 0.025)",
+    "focus-ring": "oklch(0.88 0.16 92)",
+    "focus-ring-width": "2px"
+  }
+}

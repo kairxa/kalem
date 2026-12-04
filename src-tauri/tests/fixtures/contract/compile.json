@@ -1,0 +1,1883 @@
+{
+  "about": "M5a contract (ARCHITECTURE §12 M5a, src/lib/ipc/contract.md § Compile). Seed cases written by the tech lead; the rust-compile track adds cases and both sides must pass every one: Rust (core/tests/compile.rs) and the mock (src/dev/mock-compile.test.ts). `config`: kalem.yaml text → compile_config(). `set`: kalem.yaml text + compile_config_set(config) → the exact file text after, and the config read back equals `config`. `include`: a doc's file (or a folder's _folder.yaml) + doc_set_meta(id, patch) → the exact text after (null = no write). `walk`: the docs each scope compiles, in order, and how many it leaves out.",
+  "defaults": [
+    {
+      "format": "md",
+      "scope": {
+        "kind": "manuscript"
+      },
+      "front_matter": true,
+      "paragraphs": "spaced",
+      "page": "a5",
+      "font": "Libertinus Serif",
+      "running_heads": false,
+      "page_numbers": false,
+      "comments": "drop",
+      "suggestions": "accept"
+    },
+    {
+      "format": "html",
+      "scope": {
+        "kind": "manuscript"
+      },
+      "front_matter": true,
+      "paragraphs": "book",
+      "page": "a5",
+      "font": "Libertinus Serif",
+      "running_heads": false,
+      "page_numbers": false,
+      "comments": "drop",
+      "suggestions": "accept"
+    },
+    {
+      "format": "docx",
+      "scope": {
+        "kind": "manuscript"
+      },
+      "front_matter": true,
+      "paragraphs": "book",
+      "page": "a4",
+      "font": "Times New Roman",
+      "running_heads": true,
+      "page_numbers": true,
+      "comments": "drop",
+      "suggestions": "accept"
+    },
+    {
+      "format": "epub",
+      "scope": {
+        "kind": "manuscript"
+      },
+      "front_matter": true,
+      "paragraphs": "book",
+      "page": "a5",
+      "font": "Libertinus Serif",
+      "running_heads": false,
+      "page_numbers": false,
+      "comments": "drop",
+      "suggestions": "accept"
+    },
+    {
+      "format": "pdf",
+      "scope": {
+        "kind": "manuscript"
+      },
+      "front_matter": true,
+      "paragraphs": "book",
+      "page": "a5",
+      "font": "Libertinus Serif",
+      "running_heads": true,
+      "page_numbers": true,
+      "comments": "drop",
+      "suggestions": "accept"
+    }
+  ],
+  "config": [
+    {
+      "name": "no author, no compile section: five defaults, last null",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\n",
+      "expect": {
+        "author": null,
+        "last": null,
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "author and one pdf line; the other formats default",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: pdf\n  pdf: { scope: { kind: collection, id: needsrev }, front_matter: false, paragraphs: spaced, page: trade, font: EB Garamond, running_heads: false, page_numbers: true }\n",
+      "expect": {
+        "author": "Ayu Lestari",
+        "last": "pdf",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "collection",
+              "id": "needsrev"
+            },
+            "front_matter": false,
+            "paragraphs": "spaced",
+            "page": "trade",
+            "font": "EB Garamond",
+            "running_heads": false,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lenient: unknown last, unknown page, a non-string font, a folder scope without id, a block-style preset, a blank author; never a format error",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: \"  \"\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: odt\n  pdf: { page: b5, font: 12, scope: { kind: folder } }\n  epub:\n    front_matter: false\n    paragraphs: spaced\n",
+      "expect": {
+        "author": null,
+        "last": null,
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": false,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "M6a: comments and suggestions read from a line",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true, comments: keep, suggestions: marked }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n",
+      "expect": {
+        "author": "Ayu Lestari",
+        "last": "md",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "keep",
+            "suggestions": "marked"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "M6a: an unknown comments or suggestions value reads as the default (logged)",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false, comments: 3 }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true, comments: maybe, suggestions: yes }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n",
+      "expect": {
+        "author": "Ayu Lestari",
+        "last": "md",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      }
+    }
+  ],
+  "set": [
+    {
+      "name": "first set: author after title, the compile block at the end, last first, all five lines in format order",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\n",
+      "config": {
+        "author": "Ayu Lestari",
+        "last": "pdf",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "trade",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: pdf\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: trade, font: Libertinus Serif, running_heads: true, page_numbers: true }\n"
+    },
+    {
+      "name": "a changed font and last: exactly those two lines change",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: pdf\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: trade, font: Libertinus Serif, running_heads: true, page_numbers: true }\n",
+      "config": {
+        "author": "Ayu Lestari",
+        "last": "docx",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "EB Garamond",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "trade",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: docx\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: EB Garamond, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: trade, font: Libertinus Serif, running_heads: true, page_numbers: true }\n"
+    },
+    {
+      "name": "author null removes its line, nothing else changes",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: docx\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: EB Garamond, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: trade, font: Libertinus Serif, running_heads: true, page_numbers: true }\n",
+      "config": {
+        "author": null,
+        "last": "docx",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "EB Garamond",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "trade",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: docx\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: EB Garamond, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: trade, font: Libertinus Serif, running_heads: true, page_numbers: true }\n"
+    },
+    {
+      "name": "comments, unknown keys (in compile: and inside a preset line) stay; missing formats are appended in format order",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\n# compile presets, hand-tuned\ncompile:\n  # the paperback\n  last: md\n  pdf: { scope: { kind: folder, id: chap0001 }, front_matter: false, paragraphs: spaced, page: letter, font: Libertinus Serif, running_heads: false, page_numbers: true, bleed: 3mm }\n  odt: { font: Arial }\n",
+      "config": {
+        "author": null,
+        "last": "pdf",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "folder",
+              "id": "chap0001"
+            },
+            "front_matter": false,
+            "paragraphs": "spaced",
+            "page": "a4",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\n# compile presets, hand-tuned\ncompile:\n  # the paperback\n  last: pdf\n  pdf: { scope: { kind: folder, id: chap0001 }, front_matter: false, paragraphs: spaced, page: a4, font: Libertinus Serif, running_heads: false, page_numbers: true, bleed: 3mm }\n  odt: { font: Arial }\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n"
+    },
+    {
+      "name": "a block-style entry becomes one line; a missing last: goes first in the block; missing formats are appended",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  epub:\n    front_matter: false\n    paragraphs: spaced\n",
+      "config": {
+        "author": null,
+        "last": "epub",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: epub\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n"
+    },
+    {
+      "name": "an unchanged config writes nothing",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n",
+      "config": {
+        "author": "Ayu Lestari",
+        "last": "md",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n"
+    },
+    {
+      "name": "author: added right after title:; the compile lines stay as they are",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n",
+      "config": {
+        "author": "Ayu Lestari",
+        "last": "md",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n"
+    },
+    {
+      "name": "last: null removes its line; a changed preset line is rewritten in place",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: pdf\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n",
+      "config": {
+        "author": null,
+        "last": null,
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "trade",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: trade, font: Libertinus Serif, running_heads: true, page_numbers: true }\n"
+    },
+    {
+      "name": "a changed one-line entry keeps its trailing comment (last: and a preset line); missing formats are appended",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\ncompile:\n  last: pdf  # what I use\n  pdf: { page: a5 }  # the paperback\n",
+      "config": {
+        "author": null,
+        "last": "epub",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "trade",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\ncompile:\n  last: epub  # what I use\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: trade, font: Libertinus Serif, running_heads: true, page_numbers: true }  # the paperback\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n"
+    },
+    {
+      "name": "M6a: comments: keep on the docx line is written after page_numbers (one changed line)",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n",
+      "config": {
+        "author": "Ayu Lestari",
+        "last": "md",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "keep",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true, comments: keep }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n"
+    },
+    {
+      "name": "M6a: set back to drop, the key leaves the line",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true, comments: keep }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n",
+      "config": {
+        "author": "Ayu Lestari",
+        "last": "md",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n"
+    },
+    {
+      "name": "M6a: suggestions: marked and reject, each on its own line",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n",
+      "config": {
+        "author": "Ayu Lestari",
+        "last": "md",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "marked"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "reject"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false, suggestions: marked }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true, suggestions: reject }\n"
+    },
+    {
+      "name": "M6a: an unchanged config holding both keys writes nothing",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true, comments: keep, suggestions: marked }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n",
+      "config": {
+        "author": "Ayu Lestari",
+        "last": "md",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "keep",
+            "suggestions": "marked"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true, comments: keep, suggestions: marked }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }\n"
+    },
+    {
+      "name": "M6a: the keys go before unknown keys",
+      "yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true, bleed: 3mm }\n",
+      "config": {
+        "author": "Ayu Lestari",
+        "last": "md",
+        "presets": [
+          {
+            "format": "md",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "spaced",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "html",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "docx",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a4",
+            "font": "Times New Roman",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "epub",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": false,
+            "page_numbers": false,
+            "comments": "drop",
+            "suggestions": "accept"
+          },
+          {
+            "format": "pdf",
+            "scope": {
+              "kind": "manuscript"
+            },
+            "front_matter": true,
+            "paragraphs": "book",
+            "page": "a5",
+            "font": "Libertinus Serif",
+            "running_heads": true,
+            "page_numbers": true,
+            "comments": "drop",
+            "suggestions": "marked"
+          }
+        ]
+      },
+      "expect_yaml": "format: 1\nid: fixcomp1\ntitle: Bintang Jatuh\nauthor: Ayu Lestari\nlang: id\ntargets: {project: 90000, session: 1000, unit: words}\nstatuses: [todo, draft, revised, done]\ncompile:\n  last: md\n  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }\n  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }\n  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true, suggestions: marked, bleed: 3mm }\n"
+    }
+  ],
+  "include": [
+    {
+      "name": "compile: false on a doc: one line appended to the frontmatter",
+      "path": "manuscript/Bab 1/Platform at Dusk.md",
+      "text": "---\nid: scen0001\ntitle: Platform at Dusk\nstatus: done\n---\nRain drummed on the roof.\n",
+      "patch": {
+        "compile": false
+      },
+      "expect": "---\nid: scen0001\ntitle: Platform at Dusk\nstatus: done\ncompile: false\n---\nRain drummed on the roof.\n"
+    },
+    {
+      "name": "compile: null removes that line (included again)",
+      "path": "manuscript/Bab 1/Platform at Dusk.md",
+      "text": "---\nid: scen0001\ntitle: Platform at Dusk\nstatus: done\ncompile: false\n---\nRain drummed on the roof.\n",
+      "patch": {
+        "compile": null
+      },
+      "expect": "---\nid: scen0001\ntitle: Platform at Dusk\nstatus: done\n---\nRain drummed on the roof.\n"
+    },
+    {
+      "name": "compile: true on an included doc writes nothing",
+      "path": "manuscript/Bab 1/Platform at Dusk.md",
+      "text": "---\nid: scen0001\ntitle: Platform at Dusk\n---\nRain.\n",
+      "patch": {
+        "compile": true
+      },
+      "expect": null
+    },
+    {
+      "name": "a folder: compile: false appended to _folder.yaml",
+      "path": "manuscript/Bab 2/_folder.yaml",
+      "text": "id: chap0002\ntitle: Bab 2\norder: [scen0004]\n",
+      "patch": {
+        "compile": false
+      },
+      "expect": "id: chap0002\ntitle: Bab 2\norder: [scen0004]\ncompile: false\n"
+    },
+    {
+      "name": "compile: false goes after a meta block (the last frontmatter line)",
+      "path": "manuscript/Bab 1/Platform at Dusk.md",
+      "text": "---\nid: scen0001\ntitle: Platform at Dusk\nmeta:\n  pov: m4ta8ke1\n---\nRain.\n",
+      "patch": {
+        "compile": false
+      },
+      "expect": "---\nid: scen0001\ntitle: Platform at Dusk\nmeta:\n  pov: m4ta8ke1\ncompile: false\n---\nRain.\n"
+    },
+    {
+      "name": "a CRLF doc stays CRLF",
+      "path": "manuscript/Bab 1/Platform at Dusk.md",
+      "text": "---\r\nid: scen0001\r\ntitle: Platform at Dusk\r\n---\r\nRain.\r\n",
+      "patch": {
+        "compile": false
+      },
+      "expect": "---\r\nid: scen0001\r\ntitle: Platform at Dusk\r\ncompile: false\r\n---\r\nRain.\r\n"
+    },
+    {
+      "name": "compile: true on an excluded folder removes its line",
+      "path": "manuscript/Bab 2/_folder.yaml",
+      "text": "id: chap0002\ntitle: Bab 2\ncompile: false\norder: [scen0004]\n",
+      "patch": {
+        "compile": true
+      },
+      "expect": "id: chap0002\ntitle: Bab 2\norder: [scen0004]\n"
+    },
+    {
+      "name": "a hand-written compile: true goes with { compile: null } (only false is ever written)",
+      "path": "manuscript/Bab 1/Platform at Dusk.md",
+      "text": "---\nid: scen0001\ntitle: Platform at Dusk\ncompile: true\nstatus: done\n---\nRain.\n",
+      "patch": {
+        "compile": null
+      },
+      "expect": "---\nid: scen0001\ntitle: Platform at Dusk\nstatus: done\n---\nRain.\n"
+    },
+    {
+      "name": "a hand-written compile: true becomes compile: false in place",
+      "path": "manuscript/Bab 2/_folder.yaml",
+      "text": "id: chap0002\ntitle: Bab 2\ncompile: true\norder: [scen0004]\n",
+      "patch": {
+        "compile": false
+      },
+      "expect": "id: chap0002\ntitle: Bab 2\ncompile: false\norder: [scen0004]\n"
+    }
+  ],
+  "walk": {
+    "tree": [
+      {
+        "id": "part0001",
+        "folder": true,
+        "title": "Part A",
+        "children": [
+          {
+            "id": "chap0001",
+            "folder": true,
+            "title": "Ch 1",
+            "children": [
+              {
+                "id": "scen0001",
+                "title": "S1",
+                "body": "One.\n"
+              },
+              {
+                "id": "scen0002",
+                "title": "S2",
+                "compile": false,
+                "body": "Two.\n"
+              },
+              {
+                "id": "scen0003",
+                "title": "S3",
+                "type": "vn",
+                "body": "MARA: Three.\n"
+              }
+            ]
+          },
+          {
+            "id": "chap0002",
+            "folder": true,
+            "title": "Ch 2",
+            "compile": false,
+            "children": [
+              {
+                "id": "scen0004",
+                "title": "S4",
+                "body": "Four.\n"
+              }
+            ]
+          },
+          {
+            "id": "scen0005",
+            "title": "S5",
+            "body": "Five.\n"
+          }
+        ]
+      },
+      {
+        "id": "scen0006",
+        "title": "S6",
+        "body": "Six.\n"
+      }
+    ],
+    "trash": [
+      {
+        "id": "scen0007",
+        "title": "S7",
+        "trashed_from": "chap0001",
+        "body": "Seven.\n"
+      }
+    ],
+    "collections": [
+      {
+        "id": "mixcoll1",
+        "name": "Mixed",
+        "kind": "manual",
+        "items": [
+          "scen0005",
+          "scen0001",
+          "scen0002",
+          "scen0007"
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "name": "whole manuscript: binder order; a compile:false doc, a VN doc and everything under a compile:false folder are left out",
+        "scope": {
+          "kind": "manuscript"
+        },
+        "docs": [
+          "scen0001",
+          "scen0005",
+          "scen0006"
+        ],
+        "excluded": 3,
+        "structure": [
+          {
+            "part": "Part A",
+            "chapters": [
+              {
+                "title": "Ch 1",
+                "scenes": [
+                  "scen0001"
+                ]
+              },
+              {
+                "title": "S5",
+                "scenes": [
+                  "scen0005"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "S6",
+            "scenes": [
+              "scen0006"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "a chapter folder: its included docs; the scope folder becomes the one chapter",
+        "scope": {
+          "kind": "folder",
+          "id": "chap0001"
+        },
+        "docs": [
+          "scen0001"
+        ],
+        "excluded": 2,
+        "structure": [
+          {
+            "title": "Ch 1",
+            "scenes": [
+              "scen0001"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "a folder chosen as the scope ignores its own compile:false (asked for explicitly); flags below it still apply",
+        "scope": {
+          "kind": "folder",
+          "id": "chap0002"
+        },
+        "docs": [
+          "scen0004"
+        ],
+        "excluded": 0,
+        "structure": [
+          {
+            "title": "Ch 2",
+            "scenes": [
+              "scen0004"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "a manual collection: collection order, one untitled chapter; trashed items skipped (not counted), excluded docs counted",
+        "scope": {
+          "kind": "collection",
+          "id": "mixcoll1"
+        },
+        "docs": [
+          "scen0005",
+          "scen0001"
+        ],
+        "excluded": 1,
+        "structure": [
+          {
+            "title": null,
+            "scenes": [
+              "scen0005",
+              "scen0001"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "an unknown folder id is not_found",
+        "scope": {
+          "kind": "folder",
+          "id": "nosuchid"
+        },
+        "error": "not_found"
+      }
+    ]
+  }
+}

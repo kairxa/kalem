@@ -1,0 +1,177 @@
+---
+source: src/core/tests/import.rs
+expression: shown
+---
+==== .gitattributes
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.heic binary
+*.docx binary
+*.epub binary
+*.zip binary
+
+==== .gitignore
+.kalem/local/
+.kalem/cache/
+.kalem/conflicts/
+.kalem/recovery/
+*.kalem-tmp
+*.sync-conflict-*
+*conflicted copy*
+
+==== .kalem/import-report.md
+# Import report
+
+- Imported from: <source> (Scrivener 3 project)
+- New project: Bintang
+
+## What came across
+
+- 7 scenes
+- 5 folders
+- 1 image
+- 1 in the trash
+- 1 research file
+
+## What needs a look
+
+### Texts with sub-documents (now a folder and a scene) (1)
+
+- Pelabuhan
+
+### Scrivener features Kalem doesn't carry over (1)
+
+- Custom metadata
+
+
+==== _assets/platform-8dab35342156.png
+<100 bytes, blake3 8dab35342156c8ad>
+==== kalem.yaml
+format: 1
+id: <id1>
+title: Bintang
+lang: en
+targets: {project: null, session: null, unit: words}
+labels: [scene, chapter, interlude, {id: flashback, name: Flashback}]
+statuses: [todo, draft, revised, done, {id: needs-work, name: Needs Work}]
+
+==== manuscript/Characters/Mara.md
+---
+id: <id2>
+title: Mara
+---
+Mara grew up by the harbour.
+
+==== manuscript/Characters/_folder.yaml
+id: <id3>
+title: Characters
+compile: false
+order: [<id2>]
+
+==== manuscript/Part One/Arrival/Ferry.md
+---
+id: <id4>
+title: Ferry
+status: todo
+compile: false
+---
+The ferry horn sounded twice.
+
+==== manuscript/Part One/Arrival/Platform.md
+---
+id: <id5>
+title: Platform
+label: scene
+status: draft
+synopsis: Mara waits for the last train.
+keywords: [night, rain]
+---
+# Platform Nine
+
+Mara waited for the **last train** under the clock.
+
+She said *Kai* would come, that he would ~~never~~ be late.
+
+The ticket was folded twice.[^1]
+
+Rain began{>>check the timetable<<}.
+
+The {==old pier==}{>>Was it the old pier or the new one?<<} was dark.
+
+* * *
+
+![](../../../_assets/platform-8dab35342156.png)
+
+The last light went out.
+
+[^1]: The clock had stopped at nine.
+
+{>>Notes: Check the 1998 timetable.
+Ask about the night ferry.<<}
+
+==== manuscript/Part One/Arrival/_folder.yaml
+id: <id6>
+title: Arrival
+label: chapter
+order: [<id5>, <id4>]
+
+==== manuscript/Part One/_folder.yaml
+id: <id7>
+title: Part One
+order: [<id6>]
+
+==== manuscript/Pelabuhan/Dermaga.md
+---
+id: <id8>
+title: Dermaga
+label: flashback
+status: needs-work
+---
+Dulu, dermaga itu penuh lampu.
+
+==== manuscript/Pelabuhan/Pelabuhan.md
+---
+id: <id9>
+title: Pelabuhan
+status: revised
+synopsis: Kapal terakhir berangkat.
+---
+Di café dekat pelabuhan — kapal terakhir pergi.
+
+==== manuscript/Pelabuhan/_folder.yaml
+id: <id10>
+title: Pelabuhan
+order: [<id9>, <id8>]
+
+==== manuscript/Research/Harbour notes.md
+---
+id: <id11>
+title: Harbour notes
+---
+Ferries leave at six and at nine.
+
+==== manuscript/Research/_folder.yaml
+id: <id12>
+title: Research
+compile: false
+order: [<id11>]
+
+==== manuscript/_folder.yaml
+id: <id13>
+title: Manuscript
+order: [<id7>, <id10>, <id3>, <id12>]
+
+==== research/map.png
+<88 bytes, blake3 591903df092d7152>
+==== trash/Old opening.md
+---
+id: <id14>
+title: Old opening
+trashed_from: <id13>
+---
+It was a cold night at the station.

@@ -1,0 +1,761 @@
+<script lang="ts">
+  import { update } from './lib/update/update.svelte';
+  import { mount, onMount, tick, unmount, untrack } from 'svelte';
+  import { convertFileSrc } from '@tauri-apps/api/core';
+  import { EditorView } from '@codemirror/view';
+  import { contentsSection } from './lib/actions/contentsSection';
+  import Binder from './lib/components/binder/Binder.svelte';
+  import Spine from './lib/components/binder/Spine.svelte';
+  import HoverCard from './lib/components/codex/HoverCard.svelte';
+  import { openCodexCreate } from './lib/components/codex/create';
+  import SnapshotSheet from './lib/components/history/SnapshotSheet.svelte';
+  import SearchPanel from './lib/components/search/SearchPanel.svelte';
+  import { capabilities } from './lib/sync/capabilities.svelte';
+  import { mobile } from './lib/mobile/hooks.svelte';
+  import Titlebar from './lib/components/titlebar/Titlebar.svelte';
+  import ConfirmSheet from './lib/components/ui/ConfirmSheet.svelte';
+  import IconSprite from './lib/components/ui/IconSprite.svelte';
+  import Toasts from './lib/components/ui/Toasts.svelte';
+  import { editorView } from './lib/editor/codemirror';
+  import { isImeKey } from './lib/editor/ime';
+  import { imageDocId, setImageHost } from './lib/editor/extensions/images';
+  import { applyEditorMode, editorExtensions, editorMode, refreshImageViews } from './lib/editor/setup';
+  import { getLocale, t } from './lib/i18n';
+  import { assets } from './lib/stores/assets.svelte';
+  import { connectBackend } from './lib/stores/backend';
+  import { binder } from './lib/stores/binder.svelte';
+  import { editorSession } from './lib/stores/editorSession.svelte';
+  import { board, isBoardView } from './lib/stores/board.svelte';
+  import { codex } from './lib/stores/codex.svelte';
+  import { collections } from './lib/stores/collections.svelte';
+  import { project } from './lib/stores/project.svelte';
+  import { packs } from './lib/stores/packs.svelte';
+  import { conflicts } from './lib/stores/conflicts.svelte';
+  import { history } from './lib/stores/history.svelte';
+  import { clip } from './lib/stores/research.svelte';
+  import { revision } from './lib/stores/revision.svelte';
+  import { search } from './lib/stores/search.svelte';
+  import { settings } from './lib/stores/settings.svelte';
+  import { themes } from './lib/stores/themes.svelte';
+  import { TAB_VIEWS, ui, type SettingsPage, type TabView } from './lib/stores/ui.svelte';
+  import Corkboard from './views/Corkboard.svelte';
+  import Outliner from './views/Outliner.svelte';
+  import Welcome from './views/Welcome.svelte';
+  import Write from './views/Write.svelte';
+
+  function lazy<T>(importer: () => Promise<T>, onError?: (err: unknown) => void): () => Promise<T> {
+    let cached: Promise<T> | null = null;
+    return () =>
+      (cached ??= importer().catch((e) => {
+        cached = null;
+        onError?.(e);
+        throw e;
+      }));
+  }
+
+  function activeOpener(): HTMLElement | null {
+    const el = document.activeElement;
+    return el instanceof HTMLElement && el !== document.body ? el : null;
+  }
+
+  function restoreOpener(opener: HTMLElement | null) {
+    if (opener?.isConnected) opener.focus();
+    else giveKeysToView();
+  }
+
+  function failSheet(reset: () => void, opener: HTMLElement | null, err: unknown) {
+    reset();
+    ui.report(err);
+    restoreOpener(opener);
+  }
+
+  let compileShown = $state(false);
+  let compileOpener = $state.raw<HTMLElement | null>(null);
+  let reportShown = $state(false);
+  let settingsShown = $state(false);
+  let smartShown = $state(false);
+  let smartOpener = $state.raw<HTMLElement | null>(null);
+  let templateShown = $state(false);
+  let templateOpener = $state.raw<HTMLElement | null>(null);
+  let importShown = $state(false);
+  let importOpener = $state.raw<HTMLElement | null>(null);
+  let clipShown = $state(false);
+  let clipOpener = $state.raw<HTMLElement | null>(null);
+  let revisionCompareShown = $state(false);
+
+  const DEBUG = import.meta.env.DEV || import.meta.env.TAURI_ENV_DEBUG === 'true';
+  const loadPerf = lazy(() => import('./lib/components/ui/PerfOverlay.svelte'));
+  const loadResearch = lazy(() => import('./views/Research.svelte'));
+  const loadPlot = lazy(() => import('./views/Plot.svelte'));
+  const loadHistory = lazy(() => import('./views/History.svelte'));
+  const loadPlan = lazy(() => import('./views/Plan.svelte'));
+  const loadTimeline = lazy(() => import('./views/Timeline.svelte'));
+  const loadFamily = lazy(() => import('./lib/components/family/FamilyPanel.svelte'));
+  const loadKindSheet = lazy(() => import('./lib/components/codex/CodexKindSheet.svelte'));
+  const loadNames = lazy(() => import('./views/Names.svelte'));
+  const loadCodex = lazy(() => import('./views/Codex.svelte'));
+  const loadCompile = lazy(
+    () => import('./lib/components/compile/CompileSheet.svelte'),
+    (e) => failSheet(() => { compileShown = false; ui.compileOpen = false; compileOpener = null; }, compileOpener, e),
+  );
+  const loadReport = lazy(
+    () => import('./lib/components/report/ReportSheet.svelte'),
+    (e) => failSheet(() => { reportShown = false; ui.reportOpen = false; }, null, e),
+  );
+  const loadSettings = lazy(
+    () => import('./lib/components/settings/SettingsSheet.svelte'),
+    (e) => {
+      settingsShown = false;
+      ui.report(e);
+      void closeSettings();
+    },
+  );
+  const loadSmartEditor = lazy(
+    () => import('./lib/components/collections/SmartEditor.svelte'),
+    (e) => failSheet(() => { smartShown = false; collections.editing = null; smartOpener = null; }, smartOpener, e),
+  );
+  const loadTemplatePicker = lazy(
+    () => import('./lib/components/templates/TemplatePicker.svelte'),
+    (e) => failSheet(() => { templateShown = false; ui.templatePicker = null; templateOpener = null; }, templateOpener, e),
+  );
+  const loadImport = lazy(
+    () => import('./lib/components/import/ImportSheet.svelte'),
+    (e) => failSheet(() => { importShown = false; ui.importOpen = false; importOpener = null; }, importOpener, e),
+  );
+  const loadClip = lazy(
+    () => import('./lib/components/research/ClipSheet.svelte'),
+    (e) => failSheet(() => { clipShown = false; clip.close(); clipOpener = null; }, clipOpener, e),
+  );
+  const loadRevisionCompare = lazy(
+    () => import('./lib/components/revision/RevisionCompareSheet.svelte'),
+    (e) => failSheet(() => { revisionCompareShown = false; revision.closeCompare(); }, null, e),
+  );
+  const loadThesaurus = lazy(() => import('./lib/components/writing/ThesaurusPopover.svelte'));
+  const loadGrammar = lazy(() => import('./lib/components/writing/GrammarPopover.svelte'));
+
+  $effect.pre(() => {
+    if (ui.compileOpen) compileShown = true;
+    if (ui.reportOpen) reportShown = true;
+    if (ui.settingsOpen) settingsShown = true;
+    if (collections.editing) {
+      if (!smartShown) smartOpener = activeOpener();
+      smartShown = true;
+    } else smartOpener = null;
+    if (ui.templatePicker) {
+      if (!templateShown) templateOpener = activeOpener();
+      templateShown = true;
+    } else templateOpener = null;
+    if (ui.importOpen) {
+      if (!importShown) importOpener = activeOpener();
+      importShown = true;
+    } else importOpener = null;
+    if (clip.open) {
+      if (!clipShown) clipOpener = activeOpener();
+      clipShown = true;
+    } else clipOpener = null;
+    if (revision.compare) revisionCompareShown = true;
+  });
+  const FOCUS_MS = 450;
+
+  editorSession.configure((id) => [
+    editorExtensions({ lang: project.info?.lang ?? 'en', keys: [{ key: 'Mod-Shift-e', run: openCodexCreate }] }),
+    imageDocId.of(id),
+  ]);
+  setImageHost({
+    pathOf: (id) => untrack(() => (id ? (binder.find(id)?.node.path ?? codex.find(id)?.path ?? null) : null)),
+    asset: (path) => untrack(() => assets.get(path)),
+    src: (path) => convertFileSrc(path, 'kalem-asset'),
+    version: () => untrack(() => assets.version),
+  });
+  codex.setHover((entryId, target, close) => {
+    const card = mount(HoverCard, { target, props: { entryId, onclose: close } });
+    return () => void unmount(card);
+  });
+
+  const contentsOpen = $derived(!!project.info && settings.contentsOpen);
+  const focus = $derived(ui.focus && !!project.info);
+  let settling = $state(false);
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
+  let settingsOpener: HTMLElement | null = null;
+
+  $effect(() => {
+    editorMode.theme = settings.effectiveTheme;
+    editorMode.focus = focus;
+    editorMode.locale = getLocale();
+    void editorSession.activeId;
+    const view = editorView();
+    if (view) applyEditorMode(view);
+  });
+
+  $effect(() => {
+    void assets.version;
+    void binder.tree;
+    void codex.entries;
+    untrack(refreshImageViews);
+  });
+
+  function onWindowDrag(e: DragEvent) {
+    if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return;
+    if ((e.target as Element | null)?.closest?.('[data-research-drop], [data-codex-drop]')) return;
+    const inEditor = (e.target as Element | null)?.closest?.('.cm-editor');
+    if (e.type === 'drop' || !inEditor) e.preventDefault();
+    if (!inEditor && e.type === 'dragover') e.dataTransfer.dropEffect = 'none';
+  }
+
+  $effect(() => {
+    if (!project.info && ui.focus) ui.setFocus(false);
+  });
+
+  $effect(() => {
+    if (mobile.isCompact && project.info && mobile.isViewDesktopOnly(ui.view) && !mobile.notYetView) {
+      mobile.openNotYet(ui.view);
+    }
+  });
+
+  const modal = () =>
+    ui.settingsOpen || ui.snapshotOpen || !!collections.editing || !!ui.templatePicker || ui.compileOpen || !!ui.confirm || ui.importOpen || clip.open || !!revision.compare || !!ui.familyPanel || ui.reportOpen || !!ui.codexKindSheet;
+
+  async function showView(view: TabView) {
+    if (!project.info || modal() || ui.focus) return;
+    if (mobile.isCompact && mobile.isViewDesktopOnly(view)) {
+      mobile.openNotYet(view);
+      return;
+    }
+    if (mobile.notYetView) mobile.closeNotYet();
+    if (ui.view !== view) editorSession.cancelHeldInput();
+    if (view === 'plot') {
+      ui.view = 'plot';
+      ui.plotShowSeq++;
+      return;
+    }
+    if (view === 'history') {
+      ui.view = 'history';
+      return;
+    }
+    if (view !== 'write') return board.show(view);
+    if (ui.view === 'write') return;
+    ui.view = 'write';
+    await tick();
+    editorSession.focus();
+  }
+
+  async function setFocus(on: boolean) {
+    if (on === ui.focus || (on && !project.info) || modal()) return;
+    if (on && ui.view !== 'write') ui.view = 'write';
+    ui.setFocus(on);
+    settling = true;
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => (settling = false), FOCUS_MS);
+    await tick();
+    editorSession.focus();
+    const view = editorView();
+    if (view && editorSession.activeId) {
+      requestAnimationFrame(() => view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: 'center' }) }));
+    }
+  }
+
+  function confirmReturn() {
+    if (editorSession.activeId) return editorSession.focus();
+    const trash = document.querySelector<HTMLElement>('[data-testid="binder-trash"]');
+    (trash?.querySelector<HTMLElement>('[data-testid="binder-trash-menu"]') ?? trash)?.focus();
+  }
+
+  function openSnapshot() {
+    if (!project.info || modal()) return;
+    if (mobile.isCompact) {
+      mobile.openNotYet('snapshot');
+      return;
+    }
+    ui.snapshotOpen = true;
+  }
+
+  function openTimeline() {
+    if (!project.info || modal() || ui.focus) return;
+    if (mobile.notYetView) mobile.closeNotYet();
+    if (ui.view !== 'timeline') editorSession.cancelHeldInput();
+    ui.openTimeline();
+  }
+
+  function openSearch() {
+    if (!project.info || modal() || ui.focus) return;
+    if (mobile.isCompact) {
+      mobile.openContents();
+      search.show();
+      return;
+    }
+    if (!settings.contentsOpen) settings.set('contentsOpen', true);
+    search.show();
+  }
+
+  async function closeFamily() {
+    const opener = ui.familyPanel?.opener;
+    ui.familyPanel = null;
+    await tick();
+    if (opener?.isConnected) opener.focus();
+    else giveKeysToView();
+  }
+
+  function openCompile() {
+    if (!project.info || modal() || ui.focus) return;
+    compileOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    ui.compileOpen = true;
+  }
+
+  function openSettings(page?: SettingsPage) {
+    if (modal() && !ui.settingsOpen) return;
+    if (ui.settingsOpen) return closeSettings();
+    settingsOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (page) ui.settingsPage = page;
+    ui.settingsOpen = true;
+  }
+
+  async function closeSettings(target?: HTMLElement) {
+    ui.settingsOpen = false;
+    await tick();
+    if (target?.isConnected) target.focus();
+    else if (settingsOpener?.isConnected) settingsOpener.focus();
+    else if (ui.syncPill?.isConnected) ui.syncPill.focus();
+    else document.querySelector<HTMLElement>('[data-testid="settings-open"]')?.focus();
+    settingsOpener = null;
+  }
+
+  function showSettingsPage(page: SettingsPage) {
+    if (modal() && !ui.settingsOpen) return;
+    if (!ui.settingsOpen) {
+      const active = document.activeElement;
+      settingsOpener = active instanceof HTMLElement && active !== document.body ? active : null;
+    }
+    ui.settingsPage = page;
+    ui.settingsOpen = true;
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (isImeKey(e)) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    const backslash = mod && !e.altKey && (e.key === '\\' || e.code === 'Backslash');
+    const period = mod && !e.altKey && !e.shiftKey && (e.key === '.' || e.code === 'Period');
+    const digit = mod && !e.altKey && !e.shiftKey ? viewKey(e) : null;
+    const comma = mod && !e.altKey && !e.shiftKey && (e.key === ',' || e.code === 'Comma');
+    const snapKey = mod && !e.altKey && e.shiftKey && (key === 's' || e.code === 'KeyS');
+    const findKey = mod && !e.altKey && e.shiftKey && (key === 'f' || e.code === 'KeyF');
+    const timelineKey = mod && !e.altKey && e.shiftKey && (key === 't' || e.code === 'KeyT');
+    if ((collections.editing || ui.snapshotOpen || ui.templatePicker || ui.compileOpen || ui.confirm || ui.importOpen || clip.open || revision.compare || ui.familyPanel || ui.reportOpen || ui.codexKindSheet) && (digit || backslash || period || comma || snapKey || findKey || timelineKey)) {
+      e.preventDefault();
+    } else if (digit) {
+      e.preventDefault();
+      void showView(digit);
+    } else if (snapKey) {
+      e.preventDefault();
+      openSnapshot();
+    } else if (findKey) {
+      e.preventDefault();
+      openSearch();
+    } else if (timelineKey) {
+      e.preventDefault();
+      openTimeline();
+    } else if (ui.settingsOpen && (backslash || period)) {
+      e.preventDefault();
+    } else if (ui.settingsOpen && e.key === 'Escape') {
+      if (!e.defaultPrevented) {
+        e.preventDefault();
+        void closeSettings();
+      }
+    } else if (backslash) {
+      if (!project.info || ui.focus) return;
+      e.preventDefault();
+      if (mobile.isCompact) {
+        if (mobile.contentsOpen) mobile.closeContents();
+        else mobile.openContents('manuscript');
+        return;
+      }
+      const wasOpen = settings.contentsOpen;
+      settings.toggleContents();
+      if (wasOpen && document.getElementById('contents')?.contains(document.activeElement)) {
+        if (isBoardView(ui.view) || ui.view === 'plot' || ui.view === 'plan' || ui.view === 'timeline') giveKeysToView();
+        else editorSession.focus();
+      }
+    } else if (period) {
+      e.preventDefault();
+      void setFocus(!ui.focus);
+    } else if (comma) {
+      e.preventDefault();
+      openSettings();
+    } else if (e.key === 'Escape' && ui.focus && !e.defaultPrevented) {
+      e.preventDefault();
+      void setFocus(false);
+    } else if (mod && !e.altKey && key === 's') {
+      e.preventDefault();
+      void editorSession.flushAll();
+    } else if (DEBUG && e.ctrlKey && e.altKey && (key === 'p' || e.code === 'KeyP')) {
+      e.preventDefault();
+      ui.perfOverlay = !ui.perfOverlay;
+    }
+  }
+
+  function viewKey(e: KeyboardEvent): TabView | null {
+    const n = ['1', '2', '3', '4', '5'].indexOf(e.key) + 1 || ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code) + 1;
+    return n ? TAB_VIEWS[n - 1] : null;
+  }
+
+  function giveKeysToView() {
+    if (ui.view === 'write') return editorSession.focus();
+    if (isBoardView(ui.view)) {
+      (document.activeElement as HTMLElement | null)?.blur();
+      board.showSeq++;
+      return;
+    }
+    if (ui.view === 'plot') {
+      (document.activeElement as HTMLElement | null)?.blur();
+      ui.plotShowSeq++;
+      return;
+    }
+    if (ui.view === 'timeline') {
+      document.querySelector<HTMLElement>('[data-timeline-room]')?.focus();
+      return;
+    }
+    if (ui.view === 'plan') {
+      const panel = document.querySelector<HTMLElement>('[data-testid="plan-panel"]');
+      (panel?.querySelector<HTMLElement>('[data-plan-field]') ?? panel)?.focus();
+      return;
+    }
+    const history = document.querySelector('[data-testid="history-view"]');
+    const target =
+      history?.querySelector<HTMLElement>('[data-testid="history-list"] [tabindex="0"]') ??
+      history?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (target) target.focus();
+    else (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  function closeSearch() {
+    const inside = document.querySelector('[data-testid="search-panel"]')?.contains(document.activeElement);
+    search.hide();
+    if (inside) giveKeysToView();
+  }
+
+  onMount(() => {
+    ui.modalOpen = modal;
+    ui.focusView = () => {
+      giveKeysToView();
+      if (document.activeElement === document.body) {
+        document.querySelector<HTMLElement>('[data-testid="welcome-open"], [data-testid="settings-open"]')?.focus();
+      }
+    };
+    ui.openConflict = async (id, instance) => {
+      const session = project.session;
+      const current = () => project.info && project.session === session &&
+        (instance === undefined || project.openContext?.instance === instance);
+      if (!current() || modal()) return;
+      if (ui.focus) await setFocus(false);
+      if (!current() || modal()) return;
+      history.tab = 'conflicts';
+      if (instance !== undefined) conflicts.setFilter('all');
+      await showView('history');
+      if (instance !== undefined) await loadHistory();
+      await conflicts.load();
+      if (!current() || modal()) return;
+      const exists = conflicts.list.some((row) => row.id === id);
+      const opened = exists && await conflicts.open(id);
+      if (instance === undefined || !current() || modal()) return;
+      if (!exists && conflicts.presentation) {
+        conflicts.close();
+        conflicts.notice = conflicts.presentation.gone;
+      }
+      await tick();
+      if (!current() || modal()) return;
+      const target = opened ? document.querySelector<HTMLElement>('[data-testid="conflict-heading"]') : null;
+      (target ?? document.querySelector<HTMLElement>('[data-testid="conflict-list"] [tabindex="0"]') ??
+        document.querySelector<HTMLElement>('[data-testid="history-tab-conflicts"]'))?.focus();
+    };
+    ui.openSettings = showSettingsPage;
+    void project.loadRecent();
+    void themes.load();
+    void packs.start();
+    void update
+      .start()
+      .catch((e) => console.warn('[kalem] update start', e))
+      .then(() => project.startup(settings.reopenLast && !update.reopenTried));
+    let disconnect: (() => void) | undefined;
+    let gone = false;
+    connectBackend().then(
+      (off) => (gone ? off() : (disconnect = off)),
+      (e) => console.warn('[kalem] backend wiring failed', e),
+    );
+    return () => {
+      gone = true;
+      clearTimeout(settleTimer);
+      disconnect?.();
+    };
+  });
+</script>
+
+<svelte:window
+  {onkeydown}
+  ondragover={onWindowDrag}
+  ondrop={onWindowDrag}
+  oncontextmenu={(e) => {
+    const target = e.target;
+    if (target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)) return;
+    if (target instanceof HTMLInputElement && /^(text|search|password|email|tel|url|number)$/.test(target.type)) return;
+    e.preventDefault();
+  }}
+/>
+
+<IconSprite />
+<div
+  class="app"
+  class:has-project={!!project.info}
+  class:contents-open={contentsOpen}
+  class:settling
+  data-view={ui.view}
+  data-focus={focus ? 'true' : 'false'}
+  data-testid="app"
+>
+  {#if !mobile.isCompact}
+    <Titlebar {closeSettings} onsettings={openSettings} onfocus={() => void setFocus(!ui.focus)} onview={(v) => void showView(v)} oncompile={openCompile} />
+  {/if}
+  {#if capabilities.banner}
+    <capabilities.banner inert={modal()} hidden={focus} />
+  {/if}
+  <div class="main">
+    {#if project.info && !mobile.isCompact}
+      <Spine onhistory={() => void showView('history')} ontimeline={openTimeline} />
+      <nav class="drawer" id="contents" aria-label={t('binder.contents')} data-testid="contents" data-chrome="contents" inert={!contentsOpen || focus}>
+        <div class="drawer-in" class:away={search.open} inert={search.open} data-sortable-scroll use:contentsSection>
+          <Binder onopen={() => editorSession.focus()} />
+        </div>
+        <div class="drawer-in drawer-search" class:away={!search.open} inert={!search.open}>
+          <SearchPanel onclose={closeSearch} onescape={giveKeysToView} />
+        </div>
+      </nav>
+    {/if}
+    <main class="desk" data-page inert={!!mobile.commentComposer || (mobile.isCompact && (mobile.marginOpen || mobile.contentsOpen || !!mobile.codexCard))}>
+      <Write visible={ui.view === 'write'} />
+      {#if ui.view === 'corkboard' && project.info}
+        <Corkboard />
+      {/if}
+      {#if ui.view === 'outliner' && project.info}
+        <Outliner />
+      {/if}
+      {#if ui.view === 'history' && project.info}
+        {#await loadHistory() then mod}
+          <mod.default />
+        {/await}
+      {/if}
+      {#if ui.view === 'codex' && project.info}
+        {#await loadCodex() then mod}
+          <mod.default />
+        {/await}
+      {/if}
+      {#if ui.view === 'names' && project.info}
+        {#await loadNames() then mod}
+          <mod.default />
+        {/await}
+      {/if}
+      {#if ui.view === 'plot' && project.info}
+        {#await loadPlot() then mod}
+          <mod.default />
+        {/await}
+      {/if}
+      {#if ui.view === 'timeline' && project.info}
+        {#await loadTimeline() then mod}
+          <mod.default />
+        {/await}
+      {/if}
+      {#if ui.view === 'plan' && project.info}
+        {#await loadPlan() then mod}
+          <mod.default />
+        {/await}
+      {/if}
+      {#if ui.view === 'research' && project.info}
+        {#await loadResearch() then mod}
+          <mod.default />
+        {/await}
+      {/if}
+      {#if ui.view === 'welcome' && (!project.starting || project.startShown)}
+        <Welcome />
+      {/if}
+    </main>
+  </div>
+  <Toasts />
+  {#if mobile.Shell}
+    {@const MobileShell = mobile.Shell}
+    <MobileShell
+      syncPill={capabilities.pill}
+      onsettings={() => openSettings()}
+      onfocus={() => void setFocus(!ui.focus)}
+      onview={(v) => void showView(v)}
+      oncloseSearch={closeSearch}
+      onescapeSearch={giveKeysToView}
+    />
+  {/if}
+  <p class="visually-hidden" role="status" data-testid="show-announce">{ui.showMessage}</p>
+  {#if DEBUG && ui.perfOverlay}
+    {#await loadPerf() then mod}
+      <mod.default />
+    {/await}
+  {/if}
+</div>
+{#if settingsShown}
+  {#await loadSettings() then mod}
+    <mod.default open={ui.settingsOpen} onclose={() => void closeSettings()} />
+  {:catch}{/await}
+{/if}
+<SnapshotSheet />
+{#if reportShown}
+  {#await loadReport() then mod}
+    <mod.default />
+  {:catch}{/await}
+{/if}
+{#if compileShown}
+  {#await loadCompile() then mod}
+    <mod.default open={ui.compileOpen} opener={compileOpener} onclose={() => { ui.compileOpen = false; compileOpener = null; }} />
+  {:catch}{/await}
+{/if}
+{#if smartShown}
+  {#await loadSmartEditor() then mod}
+    <mod.default opener={smartOpener} />
+  {:catch}{/await}
+{/if}
+{#if templateShown}
+  {#await loadTemplatePicker() then mod}
+    <mod.default opener={templateOpener} />
+  {:catch}{/await}
+{/if}
+{#if importShown}
+  {#await loadImport() then mod}
+    <mod.default open={ui.importOpen} opener={importOpener} onclose={() => (ui.importOpen = false)} />
+  {:catch}{/await}
+{/if}
+{#if clipShown}
+  {#await loadClip() then mod}
+    <mod.default opener={clipOpener} />
+  {:catch}{/await}
+{/if}
+{#if revisionCompareShown}
+  {#await loadRevisionCompare() then mod}
+    <mod.default />
+  {:catch}{/await}
+{/if}
+{#if ui.familyPanel && project.info}
+  {#await loadFamily() then mod}
+    <mod.default request={ui.familyPanel} onclose={closeFamily} />
+  {/await}
+{/if}
+{#if ui.codexKindSheet && project.info}
+  {#await loadKindSheet() then mod}
+    <mod.default request={ui.codexKindSheet} />
+  {/await}
+{/if}
+{#if ui.confirm}
+  <ConfirmSheet request={ui.confirm} onclose={() => (ui.confirm = null)} onreturn={confirmReturn} />
+{/if}
+{#if ui.thesaurusPopover}
+  {#await loadThesaurus() then mod}
+    <mod.default />
+  {/await}
+{/if}
+{#if ui.grammarPopover}
+  {#await loadGrammar() then mod}
+    <mod.default />
+  {/await}
+{/if}
+
+<style>
+  .app {
+    display: grid;
+    grid-template-rows: var(--titlebar-h) 1fr;
+    height: 100vh;
+    width: 100vw;
+    transition: grid-template-rows 0.45s var(--ease);
+  }
+  .app:has(> :global([data-testid='sync-banner'])) {
+    grid-template-rows: var(--titlebar-h) auto 1fr;
+  }
+  .main {
+    --drawer-w: 0px;
+    display: grid;
+    grid-template-columns: 0 0 1fr;
+    min-height: 0;
+    transition: grid-template-columns 0.45s var(--ease);
+  }
+  .has-project .main {
+    grid-template-columns: var(--spine-w) var(--drawer-w) 1fr;
+    padding-right: var(--aside-w, 0px);
+    transition:
+      grid-template-columns 0.45s var(--ease),
+      padding-right 0.24s var(--ease);
+  }
+  .contents-open .main {
+    --drawer-w: var(--sheet-w);
+  }
+  .drawer {
+    overflow: clip;
+    background: var(--bg-drawer);
+    border-right: 1px solid var(--line-soft);
+    min-height: 0;
+    position: relative;
+    z-index: 2;
+    box-shadow: 12px 0 32px -24px var(--shadow);
+  }
+  .app:not(.contents-open) .drawer {
+    border-right-color: transparent;
+  }
+  .drawer-in {
+    width: var(--sheet-w);
+    height: 100%;
+    overflow-y: auto;
+    padding: 12px 10px 24px 12px;
+    scrollbar-width: none;
+  }
+  .drawer-in::-webkit-scrollbar {
+    display: none;
+  }
+  .drawer-in {
+    transition:
+      opacity 0.2s var(--ease),
+      visibility 0s;
+  }
+  .drawer-search {
+    position: absolute;
+    inset: 0;
+    padding-top: 10px;
+  }
+  .drawer-in.away {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.2s var(--ease),
+      visibility 0s 0.2s;
+  }
+  .desk {
+    grid-column: 3;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .app[data-focus='true'] {
+    grid-template-rows: 0 1fr;
+  }
+  .app[data-focus='true'] .main {
+    grid-template-columns: 0 0 1fr;
+  }
+  .app[data-focus='true'] .drawer {
+    visibility: hidden;
+    transition: visibility 0s 0.45s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .app,
+    .main,
+    .drawer-in,
+    .drawer-in.away {
+      transition: none;
+    }
+    .app[data-focus='true'] .drawer {
+      transition: none;
+    }
+  }
+</style>

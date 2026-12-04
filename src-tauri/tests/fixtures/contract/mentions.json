@@ -1,0 +1,1322 @@
+{
+ "about": "M4 contract for Codex linking (src/lib/ipc/contract.md § Codex linking; ARCHITECTURE §8). Rust (core::codex::matcher, `codex_patterns` and the mentions index) and the JS side (src/lib/codex/patterns.ts + matcher.ts, used by the editor and the mock) must both: (1) build exactly `patterns` (order included) from `entries`; (2) find exactly `expect` in every case `text` (UTF-16 offsets, end exclusive; `text` is the matched slice, for reading). Mentions are derived and never written into a file. `critic` (M6a, contract § Codex linking › CriticMarkup): the same shape as `cases`, run through the masked matcher: Rust masks with core::critic::mask (the mentions index), JS with src/lib/codex/critic.ts maskCritic, then the matcher; a mention inside a comment, a deletion or a substitution's old side is not one. Change a case only together with both implementations. M7b (contract § Lore › Linking): `unlinked` has the shape {entries, patterns, cases}: its entries are `entries` plus unlinked ones (`link: false`; a missing `link` is linked) whose title and aliases occur in its case texts; building patterns from them gives exactly its `patterns` (none of an unlinked entry, which also gives up its texts to the linked entries), and every case finds exactly its `expect`.",
+ "entries": [
+  {
+   "id": "mara0001",
+   "kind": "character",
+   "title": "Mara Kisaragi",
+   "aliases": [
+    {
+     "text": "Mara",
+     "case": "auto",
+     "disabled": false
+    }
+   ]
+  },
+  {
+   "id": "kaia0001",
+   "kind": "character",
+   "title": "Kai Asano",
+   "aliases": [
+    {
+     "text": "Kai",
+     "case": "auto",
+     "disabled": false
+    }
+   ]
+  },
+  {
+   "id": "sumi0001",
+   "kind": "character",
+   "title": "Sumi Kisaragi",
+   "aliases": [
+    {
+     "text": "Sumi",
+     "case": "auto",
+     "disabled": false
+    },
+    {
+     "text": "Nenek Sumi",
+     "case": "auto",
+     "disabled": false
+    }
+   ]
+  },
+  {
+   "id": "sato0001",
+   "kind": "character",
+   "title": "Satō Yūki",
+   "aliases": [
+    {
+     "text": "Yūki",
+     "case": "auto",
+     "disabled": false
+    },
+    {
+     "text": "Satō",
+     "case": "sensitive",
+     "disabled": false
+    },
+    {
+     "text": "佐藤",
+     "case": "auto",
+     "disabled": false
+    }
+   ]
+  },
+  {
+   "id": "budi0001",
+   "kind": "character",
+   "title": "Budi",
+   "aliases": []
+  },
+  {
+   "id": "bung0001",
+   "kind": "character",
+   "title": "Bunga",
+   "aliases": []
+  },
+  {
+   "id": "will0001",
+   "kind": "character",
+   "title": "Will",
+   "aliases": []
+  },
+  {
+   "id": "toki0001",
+   "kind": "character",
+   "title": "Tokio",
+   "aliases": [
+    {
+     "text": "the ferryman",
+     "case": "auto",
+     "disabled": false
+    }
+   ]
+  },
+  {
+   "id": "nadi0001",
+   "kind": "character",
+   "title": "Nadia",
+   "aliases": []
+  },
+  {
+   "id": "nadi0002",
+   "kind": "character",
+   "title": "Nadia Putri",
+   "aliases": [
+    {
+     "text": "Nadia",
+     "case": "auto",
+     "disabled": false
+    },
+    {
+     "text": "Putri",
+     "case": "auto",
+     "disabled": false
+    }
+   ]
+  },
+  {
+   "id": "shio0001",
+   "kind": "place",
+   "title": "Shiomi Harbour",
+   "aliases": [
+    {
+     "text": "Shiomi",
+     "case": "auto",
+     "disabled": false
+    },
+    {
+     "text": "Pelabuhan Shiomi",
+     "case": "auto",
+     "disabled": false
+    }
+   ]
+  },
+  {
+   "id": "kisa0001",
+   "kind": "place",
+   "title": "Kisaragi Stationery",
+   "aliases": [
+    {
+     "text": "Toko Alat Tulis Kisaragi",
+     "case": "auto",
+     "disabled": false
+    }
+   ]
+  },
+  {
+   "id": "lant0001",
+   "kind": "item",
+   "title": "The Brass Lantern",
+   "aliases": [
+    {
+     "text": "brass lantern",
+     "case": "auto",
+     "disabled": false
+    },
+    {
+     "text": "lentera",
+     "case": "insensitive",
+     "disabled": false
+    },
+    {
+     "text": "Lamp",
+     "case": "auto",
+     "disabled": true
+    },
+    {
+     "text": "K",
+     "case": "auto",
+     "disabled": false
+    }
+   ]
+  }
+ ],
+ "patterns": [
+  {
+   "entry_id": "kisa0001",
+   "text": "Toko Alat Tulis Kisaragi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "kisa0001",
+   "text": "Kisaragi Stationery",
+   "case": "auto"
+  },
+  {
+   "entry_id": "lant0001",
+   "text": "The Brass Lantern",
+   "case": "auto"
+  },
+  {
+   "entry_id": "shio0001",
+   "text": "Pelabuhan Shiomi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "shio0001",
+   "text": "Shiomi Harbour",
+   "case": "auto"
+  },
+  {
+   "entry_id": "mara0001",
+   "text": "Mara Kisaragi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sumi0001",
+   "text": "Sumi Kisaragi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "lant0001",
+   "text": "brass lantern",
+   "case": "auto"
+  },
+  {
+   "entry_id": "toki0001",
+   "text": "the ferryman",
+   "case": "auto"
+  },
+  {
+   "entry_id": "nadi0002",
+   "text": "Nadia Putri",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sato0001",
+   "text": "Satou Yuuki",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sumi0001",
+   "text": "Nenek Sumi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "kaia0001",
+   "text": "Kai Asano",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sato0001",
+   "text": "Sato Yuki",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sato0001",
+   "text": "Satō Yūki",
+   "case": "auto"
+  },
+  {
+   "entry_id": "lant0001",
+   "text": "lentera",
+   "case": "insensitive"
+  },
+  {
+   "entry_id": "shio0001",
+   "text": "Shiomi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sato0001",
+   "text": "Satou",
+   "case": "sensitive"
+  },
+  {
+   "entry_id": "bung0001",
+   "text": "Bunga",
+   "case": "auto"
+  },
+  {
+   "entry_id": "nadi0001",
+   "text": "Nadia",
+   "case": "auto"
+  },
+  {
+   "entry_id": "nadi0002",
+   "text": "Putri",
+   "case": "auto"
+  },
+  {
+   "entry_id": "toki0001",
+   "text": "Tokio",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sato0001",
+   "text": "Yuuki",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sato0001",
+   "text": "Sato",
+   "case": "sensitive"
+  },
+  {
+   "entry_id": "sato0001",
+   "text": "Satō",
+   "case": "sensitive"
+  },
+  {
+   "entry_id": "budi0001",
+   "text": "Budi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "mara0001",
+   "text": "Mara",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sumi0001",
+   "text": "Sumi",
+   "case": "auto"
+  },
+  {
+   "entry_id": "will0001",
+   "text": "Will",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sato0001",
+   "text": "Yuki",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sato0001",
+   "text": "Yūki",
+   "case": "auto"
+  },
+  {
+   "entry_id": "kaia0001",
+   "text": "Kai",
+   "case": "auto"
+  },
+  {
+   "entry_id": "sato0001",
+   "text": "佐藤",
+   "case": "auto"
+  }
+ ],
+ "cases": [
+  {
+   "name": "title beats its alias, longest first",
+   "text": "Mara Kisaragi stood at the pier. Mara waited.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 13,
+     "entry": "mara0001",
+     "text": "Mara Kisaragi"
+    },
+    {
+     "start": 33,
+     "end": 37,
+     "entry": "mara0001",
+     "text": "Mara"
+    }
+   ]
+  },
+  {
+   "name": "English possessives",
+   "text": "Kai's lantern and Kai’s coat.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 3,
+     "entry": "kaia0001",
+     "text": "Kai"
+    },
+    {
+     "start": 18,
+     "end": 21,
+     "entry": "kaia0001",
+     "text": "Kai"
+    }
+   ]
+  },
+  {
+   "name": "auto case: a capitalised name never matches the lower-case word",
+   "text": "Will will go. Bunga membeli bunga.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 4,
+     "entry": "will0001",
+     "text": "Will"
+    },
+    {
+     "start": 14,
+     "end": 19,
+     "entry": "bung0001",
+     "text": "Bunga"
+    }
+   ]
+  },
+  {
+   "name": "auto case: shouting still matches",
+   "text": "WILL! BUDI! MARA KISARAGI!",
+   "expect": [
+    {
+     "start": 0,
+     "end": 4,
+     "entry": "will0001",
+     "text": "WILL"
+    },
+    {
+     "start": 6,
+     "end": 10,
+     "entry": "budi0001",
+     "text": "BUDI"
+    },
+    {
+     "start": 12,
+     "end": 25,
+     "entry": "mara0001",
+     "text": "MARA KISARAGI"
+    }
+   ]
+  },
+  {
+   "name": "Indonesian enclitics stay outside the mention",
+   "text": "Budinya pergi. Budilah yang datang, Budikah? Budipun. Rumah Budiku, Budimu.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 4,
+     "entry": "budi0001",
+     "text": "Budi"
+    },
+    {
+     "start": 15,
+     "end": 19,
+     "entry": "budi0001",
+     "text": "Budi"
+    },
+    {
+     "start": 36,
+     "end": 40,
+     "entry": "budi0001",
+     "text": "Budi"
+    },
+    {
+     "start": 45,
+     "end": 49,
+     "entry": "budi0001",
+     "text": "Budi"
+    },
+    {
+     "start": 60,
+     "end": 64,
+     "entry": "budi0001",
+     "text": "Budi"
+    },
+    {
+     "start": 68,
+     "end": 72,
+     "entry": "budi0001",
+     "text": "Budi"
+    }
+   ]
+  },
+  {
+   "name": "a word that only starts with a name is no mention",
+   "text": "Budiman tidak. Kaiser and Shiomiya. Willow. Marathon.",
+   "expect": []
+  },
+  {
+   "name": "macron-free and long-vowel forms",
+   "text": "Sato Yuki met Satou Yuuki. Yūki smiled at Satō Yūki.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 9,
+     "entry": "sato0001",
+     "text": "Sato Yuki"
+    },
+    {
+     "start": 14,
+     "end": 25,
+     "entry": "sato0001",
+     "text": "Satou Yuuki"
+    },
+    {
+     "start": 27,
+     "end": 31,
+     "entry": "sato0001",
+     "text": "Yūki"
+    },
+    {
+     "start": 42,
+     "end": 51,
+     "entry": "sato0001",
+     "text": "Satō Yūki"
+    }
+   ]
+  },
+  {
+   "name": "a case-sensitive alias needs the exact case",
+   "text": "satō, SATŌ and Satō.",
+   "expect": [
+    {
+     "start": 15,
+     "end": 19,
+     "entry": "sato0001",
+     "text": "Satō"
+    }
+   ]
+  },
+  {
+   "name": "the longer alias wins over the shorter one inside it",
+   "text": "Nenek Sumi datang ke Pelabuhan Shiomi.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 10,
+     "entry": "sumi0001",
+     "text": "Nenek Sumi"
+    },
+    {
+     "start": 21,
+     "end": 37,
+     "entry": "shio0001",
+     "text": "Pelabuhan Shiomi"
+    }
+   ]
+  },
+  {
+   "name": "a rejected longer match leaves the shorter one",
+   "text": "Mara Kisaragis and Kai Asanos.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 4,
+     "entry": "mara0001",
+     "text": "Mara"
+    },
+    {
+     "start": 19,
+     "end": 22,
+     "entry": "kaia0001",
+     "text": "Kai"
+    }
+   ]
+  },
+  {
+   "name": "the same text in two entries: the title owner wins",
+   "text": "Nadia met Nadia Putri and Putri.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 5,
+     "entry": "nadi0001",
+     "text": "Nadia"
+    },
+    {
+     "start": 10,
+     "end": 21,
+     "entry": "nadi0002",
+     "text": "Nadia Putri"
+    },
+    {
+     "start": 26,
+     "end": 31,
+     "entry": "nadi0002",
+     "text": "Putri"
+    }
+   ]
+  },
+  {
+   "name": "a lower-case alias matches any first letter",
+   "text": "the ferryman and The ferryman, the Ferryman.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 12,
+     "entry": "toki0001",
+     "text": "the ferryman"
+    },
+    {
+     "start": 17,
+     "end": 29,
+     "entry": "toki0001",
+     "text": "The ferryman"
+    },
+    {
+     "start": 31,
+     "end": 43,
+     "entry": "toki0001",
+     "text": "the Ferryman"
+    }
+   ]
+  },
+  {
+   "name": "insensitive and disabled aliases",
+   "text": "LENTERA, Lentera, lentera. The Lamp. the brass lantern. The Brass Lantern.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 7,
+     "entry": "lant0001",
+     "text": "LENTERA"
+    },
+    {
+     "start": 9,
+     "end": 16,
+     "entry": "lant0001",
+     "text": "Lentera"
+    },
+    {
+     "start": 18,
+     "end": 25,
+     "entry": "lant0001",
+     "text": "lentera"
+    },
+    {
+     "start": 41,
+     "end": 54,
+     "entry": "lant0001",
+     "text": "brass lantern"
+    },
+    {
+     "start": 56,
+     "end": 73,
+     "entry": "lant0001",
+     "text": "The Brass Lantern"
+    }
+   ]
+  },
+  {
+   "name": "one-letter aliases are skipped",
+   "text": "K is for Kai.",
+   "expect": [
+    {
+     "start": 9,
+     "end": 12,
+     "entry": "kaia0001",
+     "text": "Kai"
+    }
+   ]
+  },
+  {
+   "name": "markup and punctuation are boundaries",
+   "text": "**Mara** and _Kai_, (Sumi) [Tokio](x) Kai-kai Kai2 Kai_",
+   "expect": [
+    {
+     "start": 2,
+     "end": 6,
+     "entry": "mara0001",
+     "text": "Mara"
+    },
+    {
+     "start": 14,
+     "end": 17,
+     "entry": "kaia0001",
+     "text": "Kai"
+    },
+    {
+     "start": 21,
+     "end": 25,
+     "entry": "sumi0001",
+     "text": "Sumi"
+    },
+    {
+     "start": 28,
+     "end": 33,
+     "entry": "toki0001",
+     "text": "Tokio"
+    },
+    {
+     "start": 38,
+     "end": 41,
+     "entry": "kaia0001",
+     "text": "Kai"
+    },
+    {
+     "start": 51,
+     "end": 54,
+     "entry": "kaia0001",
+     "text": "Kai"
+    }
+   ]
+  },
+  {
+   "name": "UTF-16 offsets after an astral character",
+   "text": "😀 Mara 😀Kai",
+   "expect": [
+    {
+     "start": 3,
+     "end": 7,
+     "entry": "mara0001",
+     "text": "Mara"
+    },
+    {
+     "start": 10,
+     "end": 13,
+     "entry": "kaia0001",
+     "text": "Kai"
+    }
+   ]
+  },
+  {
+   "name": "CJK aliases are plain substrings",
+   "text": "佐藤さんが来た。東京Kai",
+   "expect": [
+    {
+     "start": 0,
+     "end": 2,
+     "entry": "sato0001",
+     "text": "佐藤"
+    }
+   ]
+  },
+  {
+   "name": "line ends are boundaries",
+   "text": "Mara\nKai\r\nSumi",
+   "expect": [
+    {
+     "start": 0,
+     "end": 4,
+     "entry": "mara0001",
+     "text": "Mara"
+    },
+    {
+     "start": 5,
+     "end": 8,
+     "entry": "kaia0001",
+     "text": "Kai"
+    },
+    {
+     "start": 10,
+     "end": 14,
+     "entry": "sumi0001",
+     "text": "Sumi"
+    }
+   ]
+  },
+  {
+   "name": "a long place name inside an Indonesian sentence",
+   "text": "Di Toko Alat Tulis Kisaragi, Kisaragi Stationery tutup.",
+   "expect": [
+    {
+     "start": 3,
+     "end": 27,
+     "entry": "kisa0001",
+     "text": "Toko Alat Tulis Kisaragi"
+    },
+    {
+     "start": 29,
+     "end": 48,
+     "entry": "kisa0001",
+     "text": "Kisaragi Stationery"
+    }
+   ]
+  },
+  {
+   "name": "leftmost beats longest",
+   "text": "Mara Kisaragi Stationery. Sumi Kisaragi’s shop.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 13,
+     "entry": "mara0001",
+     "text": "Mara Kisaragi"
+    },
+    {
+     "start": 26,
+     "end": 39,
+     "entry": "sumi0001",
+     "text": "Sumi Kisaragi"
+    }
+   ]
+  }
+ ],
+ "critic": [
+  {
+   "name": "not inside a comment's text",
+   "text": "Kai waits. {==The ferry==}{>>Ask Kai<<} leaves.",
+   "expect": [
+    {
+     "start": 0,
+     "end": 3,
+     "entry": "kaia0001",
+     "text": "Kai"
+    }
+   ]
+  },
+  {
+   "name": "not inside a deletion",
+   "text": "{--Kai--} and Tokio",
+   "expect": [
+    {
+     "start": 14,
+     "end": 19,
+     "entry": "toki0001",
+     "text": "Tokio"
+    }
+   ]
+  },
+  {
+   "name": "a substitution: the new side only",
+   "text": "{~~Kai~>Tokio~~} smiled",
+   "expect": [
+    {
+     "start": 8,
+     "end": 13,
+     "entry": "toki0001",
+     "text": "Tokio"
+    }
+   ]
+  },
+  {
+   "name": "an insertion counts",
+   "text": "She saw {++Kai++}.",
+   "expect": [
+    {
+     "start": 11,
+     "end": 14,
+     "entry": "kaia0001",
+     "text": "Kai"
+    }
+   ]
+  },
+  {
+   "name": "a highlight counts, a point comment does not",
+   "text": "{==Kai==}{>>who?<<} and {>>Mara<<}",
+   "expect": [
+    {
+     "start": 3,
+     "end": 6,
+     "entry": "kaia0001",
+     "text": "Kai"
+    }
+   ]
+  },
+  {
+   "name": "CriticMarkup quoted in code is text, so it counts",
+   "text": "`{--Kai--}` is code",
+   "expect": [
+    {
+     "start": 4,
+     "end": 7,
+     "entry": "kaia0001",
+     "text": "Kai"
+    }
+   ]
+  },
+  {
+   "name": "CRLF: a deletion across lines",
+   "text": "{--Kai\r\nTokio--}\r\nKai",
+   "expect": [
+    {
+     "start": 18,
+     "end": 21,
+     "entry": "kaia0001",
+     "text": "Kai"
+    }
+   ]
+  },
+  {
+   "name": "UTF-16 offsets after a blanked astral character",
+   "text": "{>>😀 Kai<<} Kai",
+   "expect": [
+    {
+     "start": 13,
+     "end": 16,
+     "entry": "kaia0001",
+     "text": "Kai"
+    }
+   ]
+  },
+  {
+   "name": "never across a blank line: both count",
+   "text": "{--Kai\n\nTokio--}",
+   "expect": [
+    {
+     "start": 3,
+     "end": 6,
+     "entry": "kaia0001",
+     "text": "Kai"
+    },
+    {
+     "start": 8,
+     "end": 13,
+     "entry": "toki0001",
+     "text": "Tokio"
+    }
+   ]
+  },
+  {
+   "name": "an unclosed opener and an escaped one are text",
+   "text": "{++Kai and \\{--Tokio--}",
+   "expect": [
+    {
+     "start": 3,
+     "end": 6,
+     "entry": "kaia0001",
+     "text": "Kai"
+    },
+    {
+     "start": 15,
+     "end": 20,
+     "entry": "toki0001",
+     "text": "Tokio"
+    }
+   ]
+  }
+ ],
+ "unlinked": {
+  "entries": [
+   {
+    "id": "mara0001",
+    "kind": "character",
+    "title": "Mara Kisaragi",
+    "aliases": [
+     {
+      "text": "Mara",
+      "case": "auto",
+      "disabled": false
+     }
+    ]
+   },
+   {
+    "id": "kaia0001",
+    "kind": "character",
+    "title": "Kai Asano",
+    "aliases": [
+     {
+      "text": "Kai",
+      "case": "auto",
+      "disabled": false
+     }
+    ]
+   },
+   {
+    "id": "sumi0001",
+    "kind": "character",
+    "title": "Sumi Kisaragi",
+    "aliases": [
+     {
+      "text": "Sumi",
+      "case": "auto",
+      "disabled": false
+     },
+     {
+      "text": "Nenek Sumi",
+      "case": "auto",
+      "disabled": false
+     }
+    ]
+   },
+   {
+    "id": "sato0001",
+    "kind": "character",
+    "title": "Satō Yūki",
+    "aliases": [
+     {
+      "text": "Yūki",
+      "case": "auto",
+      "disabled": false
+     },
+     {
+      "text": "Satō",
+      "case": "sensitive",
+      "disabled": false
+     },
+     {
+      "text": "佐藤",
+      "case": "auto",
+      "disabled": false
+     }
+    ]
+   },
+   {
+    "id": "budi0001",
+    "kind": "character",
+    "title": "Budi",
+    "aliases": []
+   },
+   {
+    "id": "bung0001",
+    "kind": "character",
+    "title": "Bunga",
+    "aliases": []
+   },
+   {
+    "id": "will0001",
+    "kind": "character",
+    "title": "Will",
+    "aliases": []
+   },
+   {
+    "id": "toki0001",
+    "kind": "character",
+    "title": "Tokio",
+    "aliases": [
+     {
+      "text": "the ferryman",
+      "case": "auto",
+      "disabled": false
+     }
+    ]
+   },
+   {
+    "id": "nadi0001",
+    "kind": "character",
+    "title": "Nadia",
+    "aliases": []
+   },
+   {
+    "id": "nadi0002",
+    "kind": "character",
+    "title": "Nadia Putri",
+    "aliases": [
+     {
+      "text": "Nadia",
+      "case": "auto",
+      "disabled": false
+     },
+     {
+      "text": "Putri",
+      "case": "auto",
+      "disabled": false
+     }
+    ]
+   },
+   {
+    "id": "shio0001",
+    "kind": "place",
+    "title": "Shiomi Harbour",
+    "aliases": [
+     {
+      "text": "Shiomi",
+      "case": "auto",
+      "disabled": false
+     },
+     {
+      "text": "Pelabuhan Shiomi",
+      "case": "auto",
+      "disabled": false
+     }
+    ]
+   },
+   {
+    "id": "kisa0001",
+    "kind": "place",
+    "title": "Kisaragi Stationery",
+    "aliases": [
+     {
+      "text": "Toko Alat Tulis Kisaragi",
+      "case": "auto",
+      "disabled": false
+     }
+    ]
+   },
+   {
+    "id": "lant0001",
+    "kind": "item",
+    "title": "The Brass Lantern",
+    "aliases": [
+     {
+      "text": "brass lantern",
+      "case": "auto",
+      "disabled": false
+     },
+     {
+      "text": "lentera",
+      "case": "insensitive",
+      "disabled": false
+     },
+     {
+      "text": "Lamp",
+      "case": "auto",
+      "disabled": true
+     },
+     {
+      "text": "K",
+      "case": "auto",
+      "disabled": false
+     }
+    ]
+   },
+   {
+    "id": "aaaa0001",
+    "kind": "lore",
+    "title": "Kai",
+    "aliases": [
+     {
+      "text": "last ferry",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "link": false
+   },
+   {
+    "id": "loreferr",
+    "kind": "lore",
+    "title": "The ferry stopped in 1978",
+    "aliases": [
+     {
+      "text": "the ferry",
+      "case": "auto",
+      "disabled": false
+     },
+     {
+      "text": "Shiomi",
+      "case": "auto",
+      "disabled": false
+     }
+    ],
+    "link": false
+   }
+  ],
+  "patterns": [
+   {
+    "entry_id": "kisa0001",
+    "text": "Toko Alat Tulis Kisaragi",
+    "case": "auto"
+   },
+   {
+    "entry_id": "kisa0001",
+    "text": "Kisaragi Stationery",
+    "case": "auto"
+   },
+   {
+    "entry_id": "lant0001",
+    "text": "The Brass Lantern",
+    "case": "auto"
+   },
+   {
+    "entry_id": "shio0001",
+    "text": "Pelabuhan Shiomi",
+    "case": "auto"
+   },
+   {
+    "entry_id": "shio0001",
+    "text": "Shiomi Harbour",
+    "case": "auto"
+   },
+   {
+    "entry_id": "mara0001",
+    "text": "Mara Kisaragi",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sumi0001",
+    "text": "Sumi Kisaragi",
+    "case": "auto"
+   },
+   {
+    "entry_id": "lant0001",
+    "text": "brass lantern",
+    "case": "auto"
+   },
+   {
+    "entry_id": "toki0001",
+    "text": "the ferryman",
+    "case": "auto"
+   },
+   {
+    "entry_id": "nadi0002",
+    "text": "Nadia Putri",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sato0001",
+    "text": "Satou Yuuki",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sumi0001",
+    "text": "Nenek Sumi",
+    "case": "auto"
+   },
+   {
+    "entry_id": "kaia0001",
+    "text": "Kai Asano",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sato0001",
+    "text": "Sato Yuki",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sato0001",
+    "text": "Satō Yūki",
+    "case": "auto"
+   },
+   {
+    "entry_id": "lant0001",
+    "text": "lentera",
+    "case": "insensitive"
+   },
+   {
+    "entry_id": "shio0001",
+    "text": "Shiomi",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sato0001",
+    "text": "Satou",
+    "case": "sensitive"
+   },
+   {
+    "entry_id": "bung0001",
+    "text": "Bunga",
+    "case": "auto"
+   },
+   {
+    "entry_id": "nadi0001",
+    "text": "Nadia",
+    "case": "auto"
+   },
+   {
+    "entry_id": "nadi0002",
+    "text": "Putri",
+    "case": "auto"
+   },
+   {
+    "entry_id": "toki0001",
+    "text": "Tokio",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sato0001",
+    "text": "Yuuki",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sato0001",
+    "text": "Sato",
+    "case": "sensitive"
+   },
+   {
+    "entry_id": "sato0001",
+    "text": "Satō",
+    "case": "sensitive"
+   },
+   {
+    "entry_id": "budi0001",
+    "text": "Budi",
+    "case": "auto"
+   },
+   {
+    "entry_id": "mara0001",
+    "text": "Mara",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sumi0001",
+    "text": "Sumi",
+    "case": "auto"
+   },
+   {
+    "entry_id": "will0001",
+    "text": "Will",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sato0001",
+    "text": "Yuki",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sato0001",
+    "text": "Yūki",
+    "case": "auto"
+   },
+   {
+    "entry_id": "kaia0001",
+    "text": "Kai",
+    "case": "auto"
+   },
+   {
+    "entry_id": "sato0001",
+    "text": "佐藤",
+    "case": "auto"
+   }
+  ],
+  "cases": [
+   {
+    "name": "an unlinked entry's title and aliases find nothing",
+    "text": "The ferry stopped in 1978. It was the last ferry.",
+    "expect": []
+   },
+   {
+    "name": "a title an unlinked entry would have won stays with the linked entry",
+    "text": "Kai waited for the last ferry.",
+    "expect": [
+     {
+      "start": 0,
+      "end": 3,
+      "entry": "kaia0001",
+      "text": "Kai"
+     }
+    ]
+   },
+   {
+    "name": "linked patterns still match around an unlinked entry's texts (a shared alias goes to the linked entry)",
+    "text": "The ferryman saw the ferry leave Shiomi.",
+    "expect": [
+     {
+      "start": 0,
+      "end": 12,
+      "entry": "toki0001",
+      "text": "The ferryman"
+     },
+     {
+      "start": 33,
+      "end": 39,
+      "entry": "shio0001",
+      "text": "Shiomi"
+     }
+    ]
+   }
+  ]
+ }
+}

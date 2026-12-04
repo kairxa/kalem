@@ -1,0 +1,371 @@
+<script lang="ts">
+  import { closeHoverTooltips } from '@codemirror/view';
+  import { onMount, untrack, type Component } from 'svelte';
+  import Icon from '../components/ui/Icon.svelte';
+  import { editorView } from '../editor/codemirror';
+  import { setMobileNotesExtension } from '../editor/setup';
+  import { onViewUpdate } from '../editor/viewUpdates';
+  import { t } from '../i18n';
+  import { collections } from '../stores/collections.svelte';
+  import { editorSession } from '../stores/editorSession.svelte';
+  import { project } from '../stores/project.svelte';
+  import { clip } from '../stores/research.svelte';
+  import { revision } from '../stores/revision.svelte';
+  import { search } from '../stores/search.svelte';
+  import { settings } from '../stores/settings.svelte';
+  import { ui, type TabView } from '../stores/ui.svelte';
+  import { createBackController, isBackLayerOpen } from './back';
+  import { mobile } from './hooks.svelte';
+  import {
+    inlineNotesExtension,
+    mobileCodexHighlightExtension,
+    setHotCodexRange,
+    toggleInlineSlip,
+  } from './inlineNotes';
+  import MobileCodexCard from './MobileCodexCard.svelte';
+  import MobileCommentComposer from './MobileCommentComposer.svelte';
+  import MobileContentsSheet from './MobileContentsSheet.svelte';
+  import MobileMarginSheet from './MobileMarginSheet.svelte';
+  import MobileNotYet from './MobileNotYet.svelte';
+  import MobileSpine from './MobileSpine.svelte';
+
+  let {
+    syncPill,
+    onsettings,
+    onfocus,
+    onview,
+    oncloseSearch,
+    onescapeSearch,
+  }: {
+    syncPill: Component | null;
+    onsettings: () => void;
+    onfocus: () => void;
+    onview: (view: TabView) => void;
+    oncloseSearch: () => void;
+    onescapeSearch: () => void;
+  } = $props();
+
+  const inlineExt = inlineNotesExtension();
+  const codexHighlightExt = mobileCodexHighlightExtension();
+  let menuTick = $state(0);
+  let backCtrl: ReturnType<typeof createBackController> | null = null;
+
+  $effect(() => {
+    const wantInline = mobile.isCompact && settings.notesInline && !ui.focus;
+    const exts = mobile.isCompact
+      ? wantInline
+        ? [codexHighlightExt, inlineExt]
+        : [codexHighlightExt]
+      : [];
+    setMobileNotesExtension(exts);
+  });
+
+  $effect(() => {
+    void [
+      menuTick,
+      ui.editorMenu,
+      ui.linkPopover,
+      ui.codexCreate,
+      ui.confirm,
+      ui.codexKindSheet,
+      ui.familyPanel,
+      ui.reportOpen,
+      ui.compileOpen,
+      ui.importOpen,
+      ui.templatePicker,
+      ui.snapshotOpen,
+      collections.editing,
+      clip.open,
+      revision.compare,
+      ui.settingsOpen,
+      ui.focus,
+      ui.view,
+      ui.codexReturn,
+      mobile.commentComposer,
+      mobile.reanchoringDraftId,
+      mobile.codexCard,
+      mobile.marginOpen,
+      mobile.contentsOpen,
+      mobile.notYetView,
+      mobile.hasSelection,
+      mobile.formatMoreOpen,
+      mobile.isCompact,
+      search.open,
+    ];
+    backCtrl?.sync(isBackLayerOpen());
+  });
+
+  $effect(() => {
+    const pid = project.info?.id ?? null;
+    untrack(() => {
+      mobile.syncProjectDrafts(pid);
+      if (!pid) mobile.closeLayers();
+    });
+  });
+
+  $effect(() => {
+    void editorSession.activeId;
+    mobile.hasSelection = false;
+    mobile.formatMoreOpen = false;
+    mobile.reanchoringDraftId = null;
+    mobile.closeCommentComposer();
+  });
+
+  $effect(() => {
+    if (ui.view !== 'write') {
+      mobile.hasSelection = false;
+      mobile.formatMoreOpen = false;
+      mobile.reanchoringDraftId = null;
+    }
+  });
+
+  $effect(() => {
+    if (!ui.settingsOpen) {
+      mobile.settingsFromContents = false;
+    }
+  });
+
+  $effect(() => {
+    const root = document.documentElement;
+    root.dataset.mobileContents = mobile.contentsOpen ? 'open' : 'closed';
+    root.dataset.mobileMargin = mobile.marginOpen ? 'open' : 'closed';
+    root.dataset.mobileComposer = mobile.commentComposer ? 'open' : 'closed';
+    root.dataset.mobileCodex = mobile.codexCard ? 'open' : 'closed';
+  });
+
+  $effect(() => {
+    if (ui.focus) {
+      mobile.reanchoringDraftId = null;
+      if (mobile.isCompact) {
+        requestAnimationFrame(() => editorView()?.focus());
+      }
+    }
+  });
+
+  $effect(() => {
+    const card = mobile.codexCard;
+    const view = editorView();
+    if (!view || !view.dom.isConnected) return;
+    if (card) {
+      view.dispatch({ effects: closeHoverTooltips });
+    }
+    if (card && card.from !== undefined && card.to !== undefined && card.to > card.from) {
+      setHotCodexRange(view, { from: card.from, to: card.to });
+    } else {
+      setHotCodexRange(view, null);
+    }
+  });
+
+  function mentionRange(view: NonNullable<ReturnType<typeof editorView>>, el: HTMLElement): { from: number; to: number } | null {
+    try {
+      const from = view.posAtDOM(el, 0);
+      const to = view.posAtDOM(el, el.childNodes.length);
+      if (to > from) return { from, to };
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  onMount(() => {
+    backCtrl = createBackController();
+    backCtrl.sync(isBackLayerOpen());
+
+    let menuOpen = !!document.querySelector('[role="menu"]');
+    const mo = new MutationObserver(() => {
+      const next = !!document.querySelector('[role="menu"]');
+      if (next !== menuOpen) {
+        menuOpen = next;
+        menuTick += 1;
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role'] });
+
+    const offView = onViewUpdate((u) => {
+      if (u.docChanged) {
+        mobile.remapCommentDrafts(editorSession.activeId, (pos, assoc) => u.changes.mapPos(pos, assoc));
+      }
+      const sel = u.state.selection.main;
+      const nonEmpty = !sel.empty && !u.state.readOnly && ui.view === 'write';
+      if (mobile.hasSelection !== nonEmpty) mobile.hasSelection = nonEmpty;
+    });
+
+    let pendingCodex: {
+      pointerId: number;
+      x: number;
+      y: number;
+      t: number;
+      entryId: string;
+      moved: boolean;
+    } | null = null;
+    let lastCodexGesture: { entryId: string; ok: boolean; at: number } | null = null;
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (!mobile.isCompact || ui.focus) return;
+      const target = e.target as Element | null;
+      if (!target?.closest('.cm-content')) return;
+      const view = editorView();
+      if (!view || !view.state.selection.main.empty) return;
+      const codexMark = target.closest<HTMLElement>('.cm-codex-mention');
+      if (codexMark?.dataset.entryId) {
+        pendingCodex = {
+          pointerId: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          t: performance.now(),
+          entryId: codexMark.dataset.entryId,
+          moved: false,
+        };
+        return;
+      }
+      const noteMark = target.closest<HTMLElement>('.cm-critic-highlight, .cm-critic-point, .cm-footnote-ref');
+      if (noteMark?.dataset.noteId) {
+        e.preventDefault();
+        if (view.hasFocus) view.contentDOM.blur();
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!pendingCodex || e.pointerId !== pendingCodex.pointerId) return;
+      if (Math.hypot(e.clientX - pendingCodex.x, e.clientY - pendingCodex.y) > 8) {
+        pendingCodex.moved = true;
+      }
+    };
+
+    const onPointerCancel = () => {
+      if (pendingCodex) {
+        lastCodexGesture = { entryId: pendingCodex.entryId, ok: false, at: performance.now() };
+      }
+      pendingCodex = null;
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (!pendingCodex || e.pointerId !== pendingCodex.pointerId) return;
+      const tap = pendingCodex;
+      pendingCodex = null;
+      const elapsed = performance.now() - tap.t;
+      const dist = Math.hypot(e.clientX - tap.x, e.clientY - tap.y);
+      lastCodexGesture = {
+        entryId: tap.entryId,
+        ok: !tap.moved && dist <= 8 && elapsed < 350,
+        at: performance.now(),
+      };
+    };
+
+    const onEditorClick = (e: MouseEvent) => {
+      if (!mobile.isCompact || ui.focus) return;
+      const target = e.target as Element | null;
+      if (!target || !target.closest('.cm-content')) return;
+      const view = editorView();
+      if (!view || !view.state.selection.main.empty) return;
+
+      const codexMark = target.closest<HTMLElement>('.cm-codex-mention');
+      if (codexMark?.dataset.entryId) {
+        const recent = lastCodexGesture && performance.now() - lastCodexGesture.at < 500 ? lastCodexGesture : null;
+        lastCodexGesture = null;
+        if (recent && !recent.ok) return;
+        e.preventDefault();
+        if (view.hasFocus) view.contentDOM.blur();
+        const rect = codexMark.getBoundingClientRect();
+        const range = mentionRange(view, codexMark);
+        mobile.openCodexCard(codexMark.dataset.entryId, rect.left + rect.width / 2, rect.bottom, range?.from, range?.to);
+        return;
+      }
+
+      const noteMark = target.closest<HTMLElement>('.cm-critic-highlight, .cm-critic-point, .cm-footnote-ref');
+      if (noteMark?.dataset.noteId) {
+        if (settings.notesInline) {
+          if (document.activeElement instanceof HTMLElement && document.activeElement.closest('.cm-inline-slip')) {
+            document.activeElement.blur();
+          }
+          toggleInlineSlip(view, noteMark.dataset.noteId);
+          if (view.hasFocus) view.contentDOM.blur();
+        } else {
+          mobile.openMargin(noteMark.dataset.noteId);
+        }
+      }
+    };
+
+    document.addEventListener('pointerdown', onPointerDown, { capture: true });
+    document.addEventListener('pointermove', onPointerMove, { capture: true, passive: true });
+    document.addEventListener('pointerup', onPointerUp, { capture: true });
+    document.addEventListener('pointercancel', onPointerCancel, { capture: true });
+    document.addEventListener('click', onEditorClick);
+
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, { capture: true });
+      document.removeEventListener('pointermove', onPointerMove, { capture: true });
+      document.removeEventListener('pointerup', onPointerUp, { capture: true });
+      document.removeEventListener('pointercancel', onPointerCancel, { capture: true });
+      document.removeEventListener('click', onEditorClick);
+      offView();
+      mo.disconnect();
+      backCtrl?.destroy();
+      backCtrl = null;
+      setMobileNotesExtension([]);
+      delete document.documentElement.dataset.mobileContents;
+      delete document.documentElement.dataset.mobileMargin;
+      delete document.documentElement.dataset.mobileComposer;
+      delete document.documentElement.dataset.mobileCodex;
+    };
+  });
+</script>
+
+{#if mobile.isCompact && !ui.focus}
+  {#if !project.info}
+    <header class="m-welcome-bar" data-testid="mobile-welcome-bar">
+      <div class="m-mark">Kalem<b>.</b></div>
+      <button
+        type="button"
+        class="m-wgear"
+        aria-label={t('settings.title')}
+        data-testid="settings-open"
+        onclick={onsettings}
+      >
+        <Icon name="settings" size={18} />
+      </button>
+    </header>
+  {:else}
+    <MobileNotYet />
+    <MobileSpine {syncPill} {onfocus} {onview} />
+    <MobileContentsSheet {onsettings} {onview} {oncloseSearch} {onescapeSearch} />
+    <MobileMarginSheet />
+    <MobileCodexCard />
+    <MobileCommentComposer {syncPill} />
+  {/if}
+{/if}
+
+<style>
+  .m-welcome-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 52px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px 0 18px;
+    background: var(--bg-rail);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .m-mark {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 18px;
+    color: var(--ink-2);
+  }
+  .m-mark b {
+    font-weight: 400;
+    color: var(--akari);
+  }
+  .m-wgear {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    color: var(--ink-2);
+  }
+</style>

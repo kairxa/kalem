@@ -1,0 +1,181 @@
+{
+ "about": "M3 contract for stats_series (src/lib/ipc/contract.md § Writing stats). Each case writes `csv` into .kalem/stats/ (no pending rows, this device has none), fixes the clock at `now`, calls stats_series(days) and must get exactly `expect`, in Rust (core stats tests) and in the mock (Vitest). Rows are summed per date, the date being the row's own `ts` date in its own offset; header and malformed lines are skipped; a writing day has net words > 0 or net chars > 0; `days` = exactly `days` entries ending today (the clock's local date), oldest first, zero-filled; `streak.longest` looks at every row, not just the range; `devices` = number of devices among the .csv files read (`<device>.csv`, or a rotated `<device>.<YYYYMMDD-HHMM>.csv` of the same device).",
+ "invalid_days": [
+  0,
+  367
+ ],
+ "cases": [
+  {
+   "name": "two devices merged; a row is dated in its own offset; a negative day is not a writing day; a malformed line and a cut-short last line are fine",
+   "now": "2026-10-22T21:14:00+07:00",
+   "days": 7,
+   "csv": {
+    "desk-7f3a.csv": "ts,doc_id,delta_chars,delta_words\n2026-10-16T09:00:00+07:00,scen0001,500,100\n2026-10-18T21:00:00+07:00,scen0001,250,50\n2026-10-19T23:59:00+07:00,scen0002,-100,-20\n2026-10-20T08:00:00+07:00,scen0001,60,12\nthis line is not a row\n2026-10-22T20:00:00+07:00,scen0001,30,6\n",
+    "laptop-2b9q.csv": "ts,doc_id,delta_chars,delta_words\n2026-09-01T10:00:00+07:00,scen0002,10,2\n2026-09-02T10:00:00+07:00,scen0002,10,2\n2026-09-03T10:00:00+07:00,scen0002,10,2\n2026-09-04T10:00:00+07:00,scen0002,10,2\n2026-10-20T23:30:00+09:00,scen0003,40,10\n2026-10-21T00:30:00+09:00,scen0003,20,4\n2026-10-22T10:00:00+07:00,scen0002,5,1\n2026-10-22T10:01:00+07:00,scen0002,0,0"
+   },
+   "expect": {
+    "days": [
+     {
+      "date": "2026-10-16",
+      "words": 100,
+      "chars": 500
+     },
+     {
+      "date": "2026-10-17",
+      "words": 0,
+      "chars": 0
+     },
+     {
+      "date": "2026-10-18",
+      "words": 50,
+      "chars": 250
+     },
+     {
+      "date": "2026-10-19",
+      "words": -20,
+      "chars": -100
+     },
+     {
+      "date": "2026-10-20",
+      "words": 22,
+      "chars": 100
+     },
+     {
+      "date": "2026-10-21",
+      "words": 4,
+      "chars": 20
+     },
+     {
+      "date": "2026-10-22",
+      "words": 7,
+      "chars": 35
+     }
+    ],
+    "today": "2026-10-22",
+    "streak": {
+     "current": 3,
+     "longest": 4
+    },
+    "devices": 2
+   }
+  },
+  {
+   "name": "today has no writing yet: the current streak ends yesterday",
+   "now": "2026-10-23T08:00:00+07:00",
+   "days": 3,
+   "csv": {
+    "desk-7f3a.csv": "ts,doc_id,delta_chars,delta_words\n2026-10-16T09:00:00+07:00,scen0001,500,100\n2026-10-18T21:00:00+07:00,scen0001,250,50\n2026-10-19T23:59:00+07:00,scen0002,-100,-20\n2026-10-20T08:00:00+07:00,scen0001,60,12\nthis line is not a row\n2026-10-22T20:00:00+07:00,scen0001,30,6\n",
+    "laptop-2b9q.csv": "ts,doc_id,delta_chars,delta_words\n2026-09-01T10:00:00+07:00,scen0002,10,2\n2026-09-02T10:00:00+07:00,scen0002,10,2\n2026-09-03T10:00:00+07:00,scen0002,10,2\n2026-09-04T10:00:00+07:00,scen0002,10,2\n2026-10-20T23:30:00+09:00,scen0003,40,10\n2026-10-21T00:30:00+09:00,scen0003,20,4\n2026-10-22T10:00:00+07:00,scen0002,5,1\n2026-10-22T10:01:00+07:00,scen0002,0,0"
+   },
+   "expect": {
+    "days": [
+     {
+      "date": "2026-10-21",
+      "words": 4,
+      "chars": 20
+     },
+     {
+      "date": "2026-10-22",
+      "words": 7,
+      "chars": 35
+     },
+     {
+      "date": "2026-10-23",
+      "words": 0,
+      "chars": 0
+     }
+    ],
+    "today": "2026-10-23",
+    "streak": {
+     "current": 3,
+     "longest": 4
+    },
+    "devices": 2
+   }
+  },
+  {
+   "name": "a gap of one day breaks the streak",
+   "now": "2026-10-24T08:00:00+07:00",
+   "days": 1,
+   "csv": {
+    "desk-7f3a.csv": "ts,doc_id,delta_chars,delta_words\n2026-10-16T09:00:00+07:00,scen0001,500,100\n2026-10-18T21:00:00+07:00,scen0001,250,50\n2026-10-19T23:59:00+07:00,scen0002,-100,-20\n2026-10-20T08:00:00+07:00,scen0001,60,12\nthis line is not a row\n2026-10-22T20:00:00+07:00,scen0001,30,6\n",
+    "laptop-2b9q.csv": "ts,doc_id,delta_chars,delta_words\n2026-09-01T10:00:00+07:00,scen0002,10,2\n2026-09-02T10:00:00+07:00,scen0002,10,2\n2026-09-03T10:00:00+07:00,scen0002,10,2\n2026-09-04T10:00:00+07:00,scen0002,10,2\n2026-10-20T23:30:00+09:00,scen0003,40,10\n2026-10-21T00:30:00+09:00,scen0003,20,4\n2026-10-22T10:00:00+07:00,scen0002,5,1\n2026-10-22T10:01:00+07:00,scen0002,0,0"
+   },
+   "expect": {
+    "days": [
+     {
+      "date": "2026-10-24",
+      "words": 0,
+      "chars": 0
+     }
+    ],
+    "today": "2026-10-24",
+    "streak": {
+     "current": 0,
+     "longest": 4
+    },
+    "devices": 2
+   }
+  },
+  {
+   "name": "no stats yet",
+   "now": "2026-10-22T21:14:00+07:00",
+   "days": 2,
+   "csv": {},
+   "expect": {
+    "days": [
+     {
+      "date": "2026-10-21",
+      "words": 0,
+      "chars": 0
+     },
+     {
+      "date": "2026-10-22",
+      "words": 0,
+      "chars": 0
+     }
+    ],
+    "today": "2026-10-22",
+    "streak": {
+     "current": 0,
+     "longest": 0
+    },
+    "devices": 0
+   }
+  },
+  {
+   "name": "a rotated file is the same device, and its rows count",
+   "now": "2026-10-22T21:14:00+07:00",
+   "days": 3,
+   "csv": {
+    "desk-7f3a.20261021-2330.csv": "ts,doc_id,delta_chars,delta_words\n2026-10-20T10:00:00+07:00,scen0001,40,8\n2026-10-21T23:00:00+07:00,scen0001,20,4\n",
+    "desk-7f3a.csv": "ts,doc_id,delta_chars,delta_words\n2026-10-21T23:45:00+07:00,scen0001,10,2\n2026-10-22T09:00:00+07:00,scen0001,15,3\n"
+   },
+   "expect": {
+    "days": [
+     {
+      "date": "2026-10-20",
+      "words": 8,
+      "chars": 40
+     },
+     {
+      "date": "2026-10-21",
+      "words": 6,
+      "chars": 30
+     },
+     {
+      "date": "2026-10-22",
+      "words": 3,
+      "chars": 15
+     }
+    ],
+    "today": "2026-10-22",
+    "streak": {
+     "current": 3,
+     "longest": 3
+    },
+    "devices": 1
+   }
+  }
+ ]
+}

@@ -1,0 +1,7960 @@
+{
+ "about": "M7b contract for families in the name generator (src/lib/ipc/contract.md § Families; ARCHITECTURE §12 M7b #4, #5). Rust (core/tests/family.rs) and the mock (src/dev/mock-family.test.ts, src/dev/mock-family-create.test.ts) both run every case. `data`: a names.v1.json in miniature (made-up names, at most 10 per list); `rules`: family.v1.json as bundled. `suggest`: run family_suggest(request) against `data` and `rules`; the exact names may differ between Rust and the mock (as names.json), only these hold. `expect.error`: the call fails with that IpcError kind. Else, for every candidate: count (exact length) / count_max; derived and notes (exact lists); culture, order (each candidate's); parts (each candidate's part kinds in order); gender_in (each candidate's gender is one of); family_texts (its family part texts, exactly); family_count (how many family parts); family_at {index: text} (that family part's text); family_not_at {index: [texts]} (that family part is none of these); family_not (no family part is one of these); family_culture (every family part's culture); given_text (its given or single part's text); given_in (one of these); given_kind (given | single); given_culture; given_native_in (the given part's native is one of these); given_native_prefix (starts with it); given_native_char_at {pos, char} (the native has two characters and that one at pos); patronym (its patronym part's text); patronym_by_gender {m, f} (by the candidate's gender, u as m); no_patronym (none has one). Always checked, for every suggest case without an error: displays are distinct; none is the person's or a member's display; no given text is the person's or a member's given text; display = the part texts joined with one space; every part whose kind is not in `derived` and is not a patronym is in `data` for its culture and kind (single parts in `single`, given in `given`, family in `family`); notes are in FamilyNote order without repeats; the same request (and seed) gives the same list; seed + 1 gives a different list when the list has 10 or more names. `links`: links(plan, ids) with ids \"id0\" (the person), \"id1\" … (the members in plan order) equals `expect` exactly: one list per name, person first (the Links table, written out by hand in the generator, not taken from the code). `create`: a project made from `create_base` (with {lang} replaced) plus, when `templates` is true, templates/ holding the four built-in sheets in `lang` (byte-identical to src-tauri/resources/templates/<lang>/), plus `files`; open it and run family_create(plan). With `error`: the call fails with that kind and no file under the project changes or appears. Else `FamilyCreated.ids` matches `expect_ids` (\"<id:n>\" = a fresh Kalem id, the n-th of ids; the same n is the same id throughout), every path of `expect_files` (with <id:n> filled in) holds exactly that text, every path of `unchanged` is as before, and no other file under codex/ or templates/ appears; each new file is written once and an existing person's file once.",
+ "data": {
+  "v": 1,
+  "sources": [
+   {
+    "id": "made-up",
+    "title": "Made-up names for the family contract",
+    "url": "https://example.invalid/",
+    "licence": "CC0-1.0",
+    "cultures": [
+     "ar",
+     "en",
+     "es",
+     "id",
+     "ja",
+     "jv",
+     "ko",
+     "su",
+     "zh"
+    ]
+   }
+  ],
+  "cultures": {
+   "en": {
+    "name": "English",
+    "order": "given-family",
+    "families": 1,
+    "macrons": false,
+    "given": [
+     {
+      "t": "Arlo",
+      "g": "m",
+      "w": 5
+     },
+     {
+      "t": "Brinna",
+      "g": "f",
+      "w": 4
+     },
+     {
+      "t": "Cassian",
+      "g": "m",
+      "w": 3
+     },
+     {
+      "t": "Delphy",
+      "g": "f",
+      "w": 3
+     },
+     {
+      "t": "Emmet",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Fennor",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Gwyll",
+      "g": "f",
+      "w": 2
+     },
+     {
+      "t": "Hollin",
+      "g": "u"
+     },
+     {
+      "t": "Isolde",
+      "g": "f"
+     },
+     {
+      "t": "Jory",
+      "g": "m"
+     }
+    ],
+    "family": [
+     {
+      "t": "Ashgrove",
+      "w": 5
+     },
+     {
+      "t": "Brackley",
+      "w": 4
+     },
+     {
+      "t": "Coldwell",
+      "w": 3
+     },
+     {
+      "t": "Dunmore",
+      "w": 3
+     },
+     {
+      "t": "Everfield",
+      "w": 2
+     },
+     {
+      "t": "Farrowby",
+      "w": 2
+     },
+     {
+      "t": "Glenrow"
+     },
+     {
+      "t": "Hartsell"
+     }
+    ]
+   },
+   "es": {
+    "name": "Spanish",
+    "order": "given-family",
+    "families": 2,
+    "macrons": false,
+    "given": [
+     {
+      "t": "Abelardo",
+      "g": "m",
+      "w": 3
+     },
+     {
+      "t": "Benicia",
+      "g": "f",
+      "w": 3
+     },
+     {
+      "t": "Celestro",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Dorinda",
+      "g": "f",
+      "w": 2
+     },
+     {
+      "t": "Ermelo",
+      "g": "m"
+     },
+     {
+      "t": "Faustina",
+      "g": "f"
+     },
+     {
+      "t": "Gaspardo",
+      "g": "m"
+     },
+     {
+      "t": "Herminda",
+      "g": "f"
+     }
+    ],
+    "family": [
+     {
+      "t": "Arrieta",
+      "w": 4
+     },
+     {
+      "t": "Belmonte",
+      "w": 3
+     },
+     {
+      "t": "Cazorla",
+      "w": 3
+     },
+     {
+      "t": "Doval",
+      "w": 2
+     },
+     {
+      "t": "Escalante",
+      "w": 2
+     },
+     {
+      "t": "Ferrán"
+     },
+     {
+      "t": "Galdós"
+     },
+     {
+      "t": "Huertas"
+     },
+     {
+      "t": "Iturbe"
+     },
+     {
+      "t": "Jaramel"
+     }
+    ]
+   },
+   "ja": {
+    "name": "Japanese",
+    "order": "family-given",
+    "families": 1,
+    "macrons": true,
+    "given": [
+     {
+      "t": "Ichirō",
+      "n": "いちろう",
+      "g": "m",
+      "w": 3
+     },
+     {
+      "t": "Jirō",
+      "n": "じろう",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Saburō",
+      "n": "さぶろう",
+      "g": "m"
+     },
+     {
+      "t": "Tarō",
+      "n": "たろう",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Haruto",
+      "n": "はると",
+      "g": "m",
+      "w": 3
+     },
+     {
+      "t": "Haruka",
+      "n": "はるか",
+      "g": "f",
+      "w": 3
+     },
+     {
+      "t": "Haruki",
+      "n": "はるき",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Ryōta",
+      "n": "りょうた",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Ryōko",
+      "n": "りょうこ",
+      "g": "f"
+     },
+     {
+      "t": "Yui",
+      "n": "ゆい",
+      "g": "f",
+      "w": 2
+     }
+    ],
+    "family": [
+     {
+      "t": "Kirisame",
+      "n": "霧雨",
+      "w": 3
+     },
+     {
+      "t": "Tsukimura",
+      "n": "月村",
+      "w": 3
+     },
+     {
+      "t": "Hanaoka",
+      "n": "花岡",
+      "w": 2
+     },
+     {
+      "t": "Mizuhara",
+      "n": "水原",
+      "w": 2
+     },
+     {
+      "t": "Kazeno",
+      "n": "風野"
+     },
+     {
+      "t": "Shiraumi",
+      "n": "白海"
+     }
+    ]
+   },
+   "ko": {
+    "name": "Korean",
+    "order": "family-given",
+    "families": 1,
+    "macrons": false,
+    "given": [
+     {
+      "t": "Hayun",
+      "n": "하윤",
+      "g": "f",
+      "w": 2
+     },
+     {
+      "t": "Hajin",
+      "n": "하진",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Haram",
+      "n": "하람",
+      "g": "u"
+     },
+     {
+      "t": "Doyun",
+      "n": "도윤",
+      "g": "m",
+      "w": 3
+     },
+     {
+      "t": "Dohui",
+      "n": "도희",
+      "g": "f"
+     },
+     {
+      "t": "Siyun",
+      "n": "시윤",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Seoyun",
+      "n": "서윤",
+      "g": "f",
+      "w": 2
+     },
+     {
+      "t": "Seojin",
+      "n": "서진",
+      "g": "m"
+     },
+     {
+      "t": "Yerin",
+      "n": "예린",
+      "g": "f"
+     },
+     {
+      "t": "Jiho",
+      "n": "지호",
+      "g": "m"
+     }
+    ],
+    "family": [
+     {
+      "t": "Kang",
+      "n": "강",
+      "w": 3
+     },
+     {
+      "t": "Moon",
+      "n": "문",
+      "w": 2
+     },
+     {
+      "t": "Baek",
+      "n": "백",
+      "w": 2
+     },
+     {
+      "t": "Yoon",
+      "n": "윤"
+     },
+     {
+      "t": "Seol",
+      "n": "설"
+     }
+    ]
+   },
+   "zh": {
+    "name": "Chinese",
+    "order": "family-given",
+    "families": 1,
+    "macrons": false,
+    "given": [
+     {
+      "t": "Zixuan",
+      "n": "子轩",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Zihan",
+      "n": "子涵",
+      "g": "f",
+      "w": 2
+     },
+     {
+      "t": "Zimo",
+      "n": "子墨",
+      "g": "u"
+     },
+     {
+      "t": "Haoran",
+      "n": "浩然",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Haoyu",
+      "n": "浩宇",
+      "g": "m"
+     },
+     {
+      "t": "Yutong",
+      "n": "雨桐",
+      "g": "f",
+      "w": 2
+     },
+     {
+      "t": "Xinyi",
+      "n": "欣怡",
+      "g": "f"
+     },
+     {
+      "t": "Mingzhe",
+      "n": "明哲",
+      "g": "m"
+     },
+     {
+      "t": "Li",
+      "n": "立",
+      "g": "m"
+     },
+     {
+      "t": "Jiawen",
+      "n": "嘉文",
+      "g": "u"
+     }
+    ],
+    "family": [
+     {
+      "t": "Lin",
+      "n": "林",
+      "w": 3
+     },
+     {
+      "t": "Chen",
+      "n": "陈",
+      "w": 3
+     },
+     {
+      "t": "Zhou",
+      "n": "周",
+      "w": 2
+     },
+     {
+      "t": "Xu",
+      "n": "许"
+     },
+     {
+      "t": "Zheng",
+      "n": "郑"
+     }
+    ]
+   },
+   "ar": {
+    "name": "Arabic",
+    "order": "given-family",
+    "families": 1,
+    "macrons": false,
+    "given": [
+     {
+      "t": "Yusuf",
+      "n": "يوسف",
+      "g": "m",
+      "w": 3
+     },
+     {
+      "t": "Ahmad",
+      "n": "أحمد",
+      "g": "m",
+      "w": 3
+     },
+     {
+      "t": "Karim",
+      "n": "كريم",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Samir",
+      "n": "سمير",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Nadir",
+      "n": "نادر",
+      "g": "m"
+     },
+     {
+      "t": "Rami",
+      "n": "رامي",
+      "g": "m"
+     },
+     {
+      "t": "Layla",
+      "n": "ليلى",
+      "g": "f",
+      "w": 3
+     },
+     {
+      "t": "Amira",
+      "n": "أميرة",
+      "g": "f",
+      "w": 2
+     },
+     {
+      "t": "Salma",
+      "n": "سلمى",
+      "g": "f",
+      "w": 2
+     },
+     {
+      "t": "Huda",
+      "n": "هدى",
+      "g": "f"
+     }
+    ],
+    "family": [
+     {
+      "t": "Haddad",
+      "n": "حداد",
+      "w": 3
+     },
+     {
+      "t": "Khoury",
+      "n": "خوري",
+      "w": 2
+     },
+     {
+      "t": "Nasser",
+      "n": "ناصر",
+      "w": 2
+     },
+     {
+      "t": "Saleh",
+      "n": "صالح"
+     },
+     {
+      "t": "Farouk",
+      "n": "فاروق"
+     }
+    ]
+   },
+   "id": {
+    "name": "Indonesian",
+    "order": "given-family",
+    "families": 1,
+    "macrons": false,
+    "given": [
+     {
+      "t": "Budi",
+      "g": "m",
+      "w": 3
+     },
+     {
+      "t": "Sari",
+      "g": "f",
+      "w": 3
+     },
+     {
+      "t": "Dewi",
+      "g": "f",
+      "w": 2
+     },
+     {
+      "t": "Agus",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Rina",
+      "g": "f"
+     },
+     {
+      "t": "Wahyu",
+      "g": "m"
+     },
+     {
+      "t": "Putri",
+      "g": "f"
+     },
+     {
+      "t": "Bayu",
+      "g": "m"
+     },
+     {
+      "t": "Tirta",
+      "g": "u"
+     }
+    ],
+    "family": [
+     {
+      "t": "Tobingan",
+      "w": 2
+     },
+     {
+      "t": "Sitorupa",
+      "w": 2
+     },
+     {
+      "t": "Nainggo"
+     },
+     {
+      "t": "Hutaraja"
+     },
+     {
+      "t": "Simarmata"
+     }
+    ]
+   },
+   "jv": {
+    "name": "Javanese",
+    "order": "single",
+    "families": 0,
+    "macrons": false,
+    "single": [
+     {
+      "t": "Sutarmo",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Wulanjati",
+      "g": "f",
+      "w": 2
+     },
+     {
+      "t": "Suparno",
+      "g": "m"
+     },
+     {
+      "t": "Lestyani",
+      "g": "f"
+     },
+     {
+      "t": "Jokarto",
+      "g": "m"
+     },
+     {
+      "t": "Sriyati",
+      "g": "f"
+     },
+     {
+      "t": "Bambito",
+      "g": "m"
+     }
+    ]
+   },
+   "su": {
+    "name": "Sundanese",
+    "order": "single",
+    "families": 0,
+    "macrons": false,
+    "single": [
+     {
+      "t": "Asepudin",
+      "g": "m",
+      "w": 2
+     },
+     {
+      "t": "Euisah",
+      "g": "f",
+      "w": 2
+     },
+     {
+      "t": "Ujangga",
+      "g": "m"
+     },
+     {
+      "t": "Nenengsih",
+      "g": "f"
+     },
+     {
+      "t": "Dadangko",
+      "g": "m"
+     },
+     {
+      "t": "Iisrina",
+      "g": "f"
+     }
+    ]
+   }
+  }
+ },
+ "rules": {
+  "v": 1,
+  "about": "M7b families in the name generator (ARCHITECTURE §14 #22, contract § Families › Rules). One block per culture code of names.v1.json; a culture without a block shares nothing (surname none). surname: shared (relatives share the person's family name; a spouse and the mother take it unless keep_surname), paternal (the father's line shares it; a wife keeps her own; children take the father's), double (Spanish: a child gets the father's first surname and the mother's first surname), none (no shared family name; `lines` lists the options). reading: siblings may share the first two kana of the given name's reading. birth_order: per place (1st, 2nd …) the readings a son's given name may have (matched against the given list's native text). generation: siblings may share one syllable (Hangul) or character (Han) of the given name. nasab: the particles (male, female) per style. Embedded by Rust (core::names::family), imported by the mock (src/dev/mock-family.ts).",
+  "cultures": {
+   "en": {
+    "surname": "shared",
+    "spouse": "takes"
+   },
+   "es": {
+    "surname": "double",
+    "spouse": "keeps"
+   },
+   "ja": {
+    "surname": "shared",
+    "spouse": "takes",
+    "reading": true,
+    "birth_order": [
+     [
+      "いちろう",
+      "たろう"
+     ],
+     [
+      "じろう"
+     ],
+     [
+      "さぶろう"
+     ],
+     [
+      "しろう"
+     ],
+     [
+      "ごろう"
+     ]
+    ]
+   },
+   "ko": {
+    "surname": "paternal",
+    "spouse": "keeps",
+    "generation": true
+   },
+   "zh": {
+    "surname": "paternal",
+    "spouse": "keeps",
+    "generation": true
+   },
+   "ar": {
+    "surname": "paternal",
+    "spouse": "keeps",
+    "nasab": {
+     "bin": [
+      "bin",
+      "binti"
+     ],
+     "ibn": [
+      "ibn",
+      "bint"
+     ]
+    }
+   },
+   "id": {
+    "surname": "none",
+    "spouse": "keeps",
+    "lines": [
+     "clan",
+     "patronym"
+    ]
+   },
+   "jv": {
+    "surname": "none",
+    "spouse": "keeps",
+    "lines": [
+     "patronym"
+    ]
+   },
+   "su": {
+    "surname": "none",
+    "spouse": "keeps",
+    "lines": [
+     "patronym"
+    ]
+   }
+  }
+ },
+ "suggest": [
+  {
+   "name": "en shared: a father gets the person's family name",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "father",
+    "side": null,
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "notes": [],
+    "family_texts": [
+     "Ashgrove"
+    ],
+    "parts": [
+     "given",
+     "family"
+    ],
+    "order": "given-family",
+    "culture": "en",
+    "gender_in": [
+     "m",
+     "u"
+    ]
+   }
+  },
+  {
+   "name": "en shared: a sibling too",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_texts": [
+     "Ashgrove"
+    ]
+   }
+  },
+  {
+   "name": "en shared: a child too",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_texts": [
+     "Ashgrove"
+    ]
+   }
+  },
+  {
+   "name": "en shared: a spouse takes it",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "spouse",
+    "side": null,
+    "culture": "",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_texts": [
+     "Ashgrove"
+    ],
+    "gender_in": [
+     "f",
+     "u"
+    ]
+   }
+  },
+  {
+   "name": "en shared: with keep_surname a spouse's family name is drawn",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "spouse",
+    "side": null,
+    "culture": "",
+    "gender": "f",
+    "rules": {
+     "keep_surname": true,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [],
+    "notes": [],
+    "family_count": 1,
+    "family_culture": "en"
+   }
+  },
+  {
+   "name": "en shared: a mother takes it (keep_surname off)",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "mother",
+    "side": null,
+    "culture": "",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_texts": [
+     "Ashgrove"
+    ]
+   }
+  },
+  {
+   "name": "en shared: maternal grandparents get the mother's family name when she kept hers",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "mother",
+      "side": null,
+      "name": {
+       "display": "Brinna Coldwell",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Brinna",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Coldwell",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "grandparent",
+    "side": "maternal",
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": true,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_texts": [
+     "Coldwell"
+    ]
+   }
+  },
+  {
+   "name": "en shared: maternal grandparents are drawn when the mother took the name",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "mother",
+      "side": null,
+      "name": {
+       "display": "Brinna Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Brinna",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "grandparent",
+    "side": "maternal",
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [],
+    "family_count": 1
+   }
+  },
+  {
+   "name": "en shared: paternal grandparents get the person's family name",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "grandparent",
+    "side": "paternal",
+    "culture": "",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_texts": [
+     "Ashgrove"
+    ]
+   }
+  },
+  {
+   "name": "en: a lock on the given part; the family part a rule sets wins over a family lock",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": {
+     "given": {
+      "kind": "given",
+      "text": "Emmet",
+      "native": null,
+      "culture": "en"
+     },
+     "family": {
+      "kind": "family",
+      "text": "Dunmore",
+      "native": null,
+      "culture": "en"
+     }
+    }
+   },
+   "expect": {
+    "count": 1,
+    "derived": [
+     "family"
+    ],
+    "given_text": "Emmet",
+    "family_texts": [
+     "Ashgrove"
+    ]
+   }
+  },
+  {
+   "name": "ja reading: siblings share the first two kana",
+   "request": {
+    "person": {
+     "display": "Kirisame Haruto",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kirisame",
+       "native": "霧雨",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Haruto",
+       "native": "はると",
+       "culture": "ja"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": true,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 2,
+    "derived": [
+     "family"
+    ],
+    "notes": [],
+    "given_native_prefix": "はる",
+    "given_in": [
+     "Haruka",
+     "Haruki"
+    ],
+    "family_texts": [
+     "Kirisame"
+    ],
+    "parts": [
+     "family",
+     "given"
+    ],
+    "order": "family-given"
+   }
+  },
+  {
+   "name": "ja reading: children share the first chosen child's (a small kana joins the one before it)",
+   "request": {
+    "person": {
+     "display": "Kirisame Haruto",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kirisame",
+       "native": "霧雨",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Haruto",
+       "native": "はると",
+       "culture": "ja"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "child",
+      "side": null,
+      "name": {
+       "display": "Kirisame Ryōta",
+       "culture": "ja",
+       "order": "family-given",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "family",
+         "text": "Kirisame",
+         "native": "霧雨",
+         "culture": "ja"
+        },
+        {
+         "kind": "given",
+         "text": "Ryōta",
+         "native": "りょうた",
+         "culture": "ja"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": true,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 1,
+    "notes": [],
+    "given_native_prefix": "りょう",
+    "given_in": [
+     "Ryōko"
+    ]
+   }
+  },
+  {
+   "name": "ja reading: the first child is free",
+   "request": {
+    "person": {
+     "display": "Kirisame Haruto",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kirisame",
+       "native": "霧雨",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Haruto",
+       "native": "はると",
+       "culture": "ja"
+      }
+     ]
+    },
+    "members": [],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": true,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "notes": []
+   }
+  },
+  {
+   "name": "ja reading: no name shares it → free, no_reading_match",
+   "request": {
+    "person": {
+     "display": "Kirisame Yui",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "f",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kirisame",
+       "native": "霧雨",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Yui",
+       "native": "ゆい",
+       "culture": "ja"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": true,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "notes": [
+     "no_reading_match"
+    ],
+    "derived": [
+     "family"
+    ]
+   }
+  },
+  {
+   "name": "ja birth order: the 2nd son",
+   "request": {
+    "person": {
+     "display": "Kirisame Ichirō",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kirisame",
+       "native": "霧雨",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Ichirō",
+       "native": "いちろう",
+       "culture": "ja"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": true,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 1,
+    "notes": [],
+    "given_text": "Jirō",
+    "given_native_in": [
+     "じろう"
+    ]
+   }
+  },
+  {
+   "name": "ja birth order: the 3rd son (one sibling chosen)",
+   "request": {
+    "person": {
+     "display": "Kirisame Ichirō",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kirisame",
+       "native": "霧雨",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Ichirō",
+       "native": "いちろう",
+       "culture": "ja"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kirisame Jirō",
+       "culture": "ja",
+       "order": "family-given",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "family",
+         "text": "Kirisame",
+         "native": "霧雨",
+         "culture": "ja"
+        },
+        {
+         "kind": "given",
+         "text": "Jirō",
+         "native": "じろう",
+         "culture": "ja"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": true,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 1,
+    "notes": [],
+    "given_text": "Saburō"
+   }
+  },
+  {
+   "name": "ja birth order: a daughter → free, no_birth_order_name",
+   "request": {
+    "person": {
+     "display": "Kirisame Ichirō",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kirisame",
+       "native": "霧雨",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Ichirō",
+       "native": "いちろう",
+       "culture": "ja"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": true,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 3,
+    "notes": [
+     "no_birth_order_name"
+    ],
+    "gender_in": [
+     "f",
+     "u"
+    ]
+   }
+  },
+  {
+   "name": "ja birth order: no name for the 4th place → no_birth_order_name",
+   "request": {
+    "person": {
+     "display": "Kirisame Ichirō",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kirisame",
+       "native": "霧雨",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Ichirō",
+       "native": "いちろう",
+       "culture": "ja"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kirisame Jirō",
+       "culture": "ja",
+       "order": "family-given",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "family",
+         "text": "Kirisame",
+         "native": "霧雨",
+         "culture": "ja"
+        },
+        {
+         "kind": "given",
+         "text": "Jirō",
+         "native": "じろう",
+         "culture": "ja"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kirisame Saburō",
+       "culture": "ja",
+       "order": "family-given",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "family",
+         "text": "Kirisame",
+         "native": "霧雨",
+         "culture": "ja"
+        },
+        {
+         "kind": "given",
+         "text": "Saburō",
+         "native": "さぶろう",
+         "culture": "ja"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": true,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 4,
+    "notes": [
+     "no_birth_order_name"
+    ],
+    "given_in": [
+     "Tarō",
+     "Haruto",
+     "Haruki",
+     "Ryōta"
+    ]
+   }
+  },
+  {
+   "name": "ja birth order beats reading",
+   "request": {
+    "person": {
+     "display": "Kirisame Haruto",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kirisame",
+       "native": "霧雨",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Haruto",
+       "native": "はると",
+       "culture": "ja"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": true,
+     "birth_order": true,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 1,
+    "notes": [],
+    "given_text": "Jirō"
+   }
+  },
+  {
+   "name": "ja birth order: a first son's names",
+   "request": {
+    "person": {
+     "display": "Kirisame Haruto",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kirisame",
+       "native": "霧雨",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Haruto",
+       "native": "はると",
+       "culture": "ja"
+      }
+     ]
+    },
+    "members": [],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": true,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 2,
+    "notes": [],
+    "given_in": [
+     "Ichirō",
+     "Tarō"
+    ],
+    "given_native_in": [
+     "いちろう",
+     "たろう"
+    ]
+   }
+  },
+  {
+   "name": "ja: a block's switch the rule culture doesn't know is ignored (generation in ja)",
+   "request": {
+    "person": {
+     "display": "Kirisame Haruto",
+     "culture": "ja",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kirisame",
+       "native": "霧雨",
+       "culture": "ja"
+      },
+      {
+       "kind": "given",
+       "text": "Haruto",
+       "native": "はると",
+       "culture": "ja"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "first",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "notes": [],
+    "derived": [
+     "family"
+    ]
+   }
+  },
+  {
+   "name": "es double: a father [P.f1, drawn]",
+   "request": {
+    "person": {
+     "display": "Abelardo Arrieta Belmonte",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Abelardo",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Arrieta",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Belmonte",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    },
+    "members": [],
+    "role": "father",
+    "side": null,
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_count": 2,
+    "family_at": {
+     "0": "Arrieta"
+    },
+    "family_not_at": {
+     "1": [
+      "Arrieta"
+     ]
+    },
+    "parts": [
+     "given",
+     "family",
+     "family"
+    ]
+   }
+  },
+  {
+   "name": "es double: a mother [P.f2, drawn]",
+   "request": {
+    "person": {
+     "display": "Abelardo Arrieta Belmonte",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Abelardo",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Arrieta",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Belmonte",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    },
+    "members": [],
+    "role": "mother",
+    "side": null,
+    "culture": "",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_count": 2,
+    "family_at": {
+     "0": "Belmonte"
+    },
+    "family_not_at": {
+     "1": [
+      "Belmonte"
+     ]
+    }
+   }
+  },
+  {
+   "name": "es double: a sibling [P.f1, P.f2]",
+   "request": {
+    "person": {
+     "display": "Abelardo Arrieta Belmonte",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Abelardo",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Arrieta",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Belmonte",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_texts": [
+     "Arrieta",
+     "Belmonte"
+    ]
+   }
+  },
+  {
+   "name": "es double: a spouse is drawn",
+   "request": {
+    "person": {
+     "display": "Abelardo Arrieta Belmonte",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Abelardo",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Arrieta",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Belmonte",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    },
+    "members": [],
+    "role": "spouse",
+    "side": null,
+    "culture": "",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [],
+    "family_count": 2,
+    "notes": []
+   }
+  },
+  {
+   "name": "es double: a child [father.f1, mother.f1]",
+   "request": {
+    "person": {
+     "display": "Abelardo Arrieta Belmonte",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Abelardo",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Arrieta",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Belmonte",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "spouse",
+      "side": null,
+      "name": {
+       "display": "Benicia Cazorla Doval",
+       "culture": "es",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Benicia",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Cazorla",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Doval",
+         "native": null,
+         "culture": "es"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_texts": [
+     "Arrieta",
+     "Cazorla"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "es double: a child with no spouse → no_mother",
+   "request": {
+    "person": {
+     "display": "Abelardo Arrieta Belmonte",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Abelardo",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Arrieta",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Belmonte",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    },
+    "members": [],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_at": {
+     "0": "Arrieta"
+    },
+    "family_count": 2,
+    "notes": [
+     "no_mother"
+    ]
+   }
+  },
+  {
+   "name": "es double: the person is the mother",
+   "request": {
+    "person": {
+     "display": "Benicia Cazorla Doval",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "f",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Benicia",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Cazorla",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Doval",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "spouse",
+      "side": null,
+      "name": {
+       "display": "Abelardo Arrieta Belmonte",
+       "culture": "es",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Abelardo",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Arrieta",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Belmonte",
+         "native": null,
+         "culture": "es"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "family_texts": [
+     "Arrieta",
+     "Cazorla"
+    ]
+   }
+  },
+  {
+   "name": "es double: the person is the mother, no spouse → no_father",
+   "request": {
+    "person": {
+     "display": "Benicia Cazorla Doval",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "f",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Benicia",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Cazorla",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Doval",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    },
+    "members": [],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "family_at": {
+     "1": "Cazorla"
+    },
+    "notes": [
+     "no_father"
+    ]
+   }
+  },
+  {
+   "name": "es double: a paternal grandmother [father.f2, drawn]",
+   "request": {
+    "person": {
+     "display": "Abelardo Arrieta Belmonte",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Abelardo",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Arrieta",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Belmonte",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "father",
+      "side": null,
+      "name": {
+       "display": "Celestro Arrieta Escalante",
+       "culture": "es",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Celestro",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Arrieta",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Escalante",
+         "native": null,
+         "culture": "es"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "grandparent",
+    "side": "paternal",
+    "culture": "",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "family_at": {
+     "0": "Escalante"
+    },
+    "family_count": 2
+   }
+  },
+  {
+   "name": "es double: a maternal grandfather [P.f2, drawn]",
+   "request": {
+    "person": {
+     "display": "Abelardo Arrieta Belmonte",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Abelardo",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Arrieta",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Belmonte",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    },
+    "members": [],
+    "role": "grandparent",
+    "side": "maternal",
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "family_at": {
+     "0": "Belmonte"
+    },
+    "family_count": 2
+   }
+  },
+  {
+   "name": "es: a family lock fills the first place no rule sets",
+   "request": {
+    "person": {
+     "display": "Abelardo Arrieta Belmonte",
+     "culture": "es",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Abelardo",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Arrieta",
+       "native": null,
+       "culture": "es"
+      },
+      {
+       "kind": "family",
+       "text": "Belmonte",
+       "native": null,
+       "culture": "es"
+      }
+     ]
+    },
+    "members": [],
+    "role": "father",
+    "side": null,
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": {
+     "given": null,
+     "family": {
+      "kind": "family",
+      "text": "Galdós",
+      "native": null,
+      "culture": "es"
+     }
+    }
+   },
+   "expect": {
+    "count": 3,
+    "family_texts": [
+     "Arrieta",
+     "Galdós"
+    ]
+   }
+  },
+  {
+   "name": "ko generation first: siblings share the first syllable",
+   "request": {
+    "person": {
+     "display": "Kang Doyun",
+     "culture": "ko",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kang",
+       "native": "강",
+       "culture": "ko"
+      },
+      {
+       "kind": "given",
+       "text": "Doyun",
+       "native": "도윤",
+       "culture": "ko"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "first",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 1,
+    "notes": [],
+    "given_native_char_at": {
+     "pos": 0,
+     "char": "도"
+    },
+    "given_in": [
+     "Dohui"
+    ],
+    "family_texts": [
+     "Kang"
+    ]
+   }
+  },
+  {
+   "name": "ko generation second",
+   "request": {
+    "person": {
+     "display": "Kang Doyun",
+     "culture": "ko",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kang",
+       "native": "강",
+       "culture": "ko"
+      },
+      {
+       "kind": "given",
+       "text": "Doyun",
+       "native": "도윤",
+       "culture": "ko"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "second",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 3,
+    "notes": [],
+    "given_native_char_at": {
+     "pos": 1,
+     "char": "윤"
+    },
+    "given_in": [
+     "Hayun",
+     "Siyun",
+     "Seoyun"
+    ]
+   }
+  },
+  {
+   "name": "ko generation: a part without native is looked up by its text",
+   "request": {
+    "person": {
+     "display": "Kang Doyun",
+     "culture": "ko",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kang",
+       "native": null,
+       "culture": "ko"
+      },
+      {
+       "kind": "given",
+       "text": "Doyun",
+       "native": null,
+       "culture": "ko"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "second",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 3,
+    "notes": [],
+    "given_in": [
+     "Hayun",
+     "Siyun",
+     "Seoyun"
+    ]
+   }
+  },
+  {
+   "name": "ko generation: children share the first chosen child's syllable",
+   "request": {
+    "person": {
+     "display": "Kang Doyun",
+     "culture": "ko",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kang",
+       "native": "강",
+       "culture": "ko"
+      },
+      {
+       "kind": "given",
+       "text": "Doyun",
+       "native": "도윤",
+       "culture": "ko"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "child",
+      "side": null,
+      "name": {
+       "display": "Kang Hajin",
+       "culture": "ko",
+       "order": "family-given",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "family",
+         "text": "Kang",
+         "native": "강",
+         "culture": "ko"
+        },
+        {
+         "kind": "given",
+         "text": "Hajin",
+         "native": "하진",
+         "culture": "ko"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "first",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 2,
+    "notes": [],
+    "given_in": [
+     "Hayun",
+     "Haram"
+    ]
+   }
+  },
+  {
+   "name": "ko paternal: a mother's family name is drawn, never the person's",
+   "request": {
+    "person": {
+     "display": "Kang Doyun",
+     "culture": "ko",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kang",
+       "native": "강",
+       "culture": "ko"
+      },
+      {
+       "kind": "given",
+       "text": "Doyun",
+       "native": "도윤",
+       "culture": "ko"
+      }
+     ]
+    },
+    "members": [],
+    "role": "mother",
+    "side": null,
+    "culture": "",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [],
+    "family_not": [
+     "Kang"
+    ]
+   }
+  },
+  {
+   "name": "ko paternal: a child (the person is the father) gets his family name",
+   "request": {
+    "person": {
+     "display": "Kang Doyun",
+     "culture": "ko",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Kang",
+       "native": "강",
+       "culture": "ko"
+      },
+      {
+       "kind": "given",
+       "text": "Doyun",
+       "native": "도윤",
+       "culture": "ko"
+      }
+     ]
+    },
+    "members": [],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_texts": [
+     "Kang"
+    ]
+   }
+  },
+  {
+   "name": "zh generation first",
+   "request": {
+    "person": {
+     "display": "Lin Zixuan",
+     "culture": "zh",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Lin",
+       "native": "林",
+       "culture": "zh"
+      },
+      {
+       "kind": "given",
+       "text": "Zixuan",
+       "native": "子轩",
+       "culture": "zh"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "first",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 2,
+    "notes": [],
+    "given_in": [
+     "Zihan",
+     "Zimo"
+    ],
+    "given_native_char_at": {
+     "pos": 0,
+     "char": "子"
+    }
+   }
+  },
+  {
+   "name": "zh generation: a three-character given name → no_generation_match",
+   "request": {
+    "person": {
+     "display": "Lin Ziyuxuan",
+     "culture": "zh",
+     "order": "family-given",
+     "gender": "u",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Lin",
+       "native": "林",
+       "culture": "zh"
+      },
+      {
+       "kind": "given",
+       "text": "Ziyuxuan",
+       "native": "子雨轩",
+       "culture": "zh"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "first",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "notes": [
+     "no_generation_match"
+    ]
+   }
+  },
+  {
+   "name": "zh paternal: a spouse never has the person's family name",
+   "request": {
+    "person": {
+     "display": "Lin Zixuan",
+     "culture": "zh",
+     "order": "family-given",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "family",
+       "text": "Lin",
+       "native": "林",
+       "culture": "zh"
+      },
+      {
+       "kind": "given",
+       "text": "Zixuan",
+       "native": "子轩",
+       "culture": "zh"
+      }
+     ]
+    },
+    "members": [],
+    "role": "spouse",
+    "side": null,
+    "culture": "",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "family_not": [
+     "Lin"
+    ],
+    "derived": []
+   }
+  },
+  {
+   "name": "ar nasab bin: a son's patronym is bin <father's given>",
+   "request": {
+    "person": {
+     "display": "Ahmad bin Yusuf Haddad",
+     "culture": "ar",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Ahmad",
+       "native": "أحمد",
+       "culture": "ar"
+      },
+      {
+       "kind": "patronym",
+       "text": "bin Yusuf",
+       "native": null,
+       "culture": "ar"
+      },
+      {
+       "kind": "family",
+       "text": "Haddad",
+       "native": "حداد",
+       "culture": "ar"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "father",
+      "side": null,
+      "name": {
+       "display": "Yusuf Haddad",
+       "culture": "ar",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Yusuf",
+         "native": "يوسف",
+         "culture": "ar"
+        },
+        {
+         "kind": "family",
+         "text": "Haddad",
+         "native": "حداد",
+         "culture": "ar"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "bin",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 4,
+    "derived": [
+     "family",
+     "patronym"
+    ],
+    "patronym": "bin Yusuf",
+    "family_texts": [
+     "Haddad"
+    ],
+    "parts": [
+     "given",
+     "patronym",
+     "family"
+    ],
+    "order": "given-family"
+   }
+  },
+  {
+   "name": "ar nasab bin: a daughter's is binti",
+   "request": {
+    "person": {
+     "display": "Ahmad bin Yusuf Haddad",
+     "culture": "ar",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Ahmad",
+       "native": "أحمد",
+       "culture": "ar"
+      },
+      {
+       "kind": "patronym",
+       "text": "bin Yusuf",
+       "native": null,
+       "culture": "ar"
+      },
+      {
+       "kind": "family",
+       "text": "Haddad",
+       "native": "حداد",
+       "culture": "ar"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "father",
+      "side": null,
+      "name": {
+       "display": "Yusuf Haddad",
+       "culture": "ar",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Yusuf",
+         "native": "يوسف",
+         "culture": "ar"
+        },
+        {
+         "kind": "family",
+         "text": "Haddad",
+         "native": "حداد",
+         "culture": "ar"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "bin",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 4,
+    "patronym": "binti Yusuf"
+   }
+  },
+  {
+   "name": "ar nasab: the particle follows each candidate's own gender",
+   "request": {
+    "person": {
+     "display": "Ahmad bin Yusuf Haddad",
+     "culture": "ar",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Ahmad",
+       "native": "أحمد",
+       "culture": "ar"
+      },
+      {
+       "kind": "patronym",
+       "text": "bin Yusuf",
+       "native": null,
+       "culture": "ar"
+      },
+      {
+       "kind": "family",
+       "text": "Haddad",
+       "native": "حداد",
+       "culture": "ar"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "father",
+      "side": null,
+      "name": {
+       "display": "Yusuf Haddad",
+       "culture": "ar",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Yusuf",
+         "native": "يوسف",
+         "culture": "ar"
+        },
+        {
+         "kind": "family",
+         "text": "Haddad",
+         "native": "حداد",
+         "culture": "ar"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "bin",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "patronym_by_gender": {
+     "m": "bin Yusuf",
+     "f": "binti Yusuf"
+    }
+   }
+  },
+  {
+   "name": "ar nasab ibn: no father chosen, from the person's patronym",
+   "request": {
+    "person": {
+     "display": "Ahmad bin Yusuf Haddad",
+     "culture": "ar",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Ahmad",
+       "native": "أحمد",
+       "culture": "ar"
+      },
+      {
+       "kind": "patronym",
+       "text": "bin Yusuf",
+       "native": null,
+       "culture": "ar"
+      },
+      {
+       "kind": "family",
+       "text": "Haddad",
+       "native": "حداد",
+       "culture": "ar"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "ibn",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "patronym_by_gender": {
+     "m": "ibn Yusuf",
+     "f": "bint Yusuf"
+    },
+    "notes": []
+   }
+  },
+  {
+   "name": "ar nasab plain: no father and no patronym → no_father",
+   "request": {
+    "person": {
+     "display": "Yusuf Haddad",
+     "culture": "ar",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Yusuf",
+       "native": "يوسف",
+       "culture": "ar"
+      },
+      {
+       "kind": "family",
+       "text": "Haddad",
+       "native": "حداد",
+       "culture": "ar"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "plain",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "notes": [
+     "no_father"
+    ],
+    "derived": [
+     "family"
+    ],
+    "no_patronym": true
+   }
+  },
+  {
+   "name": "ar nasab: the father's given is the person's patronym name",
+   "request": {
+    "person": {
+     "display": "Ahmad bin Yusuf Haddad",
+     "culture": "ar",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Ahmad",
+       "native": "أحمد",
+       "culture": "ar"
+      },
+      {
+       "kind": "patronym",
+       "text": "bin Yusuf",
+       "native": null,
+       "culture": "ar"
+      },
+      {
+       "kind": "family",
+       "text": "Haddad",
+       "native": "حداد",
+       "culture": "ar"
+      }
+     ]
+    },
+    "members": [],
+    "role": "father",
+    "side": null,
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "bin",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 1,
+    "derived": [
+     "given",
+     "family"
+    ],
+    "given_text": "Yusuf",
+    "family_texts": [
+     "Haddad"
+    ],
+    "no_patronym": true
+   }
+  },
+  {
+   "name": "ar nasab: a lock on the father's given is ignored (a rule sets it)",
+   "request": {
+    "person": {
+     "display": "Ahmad bin Yusuf Haddad",
+     "culture": "ar",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Ahmad",
+       "native": "أحمد",
+       "culture": "ar"
+      },
+      {
+       "kind": "patronym",
+       "text": "bin Yusuf",
+       "native": null,
+       "culture": "ar"
+      },
+      {
+       "kind": "family",
+       "text": "Haddad",
+       "native": "حداد",
+       "culture": "ar"
+      }
+     ]
+    },
+    "members": [],
+    "role": "father",
+    "side": null,
+    "culture": "",
+    "gender": "m",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "bin",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": {
+     "given": {
+      "kind": "given",
+      "text": "Karim",
+      "native": "كريم",
+      "culture": "ar"
+     },
+     "family": null
+    }
+   },
+   "expect": {
+    "count": 1,
+    "given_text": "Yusuf"
+   }
+  },
+  {
+   "name": "ar nasab bin: a child's patronym is the person's given",
+   "request": {
+    "person": {
+     "display": "Ahmad bin Yusuf Haddad",
+     "culture": "ar",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Ahmad",
+       "native": "أحمد",
+       "culture": "ar"
+      },
+      {
+       "kind": "patronym",
+       "text": "bin Yusuf",
+       "native": null,
+       "culture": "ar"
+      },
+      {
+       "kind": "family",
+       "text": "Haddad",
+       "native": "حداد",
+       "culture": "ar"
+      }
+     ]
+    },
+    "members": [],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "bin",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "patronym_by_gender": {
+     "m": "bin Ahmad",
+     "f": "binti Ahmad"
+    },
+    "family_texts": [
+     "Haddad"
+    ]
+   }
+  },
+  {
+   "name": "ar nasab off: no patronym",
+   "request": {
+    "person": {
+     "display": "Ahmad bin Yusuf Haddad",
+     "culture": "ar",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Ahmad",
+       "native": "أحمد",
+       "culture": "ar"
+      },
+      {
+       "kind": "patronym",
+       "text": "bin Yusuf",
+       "native": null,
+       "culture": "ar"
+      },
+      {
+       "kind": "family",
+       "text": "Haddad",
+       "native": "حداد",
+       "culture": "ar"
+      }
+     ]
+    },
+    "members": [],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "no_patronym": true
+   }
+  },
+  {
+   "name": "id clan: siblings share the clan name",
+   "request": {
+    "person": {
+     "display": "Budi Tobingan",
+     "culture": "id",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Budi",
+       "native": null,
+       "culture": "id"
+      },
+      {
+       "kind": "family",
+       "text": "Tobingan",
+       "native": null,
+       "culture": "id"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "clan",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_texts": [
+     "Tobingan"
+    ]
+   }
+  },
+  {
+   "name": "id clan: a person without a family name → no_family_name",
+   "request": {
+    "person": {
+     "display": "Budi",
+     "culture": "id",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Budi",
+       "native": null,
+       "culture": "id"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "clan",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "notes": [
+     "no_family_name"
+    ],
+    "derived": [],
+    "family_count": 1
+   }
+  },
+  {
+   "name": "id patronym line: a child's last name is the father's given name",
+   "request": {
+    "person": {
+     "display": "Budi Tobingan",
+     "culture": "id",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Budi",
+       "native": null,
+       "culture": "id"
+      },
+      {
+       "kind": "family",
+       "text": "Tobingan",
+       "native": null,
+       "culture": "id"
+      }
+     ]
+    },
+    "members": [],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "patronym",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "patronym"
+    ],
+    "patronym": "Budi",
+    "family_count": 0,
+    "parts": [
+     "given",
+     "patronym"
+    ],
+    "order": "given-family"
+   }
+  },
+  {
+   "name": "id: no line, no shared name",
+   "request": {
+    "person": {
+     "display": "Budi Tobingan",
+     "culture": "id",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Budi",
+       "native": null,
+       "culture": "id"
+      },
+      {
+       "kind": "family",
+       "text": "Tobingan",
+       "native": null,
+       "culture": "id"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [],
+    "family_count": 1,
+    "notes": []
+   }
+  },
+  {
+   "name": "jv patronym line: [single, patronym]",
+   "request": {
+    "person": {
+     "display": "Sutarmo",
+     "culture": "jv",
+     "order": "single",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "single",
+       "text": "Sutarmo",
+       "native": null,
+       "culture": "jv"
+      }
+     ]
+    },
+    "members": [],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "patronym",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "parts": [
+     "single",
+     "patronym"
+    ],
+    "patronym": "Sutarmo",
+    "given_kind": "single",
+    "order": "given-family"
+   }
+  },
+  {
+   "name": "jv: clan is not a jv line → ignored, single names",
+   "request": {
+    "person": {
+     "display": "Sutarmo",
+     "culture": "jv",
+     "order": "single",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "single",
+       "text": "Sutarmo",
+       "native": null,
+       "culture": "jv"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "clan",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [],
+    "parts": [
+     "single"
+    ],
+    "order": "single",
+    "notes": []
+   }
+  },
+  {
+   "name": "su patronym line: a sibling's is the chosen father's name",
+   "request": {
+    "person": {
+     "display": "Asepudin",
+     "culture": "su",
+     "order": "single",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "single",
+       "text": "Asepudin",
+       "native": null,
+       "culture": "su"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "father",
+      "side": null,
+      "name": {
+       "display": "Ujangga",
+       "culture": "su",
+       "order": "single",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "single",
+         "text": "Ujangga",
+         "native": null,
+         "culture": "su"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "patronym",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 4,
+    "patronym": "Ujangga",
+    "parts": [
+     "single",
+     "patronym"
+    ]
+   }
+  },
+  {
+   "name": "mixed: an id person's ja mother has a ja family part",
+   "request": {
+    "person": {
+     "display": "Budi Tobingan",
+     "culture": "id",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Budi",
+       "native": null,
+       "culture": "id"
+      },
+      {
+       "kind": "family",
+       "text": "Tobingan",
+       "native": null,
+       "culture": "id"
+      }
+     ]
+    },
+    "members": [],
+    "role": "mother",
+    "side": null,
+    "culture": "ja",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [],
+    "family_culture": "ja",
+    "given_culture": "ja",
+    "culture": "ja"
+   }
+  },
+  {
+   "name": "mixed: children follow the father (id: nothing shared)",
+   "request": {
+    "person": {
+     "display": "Budi Tobingan",
+     "culture": "id",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Budi",
+       "native": null,
+       "culture": "id"
+      },
+      {
+       "kind": "family",
+       "text": "Tobingan",
+       "native": null,
+       "culture": "id"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "spouse",
+      "side": null,
+      "name": {
+       "display": "Mizuhara Haruka",
+       "culture": "ja",
+       "order": "family-given",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "family",
+         "text": "Mizuhara",
+         "native": "水原",
+         "culture": "ja"
+        },
+        {
+         "kind": "given",
+         "text": "Haruka",
+         "native": "はるか",
+         "culture": "ja"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [],
+    "given_culture": "id"
+   }
+  },
+  {
+   "name": "mixed: child_culture ja switches the children's rule (shared)",
+   "request": {
+    "person": {
+     "display": "Budi Tobingan",
+     "culture": "id",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Budi",
+       "native": null,
+       "culture": "id"
+      },
+      {
+       "kind": "family",
+       "text": "Tobingan",
+       "native": null,
+       "culture": "id"
+      }
+     ]
+    },
+    "members": [
+     {
+      "role": "spouse",
+      "side": null,
+      "name": {
+       "display": "Mizuhara Haruka",
+       "culture": "ja",
+       "order": "family-given",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "family",
+         "text": "Mizuhara",
+         "native": "水原",
+         "culture": "ja"
+        },
+        {
+         "kind": "given",
+         "text": "Haruka",
+         "native": "はるか",
+         "culture": "ja"
+        }
+       ]
+      }
+     }
+    ],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": "ja"
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [
+     "family"
+    ],
+    "family_texts": [
+     "Tobingan"
+    ],
+    "given_culture": "id"
+   }
+  },
+  {
+   "name": "mixed: an en given with a ja family culture reads <given>+<family>",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "spouse",
+    "side": null,
+    "culture": "ja",
+    "gender": "f",
+    "rules": {
+     "keep_surname": true,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 5,
+    "derived": [],
+    "culture": "ja"
+   }
+  },
+  {
+   "name": "mixed: a ja spouse taking an en name reads ja+en",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "spouse",
+    "side": null,
+    "culture": "ja",
+    "gender": "f",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count": 3,
+    "culture": "ja+en",
+    "family_texts": [
+     "Ashgrove"
+    ],
+    "given_culture": "ja",
+    "parts": [
+     "given",
+     "family"
+    ]
+   }
+  },
+  {
+   "name": "count 0",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 0,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "error": "invalid"
+   }
+  },
+  {
+   "name": "count 21",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 21,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "error": "invalid"
+   }
+  },
+  {
+   "name": "an unknown culture",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "spouse",
+    "side": null,
+    "culture": "xx",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "error": "invalid"
+   }
+  },
+  {
+   "name": "an unknown culture in a name's parts",
+   "request": {
+    "person": {
+     "display": "Zed",
+     "culture": "xx",
+     "order": "given-family",
+     "gender": "u",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Zed",
+       "native": null,
+       "culture": "xx"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "error": "invalid"
+   }
+  },
+  {
+   "name": "an unknown child culture",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "child",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": "xx"
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "error": "invalid"
+   }
+  },
+  {
+   "name": "a grandparent without a side",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "grandparent",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "error": "invalid"
+   }
+  },
+  {
+   "name": "a side on another role",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": "paternal",
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 5,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "error": "invalid"
+   }
+  },
+  {
+   "name": "count 20 is fine (fewer when the pool is small)",
+   "request": {
+    "person": {
+     "display": "Arlo Ashgrove",
+     "culture": "en",
+     "order": "given-family",
+     "gender": "m",
+     "parts": [
+      {
+       "kind": "given",
+       "text": "Arlo",
+       "native": null,
+       "culture": "en"
+      },
+      {
+       "kind": "family",
+       "text": "Ashgrove",
+       "native": null,
+       "culture": "en"
+      }
+     ]
+    },
+    "members": [],
+    "role": "sibling",
+    "side": null,
+    "culture": "",
+    "gender": "any",
+    "rules": {
+     "keep_surname": false,
+     "generation": "off",
+     "reading": false,
+     "birth_order": false,
+     "nasab": "off",
+     "line": "none",
+     "child_culture": null
+    },
+    "count": 20,
+    "seed": 7,
+    "fixed": null
+   },
+   "expect": {
+    "count_max": 20,
+    "derived": [
+     "family"
+    ]
+   }
+  }
+ ],
+ "links": [
+  {
+   "name": "a whole family: every cell of the table (the person a man; u, m and f relatives)",
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "father",
+      "side": null,
+      "name": {
+       "display": "Cassian Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Cassian",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "mother",
+      "side": null,
+      "name": {
+       "display": "Brinna Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Brinna",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Emmet Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Emmet",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Delphy Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Delphy",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "spouse",
+      "side": null,
+      "name": {
+       "display": "Gwyll Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Gwyll",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "child",
+      "side": null,
+      "name": {
+       "display": "Hollin Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Hollin",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "child",
+      "side": null,
+      "name": {
+       "display": "Jory Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Jory",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "grandparent",
+      "side": "paternal",
+      "name": {
+       "display": "Fennor Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Fennor",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "grandparent",
+      "side": "paternal",
+      "name": {
+       "display": "Isolde Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Isolde",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "grandparent",
+      "side": "maternal",
+      "name": {
+       "display": "Glenrow Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Glenrow",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "grandparent",
+      "side": "maternal",
+      "name": {
+       "display": "Hartsell Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Hartsell",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect": [
+    [
+     {
+      "relation": "child",
+      "of": "id1"
+     },
+     {
+      "relation": "child",
+      "of": "id2"
+     },
+     {
+      "relation": "sibling",
+      "of": "id3"
+     },
+     {
+      "relation": "sibling",
+      "of": "id4"
+     },
+     {
+      "relation": "spouse",
+      "of": "id5"
+     },
+     {
+      "relation": "father",
+      "of": "id6"
+     },
+     {
+      "relation": "father",
+      "of": "id7"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id8"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id9"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id10"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id11"
+     }
+    ],
+    [
+     {
+      "relation": "father",
+      "of": "id0"
+     },
+     {
+      "relation": "spouse",
+      "of": "id2"
+     },
+     {
+      "relation": "father",
+      "of": "id3"
+     },
+     {
+      "relation": "father",
+      "of": "id4"
+     },
+     {
+      "relation": "child",
+      "of": "id8"
+     },
+     {
+      "relation": "child",
+      "of": "id9"
+     }
+    ],
+    [
+     {
+      "relation": "mother",
+      "of": "id0"
+     },
+     {
+      "relation": "spouse",
+      "of": "id1"
+     },
+     {
+      "relation": "mother",
+      "of": "id3"
+     },
+     {
+      "relation": "mother",
+      "of": "id4"
+     },
+     {
+      "relation": "child",
+      "of": "id10"
+     },
+     {
+      "relation": "child",
+      "of": "id11"
+     }
+    ],
+    [
+     {
+      "relation": "sibling",
+      "of": "id0"
+     },
+     {
+      "relation": "child",
+      "of": "id1"
+     },
+     {
+      "relation": "child",
+      "of": "id2"
+     },
+     {
+      "relation": "sibling",
+      "of": "id4"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id8"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id9"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id10"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id11"
+     }
+    ],
+    [
+     {
+      "relation": "sibling",
+      "of": "id0"
+     },
+     {
+      "relation": "child",
+      "of": "id1"
+     },
+     {
+      "relation": "child",
+      "of": "id2"
+     },
+     {
+      "relation": "sibling",
+      "of": "id3"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id8"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id9"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id10"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id11"
+     }
+    ],
+    [
+     {
+      "relation": "spouse",
+      "of": "id0"
+     },
+     {
+      "relation": "mother",
+      "of": "id6"
+     },
+     {
+      "relation": "mother",
+      "of": "id7"
+     }
+    ],
+    [
+     {
+      "relation": "child",
+      "of": "id0"
+     },
+     {
+      "relation": "child",
+      "of": "id5"
+     },
+     {
+      "relation": "sibling",
+      "of": "id7"
+     }
+    ],
+    [
+     {
+      "relation": "child",
+      "of": "id0"
+     },
+     {
+      "relation": "child",
+      "of": "id5"
+     },
+     {
+      "relation": "sibling",
+      "of": "id6"
+     }
+    ],
+    [
+     {
+      "relation": "grandparent",
+      "of": "id0"
+     },
+     {
+      "relation": "father",
+      "of": "id1"
+     },
+     {
+      "relation": "grandparent",
+      "of": "id3"
+     },
+     {
+      "relation": "grandparent",
+      "of": "id4"
+     },
+     {
+      "relation": "spouse",
+      "of": "id9"
+     }
+    ],
+    [
+     {
+      "relation": "grandparent",
+      "of": "id0"
+     },
+     {
+      "relation": "mother",
+      "of": "id1"
+     },
+     {
+      "relation": "grandparent",
+      "of": "id3"
+     },
+     {
+      "relation": "grandparent",
+      "of": "id4"
+     },
+     {
+      "relation": "spouse",
+      "of": "id8"
+     }
+    ],
+    [
+     {
+      "relation": "grandparent",
+      "of": "id0"
+     },
+     {
+      "relation": "father",
+      "of": "id2"
+     },
+     {
+      "relation": "grandparent",
+      "of": "id3"
+     },
+     {
+      "relation": "grandparent",
+      "of": "id4"
+     },
+     {
+      "relation": "spouse",
+      "of": "id11"
+     }
+    ],
+    [
+     {
+      "relation": "grandparent",
+      "of": "id0"
+     },
+     {
+      "relation": "mother",
+      "of": "id2"
+     },
+     {
+      "relation": "grandparent",
+      "of": "id3"
+     },
+     {
+      "relation": "grandparent",
+      "of": "id4"
+     },
+     {
+      "relation": "spouse",
+      "of": "id10"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "a woman as the person, a spouse and a grandparent of gender u, members out of role order (plan order kept)",
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Brinna Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "f",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Brinna",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "spouse",
+      "side": null,
+      "name": {
+       "display": "Hollin Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Hollin",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "child",
+      "side": null,
+      "name": {
+       "display": "Jory Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Jory",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "child",
+      "side": null,
+      "name": {
+       "display": "Delphy Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Delphy",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "grandparent",
+      "side": "maternal",
+      "name": {
+       "display": "Fennor Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Fennor",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "mother",
+      "side": null,
+      "name": {
+       "display": "Isolde Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Isolde",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Emmet Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Emmet",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect": [
+    [
+     {
+      "relation": "spouse",
+      "of": "id1"
+     },
+     {
+      "relation": "mother",
+      "of": "id2"
+     },
+     {
+      "relation": "mother",
+      "of": "id3"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id4"
+     },
+     {
+      "relation": "child",
+      "of": "id5"
+     },
+     {
+      "relation": "sibling",
+      "of": "id6"
+     }
+    ],
+    [
+     {
+      "relation": "spouse",
+      "of": "id0"
+     },
+     {
+      "relation": "parent",
+      "of": "id2"
+     },
+     {
+      "relation": "parent",
+      "of": "id3"
+     }
+    ],
+    [
+     {
+      "relation": "child",
+      "of": "id0"
+     },
+     {
+      "relation": "child",
+      "of": "id1"
+     },
+     {
+      "relation": "sibling",
+      "of": "id3"
+     }
+    ],
+    [
+     {
+      "relation": "child",
+      "of": "id0"
+     },
+     {
+      "relation": "child",
+      "of": "id1"
+     },
+     {
+      "relation": "sibling",
+      "of": "id2"
+     }
+    ],
+    [
+     {
+      "relation": "grandparent",
+      "of": "id0"
+     },
+     {
+      "relation": "parent",
+      "of": "id5"
+     },
+     {
+      "relation": "grandparent",
+      "of": "id6"
+     }
+    ],
+    [
+     {
+      "relation": "mother",
+      "of": "id0"
+     },
+     {
+      "relation": "child",
+      "of": "id4"
+     },
+     {
+      "relation": "mother",
+      "of": "id6"
+     }
+    ],
+    [
+     {
+      "relation": "sibling",
+      "of": "id0"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id4"
+     },
+     {
+      "relation": "child",
+      "of": "id5"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "a person of gender u is a child's parent",
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "u",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "child",
+      "side": null,
+      "name": {
+       "display": "Jory Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Jory",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect": [
+    [
+     {
+      "relation": "parent",
+      "of": "id1"
+     }
+    ],
+    [
+     {
+      "relation": "child",
+      "of": "id0"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "grandparents on different sides are not spouses; a maternal grandparent is nothing to the father",
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "grandparent",
+      "side": "paternal",
+      "name": {
+       "display": "Fennor Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Fennor",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "father",
+      "side": null,
+      "name": {
+       "display": "Cassian Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Cassian",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "grandparent",
+      "side": "maternal",
+      "name": {
+       "display": "Isolde Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Isolde",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect": [
+    [
+     {
+      "relation": "grandchild",
+      "of": "id1"
+     },
+     {
+      "relation": "child",
+      "of": "id2"
+     },
+     {
+      "relation": "grandchild",
+      "of": "id3"
+     }
+    ],
+    [
+     {
+      "relation": "grandparent",
+      "of": "id0"
+     },
+     {
+      "relation": "father",
+      "of": "id2"
+     }
+    ],
+    [
+     {
+      "relation": "father",
+      "of": "id0"
+     },
+     {
+      "relation": "child",
+      "of": "id1"
+     }
+    ],
+    [
+     {
+      "relation": "grandparent",
+      "of": "id0"
+     }
+    ]
+   ]
+  }
+ ],
+ "create_base": {
+  "kalem.yaml": "format: 1\nid: famproj1\ntitle: Family\nlang: {lang}\n",
+  "manuscript/_folder.yaml": "id: root0001\ntitle: Manuscript\norder: []\n"
+ },
+ "create": [
+  {
+   "name": "a new es person with a father, a mother, two siblings, a spouse, a child and a paternal grandparent: one file each, templates/ on first use; shared surnames are no alias",
+   "lang": "en",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Abelardo Arrieta Belmonte",
+      "culture": "es",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Abelardo",
+        "native": null,
+        "culture": "es"
+       },
+       {
+        "kind": "family",
+        "text": "Arrieta",
+        "native": null,
+        "culture": "es"
+       },
+       {
+        "kind": "family",
+        "text": "Belmonte",
+        "native": null,
+        "culture": "es"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "father",
+      "side": null,
+      "name": {
+       "display": "Celestro Arrieta Escalante",
+       "culture": "es",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Celestro",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Arrieta",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Escalante",
+         "native": null,
+         "culture": "es"
+        }
+       ]
+      }
+     },
+     {
+      "role": "mother",
+      "side": null,
+      "name": {
+       "display": "Dorinda Belmonte Iturbe",
+       "culture": "es",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Dorinda",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Belmonte",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Iturbe",
+         "native": null,
+         "culture": "es"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Ermelo Arrieta Belmonte",
+       "culture": "es",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Ermelo",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Arrieta",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Belmonte",
+         "native": null,
+         "culture": "es"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Faustina Arrieta Belmonte",
+       "culture": "es",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Faustina",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Arrieta",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Belmonte",
+         "native": null,
+         "culture": "es"
+        }
+       ]
+      }
+     },
+     {
+      "role": "spouse",
+      "side": null,
+      "name": {
+       "display": "Benicia Cazorla Doval",
+       "culture": "es",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Benicia",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Cazorla",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Doval",
+         "native": null,
+         "culture": "es"
+        }
+       ]
+      }
+     },
+     {
+      "role": "child",
+      "side": null,
+      "name": {
+       "display": "Gaspardo Arrieta Cazorla",
+       "culture": "es",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Gaspardo",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Arrieta",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Cazorla",
+         "native": null,
+         "culture": "es"
+        }
+       ]
+      }
+     },
+     {
+      "role": "grandparent",
+      "side": "paternal",
+      "name": {
+       "display": "Herminda Escalante Huertas",
+       "culture": "es",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Herminda",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Escalante",
+         "native": null,
+         "culture": "es"
+        },
+        {
+         "kind": "family",
+         "text": "Huertas",
+         "native": null,
+         "culture": "es"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect_ids": [
+    "<id:0>",
+    "<id:1>",
+    "<id:2>",
+    "<id:3>",
+    "<id:4>",
+    "<id:5>",
+    "<id:6>",
+    "<id:7>"
+   ],
+   "expect_files": {
+    "codex/characters/Abelardo Arrieta Belmonte.md": "---\nid: <id:0>\ntitle: Abelardo Arrieta Belmonte\nkind: character\naliases: [Abelardo]\nname: { culture: es, given: Abelardo, family: Arrieta Belmonte }\nfamily: [{ relation: child, of: <id:1> }, { relation: child, of: <id:2> }, { relation: sibling, of: <id:3> }, { relation: sibling, of: <id:4> }, { relation: spouse, of: <id:5> }, { relation: father, of: <id:6> }, { relation: grandchild, of: <id:7> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Celestro Arrieta Escalante.md": "---\nid: <id:1>\ntitle: Celestro Arrieta Escalante\nkind: character\naliases: [Celestro]\nname: { culture: es, given: Celestro, family: Arrieta Escalante }\nfamily: [{ relation: father, of: <id:0> }, { relation: spouse, of: <id:2> }, { relation: father, of: <id:3> }, { relation: father, of: <id:4> }, { relation: child, of: <id:7> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Dorinda Belmonte Iturbe.md": "---\nid: <id:2>\ntitle: Dorinda Belmonte Iturbe\nkind: character\naliases: [Dorinda, Iturbe]\nname: { culture: es, given: Dorinda, family: Belmonte Iturbe }\nfamily: [{ relation: mother, of: <id:0> }, { relation: spouse, of: <id:1> }, { relation: mother, of: <id:3> }, { relation: mother, of: <id:4> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Ermelo Arrieta Belmonte.md": "---\nid: <id:3>\ntitle: Ermelo Arrieta Belmonte\nkind: character\naliases: [Ermelo]\nname: { culture: es, given: Ermelo, family: Arrieta Belmonte }\nfamily: [{ relation: sibling, of: <id:0> }, { relation: child, of: <id:1> }, { relation: child, of: <id:2> }, { relation: sibling, of: <id:4> }, { relation: grandchild, of: <id:7> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Faustina Arrieta Belmonte.md": "---\nid: <id:4>\ntitle: Faustina Arrieta Belmonte\nkind: character\naliases: [Faustina]\nname: { culture: es, given: Faustina, family: Arrieta Belmonte }\nfamily: [{ relation: sibling, of: <id:0> }, { relation: child, of: <id:1> }, { relation: child, of: <id:2> }, { relation: sibling, of: <id:3> }, { relation: grandchild, of: <id:7> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Benicia Cazorla Doval.md": "---\nid: <id:5>\ntitle: Benicia Cazorla Doval\nkind: character\naliases: [Benicia, Doval]\nname: { culture: es, given: Benicia, family: Cazorla Doval }\nfamily: [{ relation: spouse, of: <id:0> }, { relation: mother, of: <id:6> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Gaspardo Arrieta Cazorla.md": "---\nid: <id:6>\ntitle: Gaspardo Arrieta Cazorla\nkind: character\naliases: [Gaspardo]\nname: { culture: es, given: Gaspardo, family: Arrieta Cazorla }\nfamily: [{ relation: child, of: <id:0> }, { relation: child, of: <id:5> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Herminda Escalante Huertas.md": "---\nid: <id:7>\ntitle: Herminda Escalante Huertas\nkind: character\naliases: [Herminda, Huertas]\nname: { culture: es, given: Herminda, family: Escalante Huertas }\nfamily: [{ relation: grandparent, of: <id:0> }, { relation: mother, of: <id:1> }, { relation: grandparent, of: <id:3> }, { relation: grandparent, of: <id:4> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n",
+    "templates/item.md": "---\ntitle: Item sheet\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Description\n\n## Where it came from\n\n## What it means\n\n## Notes\n",
+    "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n"
+   },
+   "unchanged": [
+    "kalem.yaml"
+   ]
+  },
+  {
+   "name": "an ar family with patronyms: name: gains patronym, a patronym is never an alias, natives only when every part has one",
+   "lang": "en",
+   "templates": true,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Ahmad bin Yusuf Haddad",
+      "culture": "ar",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Ahmad",
+        "native": "أحمد",
+        "culture": "ar"
+       },
+       {
+        "kind": "patronym",
+        "text": "bin Yusuf",
+        "native": null,
+        "culture": "ar"
+       },
+       {
+        "kind": "family",
+        "text": "Haddad",
+        "native": "حداد",
+        "culture": "ar"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "father",
+      "side": null,
+      "name": {
+       "display": "Yusuf Haddad",
+       "culture": "ar",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Yusuf",
+         "native": "يوسف",
+         "culture": "ar"
+        },
+        {
+         "kind": "family",
+         "text": "Haddad",
+         "native": "حداد",
+         "culture": "ar"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Samir bin Yusuf Haddad",
+       "culture": "ar",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Samir",
+         "native": "سمير",
+         "culture": "ar"
+        },
+        {
+         "kind": "patronym",
+         "text": "bin Yusuf",
+         "native": null,
+         "culture": "ar"
+        },
+        {
+         "kind": "family",
+         "text": "Haddad",
+         "native": "حداد",
+         "culture": "ar"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Salma binti Yusuf Haddad",
+       "culture": "ar",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Salma",
+         "native": "سلمى",
+         "culture": "ar"
+        },
+        {
+         "kind": "patronym",
+         "text": "binti Yusuf",
+         "native": null,
+         "culture": "ar"
+        },
+        {
+         "kind": "family",
+         "text": "Haddad",
+         "native": "حداد",
+         "culture": "ar"
+        }
+       ]
+      }
+     },
+     {
+      "role": "spouse",
+      "side": null,
+      "name": {
+       "display": "Layla Nasser",
+       "culture": "ar",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Layla",
+         "native": "ليلى",
+         "culture": "ar"
+        },
+        {
+         "kind": "family",
+         "text": "Nasser",
+         "native": "ناصر",
+         "culture": "ar"
+        }
+       ]
+      }
+     },
+     {
+      "role": "child",
+      "side": null,
+      "name": {
+       "display": "Karim bin Ahmad Haddad",
+       "culture": "ar",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Karim",
+         "native": "كريم",
+         "culture": "ar"
+        },
+        {
+         "kind": "patronym",
+         "text": "bin Ahmad",
+         "native": null,
+         "culture": "ar"
+        },
+        {
+         "kind": "family",
+         "text": "Haddad",
+         "native": "حداد",
+         "culture": "ar"
+        }
+       ]
+      }
+     },
+     {
+      "role": "grandparent",
+      "side": "paternal",
+      "name": {
+       "display": "Nadir Haddad",
+       "culture": "ar",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Nadir",
+         "native": "نادر",
+         "culture": "ar"
+        },
+        {
+         "kind": "family",
+         "text": "Haddad",
+         "native": "حداد",
+         "culture": "ar"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect_ids": [
+    "<id:0>",
+    "<id:1>",
+    "<id:2>",
+    "<id:3>",
+    "<id:4>",
+    "<id:5>",
+    "<id:6>"
+   ],
+   "expect_files": {
+    "codex/characters/Ahmad bin Yusuf Haddad.md": "---\nid: <id:0>\ntitle: Ahmad bin Yusuf Haddad\nkind: character\naliases: [Ahmad]\nname: { culture: ar, given: Ahmad, family: Haddad, patronym: bin Yusuf }\nfamily: [{ relation: child, of: <id:1> }, { relation: sibling, of: <id:2> }, { relation: sibling, of: <id:3> }, { relation: spouse, of: <id:4> }, { relation: father, of: <id:5> }, { relation: grandchild, of: <id:6> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Yusuf Haddad.md": "---\nid: <id:1>\ntitle: Yusuf Haddad\nkind: character\naliases: [Yusuf]\nname: { culture: ar, given: Yusuf, family: Haddad, native: يوسف حداد }\nfamily: [{ relation: father, of: <id:0> }, { relation: father, of: <id:2> }, { relation: father, of: <id:3> }, { relation: child, of: <id:6> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Samir bin Yusuf Haddad.md": "---\nid: <id:2>\ntitle: Samir bin Yusuf Haddad\nkind: character\naliases: [Samir]\nname: { culture: ar, given: Samir, family: Haddad, patronym: bin Yusuf }\nfamily: [{ relation: sibling, of: <id:0> }, { relation: child, of: <id:1> }, { relation: sibling, of: <id:3> }, { relation: grandchild, of: <id:6> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Salma binti Yusuf Haddad.md": "---\nid: <id:3>\ntitle: Salma binti Yusuf Haddad\nkind: character\naliases: [Salma]\nname: { culture: ar, given: Salma, family: Haddad, patronym: binti Yusuf }\nfamily: [{ relation: sibling, of: <id:0> }, { relation: child, of: <id:1> }, { relation: sibling, of: <id:2> }, { relation: grandchild, of: <id:6> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Layla Nasser.md": "---\nid: <id:4>\ntitle: Layla Nasser\nkind: character\naliases: [Layla, Nasser]\nname: { culture: ar, given: Layla, family: Nasser, native: ليلى ناصر }\nfamily: [{ relation: spouse, of: <id:0> }, { relation: mother, of: <id:5> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Karim bin Ahmad Haddad.md": "---\nid: <id:5>\ntitle: Karim bin Ahmad Haddad\nkind: character\naliases: [Karim]\nname: { culture: ar, given: Karim, family: Haddad, patronym: bin Ahmad }\nfamily: [{ relation: child, of: <id:0> }, { relation: child, of: <id:4> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Nadir Haddad.md": "---\nid: <id:6>\ntitle: Nadir Haddad\nkind: character\naliases: [Nadir]\nname: { culture: ar, given: Nadir, family: Haddad, native: نادر حداد }\nfamily: [{ relation: grandparent, of: <id:0> }, { relation: father, of: <id:1> }, { relation: grandparent, of: <id:2> }, { relation: grandparent, of: <id:3> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n"
+   },
+   "unchanged": [
+    "kalem.yaml",
+    "templates/character.md",
+    "templates/place.md",
+    "templates/item.md",
+    "templates/lore.md"
+   ]
+  },
+  {
+   "name": "an existing entry as the person (the §14 #22 example): its file changes by exactly one family line; the mother's derived surname is no alias",
+   "lang": "en",
+   "templates": false,
+   "files": {
+    "codex/characters/Mara Kisaragi.md": "---\nid: maraksrg\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nsummary: Back in Shiomi.\nmeta:\n  age: \"34\"\n---\n## Appearance\n\nShe walks like her grandmother.\n"
+   },
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Mara Kisaragi",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "f",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Mara",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Kisaragi",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": "maraksrg"
+    },
+    "members": [
+     {
+      "role": "mother",
+      "side": null,
+      "name": {
+       "display": "Brinna Kisaragi",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Brinna",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Kisaragi",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect_ids": [
+    "maraksrg",
+    "<id:1>"
+   ],
+   "expect_files": {
+    "codex/characters/Brinna Kisaragi.md": "---\nid: <id:1>\ntitle: Brinna Kisaragi\nkind: character\naliases: [Brinna]\nname: { culture: en, given: Brinna, family: Kisaragi }\nfamily: [{ relation: mother, of: maraksrg }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Mara Kisaragi.md": "---\nid: maraksrg\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nsummary: Back in Shiomi.\nfamily: [{ relation: child, of: <id:1> }]\nmeta:\n  age: \"34\"\n---\n## Appearance\n\nShe walks like her grandmother.\n",
+    "templates/character.md": "---\ntitle: Character sheet\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "templates/place.md": "---\ntitle: Location sheet\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Description\n\n## Sights and sounds\n\n## History\n\n## Who is here\n\n## Notes\n",
+    "templates/item.md": "---\ntitle: Item sheet\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Description\n\n## Where it came from\n\n## What it means\n\n## Notes\n",
+    "templates/lore.md": "---\ntitle: Lore sheet\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## The fact\n\n## Where it shows\n\n## Exceptions\n\n## Notes\n"
+   },
+   "unchanged": [
+    "kalem.yaml"
+   ]
+  },
+  {
+   "name": "an existing family line: links already there (even one the reader skips) stay as written, first; the new ones are appended inside it",
+   "lang": "en",
+   "templates": true,
+   "files": {
+    "codex/characters/Mara Kisaragi.md": "---\nid: maraksrg\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nfamily: [{relation: sibling, of: kaia0001}, { relation: cousin, of: x }] # by hand\nsummary: Back in Shiomi.\nmeta:\n  age: \"34\"\n---\n## Appearance\n\nShe walks like her grandmother.\n"
+   },
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Mara Kisaragi",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "f",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Mara",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Kisaragi",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": "maraksrg"
+    },
+    "members": [
+     {
+      "role": "child",
+      "side": null,
+      "name": {
+       "display": "Hollin Kisaragi",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Hollin",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Kisaragi",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "spouse",
+      "side": null,
+      "name": {
+       "display": "Cassian Kisaragi",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Cassian",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Kisaragi",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect_ids": [
+    "maraksrg",
+    "<id:1>",
+    "<id:2>"
+   ],
+   "expect_files": {
+    "codex/characters/Hollin Kisaragi.md": "---\nid: <id:1>\ntitle: Hollin Kisaragi\nkind: character\naliases: [Hollin]\nname: { culture: en, given: Hollin, family: Kisaragi }\nfamily: [{ relation: child, of: maraksrg }, { relation: child, of: <id:2> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Cassian Kisaragi.md": "---\nid: <id:2>\ntitle: Cassian Kisaragi\nkind: character\naliases: [Cassian]\nname: { culture: en, given: Cassian, family: Kisaragi }\nfamily: [{ relation: spouse, of: maraksrg }, { relation: father, of: <id:1> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Appearance\n\n## Personality\n\n## Background\n\n## Relationships\n\n## Notes\n",
+    "codex/characters/Mara Kisaragi.md": "---\nid: maraksrg\ntitle: Mara Kisaragi\nkind: character\naliases: [Mara]\nfamily: [{relation: sibling, of: kaia0001}, { relation: cousin, of: x }, { relation: mother, of: <id:1> }, { relation: spouse, of: <id:2> }] # by hand\nsummary: Back in Shiomi.\nmeta:\n  age: \"34\"\n---\n## Appearance\n\nShe walks like her grandmother.\n"
+   },
+   "unchanged": [
+    "kalem.yaml"
+   ]
+  },
+  {
+   "name": "ID project: the Indonesian sheet and templates/ in Indonesian; a line patronym (no particle) is no alias",
+   "lang": "id",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Budi Tobingan",
+      "culture": "id",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Budi",
+        "native": null,
+        "culture": "id"
+       },
+       {
+        "kind": "family",
+        "text": "Tobingan",
+        "native": null,
+        "culture": "id"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "child",
+      "side": null,
+      "name": {
+       "display": "Sari Budi",
+       "culture": "id",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Sari",
+         "native": null,
+         "culture": "id"
+        },
+        {
+         "kind": "patronym",
+         "text": "Budi",
+         "native": null,
+         "culture": "id"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect_ids": [
+    "<id:0>",
+    "<id:1>"
+   ],
+   "expect_files": {
+    "codex/characters/Budi Tobingan.md": "---\nid: <id:0>\ntitle: Budi Tobingan\nkind: character\naliases: [Budi, Tobingan]\nname: { culture: id, given: Budi, family: Tobingan }\nfamily: [{ relation: father, of: <id:1> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Penampilan\n\n## Kepribadian\n\n## Latar belakang\n\n## Hubungan\n\n## Catatan\n",
+    "codex/characters/Sari Budi.md": "---\nid: <id:1>\ntitle: Sari Budi\nkind: character\naliases: [Sari]\nname: { culture: id, given: Sari, patronym: Budi }\nfamily: [{ relation: child, of: <id:0> }]\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Penampilan\n\n## Kepribadian\n\n## Latar belakang\n\n## Hubungan\n\n## Catatan\n",
+    "templates/character.md": "---\ntitle: Lembar tokoh\ntemplate_for: character\nmeta:\n  age: \"\"\n  occupation: \"\"\n  origin: \"\"\n  role: \"\"\n---\n## Penampilan\n\n## Kepribadian\n\n## Latar belakang\n\n## Hubungan\n\n## Catatan\n",
+    "templates/place.md": "---\ntitle: Lembar tempat\ntemplate_for: place\nmeta:\n  era: \"\"\n  region: \"\"\n  setting: \"\"\n---\n## Deskripsi\n\n## Suasana\n\n## Sejarah\n\n## Siapa di sini\n\n## Catatan\n",
+    "templates/item.md": "---\ntitle: Lembar benda\ntemplate_for: item\nmeta:\n  origin: \"\"\n  owner: \"\"\n---\n## Deskripsi\n\n## Asal-usul\n\n## Maknanya\n\n## Catatan\n",
+    "templates/lore.md": "---\ntitle: Lembar pakem\ntemplate_for: lore\nmeta:\n  category: \"\"\n  applies_to: \"\"\n---\n## Faktanya\n\n## Di mana terlihat\n\n## Pengecualian\n\n## Catatan\n"
+   },
+   "unchanged": [
+    "kalem.yaml"
+   ]
+  },
+  {
+   "name": "no member",
+   "lang": "en",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": []
+   },
+   "error": "invalid"
+  },
+  {
+   "name": "a blank display",
+   "lang": "en",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "   ",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Emmet",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "error": "invalid"
+  },
+  {
+   "name": "a blank person display",
+   "lang": "en",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Emmet Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Emmet",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "error": "invalid"
+  },
+  {
+   "name": "two fathers",
+   "lang": "en",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "father",
+      "side": null,
+      "name": {
+       "display": "Cassian Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Cassian",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "father",
+      "side": null,
+      "name": {
+       "display": "Emmet Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Emmet",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "error": "invalid"
+  },
+  {
+   "name": "two mothers",
+   "lang": "en",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "mother",
+      "side": null,
+      "name": {
+       "display": "Brinna Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Brinna",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "mother",
+      "side": null,
+      "name": {
+       "display": "Delphy Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Delphy",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "error": "invalid"
+  },
+  {
+   "name": "two spouses",
+   "lang": "en",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "spouse",
+      "side": null,
+      "name": {
+       "display": "Brinna Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Brinna",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "spouse",
+      "side": null,
+      "name": {
+       "display": "Delphy Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "f",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Delphy",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "error": "invalid"
+  },
+  {
+   "name": "a grandparent without a side",
+   "lang": "en",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "grandparent",
+      "side": null,
+      "name": {
+       "display": "Fennor Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Fennor",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "error": "invalid"
+  },
+  {
+   "name": "three grandparents on one side",
+   "lang": "en",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "grandparent",
+      "side": "paternal",
+      "name": {
+       "display": "Fennor Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Fennor",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "grandparent",
+      "side": "paternal",
+      "name": {
+       "display": "Jory Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Jory",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "grandparent",
+      "side": "paternal",
+      "name": {
+       "display": "Emmet Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Emmet",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "error": "invalid"
+  },
+  {
+   "name": "31 members",
+   "lang": "en",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": null
+    },
+    "members": [
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid0",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid0",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid1",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid1",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid2",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid2",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid3",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid3",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid4",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid4",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid5",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid5",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid6",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid6",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid7",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid7",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid8",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid8",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid9",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid9",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid10",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid10",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid11",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid11",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid12",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid12",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid13",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid13",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid14",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid14",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid15",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid15",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid16",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid16",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid17",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid17",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid18",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid18",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid19",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid19",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid20",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid20",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid21",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid21",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid22",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid22",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid23",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid23",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid24",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid24",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid25",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid25",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid26",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid26",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid27",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid27",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid28",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid28",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid29",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid29",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     },
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Kid30",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "u",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Kid30",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "error": "invalid"
+  },
+  {
+   "name": "an unknown person entry",
+   "lang": "en",
+   "templates": false,
+   "files": {},
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": "nosuch01"
+    },
+    "members": [
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Emmet Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Emmet",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "error": "not_found"
+  },
+  {
+   "name": "a person entry that is not a character",
+   "lang": "en",
+   "templates": false,
+   "files": {
+    "codex/places/Harbour.md": "---\nid: plac0001\ntitle: Harbour\nkind: place\n---\n"
+   },
+   "plan": {
+    "person": {
+     "name": {
+      "display": "Arlo Ashgrove",
+      "culture": "en",
+      "order": "given-family",
+      "gender": "m",
+      "parts": [
+       {
+        "kind": "given",
+        "text": "Arlo",
+        "native": null,
+        "culture": "en"
+       },
+       {
+        "kind": "family",
+        "text": "Ashgrove",
+        "native": null,
+        "culture": "en"
+       }
+      ]
+     },
+     "entry": "plac0001"
+    },
+    "members": [
+     {
+      "role": "sibling",
+      "side": null,
+      "name": {
+       "display": "Emmet Ashgrove",
+       "culture": "en",
+       "order": "given-family",
+       "gender": "m",
+       "parts": [
+        {
+         "kind": "given",
+         "text": "Emmet",
+         "native": null,
+         "culture": "en"
+        },
+        {
+         "kind": "family",
+         "text": "Ashgrove",
+         "native": null,
+         "culture": "en"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "error": "invalid"
+  }
+ ]
+}
