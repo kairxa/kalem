@@ -2713,11 +2713,21 @@ const SYNC_COMING_SOON_50: RebaselineRecord = {
   },
 };
 
+const ABOUT_TRADEMARK: RebaselineRecord = {
+  id: 'ABOUT_TRADEMARK',
+  entries: {
+    ...app(
+      ['settings-about.png', 'settings-about-alpha.png', 'settings-updates.png', 'settings-updates-light.png', 'settings-updates-failed.png'],
+      'Settings › About › Licence adds the Kalem and Kalem Sync trademark line directly below the GPL-3.0 copyright notice',
+    ),
+  },
+};
+
 export const REBASELINES: RebaselineRecord[] = [
   P2, M6A, M6B, M7A, M7B, M9B, RENAME, M10, ID_CASUAL, DOT, FONT, REVIEW, GRAIN, RETENTION, AI_TILE,
-  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50,
+  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK,
 ];
 
-export const CURRENT_REBASELINE_IDS = ['SYNC_COMING_SOON_50'];
+export const CURRENT_REBASELINE_IDS = ['ABOUT_TRADEMARK'];
 
-export const CURRENT_CHANGE_LABEL = 'Issue #50: always show the Sync tab in Settings with a coming-soon notice when built without sync';
+export const CURRENT_CHANGE_LABEL = 'Settings › About: add Kalem and Kalem Sync trademark notice';

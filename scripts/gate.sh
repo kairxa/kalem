@@ -918,7 +918,7 @@ inputs_of() {
       # fidelity.spec reads the design-demos mockup; baselines live under e2e/. No Rust runs.
       printf '%s\n' e2e src public index.html src-tauri/resources src-tauri/tests/fixtures \
         src-tauri/tauri.conf.json design-demos vite.config.ts e2e/vite.e2e.config.ts svelte.config.js \
-        tsconfig.json e2e/tsconfig.json playwright.config.ts playwright.e2e-build.config.ts package.json bun.lock "$SELF" ;;
+        tsconfig.json e2e/tsconfig.json playwright.config.ts playwright.e2e-build.config.ts package.json bun.lock scripts/fetch-baselines.sh "$SELF" ;;
     "web build")
       # vite bundles index.html and the src/ graph (whose static imports reach the src-tauri
       # resources; the dead mock-ipc branch still parses the fixture jsons) and copies public/

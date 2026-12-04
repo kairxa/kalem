@@ -1627,6 +1627,7 @@
   "about.pay": "Kalem gratis. Kalau Kalem membantu tulisanmu, kamu bisa bayar seikhlasnya di itch.io:",
   "about.licenceTitle": "Lisensi",
   "about.licence": "Hak cipta © 2026 {holder}. Kalem perangkat lunak bebas: kamu boleh membagikan dan mengubahnya sesuai GNU General Public License, versi 3 atau yang lebih baru. Tanpa garansi apa pun.",
+  "about.trademark": "Kalem dan Kalem Sync adalah merek dagang {holder}.",
   "report.open": "Laporkan masalah…",
   "report.this": "Laporkan ini",
   "report.aboutError": "Tentang: {error}",

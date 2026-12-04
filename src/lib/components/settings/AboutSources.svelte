@@ -93,6 +93,7 @@
   >
   <h4 id="{uid}-licence">{t('about.licenceTitle')}</h4>
   <p class="hint licence" data-testid="about-licence">{t('about.licence', { holder: COPYRIGHT_HOLDER })} <span class="url">{LICENCE_URL}</span></p>
+  <p class="hint licence" data-testid="about-trademark">{t('about.trademark', { holder: COPYRIGHT_HOLDER })}</p>
   <h4 id="{uid}-src">{t('settings.sources')}</h4>
   <p class="hint">{t('settings.sourcesHint')}</p>
 

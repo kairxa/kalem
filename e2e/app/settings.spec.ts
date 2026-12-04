@@ -201,8 +201,8 @@ test.describe('Settings › About › Sources (M4 #23)', () => {
 
 test.describe('Settings › About › Licence (alpha.5)', () => {
   const NOTICE = {
-    en: { copyright: 'Copyright © 2026 Putra Tanzil.', free: 'Kalem is free software', warranty: 'no warranty' },
-    id: { copyright: 'Hak cipta © 2026 Putra Tanzil.', free: 'Kalem perangkat lunak bebas', warranty: 'Tanpa garansi' },
+    en: { copyright: 'Copyright © 2026 Putra Tanzil.', free: 'Kalem is free software', warranty: 'no warranty', trademark: 'Kalem and Kalem Sync are trademarks of Putra Tanzil.' },
+    id: { copyright: 'Hak cipta © 2026 Putra Tanzil.', free: 'Kalem perangkat lunak bebas', warranty: 'Tanpa garansi', trademark: 'Kalem dan Kalem Sync adalah merek dagang Putra Tanzil.' },
   } as const;
   for (const locale of ['en', 'id'] as const) {
     test.describe(locale, () => {
@@ -220,6 +220,9 @@ test.describe('Settings › About › Licence (alpha.5)', () => {
         await expect(notice).toContainText(want.warranty);
         await expect(notice).toContainText('https://www.gnu.org/licenses/gpl-3.0.html');
         await expect(notice.locator('a[href]')).toHaveCount(0);
+        const trademark = u.settingsAbout.getByTestId('about-trademark');
+        await expect(trademark).toBeVisible();
+        await expect(trademark).toHaveText(want.trademark);
       });
     });
   }

@@ -1627,6 +1627,7 @@
   "about.pay": "Kalem is free. If it helps your writing, you can pay what you want on itch.io:",
   "about.licenceTitle": "Licence",
   "about.licence": "Copyright © 2026 {holder}. Kalem is free software: you can share it and change it under the GNU General Public License, version 3 or later. It comes with no warranty.",
+  "about.trademark": "Kalem and Kalem Sync are trademarks of {holder}.",
   "report.open": "Report a problem…",
   "report.this": "Report this",
   "report.aboutError": "About: {error}",
