@@ -829,4 +829,31 @@ test.describe('Android Back with Sync modal sheets', () => {
     await expect(passSheet).toHaveCount(0);
     await expect(page.getByTestId('settings-sheet')).toBeVisible();
   });
+
+  test('Settings font picker keeps name and chevron aligned with a full-card touch target', async ({ page }) => {
+    await openMobileSample(page);
+    await openMobileContents(page);
+    await page.getByTestId('settings-open').click();
+    await expect(page.getByTestId('settings-sheet')).toBeVisible();
+
+    const btn = page.getByTestId('settings-font-button');
+    await expect(btn).toBeVisible();
+    const metrics = await btn.evaluate((el) => {
+      const card = el.closest('.card')!.getBoundingClientRect();
+      const name = el.querySelector('.name')!.getBoundingClientRect();
+      const chev = el.querySelector('.chev')!.getBoundingClientRect();
+      return {
+        cardHeight: card.height,
+        nameCenterY: name.top + name.height / 2,
+        chevCenterY: chev.top + chev.height / 2,
+      };
+    });
+    expect(metrics.cardHeight).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(metrics.nameCenterY - metrics.chevCenterY)).toBeLessThanOrEqual(4);
+
+    const previewBox = await page.getByTestId('settings-font-preview').boundingBox();
+    expect(previewBox).not.toBeNull();
+    await page.mouse.click(previewBox!.x + 20, previewBox!.y + previewBox!.height / 2);
+    await expect(page.getByTestId('settings-font-popup')).toBeVisible();
+  });
 });

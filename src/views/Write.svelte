@@ -334,6 +334,18 @@
     deskRoom.column = fullW > 0 && !ui.focus ? Math.round((wideDesk.matches && !tight ? fullW - 48 - (48 + 236) : fullW - 48) - barW) : null;
   });
   const fieldsRoom = $derived(wideDesk.matches && !tight);
+  let phoneDetailsEl = $state<HTMLDetailsElement | null>(null);
+
+  function focusPhoneSummary(e: MouseEvent): void {
+    e.stopPropagation();
+    if (!phoneDetailsEl) return;
+    phoneDetailsEl.open = true;
+    void tick().then(() => {
+      const input = phoneDetailsEl?.querySelector<HTMLTextAreaElement>('[data-testid="entry-summary"]');
+      input?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      input?.focus();
+    });
+  }
 </script>
 
 <svelte:window oncontextmenu={onWindowContextmenu} />
@@ -449,9 +461,16 @@
                 <div class="phone-folio-plate">
                   <CodexPortrait {entry} size="folio" decorative />
                 </div>
-                <p class="phone-folio-sum" class:empty={!entry.summary}>
-                  {entry.summary ?? t('codex.noSummary')}
-                </p>
+                <button
+                  type="button"
+                  class="phone-folio-sum"
+                  class:is-empty={!entry.summary}
+                  data-testid="phone-folio-summary"
+                  aria-label={t('codex.summary')}
+                  onclick={focusPhoneSummary}
+                >
+                  {entry.summary ?? t('codex.summaryPlaceholder')}
+                </button>
               </div>
             {:else if entry && !fieldsRoom}
               {#key entry.id}
@@ -479,7 +498,7 @@
         <div class="host" hidden={!activeId} aria-label={t('editor.label')} data-testid="editor-host" use:codemirror {oncontextmenu} onclick={onEditorClick}></div>
         {#if entry && !fieldsRoom && mobile.active}
           {#key entry.id}
-            <details class="phone-entry-details" data-testid="phone-entry-details">
+            <details class="phone-entry-details" data-testid="phone-entry-details" bind:this={phoneDetailsEl}>
               <summary>{t('codex.details')}</summary>
               <div class="phone-entry-fields">
                 <EntryFields {entry} />
@@ -769,14 +788,24 @@
     padding: 4px;
   }
   .phone-folio-sum {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 44px;
     margin: 0;
+    padding: 4px 0;
+    text-align: left;
     font-family: var(--serif);
     font-style: italic;
     font-size: 15px;
     line-height: 1.5;
     color: var(--ink-2);
+    background: none;
+    border: 0;
+    border-radius: 3px;
+    cursor: pointer;
   }
-  .phone-folio-sum.empty {
+  .phone-folio-sum.is-empty {
     color: var(--ink-3);
   }
   .phone-entry-details {

@@ -34,4 +34,28 @@ test.describe('Phone Cast & World gallery', () => {
     expect(handled).toBe(true);
     await expect(page.getByTestId('codex-view')).toBeHidden();
   });
+
+  test('new entry without summary keeps summary placeholder anchored in the folio lead and opens details on tap', async ({ page }) => {
+    await openMobileSample(page);
+    await openMobileContents(page);
+    await page.getByTestId('codex-browse').click();
+    await page.getByTestId('cast-new').click();
+    await page.getByTestId('cast-new-menu').getByRole('menuitem', { name: 'Character' }).click();
+
+    const lead = page.getByTestId('phone-folio-lead');
+    const summary = page.getByTestId('phone-folio-summary');
+    await expect(lead).toBeVisible();
+    await expect(summary).toBeVisible();
+
+    const boxes = await Promise.all([lead.boundingBox(), summary.boundingBox()]);
+    expect(boxes[0]).not.toBeNull();
+    expect(boxes[1]).not.toBeNull();
+    expect(boxes[1]!.y).toBeGreaterThanOrEqual(boxes[0]!.y - 1);
+    expect(boxes[1]!.y + boxes[1]!.height).toBeLessThanOrEqual(boxes[0]!.y + boxes[0]!.height + 1);
+    expect(boxes[1]!.height).toBeGreaterThanOrEqual(44);
+
+    await summary.click();
+    await expect(page.getByTestId('phone-entry-details')).toHaveAttribute('open', '');
+    await expect(page.getByTestId('entry-summary')).toBeFocused();
+  });
 });

@@ -309,7 +309,7 @@ html[data-platform='android'] .cm-codex-mention.is-hot {
   border-radius: 2px;
 }
 
-html[data-platform='android'] button:where(:not(.chip):not(.pill):not(.alias-ct):not(.alias-x):not([data-testid='sync-state']):not([data-testid='name-part-lock']):not([data-testid='plan-switch'] *):not(.m-btn-ok):not(.m-draft-btn):not(.m-nkind):not(.m-nact)),
+html[data-platform='android'] button:where(:not(.chip):not(.pill):not(.alias-ct):not(.alias-x):not([data-testid='sync-state']):not([data-testid='name-part-lock']):not([data-testid='plan-switch'] *):not([data-testid='settings-font-button']):not(.m-btn-ok):not(.m-draft-btn):not(.m-nkind):not(.m-nact)),
 html[data-platform='android'] [role='tab'],
 html[data-platform='android'] [role='menuitem'],
 html[data-platform='android'] summary {
