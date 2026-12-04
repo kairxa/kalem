@@ -675,32 +675,32 @@
       display: none;
     }
   }
-  :global([data-platform='android']) .row {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .row {
     min-height: 44px;
     align-items: center;
   }
-  :global([data-platform='android']) .row.open {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .row.open {
     align-items: center;
   }
-  :global([data-platform='android']) .row.open .mk {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .row.open .mk {
     align-self: center;
   }
-  :global([data-platform='android']) .placed .mk,
-  :global([data-platform='android']) .open .mk {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .placed .mk,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .open .mk {
     margin-top: 0;
   }
-  :global([data-platform='android']) .lkey {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .lkey {
     padding-right: 48px;
   }
-  :global([data-platform='android']) .un {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .un {
     width: 44px;
     min-height: 44px;
     opacity: 0.75;
   }
-  :global([data-platform='android']) .ledger li:not(:has(.un)) .row {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .ledger li:not(:has(.un)) .row {
     margin-right: 44px;
   }
-  :global([data-platform='android']) .link {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .link {
     display: inline-flex;
     align-items: center;
     min-height: 44px;

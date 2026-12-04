@@ -110,6 +110,7 @@
   let canAddComment = $state(false);
   let sheetEl = $state<HTMLElement>();
   let bodyEl = $state<HTMLElement>();
+  let bodyFadeBottom = $state(false);
   let dragOffset = $state(0);
   let dragStartY = 0;
   let dragStartTime = 0;
@@ -124,6 +125,28 @@
   const isPhonePortrait = $derived(mobile.form === 'phone');
   const isLand = $derived(mobile.form === 'phone-land');
   const isTablet = $derived(mobile.form === 'tablet');
+  const isDocked = $derived(mobile.marginDocked);
+
+  function syncBodyChrome(): void {
+    const el = bodyEl;
+    if (el) {
+      const remaining = el.scrollHeight - el.clientHeight - el.scrollTop;
+      bodyFadeBottom = remaining > 4;
+    } else {
+      bodyFadeBottom = false;
+    }
+    if (typeof document !== 'undefined') {
+      if (mobile.marginOpen && isPhonePortrait && mobile.kbOpen && sheetEl) {
+        const scroller = editorView()?.dom.closest<HTMLElement>('.scroller');
+        const exposed = scroller
+          ? Math.max(72, Math.round(sheetEl.getBoundingClientRect().top - scroller.getBoundingClientRect().top))
+          : 98;
+        document.documentElement.style.setProperty('--mobile-margin-exposed', `${exposed}px`);
+      } else {
+        document.documentElement.style.removeProperty('--mobile-margin-exposed');
+      }
+    }
+  }
 
   function quoteFor(item: NoteItem): { lead: string; mark: string; sup?: number } {
     const view = editorView();
@@ -171,7 +194,8 @@
       cardRect.bottom > bodyRect.top + 8 &&
       cardRect.top < bodyRect.bottom - 8;
 
-    if (isLand) {
+    const sideBySide = isLand || (isTablet && sheetRect.left > proseRect.right + 8);
+    if (sideBySide) {
       if (!cardVisible || !cardRect) {
         leader = null;
         return;
@@ -180,7 +204,7 @@
       const cardY = Math.round(
         Math.max(bodyRect.top + 14, Math.min(bodyRect.bottom - 14, cardRect.top + 20)),
       );
-      const x1 = Math.round(Math.min(sheetRect.left - 16, proseRect.right + 12));
+      const x1 = Math.round(Math.min(sheetRect.left - 12, proseRect.right + 10));
       const x2 = Math.round(sheetRect.left);
       if (anchorY < 16 || anchorY > window.innerHeight - 16 || x2 - x1 < 8) {
         leader = null;
@@ -220,40 +244,71 @@
   function scrollAnchorAndNote(): void {
     const view = editorView();
     const target = items.find((i) => i.id === mobile.marginHighlightId) ?? items[0];
-    if (view && target && sheetEl && inWrite) {
-      const pos = Math.min(target.at, view.state.doc.length);
-      if (!isLand) {
+    if (view && sheetEl && inWrite) {
+      const rawPos = target ? target.at : mobile.kbOpen ? view.state.selection.main.head : null;
+      if (rawPos !== null) {
+        const pos = Math.min(rawPos, view.state.doc.length);
         const sheetRect = sheetEl.getBoundingClientRect();
-        const scroller = view.dom.closest<HTMLElement>('.scroller');
-        const coords = view.coordsAtPos(pos);
-        if (scroller && coords && sheetRect.top > 80) {
-          if (mobile.kbOpen) {
-            const desiredTop = 22;
-            const delta = coords.top - desiredTop;
-            if (Math.abs(delta) > 4) {
-              scroller.scrollTop = Math.max(0, scroller.scrollTop + delta);
+        const proseRect = view.contentDOM.getBoundingClientRect();
+        const sideBySide = isLand || (isTablet && sheetRect.left > proseRect.right + 8);
+        if (!sideBySide) {
+          const scroller = view.dom.closest<HTMLElement>('.scroller');
+          const coords = view.coordsAtPos(pos);
+          if (scroller && coords && sheetRect.top > 80) {
+            if (mobile.kbOpen) {
+              const scrollerRect = scroller.getBoundingClientRect();
+              const exposedH = sheetRect.top - scrollerRect.top;
+              const lineH = Math.max(18, coords.bottom - coords.top);
+              const desiredTop =
+                exposedH <= 130
+                  ? scrollerRect.top + 8
+                  : exposedH > lineH + 24
+                    ? scrollerRect.top + Math.min(28, Math.max(12, Math.round((exposedH - lineH) / 2)))
+                    : scrollerRect.top + 10;
+              const delta = coords.top - desiredTop;
+              if (Math.abs(delta) > 4) {
+                scroller.scrollTop = Math.max(0, scroller.scrollTop + delta);
+              }
+            } else {
+              const desiredBottom = isTablet
+                ? Math.min(sheetRect.top - 36, Math.round(sheetRect.top * 0.72))
+                : sheetRect.top - 32;
+              if (coords.bottom > desiredBottom || coords.top < 48) {
+                const delta = coords.bottom - desiredBottom;
+                scroller.scrollTop = Math.max(0, scroller.scrollTop + delta);
+              }
             }
           } else {
-            const desiredBottom = isTablet
-              ? Math.min(sheetRect.top - 36, Math.round(sheetRect.top * 0.72))
-              : sheetRect.top - 32;
-            if (coords.bottom > desiredBottom || coords.top < 48) {
-              const delta = coords.bottom - desiredBottom;
-              scroller.scrollTop = Math.max(0, scroller.scrollTop + delta);
-            }
+            view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin: 56 }) });
           }
         } else {
-          view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin: 56 }) });
+          const scroller = view.dom.closest<HTMLElement>('.scroller');
+          const coords = view.coordsAtPos(pos);
+          const scrollerRect = scroller?.getBoundingClientRect();
+          const alreadyVisible =
+            !!coords &&
+            !!scrollerRect &&
+            coords.top >= scrollerRect.top + 8 &&
+            coords.bottom <= scrollerRect.bottom - 20;
+          if (!alreadyVisible) {
+            view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
+          }
         }
-      } else {
-        view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
       }
     }
     if (target && bodyEl) {
-      const card = bodyEl.querySelector<HTMLElement>(`[data-note-id="${CSS.escape(target.id)}"]`);
-      card?.scrollIntoView({ block: 'nearest' });
+      if (isDocked && mobile.kbOpen) {
+        const notesHead = bodyEl.querySelector<HTMLElement>('.m-notes-head');
+        if (notesHead) notesHead.scrollIntoView({ block: 'start' });
+      } else {
+        const card = bodyEl.querySelector<HTMLElement>(`[data-note-id="${CSS.escape(target.id)}"]`);
+        card?.scrollIntoView({ block: 'nearest' });
+      }
     }
-    requestAnimationFrame(computeLeader);
+    requestAnimationFrame(() => {
+      computeLeader();
+      syncBodyChrome();
+    });
   }
 
   $effect(() => {
@@ -274,36 +329,54 @@
       let ro: ResizeObserver | null = null;
       let scroller: Element | null = null;
       let observedBody: HTMLElement | null = null;
-      const onScrollOrResize = () => requestAnimationFrame(computeLeader);
+      let settleTimer: ReturnType<typeof setTimeout> | null = null;
+      const onScrollOrResize = () =>
+        requestAnimationFrame(() => {
+          computeLeader();
+          syncBodyChrome();
+        });
       void tick().then(() => {
         if (cancelled) return;
-        const firstFocus =
-          sheetEl?.querySelector<HTMLElement>('[data-testid="mobile-margin-close"]') ??
-          sheetEl?.querySelector<HTMLElement>('button:not([disabled]), textarea:not([disabled])');
-        (firstFocus ?? sheetEl)?.focus({ preventScroll: true });
+        const keepEditorFocus = isDocked && mobile.kbOpen;
+        if (!keepEditorFocus) {
+          const firstFocus =
+            sheetEl?.querySelector<HTMLElement>('[data-testid="mobile-margin-close"]') ??
+            sheetEl?.querySelector<HTMLElement>('button:not([disabled]), textarea:not([disabled])');
+          (firstFocus ?? sheetEl)?.focus({ preventScroll: true });
+        }
         if (sheetEl && typeof ResizeObserver !== 'undefined') {
           ro = new ResizeObserver(onScrollOrResize);
           ro.observe(sheetEl);
           if (bodyEl) {
+            ro.observe(bodyEl);
             for (const child of Array.from(bodyEl.children)) ro.observe(child);
           }
         }
         scroller = editorView()?.dom.closest('.scroller') ?? null;
         observedBody = bodyEl ?? null;
         scroller?.addEventListener('scroll', onScrollOrResize, { passive: true });
+        scroller?.addEventListener('transitionend', onScrollOrResize, { passive: true });
         observedBody?.addEventListener('scroll', onScrollOrResize, { passive: true });
         window.addEventListener('resize', onScrollOrResize, { passive: true });
+        syncBodyChrome();
         scrollAnchorAndNote();
+        settleTimer = setTimeout(onScrollOrResize, 240);
       });
       return () => {
         cancelled = true;
+        if (settleTimer) clearTimeout(settleTimer);
         ro?.disconnect();
         scroller?.removeEventListener('scroll', onScrollOrResize);
+        scroller?.removeEventListener('transitionend', onScrollOrResize);
         observedBody?.removeEventListener('scroll', onScrollOrResize);
         window.removeEventListener('resize', onScrollOrResize);
+        if (typeof document !== 'undefined') {
+          document.documentElement.style.removeProperty('--mobile-margin-exposed');
+        }
         const v = editorView();
         if (v && v.dom.isConnected) v.dispatch({ effects: setNoteFocus.of(null) });
         leader = null;
+        bodyFadeBottom = false;
       };
     } else if (opener) {
       const target = opener;
@@ -362,7 +435,7 @@
       mobile.closeMargin();
       return;
     }
-    if (e.key !== 'Tab' || !sheetEl) return;
+    if (isDocked || e.key !== 'Tab' || !sheetEl) return;
     const focusables = Array.from(
       sheetEl.querySelectorAll<HTMLElement>(
         'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -435,7 +508,15 @@
 </script>
 
 {#if mobile.marginOpen}
-  <div class="m-scrim" role="presentation" onclick={() => mobile.closeMargin()}></div>
+  {#if !isDocked}
+    <div
+      class="m-scrim"
+      class:phone-land={isLand}
+      class:tablet={isTablet}
+      role="presentation"
+      onclick={() => mobile.closeMargin()}
+    ></div>
+  {/if}
   {#if leader && leader.orient === 'v'}
     <div
       class="m-leader v"
@@ -466,8 +547,9 @@
     class="m-margin"
     class:phone-land={isLand}
     class:tablet={isTablet}
-    role="dialog"
-    aria-modal="true"
+    class:docked={isDocked}
+    role={isDocked ? 'complementary' : 'dialog'}
+    aria-modal={isDocked ? undefined : 'true'}
     aria-label={t('margin.header')}
     data-testid="mobile-margin-sheet"
     tabindex="-1"
@@ -493,6 +575,20 @@
           {#if doc}
             <RevisionPill testid="mobile-margin-revision" scene={true} idleLabel={t('mobile.startRevision')} />
           {/if}
+          {#if mobile.kbOpen}
+            <button
+              type="button"
+              class="m-icon"
+              class:on={settings.notesInline}
+              aria-pressed={settings.notesInline}
+              aria-label={t('mobile.notesInline')}
+              title={t('mobile.notesInline')}
+              data-testid="notes-inline-toggle"
+              onclick={() => settings.set('notesInline', !settings.notesInline)}
+            >
+              <Icon name="aside" size={16} />
+            </button>
+          {/if}
           <button
             type="button"
             class="m-icon"
@@ -506,20 +602,22 @@
       </header>
     </div>
 
-    <div class="m-inline-row">
-      <button
-        type="button"
-        class="m-inline-tog"
-        aria-pressed={settings.notesInline}
-        data-testid="notes-inline-toggle"
-        onclick={() => settings.set('notesInline', !settings.notesInline)}
-      >
-        <span class="m-inline-lbl">{t('mobile.notesInline')}</span>
-        <span class="m-switch" class:on={settings.notesInline} aria-hidden="true"><i></i></span>
-      </button>
-    </div>
+    <div class="m-body" class:fade-b={bodyFadeBottom} bind:this={bodyEl}>
+      {#if !mobile.kbOpen}
+        <div class="m-inline-row">
+          <button
+            type="button"
+            class="m-inline-tog"
+            aria-pressed={settings.notesInline}
+            data-testid="notes-inline-toggle"
+            onclick={() => settings.set('notesInline', !settings.notesInline)}
+          >
+            <span class="m-inline-lbl">{t('mobile.notesInline')}</span>
+            <span class="m-switch" class:on={settings.notesInline} aria-hidden="true"><i></i></span>
+          </button>
+        </div>
+      {/if}
 
-    <div class="m-body" bind:this={bodyEl}>
       {#if doc}
         <div class="m-insp">
           <Inspector node={doc} summary={isTablet ? '' : metaSummary} />
@@ -674,6 +772,14 @@
     background: color-mix(in srgb, var(--bg) 32%, transparent);
     animation: m-scrim-in 0.18s var(--ease);
   }
+  .m-scrim.phone-land {
+    background: transparent;
+  }
+  @media (min-width: 820px) and (max-height: 760px) {
+    .m-scrim.tablet {
+      background: transparent;
+    }
+  }
   .m-leader {
     position: fixed;
     z-index: 26;
@@ -734,10 +840,10 @@
   }
   .m-margin {
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: calc(var(--mobile-spine-h, 56px) + var(--kb, 0px));
-    max-height: min(64dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--kb, 0px) - 88px));
+    left: var(--safe-left, 0px);
+    right: var(--safe-right, 0px);
+    bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px));
+    max-height: min(64dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 88px));
     z-index: 25;
     display: flex;
     flex-direction: column;
@@ -751,13 +857,24 @@
     animation: m-sheet-up 0.24s var(--ease);
   }
   :global(html[data-kb='open']) .m-margin:not(.phone-land):not(.tablet) {
-    max-height: min(60dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--kb, 0px) - 124px));
+    max-height: min(64dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--safe-top, 0px) - var(--kb, 0px) - 98px));
+  }
+  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-margin:not(.phone-land):not(.tablet) {
+    bottom: calc(var(--mobile-spine-h, 0px) + var(--kb, 0px));
+    padding-bottom: var(--safe-bottom-eff, 0px);
+    max-height: min(64dvh, calc(100dvh - var(--mobile-spine-h, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 88px));
+  }
+  :global(html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='trailing']) .m-margin:not(.phone-land):not(.tablet) {
+    right: var(--duo-rail-w, var(--safe-right, 84px));
+  }
+  :global(html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='leading']) .m-margin:not(.phone-land):not(.tablet) {
+    left: var(--duo-rail-w, var(--safe-left, 84px));
   }
   .m-margin.phone-land {
     left: auto;
-    right: 0;
-    top: 0;
-    bottom: var(--kb, 0px);
+    right: var(--safe-right, 0px);
+    top: var(--safe-top, 0px);
+    bottom: calc(var(--kb, 0px) + var(--safe-bottom-eff, 0px));
     width: min(46vw, 360px);
     max-height: none;
     border-top: 0;
@@ -767,15 +884,28 @@
   }
   .m-margin.tablet {
     left: auto;
-    right: 14px;
+    right: calc(14px + var(--safe-right, 0px));
     top: auto;
-    bottom: calc(64px + var(--kb, 0px) + 12px);
-    width: min(440px, calc(100vw - 28px));
-    max-height: min(56dvh, calc(100dvh - 64px - var(--kb, 0px) - 96px));
+    bottom: calc(var(--mobile-spine-h, 64px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px) + 12px);
+    width: var(--mobile-margin-w, min(440px, calc(100vw - 28px - var(--safe-left, 0px) - var(--safe-right, 0px))));
+    max-height: min(56dvh, calc(100dvh - var(--mobile-spine-h, 64px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 96px));
     border: 1px solid var(--line);
     border-radius: 14px;
     box-shadow: 0 20px 50px -20px var(--shadow);
     animation: m-sheet-pop 0.2s var(--ease);
+  }
+  :global(html[data-kb='open']) .m-margin.tablet {
+    max-height: min(62dvh, calc(100dvh - var(--mobile-spine-h, 64px) - var(--safe-top, 0px) - var(--kb, 0px) - 108px));
+  }
+  @media (min-width: 820px) and (max-height: 760px) {
+    .m-margin.tablet {
+      max-height: calc(100dvh - var(--mobile-spine-h, 64px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 20px);
+    }
+    :global(html[data-kb='open']) .m-margin.tablet {
+      top: calc(var(--safe-top, 0px) + 8px);
+      bottom: calc(var(--mobile-spine-h, 64px) + var(--kb, 0px) + 8px);
+      max-height: none;
+    }
   }
   .m-grab {
     display: grid;
@@ -826,9 +956,14 @@
     place-items: center;
     color: var(--ink-2);
   }
+  .m-icon.on {
+    background: var(--bg-raise);
+    color: var(--akari);
+  }
   .m-inline-row {
     height: 44px;
     box-sizing: border-box;
+    margin: 0 -16px;
     padding: 0 14px 0 16px;
     border-bottom: 1px solid var(--line-soft);
     flex: none;
@@ -879,6 +1014,10 @@
     display: flex;
     flex-direction: column;
     gap: 0;
+  }
+  .m-body.fade-b {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent 100%);
   }
   .m-insp {
     display: flex;

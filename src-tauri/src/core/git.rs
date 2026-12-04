@@ -1227,7 +1227,12 @@ mod l3_tests {
         let mut store = local_store(tmp.path());
         let raw = b"large-\xff.bin";
         let path = tmp.path().join(std::ffi::OsStr::from_bytes(raw));
-        std::fs::write(&path, b"initial").unwrap();
+        if let Err(err) = std::fs::write(&path, b"initial") {
+            if cfg!(target_os = "macos") && err.raw_os_error() == Some(92) {
+                return;
+            }
+            panic!("failed to write non-UTF-8 test file: {err}");
+        }
         store.commit(&snapshot()).unwrap();
         std::fs::File::options()
             .write(true)

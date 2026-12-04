@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
 import en from './i18n/en.json';
-import { needsAndroidWebViewUpdate, osOf, setShortcutRewrite, shortcutsFor } from './platform';
+import { isMobileOs, needsAndroidWebViewUpdate, osOf, setShortcutRewrite, shortcutsFor, usesMacShortcuts } from './platform';
 import { macShortcuts } from './platform-mac';
 
 describe('platform', () => {
-  it('reads the OS the way CodeMirror does', () => {
+  it('detects desktop and mobile OSes including iPhone, iPhone Duo, and iPadOS', () => {
     expect(osOf('MacIntel')).toBe('mac');
     expect(osOf('Win32')).toBe('win');
     expect(osOf('Linux x86_64')).toBe('linux');
     expect(osOf('Linux armv8l', 'Mozilla/5.0 (Linux; Android 16; wv) Chrome/125.0.6422.35')).toBe('android');
     expect(osOf('', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5)')).toBe('mac');
+    expect(osOf('iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15')).toBe('ios');
+    expect(osOf('iPad', 'Mozilla/5.0 (iPad; CPU OS 27_0 like Mac OS X) AppleWebKit/605.1.15')).toBe('ios');
+    expect(osOf('MacIntel', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 5)).toBe('ios');
+    expect(isMobileOs('android')).toBe(true);
+    expect(isMobileOs('ios')).toBe(true);
+    expect(isMobileOs('mac')).toBe(false);
+    expect(usesMacShortcuts('mac')).toBe(true);
+    expect(usesMacShortcuts('ios')).toBe(true);
+    expect(usesMacShortcuts('android')).toBe(false);
   });
 
   it('identifies the WebView versions below the EditContext floor', () => {

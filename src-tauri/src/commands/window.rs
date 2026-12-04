@@ -9,13 +9,39 @@ pub const OPAQUE_BG: Color = Color(15, 12, 10, 255);
 const CLEAR_BG: Color = Color(0, 0, 0, 0);
 
 #[tauri::command]
-pub fn window_vibrancy_set(
+pub async fn window_vibrancy_set(
     window: WebviewWindow,
     effect: VibrancyEffect,
     dark: bool,
 ) -> Result<VibrancyResult, IpcError> {
     let plan = vibrancy_plan(current_os(), effect, transparency_on());
-    Ok(run(&Win(&window), plan, dark))
+    #[cfg(target_os = "macos")]
+    {
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        let win = window.clone();
+        window
+            .run_on_main_thread(move || {
+                let _ = tx.send(run(&Win(&win), plan, dark));
+            })
+            .map_err(|e| IpcError {
+                kind: crate::core::error::ErrorKind::Io,
+                message: format!("vibrancy dispatch failed: {e}"),
+            })?;
+        tauri::async_runtime::spawn_blocking(move || rx.recv())
+            .await
+            .map_err(|e| IpcError {
+                kind: crate::core::error::ErrorKind::Io,
+                message: format!("vibrancy task failed: {e}"),
+            })?
+            .map_err(|_| IpcError {
+                kind: crate::core::error::ErrorKind::Io,
+                message: "vibrancy main-thread reply dropped".into(),
+            })
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Ok(run(&Win(&window), plan, dark))
+    }
 }
 
 #[tauri::command]

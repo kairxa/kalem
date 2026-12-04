@@ -4,7 +4,9 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SCRATCH = '/tmp/kalem-scratch/cachetrim';
-const KEPT = ['flavours', 'flavours-linux', 'compile-fixtures', 'release-out', 'update-test'];
+const KEPT = ['flavours', 'flavours-linux', 'flavours-mac', 'compile-fixtures', 'release-out', 'update-test'];
+const IS_DARWIN = process.platform === 'darwin';
+const REAL_RM = IS_DARWIN ? '/bin/rm' : '/usr/bin/rm';
 
 function fixture() {
   mkdirSync(SCRATCH, { recursive: true });
@@ -18,7 +20,9 @@ function fixture() {
   function helper(name: string, code: string) {
     writeFileSync(join(bin, name), '#!/bin/bash\n' + code + '\n', { mode: 0o755 });
   }
-  helper('du', '[[ $2 == --block-size=1G ]] || exit 2\nshift 2\nexec /usr/bin/du -s --block-size=128K "$@"');
+  helper('du', IS_DARWIN
+    ? '[[ $1 == -sk ]] || exit 2\nshift\n/usr/bin/du -sk "$@" | awk \'{ kb = $1 > 0 ? $1 : 1; printf "%d\\t%s\\n", kb * 8192, $2 }\''
+    : '[[ $2 == --block-size=1G ]] || exit 2\nshift 2\nexec /usr/bin/du -s --block-size=128K "$@"');
   helper('rustc', '[[ $1 == --version ]] && echo "rustc test-version"');
   helper('cargo', '[[ $1 == --version ]] && echo "cargo test-version"');
 
@@ -66,7 +70,9 @@ describe('disk-guard.sh', () => {
     function android(f: ReturnType<typeof fixture>, mounted: { fstype: string; label: string } | null, freeGb = 120) {
       f.helper('findmnt', mounted ? `echo "/dev/sdz ${mounted.fstype}"` : 'exit 1');
       f.helper('lsblk', mounted ? `echo "${mounted.label}"` : 'exit 1');
-      f.helper('df', `echo Avail; echo "${freeGb}G"`);
+      f.helper('df', IS_DARWIN
+        ? `echo "Filesystem 1024-blocks Used Available Capacity Mounted"; echo "/dev/sdz 999999999 0 ${freeGb * 1048576} 10% /mnt"`
+        : `echo Avail; echo "${freeGb}G"`);
       return f.guard('--android');
     }
 
@@ -138,7 +144,7 @@ describe('disk-guard.sh', () => {
     expect(f.rows()[1]?.[2]).toBe('lru:x86_64-pc-windows-msvc/release');
   });
 
-  it('keeps all five output entries, including their incremental directories', () => {
+  it('keeps all six output entries, including their incremental directories', () => {
     const f = fixture();
     for (const name of KEPT) f.plant(name + '/incremental/output');
     f.plant('debug/deps/a.rlib', 140);
@@ -160,7 +166,7 @@ describe('disk-guard.sh', () => {
       '  touch "$marker"',
       '  exit 1',
       'fi',
-      'exec /usr/bin/rm "$@"',
+      `exec ${REAL_RM} "$@"`,
     ].join('\n'));
 
     expect(f.guard().stdout).toBe('disk-guard: ok\n');

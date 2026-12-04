@@ -753,10 +753,10 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    :global([data-platform='android']) .body {
+    :global(:is([data-platform='android'], [data-platform='ios'])) .body {
       padding-bottom: 84px;
     }
-    :global([data-platform='android']) .ht {
+    :global(:is([data-platform='android'], [data-platform='ios'])) .ht {
       row-gap: 20px;
     }
   }
@@ -773,21 +773,21 @@
       margin-right: 24px;
     }
   }
-  :global([data-platform='android']) .help {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .help {
     width: 32px;
     height: 32px;
     min-width: 0;
     min-height: 0;
   }
-  :global([data-platform='android']) .help::after {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .help::after {
     content: '';
     position: absolute;
     inset: -6px;
   }
-  :global([data-platform='android']) .struct :global(.quiet-structure),
-  :global([data-platform='android']) .edit,
-  :global([data-platform='android']) .cancel,
-  :global([data-platform='android']) .link {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .struct :global(.quiet-structure),
+  :global(:is([data-platform='android'], [data-platform='ios'])) .edit,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .cancel,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .link {
     min-height: 44px;
   }
   @media (prefers-reduced-motion: reduce) {

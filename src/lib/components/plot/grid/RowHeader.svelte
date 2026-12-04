@@ -432,12 +432,12 @@
     font-size: 12px;
     color: var(--ink-3);
   }
-  :global([data-platform='android']) .dot::after {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .dot::after {
     content: '';
     position: absolute;
     inset: -13px;
   }
-  :global([data-platform='android']) .dye {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .dye {
     min-height: 44px;
   }
   @media (prefers-reduced-motion: reduce) {

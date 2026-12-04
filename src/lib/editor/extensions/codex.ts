@@ -3,7 +3,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { Facet, Prec, type EditorState, type Extension, type Range } from '@codemirror/state';
 import { closeHoverTooltips, Decoration, EditorView, hoverTooltip, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { buildMatcher, type Matcher } from '../../codex/matcher';
-import { os } from '../../platform';
+import { isMobileOs } from '../../platform';
 import { imeSafeDecorations } from '../ime';
 
 type CodexMarkKind = string;
@@ -209,8 +209,8 @@ export function setMarginShows(fn: (entryId: string) => boolean): () => void {
   };
 }
 
-let lastPointerType = os === 'android' ? 'touch' : 'mouse';
-if (os === 'android' && typeof document !== 'undefined') {
+let lastPointerType = isMobileOs() ? 'touch' : 'mouse';
+if (isMobileOs() && typeof document !== 'undefined') {
   const trackPointer = (e: PointerEvent) => {
     if (e.pointerType) lastPointerType = e.pointerType;
   };
@@ -220,7 +220,7 @@ if (os === 'android' && typeof document !== 'undefined') {
 
 const codexHover = hoverTooltip(
   (view, pos, side) => {
-    if (os === 'android') {
+    if (isMobileOs()) {
       if (lastPointerType !== 'mouse') return null;
       const root = typeof document !== 'undefined' ? document.documentElement.dataset : null;
       if (root && (root.mobileForm !== 'tablet-land' || root.mobileCodex === 'open')) return null;

@@ -1,4 +1,4 @@
-import { os } from '../platform';
+import { isMobileOs } from '../platform';
 import { open as openDialog } from '../ipc/dialog';
 import { tick } from 'svelte';
 import { toBase64 } from '../editor/insertImage';
@@ -128,7 +128,7 @@ class ResearchStore {
   }
 
   async addFiles(): Promise<void> {
-    if (os === 'android' && typeof document !== 'undefined') {
+    if (isMobileOs() && typeof document !== 'undefined') {
       this.#cancelPicker?.();
       const epoch = this.#epoch;
       const instance = project.openContext?.instance;
@@ -316,7 +316,7 @@ class ClipStore {
   #cancelled = false;
 
   show(url = '', start = false): void {
-    if (os === 'android') return;
+    if (isMobileOs()) return;
     const draft = !this.running && !!this.text.trim() && (!url.trim() || url.trim() === this.url.trim());
     if (draft) {
       this.open = true;

@@ -204,44 +204,44 @@
     outline-offset: 3px;
     border-radius: 2px;
   }
-  :global([data-platform='android']) .opt,
-  :global([data-platform='android']) .tool {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .opt,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tool {
     min-height: 44px;
     min-width: 44px;
     justify-content: center;
     padding-top: 0;
     padding-bottom: 0;
   }
-  :global([data-platform='android']) .order {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .order {
     gap: 0;
   }
-  :global([data-platform='android']) .lbl {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .lbl {
     margin-right: 8px;
   }
-  :global([data-platform='android']) .opt + .opt {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .opt + .opt {
     margin-left: 20px;
   }
-  :global([data-platform='android']) .opt + .opt::before {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .opt + .opt::before {
     left: -10px;
     transform: translateX(-50%);
   }
-  :global([data-platform='android']) .opt:first-of-type {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .opt:first-of-type {
     justify-content: flex-end;
   }
-  :global([data-platform='android']) .opt:last-of-type {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .opt:last-of-type {
     justify-content: flex-start;
   }
-  :global([data-platform='android']) .right {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .right {
     column-gap: 0;
   }
-  :global([data-platform='android']) .sep {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .sep {
     margin-inline: 8px;
   }
-  :global([data-platform='android']) .opt[aria-checked='true']::after,
-  :global([data-platform='android']) .tool[aria-pressed='true']::after {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .opt[aria-checked='true']::after,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tool[aria-pressed='true']::after {
     bottom: 9px;
   }
-  :global([data-platform='android']) .tool.link {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tool.link {
     border-bottom: 0;
     text-decoration: underline;
     text-decoration-color: color-mix(in oklch, var(--akari) 45%, transparent);

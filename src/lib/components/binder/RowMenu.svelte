@@ -44,7 +44,7 @@
 
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import Icon from '../ui/Icon.svelte';
 
   let {
@@ -75,12 +75,12 @@
   let androidAnchor: DOMRect | null = null;
 
   function androidSpineInset(): number {
-    if (os !== 'android' || document.documentElement.dataset.mobileForm === 'tablet-land') return 0;
+    if (!isMobileOs() || document.documentElement.dataset.mobileForm === 'tablet-land') return 0;
     return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mobile-spine-h')) || 56;
   }
 
   function positionAndroidMenu(): void {
-    if (os !== 'android' || !androidAnchor || !menu) return;
+    if (!isMobileOs() || !androidAnchor || !menu) return;
     menu.style.maxHeight = '';
     const r = menu.getBoundingClientRect();
     const spineH = androidSpineInset();
@@ -108,7 +108,7 @@
   function bottomLimit(): { top: number; bottom: number } {
     let top = 0;
     let bottom = window.innerHeight;
-    if (os === 'android') {
+    if (isMobileOs()) {
       bottom = Math.min(bottom, window.innerHeight - androidSpineInset() - 8);
     }
     for (let el = menu.parentElement; el; el = el.parentElement) {
@@ -127,7 +127,7 @@
     const r = menu.getBoundingClientRect();
     const lim = bottomLimit();
     const anchor = menu.offsetParent?.getBoundingClientRect();
-    if (os === 'android' && anchor) {
+    if (isMobileOs() && anchor) {
       androidAnchor = anchor;
       positionAndroidMenu();
     } else if (r.bottom > lim.bottom - 4 && anchor && anchor.top - lim.top > lim.bottom - anchor.bottom) {

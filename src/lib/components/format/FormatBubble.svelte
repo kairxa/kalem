@@ -8,7 +8,7 @@
   import Glyph from './Glyph.svelte';
   import { isComposing, isImeKey } from '../../editor/ime';
   import { onViewUpdate } from '../../editor/viewUpdates';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import { t } from '../../i18n';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { settings } from '../../stores/settings.svelte';
@@ -28,7 +28,7 @@
   let hint = $state(false);
   let hintAt = $state<{ below: boolean; top: number | null }>({ below: false, top: null });
   let groups = $state.raw<FormatItem[][]>([]);
-  const isTouch = os === 'android';
+  const isTouch = isMobileOs();
   const bubbleH = isTouch ? BUBBLE_H_TOUCH : BUBBLE_H;
   const width = $derived(bubbleWidth(groups.flat().length, groups.length - 1, isTouch));
   const flat = $derived(groups.flat());
@@ -308,7 +308,7 @@
   <span class="visually-hidden" id="{uid}-keys">{t('format.bubbleKeys')}</span>
   {#if hint}
     <p class="hint" id="{uid}-hint" data-testid="format-hint" style:top={hintAt.below && hintAt.top !== null ? `${hintAt.top - place.top - 1}px` : undefined}>
-      {t(os === 'android' ? 'mobile.formatHint' : 'format.hint')}
+      {t(isMobileOs() ? 'mobile.formatHint' : 'format.hint')}
     </p>
   {/if}
 </div>

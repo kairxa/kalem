@@ -486,15 +486,15 @@
   .card :global([role='menu'][data-testid='plot-card-menu']:not(.up)) {
     top: 26px;
   }
-  :global([data-platform='android']) .card:not(.echo) {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .card:not(.echo) {
     min-height: 44px;
   }
-  :global([data-platform='android']) .card.echo {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .card.echo {
     min-height: 44px;
     padding: 2px 4px 2px 8px;
     align-items: center;
   }
-  :global([data-platform='android']) .card.echo .more {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .card.echo .more {
     position: relative;
     top: auto;
     right: auto;
@@ -503,12 +503,12 @@
     min-width: 32px;
     min-height: 36px;
   }
-  :global([data-platform='android']) .card.echo .more::after {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .card.echo .more::after {
     content: '';
     position: absolute;
     inset: -4px -6px;
   }
-  :global([data-platform='android']) h4 {
+  :global(:is([data-platform='android'], [data-platform='ios'])) h4 {
     padding-right: 26px;
   }
   @media (prefers-reduced-motion: reduce) {

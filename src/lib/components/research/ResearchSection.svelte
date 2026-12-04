@@ -5,7 +5,7 @@
   import { isImeKey } from '../../editor/ime';
   import { t } from '../../i18n';
   import type { ResearchItem } from '../../ipc';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { clip, iconOf, research, tagOf, urlOf } from '../../stores/research.svelte';
   import { formatNumber } from '../../stores/stats.svelte';
@@ -40,7 +40,7 @@
       { id: 'files', label: t('research.addFiles'), testid: 'research-add-files', run: () => void research.addFiles() },
       { id: 'note', label: t('research.addNote'), testid: 'research-add-note', run: () => void research.newNote() },
     ];
-    if (os !== 'android') items.push({ id: 'clip', label: t('research.addClip'), testid: 'research-add-clip', run: () => clip.show() });
+    if (!isMobileOs()) items.push({ id: 'clip', label: t('research.addClip'), testid: 'research-add-clip', run: () => clip.show() });
     return items;
   }
 
@@ -107,7 +107,7 @@
   function onpaste(e: ClipboardEvent) {
     if ((e.target as Element | null)?.closest?.('input, textarea')) return;
     const url = urlOf(e.clipboardData?.getData('text/plain'));
-    if (!url || os === 'android') return;
+    if (!url || isMobileOs()) return;
     e.preventDefault();
     clip.show(url, true);
   }
@@ -236,7 +236,7 @@
         {/if}
       </li>
     {:else}
-      <li><p class="empty" data-testid="research-empty">{t(os === 'android' ? 'mobile.researchEmpty' : 'research.empty')}</p></li>
+      <li><p class="empty" data-testid="research-empty">{t(isMobileOs() ? 'mobile.researchEmpty' : 'research.empty')}</p></li>
     {/each}
   </ul>
 </section>

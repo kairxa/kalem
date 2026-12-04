@@ -1,7 +1,7 @@
 <script lang="ts">
   import { save } from '../../ipc/dialog';
   import { sync } from '../../ipc/sync';
-  import { os } from '../../platform';
+  import { isMobileOs, os } from '../../platform';
   import { ui } from '../../stores/ui.svelte';
   import { ts } from '../i18n';
   import { basename, kitGroups } from '../flows/shared';
@@ -57,7 +57,7 @@
       <dd class="key" data-testid="sync-kit-key">{#each groups as group, i (`group-${i}`)}{group}{#if i < groups.length - 1}-<wbr />{/if}{/each}</dd>
     </div>
   </dl>
-  {#if os !== 'android'}
+  {#if !isMobileOs()}
     <div class="actions no-print">
       <button
         type="button"

@@ -1329,25 +1329,25 @@
     opacity: 0.94;
     box-shadow: 0 18px 32px -18px var(--shadow);
   }
-  :global([data-platform='android']) .knot {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .knot {
     width: 26px;
     height: 26px;
     margin-left: -13px;
     top: calc(var(--thread-y) - 13px);
   }
-  :global([data-platform='android']) .add {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .add {
     width: 26px;
     height: 26px;
     min-width: 0;
     min-height: 0;
     opacity: 0.72;
   }
-  :global([data-platform='android']) .add::after {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .add::after {
     content: '';
     position: absolute;
     inset: -9px;
   }
-  :global([data-platform='android']) .cell {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .cell {
     min-height: 68px;
   }
   @media (max-width: 900px) {

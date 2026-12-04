@@ -17,7 +17,7 @@
   import Icon from '../ui/Icon.svelte';
   import { update } from '../../update/update.svelte';
   import { appWindow } from './window';
-  import { ariaKeys, os } from '../../platform';
+  import { ariaKeys, isMobileOs, os } from '../../platform';
   const FORMAT_MENU: readonly FormatGroup[] = ['format', 'insert', 'review'];
 
   let {
@@ -133,7 +133,7 @@
   <div class="lead" class:has-rev={revInBar} data-tauri-drag-region="deep" inert={ui.focus}>
     <div class="titles" data-tauri-drag-region="deep">
       <div class="mark">Kalem<b>.</b></div>
-      {#if update.alpha && os === 'android'}
+      {#if update.alpha && isMobileOs()}
         <span class="alpha preview-pill" data-testid="titlebar-alpha">{t('alpha.pill')}</span>
       {:else if update.alpha}
         <button
@@ -239,7 +239,7 @@
           {/if}
         </span>
       {/if}
-      {#if project.info && !ui.focus && os !== 'android'}
+      {#if project.info && !ui.focus && !isMobileOs()}
         <button
           class="tb-btn compile"
           data-testid="compile-open"
@@ -298,7 +298,7 @@
       </button>
     </div>
   </div>
-  {#if win && os !== 'mac' && os !== 'android'}
+  {#if win && os !== 'mac' && !isMobileOs()}
     <div class="wc">
       <button title={t('window.minimize')} aria-label={t('window.minimize')} data-testid="window-min" tabindex={modal ? -1 : undefined} onmousedown={keepSheetFocus} onclick={() => win.minimize()}>
         <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10" /></svg>
@@ -318,8 +318,11 @@
 </header>
 
 <style>
+  :global(html[data-platform='mac']) .titlebar {
+    --mac-traffic-room: 72px;
+  }
   :global(html[data-platform='mac']) .lead {
-    padding-left: 72px;
+    padding-left: var(--mac-traffic-room);
   }
 
   .titlebar {
@@ -410,7 +413,7 @@
     align-items: center;
     gap: 10px;
     min-width: 0;
-    max-width: calc(50vw - 80px - 330px - var(--titlebar-pill-room, 0px));
+    max-width: calc(50vw - 80px - var(--mac-traffic-room, 0px) / 2 - 330px - var(--titlebar-pill-room, 0px));
     font-size: 13px;
     color: var(--ink-3);
     white-space: nowrap;
@@ -471,7 +474,7 @@
   }
   .tabs {
     position: absolute;
-    left: 50%;
+    left: calc(50% + var(--mac-traffic-room, 0px) / 2);
     top: 0;
     transform: translateX(-50%);
     display: flex;
@@ -630,10 +633,16 @@
       display: none;
     }
     .crumb {
-      max-width: calc(50vw - 80px - 215px - var(--titlebar-pill-room, 0px));
+      max-width: calc(50vw - 80px - var(--mac-traffic-room, 0px) / 2 - 195px - var(--titlebar-pill-room, 0px));
     }
   }
   @media (max-width: 1400px) {
+    .crumb strong {
+      flex-shrink: 3;
+    }
+    .crumb .scene {
+      min-width: 104px;
+    }
     .tools.has-rev .compile,
     .tools.has-rev .close-project {
       width: 30px;
@@ -650,6 +659,17 @@
     }
     .tools.has-rev .close-project .ico {
       display: grid;
+    }
+  }
+  @media (max-width: 1380px) {
+    :global(html[data-platform='mac']) .crumb {
+      max-width: none;
+    }
+    :global(html[data-platform='mac']) .tabs {
+      position: static;
+      transform: none;
+      flex: none;
+      margin-left: auto;
     }
   }
   @media (max-width: 1340px) {

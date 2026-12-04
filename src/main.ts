@@ -9,7 +9,7 @@ import App from './App.svelte';
 import { t } from './lib/i18n';
 import { ui } from './lib/stores/ui.svelte';
 import { settings } from './lib/stores/settings.svelte';
-import { markPlatform, needsAndroidWebViewUpdate, os, setShortcutRewrite } from './lib/platform';
+import { isMobileOs, markPlatform, needsAndroidWebViewUpdate, os, setShortcutRewrite, usesMacShortcuts } from './lib/platform';
 import { aiHooks } from '$kalem-ai';
 import { syncHooks } from './lib/sync/hooks';
 
@@ -17,7 +17,7 @@ async function start() {
   if (import.meta.env.MODE === 'mock') {
     await import('./dev/mock-ipc');
   }
-  if (os === 'mac') {
+  if (usesMacShortcuts()) {
     const { macShortcuts } = await import('./lib/platform-mac');
     setShortcutRewrite(macShortcuts);
   }
@@ -25,7 +25,7 @@ async function start() {
   await syncHooks.start();
   document.documentElement.dataset.flavour = aiHooks.flavour;
   markPlatform();
-  if (os === 'android') {
+  if (isMobileOs()) {
     const { initAndroidMobile } = await import('./lib/mobile/bootstrap');
     initAndroidMobile();
   }

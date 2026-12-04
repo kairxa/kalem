@@ -138,8 +138,13 @@ const themeSpec: Parameters<typeof EditorView.theme>[0] = {
   '.cm-codex-mention .cm-md-link': { textDecoration: 'none' },
   '.cm-codex-mention[data-kind="place"]': { '--cx': 'var(--koke)' },
   '.cm-codex-mention[data-kind="item"]': { '--cx': 'var(--seiji)' },
-  '.cm-codex-mention:hover, .cm-codex-mention.hot': {
+  '.cm-codex-mention.hot': {
     backgroundColor: 'color-mix(in oklch, var(--cx, var(--kaki)) 14%, transparent)',
+  },
+  '@media (hover: hover)': {
+    '.cm-codex-mention:hover': {
+      backgroundColor: 'color-mix(in oklch, var(--cx, var(--kaki)) 14%, transparent)',
+    },
   },
   '.cm-tooltip.cm-tooltip-hover:has(.cm-codex-hover-host)': { background: 'transparent', border: 'none' },
   '.cm-critic-ins, .cm-critic-new': {

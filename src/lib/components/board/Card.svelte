@@ -12,7 +12,7 @@
   import { formatCount, stats } from '../../stores/stats.svelte';
   import { isAppShortcut } from '../../stores/shortcuts';
   import { findTag, tagName } from '../../stores/tags';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import RowMenu, { type MenuItem } from '../binder/RowMenu.svelte';
   import Icon from '../ui/Icon.svelte';
 
@@ -129,7 +129,7 @@
   }}
   use:longPress={{ enabled: !editing, onPress: () => onmenu(true) }}
   onclick={(e) => {
-    if (os !== 'android' || editing) return;
+    if (!isMobileOs() || editing) return;
     const el = e.target as Element;
     if (el.closest('[data-no-drag], [data-sortable-handle], textarea, button, [role="menu"], .syn, h3')) return;
     onopen();
@@ -144,7 +144,7 @@
 >
   {#if open}<span class="open-tag" data-testid="card-open-tag">{t('board.openTag')}</span>{/if}
   <div class="top">
-    {#if os === 'android' && sortable}
+    {#if isMobileOs() && sortable}
       <span
         class="drag-handle"
         data-sortable-handle
@@ -166,7 +166,7 @@
     id="{uid}-t"
     data-testid="card-title"
     onclick={() => {
-      if (os === 'android') onopen();
+      if (isMobileOs()) onopen();
     }}
   >{node.title}</h3>
   <div class="rule" aria-hidden="true"></div>

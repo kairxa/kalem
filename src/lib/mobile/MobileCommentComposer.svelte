@@ -509,13 +509,13 @@
   }
   .m-composer {
     position: fixed;
-    left: 0;
-    right: 0;
+    left: var(--safe-left, 0px);
+    right: var(--safe-right, 0px);
     bottom: var(--kb, 0px);
-    max-height: calc(100dvh - var(--kb, 0px) - 24px);
+    max-height: calc(100dvh - var(--kb, 0px) - var(--safe-top, 0px) - 24px);
     overflow-y: auto;
     z-index: 30;
-    padding: 12px 16px 14px;
+    padding: 12px 16px calc(14px + var(--safe-bottom-eff, 0px));
     background: var(--bg-drawer);
     border-top: 1px solid var(--line-soft);
     border-radius: 16px 16px 0 0;
@@ -528,11 +528,12 @@
   }
   .m-composer.phone-land {
     left: auto;
-    right: 12px;
+    right: calc(12px + var(--safe-right, 0px));
     top: auto;
-    bottom: calc(var(--kb, 0px) + 12px);
-    width: min(352px, calc(100vw - 88px));
-    max-height: calc(100dvh - var(--kb, 0px) - 24px);
+    bottom: calc(var(--kb, 0px) + var(--safe-bottom-eff, 0px) + 12px);
+    width: min(352px, calc(100vw - 88px - var(--safe-left, 0px) - var(--safe-right, 0px)));
+    max-height: calc(100dvh - var(--kb, 0px) - var(--safe-top, 0px) - var(--safe-bottom-eff, 0px) - 24px);
+    padding-bottom: 14px;
     border: 1px solid var(--line);
     border-radius: 14px;
     box-shadow: 0 18px 42px -18px var(--shadow);
@@ -540,9 +541,10 @@
   }
   .m-composer.tablet {
     left: auto;
-    right: 14px;
-    width: min(400px, calc(100vw - 28px));
-    bottom: calc(64px + var(--kb, 0px) + 12px);
+    right: calc(14px + var(--safe-right, 0px));
+    width: min(400px, calc(100vw - 28px - var(--safe-left, 0px) - var(--safe-right, 0px)));
+    bottom: calc(var(--mobile-spine-h, 64px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px) + 12px);
+    padding-bottom: 14px;
     border: 1px solid var(--line);
     border-radius: 14px;
     animation: m-cp-pop 0.2s var(--ease);

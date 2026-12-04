@@ -3,7 +3,7 @@ import { EditorSelection, EditorState, RangeSet, type Range, type SelectionRange
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { t, type MessageKey } from '../../i18n';
-import { os } from '../../platform';
+import { isMobileOs } from '../../platform';
 import { CRITIC_KIND } from '../dialect/critic';
 import { dialectOf, type DialectIndex } from '../dialect/state';
 import { imeSafeDecorations } from '../ime';
@@ -96,7 +96,7 @@ function unitOf(node: SyntaxNode): { from: number; to: number } {
 export function buildCritic(view: EditorView): DecorationSet {
   const { state } = view;
   const doc = state.doc;
-  const never = state.facet(marksMode) === 'never' || (os === 'android' && !view.hasFocus);
+  const never = state.facet(marksMode) === 'never' || (isMobileOs() && !view.hasFocus);
   const lineOf = (pos: number) => doc.lineAt(pos).number;
   const out: Range<Decoration>[] = [];
   const seen = new Set<number>();
@@ -196,7 +196,7 @@ export const criticDecorations = imeSafeDecorations(buildCritic, {
     u.startState.facet(editorLocale) !== u.state.facet(editorLocale) ||
     u.startState.facet(marksMode) !== u.state.facet(marksMode) ||
     focusedNote(u.startState) !== focusedNote(u.state) ||
-    (os === 'android' && u.focusChanged),
+    (isMobileOs() && u.focusChanged),
 });
 
 function commentUnitAt(state: EditorState, pos: number): { from: number; to: number; anchored: boolean; lineEnd: boolean } | null {

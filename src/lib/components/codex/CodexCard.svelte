@@ -220,6 +220,7 @@
   }
   p {
     margin: 0;
+    text-wrap: pretty;
   }
   .none {
     color: var(--ink-3);

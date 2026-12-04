@@ -311,7 +311,7 @@
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
   }
-  :global([data-platform='android']) .jump {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .jump {
     min-height: 44px;
   }
   @media (max-width: 760px) {

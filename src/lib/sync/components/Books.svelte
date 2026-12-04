@@ -6,7 +6,7 @@
   import { sync } from '../../ipc/sync';
   import type { SyncBook } from '../../ipc/types/SyncBook';
   import { folderName } from '../../paths';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import { binder } from '../../stores/binder.svelte';
   import { docsIn } from '../../stores/board';
   import { ui } from '../../stores/ui.svelte';
@@ -314,7 +314,7 @@
     await operate('', 'sync.books.fetchIo', async () => {
       try {
         const title = titleOf(book);
-        const path = os === 'android'
+        const path = isMobileOs()
           ? folderName(title)
           : await open({ directory: true, multiple: false, title: ts('sync.books.chooseFolder') });
         if (!path || !isCurrent(expected, epoch)) return;
@@ -462,7 +462,7 @@
           </div>
           <div class="actions">
             {#if !book.unreadable && book.here === null}
-              <button type="button" class="link" data-testid="sync-book-folder" aria-describedby="{uid}-list-{index}" aria-busy={busy} aria-disabled={busy || offline} onclick={(event) => void chooseFolder(book, event)}>{os === 'android' ? ts('sync.books.download') : ts('sync.books.chooseFolder')}</button>
+              <button type="button" class="link" data-testid="sync-book-folder" aria-describedby="{uid}-list-{index}" aria-busy={busy} aria-disabled={busy || offline} onclick={(event) => void chooseFolder(book, event)}>{isMobileOs() ? ts('sync.books.download') : ts('sync.books.chooseFolder')}</button>
             {:else if book.here !== null && book.on && book.unreadable !== 'update_kalem'}
               <button type="button" class="link" data-testid="sync-book-stop" aria-describedby="{uid}-list-{index}" aria-busy={busy} aria-disabled={busy} onclick={(event) => stopBook(book.here!, event)}>{ts('sync.books.stopHere')}</button>
             {/if}

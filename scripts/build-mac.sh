@@ -55,11 +55,19 @@ build() {
     args=(--config src-tauri/tauri.ai.conf.json --config src-tauri/tauri.ai.macos.conf.json)
   fi
   rm -rf "$out"/bundle/dmg/*.dmg "$out"/bundle/macos/*.app
-  bun tauri build ${target_args[@]+"${target_args[@]}"} ${args[@]+"${args[@]}"}
+  bun tauri build --bundles app ${target_args[@]+"${target_args[@]}"} ${args[@]+"${args[@]}"}
   mkdir -p "$dest"
   rm -rf "${dest:?}"/*
   local name=kalem; [ "$f" = ai ] && name=kalem-ai
-  cp "$out"/bundle/dmg/*.dmg "$dest/${name}_${version}_${arch}.dmg"
+  local dmg="$dest/${name}_${version}_${arch}.dmg"
+  (
+    stage=$(mktemp -d "${TMPDIR:-/tmp}/kalem-dmg.XXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+    ditto "$out/bundle/macos/Kalem.app" "$stage/Kalem.app"
+    codesign --verify --deep --strict "$stage/Kalem.app"
+    ln -s /Applications "$stage/Applications"
+    hdiutil create -volname "Kalem" -srcfolder "$stage" -ov -format UDZO "$dmg" >/dev/null
+  )
   (cd "$out/bundle/macos" && ditto -c -k --keepParent Kalem.app "$OLDPWD/$dest/${name}_${version}_${arch}.app.zip")
   ls -l "$dest"
 }

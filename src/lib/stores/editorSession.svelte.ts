@@ -8,7 +8,7 @@ import { HeldSceneInput, replaySceneInput } from '../editor/heldSceneInput';
 import { binder } from './binder.svelte';
 import { stats } from './stats.svelte';
 import { ui } from './ui.svelte';
-import { os } from '../platform';
+import { isMobileOs } from '../platform';
 import { later } from '../timers';
 import type { SyncSaveStamp } from '../ipc/types/SyncSaveStamp';
 
@@ -405,7 +405,7 @@ export class EditorSession {
 
   #isComposing(id: string): boolean {
     if (id !== this.activeId) return false;
-    if (os === 'android') return !!this.#view?.composing;
+    if (isMobileOs()) return !!this.#view?.composing;
     return this.composing || !!this.#view?.composing;
   }
 
@@ -429,7 +429,7 @@ export class EditorSession {
     const entry = this.docs[id];
     if (!entry?.dirty || entry.orphan) return;
     if (!force && this.#isComposing(id)) {
-      if (os === 'android') this.#scheduleComposingRetry(id);
+      if (isMobileOs()) this.#scheduleComposingRetry(id);
       return;
     }
     if (!force && this.#paused) return;

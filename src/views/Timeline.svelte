@@ -12,7 +12,7 @@
   import UnscheduledTray from '../lib/components/timeline/UnscheduledTray.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
   import { getLocale, t, type MessageKey } from '../lib/i18n';
-  import { os } from '../lib/platform';
+  import { isMobileOs } from '../lib/platform';
   import { mobile } from '../lib/mobile/hooks.svelte';
   import { binder } from '../lib/stores/binder.svelte';
   import { codex } from '../lib/stores/codex.svelte';
@@ -55,7 +55,7 @@
   let reloadTimer: ReturnType<typeof setTimeout> | undefined;
   let narrow = $state(false);
   let collapsed = $state.raw<ReadonlySet<string>>(new Set());
-  const touch = os === 'android';
+  const touch = isMobileOs();
 
   const snap = $derived(timeline.snap);
   const info = $derived(project.info);
@@ -532,11 +532,11 @@
     box-shadow: -18px 0 36px -28px var(--shadow);
     padding: 16px 18px 24px;
   }
-  :global([data-platform='android']) .margin.slide {
-    top: 12px;
-    right: 12px;
-    bottom: calc(var(--mobile-spine-h, 56px) + 12px);
-    width: min(340px, calc(100% - 48px));
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin.slide {
+    top: calc(12px + var(--safe-top, 0px));
+    right: calc(12px + var(--safe-right, 0px));
+    bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + 12px);
+    width: min(340px, calc(100% - 48px - var(--safe-left, 0px) - var(--safe-right, 0px)));
     border: 1px solid var(--line-soft);
     border-radius: 12px;
     box-shadow:
@@ -545,13 +545,13 @@
   }
   .m-dim {
     position: absolute;
-    inset: 0 0 var(--mobile-spine-h, 56px) 0;
+    inset: 0 0 calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px)) 0;
     z-index: 29;
     background: color-mix(in oklab, var(--shadow) 16%, transparent);
     pointer-events: none;
   }
-  :global([data-platform='android']) .tl:not(.phone) .room {
-    padding-bottom: calc(24px + var(--mobile-spine-h, 56px));
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl:not(.phone) .room {
+    padding-bottom: calc(24px + var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px));
   }
   .head {
     padding-top: var(--room-top);
@@ -960,28 +960,28 @@
   .tl.phone .o-act {
     min-height: 44px;
   }
-  :global([data-platform='android']) .tl .ed-opt,
-  :global([data-platform='android']) .tl .ed-chk,
-  :global([data-platform='android']) .tl .t-btn,
-  :global([data-platform='android']) .tl .o-act,
-  :global([data-platform='android']) .tl .cal-trigger,
-  :global([data-platform='android']) .tl .proof-jump {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ed-opt,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ed-chk,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .t-btn,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .o-act,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .cal-trigger,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .proof-jump {
     min-height: 44px;
   }
-  :global([data-platform='android']) .tl .ed-opt,
-  :global([data-platform='android']) .tl .t-btn {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ed-opt,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .t-btn {
     min-width: 44px;
     justify-content: center;
   }
-  :global([data-platform='android']) .tl .tool-strip,
-  :global([data-platform='android']) .tl .ctl-left,
-  :global([data-platform='android']) .tl .ctl-grp {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .tool-strip,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ctl-left,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ctl-grp {
     row-gap: 0;
   }
-  :global([data-platform='android']) .tl .ctl-grp {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ctl-grp {
     column-gap: 0;
   }
-  :global([data-platform='android']) .tl .ctl-grp .ed-opt {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ctl-grp .ed-opt {
     padding-inline: 8px;
   }
   @media (max-width: 900px) {
