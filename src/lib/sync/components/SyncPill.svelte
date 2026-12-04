@@ -19,7 +19,7 @@
   const pill: Pill = $derived(askJobs.wrong === 'off' ? { kind: 'ask' } : pillState(bookJobs.pillSnapshot, statusNow, syncStatus.roundActiveSince, bookJobs.localSave));
   const ago = $derived(agoText(syncStatus.snapshot?.book?.last_settled ?? null, now));
   const rawText = $derived(pill.kind === 'none' ? '' : pillVisible(pill, ago));
-  const text = $derived(os === 'android' && pill.kind === 'synced' ? rawText.split(' · ')[0] : rawText);
+  const text = $derived((os === 'android' || os === 'ios') && pill.kind === 'synced' ? rawText.split(' · ')[0] : rawText);
   const sentence = $derived(pill.kind === 'none' ? '' : pillSentence(pill, syncStatus.snapshot));
 
   $effect(() => {

@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { getLocale, intlTag, t, type MessageKey } from '../../i18n';
   import type { ReportOs } from '../../ipc';
-  import { os, shortcutsFor } from '../../platform';
+  import { isMobileOs, shortcutsFor } from '../../platform';
   import { emailOk, report } from '../../report/report.svelte';
   import { imageOf, prepareShot } from '../../report/screenshot';
   import { ui } from '../../stores/ui.svelte';
@@ -269,7 +269,7 @@
         {:else}
           <div class="row">
             <button class="outline" aria-disabled={sending} data-testid="report-shot-add" onclick={() => { if (!sending) fileInput?.click(); }}>{t('report.shotAdd')}</button>
-            {#if os !== 'android'}<span class="hint">{t('report.shotPaste', { key: shortcutsFor('Ctrl+V') })}</span>{/if}
+            {#if !isMobileOs()}<span class="hint">{t('report.shotPaste', { key: shortcutsFor('Ctrl+V') })}</span>{/if}
           </div>
         {/if}
         <input type="file" accept="image/png,image/jpeg,image/webp" hidden tabindex="-1" data-testid="report-shot-input" bind:this={fileInput} onchange={onFile} />

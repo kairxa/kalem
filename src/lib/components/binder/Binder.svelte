@@ -18,7 +18,7 @@
   import type { BinderNode } from '../../ipc';
   import { ui } from '../../stores/ui.svelte';
   import { settings } from '../../stores/settings.svelte';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import CodexSection from '../codex/CodexSection.svelte';
   import CollectionsSection from '../collections/CollectionsSection.svelte';
   import ResearchSection from '../research/ResearchSection.svelte';
@@ -43,7 +43,7 @@
   $effect(() => () => clearTimeout(lpTimer));
 
   function onRowPointerDown(e: PointerEvent, id: string): void {
-    if (os !== 'android' || e.pointerType !== 'touch') return;
+    if (!isMobileOs() || e.pointerType !== 'touch') return;
     if ((e.target as Element).closest('[data-no-drag], [data-sortable-handle], input')) return;
     lpFired = false;
     lpStartX = e.clientX;
@@ -386,7 +386,7 @@
               const el = e.target as Element;
               if (el.closest('[data-no-drag], [data-sortable-handle]')) return;
               if (el.closest('.chev')) binder.toggle(id);
-              else if (os === 'android' && row.node.kind === 'folder') binder.toggle(id);
+              else if (isMobileOs() && row.node.kind === 'folder') binder.toggle(id);
               else void choose(id);
             }}
             ondblclick={(e) => {
@@ -400,7 +400,7 @@
             }}
             use:longPress={{ enabled: binder.renamingId !== id, onPress: () => (menuFor = id) }}
           >
-            {#if os === 'android'}
+            {#if isMobileOs()}
               <span
                 class="drag-handle"
                 data-sortable-handle

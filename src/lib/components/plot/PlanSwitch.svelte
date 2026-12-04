@@ -82,7 +82,7 @@
   .opt.on .n {
     color: var(--akari);
   }
-  :global([data-platform='android']) .opt {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .opt {
     min-height: 44px;
     min-width: 44px;
     align-items: center;
@@ -90,7 +90,7 @@
     padding-top: 0;
     padding-bottom: 0;
   }
-  :global([data-platform='android']) .opt.on::after {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .opt.on::after {
     bottom: 9px;
   }
   @media (prefers-reduced-motion: reduce) {

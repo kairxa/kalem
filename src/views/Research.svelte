@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import PdfViewer from '../lib/components/research/PdfViewer.svelte';
   import { dragKind, droppedUrl } from '../lib/components/research/drop';
-  import { os } from '../lib/platform';
+  import { isMobileOs } from '../lib/platform';
   import { t } from '../lib/i18n';
   import { ipc } from '../lib/ipc';
   import { clip, fileName, KIND_NAME, openable, research, sizeText, urlOf } from '../lib/stores/research.svelte';
@@ -52,7 +52,7 @@
 
   function onpaste(e: ClipboardEvent) {
     const url = urlOf(e.clipboardData?.getData('text/plain'));
-    if (!url || os === 'android') return;
+    if (!url || isMobileOs()) return;
     e.preventDefault();
     clip.show(url, true);
   }

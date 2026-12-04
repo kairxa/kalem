@@ -118,18 +118,18 @@
     background: var(--bg-hover);
     text-decoration-color: var(--akari);
   }
-  :global(html[data-platform='android']) .toasts {
-    right: 12px;
-    bottom: calc(var(--mobile-spine-h, 56px) + var(--kb, 0px) + 8px);
-    max-width: calc(100vw - 24px);
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .toasts {
+    right: calc(12px + var(--safe-right, 0px));
+    bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px) + 8px);
+    max-width: calc(100vw - 24px - var(--safe-left, 0px) - var(--safe-right, 0px));
   }
-  :global(html[data-platform='android'][data-mobile-form='tablet']) .toasts {
-    bottom: calc(64px + var(--kb, 0px) + 8px);
+  :global(html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet']) .toasts {
+    bottom: calc(var(--mobile-spine-h, 64px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px) + 8px);
   }
-  :global(html[data-platform='android'][data-mobile-form='phone-land']) .toasts {
-    bottom: calc(var(--kb, 0px) + 12px);
-    right: 184px;
-    max-width: calc(100vw - 268px);
+  :global(html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land']) .toasts {
+    bottom: calc(var(--kb, 0px) + var(--safe-bottom-eff, 0px) + 12px);
+    right: calc(184px + var(--safe-right, 0px));
+    max-width: calc(100vw - 268px - var(--safe-left, 0px) - var(--safe-right, 0px));
   }
   @media (pointer: coarse) {
     .toast {

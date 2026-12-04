@@ -120,12 +120,13 @@ pub fn run() {
             } else {
                 window
             };
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             let window = window.transparent(true);
             #[cfg(target_os = "macos")]
             let window = window
                 .decorations(true)
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
+                .traffic_light_position(tauri::LogicalPosition::new(12.0, 20.0))
                 .hidden_title(true);
             #[cfg(desktop)]
             let window = window.background_color(commands::window::OPAQUE_BG);
@@ -379,7 +380,12 @@ mod mac {
             app,
             "Window",
             true,
-            &[&PredefinedMenuItem::minimize(app, None)?],
+            &[
+                &PredefinedMenuItem::minimize(app, None)?,
+                &PredefinedMenuItem::maximize(app, None)?,
+                &PredefinedMenuItem::separator(app)?,
+                &PredefinedMenuItem::fullscreen(app, None)?,
+            ],
         )?;
         Menu::with_items(app, &[&app_menu, &edit, &window])
     }

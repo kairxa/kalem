@@ -5,7 +5,7 @@
   import { isImeKey } from '../../editor/ime';
   import { t } from '../../i18n';
   import type { BinderNode } from '../../ipc';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import { binder } from '../../stores/binder.svelte';
   import { codex } from '../../stores/codex.svelte';
   import { displayValue, fieldName, oneLine, sameValue } from '../../stores/fields';
@@ -116,7 +116,7 @@
     <label class="nh" data-leader-target for="{uid}-syn">{t('meta.synopsis')}</label>
     <textarea
       id="{uid}-syn"
-      rows={os === 'android' ? 1 : 2}
+      rows={isMobileOs() ? 1 : 2}
       bind:value={synopsis}
       use:autosize={synopsis}
       placeholder={t('inspector.addSynopsis')}

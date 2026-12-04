@@ -248,10 +248,10 @@
   }
   .m-cx {
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: calc(var(--mobile-spine-h, 56px) + var(--kb, 0px));
-    max-height: min(56dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--kb, 0px) - 72px));
+    left: var(--safe-left, 0px);
+    right: var(--safe-right, 0px);
+    bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px));
+    max-height: min(56dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 72px));
     z-index: 25;
     padding: 8px 18px 16px;
     background: var(--bg-drawer);
@@ -264,6 +264,17 @@
     outline: none;
     animation: m-cx-up 0.22s var(--ease);
   }
+  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-cx:not(.tablet-pop):not(.phone-land) {
+    bottom: calc(var(--mobile-spine-h, 0px) + var(--kb, 0px));
+    padding-bottom: calc(16px + var(--safe-bottom-eff, 0px));
+    max-height: min(56dvh, calc(100dvh - var(--mobile-spine-h, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 72px));
+  }
+  :global(html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='trailing']) .m-cx:not(.tablet-pop):not(.phone-land) {
+    right: var(--duo-rail-w, var(--safe-right, 84px));
+  }
+  :global(html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='leading']) .m-cx:not(.tablet-pop):not(.phone-land) {
+    left: var(--duo-rail-w, var(--safe-left, 84px));
+  }
   .m-cx.tablet-pop {
     right: auto;
     bottom: auto;
@@ -275,17 +286,17 @@
   }
   .m-cx.phone-land {
     left: auto;
-    right: 12px;
-    width: 330px;
-    bottom: calc(var(--kb, 0px) + 118px);
-    max-height: calc(100dvh - var(--kb, 0px) - 134px);
+    right: calc(12px + var(--safe-right, 0px));
+    width: min(330px, calc(100vw - 96px - var(--safe-left, 0px) - var(--safe-right, 0px)));
+    bottom: calc(var(--kb, 0px) + var(--safe-bottom-eff, 0px) + 118px);
+    max-height: calc(100dvh - var(--kb, 0px) - var(--safe-top, 0px) - var(--safe-bottom-eff, 0px) - 134px);
     border: 1px solid var(--line);
     border-radius: 12px;
     animation: m-cx-pop 0.2s var(--ease);
   }
   :global(html[data-kb='open']) .m-cx.phone-land {
     bottom: calc(var(--kb, 0px) + 8px);
-    max-height: calc(100dvh - var(--kb, 0px) - 16px);
+    max-height: calc(100dvh - var(--kb, 0px) - var(--safe-top, 0px) - 16px);
     padding: 10px 16px 10px;
   }
   :global(html[data-kb='open']) .m-cx.phone-land .m-cx-name {

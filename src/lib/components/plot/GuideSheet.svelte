@@ -312,7 +312,7 @@
       grid-template-columns: 1fr;
     }
   }
-  :global([data-platform='android']) .close {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .close {
     min-height: 44px;
     min-width: 44px;
   }

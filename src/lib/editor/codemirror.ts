@@ -1,6 +1,6 @@
 import { EditorView } from '@codemirror/view';
 import type { Action } from 'svelte/action';
-import { os } from '../platform';
+import { isMobileOs } from '../platform';
 import { editorSession, type EditorSession } from '../stores/editorSession.svelte';
 import { emptyState, registerView } from './setup';
 
@@ -22,7 +22,7 @@ export const codemirror: Action<HTMLElement, EditorSession | undefined> = (host,
   });
   const start = () => session.setComposing(true);
   const end = () => session.setComposing(false);
-  if (os !== 'android') {
+  if (!isMobileOs()) {
     view.contentDOM.addEventListener('compositionstart', start);
     view.contentDOM.addEventListener('compositionend', end);
   }
@@ -32,7 +32,7 @@ export const codemirror: Action<HTMLElement, EditorSession | undefined> = (host,
 
   return {
     destroy() {
-      if (os !== 'android') {
+      if (!isMobileOs()) {
         view.contentDOM.removeEventListener('compositionstart', start);
         view.contentDOM.removeEventListener('compositionend', end);
       }

@@ -47,7 +47,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 12px 16px;
+    padding: 12px calc(16px + var(--safe-right, 0px)) calc(12px + var(--safe-bottom-eff, 0px)) calc(16px + var(--safe-left, 0px));
     background: var(--bg);
   }
   .m-fexit {

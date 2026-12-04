@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { t, type MessageKey } from '../../i18n';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import { glass } from '../../themes/glass.svelte';
   import { settings } from '../../stores/settings.svelte';
   import { cardLabel, problemText, themeName, themes, type ThemeCard } from '../../stores/themes.svelte';
@@ -227,7 +227,7 @@
     <p class="note" data-testid="glass-note" data-reason={glassReason}>{t(`glass.${glassReason}` as MessageKey)}</p>
   {/if}
 
-  {#if os !== 'android'}
+  {#if !isMobileOs()}
     <div class="files">
       <button type="button" class="add" data-testid="theme-add" onclick={() => void themes.add()}>{t('settings.themeAdd')}</button>
       {#if themes.dir}

@@ -837,13 +837,13 @@
       margin: 0 24px 8px;
     }
   }
-  :global([data-platform='android']) .bar {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .bar {
     height: 48px;
   }
-  :global([data-platform='android']) .browse {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .browse {
     display: inline-flex;
   }
-  :global([data-platform='android']) .pr {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .pr {
     min-height: 44px;
   }
   @media (hover: none) and (pointer: coarse) {

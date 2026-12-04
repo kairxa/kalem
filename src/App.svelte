@@ -516,7 +516,7 @@
         </div>
       </nav>
     {/if}
-    <main class="desk" data-page inert={!!mobile.commentComposer || (mobile.isCompact && (mobile.marginOpen || mobile.contentsOpen || !!mobile.codexCard))}>
+    <main class="desk" data-page inert={!!mobile.commentComposer || (mobile.isCompact && ((mobile.marginOpen && !mobile.marginDocked) || mobile.contentsOpen || !!mobile.codexCard))}>
       <Write visible={ui.view === 'write'} />
       {#if ui.view === 'corkboard' && project.info}
         <Corkboard />

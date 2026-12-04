@@ -1,7 +1,7 @@
 <script lang="ts">
   import { intlTag, t, type MessageKey } from '../../i18n';
   import { mobile } from '../../mobile/hooks.svelte';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import { settings, TYPE_RANGES, type FormattingMarks, type ParagraphStyle } from '../../stores/settings.svelte';
   import { deskRoom } from '../../stores/media.svelte';
   import FontPicker from './FontPicker.svelte';
@@ -18,7 +18,7 @@
     { key: 'editorWidth', label: 'settings.columnWidth', testid: 'settings-column-width' },
   ];
   const sliders = $derived(
-    os === 'android' && mobile.isPhone
+    isMobileOs() && mobile.isPhone
       ? allSliders.filter((s) => s.key !== 'editorWidth')
       : allSliders,
   );

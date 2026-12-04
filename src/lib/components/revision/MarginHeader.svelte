@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../../i18n';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import { revision } from '../../stores/revision.svelte';
   import RevisionPill from './RevisionPill.svelte';
 
@@ -9,7 +9,7 @@
 
 <div class="mtop" data-testid="margin-header" data-revising={revision.status.current !== null ? 'true' : 'false'}>
   <span class="label" data-testid="margin-header-label">{t('margin.header')}</span>
-  <RevisionPill {scene} idleLabel={os === 'android' ? t('mobile.startRevision') : undefined} />
+  <RevisionPill {scene} idleLabel={isMobileOs() ? t('mobile.startRevision') : undefined} />
 </div>
 
 <style>

@@ -1,5 +1,6 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { onBackButtonPress } from '@tauri-apps/api/app';
+import { os } from '../platform';
 import { editorView } from '../editor/codemirror';
 import { collections } from '../stores/collections.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
@@ -286,7 +287,7 @@ export function createBackController(): { sync: (armed: boolean) => void; destro
       off?.();
       return;
     }
-    if (!isTauri()) return;
+    if (!isTauri() || os !== 'android') return;
     void onBackButtonPress(() => {
       handleAndroidBack();
     }).then(

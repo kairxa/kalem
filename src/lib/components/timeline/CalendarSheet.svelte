@@ -352,11 +352,11 @@
     border: 1px solid var(--line);
     border-radius: 3px;
   }
-  :global([data-platform='android']) .close {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .close {
     min-width: 44px;
     min-height: 44px;
   }
-  :global([data-platform='android']) .sheet {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .sheet {
     top: 0;
   }
   h2 {

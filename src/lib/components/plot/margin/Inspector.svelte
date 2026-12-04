@@ -459,16 +459,16 @@
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
   }
-  :global([data-platform='android']) .ov,
-  :global([data-platform='android']) .pt,
-  :global([data-platform='android']) .mk,
-  :global([data-platform='android']) .open,
-  :global([data-platform='android']) .lf :global(.quiet-field) {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .ov,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .pt,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .mk,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .open,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .lf :global(.quiet-field) {
     min-height: 44px;
   }
-  :global([data-platform='android']) .ov,
-  :global([data-platform='android']) .mk,
-  :global([data-platform='android']) .open {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .ov,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .mk,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .open {
     min-width: 44px;
   }
   @container plot (max-width: 1059px) {

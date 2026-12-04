@@ -1133,25 +1133,25 @@
   .phone .m-tally button,
   .phone .lf input[type='text'],
   .phone .lf-date :global(.ul-sel),
-  :global([data-platform='android']) .margin-in .m-ov-btn,
-  :global([data-platform='android']) .margin-in .qy-act,
-  :global([data-platform='android']) .margin-in .chip,
-  :global([data-platform='android']) .margin-in .m-link,
-  :global([data-platform='android']) .margin-in .lf-circa,
-  :global([data-platform='android']) .margin-in .prec-opt,
-  :global([data-platform='android']) .margin-in .m-tally button,
-  :global([data-platform='android']) .margin-in .lf input[type='text'],
-  :global([data-platform='android']) .margin-in .lf-date :global(.ul-sel) {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin-in .m-ov-btn,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin-in .qy-act,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin-in .chip,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin-in .m-link,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin-in .lf-circa,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin-in .prec-opt,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin-in .m-tally button,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin-in .lf input[type='text'],
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin-in .lf-date :global(.ul-sel) {
     min-height: 44px;
   }
   .phone .m-close,
-  :global([data-platform='android']) .margin-in .m-close {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin-in .m-close {
     width: 44px;
     height: 44px;
     font-size: 20px;
   }
   .phone .prec-opt,
-  :global([data-platform='android']) .margin-in .prec-opt {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .margin-in .prec-opt {
     min-width: 44px;
     justify-content: center;
   }

@@ -4,7 +4,7 @@
   import type { SystemFont } from '../../ipc';
   import { BUNDLED_STACKS, loadedSystemFonts, missingFont, onMissingFontChange, quoteFamily, systemFamily, systemFonts } from '../../editor/typography';
   import { settings, type EditorFont } from '../../stores/settings.svelte';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import Icon from '../ui/Icon.svelte';
 
   const uid = $props.id();
@@ -36,7 +36,7 @@
 
   onMount(() => {
     let live = true;
-    if (os === 'android') {
+    if (isMobileOs()) {
       installed = [];
     } else {
       void systemFonts().then((fonts) => {

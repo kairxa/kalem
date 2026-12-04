@@ -46,7 +46,7 @@
 <style>
   .m-notyet {
     position: fixed;
-    inset: 0 0 calc(var(--mobile-spine-h, 56px) + var(--kb, 0px)) 0;
+    inset: var(--safe-top, 0px) var(--safe-right, 0px) calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px)) var(--safe-left, 0px);
     z-index: 22;
     display: grid;
     place-items: center;
@@ -54,7 +54,7 @@
     background: var(--bg);
   }
   .m-notyet.phone-land {
-    inset: 0 0 var(--kb, 0px) 72px;
+    inset: var(--safe-top, 0px) var(--safe-right, 0px) calc(var(--kb, 0px) + var(--safe-bottom-eff, 0px)) calc(72px + var(--safe-left, 0px));
   }
   .m-ny-box {
     max-width: 340px;

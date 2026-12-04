@@ -3,7 +3,13 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 min_free=${KALEM_MIN_FREE_GB:-25}
 max_target=${KALEM_MAX_TARGET_GB:-30}
-gb() { df -BG --output=avail "$1" 2>/dev/null | tail -1 | tr -dc '0-9'; }
+gb() {
+  if [ "$(uname -s)" = Darwin ]; then
+    df -k "$1" 2>/dev/null | awk 'NR==2 { printf "%d\n", $4 / 1048576 }'
+  else
+    df -BG --output=avail "$1" 2>/dev/null | tail -1 | tr -dc '0-9'
+  fi
+}
 
 ok=1
 for mount in / /mnt/c; do
@@ -25,7 +31,11 @@ if [[ ${1:-} == --android ]]; then
     root=$(findmnt --fstab -rn -o TARGET -S "LABEL=$label" 2>/dev/null | awk '{print $1; exit}')
   fi
   if [ -n "$root" ]; then
-    timeout 5 stat -- "$root/." >/dev/null 2>&1
+    if command -v timeout >/dev/null 2>&1; then
+      timeout 5 stat -- "$root/." >/dev/null 2>&1
+    else
+      stat -- "$root/." >/dev/null 2>&1
+    fi
     source=$(findmnt -n -o SOURCE,FSTYPE --mountpoint "$root" 2>/dev/null | awk '$2 == "ext4" { print $1; exit }')
   else
     source=""
@@ -46,11 +56,22 @@ if [[ ${1:-} == --space-only ]]; then
   exit "$((1 - ok))"
 fi
 
-KEEP=(flavours flavours-linux compile-fixtures release-out update-test)
+KEEP=(flavours flavours-linux flavours-mac compile-fixtures release-out update-test)
 target=${KALEM_TARGET_DIR:-src-tauri/target}
 [[ "$target" != -* ]] || target=./$target
 
 measure_target() {
+  if [ "$(uname -s)" = Darwin ]; then
+    local kb
+    if ! kb=$(du -sk -- "$target/." | awk '{ print $1 }') || [[ ! "$kb" =~ ^[0-9]+$ ]]; then
+      echo "disk-guard: could not measure $target" >&2
+      target_gb=unknown
+      ok=0
+      return 1
+    fi
+    target_gb=$(( (kb + 1048575) / 1048576 ))
+    return 0
+  fi
   if ! target_gb=$(du -s --block-size=1G --null -- "$target/." | cut -zf1 | tr -d '\0') ||
     [[ ! "$target_gb" =~ ^[0-9]+$ ]]; then
     echo "disk-guard: could not measure $target" >&2
@@ -92,7 +113,7 @@ cache_entries() {
 evict_entries() {
   local entry child
   evictable=()
-  for entry in "${entries[@]}"; do
+  for entry in ${entries[@]+"${entries[@]}"}; do
     if is_triple_container "$entry"; then
       for child in "$entry"/*; do
         evictable+=("$child")
@@ -121,9 +142,10 @@ remove_cache() {
 }
 
 cache_order() {
-  local entry fingerprints stamp tier
+  local entry fingerprints stamp tier is_darwin=0
   local -x LC_ALL=C
-  for entry in "${evictable[@]}"; do
+  [ "$(uname -s)" = Darwin ] && is_darwin=1
+  for entry in ${evictable[@]+"${evictable[@]}"}; do
     if [[ "${entry##*/}" == debug ]]; then
       tier=1
     else
@@ -133,11 +155,21 @@ cache_order() {
     if [[ -d "$entry" && ! -L "$entry" ]]; then
       stamp=$(for fingerprints in "$entry"/.fingerprint "$entry"/*/.fingerprint; do
         if [[ -d "$fingerprints" ]]; then
-          find "$fingerprints" -type f -printf '%T@\n'
+          if (( is_darwin )); then
+            find "$fingerprints" -type f -exec stat -f '%m' {} + 2>/dev/null
+          else
+            find "$fingerprints" -type f -printf '%T@\n'
+          fi
         fi
       done | sort -n | tail -1)
     fi
-    [[ -n "$stamp" ]] || stamp=$(find "$entry" -maxdepth 0 -printf '%T@' 2>/dev/null) || continue
+    if [[ -z "$stamp" ]]; then
+      if (( is_darwin )); then
+        stamp=$(stat -f '%m' "$entry" 2>/dev/null) || continue
+      else
+        stamp=$(find "$entry" -maxdepth 0 -printf '%T@' 2>/dev/null) || continue
+      fi
+    fi
     printf '%d\t%s\t%s\0' "$tier" "$stamp" "$entry"
   done | sort -z -t $'\t' -k1,1n -k2,2n
 }
@@ -148,8 +180,20 @@ log_trim() (
   utc=$(date -u +'%Y-%m-%dT%H:%M:%SZ') || exit 1
   rustc_version=$(rustc --version 2>/dev/null) || rustc_version=unavailable
   cargo_version=$(cargo --version 2>/dev/null) || cargo_version=unavailable
-  exec 9>>"$log" || exit 1
-  flock -x 9 || exit 1
+  if command -v flock >/dev/null 2>&1; then
+    exec 9>>"$log" || exit 1
+    flock -x 9 || exit 1
+  else
+    lock="${log}.lock"
+    tries=0
+    while ! mkdir -- "$lock" 2>/dev/null; do
+      tries=$((tries + 1))
+      [ "$tries" -lt 50 ] || exit 1
+      sleep 0.05
+    done
+    trap 'rmdir -- "$lock" 2>/dev/null || true' EXIT
+    exec 9>>"$log" || exit 1
+  fi
   if [[ ! -s "$log" ]]; then
     printf 'utc\tbefore_gb\tremoved\tafter_gb\trustc\tcargo\n' >&9 || exit 1
   fi
@@ -188,7 +232,7 @@ elif [[ -e "$target" || -L "$target" ]] && measure_target && over_cap; then
 
   if over_cap; then
     cache_entries
-    for entry in "${entries[@]}"; do
+    for entry in ${entries[@]+"${entries[@]}"}; do
       remove_cache fallback "$entry" || ok=0
     done
     measure_target

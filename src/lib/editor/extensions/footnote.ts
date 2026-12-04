@@ -2,7 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { Range } from '@codemirror/state';
 import { Decoration, WidgetType, type DecorationSet, type EditorView } from '@codemirror/view';
 import { t } from '../../i18n';
-import { os } from '../../platform';
+import { isMobileOs } from '../../platform';
 import { dialectOf, footnoteId, type DialectIndex } from '../dialect/state';
 import { imeSafeDecorations } from '../ime';
 import { editorLocale } from '../locale';
@@ -66,7 +66,7 @@ const touches = (spans: LineSpans, first: number, last: number) => spans.some(([
 export function buildFootnotes(view: EditorView): DecorationSet {
   const { state } = view;
   const doc = state.doc;
-  const unfocusedAndroid = os === 'android' && !view.hasFocus;
+  const unfocusedAndroid = isMobileOs() && !view.hasFocus;
   const never = state.facet(marksMode) === 'never' || unfocusedAndroid;
   const revealed = never ? [] : activeLines(state);
   const lineOf = (pos: number) => doc.lineAt(pos).number;
@@ -148,5 +148,5 @@ export const footnoteDecorations = imeSafeDecorations(buildFootnotes, {
     (u.selectionSet && revealKey(u.startState) !== revealKey(u.state)) ||
     u.startState.facet(editorLocale) !== u.state.facet(editorLocale) ||
     u.startState.facet(marksMode) !== u.state.facet(marksMode) ||
-    (os === 'android' && u.focusChanged),
+    (isMobileOs() && u.focusChanged),
 });

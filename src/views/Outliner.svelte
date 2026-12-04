@@ -37,7 +37,7 @@
   import { formatNumber, stats } from '../lib/stores/stats.svelte';
   import { findTag, tagName } from '../lib/stores/tags';
   import { mobile } from '../lib/mobile/hooks.svelte';
-  import { os } from '../lib/platform';
+  import { isMobileOs } from '../lib/platform';
   import { ui } from '../lib/stores/ui.svelte';
 
   const uid = $props.id();
@@ -388,7 +388,7 @@
                 data-active={on ? 'true' : undefined}
                 onclick={() => {
                   if (on && editing) return;
-                  if (os === 'android' && on && editable(col)) {
+                  if (isMobileOs() && on && editable(col)) {
                     startEdit(node.id, col);
                     return;
                   }

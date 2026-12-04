@@ -3,7 +3,7 @@
   import { formatDate } from '../../i18n/dates';
   import { localeState } from '../../i18n/locale.svelte';
   import { sync } from '../../ipc/sync';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
   import { update } from '../../update/update.svelte';
@@ -85,7 +85,7 @@
       <h4>{ts('sync.stop.updatePill')}</h4>
       <p>{ts('sync.stop.updateScreen')}</p>
       {#if version}<p class="hint">{ts('sync.stop.updateVersion', { version })}</p>{/if}
-      {#if os === 'android'}
+      {#if isMobileOs()}
         <p class="download">
           <button type="button" class="link" data-testid="sync-update-download" onclick={() => void openDownload()}>
             {ts('sync.stop.updateDownload')}
@@ -198,7 +198,7 @@
     {:else if screen.kind === 'noResend'}
       <h4>{ts('sync.stop.noResendPill')}</h4>
       <p>{ts('sync.row.needsUpdate')}</p>
-      {#if os === 'android'}
+      {#if isMobileOs()}
         <p class="download">
           <button type="button" class="link" data-testid="sync-update-download" onclick={() => void openDownload()}>
             {ts('sync.stop.updateDownload')}

@@ -10,7 +10,7 @@
   import { themes } from '../../stores/themes.svelte';
   import { ui, type SettingsPage } from '../../stores/ui.svelte';
   import { update } from '../../update/update.svelte';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import Icon from '../ui/Icon.svelte';
   import AboutSources from './AboutSources.svelte';
   import UpdatesSection from './UpdatesSection.svelte';
@@ -65,7 +65,7 @@
   ]) : null);
   const edition = $derived(open ? aiHooks.editionLabel() : null);
   const packsSection = $derived(open && page === 'general' ? import('./LanguagePacks.svelte') : null);
-  const updatesActive = $derived(os !== 'android' && (update.status?.state ?? 'disabled') !== 'disabled');
+  const updatesActive = $derived(!isMobileOs() && (update.status?.state ?? 'disabled') !== 'disabled');
   const covered = $derived(ui.hasViewModal || !!ui.confirm || ui.reportOpen);
 
   $effect(() => {
@@ -236,7 +236,7 @@
           {/await}
         {/if}
 
-        {#if os === 'android'}
+        {#if isMobileOs()}
           <section class="group" aria-labelledby="{uid}-mobile-margin" data-testid="settings-mobile-margin">
             <h3 class="label-caps" id="{uid}-mobile-margin">{t('margin.header')}</h3>
             <label class="choice check">
@@ -352,7 +352,7 @@
         {#if updatesActive}
           <UpdatesSection />
           <AboutSources {edition} />
-        {:else if os !== 'android'}
+        {:else if !isMobileOs()}
           <AboutSources {edition} />
           <UpdatesSection />
         {:else}

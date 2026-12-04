@@ -42,6 +42,17 @@ function keepCaretVisible(): void {
 export function installImeBridge(): () => void {
   const root = document.documentElement;
   let nativeBridgeActive = false;
+  let lastFullWidth = window.innerWidth;
+  let lastFullHeight = window.innerHeight;
+
+  const isEditingFocused = (): boolean => {
+    const el = document.activeElement;
+    return (
+      el instanceof HTMLInputElement ||
+      el instanceof HTMLTextAreaElement ||
+      (el instanceof HTMLElement && el.isContentEditable)
+    );
+  };
 
   const applyInset = (imePx: number, nativeResized: boolean, fullHeightDp?: number): void => {
     const px = Math.max(0, Math.round(imePx));
@@ -62,12 +73,39 @@ export function installImeBridge(): () => void {
     applyInset(imePx, nativeResized, fullHeightDp);
   };
 
+  const resetWindowScroll = (): void => {
+    if (window.scrollY !== 0 || window.scrollX !== 0) {
+      window.scrollTo(0, 0);
+    }
+  };
+
   const syncVisualViewport = (): void => {
     if (nativeBridgeActive) return;
     const vv = window.visualViewport;
     if (!vv) return;
-    const delta = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-    applyInset(delta > 60 ? delta : 0, false);
+    if (window.scrollY !== 0 || vv.offsetTop > 0) {
+      resetWindowScroll();
+      requestAnimationFrame(resetWindowScroll);
+    }
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (w !== lastFullWidth) {
+      lastFullWidth = w;
+      lastFullHeight = h;
+    } else if (h >= lastFullHeight) {
+      lastFullHeight = h;
+    }
+    const delta = Math.max(0, Math.round(h - vv.height));
+    if (delta > 60) {
+      applyInset(delta, false);
+      return;
+    }
+    const resizedDelta = Math.max(0, Math.round(lastFullHeight - h));
+    if (resizedDelta > 120 && (isEditingFocused() || mobile.kbOpen)) {
+      applyInset(resizedDelta, true, lastFullHeight);
+      return;
+    }
+    applyInset(0, false);
   };
 
   const offView = onViewUpdate((u) => {
@@ -82,11 +120,13 @@ export function installImeBridge(): () => void {
   const vv = window.visualViewport;
   vv?.addEventListener('resize', syncVisualViewport);
   vv?.addEventListener('scroll', syncVisualViewport);
+  window.addEventListener('scroll', resetWindowScroll, { passive: true });
 
   return () => {
     offView();
     vv?.removeEventListener('resize', syncVisualViewport);
     vv?.removeEventListener('scroll', syncVisualViewport);
+    window.removeEventListener('scroll', resetWindowScroll);
     delete window.__kalemOnImeInset;
   };
 }

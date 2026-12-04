@@ -938,7 +938,7 @@
   .chart.shut {
     background: repeating-linear-gradient(90deg, var(--line-soft) 0 3px, transparent 3px 8px) left center / 100% 1px no-repeat;
   }
-  :global([data-platform='android']) .lane-nm {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .lane-nm {
     min-height: 44px;
     align-items: center;
   }

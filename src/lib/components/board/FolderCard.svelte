@@ -2,7 +2,7 @@
   import { t } from '../../i18n';
   import type { BinderNode } from '../../ipc';
   import { docsIn } from '../../stores/board';
-  import { os } from '../../platform';
+  import { isMobileOs } from '../../platform';
   import { formatCount, stats } from '../../stores/stats.svelte';
   import Icon from '../ui/Icon.svelte';
   import { scenesText } from './text';
@@ -31,7 +31,7 @@
   data-no-drag
   onkeydown={onkey}
   onclick={() => {
-    if (os === 'android') onopen();
+    if (isMobileOs()) onopen();
   }}
   ondblclick={onopen}
   onfocus={(e) => {

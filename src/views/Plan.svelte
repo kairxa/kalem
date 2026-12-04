@@ -277,13 +277,13 @@
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
   }
-  :global([data-platform='android']) .help {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .help {
     width: 32px;
     height: 32px;
     min-width: 0;
     min-height: 0;
   }
-  :global([data-platform='android']) .help::after {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .help::after {
     content: '';
     position: absolute;
     inset: -6px;

@@ -1,5 +1,5 @@
 import type { Component } from 'svelte';
-import { os } from '../platform';
+import { isMobileOs } from '../platform';
 import type { TabView } from '../stores/ui.svelte';
 
 type MobileForm = 'phone' | 'phone-land' | 'tablet' | 'tablet-land';
@@ -64,6 +64,7 @@ class MobileStore {
   active = $state(false);
   form = $state<MobileForm>('phone');
   viewportWidth = $state(typeof window !== 'undefined' ? window.innerWidth : 0);
+  viewportHeight = $state(typeof window !== 'undefined' ? window.innerHeight : 0);
   imeFreeHeight = $state<number | null>(null);
   contentsOpen = $state(false);
   contentsTarget = $state<'manuscript' | 'codex' | null>(null);
@@ -266,8 +267,12 @@ class MobileStore {
     return this.active && this.form !== 'tablet-land';
   }
 
+  get marginDocked(): boolean {
+    const h = this.imeFreeHeight && this.imeFreeHeight > 0 ? this.imeFreeHeight : this.viewportHeight;
+    return this.active && this.form === 'tablet' && this.viewportWidth >= 820 && h > 0 && h <= 760;
+  }
   syncViewport(): void {
-    if (os !== 'android' || typeof window === 'undefined') return;
+    if (!isMobileOs() || typeof window === 'undefined') return;
     const width = window.innerWidth;
     const rawHeight = window.innerHeight;
     this.viewportWidth = width;
@@ -278,14 +283,22 @@ class MobileStore {
     } else if (!this.kbOpen && rawHeight >= this.lastIdleHeight) {
       this.lastIdleHeight = rawHeight;
     }
-    const height = this.kbOpen
-      ? this.imeFreeHeight && this.imeFreeHeight > 0
-        ? this.imeFreeHeight
-        : width === this.lastIdleWidth && rawHeight < this.lastIdleHeight - 120
-          ? this.lastIdleHeight
-          : rawHeight
-      : rawHeight;
+    const heightShrank = width === this.lastIdleWidth && rawHeight < this.lastIdleHeight - 120;
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    const editingFocused =
+      activeEl instanceof HTMLInputElement ||
+      activeEl instanceof HTMLTextAreaElement ||
+      (activeEl instanceof HTMLElement && activeEl.isContentEditable);
+    const height =
+      this.kbOpen || (heightShrank && editingFocused)
+        ? this.imeFreeHeight && this.imeFreeHeight > 0
+          ? this.imeFreeHeight
+          : heightShrank
+            ? this.lastIdleHeight
+            : rawHeight
+        : rawHeight;
     const next = mobileFormOf(width, height);
+    this.viewportHeight = height;
     this.form = next;
     document.documentElement.dataset.mobileForm = next;
     if (next === 'tablet-land') {
