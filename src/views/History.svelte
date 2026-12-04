@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ariaKeys, os } from '../lib/platform';
+  import { ariaKeys } from '../lib/platform';
   import { mobile } from '../lib/mobile/hooks.svelte';
   import { tick, untrack } from 'svelte';
   import { viewFade } from '../lib/actions/motion';
@@ -114,9 +114,6 @@
         <span>{t(scoped && scope === 'scene' ? 'history.scopeScene' : 'history.scopeProject')}</span>
       </div>
       <h1 class="room-title" id="{uid}-title">{title}</h1>
-      {#if os === 'android' && mobile.isTabletPortrait && history.tab === 'versions'}
-        <p class="trouble" role="status" data-testid="tablet-history-readonly">{t('mobile.historyReadOnly')}</p>
-      {/if}
       {#if history.trouble}
         <p class="trouble" role="status" data-testid="history-store-trouble">
           {history.trouble.kind === 'sync_paused'
@@ -175,7 +172,7 @@
 
   <div class="panel" role="tabpanel" id="{uid}-panel" aria-labelledby="{uid}-tab-{history.tab}" data-tab={history.tab}>
     {#if history.tab === 'versions'}
-      <div class="versions">
+      <div class="versions" data-phone-detail={mobile.isPhone && selected ? 'true' : undefined}>
         <div class="list-col">
           {#if history.versions.length}
             <VersionList
@@ -195,6 +192,11 @@
         </div>
         <div class="compare-col">
           {#if selected}
+            {#if mobile.isPhone}
+              <button type="button" class="back-list" data-testid="history-back-list" onclick={() => history.clearSelection()}>
+                <Icon name="chev" size={12} class="back-chev" /><span>{t('history.backToList')}</span>
+              </button>
+            {/if}
             <div class="vhead">
               <div class="vtitle">
                 <span class="label-caps">{whenOf(selected.at)}</span>

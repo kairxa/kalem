@@ -263,10 +263,6 @@
 
   function openSnapshot() {
     if (!project.info || modal()) return;
-    if (mobile.isCompact) {
-      mobile.openNotYet('snapshot');
-      return;
-    }
     ui.snapshotOpen = true;
   }
 

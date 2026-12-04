@@ -674,7 +674,7 @@ test.describe('Android phone layout and touch flows', () => {
   test('desktop-only views on phone show computer placeholder and return to Write', async ({ page }) => {
     await openMobileSample(page);
     await openMobileContents(page);
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-corkboard').click();
+    await page.getByTestId('mobile-view-row').getByTestId('view-tab-outliner').click();
     const notYet = page.getByTestId('mobile-not-yet');
     await expect(notYet).toBeVisible();
     await expect(notYet).toContainText('Open this on your computer');

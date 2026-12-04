@@ -8,6 +8,6 @@ To move one, drag it by its handle beside the title and drop it where you want i
 
 To rename one, open its menu (… or long-press) and choose Rename. The title is what you see in Contents, and you can change it any time. In Settings › Writing, Keep file names matching scene titles is on by default. Renaming a scene renames its file too. Turn this off to name files yourself.
 
-Deleted something by mistake? Scroll to Trash at the bottom of Contents. Choose Restore, and your scene comes back. Trash keeps things until you choose Empty trash or Delete permanently, and even then History on your computer usually keeps a copy.
+Deleted something by mistake? Scroll to Trash at the bottom of Contents. Choose Restore, and your scene comes back. Trash keeps things until you choose Empty trash or Delete permanently, and even then History usually keeps a copy.
 
 You can ignore this until you need it.

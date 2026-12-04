@@ -50,18 +50,12 @@ function mobileFormOf(width: number, height: number): MobileForm {
 }
 
 const PHONE_DESKTOP_ONLY_VIEWS: ReadonlySet<string> = new Set([
-  'corkboard',
   'outliner',
-  'history',
-  'names',
-  'research',
   'plot',
-  'plan',
 ]);
 
 const TABLET_PORTRAIT_DESKTOP_ONLY_VIEWS: ReadonlySet<string> = new Set([
   'outliner',
-  'research',
 ]);
 
 let draftSeq = 1;

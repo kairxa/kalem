@@ -222,6 +222,10 @@ class HistoryStore {
     }
   }
 
+  clearSelection(): void {
+    this.#clearSelection();
+  }
+
   #clearSelection(): void {
     this.selectedId = null;
     this.diff = null;

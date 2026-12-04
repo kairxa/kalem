@@ -4,7 +4,9 @@
   import type { Resolution } from '../../ipc';
   import type { ConflictOrder } from '../../ipc/types/ConflictOrder';
   import { conflicts } from '../../stores/conflicts.svelte';
+  import { mobile } from '../../mobile/hooks.svelte';
   import { binder } from '../../stores/binder.svelte';
+  import Icon from '../ui/Icon.svelte';
   import { listMove, paragraphRows } from '../../stores/history';
   import { countText, formatNumber, stats } from '../../stores/stats.svelte';
   import { trail } from '../../stores/tree';
@@ -342,7 +344,7 @@
   {/if}
 {/snippet}
 
-<div class="conflicts">
+<div class="conflicts" data-phone-detail={mobile.isPhone && detail && detail.info.id === conflicts.selectedId ? 'true' : undefined}>
   <div class="list-col">
     {#if copy}
       <div class="filter">
@@ -388,6 +390,11 @@
     }</p>{/if}
     {#if detail && detail.info.id === conflicts.selectedId}
       {@const info = detail.info}
+      {#if mobile.isPhone}
+        <button type="button" class="back-list" data-testid="conflict-back-list" onclick={() => conflicts.close()}>
+          <Icon name="chev" size={12} class="back-chev" /><span>{t('conflict.backToList')}</span>
+        </button>
+      {/if}
       <section class="cview" data-testid="conflict-view" data-layout="side" aria-labelledby="{uid}-h">
         <header class="chead" bind:clientHeight={headH}>
           <div>

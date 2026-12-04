@@ -22,6 +22,11 @@ for (const lang of ['en', 'id'] as const) {
         closeAfterStep: async () => {
           const notYetBack = page.getByTestId('mobile-not-yet-back');
           if (await notYetBack.isVisible()) await notYetBack.click();
+          const snapshotSheet = page.getByTestId('snapshot-sheet');
+          if (await snapshotSheet.isVisible()) {
+            await page.keyboard.press('Escape');
+            await expect(snapshotSheet).toBeHidden();
+          }
           const contentsClose = page.getByTestId('mobile-contents-close');
           if (await contentsClose.isVisible()) await contentsClose.click();
           if (await page.getByTestId('settings-sheet').isVisible()) {

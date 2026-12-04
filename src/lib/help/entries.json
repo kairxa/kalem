@@ -198,8 +198,8 @@
    "where": "Contents: Trash, then Restore; or History",
    "keys": "",
    "android": {
-    "a": "Open Contents, scroll to Trash, and choose Restore. If you already chose Delete permanently or Empty trash, open the project on your computer to restore from History.",
-    "where": "Contents: Trash, then Restore; or History on your computer"
+    "a": "Open Contents, scroll to Trash, and choose Restore. If you already chose Delete permanently or Empty trash, open History to restore an earlier version.",
+    "where": "Contents: Trash, then Restore; or History"
    }
   },
   "id": {
@@ -208,8 +208,8 @@
    "where": "Daftar Isi: Sampah, lalu Pulihkan; atau Riwayat",
    "keys": "",
    "android": {
-    "a": "Buka Daftar Isi, gulir ke Sampah, lalu pilih Pulihkan. Kalau sudah Hapus permanen atau Kosongkan Sampah, buka proyeknya di komputermu untuk memulihkan dari Riwayat.",
-    "where": "Daftar Isi: Sampah, lalu Pulihkan; atau Riwayat di komputermu"
+    "a": "Buka Daftar Isi, gulir ke Sampah, lalu pilih Pulihkan. Kalau sudah Hapus permanen atau Kosongkan Sampah, buka Riwayat untuk memulihkan versi sebelumnya.",
+    "where": "Daftar Isi: Sampah, lalu Pulihkan; atau Riwayat"
    }
   }
  },
@@ -294,8 +294,8 @@
    "where": "Corkboard or Outliner view",
    "keys": "Ctrl 2",
    "android": {
-    "a": "On a tablet, open Corkboard from the bottom bar for cards; Outliner isn't on Android yet. On a phone, Corkboard and Outliner aren't here yet. Open the project on your computer to use them.",
-    "where": "Tablet: Corkboard; Phone: open on your computer",
+    "a": "Open Corkboard from Contents on a phone, or from the bottom bar on a tablet, to see your scenes as index cards. Outliner isn't on Android yet — open the project on your computer for the table view.",
+    "where": "Phone: Contents › Corkboard; Tablet: bottom bar › Corkboard",
     "keys": ""
    }
   },
@@ -305,8 +305,8 @@
    "where": "Tampilan Papan atau Kerangka",
    "keys": "Ctrl 2",
    "android": {
-    "a": "Di tablet, buka Papan dari bilah bawah untuk kartu; Kerangka belum ada di Android. Di ponsel, Papan dan Kerangka belum ada. Buka proyeknya di komputermu untuk memakainya.",
-    "where": "Tablet: Papan; Ponsel: buka di komputermu",
+    "a": "Buka Papan dari Daftar Isi di ponsel, atau dari bilah bawah di tablet, untuk melihat adegan sebagai kartu indeks. Kerangka belum ada di Android — buka proyeknya di komputermu untuk tampilan tabel.",
+    "where": "Ponsel: Daftar Isi › Papan; Tablet: bilah bawah › Papan",
     "keys": ""
    }
   }
@@ -397,8 +397,8 @@
    "where": "Codex: Name generator",
    "keys": "",
    "android": {
-    "a": "On a tablet, open Names from the bottom bar and pick the cultures you like. On a phone, the Name generator isn't here yet. Open the project on your computer to use it.",
-    "where": "Tablet: Names; Phone: open on your computer"
+    "a": "Open Names from Contents (or under Codex) on a phone, or from the bottom bar on a tablet, pick the cultures you like, and tap a name to copy, shortlist, or turn it into a Codex entry.",
+    "where": "Contents: Names (or under Codex); Tablet: bottom bar › Names"
    }
   },
   "id": {
@@ -407,8 +407,8 @@
    "where": "Kodeks: Pembuat nama",
    "keys": "",
    "android": {
-    "a": "Di tablet, buka Pembuat nama dari bilah bawah lalu pilih budaya yang kamu suka. Di ponsel, Pembuat nama belum ada. Buka proyeknya di komputermu untuk memakainya.",
-    "where": "Tablet: Pembuat nama; Ponsel: buka di komputermu"
+    "a": "Buka Pembuat nama dari Daftar Isi (atau di bawah Kodeks) di ponsel, atau dari bilah bawah di tablet, pilih budaya yang kamu suka, lalu ketuk nama untuk menyalin, menandai, atau menjadikannya entri Kodeks.",
+    "where": "Daftar Isi: Pembuat nama (atau di bawah Kodeks); Tablet: bilah bawah › Pembuat nama"
    }
   }
  },
@@ -500,8 +500,8 @@
    "where": "History view",
    "keys": "Ctrl 4",
    "android": {
-    "a": "On a tablet, open History from the bottom bar to read checkpoints and snapshots. Restoring versions is on your computer; on a phone, open the project on your computer for History.",
-    "where": "Tablet: History (read-only); Phone: open on your computer",
+    "a": "Open History from Contents on a phone, or from the bottom bar on a tablet, to browse checkpoints and snapshots, compare changes, or restore an earlier version.",
+    "where": "Phone: Contents › History; Tablet: bottom bar › History",
     "keys": ""
    }
   },
@@ -511,8 +511,8 @@
    "where": "Tampilan Riwayat",
    "keys": "Ctrl 4",
    "android": {
-    "a": "Di tablet, buka Riwayat dari bilah bawah untuk membaca titik simpan dan snapshot. Pemulihan versi ada di komputermu; di ponsel, buka proyeknya di komputermu untuk Riwayat.",
-    "where": "Tablet: Riwayat (baca saja); Ponsel: buka di komputermu",
+    "a": "Buka Riwayat dari Daftar Isi di ponsel, atau dari bilah bawah di tablet, untuk menelusuri titik simpan dan snapshot, membandingkan perubahan, atau memulihkan versi sebelumnya.",
+    "where": "Ponsel: Daftar Isi › Riwayat; Tablet: bilah bawah › Riwayat",
     "keys": ""
    }
   }
@@ -527,8 +527,8 @@
    "where": "History: Restore this version, or Restore the whole project",
    "keys": "",
    "android": {
-    "a": "Restoring an earlier version isn't on Android yet. Open the project on your computer and choose Restore this version in History.",
-    "where": "Open on your computer: History"
+    "a": "Open History, tap the version you want to compare, and choose Restore this version. Kalem saves your current text as a checkpoint first.",
+    "where": "History: choose a version, then Restore this version"
    }
   },
   "id": {
@@ -537,8 +537,8 @@
    "where": "Riwayat: Pulihkan versi ini, atau Pulihkan seluruh proyek",
    "keys": "",
    "android": {
-    "a": "Memulihkan versi lama belum ada di Android. Buka proyeknya di komputermu lalu pilih Pulihkan versi ini di Riwayat.",
-    "where": "Buka di komputermu: Riwayat"
+    "a": "Buka Riwayat, ketuk versi yang ingin kamu bandingkan, lalu pilih Pulihkan versi ini. Kalem menyimpan teksmu sekarang sebagai titik simpan dulu.",
+    "where": "Riwayat: pilih satu versi, lalu Pulihkan versi ini"
    }
   }
  },
@@ -552,8 +552,8 @@
    "where": "History: Take snapshot",
    "keys": "Ctrl Shift S",
    "android": {
-    "a": "Taking a named snapshot isn't on Android yet. Kalem still keeps automatic checkpoints as you write and when you switch away; open the project on your computer to name a snapshot.",
-    "where": "Open on your computer: History",
+    "a": "Tap Take snapshot in History or at the bottom of Contents, give the version a name, and save. Kalem also keeps automatic checkpoints as you write and when you switch away.",
+    "where": "History or Contents: Take snapshot",
     "keys": ""
    }
   },
@@ -563,8 +563,8 @@
    "where": "Riwayat: Buat snapshot",
    "keys": "Ctrl Shift S",
    "android": {
-    "a": "Membuat snapshot bernama belum ada di Android. Kalem tetap menyimpan titik simpan otomatis saat kamu menulis dan berpindah aplikasi; buka proyeknya di komputermu untuk memberi nama snapshot.",
-    "where": "Buka di komputermu: Riwayat",
+    "a": "Ketuk Buat snapshot di Riwayat atau di bagian bawah Daftar Isi, beri nama versinya, lalu simpan. Kalem juga tetap menyimpan titik simpan otomatis saat kamu menulis dan berpindah aplikasi.",
+    "where": "Riwayat atau Daftar Isi: Buat snapshot",
     "keys": ""
    }
   }
@@ -606,8 +606,8 @@
    "where": "Plot view: Grid · Plan; or Or start with one sentence",
    "keys": "P",
    "android": {
-    "a": "On a tablet, open Plan from the bottom bar for seven steps, from One sentence to Scene notes. On a phone, Plan isn't here yet. Open the project on your computer to use it.",
-    "where": "Tablet: Plan; Phone: open on your computer"
+    "a": "Open Plan from Contents on a phone, or from the bottom bar on a tablet, for seven steps from One sentence to Scene notes.",
+    "where": "Phone: Contents › Plan; Tablet: bottom bar › Plan"
    }
   },
   "id": {
@@ -616,8 +616,8 @@
    "where": "Tampilan Alur: Tabel · Rencana; atau Atau mulai dari satu kalimat",
    "keys": "P",
    "android": {
-    "a": "Di tablet, buka Rencana dari bilah bawah untuk tujuh langkah, dari Satu kalimat sampai Catatan adegan. Di ponsel, Rencana belum ada. Buka proyeknya di komputermu untuk memakainya.",
-    "where": "Tablet: Rencana; Ponsel: buka di komputermu"
+    "a": "Buka Rencana dari Daftar Isi di ponsel, atau dari bilah bawah di tablet, untuk tujuh langkah dari Satu kalimat sampai Catatan adegan.",
+    "where": "Ponsel: Daftar Isi › Rencana; Tablet: bilah bawah › Rencana"
    }
   }
  },
@@ -700,8 +700,8 @@
    "where": "Contents: Research; Add files…, New note, or Clip a web page…",
    "keys": "",
    "android": {
-    "a": "Research isn't on Android yet. Open the project on your computer to keep PDFs, pictures, notes, and web clips.",
-    "where": "Open on your computer: Research"
+    "a": "Open Contents, scroll to Research, and tap + to add PDFs, pictures, or notes. Tap any item to read it right inside Kalem. Web clipping stays on your computer.",
+    "where": "Contents: Research"
    }
   },
   "id": {
@@ -710,8 +710,8 @@
    "where": "Daftar Isi: Riset; Tambah file…, Catatan baru, atau Kliping halaman web…",
    "keys": "",
    "android": {
-    "a": "Riset belum ada di Android. Buka proyeknya di komputermu untuk menyimpan PDF, gambar, catatan, dan kliping web.",
-    "where": "Buka di komputermu: Riset"
+    "a": "Buka Daftar Isi, gulir ke Riset, lalu ketuk + untuk menambah PDF, gambar, atau catatan. Ketuk item mana saja untuk membacanya langsung di Kalem. Kliping web tetap ada di komputermu.",
+    "where": "Daftar Isi: Riset"
    }
   }
  },
@@ -725,8 +725,8 @@
    "where": "Research: Clip a web page…",
    "keys": "",
    "android": {
-    "a": "Web clipping isn't on Android yet. Open the project on your computer to clip web pages into Research.",
-    "where": "Open on your computer: Research"
+    "a": "Web clipping isn't on Android yet. You can keep PDFs, pictures, and notes in Contents › Research, or open the project on your computer to clip web pages.",
+    "where": "Contents: Research (or clip web pages on your computer)"
    }
   },
   "id": {
@@ -735,8 +735,8 @@
    "where": "Riset: Kliping halaman web…",
    "keys": "",
    "android": {
-    "a": "Kliping halaman web belum ada di Android. Buka proyeknya di komputermu untuk menyimpan halaman web ke Riset.",
-    "where": "Buka di komputermu: Riset"
+    "a": "Kliping halaman web belum ada di Android. Kamu bisa menyimpan PDF, gambar, dan catatan di Daftar Isi › Riset, atau buka proyeknya di komputermu untuk menyimpan halaman web.",
+    "where": "Daftar Isi: Riset (atau kliping halaman web di komputermu)"
    }
   }
  },
@@ -823,8 +823,8 @@
    "where": "History: Conflicts",
    "keys": "",
    "android": {
-    "a": "Kalem has no live co-editing. Conflict resolution waits in History › Conflicts on your computer, where you can keep one with Keep mine, Take theirs, or Merge by hand.",
-    "where": "Open on your computer: History › Conflicts"
+    "a": "Kalem has no live co-editing. If a scene changes in two places, yours stays in the book and the other copy waits in History › Conflicts, where you can keep one with Keep mine, Take theirs, or Merge by hand.",
+    "where": "History › Conflicts"
    }
   },
   "id": {
@@ -833,8 +833,8 @@
    "where": "Riwayat: Konflik",
    "keys": "",
    "android": {
-    "a": "Kalem tidak punya edit bareng langsung. Penyelesaian konflik menunggu di Riwayat › Konflik di komputermu, tempat kamu memilih Pakai versiku, Pakai versi lain, atau Gabungkan manual.",
-    "where": "Buka di komputermu: Riwayat › Konflik"
+    "a": "Kalem tidak punya edit bareng langsung. Kalau sebuah adegan berubah di dua tempat, versimu tetap ada di buku dan salinan lainnya menunggu di Riwayat › Konflik, tempat kamu memilih Pakai versiku, Pakai versi lain, atau Gabungkan manual.",
+    "where": "Riwayat › Konflik"
    }
   }
  }

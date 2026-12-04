@@ -66,7 +66,7 @@
 </script>
 
 {#if ui.snapshotOpen}
-  <div class="scrim" role="presentation" onclick={close}></div>
+  <div class="scrim" role="presentation" data-testid="snapshot-scrim" onclick={close}></div>
   <div
     class="sheet"
     role="dialog" data-chrome="sheet"

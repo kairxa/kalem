@@ -7,7 +7,9 @@
   import { onViewUpdate } from '../editor/viewUpdates';
   import { t } from '../i18n';
   import { collections } from '../stores/collections.svelte';
+  import { conflicts } from '../stores/conflicts.svelte';
   import { editorSession } from '../stores/editorSession.svelte';
+  import { history } from '../stores/history.svelte';
   import { project } from '../stores/project.svelte';
   import { clip } from '../stores/research.svelte';
   import { revision } from '../stores/revision.svelte';
@@ -83,6 +85,10 @@
       ui.focus,
       ui.view,
       ui.codexReturn,
+      history.tab,
+      history.selectedId,
+      history.confirming,
+      conflicts.selectedId,
       mobile.commentComposer,
       mobile.reanchoringDraftId,
       mobile.codexCard,

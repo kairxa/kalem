@@ -52,13 +52,22 @@ describe('Android Help overrides', () => {
     }
     expect(showTargetFor('format', 'phone').selector).toBe('[data-testid="mobile-spine"]');
     expect(showTargetFor('format', 'tablet').selector).toBe('[data-testid="mobile-spine"]');
-    expect(isNotYetPlace('corkboard', 'phone')).toBe(true);
+    expect(isNotYetPlace('corkboard', 'phone')).toBe(false);
     expect(isNotYetPlace('corkboard', 'tablet')).toBe(false);
-    expect(showTargetFor('corkboard', 'phone').selector).toBe('[data-testid="mobile-not-yet"]');
+    expect(showTargetFor('corkboard', 'phone').selector).toBe('[data-testid="corkboard"]');
     expect(showTargetFor('corkboard', 'tablet').selector).toBe('[data-testid="view-tab-corkboard"]');
+    expect(isNotYetPlace('history', 'phone')).toBe(false);
+    expect(showTargetFor('history', 'phone').selector).toBe('[data-testid="history-view"]');
+    expect(isNotYetPlace('names', 'phone')).toBe(false);
+    expect(isNotYetPlace('plan', 'phone')).toBe(false);
+    expect(isNotYetPlace('research', 'phone')).toBe(false);
+    expect(isNotYetPlace('research', 'tablet')).toBe(false);
+    expect(isNotYetPlace('snapshot', 'phone')).toBe(false);
+    expect(isNotYetPlace('snapshot', 'tablet')).toBe(false);
     expect(isNotYetPlace('plot', 'phone')).toBe(true);
     expect(isNotYetPlace('plot', 'tablet')).toBe(false);
-    expect(showTargetFor('research', 'tablet').selector).toBe('[data-testid="mobile-not-yet"]');
+    expect(showTargetFor('plot', 'phone').selector).toBe('[data-testid="mobile-not-yet"]');
+    expect(showTargetFor('compile', 'tablet').selector).toBe('[data-testid="mobile-not-yet"]');
     expect(showTargetFor('save-state', 'phone').selector).toBe('[data-testid="save-state"]');
   });
 });

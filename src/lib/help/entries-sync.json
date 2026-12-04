@@ -207,8 +207,8 @@
     "where": "History: Conflicts",
     "keys": "",
     "android": {
-     "a": "Kalem has no live co-editing. With Kalem Sync, if a scene changes on two devices at once, yours stays in the book and the other copy waits in History › Conflicts on your computer, where you keep one with Keep mine, Take theirs, or Merge by hand.",
-     "where": "Open on your computer: History › Conflicts"
+     "a": "Kalem has no live co-editing. With Kalem Sync, if a scene changes on two devices at once, yours stays in the book and the other copy waits in History › Conflicts, where you keep one with Keep mine, Take theirs, or Merge by hand.",
+     "where": "History › Conflicts"
     }
    },
    "id": {
@@ -217,8 +217,8 @@
     "where": "Riwayat: Konflik",
     "keys": "",
     "android": {
-     "a": "Kalem tidak punya edit bareng langsung. Dengan Kalem Sync, kalau sebuah adegan berubah di dua perangkat sekaligus, versimu tetap ada di buku dan salinan lainnya menunggu di Riwayat › Konflik di komputermu, tempat kamu memilih salah satunya dengan Pakai versiku, Pakai versi lain, atau Gabungkan manual.",
-     "where": "Buka di komputermu: Riwayat › Konflik"
+     "a": "Kalem tidak punya edit bareng langsung. Dengan Kalem Sync, kalau sebuah adegan berubah di dua perangkat sekaligus, versimu tetap ada di buku dan salinan lainnya menunggu di Riwayat › Konflik, tempat kamu memilih salah satunya dengan Pakai versiku, Pakai versi lain, atau Gabungkan manual.",
+     "where": "Riwayat › Konflik"
     }
    }
   },

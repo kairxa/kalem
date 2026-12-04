@@ -126,6 +126,12 @@
     e.preventDefault();
     onmenu(true);
   }}
+  onclick={(e) => {
+    if (os !== 'android' || editing) return;
+    const el = e.target as Element;
+    if (el.closest('[data-no-drag], [data-sortable-handle], textarea, button, [role="menu"], .syn, h3')) return;
+    onopen();
+  }}
   ondblclick={(e) => {
     clearTimeout(editTimer);
     if (!(e.target as Element).closest('[data-no-drag], textarea')) onopen();

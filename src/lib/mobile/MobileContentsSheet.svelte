@@ -7,6 +7,7 @@
   import { t, type MessageKey } from '../i18n';
   import { editorSession } from '../stores/editorSession.svelte';
   import { project } from '../stores/project.svelte';
+  import { research } from '../stores/research.svelte';
   import { search } from '../stores/search.svelte';
   import { ui, type TabView } from '../stores/ui.svelte';
   import { mobile } from './hooks.svelte';
@@ -31,12 +32,19 @@
   let dragging = false;
   let opener: HTMLElement | null = null;
 
-  const PHONE_VIEWS: { id: TabView; label: MessageKey }[] = [
+  type PhoneRoom = TabView | 'plan' | 'names' | 'timeline' | 'codex' | 'research';
+
+  const PHONE_VIEWS: { id: PhoneRoom; label: MessageKey }[] = [
     { id: 'write', label: 'view.write' },
     { id: 'corkboard', label: 'view.corkboard' },
-    { id: 'outliner', label: 'view.outliner' },
+    { id: 'plan', label: 'plan.title' },
     { id: 'history', label: 'view.history' },
+    { id: 'names', label: 'names.title' },
+    { id: 'research', label: 'research.title' },
+    { id: 'timeline', label: 'timeline.title' },
+    { id: 'codex', label: 'codex.title' },
     { id: 'plot', label: 'view.plot' },
+    { id: 'outliner', label: 'view.outliner' },
   ];
 
   $effect(() => {
@@ -90,7 +98,7 @@
     }
   }
 
-  function chooseView(view: TabView): void {
+  function chooseView(view: PhoneRoom): void {
     opener = null;
     mobile.closeContents();
     if (mobile.isViewDesktopOnly(view)) {
@@ -98,7 +106,32 @@
       return;
     }
     mobile.closeNotYet();
+    if (view === 'plan' || view === 'names' || view === 'codex') {
+      if (ui.view !== view) editorSession.cancelHeldInput();
+      ui.view = view;
+      return;
+    }
+    if (view === 'timeline') {
+      if (ui.view !== 'timeline') editorSession.cancelHeldInput();
+      ui.openTimeline();
+      return;
+    }
+    if (view === 'research') {
+      if (ui.view !== 'research') editorSession.cancelHeldInput();
+      if (!research.currentItem) {
+        const firstFile = research.items.find((i) => i.kind !== 'note');
+        if (firstFile) research.current = firstFile.path;
+      }
+      ui.view = 'research';
+      return;
+    }
     onview(view);
+  }
+
+  function openSnapshotFromContents(): void {
+    opener = null;
+    mobile.closeContents();
+    ui.snapshotOpen = true;
   }
 
   function openSettingsFromContents(): void {
@@ -244,6 +277,15 @@
         <div class="m-scroll" bind:this={scrollEl} data-sortable-scroll use:contentsSection>
           <Binder onopen={onSceneOpened} />
           <div class="m-close-row">
+            <button
+              type="button"
+              class="m-close-proj"
+              data-testid="mobile-snapshot-open"
+              onclick={openSnapshotFromContents}
+            >
+              <Icon name="snapshot" size={15} />
+              <span>{t('snapshot.take')}</span>
+            </button>
             <button
               type="button"
               class="m-close-proj"

@@ -103,21 +103,11 @@ export function isShowPlace(key: string): key is ShowPlace {
 export type CompactKind = 'phone' | 'tablet' | null;
 
 const PHONE_NOT_YET_PLACES: ReadonlySet<ShowPlace> = new Set([
-  'corkboard',
-  'names',
-  'history',
-  'conflicts',
-  'snapshot',
   'plot',
-  'plan',
-  'research',
   'compile',
 ]);
 
 const TABLET_NOT_YET_PLACES: ReadonlySet<ShowPlace> = new Set([
-  'conflicts',
-  'snapshot',
-  'research',
   'compile',
 ]);
 
@@ -135,6 +125,12 @@ export function showTargetFor(place: ShowPlace, compact: CompactKind): ShowTarge
   }
   if (place === 'format') {
     return { ...base, selector: '[data-testid="mobile-spine"]', focus: false, focusSelector: undefined };
+  }
+  if (compact === 'phone' && place === 'corkboard') {
+    return { ...base, selector: '[data-testid="corkboard"]', focus: false, focusSelector: undefined };
+  }
+  if (compact === 'phone' && place === 'history') {
+    return { ...base, selector: '[data-testid="history-view"]', focus: false, focusSelector: undefined };
   }
   return base;
 }

@@ -3,7 +3,7 @@ import { openMobileContents, openMobileSample, openMobileScene } from '../helper
 import { childTitles, selectText } from '../helpers/ui';
 
 test.describe('Android tablet layouts', () => {
-  test('portrait tablet renders 5-view bottom spine, sheets, under-line Codex card, and read-only History', async ({ page }, testInfo) => {
+  test('portrait tablet renders 5-view bottom spine, sheets, under-line Codex card, and full History with snapshots', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'tablet', 'portrait tablet project only');
     const u = await openMobileSample(page);
     await expect(page.locator('html')).toHaveAttribute('data-platform', 'android');
@@ -40,8 +40,15 @@ test.describe('Android tablet layouts', () => {
 
     await page.getByTestId('view-tab-history').tap();
     await expect(page.getByTestId('history-view')).toBeVisible();
-    await expect(page.getByTestId('tablet-history-readonly')).toBeVisible();
-    await expect(page.getByTestId('snapshot-take')).toBeHidden();
+    await expect(page.getByTestId('tablet-history-readonly')).toHaveCount(0);
+    await expect(page.getByTestId('snapshot-take')).toBeVisible();
+    await expect(page.getByTestId('history-tab-conflicts')).toBeVisible();
+    await page.getByTestId('snapshot-take').tap();
+    await expect(page.getByTestId('snapshot-sheet')).toBeVisible();
+    await page.getByTestId('snapshot-title').fill('Tablet portrait check');
+    await page.getByTestId('snapshot-save').tap();
+    await expect(page.getByTestId('snapshot-sheet')).toBeHidden();
+    await expect(page.getByTestId('version-row').filter({ hasText: 'Tablet portrait check' }).first()).toBeVisible();
 
     await page.getByTestId('view-tab-corkboard').tap();
     await expect(u.corkboard).toBeVisible();
@@ -49,6 +56,36 @@ test.describe('Android tablet layouts', () => {
     await u.card('Platform at Dusk').getByTestId('card-title').tap();
     await expect(u.sceneTitle).toHaveText('Platform at Dusk');
     await expect(u.editor).toBeVisible();
+  });
+
+  test.describe('portrait tablet Research files', () => {
+    test.use({ mockConfig: { seed: 'research' } });
+
+    test('portrait tablet opens Research PDF and image natively without horizontal overflow', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'tablet', 'portrait tablet project only');
+      await openMobileSample(page);
+      await openMobileContents(page);
+      await page.getByTestId('research-row').filter({ hasText: 'Ferry timetable 1989' }).tap();
+      await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
+      await expect(page.getByTestId('research-view')).toBeVisible();
+      await expect(page.getByTestId('research-pdf')).toBeVisible();
+      await expect(page.locator('[data-testid="research-pdf-page"][data-rendered="true"]').first()).toBeVisible();
+      const pdfOverflow = await page.evaluate(() => ({
+        doc: document.documentElement.scrollWidth - window.innerWidth,
+        pdf: (() => {
+          const el = document.querySelector<HTMLElement>('[data-testid="research-pdf"]');
+          return el ? el.scrollWidth - el.clientWidth : 0;
+        })(),
+      }));
+      expect(pdfOverflow.doc).toBeLessThanOrEqual(1);
+      expect(pdfOverflow.pdf).toBeLessThanOrEqual(1);
+
+      await openMobileContents(page);
+      await page.getByTestId('research-row').filter({ hasText: 'Shiomi map' }).tap();
+      await expect(page.getByTestId('research-image')).toBeVisible();
+      const imgOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(imgOverflow).toBeLessThanOrEqual(1);
+    });
   });
 
   test('portrait tablet touch drag handle reorders scenes in Contents', async ({ page }, testInfo) => {

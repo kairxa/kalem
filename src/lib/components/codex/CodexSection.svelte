@@ -349,10 +349,7 @@
       aria-current={ui.view === 'names' ? 'page' : undefined}
       onclick={() => {
         if (mobile.contentsOpen) mobile.closeContents();
-        if (mobile.isViewDesktopOnly('names')) {
-          mobile.openNotYet('names');
-          return;
-        }
+        if (mobile.notYetView) mobile.closeNotYet();
         ui.view = 'names';
       }}
     >

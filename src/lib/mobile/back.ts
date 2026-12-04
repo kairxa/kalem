@@ -2,6 +2,8 @@ import { isTauri } from '@tauri-apps/api/core';
 import { onBackButtonPress } from '@tauri-apps/api/app';
 import { editorView } from '../editor/codemirror';
 import { collections } from '../stores/collections.svelte';
+import { conflicts } from '../stores/conflicts.svelte';
+import { history } from '../stores/history.svelte';
 import { project } from '../stores/project.svelte';
 import { clip } from '../stores/research.svelte';
 import { revision } from '../stores/revision.svelte';
@@ -18,6 +20,15 @@ declare global {
   }
 }
 
+const BACK_TO_WRITE_VIEWS: ReadonlySet<string> = new Set([
+  'codex',
+  'corkboard',
+  'names',
+  'history',
+  'plan',
+  'research',
+]);
+
 function hasOpenRowMenu(): boolean {
   return !!document.querySelector('[role="menu"]');
 }
@@ -33,7 +44,7 @@ export function isBackLayerOpen(): boolean {
   if (mobile.commentComposer || mobile.codexCard || mobile.marginOpen || mobile.contentsOpen) return true;
   if (mobile.reanchoringDraftId) return true;
   if (mobile.notYetView) return true;
-  if (ui.view === 'codex' || (ui.view === 'write' && ui.codexReturn)) return true;
+  if (BACK_TO_WRITE_VIEWS.has(ui.view) || (ui.view === 'write' && ui.codexReturn)) return true;
   if (mobile.isCompact && mobile.hasSelection && ui.view === 'write') return true;
   if (ui.focus) return true;
   return false;
@@ -44,8 +55,9 @@ function handleAndroidBack(): boolean {
     mobile.formatMoreOpen = false;
     return true;
   }
-  if (hasOpenRowMenu()) {
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  const openMenu = document.querySelector<HTMLElement>('[role="menu"]');
+  if (openMenu) {
+    openMenu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     return true;
   }
   if (ui.editorMenu) {
@@ -175,7 +187,19 @@ function handleAndroidBack(): boolean {
     ui.view = 'write';
     return true;
   }
-  if (ui.view === 'codex') {
+  if (ui.view === 'history' && history.tab === 'versions' && history.confirming) {
+    history.confirming = false;
+    return true;
+  }
+  if (ui.view === 'history' && mobile.isPhone && history.tab === 'versions' && history.selectedId) {
+    history.clearSelection();
+    return true;
+  }
+  if (ui.view === 'history' && mobile.isPhone && history.tab === 'conflicts' && conflicts.selectedId) {
+    conflicts.close();
+    return true;
+  }
+  if (BACK_TO_WRITE_VIEWS.has(ui.view)) {
     ui.codexReturn = false;
     ui.view = 'write';
     return true;

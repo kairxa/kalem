@@ -15,6 +15,7 @@
   import { t, type MessageKey } from '../lib/i18n';
   import { firstOpenStep, planProgress, type StepProgress } from '../lib/plan/progress';
   import type { StepNo } from '../lib/plan/steps';
+  import { mobile } from '../lib/mobile/hooks.svelte';
   import { binder } from '../lib/stores/binder.svelte';
   import { codex } from '../lib/stores/codex.svelte';
   import { plot } from '../lib/stores/plot.svelte';
@@ -76,6 +77,10 @@
   }
 
   function toGrid() {
+    if (mobile.isCompact && mobile.isViewDesktopOnly('plot')) {
+      mobile.openNotYet('plot');
+      return;
+    }
     ui.view = 'plot';
     ui.plotShowSeq++;
   }

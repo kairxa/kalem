@@ -7,6 +7,7 @@ import { ipc, type ClipFailure, type ResearchAdded, type ResearchItem, type Rese
 import type { IconName } from '../components/ui/icons';
 import { editorSession } from './editorSession.svelte';
 import { history } from './history.svelte';
+import { mobile } from '../mobile/hooks.svelte';
 import { ui } from './ui.svelte';
 
 export const MAX_ADD_BYTES = 100 * 1024 * 1024;
@@ -99,6 +100,8 @@ class ResearchStore {
   }
 
   async open(item: ResearchItem, { focus = true } = {}): Promise<void> {
+    if (focus && mobile.contentsOpen) mobile.closeContents();
+    if (mobile.notYetView) mobile.closeNotYet();
     if (item.kind === 'note' && item.id) {
       if (ui.view !== 'write') ui.view = 'write';
       await editorSession.open(item.id);

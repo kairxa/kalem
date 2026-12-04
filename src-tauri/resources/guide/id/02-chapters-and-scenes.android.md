@@ -8,6 +8,6 @@ Untuk memindah, seret dari pegangan di samping judulnya lalu jatuhkan di tempat 
 
 Untuk mengganti judul, buka menunya (… atau tekan lama) lalu pilih Ganti nama. Judul adalah nama yang tampil di Daftar Isi, dan bisa kamu ubah kapan saja. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan. Mengganti judul adegan juga mengganti nama filenya. Matikan kalau kamu ingin menamai file sendiri.
 
-Salah hapus? Gulir ke Sampah di bagian bawah Daftar Isi. Pilih Pulihkan, dan adeganmu kembali. Sampah menyimpan semuanya sampai kamu memilih Kosongkan Sampah atau Hapus permanen, dan Riwayat di komputermu biasanya masih menyimpan salinannya.
+Salah hapus? Gulir ke Sampah di bagian bawah Daftar Isi. Pilih Pulihkan, dan adeganmu kembali. Sampah menyimpan semuanya sampai kamu memilih Kosongkan Sampah atau Hapus permanen, dan Riwayat biasanya masih menyimpan salinannya.
 
 Bagian ini boleh kamu lewati sampai kamu butuh.

@@ -136,6 +136,30 @@
     {#if native && !verticalNative}<span class="native" dir="auto" lang={name.culture.split('+')[0]}>{native}</span>{/if}
     <span class="tools">
       {#if mobile.active}
+        {#if mobile.isPhone}
+          <button
+            class="tool"
+            data-testid="name-copy"
+            tabindex={inner}
+            aria-label={t('names.copy', { name: name.display })}
+            title={t('names.copy', { name: name.display })}
+            onclick={() => void names.copy(name.display)}
+          >
+            <Icon name="copy" size={15} />
+          </button>
+          <button
+            bind:this={createBtn}
+            class="tool create"
+            class:asking
+            data-testid="name-create-entry"
+            tabindex={inner}
+            aria-label={t('names.createEntry', { name: name.display })}
+            title={t('names.createEntry', { name: name.display })}
+            onclick={() => requestCreate(createBtn)}
+          >
+            <Icon name="person" size={15} /><Icon name="plus" size={8} class="plus" />
+          </button>
+        {/if}
         <button
           class="tool star"
           data-testid="name-star" tabindex={inner}
