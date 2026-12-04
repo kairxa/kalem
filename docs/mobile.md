@@ -232,16 +232,18 @@ about 20 min. Estimates; each step records the real figure.
 - Shortcut hints live only in `title` tooltips, which touch never shows; with the tablet's keys, the Ctrl labels
   stay as they are.
 
-### 5.4a Full screen (user, 2026-11-23; implemented in #11)
-- **The editor owns the screen.** The status bar (clock, battery) stays hidden and shows only when the writer swipes
-  down from the top edge: Android's immersive sticky mode (`WindowInsetsControllerCompat` hiding
-  `WindowInsetsCompat.Type.statusBars()`, with `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`). The navigation bar stays
-  visible. `MainActivity` sets `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` and applies `displayCutout() | navigationBars() |
-  ime()` padding on `android.R.id.content` (excluding `statusBars()` so a transient swipe never shifts the layout, and
-  returning `WindowInsetsCompat.CONSUMED` to avoid One UI double-padding). It re-applies immersive sticky mode in
-  `onResume()` and `onWindowFocusChanged(true)` because HyperOS (Xiaomi) and One UI (Samsung) can re-show the status
-  bar after dialogs, IME dismissal, or returning from the system browser. This also fixes the status bar drawing over
-  the title bar (P4b notes).
+### 5.4a System bars and display cutouts (updated 2026-12-04)
+- **Seamless themed status bar.** The Android status bar (clock, notifications, battery) stays visible and is painted
+  with Kalem's `--bg-rail` surface color so the cutout band blends seamlessly into the mobile header instead of leaving
+  a blank pinhole strip. `MainActivity` sets `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS`, shows
+  `WindowInsetsCompat.Type.statusBars()`, sets `isAppearanceLightStatusBars` / `isAppearanceLightNavigationBars` from
+  the resolved rail color's luminance, and applies `statusBars() | displayCutout() | navigationBars() | ime()` padding
+  on `android.R.id.content` (returning `WindowInsetsCompat.CONSUMED` to avoid One UI double-padding).
+- **Theme sync bridge.** `MainActivity` registers an origin-scoped AndroidX `WebViewCompat.addWebMessageListener`
+  (`KalemAndroidChrome`, restricted to `https://tauri.localhost` and `http://tauri.localhost` and `isMainFrame`). Both
+  `public/theme-boot.js` (first paint) and `src/lib/themes/apply.ts` (live theme switches) resolve the painted rail
+  color and WCAG luminance and post `{ argb, lightIcons }` so native bars match the active theme without cold-start
+  flash. `MainActivity` re-applies system bar styling in `onResume()` and `onWindowFocusChanged(true)`.
 - **Foldables:** on Android the status bar is always at the top, folded or open, so nothing changes.
 
 ### 5.5 IME and saving

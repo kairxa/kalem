@@ -28,6 +28,7 @@ export function isBackLayerOpen(): boolean {
   if (ui.editorMenu || ui.linkPopover || ui.thesaurusPopover || ui.grammarPopover || ui.codexCreate) return true;
   if (ui.confirm || ui.codexKindSheet || ui.familyPanel || ui.reportOpen || ui.compileOpen) return true;
   if (ui.importOpen || ui.templatePicker || ui.snapshotOpen || collections.editing || clip.open || revision.compare) return true;
+  if (ui.hasViewModal || ui.timelineSheet) return true;
   if (ui.settingsOpen) return true;
   if (mobile.commentComposer || mobile.codexCard || mobile.marginOpen || mobile.contentsOpen) return true;
   if (mobile.reanchoringDraftId) return true;
@@ -111,6 +112,23 @@ function handleAndroidBack(): boolean {
     revision.compare = null;
     return true;
   }
+  if (ui.hasViewModal) {
+    const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].filter((el) => {
+      if (el.dataset.testid === 'settings-sheet' || el.closest('[inert], [hidden]')) return false;
+      const s = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+    });
+    const top = modals.at(-1);
+    if (top) {
+      top.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      return true;
+    }
+    if (ui.timelineSheet) {
+      ui.timelineSheet = false;
+      return true;
+    }
+  }
   if (ui.settingsOpen) {
     ui.settingsOpen = false;
     if (mobile.settingsFromContents && mobile.isCompact && project.info) {
@@ -131,6 +149,10 @@ function handleAndroidBack(): boolean {
   }
   if (mobile.marginOpen) {
     mobile.closeMargin();
+    return true;
+  }
+  if (ui.timelineSheet) {
+    ui.timelineSheet = false;
     return true;
   }
   if (mobile.contentsOpen) {

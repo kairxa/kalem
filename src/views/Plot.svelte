@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { viewFade } from '../lib/actions/motion';
   import { isImeKey } from '../lib/editor/ime';
   import GuideSheet from '../lib/components/plot/GuideSheet.svelte';
@@ -144,8 +144,12 @@
     return !!e.closest('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="menu"], .cm-editor');
   }
 
+  onMount(() => () => {
+    plot.guide = false;
+  });
+
   function blocked(): boolean {
-    return ui.settingsOpen || !!ui.confirm || !!sheetFrom || ui.snapshotOpen || ui.compileOpen || ui.importOpen || ui.reportOpen;
+    return ui.modalOpen() || !!sheetFrom || plot.guide;
   }
 
   function onkeydown(e: KeyboardEvent) {

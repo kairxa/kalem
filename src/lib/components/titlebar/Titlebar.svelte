@@ -73,12 +73,14 @@
       !!revision.compare ||
       !!ui.familyPanel ||
       ui.reportOpen ||
-      !!ui.codexKindSheet,
+      !!ui.codexKindSheet ||
+      ui.hasViewModal,
   );
   const modal = $derived(ui.settingsOpen || otherModal);
+  const settingsGearInert = $derived(otherModal && !(ui.settingsOpen && ui.hasViewModal && !ui.confirm && !ui.reportOpen));
 
   function keepSheetFocus(e: MouseEvent) {
-    if (ui.settingsOpen) e.preventDefault();
+    if (modal) e.preventDefault();
   }
 
   async function runTool(e: MouseEvent, action: () => void) {
@@ -281,7 +283,7 @@
         class="tb-icon"
         data-testid="settings-open"
         data-update={update.ready ? 'ready' : undefined}
-        inert={otherModal}
+        inert={settingsGearInert}
         tabindex={ui.settingsOpen ? -1 : undefined}
         title={t(update.ready ? 'settings.openUpdateReady' : 'settings.open')}
         aria-label={t(update.ready ? 'settings.openUpdateReady' : 'settings.open')}
@@ -295,17 +297,17 @@
   </div>
   {#if win && os !== 'mac' && os !== 'android'}
     <div class="wc">
-      <button title={t('window.minimize')} aria-label={t('window.minimize')} data-testid="window-min" tabindex={ui.settingsOpen ? -1 : undefined} onmousedown={keepSheetFocus} onclick={() => win.minimize()}>
+      <button title={t('window.minimize')} aria-label={t('window.minimize')} data-testid="window-min" tabindex={modal ? -1 : undefined} onmousedown={keepSheetFocus} onclick={() => win.minimize()}>
         <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10" /></svg>
       </button>
-      <button title={maxLabel} aria-label={maxLabel} data-testid="window-max" data-maximized={maximized} onclick={() => win.toggleMaximize()}>
+      <button title={maxLabel} aria-label={maxLabel} data-testid="window-max" data-maximized={maximized} tabindex={modal ? -1 : undefined} onmousedown={keepSheetFocus} onclick={() => win.toggleMaximize()}>
         {#if maximized}
           <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" /></svg>
         {:else}
           <svg viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" /></svg>
         {/if}
       </button>
-      <button class="x" title={t('window.close')} aria-label={t('window.close')} data-testid="window-close" tabindex={ui.settingsOpen ? -1 : undefined} onmousedown={keepSheetFocus} onclick={() => win.close()}>
+      <button class="x" title={t('window.close')} aria-label={t('window.close')} data-testid="window-close" tabindex={modal ? -1 : undefined} onmousedown={keepSheetFocus} onclick={() => win.close()}>
         <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9" /></svg>
       </button>
     </div>

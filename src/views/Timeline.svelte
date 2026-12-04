@@ -151,7 +151,7 @@
       const want = ui.timelineFocus;
       ui.timelineFocus = null;
       if (want) await select(want);
-      else if (timeline.selected) await select(timeline.selected, false);
+      else if (timeline.selected) await select(timeline.selected, false, false);
       else await openingView();
     });
     return () => {
@@ -160,6 +160,7 @@
       clearTimeout(reloadTimer);
       timeline.preview = null;
       timeline.hover = null;
+      timeline.sheet = null;
       ui.timelineSheet = false;
     };
   });
@@ -176,10 +177,10 @@
     });
   });
 
-  async function select(id: string | null, focus = true) {
+  async function select(id: string | null, focus = true, openSheet = true) {
     timeline.selected = id;
     if (!id) return;
-    if (phone || slide) ui.timelineSheet = true;
+    if (openSheet && (phone || slide)) ui.timelineSheet = true;
     if (phone) return;
     const home = allLanes.find((l) => collapsed.has(l.id) && l.slips.some((s) => !s.echo && s.item.id === id));
     if (home) toggleLane(home.id);
@@ -257,7 +258,7 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.defaultPrevented || e.isComposing || timeline.sheet) return;
+    if (e.defaultPrevented || e.isComposing || timeline.sheet || ui.modalOpen()) return;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !typing(e)) {
       e.preventDefault();

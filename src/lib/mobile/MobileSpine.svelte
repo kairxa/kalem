@@ -11,6 +11,7 @@
   import { project } from '../stores/project.svelte';
   import { settings } from '../stores/settings.svelte';
   import { stats } from '../stores/stats.svelte';
+  import { timeline } from '../stores/timeline.svelte';
   import { ui, type TabView } from '../stores/ui.svelte';
   import Glyph from '../components/format/Glyph.svelte';
   import { openThesaurusPopover } from '../components/format/open';
@@ -40,11 +41,14 @@
   const hasComment = $derived(notes.comments.length > 0);
   const progressPct = $derived(Math.min(100, Math.round((stats.sessionProgress ?? 0) * 100)));
   const turned = $derived(mobile.hasSelection && ui.view === 'write' && !mobile.contentsOpen && !mobile.marginOpen && !mobile.commentComposer && !mobile.codexCard);
-  const spineInert = $derived(!!mobile.commentComposer || !!mobile.codexCard);
-  const sheetOpen = $derived(mobile.contentsOpen || mobile.marginOpen);
-  const reanchoringDraft = $derived(mobile.getDraftById(mobile.reanchoringDraftId));
   const isLand = $derived(mobile.form === 'phone-land');
   const isTablet = $derived(mobile.form === 'tablet');
+  const timelineDetailOnly = $derived(
+    mobile.form === 'phone' && ui.view === 'timeline' && ui.timelineSheet && !timeline.sheet && ui.viewModalCount === 1,
+  );
+  const spineInert = $derived(!!mobile.commentComposer || !!mobile.codexCard || (ui.hasViewModal && !(timelineDetailOnly && !isLand)));
+  const sheetOpen = $derived(mobile.contentsOpen || mobile.marginOpen);
+  const reanchoringDraft = $derived(mobile.getDraftById(mobile.reanchoringDraftId));
   let formatTick = $state(0);
   let moreBtn = $state<HTMLButtonElement>();
 
@@ -84,20 +88,24 @@
   const firstNoteIdx = $derived(primaryItems.findIndex((item) => item.id === 'codex' || item.id === 'comment' || item.id === 'footnote'));
 
   function openTimeline(): void {
+    if (ui.hasViewModal) return;
     mobile.closeLayers();
     ui.openTimeline();
   }
 
   function toggleMargin(): void {
     if (ui.view === 'timeline') {
+      if (ui.hasViewModal && !timelineDetailOnly) return;
       ui.timelineSheet = !ui.timelineSheet;
       return;
     }
+    if (ui.hasViewModal) return;
     if (mobile.marginOpen) mobile.closeMargin();
     else mobile.openMargin();
   }
 
   function selectTabletView(id: (typeof TABLET_VIEWS)[number]['id']): void {
+    if (ui.hasViewModal) return;
     mobile.closeLayers();
     if (id === 'timeline') {
       ui.openTimeline();
@@ -355,17 +363,21 @@
     {/if}
   {:else}
     <nav class="m-spine" class:tablet={isTablet} aria-label={t('binder.contents')} data-testid="mobile-spine" data-mode="bar" inert={spineInert}>
-      <div class="m-grp">
+      <div class="m-grp" inert={timelineDetailOnly}>
         <button
           type="button"
           class="m-btn"
           class:on={mobile.contentsOpen}
-          tabindex={sheetOpen ? -1 : undefined}
+          tabindex={sheetOpen || timelineDetailOnly ? -1 : undefined}
           aria-label={t('binder.contents')}
           aria-expanded={mobile.contentsOpen}
           aria-controls="contents"
           data-testid="contents-toggle"
-          onclick={() => (mobile.contentsOpen ? mobile.closeContents() : mobile.openContents('manuscript'))}
+          onclick={() => {
+            if (ui.hasViewModal) return;
+            if (mobile.contentsOpen) mobile.closeContents();
+            else mobile.openContents('manuscript');
+          }}
         >
           <Icon name="binder" size={18} />
         </button>
@@ -373,10 +385,13 @@
           type="button"
           class="m-btn"
           class:on={onCodex}
-          tabindex={sheetOpen ? -1 : undefined}
+          tabindex={sheetOpen || timelineDetailOnly ? -1 : undefined}
           aria-label={t('codex.title')}
           data-testid="mobile-codex-toggle"
-          onclick={() => mobile.openContents('codex')}
+          onclick={() => {
+            if (ui.hasViewModal) return;
+            mobile.openContents('codex');
+          }}
         >
           <IconTile icon="codex" tint="codex" size="spine" />
         </button>
@@ -385,7 +400,7 @@
             type="button"
             class="m-btn"
             class:on={ui.view === 'timeline'}
-            tabindex={sheetOpen ? -1 : undefined}
+            tabindex={sheetOpen || timelineDetailOnly ? -1 : undefined}
             aria-label={t('timeline.open')}
             aria-current={ui.view === 'timeline' ? 'page' : undefined}
             data-testid="mobile-timeline-toggle"
@@ -397,13 +412,13 @@
       </div>
 
       {#if isTablet}
-        <div class="m-views" role="navigation" aria-label={t('view.switch')} data-testid="tablet-spine-views">
+        <div class="m-views" role="navigation" aria-label={t('view.switch')} data-testid="tablet-spine-views" inert={timelineDetailOnly}>
           {#each TABLET_VIEWS as v (v.id)}
             <button
               type="button"
               class="m-vw"
               class:on={ui.view === v.id && !mobile.notYetView}
-              tabindex={sheetOpen ? -1 : undefined}
+              tabindex={sheetOpen || timelineDetailOnly ? -1 : undefined}
               aria-current={ui.view === v.id && !mobile.notYetView ? 'page' : undefined}
               data-testid="view-tab-{v.id}"
               onclick={() => selectTabletView(v.id)}
@@ -414,7 +429,7 @@
         </div>
       {/if}
 
-      <div class="m-mid" inert={sheetOpen}>
+      <div class="m-mid" inert={sheetOpen || timelineDetailOnly}>
         <div class="m-status-row">
           {#if active}
             <span
@@ -442,11 +457,12 @@
         <button
           type="button"
           class="m-btn"
-          tabindex={sheetOpen ? -1 : undefined}
+          inert={timelineDetailOnly}
+          tabindex={sheetOpen || timelineDetailOnly ? -1 : undefined}
           aria-label={t('focus.label')}
           aria-pressed={ui.focus}
           data-testid="focus-toggle"
-          onclick={onfocus}
+          onclick={() => !ui.hasViewModal && onfocus()}
         >
           <Icon name="focus" size={18} />
         </button>

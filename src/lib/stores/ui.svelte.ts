@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { KalemError, type GeneratedName } from '../ipc';
 import { t } from '../i18n';
 import { setFullscreen } from '../components/titlebar/window';
@@ -113,11 +114,32 @@ class UiStore {
   plotShowSeq = $state(0);
   timelineFocus = $state<string | null>(null);
   timelineSheet = $state(false);
+  viewModalCount = $state(0);
   focus = $state(false);
   settingsOpen = $state(false);
   openConflict: ((id: string, instance?: string) => void) | null = null;
   modalOpen: () => boolean = () => false;
   focusView: (() => void) | null = null;
+
+  get hasViewModal(): boolean {
+    return this.viewModalCount > 0;
+  }
+
+  acquireViewModal(): () => void {
+    const epoch = this.#viewModalEpoch;
+    untrack(() => {
+      this.viewModalCount++;
+    });
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      if (epoch !== this.#viewModalEpoch) return;
+      untrack(() => {
+        this.viewModalCount = Math.max(0, this.viewModalCount - 1);
+      });
+    };
+  }
   openSettings: ((page: SettingsPage) => void) | null = null;
   syncPill = $state.raw<HTMLElement | null>(null);
   settingsPage = $state<SettingsPage>('general');
@@ -154,6 +176,7 @@ class UiStore {
   contentsPin: { section: ContentsSection; top: number } | null = null;
   #rereadSection: (() => void) | null = null;
   #next = 1;
+  #viewModalEpoch = 0;
 
   openTimeline(sceneId?: string): void {
     this.timelineFocus = sceneId ?? null;
@@ -219,6 +242,8 @@ class UiStore {
     this.view = 'welcome';
     this.timelineFocus = null;
     this.timelineSheet = false;
+    this.#viewModalEpoch++;
+    this.viewModalCount = 0;
     this.toasts = [];
     this.perfOverlay = false;
     if (this.focus) this.setFocus(false);

@@ -20,6 +20,7 @@
   import { ui } from '../../stores/ui.svelte';
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
+  import { focusDialog, sheetKeys, viewModal } from '../ui/sheet';
   import CodexPortrait from './CodexPortrait.svelte';
   import { openEntry } from './open';
 
@@ -1057,7 +1058,12 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="{uid}-link-title"
+        tabindex="-1"
+        data-chrome="sheet"
         data-testid="ft-link-modal"
+        {@attach viewModal}
+        {@attach focusDialog}
+        onkeydown={(e) => sheetKeys(e, e.currentTarget, () => (linkOpen = false))}
       >
         <form class="link-form" onsubmit={submitLink}>
           <h2 id="{uid}-link-title">

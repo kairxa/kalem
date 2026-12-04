@@ -13,6 +13,7 @@
   import { ui } from '../../stores/ui.svelte';
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
+  import { focusDialog, sheetKeys, viewModal } from '../ui/sheet';
   import CodexPortrait from './CodexPortrait.svelte';
   import { openEntry } from './open';
 
@@ -1683,7 +1684,12 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="{uid}-bm-title"
+        tabindex="-1"
+        data-chrome="sheet"
         data-testid="pb-board-modal"
+        {@attach viewModal}
+        {@attach focusDialog}
+        onkeydown={(e) => sheetKeys(e, e.currentTarget, () => (boardModal = null))}
       >
         <form class="pb-form" onsubmit={submitBoardModal}>
           <h2 id="{uid}-bm-title">
@@ -1723,7 +1729,12 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="{uid}-em-title"
+        tabindex="-1"
+        data-chrome="sheet"
         data-testid="pb-edge-modal"
+        {@attach viewModal}
+        {@attach focusDialog}
+        onkeydown={(e) => sheetKeys(e, e.currentTarget, () => (edgeModal = null))}
       >
         <form class="pb-form" onsubmit={submitEdgeModal}>
           <h2 id="{uid}-em-title">{t('pinboard.connect')}</h2>
@@ -1773,7 +1784,12 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="{uid}-tm-title"
+        tabindex="-1"
+        data-chrome="sheet"
         data-testid="pb-text-modal"
+        {@attach viewModal}
+        {@attach focusDialog}
+        onkeydown={(e) => sheetKeys(e, e.currentTarget, () => (textModal = null))}
       >
         <form class="pb-form" onsubmit={submitTextModal}>
           <h2 id="{uid}-tm-title">

@@ -1,5 +1,7 @@
 package ink.kalem
 
+import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -8,27 +10,53 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
   private var appWebView: WebView? = null
   private var lastImePx: Int = -1
   private var lastFullHeightDp: Int = 0
+  private var barColor: Int = Color.parseColor("#100F0D")
+  private var barLightIcons: Boolean = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    barColor = Color.parseColor(if (night) "#100F0D" else "#F1ECE1")
+    barLightIcons = !night
     window.attributes = window.attributes.apply {
       layoutInDisplayCutoutMode =
         WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
     }
-    applyImmersiveStatusBar()
+    applySystemBars()
     installInsetPadding()
   }
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     appWebView = webView
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+      val allowedOrigins = setOf("https://tauri.localhost", "http://tauri.localhost")
+      WebViewCompat.addWebMessageListener(webView, "KalemAndroidChrome", allowedOrigins) { _, message, _, isMainFrame, _ ->
+        if (!isMainFrame) return@addWebMessageListener
+        val data = message.data ?: return@addWebMessageListener
+        try {
+          val json = JSONObject(data)
+          val opaque = json.getInt("argb") or (0xFF shl 24)
+          val lightIcons = json.getBoolean("lightIcons")
+          runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            barColor = opaque
+            barLightIcons = lightIcons
+            applySystemBars()
+          }
+        } catch (_: Exception) {
+        }
+      }
+    }
     if (lastImePx >= 0) {
       dispatchImeInset(lastImePx, lastFullHeightDp)
     }
@@ -41,26 +69,29 @@ class MainActivity : TauriActivity() {
 
   override fun onResume() {
     super.onResume()
-    applyImmersiveStatusBar()
+    applySystemBars()
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
     if (hasFocus) {
-      applyImmersiveStatusBar()
+      applySystemBars()
     }
   }
 
-  private fun applyImmersiveStatusBar() {
+  private fun applySystemBars() {
+    window.decorView.setBackgroundColor(barColor)
+    findViewById<View>(android.R.id.content)?.setBackgroundColor(barColor)
     val controller = WindowCompat.getInsetsController(window, window.decorView)
-    controller.systemBarsBehavior =
-      WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-    controller.hide(WindowInsetsCompat.Type.statusBars())
+    controller.show(WindowInsetsCompat.Type.statusBars())
+    controller.isAppearanceLightStatusBars = barLightIcons
+    controller.isAppearanceLightNavigationBars = barLightIcons
   }
 
   private fun reportMetrics(view: View, insets: WindowInsetsCompat) {
     val nonIme = insets.getInsets(
-      WindowInsetsCompat.Type.displayCutout()
+      WindowInsetsCompat.Type.statusBars()
+        or WindowInsetsCompat.Type.displayCutout()
         or WindowInsetsCompat.Type.navigationBars()
     )
     val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
@@ -79,7 +110,8 @@ class MainActivity : TauriActivity() {
     val content = findViewById<View>(android.R.id.content) ?: return
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
       val safe = insets.getInsets(
-        WindowInsetsCompat.Type.displayCutout()
+        WindowInsetsCompat.Type.statusBars()
+          or WindowInsetsCompat.Type.displayCutout()
           or WindowInsetsCompat.Type.navigationBars()
           or WindowInsetsCompat.Type.ime()
       )

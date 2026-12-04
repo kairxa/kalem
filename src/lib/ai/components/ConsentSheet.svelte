@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { portal, sheetKeys } from '../../components/ui/sheet';
+  import { portal, sheetKeys, viewModal } from '../../components/ui/sheet';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
   import { providerName, sendText } from '../format';
@@ -47,6 +47,7 @@
     tabindex="-1"
     data-testid="ai-consent"
     bind:this={sheet}
+    {@attach viewModal}
     onkeydown={(e) => sheetKeys(e, sheet, oncancel)}
   >
     <h2 id="{uid}-title" data-testid="ai-consent-title">{ta('ai.consent.title', { project: project.info?.title ?? '', provider: name })}</h2>

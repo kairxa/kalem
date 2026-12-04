@@ -10,7 +10,7 @@
   import { reason, systemName, SYSTEMS } from '../../timeline/text';
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
-  import { sheetKeys } from '../ui/sheet';
+  import { sheetKeys, viewModal } from '../ui/sheet';
 
   interface Props {
     snap: TimelineSnapshot;
@@ -125,6 +125,7 @@
   data-chrome="sheet"
   data-testid="timeline-calendar-sheet"
   bind:this={sheet}
+  {@attach viewModal}
   onkeydown={(e) => sheetKeys(e, sheet, onclose)}
 >
   <div class="sheet-head">

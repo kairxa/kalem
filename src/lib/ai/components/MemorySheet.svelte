@@ -3,7 +3,7 @@
   import { binder } from '../../stores/binder.svelte';
   import { ui } from '../../stores/ui.svelte';
   import Select from '../../components/ui/Select.svelte';
-  import { portal, sheetKeys } from '../../components/ui/sheet';
+  import { portal, sheetKeys, viewModal } from '../../components/ui/sheet';
   import { failureText, formatApprox, formatInt, formatUsd, modelValue, parseModelValue, providerName, sendText } from '../format';
   import { ta } from '../i18n';
   import { aiIpc, type AiMemoryBuilt, type AiMemoryEstimate, type AiMemoryScope, type AiModelRef } from '../ipc';
@@ -132,7 +132,7 @@
   });
 </script>
 
-<div class="layer" {@attach portal}>
+<div class="layer" {@attach portal} inert={!!(asking && model && shown)}>
   <div class="scrim" role="presentation" onclick={onclose}></div>
   <div
     class="sheet"
@@ -144,6 +144,7 @@
     data-testid="ai-memory-sheet"
     data-phase={phase}
     bind:this={sheet}
+    {@attach viewModal}
     onkeydown={(e) => sheetKeys(e, sheet, onclose)}
   >
     <h2 id="{uid}-title">{ta('ai.sheet.title')}</h2>

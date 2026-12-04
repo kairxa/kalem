@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t, type MessageKey } from '../../i18n';
-  import { sheetKeys } from '../ui/sheet';
+  import { sheetKeys, viewModal } from '../ui/sheet';
 
   let { onclose }: { onclose: () => void } = $props();
   const uid = $props.id();
@@ -42,7 +42,7 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={onclose}></div>
-<div class="guide" role="dialog" aria-modal="true" aria-labelledby="{uid}-t" tabindex="-1" data-testid="timeline-guide" bind:this={sheet} onkeydown={(e) => sheetKeys(e, sheet, onclose)}>
+<div class="guide" role="dialog" aria-modal="true" aria-labelledby="{uid}-t" tabindex="-1" data-testid="timeline-guide" bind:this={sheet} {@attach viewModal} onkeydown={(e) => sheetKeys(e, sheet, onclose)}>
   <div class="head">
     <h2 id="{uid}-t">{t('timeline.guide.title')}</h2>
     <button type="button" class="close" data-testid="timeline-guide-close" onclick={onclose}>{t('timeline.guide.close')} <kbd>{t('timeline.key.esc')}</kbd></button>

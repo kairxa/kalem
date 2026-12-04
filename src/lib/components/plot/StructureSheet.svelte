@@ -7,6 +7,7 @@
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
   import type { SelectOption } from '../ui/select';
+  import { viewModal } from '../ui/sheet';
 
   interface Props {
     from: string;
@@ -132,10 +133,10 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    e.stopPropagation();
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') {
       e.preventDefault();
-      e.stopPropagation();
       if (pending) void answer(false);
       else onclose();
     } else if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
@@ -168,6 +169,7 @@
   tabindex="-1"
   data-testid="structure-sheet"
   bind:this={sheet}
+  {@attach viewModal}
   {onkeydown}
 >
   <h2 id="{uid}-title">{t('structure.title')}</h2>

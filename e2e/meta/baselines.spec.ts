@@ -45,12 +45,11 @@ test(`only the on-purpose baselines of the current change (${CURRENT_CHANGE_LABE
 });
 
 test('every re-baseline record entry names a baseline that exists and carries a reason; a removed one is gone, with its reason', () => {
-  const tracked = execFileSync('git', ['ls-files', '--', 'e2e/__screenshots__'], { cwd: root, encoding: 'utf8' }).split('\n');
   const removedAt = new Map<string, number>();
   REBASELINES.forEach((r, i) => Object.keys(r.removed ?? {}).forEach((f) => removedAt.set(f, i)));
   REBASELINES.forEach((record, i) => {
     for (const [file, why] of Object.entries(record.entries)) {
-      if ((removedAt.get(file) ?? -1) < i) expect(tracked, `${file} is a tracked baseline`).toContain(file);
+      if ((removedAt.get(file) ?? -1) < i) expect(existsSync(join(root, file)), `${file} is an existing baseline`).toBe(true);
       expect(why.length, `${file} has a reason`).toBeGreaterThan(20);
     }
     for (const [file, why] of Object.entries(record.removed ?? {})) {

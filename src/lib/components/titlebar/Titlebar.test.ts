@@ -200,4 +200,56 @@ describe('the Sync pill slot (Sync E4 3a-1, A2)', () => {
     expect(screen.queryByTestId('sync-state')).toBeNull();
     expect(ui.syncPill).toBeNull();
   });
+
+  it('keeps focus inside Settings across all three window controls and marks Titlebar inert during view-local modals', async () => {
+    const { project } = await import('../../stores/project.svelte');
+    project.info = { id: 'p1', title: 'T', root: '/p' } as typeof project.info;
+    render(Titlebar);
+    await settle();
+
+    ui.settingsOpen = true;
+    await tick();
+    for (const id of ['window-min', 'window-max', 'window-close']) {
+      const btn = screen.getByTestId(id);
+      expect(btn.getAttribute('tabindex')).toBe('-1');
+      const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      btn.dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+    }
+    ui.settingsOpen = false;
+    await tick();
+    for (const id of ['window-min', 'window-max', 'window-close']) {
+      expect(screen.getByTestId(id).getAttribute('tabindex')).toBeNull();
+    }
+
+    const release = ui.acquireViewModal();
+    await tick();
+    expect(screen.getByTestId('view-tabs').inert).toBe(true);
+    expect(screen.getByTestId('compile-open').inert).toBe(true);
+    expect(screen.getByTestId('settings-open').inert).toBe(true);
+    for (const id of ['window-min', 'window-max', 'window-close']) {
+      const btn = screen.getByTestId(id);
+      expect(btn.getAttribute('tabindex')).toBe('-1');
+      const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      btn.dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+    }
+    release();
+    await tick();
+    expect(screen.getByTestId('view-tabs').inert).toBe(false);
+    expect(screen.getByTestId('compile-open').inert).toBe(false);
+    expect(screen.getByTestId('settings-open').inert).toBe(false);
+    for (const id of ['window-min', 'window-max', 'window-close']) {
+      expect(screen.getByTestId(id).getAttribute('tabindex')).toBeNull();
+    }
+
+    const stale = ui.acquireViewModal();
+    ui.reset();
+    const fresh = ui.acquireViewModal();
+    stale();
+    expect(ui.hasViewModal).toBe(true);
+    expect(ui.viewModalCount).toBe(1);
+    fresh();
+    expect(ui.hasViewModal).toBe(false);
+  });
 });

@@ -66,6 +66,7 @@
   const edition = $derived(open ? aiHooks.editionLabel() : null);
   const packsSection = $derived(open && page === 'general' ? import('./LanguagePacks.svelte') : null);
   const updatesActive = $derived(os !== 'android' && (update.status?.state ?? 'disabled') !== 'disabled');
+  const covered = $derived(ui.hasViewModal || !!ui.confirm || ui.reportOpen);
 
   $effect(() => {
     if (!open || !sheet) return;
@@ -121,6 +122,7 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    if (covered) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -170,7 +172,7 @@
 </script>
 
 {#if open}
-  <div class="scrim" class:clear={deskRoom.settingsDocked} role="presentation" data-testid="settings-scrim" onclick={onclose}></div>
+  <div class="scrim" class:clear={deskRoom.settingsDocked} role="presentation" data-testid="settings-scrim" inert={covered} onclick={() => !covered && onclose()}></div>
   <div
     class="sheet"
     role="dialog" data-chrome="sheet"
@@ -178,6 +180,7 @@
     aria-label={t('settings.title')}
     tabindex="-1"
     data-testid="settings-sheet"
+    inert={covered}
     bind:this={sheet}
     {onkeydown}
   >

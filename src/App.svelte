@@ -212,8 +212,9 @@
     }
   });
 
-  const modal = () =>
-    ui.settingsOpen || ui.snapshotOpen || !!collections.editing || !!ui.templatePicker || ui.compileOpen || !!ui.confirm || ui.importOpen || clip.open || !!revision.compare || !!ui.familyPanel || ui.reportOpen || !!ui.codexKindSheet;
+  const nonSettingsModal = () =>
+    ui.snapshotOpen || !!collections.editing || !!ui.templatePicker || ui.compileOpen || !!ui.confirm || ui.importOpen || clip.open || !!revision.compare || !!ui.familyPanel || ui.reportOpen || !!ui.codexKindSheet || ui.hasViewModal;
+  const modal = () => ui.settingsOpen || nonSettingsModal();
 
   async function showView(view: TabView) {
     if (!project.info || modal() || ui.focus) return;
@@ -302,7 +303,7 @@
   }
 
   function openSettings(page?: SettingsPage) {
-    if (modal() && !ui.settingsOpen) return;
+    if (nonSettingsModal()) return;
     if (ui.settingsOpen) return closeSettings();
     settingsOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (page) ui.settingsPage = page;
@@ -320,7 +321,7 @@
   }
 
   function showSettingsPage(page: SettingsPage) {
-    if (modal() && !ui.settingsOpen) return;
+    if (nonSettingsModal()) return;
     if (!ui.settingsOpen) {
       const active = document.activeElement;
       settingsOpener = active instanceof HTMLElement && active !== document.body ? active : null;
@@ -340,7 +341,7 @@
     const snapKey = mod && !e.altKey && e.shiftKey && (key === 's' || e.code === 'KeyS');
     const findKey = mod && !e.altKey && e.shiftKey && (key === 'f' || e.code === 'KeyF');
     const timelineKey = mod && !e.altKey && e.shiftKey && (key === 't' || e.code === 'KeyT');
-    if ((collections.editing || ui.snapshotOpen || ui.templatePicker || ui.compileOpen || ui.confirm || ui.importOpen || clip.open || revision.compare || ui.familyPanel || ui.reportOpen || ui.codexKindSheet) && (digit || backslash || period || comma || snapKey || findKey || timelineKey)) {
+    if (nonSettingsModal() && (digit || backslash || period || comma || snapKey || findKey || timelineKey)) {
       e.preventDefault();
     } else if (digit) {
       e.preventDefault();
@@ -356,7 +357,7 @@
       openTimeline();
     } else if (ui.settingsOpen && (backslash || period)) {
       e.preventDefault();
-    } else if (ui.settingsOpen && e.key === 'Escape') {
+    } else if (ui.settingsOpen && !nonSettingsModal() && e.key === 'Escape') {
       if (!e.defaultPrevented) {
         e.preventDefault();
         void closeSettings();

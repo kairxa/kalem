@@ -3,7 +3,7 @@
   import { t, type MessageKey } from '../../i18n';
   import { shortcutsFor } from '../../platform';
   import Icon from '../ui/Icon.svelte';
-  import { trapSheetTab } from '../ui/sheet';
+  import { trapSheetTab, viewModal } from '../ui/sheet';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -32,16 +32,17 @@
   });
 
   function onkeydown(e: KeyboardEvent) {
+    e.stopPropagation();
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape' || e.key === '?') {
       e.preventDefault();
-      e.stopPropagation();
       onclose();
     } else if (e.key === 'Tab') trapSheetTab(e, sheet ?? null);
   }
 </script>
 
 <div class="scrim" role="presentation" onclick={onclose}></div>
-<div class="guide" role="dialog" aria-modal="true" aria-labelledby="{uid}-t" tabindex="-1" data-chrome="sheet" data-testid="plot-guide" bind:this={sheet} {onkeydown}>
+<div class="guide" role="dialog" aria-modal="true" aria-labelledby="{uid}-t" tabindex="-1" data-chrome="sheet" data-testid="plot-guide" bind:this={sheet} {@attach viewModal} {onkeydown}>
   <div class="head">
     <div>
       <span class="kick">{t('plot.guide.kicker')}</span>

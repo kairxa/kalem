@@ -95,7 +95,7 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
-    if (isImeKey(e) || e.defaultPrevented || ui.view !== 'plan' || ui.settingsOpen || ui.confirm || plot.guide) return;
+    if (isImeKey(e) || e.defaultPrevented || ui.view !== 'plan' || ui.modalOpen() || plot.guide) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const el = e.target as HTMLElement | null;
     if (el?.closest?.('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"]')) return;
@@ -111,6 +111,9 @@
   onMount(() => {
     announce = t('plan.announce', { n: step, name: name(step) });
     void focusPanel();
+    return () => {
+      plot.guide = false;
+    };
   });
 </script>
 

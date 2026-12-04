@@ -1,6 +1,25 @@
+import { ui } from '../../stores/ui.svelte';
+
 export function portal(node: HTMLElement): () => void {
   document.body.append(node);
   return () => node.remove();
+}
+
+export function viewModal(_node: HTMLElement): () => void {
+  return ui.acquireViewModal();
+}
+
+export function focusDialog(node: HTMLElement): () => void {
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  queueMicrotask(() => {
+    if (!node.isConnected) return;
+    const first = sheetTabbables(node)[0];
+    (first ?? node).focus();
+  });
+  return () => {
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (lost && opener?.isConnected) opener.focus();
+  };
 }
 
 function isVisible(el: HTMLElement, root: HTMLElement): boolean {

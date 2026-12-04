@@ -77,6 +77,8 @@
       collections.editing,
       clip.open,
       revision.compare,
+      ui.viewModalCount,
+      ui.timelineSheet,
       ui.settingsOpen,
       ui.focus,
       ui.view,

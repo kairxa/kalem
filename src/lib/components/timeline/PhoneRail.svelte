@@ -9,6 +9,7 @@
   import { flashbacks, FOLD_GAP_DAYS } from '../../timeline/layout';
   import { cueText, itemTitle, shortName, tintOf } from '../../timeline/text';
   import TimelineMargin from './TimelineMargin.svelte';
+  import { sheetKeys, viewModal } from '../ui/sheet';
 
   interface Props {
     snap: TimelineSnapshot;
@@ -127,8 +128,9 @@
     tabindex="-1"
     data-testid="timeline-phone-sheet"
     bind:this={sheet}
+    {@attach viewModal}
     style:transform={drag && drag.dy > 0 ? `translateY(${drag.dy}px)` : undefined}
-    onkeydown={(e) => e.key === 'Escape' && close()}
+    onkeydown={(e) => sheetKeys(e, sheet, close)}
   >
     <div class="p-head">
       <button type="button" class="p-grab" aria-label={t('timeline.margin.swipe')} data-testid="timeline-phone-grab" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onclick={() => drag === null && close()}><i></i></button>

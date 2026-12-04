@@ -129,4 +129,43 @@ describe('theme-boot.js (P2 #8)', () => {
     expect(page.indexOf('/theme-boot.js')).toBeLessThan(page.indexOf('<script type="module"'));
     expect(script).not.toMatch(/\bimport\b|\bexport\b/);
   });
+
+  it('syncs the cached rail colour to KalemAndroidChrome on cold start', () => {
+    const table: Record<string, [number, number, number, number]> = {
+      'rgba(0, 0, 0, 0)': [0, 0, 0, 0],
+      'oklch(0.93 0.014 80)': [0xeb, 0xe6, 0xdd, 255],
+      'oklch(0.96 0.012 82)': [0xf4, 0xf1, 0xea, 255],
+    };
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
+      let current: [number, number, number, number] = [0, 0, 0, 0];
+      return {
+        clearRect: () => {
+          current = [0, 0, 0, 0];
+        },
+        set fillStyle(val: string) {
+          const hit = table[val.trim().toLowerCase()];
+          if (hit) current = hit;
+        },
+        fillRect: () => {},
+        getImageData: () => ({ data: new Uint8ClampedArray(current) }),
+      } as unknown as CanvasRenderingContext2D;
+    });
+    const postMessage = vi.fn();
+    (window as unknown as { KalemAndroidChrome?: { postMessage: typeof postMessage } }).KalemAndroidChrome = { postMessage };
+    try {
+      applyTheme(builtinTheme('utsuwa-light')!);
+      postMessage.mockClear();
+      clearHtml();
+      boot();
+      expect(postMessage).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(postMessage.mock.calls[0][0] as string)).toEqual({
+        argb: 0xffebe6dd | 0,
+        lightIcons: true,
+      });
+    } finally {
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+      delete (window as unknown as { KalemAndroidChrome?: unknown }).KalemAndroidChrome;
+    }
+  });
 });
