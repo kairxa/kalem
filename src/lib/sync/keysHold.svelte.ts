@@ -4,6 +4,7 @@ export type KeysHoldAnswer = (outcome: 'retried' | 'discarded' | 'invalid', orph
 let stands = $state(false);
 let flow = $state<KeysHoldFlow | null>(null);
 let answer: KeysHoldAnswer | null = null;
+let opener = $state.raw<HTMLElement | null>(null);
 
 export const keysHold = {
   get stands() {
@@ -12,10 +13,14 @@ export const keysHold = {
   get flow() {
     return flow;
   },
-  raise(which: KeysHoldFlow, ondone: KeysHoldAnswer): void {
+  get opener() {
+    return opener;
+  },
+  raise(which: KeysHoldFlow, ondone: KeysHoldAnswer, from: HTMLElement | null = null): void {
     stands = true;
     flow = which;
     answer = ondone;
+    opener = from;
   },
   release(ondone: KeysHoldAnswer): void {
     if (answer === ondone) answer = null;
@@ -24,6 +29,7 @@ export const keysHold = {
     const lined = answer;
     answer = null;
     flow = null;
+    opener = null;
     return lined;
   },
   clear(): void {
@@ -33,5 +39,6 @@ export const keysHold = {
     stands = false;
     flow = null;
     answer = null;
+    opener = null;
   },
 };

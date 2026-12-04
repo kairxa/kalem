@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures';
-import { ipcMark, waitForIpc } from '../helpers/ipc';
+import { ipcMark, mock, waitForIpc } from '../helpers/ipc';
 import { openMobileContents, openMobileSample, openMobileScene, openMobileSettings } from '../helpers/mobile';
 import { selectText } from '../helpers/ui';
 
@@ -19,12 +19,50 @@ test.describe('Android phone layout and touch flows', () => {
     await expect(spine).toBeVisible();
     await expect(spine).toHaveAttribute('data-mode', 'bar');
 
-    for (const id of ['contents-toggle', 'mobile-codex-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
+    await expect(page.getByTestId('mobile-codex-toggle')).toHaveCount(0);
+    for (const id of ['contents-toggle', 'mobile-timeline-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box, `${id} bounding box`).not.toBeNull();
       expect(box!.width, `${id} width >= 44`).toBeGreaterThanOrEqual(44);
       expect(box!.height, `${id} height >= 44`).toBeGreaterThanOrEqual(44);
     }
+
+    await openMobileScene(page, 'Platform at Dusk');
+    const viewport = page.viewportSize()!;
+    const midBox = await spine.locator('.m-mid').boundingBox();
+    const saveBox = await spine.getByTestId('save-state').boundingBox();
+    expect(midBox, 'mobile spine .m-mid bounding box').not.toBeNull();
+    expect(saveBox, 'mobile spine save-state bounding box').not.toBeNull();
+    expect(Math.abs(midBox!.x + midBox!.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(4);
+    expect(Math.abs(saveBox!.x + saveBox!.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(4);
+  });
+
+  test.describe('narrow Indonesian phone spine with Sync pill', () => {
+    test.use({ mockConfig: { capabilities: { sync: true }, settings: { locale: 'id' }, sync: { book: 'synced', account: 'trial' } } });
+
+    test('at 320px and 360px, Sync pill stays readable, never clips to zero width, and never intercepts Focus taps', async ({ page }) => {
+      for (const width of [320, 360]) {
+        await page.setViewportSize({ width, height: 740 });
+        await openMobileSample(page);
+        await openMobileScene(page, 'Platform at Dusk');
+
+        const spine = page.getByTestId('mobile-spine');
+        const syncPill = spine.getByTestId('sync-state');
+        const focusBtn = spine.getByTestId('focus-toggle');
+        await expect(syncPill).toBeVisible();
+
+        const pillBox = (await syncPill.boundingBox())!;
+        const focusBox = (await focusBtn.boundingBox())!;
+        expect(pillBox.width, `sync pill width at ${width}px`).toBeGreaterThan(36);
+        expect(pillBox.x + pillBox.width, `sync pill right edge clears focus at ${width}px`).toBeLessThanOrEqual(focusBox.x + 1);
+
+        const hitAtFocusLeft = await page.evaluate(({ x, y }) => {
+          const el = document.elementFromPoint(x, y);
+          return el?.closest('[data-testid]')?.getAttribute('data-testid') ?? null;
+        }, { x: focusBox.x + 2, y: focusBox.y + focusBox.height / 2 });
+        expect(hitAtFocusLeft, `left edge of Focus at ${width}px hits Focus, not sync-state`).toBe('focus-toggle');
+      }
+    });
   });
 
   test('Contents sheet switches scenes, shows touch drag handles, and opens row menus', async ({ page }) => {
@@ -687,7 +725,8 @@ test.describe('Android phone layout and touch flows', () => {
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'phone-land');
     await page.evaluate(() => (window as MobileWindow).__kalemOnImeInset?.(240, false));
     await expect(page.locator('html')).toHaveAttribute('data-kb', 'open');
-    for (const id of ['contents-toggle', 'mobile-codex-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
+    await expect(page.getByTestId('mobile-codex-toggle')).toHaveCount(0);
+    for (const id of ['contents-toggle', 'mobile-timeline-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box, `${id} visible above landscape keyboard`).not.toBeNull();
       expect(box!.y, `${id} top >= 0`).toBeGreaterThanOrEqual(0);
@@ -712,5 +751,50 @@ test.describe('Android phone layout and touch flows', () => {
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'phone-land');
     await expect(page.getByTestId('mobile-spine')).toHaveAttribute('data-mode', 'rail');
     await expect(page.getByTestId('mobile-right-cluster')).toBeVisible();
+  });
+});
+
+test.describe('Android Back with Sync modal sheets', () => {
+  test.use({ mockConfig: { capabilities: { sync: true }, sync: { book: 'synced', account: 'trial' } } });
+
+  test('Android Back swallows non-dismissible KeysSheet and busy PasswordSheet without closing Settings', async ({ page }) => {
+    await openMobileSample(page);
+    await openMobileSettings(page, 'sync');
+    const pressBack = () => page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press() ?? false);
+
+    await page.getByTestId('sync-signout-button').click();
+    await page.getByTestId('confirm-ok').click();
+    await page.getByTestId('sync-signin-open').click();
+    const form = page.getByTestId('sync-signin');
+    await form.getByTestId('sync-signin-login').fill('layang-layang');
+    await form.getByTestId('sync-signin-password').fill('hujan-gerimis-pagi-42');
+    await mock.syncFailKeys(page, 1);
+    await form.getByTestId('sync-signin-submit').click();
+
+    const keysSheet = page.getByTestId('sync-keys-sheet');
+    await expect(keysSheet).toBeVisible();
+    expect(await pressBack()).toBe(true);
+    await expect(keysSheet).toBeVisible();
+    await expect(page.getByTestId('settings-sheet')).toBeVisible();
+
+    await keysSheet.getByTestId('sync-keys-retry').click();
+    await expect(keysSheet).toHaveCount(0);
+
+    await page.getByTestId('sync-password-change-open').click();
+    const passSheet = page.getByTestId('sync-password-sheet');
+    await expect(passSheet).toBeVisible();
+
+    await mock.syncHold(page, 'sync_password_change');
+    await passSheet.getByTestId('sync-password-current').fill('hujan-gerimis-pagi-42');
+    await passSheet.getByTestId('sync-password-action').click();
+    await expect(passSheet).toHaveAttribute('data-modal-locked', 'true');
+
+    expect(await pressBack()).toBe(true);
+    await expect(passSheet).toBeVisible();
+    await expect(page.getByTestId('settings-sheet')).toBeVisible();
+
+    await mock.syncRelease(page);
+    await expect(passSheet).toHaveCount(0);
+    await expect(page.getByTestId('settings-sheet')).toBeVisible();
   });
 });

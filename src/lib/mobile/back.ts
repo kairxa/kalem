@@ -121,13 +121,16 @@ function handleAndroidBack(): boolean {
     });
     const top = modals.at(-1);
     if (top) {
+      if (top.dataset.modalLocked === 'true') return true;
       top.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       return true;
     }
+    if (ui.hasLockedViewModal) return true;
     if (ui.timelineSheet) {
       ui.timelineSheet = false;
       return true;
     }
+    return true;
   }
   if (ui.settingsOpen) {
     ui.settingsOpen = false;

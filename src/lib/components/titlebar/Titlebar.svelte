@@ -38,6 +38,7 @@
   });
 
   function onGear(e: MouseEvent) {
+    if (settingsGearInert) return;
     if (ui.settingsOpen && closeSettings) {
       void closeSettings(e.currentTarget as HTMLElement);
       return;
@@ -77,7 +78,9 @@
       ui.hasViewModal,
   );
   const modal = $derived(ui.settingsOpen || otherModal);
-  const settingsGearInert = $derived(otherModal && !(ui.settingsOpen && ui.hasViewModal && !ui.confirm && !ui.reportOpen));
+  const settingsGearInert = $derived(
+    otherModal && !(ui.settingsOpen && ui.hasViewModal && !ui.hasLockedViewModal && !ui.confirm && !ui.reportOpen),
+  );
 
   function keepSheetFocus(e: MouseEvent) {
     if (modal) e.preventDefault();

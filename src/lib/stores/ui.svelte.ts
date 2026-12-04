@@ -115,6 +115,7 @@ class UiStore {
   timelineFocus = $state<string | null>(null);
   timelineSheet = $state(false);
   viewModalCount = $state(0);
+  viewModalLockedCount = $state(0);
   focus = $state(false);
   settingsOpen = $state(false);
   openConflict: ((id: string, instance?: string) => void) | null = null;
@@ -123,6 +124,10 @@ class UiStore {
 
   get hasViewModal(): boolean {
     return this.viewModalCount > 0;
+  }
+
+  get hasLockedViewModal(): boolean {
+    return this.viewModalLockedCount > 0;
   }
 
   acquireViewModal(): () => void {
@@ -137,6 +142,22 @@ class UiStore {
       if (epoch !== this.#viewModalEpoch) return;
       untrack(() => {
         this.viewModalCount = Math.max(0, this.viewModalCount - 1);
+      });
+    };
+  }
+
+  acquireViewModalLock(): () => void {
+    const epoch = this.#viewModalEpoch;
+    untrack(() => {
+      this.viewModalLockedCount++;
+    });
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      if (epoch !== this.#viewModalEpoch) return;
+      untrack(() => {
+        this.viewModalLockedCount = Math.max(0, this.viewModalLockedCount - 1);
       });
     };
   }
@@ -221,13 +242,14 @@ class UiStore {
     this.toast(
       t('toast.error', { message }),
       'error',
-      this.reportOpen || isExpected
+      this.reportOpen || this.hasLockedViewModal || isExpected
         ? {}
         : {
             ms: 14_000,
             action: {
               label: t('report.this'),
               run: () => {
+                if (this.hasLockedViewModal) return;
                 const active = document.activeElement;
                 const prev = active instanceof HTMLElement && active !== document.body ? active : null;
                 this.settingsOpen = false;
@@ -244,6 +266,7 @@ class UiStore {
     this.timelineSheet = false;
     this.#viewModalEpoch++;
     this.viewModalCount = 0;
+    this.viewModalLockedCount = 0;
     this.toasts = [];
     this.perfOverlay = false;
     if (this.focus) this.setFocus(false);

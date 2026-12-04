@@ -15,7 +15,7 @@ test.describe('Phone Timeline modal isolation', () => {
     await page.getByTestId('timeline-rail-card').first().click();
     await expect(page.getByTestId('timeline-phone-sheet')).toBeVisible();
 
-    for (const id of ['contents-toggle', 'mobile-codex-toggle', 'mobile-timeline-toggle', 'focus-toggle']) {
+    for (const id of ['contents-toggle', 'mobile-timeline-toggle', 'focus-toggle']) {
       const inert = await page.getByTestId(id).evaluate((el) => !!el.closest('[inert]'));
       expect(inert, `${id} inert while phone detail sheet open`).toBe(true);
     }

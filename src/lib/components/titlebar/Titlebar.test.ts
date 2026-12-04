@@ -252,4 +252,43 @@ describe('the Sync pill slot (Sync E4 3a-1, A2)', () => {
     fresh();
     expect(ui.hasViewModal).toBe(false);
   });
+
+  it('keeps settings-open inert when a locked view modal is open over Settings', async () => {
+    const { project } = await import('../../stores/project.svelte');
+    project.info = { id: 'p1', title: 'T', root: '/p' } as typeof project.info;
+    const closeSettings = vi.fn(async () => {});
+    const onsettings = vi.fn();
+    render(Titlebar, { closeSettings, onsettings });
+    await settle();
+
+    ui.settingsOpen = true;
+    const releaseModal = ui.acquireViewModal();
+    await tick();
+    expect(screen.getByTestId('view-tabs').inert).toBe(true);
+    expect(screen.getByTestId('compile-open').inert).toBe(true);
+    expect(screen.getByTestId('settings-open').inert).toBe(false);
+
+    const releaseLock = ui.acquireViewModalLock();
+    await tick();
+    expect(screen.getByTestId('settings-open').inert).toBe(true);
+    await fireEvent.click(screen.getByTestId('settings-open'));
+    expect(closeSettings).not.toHaveBeenCalled();
+    expect(onsettings).not.toHaveBeenCalled();
+
+    releaseLock();
+    await tick();
+    expect(screen.getByTestId('settings-open').inert).toBe(false);
+    await fireEvent.click(screen.getByTestId('settings-open'));
+    expect(closeSettings).toHaveBeenCalledOnce();
+
+    releaseModal();
+    const staleLock = ui.acquireViewModalLock();
+    ui.reset();
+    const freshLock = ui.acquireViewModalLock();
+    staleLock();
+    expect(ui.hasLockedViewModal).toBe(true);
+    expect(ui.viewModalLockedCount).toBe(1);
+    freshLock();
+    expect(ui.hasLockedViewModal).toBe(false);
+  });
 });

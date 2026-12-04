@@ -30,6 +30,7 @@
   let line = $state<SyncMessageKey | null>(null);
   let limit = $state<SyncLimitDevice[] | null>(null);
   let done = $state(false);
+  let submitButton = $state<HTMLButtonElement | null>(null);
 
   const blank = $derived(login.trim() === '' || password === '');
 
@@ -61,7 +62,7 @@
           line = 'sync.flow.kitPendingAdopt';
           break;
         case 'keys_not_saved':
-          keysHold.raise('signin', keysClosed);
+          keysHold.raise('signin', keysClosed, submitButton);
           break;
         case 'keys_unavailable':
           line = 'sync.keys.unavailable';
@@ -87,7 +88,7 @@
   function limitDone(outcome: 'signedIn' | 'expired' | 'keys'): void {
     limit = null;
     if (outcome === 'signedIn') adopt();
-    else if (outcome === 'keys') keysHold.raise('signin', keysClosed);
+    else if (outcome === 'keys') keysHold.raise('signin', keysClosed, submitButton);
     else line = 'sync.signin.limitExpired';
   }
 
@@ -176,7 +177,7 @@
       {/if}
       <p class="visually-hidden" role="status" data-testid="sync-signin-announce">{busy ? ts('sync.busy.signingIn') : ''}</p>
       <div class="actions">
-        <button type="submit" class="act" data-testid="sync-signin-submit" aria-disabled={busy || blank} aria-busy={busy}>
+        <button type="submit" class="act" data-testid="sync-signin-submit" bind:this={submitButton} aria-disabled={busy || blank} aria-busy={busy}>
           {ts('sync.signedOut.signin')}
         </button>
         {#if onrecover}
@@ -200,6 +201,7 @@
   <DeviceLimitSheet
     devices={limit}
     {detail}
+    opener={submitButton}
     onclose={() => (limit = null)}
     onrefresh={(devices) => (limit = devices)}
     ondone={limitDone}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from 'svelte';
-  import { inertSettingsBeneath, portal, sheetKeys } from '../../../components/ui/sheet';
+  import { portal, sheetKeys, viewModal, viewModalLock } from '../../../components/ui/sheet';
   import { t } from '../../../i18n';
 
   let { testid, title, body = '', action, busy = false, line = '', onconfirm, oncancel, returnFocus, details, actions, dismissWhileBusy = false }: {
@@ -24,10 +24,8 @@
 
   $effect(() => {
     if (!sheet || !cancel) return;
-    const restore = inertSettingsBeneath();
     untrack(() => (sheet?.querySelector<HTMLElement>('[data-safe-choice]') ?? cancel)?.focus());
     return () => {
-      restore();
       void tick().then(returnFocus);
     };
   });
@@ -49,6 +47,8 @@
     data-testid={testid}
     tabindex="-1"
     bind:this={sheet}
+    {@attach viewModal}
+    {@attach viewModalLock(busy && !dismissWhileBusy)}
     onkeydown={(e) => sheetKeys(e, sheet, close)}
   >
     <h2 id="{uid}-title">{title}</h2>

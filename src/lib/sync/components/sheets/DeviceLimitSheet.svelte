@@ -1,10 +1,11 @@
 <script lang="ts">
   import { assertNever } from '../../assertNever';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { SyncLimitDevice } from '../../../ipc/types/SyncLimitDevice';
   import { sync } from '../../../ipc/sync';
   import { t } from '../../../i18n';
-  import { portal, sheetKeys, inertSettingsBeneath } from '../../../components/ui/sheet';
+  import { ui } from '../../../stores/ui.svelte';
+  import { portal, sheetKeys, viewModal, viewModalLock } from '../../../components/ui/sheet';
   import { ts } from '../../i18n';
   import { keysHold } from '../../keysHold.svelte';
   import { rejectionKey } from '../../flows/shared';
@@ -34,13 +35,14 @@
   $effect(() => {
     if (!sheet) return;
     const back = untrack(() => opener ?? (document.activeElement as HTMLElement | null));
-    const restore = inertSettingsBeneath();
     untrack(() => {
       sheet?.querySelector<HTMLElement>('input[type="radio"]')?.focus();
     });
     return () => {
-      restore();
-      if (back?.isConnected) back.focus();
+      void tick().then(() => {
+        const lost = !document.activeElement || document.activeElement === document.body;
+        if (lost && !ui.hasViewModal && back?.isConnected) back.focus();
+      });
     };
   });
 
@@ -102,6 +104,8 @@
     tabindex="-1"
     data-testid="sync-limit-sheet"
     bind:this={sheet}
+    {@attach viewModal}
+    {@attach viewModalLock(busy)}
     onkeydown={(e) => sheetKeys(e, sheet, close)}
   >
     <h2 id="{uid}-title" data-testid="sync-limit-heading">{ts('sync.limit.heading')}</h2>

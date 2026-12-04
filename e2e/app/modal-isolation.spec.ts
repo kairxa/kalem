@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { openSample } from '../helpers/ui';
+import { mock } from '../helpers/ipc';
+import { openSample, openSettings } from '../helpers/ui';
 
 async function visibleModalCount(page: Page): Promise<number> {
   return page.locator('[aria-modal="true"]').evaluateAll((els) =>
@@ -144,5 +145,87 @@ test.describe('view-local modal isolation and titlebar focus guard', () => {
 
     await page.keyboard.press('Escape');
     await expect(settings).toHaveCount(0);
+  });
+});
+
+test.describe('Sync modal sub-sheets isolation', () => {
+  test.use({ mockConfig: { capabilities: { sync: true }, sync: { book: 'synced', account: 'trial', syncRoot: 'dropbox' } } });
+
+  test('non-dismissible KeysSheet locks Titlebar (including settings-open) and ignores scrim-click + Escape', async ({ page }) => {
+    await openSample(page);
+    await openSettings(page, 'sync');
+    await page.getByTestId('sync-signout-button').click();
+    await page.getByTestId('confirm-ok').click();
+    await page.getByTestId('sync-signin-open').click();
+    const form = page.getByTestId('sync-signin');
+    await form.getByTestId('sync-signin-login').fill('layang-layang');
+    await form.getByTestId('sync-signin-password').fill('hujan-gerimis-pagi-42');
+    await mock.syncFailKeys(page, 1);
+    await form.getByTestId('sync-signin-submit').click();
+
+    const keysSheet = page.getByTestId('sync-keys-sheet');
+    await expect(keysSheet).toBeVisible();
+    await expect(keysSheet).toHaveAttribute('data-modal-locked', 'true');
+    await assertTitlebarInert(page, true);
+    expect(await page.getByTestId('project-close').evaluate((el) => !!el.closest('[inert]'))).toBe(true);
+
+    await page.mouse.click(200, 300);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+1');
+    await page.keyboard.press('Control+Comma');
+    await expect(keysSheet).toBeVisible();
+    await expect(page.getByTestId('settings-sheet')).toBeVisible();
+
+    await keysSheet.getByTestId('sync-keys-retry').click();
+    await expect(keysSheet).toHaveCount(0);
+    await expect(page.getByTestId('settings-sheet')).toBeVisible();
+    expect(await page.getByTestId('settings-open').evaluate((el) => !!el.closest('[inert]'))).toBe(false);
+  });
+
+  test('busy PasswordSheet locks settings-open and resists scrim-click + Escape until settled', async ({ page }) => {
+    await openSample(page);
+    await openSettings(page, 'sync');
+    await page.getByTestId('sync-password-change-open').click();
+    const sheet = page.getByTestId('sync-password-sheet');
+    await expect(sheet).toBeVisible();
+
+    for (const id of ['view-tabs', 'compile-open', 'project-close']) {
+      expect(await page.getByTestId(id).evaluate((el) => !!el.closest('[inert]'))).toBe(true);
+    }
+    expect(await page.getByTestId('settings-open').evaluate((el) => !!el.closest('[inert]'))).toBe(false);
+
+    await mock.syncHold(page, 'sync_password_change');
+    await sheet.getByTestId('sync-password-current').fill('hujan-gerimis-pagi-42');
+    await sheet.getByTestId('sync-password-action').click();
+    await expect(sheet).toHaveAttribute('data-modal-locked', 'true');
+    await assertTitlebarInert(page, true);
+
+    await page.mouse.click(200, 300);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+2');
+    await expect(sheet).toBeVisible();
+    await expect(page.getByTestId('settings-sheet')).toBeVisible();
+
+    await mock.syncRelease(page);
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByTestId('settings-sheet')).toBeVisible();
+    expect(await page.getByTestId('settings-open').evaluate((el) => !!el.closest('[inert]'))).toBe(false);
+  });
+
+  test('BookSheet keeps Titlebar controls inert while open', async ({ page }) => {
+    await openSample(page);
+    await openSettings(page, 'sync');
+    await page.getByTestId('sync-book-open').getByTestId('sync-book-off').click();
+    const sheet = page.getByTestId('sync-book-stop-sheet');
+    await expect(sheet).toBeVisible();
+
+    for (const id of ['view-tabs', 'compile-open', 'project-close']) {
+      expect(await page.getByTestId(id).evaluate((el) => !!el.closest('[inert]'))).toBe(true);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByTestId('settings-sheet')).toBeVisible();
+    expect(await page.getByTestId('view-tabs').evaluate((el) => !!el.closest('[inert]'))).toBe(false);
   });
 });

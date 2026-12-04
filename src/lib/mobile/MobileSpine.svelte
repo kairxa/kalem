@@ -5,7 +5,6 @@
   import { bubbleGroups, formatItems, itemEnabled, itemLabel, type FormatItem } from '../editor/formatItems';
   import { onViewUpdate } from '../editor/viewUpdates';
   import { t, type MessageKey } from '../i18n';
-  import { codex } from '../stores/codex.svelte';
   import { editorSession, SAVE_HINT } from '../stores/editorSession.svelte';
   import { notes } from '../stores/notes.svelte';
   import { project } from '../stores/project.svelte';
@@ -37,7 +36,6 @@
   };
 
   const active = $derived(editorSession.active);
-  const onCodex = $derived(ui.view === 'codex' || (ui.view === 'write' && codex.isEntry(editorSession.activeId)));
   const hasComment = $derived(notes.comments.length > 0);
   const progressPct = $derived(Math.min(100, Math.round((stats.sessionProgress ?? 0) * 100)));
   const turned = $derived(mobile.hasSelection && ui.view === 'write' && !mobile.contentsOpen && !mobile.marginOpen && !mobile.commentComposer && !mobile.codexCard);
@@ -77,12 +75,17 @@
   const allItems = $derived(turned ? bubbleGroups().flat().filter((item) => item.group !== 'extension') : []);
   const thesaurusItem = $derived(turned ? formatItems().find((item) => item.id === 'thesaurus') : undefined);
   const landItems = $derived(thesaurusItem ? [...allItems, thesaurusItem] : allItems);
-  const narrow = $derived(mobile.viewportWidth > 0 && mobile.viewportWidth <= 400);
+  const overflowIds = $derived.by(() => {
+    const w = mobile.viewportWidth;
+    if (w > 0 && w <= 350) return new Set(['link', 'codex', 'strike', 'code']);
+    if (w > 0 && w <= 420) return new Set(['link', 'codex']);
+    return new Set<string>();
+  });
   const primaryItems = $derived(
-    narrow ? allItems.filter((item) => !['link', 'codex'].includes(item.id)) : allItems,
+    overflowIds.size ? allItems.filter((item) => !overflowIds.has(item.id)) : allItems,
   );
   const overflowItems = $derived([
-    ...(narrow ? allItems.filter((item) => ['link', 'codex'].includes(item.id)) : []),
+    ...(overflowIds.size ? allItems.filter((item) => overflowIds.has(item.id)) : []),
     ...(thesaurusItem ? [thesaurusItem] : []),
   ]);
   const firstNoteIdx = $derived(primaryItems.findIndex((item) => item.id === 'codex' || item.id === 'comment' || item.id === 'footnote'));
@@ -197,17 +200,6 @@
         onclick={() => (mobile.contentsOpen ? mobile.closeContents() : mobile.openContents('manuscript'))}
       >
         <Icon name="binder" size={18} />
-      </button>
-      <button
-        type="button"
-        class="m-btn"
-        class:on={onCodex}
-        tabindex={sheetOpen ? -1 : undefined}
-        aria-label={t('codex.title')}
-        data-testid="mobile-codex-toggle"
-        onclick={() => mobile.openContents('codex')}
-      >
-        <IconTile icon="codex" tint="codex" size="spine" />
       </button>
       <button
         type="button"
@@ -381,20 +373,6 @@
         >
           <Icon name="binder" size={18} />
         </button>
-        <button
-          type="button"
-          class="m-btn"
-          class:on={onCodex}
-          tabindex={sheetOpen || timelineDetailOnly ? -1 : undefined}
-          aria-label={t('codex.title')}
-          data-testid="mobile-codex-toggle"
-          onclick={() => {
-            if (ui.hasViewModal) return;
-            mobile.openContents('codex');
-          }}
-        >
-          <IconTile icon="codex" tint="codex" size="spine" />
-        </button>
         {#if !isTablet}
           <button
             type="button"
@@ -494,21 +472,34 @@
     bottom: var(--kb, 0px);
     height: var(--mobile-spine-h, 56px);
     z-index: 26;
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr minmax(0, auto) 1fr;
     align-items: center;
-    justify-content: space-between;
     gap: 6px;
     padding: 0 8px;
     background: var(--bg-rail);
     border-top: 1px solid var(--line-soft);
     user-select: none;
   }
+  .m-spine > .m-grp:first-child {
+    justify-self: start;
+  }
+  .m-spine > .m-mid {
+    justify-self: center;
+    max-width: 100%;
+  }
+  .m-spine > .m-grp:last-child {
+    justify-self: end;
+  }
   .m-spine.tablet {
+    display: flex;
+    justify-content: space-between;
     height: 64px;
     padding: 0 14px;
     gap: 12px;
   }
   .m-spine.turned {
+    display: flex;
     justify-content: center;
     gap: 2px;
     padding: 0 6px;
@@ -603,6 +594,7 @@
     z-index: 2;
     margin-left: 0;
     min-width: 0;
+    max-width: 100%;
     padding: 0;
     gap: 4px;
     font-size: 12px;
@@ -611,6 +603,14 @@
     height: 18px;
     display: inline-flex;
     align-items: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .m-status-row :global([data-testid='sync-state'] span) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .m-status-row :global([data-testid='sync-state'][data-kind='synced'] i) {
     display: none;
@@ -630,6 +630,14 @@
     height: 18px;
     color: var(--ink-2);
     white-space: nowrap;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .m-save span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .m-save i {
     width: 5px;
@@ -654,7 +662,8 @@
     background: var(--shu);
   }
   .m-bar {
-    width: min(104px, 85%);
+    width: 104px;
+    max-width: 100%;
     height: 1px;
     border-radius: 2px;
     background: color-mix(in oklch, var(--ink-3) 40%, transparent);
@@ -733,15 +742,47 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    flex: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   .m-vw {
+    flex: none;
+    white-space: nowrap;
     min-height: 44px;
     padding: 0 11px;
     border-radius: 8px;
     font-size: 14px;
     color: var(--ink-3);
     position: relative;
+  }
+  @media (max-width: 400px) {
+    .m-spine {
+      gap: 4px;
+      padding: 0 4px;
+    }
+    .m-grp {
+      gap: 0;
+    }
+  }
+  @media (max-width: 390px) {
+    .m-status-row:has(:global([data-testid='sync-state'])) {
+      flex-direction: column;
+      height: auto;
+      min-height: 0;
+      gap: 0;
+    }
+    .m-status-row:has(:global([data-testid='sync-state'])) .m-save,
+    .m-status-row:has(:global([data-testid='sync-state'])) :global([data-testid='sync-state']) {
+      font-size: 11px;
+      line-height: 14px;
+      height: 14px;
+      min-height: 14px;
+    }
+    .m-status-row:has(:global([data-testid='sync-state'])) :global([data-testid='sync-state'][data-kind='synced'])::before {
+      display: none;
+    }
   }
   .m-vw.on {
     color: var(--ink);

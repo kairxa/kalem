@@ -327,7 +327,7 @@ html[data-platform='android'] [data-testid='sync-state']::after {
 }
 
 html[data-platform='android'] .m-status-row [data-testid='sync-state']::after {
-  inset: -6px -8px -20px -8px;
+  inset: -6px 0 -20px 0;
 }
 
 html[data-platform='android'] .tb-icon,

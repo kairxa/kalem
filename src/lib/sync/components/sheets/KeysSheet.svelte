@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { t } from '../../../i18n';
   import { KalemError } from '../../../ipc';
   import { sync } from '../../../ipc/sync';
-  import { portal, sheetKeys, inertSettingsBeneath } from '../../../components/ui/sheet';
+  import { ui } from '../../../stores/ui.svelte';
+  import { portal, sheetKeys, viewModal, viewModalLock } from '../../../components/ui/sheet';
   import { ts } from '../../i18n';
   import { keysHold, type KeysHoldAnswer, type KeysHoldFlow } from '../../keysHold.svelte';
 
@@ -29,13 +30,14 @@
   $effect(() => {
     if (!sheet) return;
     const back = untrack(() => opener ?? (document.activeElement as HTMLElement | null));
-    const restore = inertSettingsBeneath();
     untrack(() => {
       sheet?.querySelector<HTMLElement>('[data-testid="sync-keys-retry"]')?.focus();
     });
     return () => {
-      restore();
-      if (back?.isConnected) back.focus();
+      void tick().then(() => {
+        const lost = !document.activeElement || document.activeElement === document.body;
+        if (lost && !ui.hasViewModal && back?.isConnected) back.focus();
+      });
     };
   });
 
@@ -105,6 +107,8 @@
     tabindex="-1"
     data-testid="sync-keys-sheet"
     bind:this={sheet}
+    {@attach viewModal}
+    {@attach viewModalLock(true)}
     onkeydown={(e) => sheetKeys(e, sheet, stay)}
   >
     <h2 id="{uid}-title">{ts('sync.keys.saveFailed')}</h2>

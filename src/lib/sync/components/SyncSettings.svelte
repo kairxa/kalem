@@ -187,6 +187,7 @@
 {#if keysHold.stands}
   <KeysSheet
     flow={keysHold.flow ?? 'signin'}
+    opener={keysHold.opener}
     ondone={(outcome, orphaned) => {
       keysHold.take()?.(outcome, orphaned);
     }}

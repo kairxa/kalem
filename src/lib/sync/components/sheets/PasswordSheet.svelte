@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import { t } from '../../../i18n';
-  import { portal, sheetKeys, inertSettingsBeneath } from '../../../components/ui/sheet';
+  import { ui } from '../../../stores/ui.svelte';
+  import { portal, sheetKeys, viewModal, viewModalLock } from '../../../components/ui/sheet';
   import { ts } from '../../i18n';
   import NewPassword from '../NewPassword.svelte';
 
@@ -58,13 +59,14 @@
   $effect(() => {
     if (!sheet) return;
     const back = untrack(() => opener ?? (document.activeElement as HTMLElement | null));
-    const restore = inertSettingsBeneath();
     untrack(() => {
       sheet?.querySelector<HTMLElement>('input')?.focus();
     });
     return () => {
-      restore();
-      if (back?.isConnected) back.focus();
+      void tick().then(() => {
+        const lost = !document.activeElement || document.activeElement === document.body;
+        if (lost && !ui.hasViewModal && back?.isConnected) back.focus();
+      });
     };
   });
 
@@ -103,6 +105,8 @@
     tabindex="-1"
     data-testid={testid}
     bind:this={sheet}
+    {@attach viewModal}
+    {@attach viewModalLock(busy)}
     onkeydown={(e) => sheetKeys(e, sheet, close)}
   >
     <h2 id="{uid}-title">{title}</h2>

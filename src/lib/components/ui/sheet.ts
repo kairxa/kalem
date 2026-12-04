@@ -9,6 +9,21 @@ export function viewModal(_node: HTMLElement): () => void {
   return ui.acquireViewModal();
 }
 
+export function viewModalLock(locked: boolean): (node: HTMLElement) => void | (() => void) {
+  return (node: HTMLElement) => {
+    if (!locked) {
+      delete node.dataset.modalLocked;
+      return;
+    }
+    node.dataset.modalLocked = 'true';
+    const release = ui.acquireViewModalLock();
+    return () => {
+      delete node.dataset.modalLocked;
+      release();
+    };
+  };
+}
+
 export function focusDialog(node: HTMLElement): () => void {
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   queueMicrotask(() => {
@@ -68,24 +83,6 @@ export function trapSheetTab(e: KeyboardEvent, root: HTMLElement | null, list: H
     e.preventDefault();
     first.focus();
   }
-}
-
-const settingsHolds = new WeakMap<HTMLElement, { count: number; wasInert: boolean }>();
-
-export function inertSettingsBeneath(): () => void {
-  const root = document.querySelector<HTMLElement>('[data-testid="settings-sheet"]');
-  if (!root) return () => {};
-  const hold = settingsHolds.get(root) ?? { count: 0, wasInert: root.inert };
-  hold.count++;
-  settingsHolds.set(root, hold);
-  root.inert = true;
-  return () => {
-    hold.count--;
-    if (hold.count === 0) {
-      root.inert = hold.wasInert;
-      settingsHolds.delete(root);
-    }
-  };
 }
 
 export function sheetKeys(e: KeyboardEvent, root: HTMLElement | null, close: () => void): void {
