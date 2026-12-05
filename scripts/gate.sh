@@ -67,7 +67,7 @@ real_disk_timing() {
   (cd src-tauri && cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 --nocapture timing_tests::real_disk::)
 }
 
-BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-sync-(engine|crypto)/Cargo\.toml|crates/kalem-installer/|(\.cargo|src-tauri/\.cargo)/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|core/ai|mcp|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|scripts/(build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-staging\.sh|build-receipt\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
+BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-sync-(engine|crypto)/Cargo\.toml|crates/kalem-installer/|(\.cargo|src-tauri/\.cargo)/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|core/ai|mcp|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|scripts/(build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-staging\.sh|build-receipt\.ts|web-build\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
 ANDROID_PATHS='^(src-tauri/(gen/android/|src/mobile/|tauri\.android\.conf\.json$)|scripts/(android-[^/]+|build-android\.sh|sign-android\.sh|check-android[^/]+)$)'
 android_paths_changed() {
   local changed
@@ -252,6 +252,11 @@ remote_e2e_step_key() {
   fi
   return 0
 }
+remote_e2e_supports() {
+  local runner=$1 cap=$2 caps
+  caps=$("$runner" capabilities 2>/dev/null) || return 1
+  grep -qxF -- "$cap" <<<"$caps"
+}
 # remote_e2e_clear_partial: remove partial remote outputs before falling back to local.
 remote_e2e_clear_partial() {
   rm -f "$logs"/e2e-inventory.json "$logs"/e2e-changed.json "$logs"/e2e-affected.json "$logs"/e2e-rest.json \
@@ -266,10 +271,15 @@ remote_e2e_run_only() {
   local runner=$1 tree_h=$2 local_env=$3
   shift 3
   local file_id base_env fp_out
+  local -a extra=()
   file_id=$(remote_e2e_file_id "$runner")
   base_env="${local_env}-remote-${file_id}"
   fp_out="$logs/remote-e2e-fingerprint.txt"
   rm -f "$fp_out"
+  if [ -n "${run:-}" ] && remote_e2e_supports "$runner" session; then
+    extra+=(--session "$run")
+    : >"$logs/.remote-e2e-session"
+  fi
   echo "remote e2e: running via $runner"
   "$runner" run \
     --repo "$PWD" \
@@ -282,6 +292,7 @@ remote_e2e_run_only() {
     --burn-base "$burn_base" \
     --historical "$historical" \
     --fp-out "$fp_out" \
+    "${extra[@]}" \
     -- "$@"
 }
 # remote_e2e_finalize_or_fallback <runner> <rc> <local-fn> <tree-hash> <local-env> <local-key> <scope...>:
@@ -344,24 +355,96 @@ remote_e2e_dispatch() {
   rc=$?
   remote_e2e_finalize_or_fallback "$runner" "$rc" "$local_fn" "$tree_h" "$local_env" "$local_key" "$@"
 }
+remote_e2e_review_dispatch() {
+  local conf=$1 local_fn=$2 tree_h=$3 local_env=$4 local_key=$5
+  shift 5
+  local runner err rc=0 file_id fp_out live_fp_hash
+  local -a extra=()
+  err=$(remote_e2e_runner "$conf" 2>&1 >/dev/null); rc=$?
+  if [ "$rc" = 1 ]; then
+    "$local_fn"
+    return $?
+  fi
+  if [ "$rc" != 0 ]; then
+    echo "remote e2e review: falling back to local ($err)"
+    printf '%s\n' "$local_key" >"$logs/.e2e-review-key-override"
+    "$local_fn"
+    return $?
+  fi
+  runner=$(remote_e2e_runner "$conf")
+  if ! remote_e2e_supports "$runner" playwright-e2e-review; then
+    "$local_fn"
+    return $?
+  fi
+  file_id=$(remote_e2e_file_id "$runner")
+  fp_out="$logs/remote-e2e-review-fingerprint.txt"
+  rm -f "$fp_out" "$logs/review-output" "$logs/.e2e-review-key-override"
+  rm -rf "$logs/.remote-review-artifacts"
+  if [ -n "${run:-}" ] && remote_e2e_supports "$runner" session; then
+    extra+=(--session "$run")
+    : >"$logs/.remote-e2e-session"
+  fi
+  echo "remote e2e review: running via $runner"
+  "$runner" run-review \
+    --repo "$PWD" \
+    --logs "$logs" \
+    --run "$run" \
+    --fp-out "$fp_out" \
+    "${extra[@]}" \
+    -- "$@"; rc=$?
+  if [ "$rc" = 75 ]; then
+    echo "remote e2e review: runner unavailable or preempted (exit 75); falling back to local"
+    rm -f "$fp_out" "$logs/review-output"
+    rm -rf "$logs/.remote-review-artifacts"
+    printf '%s\n' "$local_key" >"$logs/.e2e-review-key-override"
+    "$local_fn"
+    return $?
+  fi
+  if [ "$rc" = 0 ] && [ ! -s "$fp_out" ]; then
+    echo "remote e2e review: runner exited 0 without fingerprint; refusing fake PASS and falling back to local"
+    rm -f "$fp_out" "$logs/review-output"
+    rm -rf "$logs/.remote-review-artifacts"
+    printf '%s\n' "$local_key" >"$logs/.e2e-review-key-override"
+    "$local_fn"
+    return $?
+  fi
+  if [ -s "$fp_out" ]; then
+    live_fp_hash=$(remote_e2e_hash_text "$(cat "$fp_out")")
+    printf '%s\n' "${tree_h}-${local_env}-remote-${file_id}-${live_fp_hash}" >"$logs/.e2e-review-key-override"
+  fi
+  return "$rc"
+}
 # ---- Opt-in remote build runner (outside the repo) ----
 # Reads an optional $state/remote-build.conf in the remote-e2e.conf format (runner=<path>,
-# blank lines, `#` comments, a leading `~/`). Without the file, the three heavy build steps
-# (build-win, build-linux, staging build order) run locally unchanged. When configured, the
-# runner's `fingerprint` output is hashed into those steps' reuse keys only, and
-# `run --step <id> --repo <path> --flavour both` must leave the step's artifacts in this
-# checkout's target/ (remote_build_verify lists them) and return 0=PASS, 75=unavailable, busy
-# or preempted (falls back to local under the local key), anything else=a real build FAIL.
-declare -A REMOTE_BUILD_ID=(["build-win"]=build-win ["build-linux"]=build-linux ["staging build order"]=staging-build-order)
+# blank lines, `#` comments, a leading `~/`). Without the file, the build and Rust steps
+# run locally unchanged. When configured, the runner's `fingerprint` output is hashed into
+# the supported steps' reuse keys, and `run --step <id> --repo <path>` must leave the step's
+# artifacts in this checkout's target/ (remote_build_verify lists them) and return 0=PASS,
+# 75=unavailable, busy or preempted (falls back to local under the local key), anything else=FAIL.
+declare -A REMOTE_BUILD_ID=(
+  ["build-win"]=build-win
+  ["build-linux"]=build-linux
+  ["staging build order"]=staging-build-order
+  ["cargo clippy"]=cargo-clippy
+  ["cargo clippy (Windows)"]=cargo-clippy-windows
+  ["cargo test (engine)"]=cargo-test-engine
+  ["cargo test"]=cargo-test
+  ["cargo test --features ai"]=cargo-test-ai
+  ["cargo test (sync)"]=cargo-test-sync
+  ["xbuild-spike"]=xbuild-spike
+)
+declare -A REMOTE_BUILD_CAPS=()
 REMOTE_BUILD_STATE="" REMOTE_BUILD_RUNNER="" REMOTE_BUILD_FILE_ID="" REMOTE_BUILD_FP_TEXT="" REMOTE_BUILD_ERR="" REMOTE_BUILD_SUFFIX=""
 remote_build_conf() {
   local s=${state:-${KALEM_CHECK_STATE:-${KALEM_CHECK_LOGS:-${XDG_CACHE_HOME:-$HOME/.cache}/kalem-check-m1}}}
   printf '%s/remote-build.conf\n' "$s"
 }
 remote_build_runner() { remote_e2e_runner "${1:-$(remote_build_conf)}"; }
+remote_build_supports() { [ "${REMOTE_BUILD_CAPS[$1]:-0}" = 1 ]; }
 remote_build_init() {
-  local conf=$1 run_id=$2 runner err rc=0 fp_hash
+  local conf=$1 run_id=$2 runner err rc=0 fp_hash caps cap
   REMOTE_BUILD_STATE="absent" REMOTE_BUILD_RUNNER="" REMOTE_BUILD_FILE_ID="" REMOTE_BUILD_FP_TEXT="" REMOTE_BUILD_ERR="" REMOTE_BUILD_SUFFIX=""
+  REMOTE_BUILD_CAPS=()
   err=$(remote_build_runner "$conf" 2>&1 >/dev/null); rc=$?
   if [ "$rc" = 1 ]; then
     return 1
@@ -376,6 +459,15 @@ remote_build_init() {
   REMOTE_BUILD_STATE="ok"
   REMOTE_BUILD_RUNNER=$runner
   REMOTE_BUILD_FILE_ID=$(remote_e2e_file_id "$runner")
+  if caps=$("$runner" capabilities 2>/dev/null) && [ -n "$caps" ]; then
+    while IFS= read -r cap; do
+      [ -n "$cap" ] && REMOTE_BUILD_CAPS[$cap]=1
+    done <<<"$caps"
+  else
+    REMOTE_BUILD_CAPS[build-win]=1
+    REMOTE_BUILD_CAPS[build-linux]=1
+    REMOTE_BUILD_CAPS[staging-build-order]=1
+  fi
   if REMOTE_BUILD_FP_TEXT=$("$runner" fingerprint 2>/dev/null) && [ -n "$REMOTE_BUILD_FP_TEXT" ]; then
     fp_hash=$(remote_e2e_hash_text "$REMOTE_BUILD_FP_TEXT")
     REMOTE_BUILD_SUFFIX="-remote-$REMOTE_BUILD_FILE_ID-$fp_hash"
@@ -384,6 +476,23 @@ remote_build_init() {
     REMOTE_BUILD_SUFFIX="-remote-$REMOTE_BUILD_FILE_ID-unmeasured-$run_id"
   fi
   return 0
+}
+remote_session_end() {
+  local build_runner="" e2e_runner=""
+  if [ -n "${logs:-}" ] && [ -f "$logs/.remote-build-session" ]; then
+    build_runner=${REMOTE_BUILD_RUNNER:-}
+    [ -n "$build_runner" ] || build_runner=$(remote_build_runner "$(remote_build_conf)" 2>/dev/null || true)
+    if [ -n "$build_runner" ] && [ -n "${run:-}" ]; then
+      "$build_runner" end-session --session "$run" >/dev/null 2>&1 || true
+    fi
+    rm -f "$logs/.remote-build-session"
+  fi
+  if [ -n "${logs:-}" ] && [ -f "$logs/.remote-e2e-session" ]; then
+    if [ -n "${run:-}" ] && e2e_runner=$(remote_e2e_runner "$(remote_e2e_conf)" 2>/dev/null); then
+      "$e2e_runner" end-session --session "$run" >/dev/null 2>&1 || true
+    fi
+    rm -f "$logs/.remote-e2e-session"
+  fi
 }
 repo_version() { sed -n 's/^  "version": "\(.*\)",$/\1/p' src-tauri/tauri.conf.json; }
 # remote_build_clear <id>: empties the step's output folders before the runner fills them, so
@@ -405,12 +514,23 @@ remote_build_safe_dir() {
 }
 remote_build_clear() {
   local f=${KALEM_FLAVOURS_DIR:-src-tauri/target/flavours} fl=${KALEM_FLAVOURS_LINUX_DIR:-src-tauri/target/flavours-linux}
+  local fx=${fixtures:-${KALEM_COMPILE_FIXTURES_OUT:-src-tauri/target/compile-fixtures}}
   local root rel d leftover
   local -a rels=()
   case $1 in
     build-win) root=$f; rels=(plain ai stub) ;;
     build-linux) root=$fl; rels=(plain ai) ;;
     staging-build-order) root=$f; rels=(staging/order) ;;
+    cargo-test)
+      [ ! -L "$fx" ] || { echo "remote build: compile-fixtures path '$fx' is a symlink" >&2; return 1; }
+      rm -rf -- "$fx"
+      return 0 ;;
+    cargo-test-sync)
+      rm -f "$logs/cargo-test-sync.out" "$logs/sync-seen.tsv"
+      : >"$logs/sync-seen.tsv"
+      return 0 ;;
+    cargo-clippy|cargo-clippy-windows|cargo-test-engine|cargo-test-ai|xbuild-spike)
+      return 0 ;;
     *) echo "remote build: unknown step id '$1'" >&2; return 1 ;;
   esac
   if [ -z "${KALEM_FLAVOURS_DIR:-}" ] && [ -z "${KALEM_FLAVOURS_LINUX_DIR:-}" ]; then
@@ -434,6 +554,7 @@ remote_build_clear() {
 # remote_build_missing <id>: prints the first expected output that is missing, empty, or a symlink.
 remote_build_missing() {
   local f=${KALEM_FLAVOURS_DIR:-src-tauri/target/flavours} fl=${KALEM_FLAVOURS_LINUX_DIR:-src-tauri/target/flavours-linux}
+  local fx=${fixtures:-${KALEM_COMPILE_FIXTURES_OUT:-src-tauri/target/compile-fixtures}}
   local v p
   v=$(repo_version)
   local -a want=()
@@ -444,6 +565,13 @@ remote_build_missing() {
     build-linux) want=("$fl/plain/kalem" "$fl/plain/kalem_${v}_amd64.deb" "$fl/plain/build-receipt.json"
       "$fl/ai/kalem" "$fl/ai/kalem-mcp" "$fl/ai/kalem-ai_${v}_amd64.deb" "$fl/ai/build-receipt.json") ;;
     staging-build-order) want=("$f/staging/order/kalem.exe" "$f/staging/order/plain-control.exe" "$f/staging/order/build-receipt.json") ;;
+    cargo-test)
+      [ -d "$fx" ] && [ ! -L "$fx" ] && [ -n "$(find "$fx" -type f -name '*.epub' -size +0c -print -quit 2>/dev/null)" ] && return 1
+      printf '%s/*.epub\n' "$fx"; return 0 ;;
+    cargo-test-sync)
+      want=("$logs/cargo-test-sync.out") ;;
+    cargo-clippy|cargo-clippy-windows|cargo-test-engine|cargo-test-ai|xbuild-spike)
+      return 1 ;;
     *) printf 'an unknown step id %s\n' "$1"; return 0 ;;
   esac
   for p in "${want[@]}"; do
@@ -473,21 +601,24 @@ remote_build_verify_receipts() {
     staging-build-order)
       bun scripts/build-receipt.ts verify --dest "$f/staging/order" --kind staging-order --version "$v" \
         plain-control.exe kalem.exe ;;
+    cargo-clippy|cargo-clippy-windows|cargo-test-engine|cargo-test|cargo-test-ai|cargo-test-sync|xbuild-spike)
+      return 0 ;;
     *) return 1 ;;
   esac
 }
 # remote_build_check <id>: re-runs, on this machine, the checks the local build makes inside
-# its own script (the stubs' purity scan, the staging order scan); the later gate steps
-# (exe + setup exist, both no-AI gates) re-check the rest as they do after a local build.
+# its own script (the stubs' purity scan, the staging order scan, sync floor); the later gate steps
+# (exe + setup exist, both no-AI gates, epubcheck, ts-rs types clean) re-check the rest.
 remote_build_check() {
   local f=${KALEM_FLAVOURS_DIR:-src-tauri/target/flavours}
   case $1 in
     build-win) scripts/build-stub-win.sh --verify --dest "$f/stub" ;;
     staging-build-order) bun scripts/check-noai.ts --staging-order "$f/staging/order/plain-control.exe" "$f/staging/order/kalem.exe" ;;
+    cargo-test-sync) check_sync_floor "$logs/cargo-test-sync.out" "$logs/sync-seen.tsv" ;;
   esac
 }
 # remote_build_dispatch <step-name> <local-key> <local command...>: runs the step on the
-# configured runner, or the local command when the runner is absent, invalid, answers 75,
+# configured runner, or the local command when the runner is absent, unsupported, invalid, answers 75,
 # drifts in fingerprint, or returns 0 without valid receipt-bound artifacts (then the step
 # files under <local-key>, never the remote one).
 remote_build_dispatch() {
@@ -495,6 +626,7 @@ remote_build_dispatch() {
   shift 2
   local id=${REMOTE_BUILD_ID[$name]:-} conf runner file_id fp_text rc=0 missing override
   local post_file_id post_fp_text
+  local -a run_args=()
   [ -n "$id" ] || { echo "remote build: gate bug: '$name' has no runner step id"; return 2; }
   override="$logs/.remote-build-key-$id"
   rm -f "$override"
@@ -503,6 +635,10 @@ remote_build_dispatch() {
     remote_build_init "$conf" "${run:-dispatch}" || true
   fi
   if [ "$REMOTE_BUILD_STATE" = "absent" ]; then
+    "$@"
+    return $?
+  fi
+  if [ "$REMOTE_BUILD_STATE" = "ok" ] && ! remote_build_supports "$id"; then
     "$@"
     return $?
   fi
@@ -519,8 +655,19 @@ remote_build_dispatch() {
     echo "remote build: cannot clear $id output folders; refusing stale artifacts" >&2
     return 1
   fi
+  run_args=(run --step "$id" --repo "$PWD")
+  case "$id" in
+    build-win|build-linux|staging-build-order)
+      run_args+=(--flavour both) ;;
+    cargo-test-sync)
+      run_args+=(--sync-repo "${REMOTE_SYNC_REPO:-}" --sync-head "${REMOTE_SYNC_HEAD:-}" --cap-out "$logs/cargo-test-sync.out" --seen-out "$logs/sync-seen.tsv") ;;
+  esac
+  if [ -n "${run:-}" ] && remote_build_supports session; then
+    run_args+=(--session "$run")
+    : >"$logs/.remote-build-session"
+  fi
   echo "remote build: running $id via $runner"
-  "$runner" run --step "$id" --repo "$PWD" --flavour both; rc=$?
+  "$runner" "${run_args[@]}"; rc=$?
   if [ "$rc" = 0 ]; then
     local post_fp_rc=0
     post_file_id=$(remote_e2e_file_id "$runner")
@@ -923,7 +1070,7 @@ inputs_of() {
       # vite bundles index.html and the src/ graph (whose static imports reach the src-tauri
       # resources; the dead mock-ipc branch still parses the fixture jsons) and copies public/
       printf '%s\n' src public index.html src-tauri/resources src-tauri/tests/fixtures vite.config.ts \
-        svelte.config.js tsconfig.json package.json bun.lock "$SELF" ;;
+        svelte.config.js tsconfig.json package.json bun.lock scripts/web-build.ts "$SELF" ;;
     "bundle")
       # the script over the dist outputs (files_id), reading the AI command names for the startup-set check
       printf '%s\n' scripts/check-bundle.ts src/lib/ipc/types/ai-commands.ts "$SELF" ;;
@@ -935,23 +1082,24 @@ inputs_of() {
       printf '%s\n' scripts/check-noai.ts scripts/release.ts scripts/build-receipt.ts src/lib/ipc/types src/lib/ai/i18n src/lib/i18n src/lib/sync/i18n \
         src-tauri/resources/ai src-tauri/tests/fixtures/update crates/kalem-sync-engine crates/kalem-sync-crypto "$SELF" \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
-    "staging build order"|"build-win")
-      # The order test builds the same sources and also runs the staging marker scan.
-      if [[ $1 == "staging build order" ]]; then
-        printf '%s\n' scripts/build-staging.sh scripts/build-receipt.ts scripts/disk-guard.sh scripts/check-noai.ts scripts/release.ts
-      else
-        printf '%s\n' scripts/build-win.sh scripts/build-stub-win.sh scripts/build-receipt.ts crates/kalem-installer
-      fi
+    "staging build order")
+      # The order test verifies staging-flag env invalidation with a minimal fixture dist,
+      # independent of frontend src/ and public/ edits.
+      printf '%s\n' scripts/build-staging.sh scripts/build-receipt.ts scripts/disk-guard.sh scripts/check-noai.ts scripts/release.ts \
+        src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/sync-args.json "$SELF" \
+        ':(exclude)src-tauri/gen/android' ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+    "build-win")
       # the Tauri build: the frontend (as `web build`) plus the whole backend (code, resources,
       # configs, capabilities, icons) and the engine crate it resolves with, driven by the script;
       # release app builds never enable `sim` or compile tests, so src/sim/ is excluded
-      printf '%s\n' src public index.html src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto vite.config.ts \
+      printf '%s\n' scripts/build-win.sh scripts/build-stub-win.sh scripts/build-receipt.ts scripts/web-build.ts crates/kalem-installer \
+        src public index.html src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto vite.config.ts \
         svelte.config.js tsconfig.json package.json bun.lock "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "build-linux")
       # as build-win, driven by its script (which runs disk-guard.sh first); src/sim/ is excluded
       printf '%s\n' src public index.html src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto vite.config.ts \
-        svelte.config.js tsconfig.json package.json bun.lock scripts/build-linux.sh scripts/build-receipt.ts \
+        svelte.config.js tsconfig.json package.json bun.lock scripts/build-linux.sh scripts/build-receipt.ts scripts/web-build.ts \
         scripts/disk-guard.sh "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "xbuild-spike")
@@ -976,6 +1124,7 @@ BUILD_STEPS=("build-win" "exe + setup exist" "no-AI gate")
 RELEASE_ONLY_STEPS=("playwright e2e review" "playwright perf" "build-linux" "no-AI gate (Linux)" "xbuild-spike" "staging build order")
 ALL_STEPS=("${FAST_STEPS[@]}" "${COMMIT_ONLY_STEPS[@]}" "${BUILD_STEPS[@]}" "${RELEASE_ONLY_STEPS[@]}")
 declare -A stepkey0=()
+declare -A step_local_key=()
 
 if [ "$plan" = 1 ]; then
   echo "mode:   $mode"
@@ -1010,15 +1159,18 @@ if [ "$plan" = 1 ]; then
   fi
   remote_conf=$(remote_e2e_conf)
   if remote_runner=$(remote_e2e_runner "$remote_conf" 2>/dev/null); then
-    echo "remote e2e: $remote_runner (from $remote_conf; keys 'playwright e2e' only, falls back to local)"
+    e2e_caps="playwright e2e"
+    remote_e2e_supports "$remote_runner" playwright-e2e-review && e2e_caps="$e2e_caps, playwright e2e review"
+    echo "remote e2e: $remote_runner (from $remote_conf; keys $e2e_caps, falls back to local)"
   elif [ -e "$remote_conf" ]; then
     echo "remote e2e: invalid config at $remote_conf (will fall back to local)"
   else
     echo "remote e2e: off (no $remote_conf)"
   fi
   remote_conf=$(remote_build_conf)
-  if remote_runner=$(remote_build_runner "$remote_conf" 2>/dev/null); then
-    echo "remote build: $remote_runner (from $remote_conf; keys 'build-win', 'build-linux' and 'staging build order' only, falls back to local)"
+  if remote_build_init "$remote_conf" plan >/dev/null 2>&1; then
+    build_caps=$(printf '%s\n' "${!REMOTE_BUILD_CAPS[@]}" | LC_ALL=C sort | paste -sd, - | sed 's/,/, /g')
+    echo "remote build: $REMOTE_BUILD_RUNNER (from $remote_conf; capabilities: $build_caps; falls back to local)"
   elif [ -e "$remote_conf" ]; then
     echo "remote build: invalid config at $remote_conf (will fall back to local)"
   else
@@ -1248,15 +1400,19 @@ ledger_add() {
 # when a quick check went red first, so neither can shadow a PASS on the same inputs).
 latest_pass() {
   [ -s "$history" ] || return 1
-  awk -F'\t' -v k="${stepkey0[$1]:-$key0}" -v m="$mode" -v s="$1" '
-    $1 == k && $2 == m && $4 == s && $5 != "REUSED" && $5 != "SKIP" { r = $5; id = $3; o = ($7 == "" ? "-" : $7) }
+  local k=${stepkey0[$1]:-$key0}
+  local lk=${step_local_key[$1]:-}
+  awk -F'\t' -v k="$k" -v lk="$lk" -v m="$mode" -v s="$1" '
+    ($1 == k || (lk != "" && $1 == lk)) && $2 == m && $4 == s && $5 != "REUSED" && $5 != "SKIP" { r = $5; id = $3; o = ($7 == "" ? "-" : $7) }
     END { if (r == "PASS") { print id "\t" o; ok = 1 } exit !ok }' "$history"
 }
 
 # fails_on_key <step>: how many times the step went red on this step's key and mode
 fails_on_key() {
   [ -s "$history" ] || { echo 0; return; }
-  awk -F'\t' -v k="${stepkey0[$1]:-$key0}" -v m="$mode" -v s="$1" '$1 == k && $2 == m && $4 == s && $5 == "FAIL" { n++ } END { print n + 0 }' "$history"
+  local k=${stepkey0[$1]:-$key0}
+  local lk=${step_local_key[$1]:-}
+  awk -F'\t' -v k="$k" -v lk="$lk" -v m="$mode" -v s="$1" '($1 == k || (lk != "" && $1 == lk)) && $2 == m && $4 == s && $5 == "FAIL" { n++ } END { print n + 0 }' "$history"
 }
 
 # can_reuse <step>: exit 0 and print the run that passed it when that PASS can stand for this
@@ -1640,6 +1796,7 @@ scripts/build-win.sh
 scripts/build-linux.sh
 scripts/build-staging.sh
 scripts/build-receipt.ts
+scripts/web-build.ts
 scripts/build-mac.sh
 scripts/build-android.sh
 scripts/release.ts
@@ -1910,6 +2067,11 @@ FILES
   t_round scripts/release.ts "staging build order" "build-win"
   t_round scripts/disk-guard.sh "staging build order" "build-win"
   t_round src-tauri/tauri.staging.conf.json "staging build order" "names dataset"
+  t_round src/lib/other.ts "build-win" "staging build order"
+  t_round public/theme-boot.js "build-win" "staging build order"
+  t_round scripts/web-build.ts "web build" "staging build order" "names dataset"
+  t_round scripts/web-build.ts "build-win" "staging build order" "names dataset"
+  t_round scripts/web-build.ts "build-linux" "staging build order" "names dataset"
   t_round docs/themes.md "vitest" "cargo clippy"
   t_round docs/themes.md "timing tests" "cargo clippy"
   t_round docs/sync.md "update config" "cargo clippy" "playwright e2e" "build-win"
@@ -2523,8 +2685,37 @@ RUNNER
     k-same release r8 build-win FAIL 9 - - >>"$history"
   lp_out=$(latest_pass "build-win") || lp_out=none
   [ "$lp_out" = "r7"$'\t'"f2" ] || fail "ledger reuse" "a newer PASS after a FAIL gave '$lp_out', want r7 (another mode's FAIL must not count)"
+  # remote-vs-local reuse: a valid local PASS on identical inputs satisfies reuse when a remote
+  # runner is active, while a newer remote FAIL overrides it, a stale remote fingerprint never
+  # satisfies a new fingerprint, and a remote PASS never satisfies a local-only run.
+  local lp_lk_saved=${step_local_key["build-win"]:-}
+  stepkey0["build-win"]=k-local-remote-r1-fp1
+  step_local_key["build-win"]=k-local
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    k-local release r10 build-win PASS 9 f10 - >"$history"
+  mode=release
+  lp_out=$(latest_pass "build-win") || lp_out=none
+  [ "$lp_out" = "r10"$'\t'"f10" ] || fail "ledger remote/local reuse" "local PASS not reused under active remote key (got '$lp_out')"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    k-local-remote-r1-fp1 release r11 build-win FAIL 9 - - >>"$history"
+  lp_out=$(latest_pass "build-win") && fail "ledger remote/local reuse" "local PASS reused after newer remote FAIL ('$lp_out')"
+  [ "$(fails_on_key "build-win")" = 1 ] || fail "ledger remote/local reuse" "fails_on_key missed remote FAIL"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    k-local-remote-r1-fp1 release r12 build-win PASS 9 f12 - >"$history"
+  stepkey0["build-win"]=k-local-remote-r1-fp2
+  step_local_key["build-win"]=k-local
+  lp_out=$(latest_pass "build-win") && fail "ledger remote/local reuse" "stale remote fingerprint PASS reused under new fingerprint ('$lp_out')"
+  stepkey0["build-win"]=k-local
+  unset 'step_local_key[build-win]'
+  lp_out=$(latest_pass "build-win") && fail "ledger remote/local reuse" "remote PASS reused under local-only run ('$lp_out')"
+  stepkey0["build-win"]=k-local-remote-r1-fp1
+  step_local_key["build-win"]=k-local
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    k-local release r13 build-win FAIL 9 - - >>"$history"
+  lp_out=$(latest_pass "build-win") && fail "ledger remote/local reuse" "remote PASS reused after newer local fallback FAIL ('$lp_out')"
+  if [ -n "$lp_lk_saved" ]; then step_local_key["build-win"]=$lp_lk_saved; else unset 'step_local_key[build-win]'; fi
   history=$lp_hist_saved mode=$lp_mode_saved stepkey0["build-win"]=$lp_key_saved
-  [ "$fails" = 0 ] && ok "ledger reuse: SKIP never shadows a PASS on the same inputs; FAIL does; a newer PASS stands"
+  [ "$fails" = 0 ] && ok "ledger reuse: SKIP never shadows a PASS; FAIL does; local PASS satisfies active remote key while remote isolation holds"
 
   # remote build: the remote-e2e.conf format for remote-build.conf, the runner's fingerprint in
   # the three build steps' keys only, a PASS that needs its artifacts here, a real FAIL that
@@ -2634,6 +2825,93 @@ RUNNER
   state=$rb_state_saved logs=$rb_logs_saved
   [ "$fails" = 0 ] && ok "remote build: conf parsing, canonical runner, fingerprint/receipt verification, real FAIL, and local fallback"
 
+  # capability-gated remote offload + session lifecycle + remote e2e review
+  local cap_dir cap_bconf cap_econf cap_brun cap_erun cap_out cap_rc
+  local cap_state_saved=${state:-} cap_logs_saved=${logs:-} cap_run_saved=${run:-}
+  cap_dir=$tmp/remote-caps cap_brun=$tmp/remote-caps/build-runner.sh cap_erun=$tmp/remote-caps/e2e-runner.sh
+  mkdir -p "$cap_dir/state" "$cap_dir/logs" || { fail "remote caps" "cannot make $cap_dir"; return 1; }
+  state=$cap_dir/state logs=$cap_dir/logs run=cap-run1
+  cap_bconf=$(remote_build_conf) cap_econf=$(remote_e2e_conf)
+  cat >"$cap_brun" <<'RUNNER'
+#!/usr/bin/env bash
+set -euo pipefail
+dir=$(dirname "$0")
+case "${1:-}" in
+  capabilities) printf 'cargo-clippy\nsession\n' ;;
+  fingerprint) printf 'img=cap1\n' ;;
+  run)
+    shift
+    printf '%s\n' "$*" >"$dir/last-build-args"
+    exit 0 ;;
+  end-session)
+    shift
+    printf '%s\n' "$*" >"$dir/ended-build-session"
+    exit 0 ;;
+esac
+RUNNER
+  cat >"$cap_erun" <<'RUNNER'
+#!/usr/bin/env bash
+set -euo pipefail
+dir=$(dirname "$0")
+case "${1:-}" in
+  capabilities) printf 'playwright-e2e\nplaywright-e2e-review\nsession\n' ;;
+  fingerprint) printf 'e2e=cap1\n' ;;
+  run-review)
+    fp_out=""
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --fp-out) fp_out=$2; shift 2 ;;
+        --session) printf '%s\n' "$2" >"$dir/last-e2e-session"; shift 2 ;;
+        --) break ;;
+        *) shift ;;
+      esac
+    done
+    case "$(cat "$dir/e2e-mode")" in
+      pass) printf 'e2e=live1\n' >"$fp_out"; exit 0 ;;
+      busy) exit 75 ;;
+      fail) printf 'e2e=live1\n' >"$fp_out"; exit 1 ;;
+    esac ;;
+  end-session)
+    shift
+    printf '%s\n' "$*" >"$dir/ended-e2e-session"
+    exit 0 ;;
+esac
+RUNNER
+  chmod +x "$cap_brun" "$cap_erun"
+  printf 'runner=%s\n' "$cap_brun" >"$cap_bconf"
+  printf 'runner=%s\n' "$cap_erun" >"$cap_econf"
+  cap_local() { printf 'LOCAL\n' >"$cap_dir/local-ran"; return 0; }
+  REMOTE_BUILD_STATE=""
+  rm -f "$cap_dir/local-ran" "$cap_dir/last-build-args" "$cap_dir/ended-build-session"
+  cap_out=$(remote_build_dispatch "cargo clippy" "lk-clippy" cap_local 2>&1); cap_rc=$?
+  [ "$cap_rc" = 0 ] && [ ! -e "$cap_dir/local-ran" ] && grep -q -- '--step cargo-clippy' "$cap_dir/last-build-args" &&
+    grep -q -- '--session cap-run1' "$cap_dir/last-build-args" && [ -f "$logs/.remote-build-session" ] ||
+    fail "remote caps clippy" "rc=$cap_rc out='$cap_out' args='$(cat "$cap_dir/last-build-args" 2>/dev/null)'"
+  rm -f "$cap_dir/local-ran"
+  cap_out=$(remote_build_dispatch "xbuild-spike" "lk-xbuild" cap_local 2>&1); cap_rc=$?
+  [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] && [ ! -e "$logs/.remote-build-key-xbuild-spike" ] ||
+    fail "remote caps unsupported" "unsupported step did not run locally cleanly: rc=$cap_rc"
+  printf 'pass\n' >"$cap_dir/e2e-mode"
+  rm -f "$cap_dir/local-ran" "$logs/.e2e-review-key-override"
+  cap_out=$(remote_e2e_review_dispatch "$cap_econf" cap_local "th" "env0" "th-env0" "e2e" 2>&1); cap_rc=$?
+  [ "$cap_rc" = 0 ] && [ ! -e "$cap_dir/local-ran" ] && [ "$(cat "$cap_dir/last-e2e-session" 2>/dev/null)" = "cap-run1" ] &&
+    [ -s "$logs/.e2e-review-key-override" ] ||
+    fail "remote review pass" "rc=$cap_rc out='$cap_out'"
+  printf 'busy\n' >"$cap_dir/e2e-mode"
+  rm -f "$cap_dir/local-ran" "$logs/.e2e-review-key-override"
+  cap_out=$(remote_e2e_review_dispatch "$cap_econf" cap_local "th" "env0" "th-env0" "e2e" 2>&1); cap_rc=$?
+  [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] && [ "$(cat "$logs/.e2e-review-key-override" 2>/dev/null)" = "th-env0" ] ||
+    fail "remote review fallback" "rc=$cap_rc out='$cap_out'"
+  remote_session_end
+  grep -q -- '--session cap-run1' "$cap_dir/ended-build-session" &&
+    grep -q -- '--session cap-run1' "$cap_dir/ended-e2e-session" &&
+    [ ! -e "$logs/.remote-build-session" ] && [ ! -e "$logs/.remote-e2e-session" ] ||
+    fail "remote session end" "end-session did not run for both runners"
+  REMOTE_BUILD_STATE=""
+  state=$cap_state_saved logs=$cap_logs_saved run=$cap_run_saved
+  [ -n "$state" ] || unset state; [ -n "$logs" ] || unset logs; [ -n "$run" ] || unset run
+  [ "$fails" = 0 ] && ok "remote capabilities, review offload, and session lifecycle: verified"
+
   # io_full reads the kernel's IO stall clock (or nothing where it doesn't exist)
   local io_probe
   if [ -r /proc/pressure/io ]; then
@@ -2716,6 +2994,7 @@ cleanup_gate() {
     wait "$e2e_bg_pid" 2>/dev/null || true
     e2e_bg_pid=""
   fi
+  remote_session_end
   rm -f "$lockfile.owner"
 }
 echo "pid $$ run $run mode $mode started $(date -u +%FT%TZ)" >"$lockfile.owner" 2>/dev/null || true
@@ -2787,20 +3066,48 @@ stepkey0["cargo test (sync)"]=${stepkey0["cargo test (sync)"]}-$sync_step_suffix
 # of reusing a PASS. Without remote-e2e.conf, the local key is unchanged.
 e2e_local_key=${stepkey0["playwright e2e"]}
 e2e_tree_hash=${e2e_local_key%-"$env0"}
+e2e_review_local_key=${stepkey0["playwright e2e review"]}
+e2e_review_tree_hash=${e2e_review_local_key%-"$env0"}
 if [ "$fast" = 0 ]; then
-  stepkey0["playwright e2e"]=$(remote_e2e_step_key "$e2e_local_key" "$(remote_e2e_conf)" "$run" || true)
+  e2e_remote_key=$(remote_e2e_step_key "$e2e_local_key" "$(remote_e2e_conf)" "$run" || true)
+  if [ "$e2e_remote_key" != "$e2e_local_key" ]; then
+    step_local_key["playwright e2e"]=$e2e_local_key
+    stepkey0["playwright e2e"]=$e2e_remote_key
+  fi
+  if [ "$release" = 1 ]; then
+    if e2e_runner_probe=$(remote_e2e_runner "$(remote_e2e_conf)" 2>/dev/null) && remote_e2e_supports "$e2e_runner_probe" playwright-e2e-review; then
+      e2e_review_remote_key=$(remote_e2e_step_key "$e2e_review_local_key" "$(remote_e2e_conf)" "$run" || true)
+      if [ "$e2e_review_remote_key" != "$e2e_review_local_key" ]; then
+        step_local_key["playwright e2e review"]=$e2e_review_local_key
+        stepkey0["playwright e2e review"]=$e2e_review_remote_key
+      fi
+    fi
+  fi
 fi
-# Opt-in remote builds: the same keying for the three heavy build steps, from remote-build.conf
-# (one fingerprint query per run, and only when the run builds). A step that fell back to local
-# files under its local key (remote_build_dispatch writes it; step() applies it).
+# Opt-in remote builds & Rust offload: key each supported step from remote-build.conf
+# (one fingerprint query per run). A step that fell back to local files under its local key
+# (remote_build_dispatch writes it; step() applies it), and a matching local PASS satisfies reuse.
 declare -A build_local_key=()
-if [ "$builds" = 1 ]; then
-  remote_build_init "$(remote_build_conf)" "$run" || true
-  for s in "${!REMOTE_BUILD_ID[@]}"; do
-    build_local_key[$s]=${stepkey0[$s]}
+remote_build_init "$(remote_build_conf)" "$run" || true
+for s in "${!REMOTE_BUILD_ID[@]}"; do
+  build_local_key[$s]=${stepkey0[$s]}
+  rb_id=${REMOTE_BUILD_ID[$s]}
+  if [ "$rb_id" = "cargo-test-sync" ]; then
+    if [ "$(sync_fake_mode)" != strict ] || ! sibling_head >/dev/null 2>&1; then
+      continue
+    fi
+  fi
+  if [ "$REMOTE_BUILD_STATE" = "ok" ] && remote_build_supports "$rb_id"; then
+    step_local_key[$s]=${stepkey0[$s]}
     stepkey0[$s]=${stepkey0[$s]}$REMOTE_BUILD_SUFFIX
-  done
-fi
+  elif [ "$REMOTE_BUILD_STATE" = "invalid" ]; then
+    case "$rb_id" in
+      build-win|build-linux|staging-build-order)
+        step_local_key[$s]=${stepkey0[$s]}
+        stepkey0[$s]=${stepkey0[$s]}$REMOTE_BUILD_SUFFIX ;;
+    esac
+  fi
+done
 tree_changed=0 tree_msg="" quick_red=0
 git status --porcelain -uall >"$logs/status-start" 2>/dev/null || true
 types_before="$logs/types-before"
@@ -2829,10 +3136,10 @@ fi
 # else its inputs or env (the key holds both) changed since its last PASS, or it never
 # passed in this mode.
 rerun_inputs_why() {
-  local row id p f r
+  local row id p f r k=${stepkey0[$1]:-$key0} lk=${step_local_key[$1]:-}
   if [ -s "$history" ]; then
-    row=$(awk -F'\t' -v k="${stepkey0[$1]:-$key0}" -v m="$mode" -v s="$1" '
-      $1 == k && $2 == m && $4 == s && $5 != "REUSED" { r = $5; id = $3 }
+    row=$(awk -F'\t' -v k="$k" -v lk="$lk" -v m="$mode" -v s="$1" '
+      ($1 == k || (lk != "" && $1 == lk)) && $2 == m && $4 == s && $5 != "REUSED" { r = $5; id = $3 }
       END { if (r != "") print r, id }' "$history")
     if [ -n "$row" ]; then
       read -r r id <<<"$row"
@@ -2904,6 +3211,9 @@ step() {
   check_tree "$name"
   if [ "$name" = "playwright e2e" ] && [ -s "$logs/.e2e-key-override" ] && [ "$tree_changed" = 0 ]; then
     stepkey0["playwright e2e"]=$(cat "$logs/.e2e-key-override")
+  fi
+  if [ "$name" = "playwright e2e review" ] && [ -s "$logs/.e2e-review-key-override" ] && [ "$tree_changed" = 0 ]; then
+    stepkey0["playwright e2e review"]=$(cat "$logs/.e2e-review-key-override")
   fi
   if [ -n "${REMOTE_BUILD_ID[$name]:-}" ] && [ -s "$logs/.remote-build-key-${REMOTE_BUILD_ID[$name]}" ] && [ "$tree_changed" = 0 ]; then
     stepkey0[$name]=$(cat "$logs/.remote-build-key-${REMOTE_BUILD_ID[$name]}")
@@ -3020,6 +3330,14 @@ e2e_bg_start() {
   # Run parallel remote e2e in commit mode only: --release runs real_disk_timing which needs an
   # unloaded machine (load <= 1.50, I/O full <= 0.25%), so avoid overlapping VM scp/tar/gcloud.
   [ "$fast" = 0 ] && [ "$release" = 0 ] && [ "$tree_changed" = 0 ] && [ "$quick_red" = 0 ] || return 0
+  if [ "${REMOTE_BUILD_STATE:-}" = "ok" ]; then
+    local rs
+    for rs in "cargo clippy" "cargo clippy (Windows)" "cargo test (engine)" "cargo test" "cargo test --features ai"; do
+      if remote_build_supports "${REMOTE_BUILD_ID[$rs]}" && ! can_reuse "$rs" >/dev/null 2>&1; then
+        return 0
+      fi
+    done
+  fi
   local conf runner from=""
   conf=$(remote_e2e_conf)
   runner=$(remote_e2e_runner "$conf" 2>/dev/null) || return 0
@@ -3078,17 +3396,20 @@ e2e_bg_start
 # feature sets too (sync, sync+ai). The crypto crate is linted alongside the engine.
 # E1 crypto-skeptic fix #4: the engine's test-only `vectors` helpers lint under their own
 # feature (the `sync` runs above prove the app never enables it).
-step "cargo clippy"        bash -c 'cd src-tauri && cargo clippy --all-targets -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-installer -- -D warnings && cargo clippy --all-targets -p kalem-installer --no-default-features --features ai -- -D warnings && cargo clippy --all-targets -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors -- -D warnings && cargo clippy --all-targets --features ai -- -D warnings && cargo clippy --all-targets --features sync -- -D warnings && cargo clippy --all-targets --features sync,ai -- -D warnings'
+step "cargo clippy"        remote_build_dispatch "cargo clippy" "${build_local_key["cargo clippy"]}" \
+  bash -c 'cd src-tauri && cargo clippy --all-targets -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-installer -- -D warnings && cargo clippy --all-targets -p kalem-installer --no-default-features --features ai -- -D warnings && cargo clippy --all-targets -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors -- -D warnings && cargo clippy --all-targets --features ai -- -D warnings && cargo clippy --all-targets --features sync -- -D warnings && cargo clippy --all-targets --features sync,ai -- -D warnings'
 # The Windows side (§14 #31): code under #[cfg(windows)] (Mica, the updater, the pointer, the window) compiles only
 # for Windows, and the release build compiles no tests. A cross clippy catches both (warm ~1 s, cold ~3 min, no build).
 # M11 E0: the engine joins here too. Sync E3 commit G: the `sync` runs join too (the keyring, socket and file
 # code would otherwise compile for Windows only in a build-path commit; the shipped builds still never enable
 # it: "no-sync deps" proves that).
-step "cargo clippy (Windows)" bash -c 'cd src-tauri && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-installer -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem-installer --no-default-features --features ai -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features ai -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features sync -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features sync,ai -- -D warnings'
+step "cargo clippy (Windows)" remote_build_dispatch "cargo clippy (Windows)" "${build_local_key["cargo clippy (Windows)"]}" \
+  bash -c 'cd src-tauri && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-installer -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem-installer --no-default-features --features ai -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features ai -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features sync -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features sync,ai -- -D warnings'
 android_step "cargo clippy (Android)" clippy
 # M11 E0 / E1: the sans-IO sync engine and crypto tests (`vectors` enables the test-only seal helpers).
 # Split from `cargo test` (Issue #8) so Sync-only changes reuse the plain and AI app test PASSes.
-step "cargo test (engine)" bash -c 'cd src-tauri && cargo test -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors'
+step "cargo test (engine)" remote_build_dispatch "cargo test (engine)" "${build_local_key["cargo test (engine)"]}" \
+  bash -c 'cd src-tauri && cargo test -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors'
 # Both cargo tests regenerate the types; each leaves a marker in this run's dir (a file, not a
 # shell variable: under --verbose a step runs in a pipeline subshell, which loses variables).
 regenerated="$logs/.types-regenerated"
@@ -3097,22 +3418,28 @@ regenerated="$logs/.types-regenerated"
 # a reused cargo test leaves the folder alone, and can_reuse only reuses it while the folder
 # still holds exactly the files that PASS made.
 in_types_window=1   # from here to ts-rs types clean, the cargo tests may rewrite src/lib/ipc/types
-cargo_test_plain() {
-  : >"$regenerated"
+cargo_test_plain_local() {
   rm -rf "$fixtures"
   (cd src-tauri && cargo test && cargo test -p kalem-installer)
+}
+cargo_test_plain() {
+  : >"$regenerated"
+  remote_build_dispatch "cargo test" "${build_local_key["cargo test"]}" cargo_test_plain_local
 }
 step "cargo test"          cargo_test_plain
 # M9a: the AI flavour's tests (fake servers on 127.0.0.1, MemorySecrets; never the network or the real keychain); also writes the AI types
 # Its fixture EPUBs go to a throwaway folder: the EPUBs carry a timestamp, so writing over the
 # plain run's would change the files the plain PASS recorded, and every re-run would re-run both.
-cargo_test_ai() {
-  : >"$regenerated"
+cargo_test_ai_local() {
   local out rc
   out=$(realpath -m "$logs/fixtures-ai")
   (cd src-tauri && KALEM_COMPILE_FIXTURES_OUT="$out" cargo test --features ai && cargo test -p kalem-installer --no-default-features --features ai); rc=$?
   rm -rf "$out"
   return $rc
+}
+cargo_test_ai() {
+  : >"$regenerated"
+  remote_build_dispatch "cargo test --features ai" "${build_local_key["cargo test --features ai"]}" cargo_test_ai_local
 }
 step "cargo test --features ai" cargo_test_ai
 
@@ -3395,6 +3722,7 @@ timing_tests() {
   # shellcheck disable=SC2086
   KALEM_TIMING=1 bun x vitest run --no-file-parallelism -t 'timing: ' $files
 }
+remote_session_end
 step "timing tests"        timing_tests
 
 # ---- slow: e2e, the web build and its checks; the builds when the change needs them, and at release ----
@@ -3434,25 +3762,8 @@ exe_and_setup() {
 # In contributor no-sibling mode (non-release, absent sibling, no explicit REQUIRE_FAKE),
 # the step runs non-fake Sync tests without KALEM_SYNC_REQUIRE_FAKE, skips the floor check,
 # prints a loud WARN, and records the limitation on the summary and RESULT line.
-cargo_test_sync() {
-  local cap seen sib head suffix wt="" rc=0
-  cap=$(realpath -m "$logs/cargo-test-sync.out")
-  seen=$(realpath -m "$logs/sync-seen.tsv")
-  : >"$seen"
-  sib=$(sync_sibling)
-  head=$(sibling_head) || head=""
-  # The key was taken when the run started; a sibling commit or mode shift since then must
-  # not certify under the old key (what runs is pinned to HEAD/mode, so any move re-runs).
-  suffix=$(sync_step_suffix)
-  if [ -n "${sync_step_suffix0:-}" ]; then
-    [ "$suffix" = "$sync_step_suffix0" ] || { echo "sibling state moved since the run started ($sync_step_suffix0 -> $suffix): re-run"; return 1; }
-  fi
-  case "$suffix" in
-    no-sibling-*)
-      echo "WARN: $sib is absent — running non-fake Sync tests only (hosted-fake conformance and floor check skipped; clone ../kalem-sync, set KALEM_SYNC_DIR, or pass KALEM_SYNC_REQUIRE_FAKE=1 to fail closed)"
-      (cd src-tauri && env -u KALEM_SYNC_REQUIRE_FAKE -u KALEM_SYNC_SEEN_FILE cargo test -p kalem --features sync --lib -- core::fs core::project::syncapply core::project::tests_external core::tests::disk_hook core::tests::log_capture core::tests::conflicts sync:: core::guide core::tests::guide commands::project) 2>&1 | tee "$cap" || rc=$?
-      return "$rc" ;;
-  esac
+cargo_test_sync_local() {
+  local cap=$1 seen=$2 sib=$3 head=$4 wt="" rc=0
   if [ -n "$head" ]; then
     if sibling_dirty; then
       echo "sibling: $sib has uncommitted changes; the gate tests its HEAD ${head:0:12}"
@@ -3475,6 +3786,33 @@ cargo_test_sync() {
   [ "$rc" = 0 ] || return 1
   check_sync_floor "$cap" "$seen"
 }
+cargo_test_sync() {
+  local cap seen sib head suffix rc=0
+  cap=$(realpath -m "$logs/cargo-test-sync.out")
+  seen=$(realpath -m "$logs/sync-seen.tsv")
+  : >"$seen"
+  sib=$(sync_sibling)
+  head=$(sibling_head) || head=""
+  # The key was taken when the run started; a sibling commit or mode shift since then must
+  # not certify under the old key (what runs is pinned to HEAD/mode, so any move re-runs).
+  suffix=$(sync_step_suffix)
+  if [ -n "${sync_step_suffix0:-}" ]; then
+    [ "$suffix" = "$sync_step_suffix0" ] || { echo "sibling state moved since the run started ($sync_step_suffix0 -> $suffix): re-run"; return 1; }
+  fi
+  case "$suffix" in
+    no-sibling-*)
+      echo "WARN: $sib is absent — running non-fake Sync tests only (hosted-fake conformance and floor check skipped; clone ../kalem-sync, set KALEM_SYNC_DIR, or pass KALEM_SYNC_REQUIRE_FAKE=1 to fail closed)"
+      (cd src-tauri && env -u KALEM_SYNC_REQUIRE_FAKE -u KALEM_SYNC_SEEN_FILE cargo test -p kalem --features sync --lib -- core::fs core::project::syncapply core::project::tests_external core::tests::disk_hook core::tests::log_capture core::tests::conflicts sync:: core::guide core::tests::guide commands::project) 2>&1 | tee "$cap" || rc=$?
+      return "$rc" ;;
+  esac
+  if [ -n "$head" ] && [ "${REMOTE_BUILD_STATE:-}" = "ok" ] && remote_build_supports cargo-test-sync; then
+    REMOTE_SYNC_REPO=$sib REMOTE_SYNC_HEAD=$head \
+      remote_build_dispatch "cargo test (sync)" "${build_local_key["cargo test (sync)"]}" \
+      cargo_test_sync_local "$cap" "$seen" "$sib" "$head"
+    return $?
+  fi
+  cargo_test_sync_local "$cap" "$seen" "$sib" "$head"
+}
 playwright_e2e_local() {
   local key=$1 env=$2
   shift 2
@@ -3487,6 +3825,16 @@ playwright_e2e() {
   mapfile -t scope < <(inputs_of "playwright e2e")
   tree_manifest "${scope[@]}" >"$logs/e2e-inputs.tsv" || return 1
   remote_e2e_dispatch "$(remote_e2e_conf)" playwright_e2e_local "$e2e_tree_hash" "$env0" "$e2e_local_key" "${scope[@]}"
+}
+playwright_e2e_review_local() {
+  KALEM_E2E_OUT="${KALEM_E2E_OUT:-test-results}/review" \
+  KALEM_E2E_REPORT="${KALEM_E2E_REPORT:-playwright-report}-review" \
+  bun run e2e --update-snapshots=none --project=review --project=review-ai --workers=5
+}
+playwright_e2e_review() {
+  local -a scope
+  mapfile -t scope < <(inputs_of "playwright e2e review")
+  remote_e2e_review_dispatch "$(remote_e2e_conf)" playwright_e2e_review_local "$e2e_review_tree_hash" "$env0" "$e2e_review_local_key" "${scope[@]}"
 }
 e2e_bg_join() {
   local wait_t0=$SECONDS rc=0 dt wait_dt io0="" io1="" stalled="" fell_back=0
@@ -3617,8 +3965,14 @@ else
   if [ "$release" = 1 ]; then
     # the plain and AI review captures. Own output dir and report, like perf: a second Playwright run empties
     # test-results/, which would wipe the e2e run's failure traces on a red release run.
-    step "playwright e2e review" env KALEM_E2E_OUT="${KALEM_E2E_OUT:-test-results}/review" \
-      KALEM_E2E_REPORT="${KALEM_E2E_REPORT:-playwright-report}-review" bun run e2e --update-snapshots=none --project=review --project=review-ai --workers=5
+    step "playwright e2e review" playwright_e2e_review
+    if [ -f "$logs/review-output" ]; then
+      keep_e2e_artifacts "$(cat "$logs/review-output")" review "playwright e2e review" || true
+      rm -rf "$logs/.remote-review-artifacts" 2>/dev/null || true
+    else
+      keep_e2e_artifacts "${KALEM_E2E_OUT:-test-results}/review" review "playwright e2e review" || true
+    fi
+    remote_session_end
     # perf runs on its own, one worker, so other workers don't add scheduler noise to p95 (write view and focus
     # mode, live styling on). Its own output dir and report, so it doesn't empty the e2e run's (frame strips).
     step "playwright perf"   env KALEM_E2E_OUT="${KALEM_E2E_OUT:-test-results}/perf" \
@@ -3627,8 +3981,8 @@ else
     skip "playwright e2e review" "release only"
     skip "playwright perf" "release only"
   fi
-  # the web build of both flavours (AI first, so dist/ stays the plain one's); the Windows build makes them again
-  step "web build"         bash -c 'KALEM_AI=1 bun run build && bun run build'
+  # the web build of both flavours (AI first, so dist/ stays the plain one's); content-preserving sync keeps unchanged mtimes
+  step "web build"         bash -c 'KALEM_AI=1 bun scripts/web-build.ts && bun scripts/web-build.ts'
   # M6b #18 / M9a #3: the bundle of dist/ (plain) and dist-ai/ (self-test first: the checker still finds each way to fail)
   step "bundle"            bash -c 'bun scripts/check-bundle.ts --self-test && bun scripts/check-bundle.ts dist --ai dist-ai'
   # M9a #1: the plain dist holds nothing of the AI flavour, dist-ai holds each marker group (self-test first)
@@ -3651,7 +4005,8 @@ else
     step "no-AI gate (Linux)"  bun scripts/check-noai.ts --linux
     step "staging build order" remote_build_dispatch "staging build order" "${build_local_key["staging build order"]}" \
       scripts/build-staging.sh --order-test
-    step "xbuild-spike"        bash -c 'cd crates/xbuild-spike && cargo test && cargo xwin build --release --target x86_64-pc-windows-msvc'
+    step "xbuild-spike"        remote_build_dispatch "xbuild-spike" "${build_local_key["xbuild-spike"]}" \
+      bash -c 'cd crates/xbuild-spike && cargo test && cargo xwin build --release --target x86_64-pc-windows-msvc'
   else
     for s in "build-linux" "no-AI gate (Linux)" "xbuild-spike" "staging build order"; do skip "$s" "release only"; done
   fi
