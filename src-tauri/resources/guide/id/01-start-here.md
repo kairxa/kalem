@@ -10,6 +10,6 @@ Coba sekarang. Klik satu adegan di Daftar Isi, lalu ketik satu kalimat. Lihat ba
 
 Begitulah caranya. Kamu menulis potongan kecil, Kalem menjaganya, dan Daftar Isi menjaga urutannya.
 
-Kalau kamu menulis dalam bahasa Inggris, Pengaturan › Umum › Paket bahasa (Inggris) juga menyediakan paket offline opsional untuk kamus & tesaurus (tekan Shift+F7 pada kata mana saja) serta pemeriksa tata bahasa opsional yang berjalan lokal di perangkatmu dan otomatis melewati nama Kodeks.
+Pengaturan › Umum › Paket bahasa juga menyediakan paket offline opsional untuk bahasa Inggris dan bahasa Indonesia — kamus & tesaurus sastra (tekan Shift+F7 pada kata mana saja) serta pemeriksa tata bahasa & EYD V opsional yang berjalan lokal di perangkatmu dan otomatis melewati nama Kodeks.
 
 Kalau suatu saat butuh bantuan, buka Pengaturan › Bantuan untuk mencari cara kerja fitur, membuka panduan ini lagi, atau memilih Laporkan masalah (juga ada di Pengaturan › Tentang). Laporan mengirim apa yang kamu tulis di formulir, screenshot yang kamu lampirkan, dan detail aplikasi yang tertera di panel. Log crash hanya ikut terkirim jika kamu mencentangnya. Kalem tidak pernah menyertakan isi bukumu secara otomatis.

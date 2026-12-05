@@ -23,7 +23,11 @@ pub const MANIFEST_URL: &str = "https://updates.kalem.ink/packs.json";
 pub const USER_AGENT: &str = "kalem-packs";
 pub const DOWNLOAD_CAP: u64 = 32 * 1024 * 1024;
 pub const WASM_ENTRY_NAME: &str = "kalem_harper.wasm";
+pub const ID_GRAMMAR_ENTRY_NAME: &str = "id_grammar.json";
 const MAX_WASM_BYTES: u64 = 24 * 1024 * 1024;
+const MAX_ID_GRAMMAR_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_ID_GRAMMAR_ENTRIES: usize = 20_000;
+const MAX_ID_GRAMMAR_TOKEN_CHARS: usize = 128;
 const MAX_CUSTOM_WORDS: usize = 5000;
 const MAX_IGNORED_RULES: usize = 500;
 const WASM_MAGIC: [u8; 8] = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
@@ -34,15 +38,24 @@ const WASM_MAGIC: [u8; 8] = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
 pub enum PackId {
     EnThesaurus,
     EnGrammar,
+    IdThesaurus,
+    IdGrammar,
 }
 
 impl PackId {
-    pub const ALL: [PackId; 2] = [PackId::EnThesaurus, PackId::EnGrammar];
+    pub const ALL: [PackId; 4] = [
+        PackId::EnThesaurus,
+        PackId::EnGrammar,
+        PackId::IdThesaurus,
+        PackId::IdGrammar,
+    ];
 
     pub fn slug(self) -> &'static str {
         match self {
             PackId::EnThesaurus => "en-thesaurus",
             PackId::EnGrammar => "en-grammar",
+            PackId::IdThesaurus => "id-thesaurus",
+            PackId::IdGrammar => "id-grammar",
         }
     }
 
@@ -50,6 +63,8 @@ impl PackId {
         match self {
             PackId::EnThesaurus => "en-thesaurus_",
             PackId::EnGrammar => "en-grammar_",
+            PackId::IdThesaurus => "id-thesaurus_",
+            PackId::IdGrammar => "id-grammar_",
         }
     }
 
@@ -61,6 +76,8 @@ impl PackId {
         match self {
             PackId::EnThesaurus => "2025.1",
             PackId::EnGrammar => "3.2.0",
+            PackId::IdThesaurus => "2026.1",
+            PackId::IdGrammar => "1.0.0",
         }
     }
 }
@@ -376,7 +393,7 @@ pub fn verify_pack_signature(
 
 pub fn validate_pack_payload(id: PackId, zip_bytes: &[u8]) -> std::result::Result<(), PackFailure> {
     match id {
-        PackId::EnThesaurus => {
+        PackId::EnThesaurus | PackId::IdThesaurus => {
             ThesaurusIndex::from_zip_bytes(zip_bytes).map_err(|_| PackFailure::InvalidPack)?;
             Ok(())
         }
@@ -384,7 +401,99 @@ pub fn validate_pack_payload(id: PackId, zip_bytes: &[u8]) -> std::result::Resul
             extract_wasm_from_zip(zip_bytes).map_err(|_| PackFailure::InvalidPack)?;
             Ok(())
         }
+        PackId::IdGrammar => {
+            extract_id_grammar_from_zip(zip_bytes).map_err(|_| PackFailure::InvalidPack)?;
+            Ok(())
+        }
     }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct RawIdGrammar {
+    v: u32,
+    kata_baku: BTreeMap<String, String>,
+    kata_baku_phrases: BTreeMap<String, String>,
+    di_locations: Vec<String>,
+    di_valid_words: Vec<String>,
+    di_verbs: Vec<String>,
+    pleonasms: Vec<[String; 2]>,
+    plural_quantifiers: Vec<String>,
+    lexical_reduplications: Vec<String>,
+    dialogue_tags: Vec<String>,
+    crutch_words: Vec<String>,
+    stopwords: Vec<String>,
+}
+
+fn check_id_token(s: &str) -> bool {
+    !s.is_empty()
+        && s == s.trim()
+        && s.chars().count() <= MAX_ID_GRAMMAR_TOKEN_CHARS
+        && !s.chars().any(char::is_control)
+}
+
+fn check_id_list(list: &[String]) -> bool {
+    !list.is_empty()
+        && list.len() <= MAX_ID_GRAMMAR_ENTRIES
+        && list.iter().all(|s| check_id_token(s))
+}
+
+pub fn extract_id_grammar_from_zip(zip_bytes: &[u8]) -> Result<String> {
+    let mut archive = ZipArchive::new(Cursor::new(zip_bytes))
+        .map_err(|_| Error::Invalid("invalid Indonesian grammar pack archive".into()))?;
+    let entry = archive
+        .by_name(ID_GRAMMAR_ENTRY_NAME)
+        .map_err(|_| Error::Invalid("Indonesian grammar pack is missing id_grammar.json".into()))?;
+    if entry.size() > MAX_ID_GRAMMAR_BYTES {
+        return Err(Error::Invalid(
+            "Indonesian grammar pack exceeds size limit".into(),
+        ));
+    }
+    let mut out = Vec::with_capacity(entry.size().min(MAX_ID_GRAMMAR_BYTES) as usize);
+    entry
+        .take(MAX_ID_GRAMMAR_BYTES + 1)
+        .read_to_end(&mut out)
+        .map_err(|_| Error::Invalid("could not read Indonesian grammar data".into()))?;
+    if out.len() as u64 > MAX_ID_GRAMMAR_BYTES {
+        return Err(Error::Invalid(
+            "Indonesian grammar pack exceeds size limit".into(),
+        ));
+    }
+    let text = String::from_utf8(out)
+        .map_err(|_| Error::Invalid("Indonesian grammar pack is not valid UTF-8".into()))?;
+    let parsed: RawIdGrammar = serde_json::from_str(&text)
+        .map_err(|_| Error::Invalid("Indonesian grammar pack JSON is invalid".into()))?;
+    let maps_ok = !parsed.kata_baku.is_empty()
+        && parsed.kata_baku.len() <= MAX_ID_GRAMMAR_ENTRIES
+        && parsed
+            .kata_baku
+            .iter()
+            .all(|(k, v)| check_id_token(k) && check_id_token(v))
+        && parsed.kata_baku_phrases.len() <= MAX_ID_GRAMMAR_ENTRIES
+        && parsed
+            .kata_baku_phrases
+            .iter()
+            .all(|(k, v)| check_id_token(k) && check_id_token(v));
+    let pleonasms_ok = !parsed.pleonasms.is_empty()
+        && parsed.pleonasms.len() <= MAX_ID_GRAMMAR_ENTRIES
+        && parsed
+            .pleonasms
+            .iter()
+            .all(|[a, b]| check_id_token(a) && check_id_token(b));
+    let lists_ok = check_id_list(&parsed.di_locations)
+        && check_id_list(&parsed.di_valid_words)
+        && check_id_list(&parsed.di_verbs)
+        && check_id_list(&parsed.plural_quantifiers)
+        && check_id_list(&parsed.lexical_reduplications)
+        && check_id_list(&parsed.dialogue_tags)
+        && check_id_list(&parsed.crutch_words)
+        && check_id_list(&parsed.stopwords);
+    if parsed.v != 1 || !maps_ok || !pleonasms_ok || !lists_ok {
+        return Err(Error::Invalid(
+            "Indonesian grammar pack schema or bounds check failed".into(),
+        ));
+    }
+    serde_json::to_string(&parsed)
+        .map_err(|_| Error::Invalid("could not serialize Indonesian grammar pack".into()))
 }
 
 pub fn extract_wasm_from_zip(zip_bytes: &[u8]) -> Result<Vec<u8>> {
@@ -425,7 +534,8 @@ struct PackRuntime {
 struct Inner {
     file: PacksStateFile,
     runtime: BTreeMap<PackId, PackRuntime>,
-    thesaurus_gen: u64,
+    en_thesaurus_gen: u64,
+    id_thesaurus_gen: u64,
 }
 
 pub struct PackEngine {
@@ -435,7 +545,8 @@ pub struct PackEngine {
     clock: Clock,
     sink: Sink,
     inner: Mutex<Inner>,
-    thesaurus: RwLock<Option<Arc<ThesaurusIndex>>>,
+    en_thesaurus: RwLock<Option<Arc<ThesaurusIndex>>>,
+    id_thesaurus: RwLock<Option<Arc<ThesaurusIndex>>>,
 }
 
 fn file_exists(fs: &dyn ProjectFs, path: &Path) -> bool {
@@ -485,9 +596,11 @@ impl PackEngine {
             inner: Mutex::new(Inner {
                 file,
                 runtime,
-                thesaurus_gen: 0,
+                en_thesaurus_gen: 0,
+                id_thesaurus_gen: 0,
             }),
-            thesaurus: RwLock::new(None),
+            en_thesaurus: RwLock::new(None),
+            id_thesaurus: RwLock::new(None),
         })
     }
 
@@ -742,10 +855,18 @@ impl PackEngine {
             .write_atomic(&self.archive_path(id), bytes)
             .map_err(|_| PackFailure::Io)?;
 
-        if id == PackId::EnThesaurus {
-            i.thesaurus_gen = i.thesaurus_gen.wrapping_add(1);
-            let mut slot = self.thesaurus.write().unwrap_or_else(|p| p.into_inner());
-            *slot = None;
+        match id {
+            PackId::EnThesaurus => {
+                i.en_thesaurus_gen = i.en_thesaurus_gen.wrapping_add(1);
+                let mut slot = self.en_thesaurus.write().unwrap_or_else(|p| p.into_inner());
+                *slot = None;
+            }
+            PackId::IdThesaurus => {
+                i.id_thesaurus_gen = i.id_thesaurus_gen.wrapping_add(1);
+                let mut slot = self.id_thesaurus.write().unwrap_or_else(|p| p.into_inner());
+                *slot = None;
+            }
+            PackId::EnGrammar | PackId::IdGrammar => {}
         }
 
         i.file.installed.insert(
@@ -818,10 +939,18 @@ impl PackEngine {
         if file_exists(self.fs.as_ref(), &path) {
             self.fs.remove_file(&path).map_err(|e| io_err(&path, e))?;
         }
-        if id == PackId::EnThesaurus {
-            i.thesaurus_gen = i.thesaurus_gen.wrapping_add(1);
-            let mut slot = self.thesaurus.write().unwrap_or_else(|p| p.into_inner());
-            *slot = None;
+        match id {
+            PackId::EnThesaurus => {
+                i.en_thesaurus_gen = i.en_thesaurus_gen.wrapping_add(1);
+                let mut slot = self.en_thesaurus.write().unwrap_or_else(|p| p.into_inner());
+                *slot = None;
+            }
+            PackId::IdThesaurus => {
+                i.id_thesaurus_gen = i.id_thesaurus_gen.wrapping_add(1);
+                let mut slot = self.id_thesaurus.write().unwrap_or_else(|p| p.into_inner());
+                *slot = None;
+            }
+            PackId::EnGrammar | PackId::IdGrammar => {}
         }
         i.file.installed.remove(&id);
         if let Some(rt) = i.runtime.get_mut(&id) {
@@ -838,20 +967,25 @@ impl PackEngine {
         if id != PackId::EnGrammar {
             return Err(Error::Invalid("only the grammar pack provides wasm".into()));
         }
-        let expected_hash = {
+        let (expected_hash, expected_bytes) = {
             let i = self.lock();
             i.file
                 .installed
                 .get(&id)
-                .map(|m| m.blake3.clone())
+                .map(|m| (m.blake3.clone(), m.bytes))
                 .ok_or_else(|| Error::NotFound("grammar pack is not installed".into()))?
         };
         let path = self.archive_path(id);
         if !file_exists(self.fs.as_ref(), &path) {
             return Err(Error::NotFound("grammar pack is not installed".into()));
         }
-        let zip_bytes = self.fs.read(&path).map_err(|e| io_err(&path, e))?;
-        if blake3::hash(&zip_bytes).to_hex().as_str() != expected_hash {
+        let zip_bytes = self
+            .fs
+            .read_max(&path, DOWNLOAD_CAP)
+            .map_err(|e| io_err(&path, e))?;
+        if zip_bytes.len() as u64 != expected_bytes
+            || blake3::hash(&zip_bytes).to_hex().as_str() != expected_hash
+        {
             return Err(Error::Invalid(
                 "installed grammar pack failed integrity check".into(),
             ));
@@ -860,52 +994,140 @@ impl PackEngine {
         Ok(base64::engine::general_purpose::STANDARD.encode(wasm))
     }
 
-    pub fn lookup_thesaurus(&self, word: &str) -> Result<ThesaurusResult> {
-        let (epoch, expected_hash) = {
+    pub fn read_grammar_json(&self, id: PackId) -> Result<String> {
+        if id != PackId::IdGrammar {
+            return Err(Error::Invalid(
+                "only the Indonesian grammar pack provides json rules".into(),
+            ));
+        }
+        let (expected_hash, expected_bytes) = {
             let i = self.lock();
-            let Some(meta) = i.file.installed.get(&PackId::EnThesaurus) else {
-                return Ok(ThesaurusResult {
-                    query: word.trim().to_string(),
-                    lemma: None,
-                    installed: false,
-                    senses: Vec::new(),
-                });
-            };
-            (i.thesaurus_gen, meta.blake3.clone())
+            i.file
+                .installed
+                .get(&id)
+                .map(|m| (m.blake3.clone(), m.bytes))
+                .ok_or_else(|| Error::NotFound("Indonesian grammar pack is not installed".into()))?
         };
-        if let Some(index) = self
-            .thesaurus
+        let path = self.archive_path(id);
+        if !file_exists(self.fs.as_ref(), &path) {
+            return Err(Error::NotFound(
+                "Indonesian grammar pack is not installed".into(),
+            ));
+        }
+        let zip_bytes = self
+            .fs
+            .read_max(&path, DOWNLOAD_CAP)
+            .map_err(|e| io_err(&path, e))?;
+        if zip_bytes.len() as u64 != expected_bytes
+            || blake3::hash(&zip_bytes).to_hex().as_str() != expected_hash
+        {
+            return Err(Error::Invalid(
+                "installed Indonesian grammar pack failed integrity check".into(),
+            ));
+        }
+        extract_id_grammar_from_zip(&zip_bytes)
+    }
+
+    fn load_thesaurus(&self, id: PackId) -> Result<Option<Arc<ThesaurusIndex>>> {
+        let (epoch, expected_hash, expected_bytes) = {
+            let i = self.lock();
+            let Some(meta) = i.file.installed.get(&id) else {
+                return Ok(None);
+            };
+            let epoch = match id {
+                PackId::EnThesaurus => i.en_thesaurus_gen,
+                PackId::IdThesaurus => i.id_thesaurus_gen,
+                _ => return Ok(None),
+            };
+            (epoch, meta.blake3.clone(), meta.bytes)
+        };
+        let cache = match id {
+            PackId::EnThesaurus => &self.en_thesaurus,
+            PackId::IdThesaurus => &self.id_thesaurus,
+            _ => return Ok(None),
+        };
+        if let Some(index) = cache
             .read()
             .unwrap_or_else(|p| p.into_inner())
             .as_ref()
             .cloned()
         {
-            return Ok(index.lookup(word));
+            return Ok(Some(index));
         }
-
-        let path = self.archive_path(PackId::EnThesaurus);
+        let path = self.archive_path(id);
         if !file_exists(self.fs.as_ref(), &path) {
-            return Ok(ThesaurusResult {
-                query: word.trim().to_string(),
-                lemma: None,
-                installed: false,
-                senses: Vec::new(),
-            });
+            return Ok(None);
         }
-        let zip_bytes = self.fs.read(&path).map_err(|e| io_err(&path, e))?;
-        if blake3::hash(&zip_bytes).to_hex().as_str() != expected_hash {
+        let zip_bytes = self
+            .fs
+            .read_max(&path, DOWNLOAD_CAP)
+            .map_err(|e| io_err(&path, e))?;
+        if zip_bytes.len() as u64 != expected_bytes
+            || blake3::hash(&zip_bytes).to_hex().as_str() != expected_hash
+        {
             return Err(Error::Invalid(
                 "installed thesaurus pack failed integrity check".into(),
             ));
         }
         let index = Arc::new(ThesaurusIndex::from_zip_bytes(&zip_bytes)?);
-        let result = index.lookup(word);
         let i = self.lock();
-        if i.thesaurus_gen == epoch && i.file.installed.contains_key(&PackId::EnThesaurus) {
-            let mut slot = self.thesaurus.write().unwrap_or_else(|p| p.into_inner());
-            *slot = Some(index);
+        let current_gen = match id {
+            PackId::EnThesaurus => i.en_thesaurus_gen,
+            PackId::IdThesaurus => i.id_thesaurus_gen,
+            _ => return Ok(Some(index)),
+        };
+        if current_gen == epoch && i.file.installed.contains_key(&id) {
+            let mut slot = cache.write().unwrap_or_else(|p| p.into_inner());
+            *slot = Some(index.clone());
         }
-        Ok(result)
+        Ok(Some(index))
+    }
+
+    pub fn lookup_thesaurus(&self, word: &str, lang: Option<&str>) -> Result<ThesaurusResult> {
+        let norm_lang = match lang.map(str::trim) {
+            Some("id") => Some("id"),
+            Some("en") => Some("en"),
+            _ => None,
+        };
+        let order = if norm_lang == Some("id") {
+            [(PackId::IdThesaurus, "id"), (PackId::EnThesaurus, "en")]
+        } else {
+            [(PackId::EnThesaurus, "en"), (PackId::IdThesaurus, "id")]
+        };
+        let mut first_empty: Option<ThesaurusResult> = None;
+        let mut first_err: Option<Error> = None;
+        for (pack_id, pack_lang) in order {
+            let index = match self.load_thesaurus(pack_id) {
+                Ok(Some(idx)) => idx,
+                Ok(None) => continue,
+                Err(err) => {
+                    if first_err.is_none() {
+                        first_err = Some(err);
+                    }
+                    continue;
+                }
+            };
+            let res = index.lookup_with_lang(word, pack_lang);
+            if !res.senses.is_empty() {
+                return Ok(res);
+            }
+            if first_empty.is_none() {
+                first_empty = Some(res);
+            }
+        }
+        if let Some(empty) = first_empty {
+            return Ok(empty);
+        }
+        if let Some(err) = first_err {
+            return Err(err);
+        }
+        Ok(ThesaurusResult {
+            query: word.trim().to_string(),
+            lemma: None,
+            installed: false,
+            lang: norm_lang.map(str::to_string),
+            senses: Vec::new(),
+        })
     }
 
     pub fn add_custom_word(&self, word: &str) -> Result<PacksStatus> {
@@ -1168,7 +1390,7 @@ mod tests {
             Box::new(|_| {}),
         );
 
-        let before = engine.lookup_thesaurus("calm").unwrap();
+        let before = engine.lookup_thesaurus("calm", None).unwrap();
         assert!(!before.installed);
         assert!(before.senses.is_empty());
 
@@ -1177,16 +1399,119 @@ mod tests {
             .commit_pack(PackId::EnThesaurus, "2025.1", &zip, None)
             .unwrap();
 
-        let found = engine.lookup_thesaurus("calm").unwrap();
+        let found = engine.lookup_thesaurus("calm", None).unwrap();
         assert!(found.installed);
+        assert_eq!(found.lang.as_deref(), Some("en"));
         assert_eq!(found.senses.len(), 1);
         assert!(found.senses[0].synonyms.contains(&"serene".to_string()));
 
         let removed = engine.remove(PackId::EnThesaurus).unwrap();
         assert_eq!(removed.packs[0].state, PackState::NotInstalled);
-        let after = engine.lookup_thesaurus("calm").unwrap();
+        let after = engine.lookup_thesaurus("calm", None).unwrap();
         assert!(!after.installed);
         assert!(after.senses.is_empty());
+    }
+
+    fn build_id_grammar_zip(json: &str) -> Vec<u8> {
+        let mut buf = Vec::new();
+        {
+            let mut writer = zip::ZipWriter::new(Cursor::new(&mut buf));
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Deflated);
+            writer.start_file(ID_GRAMMAR_ENTRY_NAME, opts).unwrap();
+            writer.write_all(json.as_bytes()).unwrap();
+            writer.finish().unwrap();
+        }
+        buf
+    }
+
+    const SAMPLE_ID_GRAMMAR: &str = r#"{
+        "v": 1,
+        "kata_baku": {"praktek": "praktik"},
+        "kata_baku_phrases": {"olah raga": "olahraga"},
+        "di_locations": ["rumah"],
+        "di_valid_words": ["diri"],
+        "di_verbs": ["makan"],
+        "pleonasms": [["agar supaya", "agar"]],
+        "plural_quantifiers": ["para"],
+        "lexical_reduplications": ["kupu-kupu"],
+        "dialogue_tags": ["katanya"],
+        "crutch_words": ["tiba-tiba"],
+        "stopwords": ["yang"]
+    }"#;
+
+    const SAMPLE_ID_THESAURUS: &str = r#"{
+        "v": 2,
+        "s": [["v", ["menatap", "memandang"], "melihat lekat", ["melengos"], [], "baku", "lekat dan penuh perhatian"]],
+        "i": {"menatap": [0], "memandang": [0]}
+    }"#;
+
+    #[test]
+    fn indonesian_packs_validate_read_integrity_and_dual_thesaurus_lookup() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = PackEngine::new(
+            Arc::new(StdFs),
+            dir.path().to_path_buf(),
+            test_pubkey(),
+            Box::new(Utc::now),
+            Box::new(|_| {}),
+        );
+
+        let bad_id = build_id_grammar_zip(r#"{"v": 2}"#);
+        assert_eq!(
+            validate_pack_payload(PackId::IdGrammar, &bad_id),
+            Err(PackFailure::InvalidPack)
+        );
+        let control_id =
+            build_id_grammar_zip(&SAMPLE_ID_GRAMMAR.replace("praktek", "prak\u{0007}tek"));
+        assert_eq!(
+            validate_pack_payload(PackId::IdGrammar, &control_id),
+            Err(PackFailure::InvalidPack)
+        );
+
+        let good_id = build_id_grammar_zip(SAMPLE_ID_GRAMMAR);
+        assert_eq!(validate_pack_payload(PackId::IdGrammar, &good_id), Ok(()));
+        engine
+            .commit_pack(PackId::IdGrammar, "1.0.0", &good_id, None)
+            .unwrap();
+        let json = engine.read_grammar_json(PackId::IdGrammar).unwrap();
+        assert!(json.contains("\"praktek\""));
+        assert!(engine.read_grammar_json(PackId::EnGrammar).is_err());
+
+        std::fs::write(
+            dir.path()
+                .join(PACKS_DIR)
+                .join(PackId::IdGrammar.archive_name()),
+            b"tampered",
+        )
+        .unwrap();
+        assert!(engine.read_grammar_json(PackId::IdGrammar).is_err());
+
+        let en_zip = build_fixture_zip(SAMPLE_JSON);
+        let id_zip = build_fixture_zip(SAMPLE_ID_THESAURUS);
+        engine
+            .commit_pack(PackId::IdThesaurus, "2026.1", &id_zip, None)
+            .unwrap();
+        let id_only = engine.lookup_thesaurus("menatap", Some("id")).unwrap();
+        assert!(id_only.installed);
+        assert_eq!(id_only.lang.as_deref(), Some("id"));
+        assert_eq!(id_only.senses[0].register.as_deref(), Some("baku"));
+        assert_eq!(
+            id_only.senses[0].nuance.as_deref(),
+            Some("lekat dan penuh perhatian")
+        );
+
+        let fallback = engine.lookup_thesaurus("menatapnya", None).unwrap();
+        assert_eq!(fallback.lang.as_deref(), Some("id"));
+        assert_eq!(fallback.lemma.as_deref(), Some("menatap"));
+
+        engine
+            .commit_pack(PackId::EnThesaurus, "2025.1", &en_zip, None)
+            .unwrap();
+        let en_hit = engine.lookup_thesaurus("calm", Some("en")).unwrap();
+        assert_eq!(en_hit.lang.as_deref(), Some("en"));
+        let cross_hit = engine.lookup_thesaurus("menatap", Some("en")).unwrap();
+        assert_eq!(cross_hit.lang.as_deref(), Some("id"));
     }
 
     #[test]
@@ -1243,6 +1568,16 @@ mod tests {
         ));
         assert!(version_at_least("3.2.0", PackId::EnGrammar.min_version()));
         assert!(!version_at_least("3.1.9", PackId::EnGrammar.min_version()));
+        assert!(version_at_least(
+            "2026.1",
+            PackId::IdThesaurus.min_version()
+        ));
+        assert!(!version_at_least(
+            "2025.9",
+            PackId::IdThesaurus.min_version()
+        ));
+        assert!(version_at_least("1.0.0", PackId::IdGrammar.min_version()));
+        assert!(!version_at_least("0.9.9", PackId::IdGrammar.min_version()));
     }
 
     #[test]
@@ -1310,6 +1645,10 @@ mod tests {
         );
         assert_eq!(
             verify_pack_signature(&pubkey, &sig, &zip, PackId::EnGrammar, Some("2025.1")),
+            Err(PackFailure::BadSignature)
+        );
+        assert_eq!(
+            verify_pack_signature(&pubkey, &sig, &zip, PackId::IdThesaurus, Some("2025.1")),
             Err(PackFailure::BadSignature)
         );
         assert_eq!(

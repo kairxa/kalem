@@ -26,6 +26,10 @@ const ID_STOPWORDS = new Set([
   'semua', 'setiap', 'beberapa', 'banyak', 'sedikit', 'seorang', 'sebuah', 'malam',
   'hari', 'orang', 'kata', 'menulis', 'melihat', 'merasa', 'terasa', 'dekat', 'tanpa',
   'lalu', 'kemudian', 'namun', 'meski', 'bahwa', 'agar', 'supaya', 'sambil', 'hingga',
+  'katanya', 'ujarnya', 'bisiknya', 'gumamnya', 'sahutnya', 'tanyanya', 'jawabnya',
+  'serunya', 'ucapnya', 'desahnya', 'keluhnya', 'pintanya', 'sini', 'sana', 'pulang',
+  'sebentar', 'tunggu', 'pergi', 'datang', 'kenapa', 'mengapa', 'siapa', 'apa',
+  'bagaimana', 'jangan', 'ayo', 'mari', 'tolong', 'maaf', 'kau', 'pelan', 'cepat',
 ]);
 
 const EN_STOPWORDS = new Set([
@@ -33,7 +37,10 @@ const EN_STOPWORDS = new Set([
   'as', 'on', 'at', 'by', 'from', 'not', 'be', 'are', 'have', 'had', 'has', 'this',
   'but', 'she', 'he', 'they', 'we', 'you', 'his', 'her', 'their', 'would', 'could',
   'should', 'into', 'out', 'about', 'after', 'before', 'when', 'where', 'what', 'which',
+  'said', 'asked', 'whispered', 'replied', 'answered', 'wait', 'here', 'there', "don't",
 ]);
+
+const AMBIGUOUS_NAME_WORDS = new Set(['mari', 'sana', 'tanya']);
 
 function blankSpan(chars: string[], from: number, to: number): void {
   const end = Math.min(to, chars.length);
@@ -120,16 +127,37 @@ export function maskForGrammar(body: string): string {
 }
 
 export function looksIndonesian(text: string): boolean {
+  const rawWords = text.match(/[A-Za-z']+/g);
+  if (!rawWords || rawWords.length < 2) return false;
+  let idCount = 0;
+  let enCount = 0;
+  for (const raw of rawWords) {
+    const w = raw.toLowerCase();
+    const isCap = raw[0] >= 'A' && raw[0] <= 'Z';
+    if (ID_STOPWORDS.has(w)) {
+      if (!(isCap && AMBIGUOUS_NAME_WORDS.has(w))) idCount++;
+    } else if (!isCap && w.length >= 5 && w.endsWith('nya') && !EN_STOPWORDS.has(w)) {
+      idCount++;
+    }
+    if (EN_STOPWORDS.has(w)) enCount++;
+  }
+  if (idCount >= 2 && enCount === 0) return true;
+  if (rawWords.length < 4) return false;
+  if (idCount >= 3 && idCount > enCount) return true;
+  return idCount / rawWords.length >= 0.25 && idCount > enCount;
+}
+
+export function looksEnglish(text: string): boolean {
   const words = text.toLowerCase().match(/[a-z']+/g);
-  if (!words || words.length < 4) return false;
+  if (!words || words.length < 2) return false;
   let idCount = 0;
   let enCount = 0;
   for (const w of words) {
-    if (ID_STOPWORDS.has(w)) idCount++;
     if (EN_STOPWORDS.has(w)) enCount++;
+    if (ID_STOPWORDS.has(w)) idCount++;
   }
-  if (idCount >= 3 && idCount > enCount) return true;
-  return idCount / words.length >= 0.25 && idCount > enCount;
+  if (enCount >= 2 && idCount === 0) return true;
+  return enCount >= 3 && enCount > idCount;
 }
 
 function fnv1a(text: string): string {

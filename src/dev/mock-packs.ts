@@ -5,6 +5,7 @@ import type { PackState } from '../lib/ipc/types/PackState';
 import type { PacksStatus } from '../lib/ipc/types/PacksStatus';
 import type { ThesaurusResult } from '../lib/ipc/types/ThesaurusResult';
 import type { ThesaurusSense } from '../lib/ipc/types/ThesaurusSense';
+import type { IdGrammarRules } from '../lib/writing/idGrammar';
 
 export interface MockPacksConfig {
   installed?: PackId[];
@@ -20,7 +21,17 @@ export interface MockPacksDump {
   failDownload: Partial<Record<PackId, PackFailure>>;
 }
 
-const SAMPLE_THESAURUS: Record<string, { lemma?: string; senses: ThesaurusSense[] }> = {
+interface MockSenseInput {
+  pos: string;
+  gloss: string;
+  synonyms: string[];
+  antonyms: string[];
+  related: string[];
+  register?: string | null;
+  nuance?: string | null;
+}
+
+const SAMPLE_EN_THESAURUS: Record<string, { lemma?: string; senses: MockSenseInput[] }> = {
   quiet: {
     senses: [
       {
@@ -162,12 +173,182 @@ const SAMPLE_THESAURUS: Record<string, { lemma?: string; senses: ThesaurusSense[
   },
 };
 
+const SAMPLE_ID_THESAURUS: Record<string, { lemma?: string; senses: MockSenseInput[] }> = {
+  menatap: {
+    senses: [
+      {
+        pos: 'v',
+        register: 'baku',
+        gloss: 'melihat dengan penuh perhatian ke satu arah',
+        nuance: 'lekat, sadar, sering membawa muatan emosi atau tekad',
+        synonyms: ['memandang', 'mengamati', 'memerhatikan', 'menyaksikan', 'menilik'],
+        antonyms: ['memalingkan', 'melengos'],
+        related: [],
+      },
+      {
+        pos: 'v',
+        register: 'sastra',
+        gloss: 'menatap dalam-dalam hingga seakan menembus batin',
+        nuance: 'puitis dan intens; cocok untuk momen hening atau pengakuan',
+        synonyms: ['menghunjamkan pandang', 'menatap tajam', 'memandang lekat', 'menekuri'],
+        antonyms: ['berpaling'],
+        related: [],
+      },
+    ],
+  },
+  menatapnya: {
+    lemma: 'menatap',
+    senses: [
+      {
+        pos: 'v',
+        register: 'baku',
+        gloss: 'melihat dengan penuh perhatian ke satu arah',
+        nuance: 'lekat, sadar, sering membawa muatan emosi atau tekad',
+        synonyms: ['memandang', 'mengamati', 'memerhatikan', 'menilik'],
+        antonyms: ['melengos'],
+        related: [],
+      },
+    ],
+  },
+  melirik: {
+    senses: [
+      {
+        pos: 'v',
+        register: 'baku',
+        gloss: 'melihat sekilas dari sudut mata tanpa menoleh penuh',
+        nuance: 'cepat, diam-diam, kadang ragu atau waspada',
+        synonyms: ['mengerling', 'mengintip', 'mengintai', 'menjeling'],
+        antonyms: ['menatap'],
+        related: [],
+      },
+    ],
+  },
+  sunyi: {
+    senses: [
+      {
+        pos: 'a',
+        register: 'baku',
+        gloss: 'tidak ada bunyi atau keramaian sama sekali',
+        nuance: 'bedakan sunyi (emosional), hening (khusyuk/tenang), lengang (sepi ruang)',
+        synonyms: ['hening', 'senyap', 'sepi', 'lengang', 'teduh'],
+        antonyms: ['ramai', 'bising', 'gaduh'],
+        related: [],
+      },
+      {
+        pos: 'a',
+        register: 'sastra',
+        gloss: 'sunyi yang dalam, tenang, atau sedikit mencekam',
+        nuance: 'lebih bertekstur daripada sekadar sepi',
+        synonyms: ['hening', 'senyap', 'sunyi senyap', 'syahdu', 'khidmat'],
+        antonyms: ['riuh', 'hingar-bingar'],
+        related: [],
+      },
+    ],
+  },
+  hujan: {
+    senses: [
+      {
+        pos: 'n',
+        register: 'baku',
+        gloss: 'air yang turun dari langit dalam berbagai intensitas',
+        nuance: 'pilih intensitas yang pas untuk ritme adegan',
+        synonyms: ['gerimis', 'rintik', 'hujan deras', 'hujan lebat', 'badai'],
+        antonyms: ['kemarau', 'cerah'],
+        related: [],
+      },
+    ],
+  },
+  berbisik: {
+    senses: [
+      {
+        pos: 'v',
+        register: 'baku',
+        gloss: 'berbicara dengan suara sangat pelan hampir tak terdengar',
+        nuance: 'rahasia, intim, takut terdengar, atau penuh kasih',
+        synonyms: ['membisikkan', 'bergumam', 'menggumam', 'berdesis'],
+        antonyms: ['berteriak', 'membentak'],
+        related: [],
+      },
+    ],
+  },
+  kabur: {
+    senses: [
+      {
+        pos: 'v',
+        register: 'percakapan',
+        gloss: 'pergi cepat-cepat melarikan diri dari tempat atau masalah',
+        nuance: 'lugas dan kasual untuk dialog atau sudut pandang pertama',
+        synonyms: ['minggat', 'ngacir', 'lari', 'melarikan diri'],
+        antonyms: ['bertahan', 'menetap'],
+        related: [],
+      },
+    ],
+  },
+};
+
+const ALL_PACKS: readonly PackId[] = ['en-thesaurus', 'en-grammar', 'id-thesaurus', 'id-grammar'];
+
 const PACK_META: Record<PackId, { version: string; bytes: number }> = {
   'en-thesaurus': { version: '2025.1', bytes: 4_080_000 },
   'en-grammar': { version: '3.2.0', bytes: 3_250_000 },
+  'id-thesaurus': { version: '2026.1', bytes: 760_000 },
+  'id-grammar': { version: '1.0.0', bytes: 17_500 },
 };
 
 const MOCK_WASM_BASE64 = 'AGFzbQEAAA==';
+
+const MOCK_ID_GRAMMAR_RULES: IdGrammarRules = {
+  v: 1,
+  kata_baku: {
+    praktek: 'praktik',
+    resiko: 'risiko',
+    sekedar: 'sekadar',
+    merubah: 'mengubah',
+    nafas: 'napas',
+    aktifitas: 'aktivitas',
+    analisa: 'analisis',
+    apotik: 'apotek',
+    atlit: 'atlet',
+    silahkan: 'silakan',
+    tentram: 'tenteram',
+    terlanjur: 'telanjur',
+    terpercaya: 'tepercaya',
+    ijin: 'izin',
+    nasehat: 'nasihat',
+    lembab: 'lembap',
+  },
+  kata_baku_phrases: {
+    'olah raga': 'olahraga',
+    'suka cita': 'sukacita',
+  },
+  di_locations: ['rumah', 'sini', 'sana', 'situ', 'mana', 'atas', 'bawah', 'kamar', 'meja', 'jalan', 'kota', 'hutan'],
+  di_valid_words: ['dia', 'diam', 'diri', 'dinas', 'dingin', 'dinding', 'diskusi', 'dibalik'],
+  di_verbs: ['makan', 'baca', 'tulis', 'lihat', 'ambil', 'buat', 'berikan', 'katakan', 'lakukan', 'buka', 'tutup'],
+  pleonasms: [
+    ['agar supaya', 'agar'],
+    ['demi untuk', 'demi'],
+    ['adalah merupakan', 'merupakan'],
+    ['naik ke atas', 'naik'],
+    ['saling bantu-membantu', 'saling membantu'],
+  ],
+  plural_quantifiers: ['para', 'banyak', 'semua', 'beberapa', 'sejumlah', 'berbagai'],
+  lexical_reduplications: ['kupu-kupu', 'undang-undang', 'laki-laki', 'mata-mata', 'pelan-pelan', 'tiba-tiba'],
+  dialogue_tags: ['katanya', 'ujarnya', 'tanyanya', 'jawabnya', 'bisiknya', 'gumamnya', 'sahutnya'],
+  crutch_words: ['tiba-tiba', 'sebenarnya', 'sebetulnya', 'entah mengapa', 'pada dasarnya'],
+  stopwords: ['yang', 'dan', 'di', 'ke', 'dari', 'ini', 'itu', 'tidak', 'dengan', 'untuk', 'pada', 'adalah', 'akan', 'sudah', 'dia', 'aku', 'saya', 'mereka'],
+};
+
+function toSense(s: MockSenseInput): ThesaurusSense {
+  return {
+    pos: s.pos,
+    gloss: s.gloss,
+    synonyms: [...s.synonyms],
+    antonyms: [...s.antonyms],
+    related: [...s.related],
+    register: s.register ?? null,
+    nuance: s.nuance ?? null,
+  };
+}
 
 export class MockPacks {
   #packs = new Map<PackId, PackInfo>();
@@ -184,7 +365,7 @@ export class MockPacks {
   reset(cfg?: MockPacksConfig): void {
     this.#packs.clear();
     const installed = new Set<PackId>(cfg?.installed ?? []);
-    for (const id of ['en-thesaurus', 'en-grammar'] as const) {
+    for (const id of ALL_PACKS) {
       const meta = PACK_META[id];
       const on = installed.has(id);
       this.#packs.set(id, {
@@ -205,7 +386,7 @@ export class MockPacks {
 
   dump(): MockPacksDump {
     return {
-      packs: (['en-thesaurus', 'en-grammar'] as const).map((id) => ({ ...this.#packs.get(id)! })),
+      packs: ALL_PACKS.map((id) => ({ ...this.#packs.get(id)! })),
       customWords: [...this.#customWords],
       ignoredRules: [...this.#ignoredRules],
       failDownload: { ...this.#failDownload },
@@ -215,6 +396,21 @@ export class MockPacks {
   restore(d: MockPacksDump): void {
     this.#packs.clear();
     for (const p of d.packs) this.#packs.set(p.id, { ...p });
+    for (const id of ALL_PACKS) {
+      if (!this.#packs.has(id)) {
+        const meta = PACK_META[id];
+        this.#packs.set(id, {
+          id,
+          state: 'not_installed',
+          version: null,
+          available_version: meta.version,
+          installed_bytes: null,
+          download_bytes: meta.bytes,
+          progress: null,
+          failure: null,
+        });
+      }
+    }
     this.#customWords = [...d.customWords];
     this.#ignoredRules = [...d.ignoredRules];
     this.#failDownload = { ...d.failDownload };
@@ -222,7 +418,7 @@ export class MockPacks {
 
   status(): PacksStatus {
     return {
-      packs: (['en-thesaurus', 'en-grammar'] as const).map((id) => ({ ...this.#packs.get(id)! })),
+      packs: ALL_PACKS.map((id) => ({ ...this.#packs.get(id)! })),
       custom_words: [...this.#customWords],
       ignored_rules: [...this.#ignoredRules],
     };
@@ -306,6 +502,14 @@ export class MockPacks {
     return MOCK_WASM_BASE64;
   }
 
+  readGrammarJson(id: PackId): string {
+    const info = this.#packs.get(id);
+    if (id !== 'id-grammar' || info?.state !== 'installed') {
+      throw { kind: 'not_found', message: 'Indonesian grammar pack is not installed' };
+    }
+    return JSON.stringify(MOCK_ID_GRAMMAR_RULES);
+  }
+
   addCustomWord(word: string): PacksStatus {
     const cleaned = word.trim();
     if (!cleaned) throw { kind: 'invalid', message: 'invalid dictionary word' };
@@ -369,28 +573,33 @@ export class MockPacks {
     return this.status();
   }
 
-  lookupThesaurus(word: string): ThesaurusResult {
+  lookupThesaurus(word: string, lang?: string | null): ThesaurusResult {
     const trimmed = word.trim();
-    const installed = this.#packs.get('en-thesaurus')?.state === 'installed';
-    if (!installed || !trimmed) {
-      return { query: trimmed, lemma: null, installed, senses: [] };
+    const normLang = lang === 'id' ? 'id' : lang === 'en' ? 'en' : null;
+    const enOn = this.#packs.get('en-thesaurus')?.state === 'installed';
+    const idOn = this.#packs.get('id-thesaurus')?.state === 'installed';
+    if ((!enOn && !idOn) || !trimmed) {
+      return { query: trimmed, lemma: null, installed: enOn || idOn, lang: normLang, senses: [] };
     }
     const lower = trimmed.toLowerCase();
-    const hit = SAMPLE_THESAURUS[lower];
-    if (!hit) {
-      return { query: trimmed, lemma: null, installed: true, senses: [] };
+    const order: readonly ('en' | 'id')[] = normLang === 'id' ? ['id', 'en'] : ['en', 'id'];
+    let firstLang: 'en' | 'id' | null = null;
+    for (const candidate of order) {
+      if (candidate === 'en' && !enOn) continue;
+      if (candidate === 'id' && !idOn) continue;
+      if (!firstLang) firstLang = candidate;
+      const table = candidate === 'id' ? SAMPLE_ID_THESAURUS : SAMPLE_EN_THESAURUS;
+      const hit = table[lower];
+      if (hit) {
+        return {
+          query: trimmed,
+          lemma: hit.lemma ?? lower,
+          installed: true,
+          lang: candidate,
+          senses: hit.senses.map(toSense),
+        };
+      }
     }
-    return {
-      query: trimmed,
-      lemma: hit.lemma ?? lower,
-      installed: true,
-      senses: hit.senses.map((s) => ({
-        pos: s.pos,
-        gloss: s.gloss,
-        synonyms: [...s.synonyms],
-        antonyms: [...s.antonyms],
-        related: [...s.related],
-      })),
-    };
+    return { query: trimmed, lemma: null, installed: true, lang: firstLang, senses: [] };
   }
 }

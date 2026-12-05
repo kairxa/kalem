@@ -20,6 +20,7 @@
   const OPTIONAL_PACK_SOURCES = [
     { id: 'oewn-2025', title: 'Open English WordNet 2025', licence: 'CC-BY-4.0', url: 'https://en-word.net' },
     { id: 'princeton-wordnet', title: 'Princeton WordNet 3.1', licence: 'WordNet License', url: 'https://wordnet.princeton.edu' },
+    { id: 'wordnet-bahasa', title: 'Wordnet Bahasa (OMW Indonesian 2.0)', licence: 'MIT', url: 'https://github.com/wn-msa/wn-msa' },
     { id: 'harper', title: 'Harper', licence: 'Apache-2.0', url: 'https://writewithharper.com' },
   ] as const;
 

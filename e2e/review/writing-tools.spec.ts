@@ -200,3 +200,52 @@ test.describe('writing tools review captures (Indonesian UI)', () => {
     await shot(page, '21-grammar-paused-toast-dark');
   });
 });
+
+for (const theme of ['dark', 'light'] as const) {
+  test.describe(`Indonesian Writer's Pack review captures (${theme})`, () => {
+    test.use({
+      colorScheme: theme,
+      mockConfig: {
+        packs: {
+          installed: ['en-thesaurus', 'en-grammar', 'id-thesaurus', 'id-grammar'],
+          customWords: ['Kairxa', 'Laksamana'],
+          ignoredRules: ['IdPleonasm'],
+        },
+        settings: { locale: 'id', grammarEnabled: true },
+      },
+    });
+
+    test(`Indonesian packs, curated thesaurus, and EYD V grammar (${theme})`, async ({ page }) => {
+      await openSample(page);
+      await openScene(page, 'Platform at Dusk');
+      await openWriting(page);
+      await page.getByTestId('settings-language-packs').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      await shot(page, theme === 'dark' ? '22-id-packs-dark' : '23-id-packs-light');
+      await page.keyboard.press('Escape');
+
+      await replaceSceneText(
+        page,
+        [
+          'Rani menatap lampu dermaga yang redup sambil menunggu kapal malam.',
+          '',
+          'Dia berdiri dirumah tua itu dan memikirkan resiko yang sangat sekali berat, lalu naik ke atas tangga.',
+        ].join('\n'),
+      );
+
+      await placeCaretInWord(page, 'menatap');
+      await page.keyboard.press('Shift+F7');
+      await expect(page.getByTestId('thesaurus-popover')).toBeVisible();
+      await expect(page.getByTestId('thesaurus-register').first()).toBeVisible();
+      await shot(page, theme === 'dark' ? '24-id-thesaurus-dark' : '25-id-thesaurus-light');
+      await page.keyboard.press('Escape');
+
+      const marks = page.locator('[data-testid="editor-host"] .cm-grammar-mark');
+      await expect(marks).toHaveCount(2, { timeout: 10000 });
+      await placeCaretInWord(page, 'dirumah');
+      await page.keyboard.press('Alt+Enter');
+      await expect(page.getByTestId('grammar-popover')).toBeVisible();
+      await shot(page, theme === 'dark' ? '26-id-grammar-dark' : '27-id-grammar-light');
+      await page.keyboard.press('Escape');
+    });
+  });
+}

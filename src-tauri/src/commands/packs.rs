@@ -100,6 +100,12 @@ pub async fn pack_wasm_bytes(app: AppHandle, id: PackId) -> Result<String, IpcEr
 }
 
 #[tauri::command]
+pub async fn pack_grammar_json(app: AppHandle, id: PackId) -> Result<String, IpcError> {
+    let engine = engine(&app)?;
+    blocking(move || engine.read_grammar_json(id)).await
+}
+
+#[tauri::command]
 pub async fn pack_dict_add(app: AppHandle, word: String) -> Result<PacksStatus, IpcError> {
     let engine = engine(&app)?;
     blocking(move || engine.add_custom_word(&word)).await
@@ -124,7 +130,11 @@ pub async fn pack_rule_restore(app: AppHandle, rule: String) -> Result<PacksStat
 }
 
 #[tauri::command]
-pub async fn thesaurus_lookup(app: AppHandle, word: String) -> Result<ThesaurusResult, IpcError> {
+pub async fn thesaurus_lookup(
+    app: AppHandle,
+    word: String,
+    lang: Option<String>,
+) -> Result<ThesaurusResult, IpcError> {
     let engine = engine(&app)?;
-    blocking(move || engine.lookup_thesaurus(&word)).await
+    blocking(move || engine.lookup_thesaurus(&word, lang.as_deref())).await
 }

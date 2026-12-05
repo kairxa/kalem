@@ -29,10 +29,12 @@ class PacksStore {
   #installed = false;
   #client: GrammarClient | null = null;
   #initPromise: Promise<void> | null = null;
+  #initPackKey = '';
   #cancelTimer: (() => void) | null = null;
   #afterCompose = false;
   #seq = new Map<string, number>();
   #lastConfigKey = '';
+  #loadedPackKey = '';
   #epoch = 0;
   #failedVersion: string | null = null;
   #recoveredOnce = false;
@@ -89,22 +91,29 @@ class PacksStore {
     this.syncGrammar();
   }
 
+  get hasGrammarPack(): boolean {
+    return this.isInstalled('en-grammar') || this.isInstalled('id-grammar');
+  }
+
+  #grammarPackKey(): string {
+    const en = this.isInstalled('en-grammar') ? (this.pack('en-grammar')?.version ?? 'on') : '';
+    const id = this.isInstalled('id-grammar') ? (this.pack('id-grammar')?.version ?? 'on') : '';
+    return `${en}|${id}`;
+  }
+
   grammarActiveFor(id: string | null | undefined): boolean {
-    if (!id || !settings.grammarEnabled || !this.isInstalled('en-grammar')) return false;
+    if (!id || !settings.grammarEnabled || !this.hasGrammarPack) return false;
     if (this.isScenePaused(id)) return false;
     const at = untrack(() => binder.find(id));
     return !!at && at.node.kind === 'doc' && !at.inTrash;
   }
 
   #applyStatus(next: PacksStatus): void {
-    const prevGrammar = this.pack('en-grammar');
+    const prevKey = this.#grammarPackKey();
     this.status = next;
-    const nowGrammar = this.pack('en-grammar');
-    if (prevGrammar?.state === 'installed' && nowGrammar?.state !== 'installed') {
+    const nextKey = this.#grammarPackKey();
+    if (nextKey !== prevKey) {
       this.#shutdownWorker();
-      this.#failedVersion = null;
-      this.#recoveredOnce = false;
-    } else if (nowGrammar?.state === 'installed' && nowGrammar.version !== prevGrammar?.version) {
       this.#failedVersion = null;
       this.#recoveredOnce = false;
     }
@@ -139,7 +148,7 @@ class PacksStore {
   }
 
   syncGrammar(): void {
-    const enabled = settings.grammarEnabled && this.isInstalled('en-grammar');
+    const enabled = settings.grammarEnabled && this.hasGrammarPack;
     if (!enabled) {
       this.#clearTimer();
       setGrammarExtension(NO_GRAMMAR);
@@ -178,51 +187,85 @@ class PacksStore {
   }
 
   async #ensureWorker(): Promise<void> {
-    if (this.#client?.ready) return;
-    if (this.#initPromise) return this.#initPromise;
-    const installedVersion = this.pack('en-grammar')?.version ?? 'installed';
-    if (this.#failedVersion === installedVersion) return;
+    const packKey = this.#grammarPackKey();
+    if (this.#client?.ready && this.#loadedPackKey === packKey) return;
+    if (this.#initPromise && this.#initPackKey === packKey) return this.#initPromise;
+    if (this.#failedVersion === packKey) return;
+    if (this.#client || this.#initPromise) {
+      this.#shutdownWorker();
+    }
+    const enOn = this.isInstalled('en-grammar');
+    const idOn = this.isInstalled('id-grammar');
+    if (!enOn && !idOn) return;
     const epoch = this.#epoch;
+    this.#initPackKey = packKey;
     this.#initPromise = (async () => {
       try {
         this.workerError = null;
-        const [{ GrammarClient }, wasmBase64] = await Promise.all([
+        const [{ GrammarClient }, enRes, idRes] = await Promise.all([
           import('../writing/grammar'),
-          ipc.packWasmBytes('en-grammar'),
+          enOn ? Promise.allSettled([ipc.packWasmBytes('en-grammar')]).then((r) => r[0]) : Promise.resolve(null),
+          idOn ? Promise.allSettled([ipc.packGrammarJson('id-grammar')]).then((r) => r[0]) : Promise.resolve(null),
         ]);
         if (epoch !== this.#epoch) return;
+        const wasmBase64 = enRes && enRes.status === 'fulfilled' ? enRes.value : null;
+        const idGrammarJson = idRes && idRes.status === 'fulfilled' ? idRes.value : null;
+        const errors: string[] = [];
+        if (enRes && enRes.status === 'rejected') {
+          errors.push(enRes.reason instanceof Error ? enRes.reason.message : String(enRes.reason));
+        }
+        if (idRes && idRes.status === 'rejected') {
+          errors.push(idRes.reason instanceof Error ? idRes.reason.message : String(idRes.reason));
+        }
+        if (wasmBase64 === null && idGrammarJson === null) {
+          throw new Error(errors.join('; ') || 'Grammar pack failed to load');
+        }
+        if (errors.length > 0) {
+          this.workerError = errors.join('; ');
+        }
         const cfg = this.#buildConfig();
         this.#lastConfigKey = JSON.stringify(cfg);
         const client = new GrammarClient(
-          (res) => this.#onLints(res.docId, res.seq, res.body, res.lints, res.skippedIndonesian),
+          (res) => {
+            if (this.#client !== client) return;
+            this.#onLints(res.docId, res.seq, res.body, res.lints, res.skippedIndonesian);
+          },
           (msg) => {
+            if (this.#client !== client) return;
             this.workerError = msg;
             this.workerReady = false;
             this.#client = null;
-            if (!this.#recoveredOnce && this.isInstalled('en-grammar') && settings.grammarEnabled) {
+            this.#loadedPackKey = '';
+            if (!this.#recoveredOnce && this.hasGrammarPack && settings.grammarEnabled) {
               this.#recoveredOnce = true;
               this.syncGrammar();
             } else {
-              this.#failedVersion = installedVersion;
+              this.#failedVersion = packKey;
             }
           },
         );
         this.#client = client;
-        await client.init(wasmBase64, cfg);
-        if (epoch !== this.#epoch) {
+        await client.init(wasmBase64, idGrammarJson, cfg);
+        if (epoch !== this.#epoch || this.#client !== client) {
           client.terminate();
           return;
         }
+        this.#loadedPackKey = packKey;
         this.#failedVersion = null;
         this.workerReady = true;
       } catch (e) {
+        if (epoch !== this.#epoch) return;
         this.workerError = e instanceof Error ? e.message : String(e);
         this.workerReady = false;
-        this.#failedVersion = installedVersion;
+        this.#failedVersion = packKey;
+        this.#loadedPackKey = '';
         this.#client?.terminate();
         this.#client = null;
       } finally {
-        this.#initPromise = null;
+        if (epoch === this.#epoch) {
+          this.#initPromise = null;
+          this.#initPackKey = '';
+        }
       }
     })();
     return this.#initPromise;
@@ -233,8 +276,10 @@ class PacksStore {
     this.#client?.terminate();
     this.#client = null;
     this.#initPromise = null;
+    this.#initPackKey = '';
     this.workerReady = false;
     this.#lastConfigKey = '';
+    this.#loadedPackKey = '';
   }
 
   #onUpdate(u: ViewUpdate): void {
@@ -332,9 +377,9 @@ class PacksStore {
     this.busy = { ...this.busy, [id]: true };
     try {
       this.status = await ipc.packRemove(id);
-      if (id === 'en-grammar') {
+      if (id === 'en-grammar' || id === 'id-grammar') {
         this.#shutdownWorker();
-        if (settings.grammarEnabled) settings.set('grammarEnabled', false);
+        if (!this.hasGrammarPack && settings.grammarEnabled) settings.set('grammarEnabled', false);
       }
       this.syncGrammar();
     } catch (e) {
@@ -382,8 +427,8 @@ class PacksStore {
     }
   }
 
-  async lookupThesaurus(word: string): Promise<ThesaurusResult> {
-    return ipc.thesaurusLookup(word);
+  async lookupThesaurus(word: string, lang?: 'en' | 'id' | null): Promise<ThesaurusResult> {
+    return ipc.thesaurusLookup(word, lang);
   }
 
   resetProject(): void {

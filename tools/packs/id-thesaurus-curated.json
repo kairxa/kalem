@@ -1,0 +1,5105 @@
+{
+  "version": 1,
+  "license": "GPL-3.0-or-later (original Kalem curated literary nuance layer)",
+  "synsets": [
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "melihat dengan penuh perhatian ke satu arah",
+      "nuance": "lekat, sadar, sering membawa muatan emosi atau tekad",
+      "members": [
+        "menatap",
+        "memandang",
+        "mengamati",
+        "memerhatikan",
+        "menyaksikan",
+        "menilik"
+      ],
+      "antonyms": [
+        "memalingkan",
+        "mengabaikan",
+        "melengos"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "sastra",
+      "gloss": "menatap dalam-dalam hingga seakan menembus batin",
+      "nuance": "puitis dan intens; cocok untuk momen hening atau pengakuan",
+      "members": [
+        "menghunjamkan pandang",
+        "menatap tajam",
+        "memandang lekat",
+        "menekuri",
+        "menatap nanar"
+      ],
+      "antonyms": [
+        "memejamkan",
+        "berpaling"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "melihat sekilas dari sudut mata tanpa menoleh penuh",
+      "nuance": "cepat, diam-diam, kadang ragu atau waspada",
+      "members": [
+        "melirik",
+        "mengerling",
+        "mengintip",
+        "mengintai",
+        "menjeling",
+        "menyapu pandang"
+      ],
+      "antonyms": [
+        "menatap"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "percakapan",
+      "gloss": "melihat dengan mata terbuka lebar karena kaget atau marah",
+      "nuance": "ekspresif dan lugas; pas untuk dialog atau narasi santai",
+      "members": [
+        "melotot",
+        "memelototi",
+        "mendelik",
+        "membelalak",
+        "terbelalak",
+        "bengong",
+        "melongo"
+      ],
+      "antonyms": [
+        "memicingkan",
+        "mengedip"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menggerakkan kepala untuk melihat ke samping atau belakang",
+      "nuance": "reaksi spontan pada suara atau panggilan",
+      "members": [
+        "menoleh",
+        "berpaling",
+        "menengok",
+        "melirik balik"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menggerakkan kepala sebagai isyarat nonverbal",
+      "nuance": "menunjukkan persetujuan, penolakan, atau perhatian tanpa dialog",
+      "members": [
+        "mengangguk",
+        "menggeleng",
+        "mendongak",
+        "menunduk"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "melihat dengan mata setengah tertutup",
+      "nuance": "menahan silau, curiga, atau mencoba membaca dari jauh",
+      "members": [
+        "memicingkan mata",
+        "menyipitkan mata",
+        "mengerjap",
+        "mengedip",
+        "mengernyit"
+      ],
+      "antonyms": [
+        "membelalak"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "sastra",
+      "gloss": "memandang jauh ke kekosongan sambil tenggelam dalam pikiran",
+      "nuance": "melankolis, merenung, tak terfokus pada benda di depan mata",
+      "members": [
+        "menerawang",
+        "termenung",
+        "melamun",
+        "bermenung",
+        "terpaku",
+        "tertegun"
+      ],
+      "antonyms": [
+        "tersadar",
+        "terjaga"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mencari tahu dengan memeriksa secara teliti",
+      "nuance": "cermat dan berjarak; cocok untuk penyelidikan atau observasi",
+      "members": [
+        "mengamati",
+        "mencermati",
+        "menelaah",
+        "menyidik",
+        "mengawasi",
+        "memantau",
+        "mengobservasi"
+      ],
+      "antonyms": [
+        "melalaikan"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "cara atau arah mata memandang seseorang",
+      "nuance": "netral; dapat diperhalus dengan sifat seperti hangat atau dingin",
+      "members": [
+        "tatapan",
+        "pandangan",
+        "sorot mata",
+        "kerlingan",
+        "lirikan",
+        "renungan"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "sastra",
+      "gloss": "pancaran emosi yang terbaca di mata",
+      "nuance": "lebih lembut dan puitis daripada tatapan biasa",
+      "members": [
+        "binar mata",
+        "kilat mata",
+        "sorot",
+        "pandang",
+        "pendar mata",
+        "tatap"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berbicara dengan suara sangat pelan hampir tak terdengar",
+      "nuance": "rahasia, intim, takut terdengar, atau penuh kasih",
+      "members": [
+        "berbisik",
+        "membisikkan",
+        "bergumam",
+        "menggumam",
+        "berdesis"
+      ],
+      "antonyms": [
+        "berteriak",
+        "membentak",
+        "menjerit"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berbicara pelan dan kurang jelas, sering pada diri sendiri",
+      "nuance": "ragu, enggan, kesal tertahan, atau berpikir keras",
+      "members": [
+        "bergumam",
+        "menggumam",
+        "menggerutu",
+        "mengomel",
+        "mendengus",
+        "berdecak"
+      ],
+      "antonyms": [
+        "berseru",
+        "menegaskan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berkata dengan suara keras dan nada tinggi",
+      "nuance": "marah, panik, memanggil dari jauh, atau memuncak",
+      "members": [
+        "berteriak",
+        "berseru",
+        "menjerit",
+        "memekik",
+        "membentak",
+        "menghardik",
+        "menggelegar"
+      ],
+      "antonyms": [
+        "berbisik",
+        "membisu",
+        "terdiam"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "memarahi dengan suara keras dan tajam",
+      "nuance": "keras, mendominasi, memutus pembicaraan",
+      "members": [
+        "membentak",
+        "menghardik",
+        "menggertak",
+        "memaki",
+        "menyemprot",
+        "menegur keras"
+      ],
+      "antonyms": [
+        "membujuk",
+        "merayu"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menyatakan atau mengungkapkan lewat kata-kata",
+      "nuance": "netral untuk tag dialog; tidak mencuri fokus dari isi ucapan",
+      "members": [
+        "berkata",
+        "mengatakan",
+        "berujar",
+        "mengucapkan",
+        "menuturkan",
+        "menyampaikan",
+        "berucap"
+      ],
+      "antonyms": [
+        "membisu",
+        "diam"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menanggapi pertanyaan atau ucapan orang lain",
+      "nuance": "jelas menunjukkan giliran bicara dalam percakapan",
+      "members": [
+        "menjawab",
+        "membalas",
+        "menyahut",
+        "menanggapi",
+        "menimpali"
+      ],
+      "antonyms": [
+        "bertanya",
+        "mendiamkan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "memutus pembicaraan orang lain yang belum selesai",
+      "nuance": "menunjukkan ketidaksabaran, urgensi, atau ketegangan",
+      "members": [
+        "menyela",
+        "memotong",
+        "menukas"
+      ],
+      "antonyms": [
+        "menyimak",
+        "mendengarkan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "percakapan",
+      "gloss": "menyela atau ikut berbicara dengan spontan dan singkat",
+      "nuance": "akrab, hidup, agak usil atau cepat tanggap",
+      "members": [
+        "menyeletuk",
+        "menimpali",
+        "menyambar",
+        "nyamber",
+        "mengoceh",
+        "curhat",
+        "ngobrol"
+      ],
+      "antonyms": [
+        "membisu"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "sastra",
+      "gloss": "bercerita atau menyampaikan dengan runtut dan tenang",
+      "nuance": "halus, berirama, cocok untuk narator atau tokoh bijak",
+      "members": [
+        "bertutur",
+        "menuturkan",
+        "mengisahkan",
+        "menguraikan",
+        "melantunkan",
+        "mengungkap"
+      ],
+      "antonyms": [
+        "merahasiakan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mengeluarkan suara tertahan karena sakit atau sedih",
+      "nuance": "rapuh dan dekat dengan rasa nyeri fisik atau batin",
+      "members": [
+        "merintih",
+        "mengerang",
+        "terisak",
+        "sesenggukan",
+        "mengeluh",
+        "mendesah",
+        "menghela napas"
+      ],
+      "antonyms": [
+        "tertawa",
+        "bersorak"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mengeluarkan suara tanda geli atau senang",
+      "nuance": "bervariasi dari ringan hingga lepas",
+      "members": [
+        "tertawa",
+        "terkekeh",
+        "terkikik",
+        "terbahak",
+        "tersenyum"
+      ],
+      "antonyms": [
+        "menangis",
+        "merengut",
+        "cemberut"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "percakapan",
+      "gloss": "tersenyum lebar atau cengengesan secara santai",
+      "nuance": "akrab dan kasual untuk dialog",
+      "members": [
+        "nyengir",
+        "cengengesan",
+        "mesem",
+        "senyum-senyum"
+      ],
+      "antonyms": [
+        "cemberut",
+        "merengut"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berbicara dengan nada rendah penuh amarah atau peringatan",
+      "nuance": "tegang, tajam, menahan ledakan",
+      "members": [
+        "mendesis",
+        "menggeram",
+        "mencibir",
+        "menyindir",
+        "mengejek",
+        "mencemooh"
+      ],
+      "antonyms": [
+        "memuji",
+        "menyanjung"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "meminta dengan sungguh-sungguh dan rendah hati",
+      "nuance": "mendesak, putus asa, atau sangat berharap",
+      "members": [
+        "memohon",
+        "merengek",
+        "meminta",
+        "mengiba",
+        "merayu",
+        "membujuk",
+        "mendesak"
+      ],
+      "antonyms": [
+        "menolak",
+        "memerintah"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berbicara terputus-putus karena gugup, takut, atau kaget",
+      "nuance": "menunjukkan guncangan tanpa perlu menjelaskan emosi secara gamblang",
+      "members": [
+        "tergagap",
+        "terbata-bata",
+        "tersendat",
+        "tercekat",
+        "terdiam",
+        "membisu",
+        "kelu"
+      ],
+      "antonyms": [
+        "lancar",
+        "fasih"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "bunyi yang keluar dari mulut ketika berbicara atau bernyanyi",
+      "nuance": "netral; mudah dipadukan dengan kata sifat",
+      "members": [
+        "suara",
+        "nada",
+        "intonasi",
+        "vokal",
+        "ucapan",
+        "tutur",
+        "ujar"
+      ],
+      "antonyms": [
+        "keheningan",
+        "kebisuan"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "sastra",
+      "gloss": "kata-kata yang diucapkan atau tersirat",
+      "nuance": "lebih lembut dan berkharisma daripada sekadar omongan",
+      "members": [
+        "tutur kata",
+        "sabda",
+        "kalimat",
+        "bisikan",
+        "gumaman",
+        "seruan",
+        "keluh kesah"
+      ],
+      "antonyms": [
+        "kesunyian"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "merasa pilu dan berat di hati",
+      "nuance": "umum dan lugas untuk rasa kehilangan atau kecewa",
+      "members": [
+        "sedih",
+        "pilu",
+        "duka",
+        "murung",
+        "suram",
+        "sendu",
+        "galau"
+      ],
+      "antonyms": [
+        "bahagia",
+        "gembira",
+        "ceria",
+        "riang"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "sastra",
+      "gloss": "sedih yang lembut, hening, dan meresap pelan",
+      "nuance": "puitis dan tidak meledak-ledak; menyatu dengan suasana",
+      "members": [
+        "sendu",
+        "pilu",
+        "lara",
+        "masygul",
+        "nestapa",
+        "gundah",
+        "gulana",
+        "sayu",
+        "kelabu",
+        "muram"
+      ],
+      "antonyms": [
+        "sukacita",
+        "cerah",
+        "berseri"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "merasa hancur dan tak lagi punya harapan",
+      "nuance": "berat dan dalam; puncak kelelahan batin",
+      "members": [
+        "putus asa",
+        "terpuruk",
+        "hancur",
+        "remuk",
+        "patah hati",
+        "terluka",
+        "merana",
+        "teraniaya"
+      ],
+      "antonyms": [
+        "optimistis",
+        "tegar",
+        "berharap"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "merasa sendiri dan jauh dari siapa pun",
+      "nuance": "lebih menekan pada ruang batin daripada jumlah orang di sekitar",
+      "members": [
+        "kesepian",
+        "sepi",
+        "terasing",
+        "terpencil",
+        "hampa",
+        "kosong",
+        "sunyi"
+      ],
+      "antonyms": [
+        "ramai",
+        "hangat",
+        "akrab"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "percakapan",
+      "gloss": "sedih, bingung, atau gelisah soal perasaan",
+      "nuance": "santai dan akrab; alami untuk monolog batin remaja atau dialog modern",
+      "members": [
+        "galau",
+        "baper",
+        "mellow",
+        "bete",
+        "lesu",
+        "lemas",
+        "lunglai",
+        "nelangsa"
+      ],
+      "antonyms": [
+        "semangat",
+        "ceria"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "rasa sakit hati karena kehilangan atau tragedi",
+      "nuance": "formal dan bermartabat untuk berkabung",
+      "members": [
+        "duka",
+        "kesedihan",
+        "kepiluan",
+        "kepedihan",
+        "nestapa",
+        "lara",
+        "derita",
+        "air mata"
+      ],
+      "antonyms": [
+        "kebahagiaan",
+        "sukacita"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mengeluarkan air mata karena sedih atau haru",
+      "nuance": "bertingkat dari menitik pelan hingga pecah tak tertahan",
+      "members": [
+        "menangis",
+        "terisak",
+        "meraung",
+        "tersedu",
+        "sesenggukan",
+        "berderai air mata",
+        "berkaca-kaca"
+      ],
+      "antonyms": [
+        "tertawa",
+        "tersenyum"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "merasa senang dan puas lahir batin",
+      "nuance": "hangat, penuh, lebih dalam daripada sekadar gembira sesaat",
+      "members": [
+        "bahagia",
+        "gembira",
+        "senang",
+        "ceria",
+        "riang",
+        "sukacita",
+        "girang",
+        "berbunga-bunga"
+      ],
+      "antonyms": [
+        "sedih",
+        "murung",
+        "duka"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "sastra",
+      "gloss": "rasa tenang dan penuh syukur yang menenteramkan",
+      "nuance": "halus dan damai; cocok untuk resolusi cerita",
+      "members": [
+        "tenteram",
+        "damai",
+        "teduh",
+        "syahdu",
+        "hangat",
+        "lapang",
+        "lega",
+        "berseri"
+      ],
+      "antonyms": [
+        "resah",
+        "gelisah",
+        "gusar"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "merasa bebas dari beban atau rasa takut yang menyesakkan",
+      "nuance": "melegakan setelah ketegangan panjang",
+      "members": [
+        "lega",
+        "plong",
+        "ringan",
+        "tenang",
+        "puas",
+        "tenteram"
+      ],
+      "antonyms": [
+        "sesak",
+        "cemas",
+        "tegang"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "penuh dorongan hidup dan gairah melakukan sesuatu",
+      "nuance": "enerjik dan bergerak maju",
+      "members": [
+        "bersemangat",
+        "antusias",
+        "bergairah",
+        "berkobar",
+        "gebu",
+        "berapi-api",
+        "sigap"
+      ],
+      "antonyms": [
+        "lesu",
+        "malas",
+        "apatis"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "percakapan",
+      "gloss": "senang sekali hingga susah menahan senyum",
+      "nuance": "ringan, ceria, akrab untuk dialog",
+      "members": [
+        "sumringah",
+        "semringah",
+        "girang",
+        "senang banget",
+        "hepi",
+        "puas",
+        "plong"
+      ],
+      "antonyms": [
+        "murung",
+        "cemberut"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "perasaan senang yang penuh dan dalam",
+      "nuance": "baku untuk narasi maupun refleksi",
+      "members": [
+        "kebahagiaan",
+        "kegembiraan",
+        "sukacita",
+        "keceriaan",
+        "ketenteraman",
+        "kelegaan"
+      ],
+      "antonyms": [
+        "kesedihan",
+        "kedukaan"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "merasa sangat tidak senang hingga ingin meluapkannya",
+      "nuance": "berjenjang dari jengkel ringan sampai murka",
+      "members": [
+        "marah",
+        "geram",
+        "murka",
+        "berang",
+        "kesal",
+        "jengkel",
+        "gusar"
+      ],
+      "antonyms": [
+        "tenang",
+        "sabar",
+        "ramah",
+        "lembut"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "sastra",
+      "gloss": "kemarahan besar yang membara dan berwibawa",
+      "nuance": "kuat dan dramatis; cocok untuk konflik besar atau fantasi/sejarah",
+      "members": [
+        "murka",
+        "berang",
+        "amarah",
+        "berkobar",
+        "mendidih",
+        "membara",
+        "kalap",
+        "naik pitam"
+      ],
+      "antonyms": [
+        "teduh",
+        "damai",
+        "sabar"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "percakapan",
+      "gloss": "kesal dan sebal yang terasa dekat sehari-hari",
+      "nuance": "luwes untuk dialog atau POV pertama yang kasual",
+      "members": [
+        "sebal",
+        "sebel",
+        "jengkel",
+        "dongkol",
+        "gondok",
+        "kesal",
+        "gregetan",
+        "emosi"
+      ],
+      "antonyms": [
+        "santai",
+        "senang"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "merasa tertekan dan siap menghadapi bahaya",
+      "nuance": "kaku, waspada, menahan napas",
+      "members": [
+        "tegang",
+        "genting",
+        "kaku",
+        "waspada",
+        "awas",
+        "siaga",
+        "gelisah",
+        "resah"
+      ],
+      "antonyms": [
+        "santai",
+        "tenang",
+        "rileks"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "rasa marah yang menguasai dada",
+      "nuance": "kuat untuk konflik batin",
+      "members": [
+        "amarah",
+        "kemarahan",
+        "kemurkaan",
+        "geram",
+        "dendam",
+        "kebencian",
+        "kejengkelan"
+      ],
+      "antonyms": [
+        "kesabaran",
+        "kasih"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "merasa gentar menghadapi bahaya atau ketidakpastian",
+      "nuance": "netral; dapat ditingkatkan ke ngeri atau ciut",
+      "members": [
+        "takut",
+        "gentar",
+        "ngeri",
+        "cemas",
+        "khawatir",
+        "waswas",
+        "panik",
+        "ciut"
+      ],
+      "antonyms": [
+        "berani",
+        "tenang",
+        "yakin"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "sastra",
+      "gloss": "rasa takut yang merayap dingin di tulang punggung",
+      "nuance": "atmosferik; pas untuk misteri, horor, atau ketegangan",
+      "members": [
+        "mencekam",
+        "menggigil",
+        "gemetar",
+        "kecut",
+        "ngeri",
+        "tercekam",
+        "gamang",
+        "gundah"
+      ],
+      "antonyms": [
+        "tenteram",
+        "berani"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak tenang karena memikirkan hal buruk yang mungkin terjadi",
+      "nuance": "mengambang dan terus mengganggu pikiran",
+      "members": [
+        "cemas",
+        "gelisah",
+        "resah",
+        "khawatir",
+        "waswas",
+        "risau",
+        "bimbang",
+        "ragu"
+      ],
+      "antonyms": [
+        "tenang",
+        "yakin",
+        "tenteram"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "merasa canggung atau rendah diri karena salah atau diperhatikan",
+      "nuance": "halus sampai panas di wajah",
+      "members": [
+        "malu",
+        "canggung",
+        "kikuk",
+        "sungkan",
+        "segan",
+        "tersipu",
+        "gugup",
+        "grogi"
+      ],
+      "antonyms": [
+        "percaya diri",
+        "berani",
+        "lugas"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "sangat terkejut hingga sejenak tidak bisa bereaksi",
+      "nuance": "mendadak dan menghentikan gerak",
+      "members": [
+        "terkejut",
+        "kaget",
+        "terperanjat",
+        "terkesiap",
+        "tertegun",
+        "terpaku",
+        "tercengang",
+        "terhenyak"
+      ],
+      "antonyms": [
+        "tenang",
+        "siap"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "bergetar tak terkendali karena takut, dingin, atau marah",
+      "nuance": "isyarat fisik yang kuat untuk menunjukkan emosi tanpa berceramah",
+      "members": [
+        "gemetar",
+        "menggigil",
+        "bergidik",
+        "bergetar",
+        "merinding",
+        "terhenyak"
+      ],
+      "antonyms": [
+        "tenang",
+        "diam"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "perasaan kasih yang dalam kepada seseorang",
+      "nuance": "luas; dari hangat keluarga hingga romantis",
+      "members": [
+        "cinta",
+        "kasih",
+        "sayang",
+        "asmara",
+        "tresna",
+        "keterikatan",
+        "kelembutan"
+      ],
+      "antonyms": [
+        "benci",
+        "kebencian",
+        "dendam"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "sastra",
+      "gloss": "keinginan kuat untuk bertemu seseorang atau masa yang jauh",
+      "nuance": "hangat sekaligus perih; tulang punggung fiksi sastra Indonesia",
+      "members": [
+        "rindu",
+        "kerinduan",
+        "damba",
+        "hasrat",
+        "kenangan",
+        "kangen"
+      ],
+      "antonyms": [
+        "lupa",
+        "acuh"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "penuh perhatian dan perasaan halus terhadap penderitaan orang lain",
+      "nuance": "hangat dan dekat",
+      "members": [
+        "iba",
+        "haru",
+        "terharu",
+        "peduli",
+        "tulus",
+        "hangat",
+        "lembut",
+        "penyayang"
+      ],
+      "antonyms": [
+        "kejam",
+        "dingin",
+        "acuh",
+        "tega"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak peduli dan menjauhkan diri secara emosional",
+      "nuance": "berjarak, dingin, atau lelah peduli",
+      "members": [
+        "acuh",
+        "cuek",
+        "dingin",
+        "hambar",
+        "beku",
+        "angkuh",
+        "tak acuh",
+        "apatis"
+      ],
+      "antonyms": [
+        "peduli",
+        "hangat",
+        "akrab"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "melangkah maju dengan kedua kaki",
+      "nuance": "netral; ganti dengan sinonim yang lebih spesifik untuk memberi karakter",
+      "members": [
+        "berjalan",
+        "melangkah",
+        "beranjak",
+        "menyusuri",
+        "menapaki",
+        "mengayun langkah"
+      ],
+      "antonyms": [
+        "berhenti",
+        "diam",
+        "berlari"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berjalan santai tanpa terburu-buru sambil menikmati sekitar",
+      "nuance": "ringan dan tenang",
+      "members": [
+        "berjalan-jalan",
+        "berkeliling",
+        "menyusuri",
+        "melenggang",
+        "mondar-mandir",
+        "berkeliaran"
+      ],
+      "antonyms": [
+        "bergegas",
+        "tergesa-gesa"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "bergerak cepat dengan kaki atau meninggalkan tempat segera",
+      "nuance": "mendesak, panik, atau berkejaran dengan waktu",
+      "members": [
+        "berlari",
+        "berlari-lari",
+        "berhamburan",
+        "melesat",
+        "bergegas",
+        "tergesa-gesa",
+        "tergopoh-gopoh"
+      ],
+      "antonyms": [
+        "berjalan",
+        "berhenti",
+        "diam"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "percakapan",
+      "gloss": "pergi cepat-cepat melarikan diri dari tempat atau masalah",
+      "nuance": "lugas dan kasual untuk dialog atau POV pertama",
+      "members": [
+        "kabur",
+        "minggat",
+        "ngacir",
+        "lari",
+        "melarikan diri"
+      ],
+      "antonyms": [
+        "bertahan",
+        "menetap"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berjalan pelan dan diam-diam agar tidak ketahuan",
+      "nuance": "penuh kehati-hatian dan ketegangan",
+      "members": [
+        "mengendap-endap",
+        "menyelinap",
+        "berjinjit",
+        "merayap",
+        "menyusup",
+        "melata"
+      ],
+      "antonyms": [
+        "melenggang",
+        "menerjang"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berjalan tidak seimbang karena lelah, luka, atau pusing",
+      "nuance": "kuat untuk adegan kelelahan atau pascatarung",
+      "members": [
+        "terhuyung",
+        "tertatih",
+        "terpincang-pincang",
+        "sempoyongan",
+        "gontai",
+        "terjerembap",
+        "terjatuh"
+      ],
+      "antonyms": [
+        "tegap",
+        "mantap"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berdiri atau mengubah posisi tubuh",
+      "nuance": "membantu koreografi adegan tanpa mengulang kata berdiri/duduk",
+      "members": [
+        "bangkit",
+        "berdiri",
+        "beranjak",
+        "menegakkan badan",
+        "bersandar",
+        "membungkuk",
+        "berjongkok",
+        "bersimpuh",
+        "berlutut"
+      ],
+      "antonyms": [
+        "duduk",
+        "rebah",
+        "berbaring"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "meletakkan tubuh dalam posisi istirahat",
+      "nuance": "dari santai hingga jatuh tak berdaya",
+      "members": [
+        "duduk",
+        "terduduk",
+        "merosot",
+        "berbaring",
+        "terbaring",
+        "merebah",
+        "terkulai",
+        "tergeletak"
+      ],
+      "antonyms": [
+        "bangkit",
+        "berdiri"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menghentikan gerak mendadak di tempat",
+      "nuance": "menciptakan jeda dramatis",
+      "members": [
+        "berhenti",
+        "terhenti",
+        "tertegun",
+        "terpaku",
+        "membeku",
+        "terdiam",
+        "kandas"
+      ],
+      "antonyms": [
+        "melaju",
+        "melangkah",
+        "bergerak"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menggapai dan menahan sesuatu dengan tangan",
+      "nuance": "bervariasi dari lembut sampai erat penuh tekad",
+      "members": [
+        "memegang",
+        "menggenggam",
+        "meraih",
+        "mencengkeram",
+        "menangkap",
+        "merengkuh",
+        "memeluk",
+        "mendekap"
+      ],
+      "antonyms": [
+        "melepaskan",
+        "menjatuhkan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menyentuh dengan pelan dan penuh perasaan",
+      "nuance": "lembut, intim, atau menenangkan",
+      "members": [
+        "menyentuh",
+        "membelai",
+        "mengusap",
+        "menepuk",
+        "meraba",
+        "mengelus",
+        "menyeka"
+      ],
+      "antonyms": [
+        "mendorong",
+        "menepis",
+        "memukul"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menggerakkan sesuatu menjauh dengan tenaga",
+      "nuance": "defensif, marah, atau mendesak",
+      "members": [
+        "mendorong",
+        "menolak",
+        "menepis",
+        "menghempaskan",
+        "menyingkirkan",
+        "melempar",
+        "membanting"
+      ],
+      "antonyms": [
+        "menarik",
+        "meraih",
+        "memeluk"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "membuka atau menutup jalan/pintu dengan intensitas tertentu",
+      "nuance": "menunjukkan emosi tokoh lewat benda di sekitarnya",
+      "members": [
+        "membuka",
+        "menguak",
+        "menyibak",
+        "mendorong terbuka",
+        "menutup",
+        "merapatkan",
+        "membanting pintu",
+        "mengunci"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "pergi meninggalkan suatu tempat",
+      "nuance": "netral sampai emosional",
+      "members": [
+        "pergi",
+        "berangkat",
+        "beranjak",
+        "menjauh",
+        "menyingkir",
+        "menghilang",
+        "lenyap",
+        "raib"
+      ],
+      "antonyms": [
+        "datang",
+        "tiba",
+        "pulang",
+        "kembali"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "sampai di suatu tempat tujuan",
+      "nuance": "penanda transisi adegan",
+      "members": [
+        "datang",
+        "tiba",
+        "muncul",
+        "hadir",
+        "pulang",
+        "kembali",
+        "singgah",
+        "mampir"
+      ],
+      "antonyms": [
+        "pergi",
+        "berangkat",
+        "menghilang"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "penuh cahaya dan mudah dilihat",
+      "nuance": "lugas dan jernih",
+      "members": [
+        "terang",
+        "benderang",
+        "cerah",
+        "silau",
+        "bercahaya",
+        "gemilang",
+        "berkilau",
+        "berbinar"
+      ],
+      "antonyms": [
+        "gelap",
+        "redup",
+        "kelam",
+        "suram"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "sastra",
+      "gloss": "cahaya redup yang lembut antara terang dan gelap",
+      "nuance": "kaya suasana untuk senja, lampu minyak, atau ruang hening",
+      "members": [
+        "temaram",
+        "remang",
+        "remang-remang",
+        "redup",
+        "samar",
+        "sayup",
+        "pudar",
+        "kelabu",
+        "suram"
+      ],
+      "antonyms": [
+        "benderang",
+        "silau",
+        "terang"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak ada atau sangat sedikit cahaya",
+      "nuance": "berjenjang dari remang sampai hitam pekat",
+      "members": [
+        "gelap",
+        "gulita",
+        "pekat",
+        "kelam",
+        "hitam",
+        "muram",
+        "legam"
+      ],
+      "antonyms": [
+        "terang",
+        "benderang",
+        "cerah"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "sastra",
+      "gloss": "memancarkan cahaya kecil yang bergerak atau bergoyang",
+      "nuance": "hidup dan visual untuk bintang, lentera, atau permukaan air",
+      "members": [
+        "berpendar",
+        "berkelip",
+        "berkilau",
+        "berkilat",
+        "berkerdip",
+        "memancar",
+        "menyala",
+        "berbinar"
+      ],
+      "antonyms": [
+        "padam",
+        "meredup"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "sinar yang membuat benda tampak oleh mata",
+      "nuance": "netral sampai puitis",
+      "members": [
+        "cahaya",
+        "sinar",
+        "pendar",
+        "kilau",
+        "sorot",
+        "nyala",
+        "berkas cahaya",
+        "cahaya rembulan"
+      ],
+      "antonyms": [
+        "kegelapan",
+        "bayangan"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "bagian gelap karena terhalang cahaya",
+      "nuance": "juga kuat sebagai metafora kenangan atau ancaman",
+      "members": [
+        "bayangan",
+        "bayang-bayang",
+        "siluet",
+        "kelam",
+        "kegelapan",
+        "naungan"
+      ],
+      "antonyms": [
+        "cahaya",
+        "sinar"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "air yang turun dari langit dalam berbagai intensitas",
+      "nuance": "ikonik dalam fiksi Indonesia; pilih intensitas yang pas",
+      "members": [
+        "hujan",
+        "gerimis",
+        "rintik",
+        "hujan deras",
+        "hujan lebat",
+        "badai",
+        "curah hujan"
+      ],
+      "antonyms": [
+        "kemarau",
+        "panas",
+        "cerah"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "udara yang bergerak dari lembut hingga kencang",
+      "nuance": "membawa suhu dan ritme ke adegan luar ruang",
+      "members": [
+        "angin",
+        "semilir",
+        "bayu",
+        "embusan",
+        "angin kencang",
+        "topan",
+        "badai",
+        "pusaran angin"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "bergerak atau meniup (tentang angin, napas, atau aroma)",
+      "nuance": "EYD V baku memakai embus/mengembus",
+      "members": [
+        "berembus",
+        "mengembus",
+        "bertiup",
+        "menerpa",
+        "menyapu",
+        "mengalun",
+        "menyelusup"
+      ],
+      "antonyms": [
+        "reda",
+        "teduh"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "sastra",
+      "gloss": "waktu peralihan cahaya antara siang dan malam",
+      "nuance": "penuh nuansa waktu dan perubahan suasana",
+      "members": [
+        "senja",
+        "petang",
+        "sore",
+        "fajar",
+        "subuh",
+        "dini hari",
+        "pagi",
+        "malam",
+        "larut malam",
+        "tengah malam"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "bersuhu rendah atau terasa sejuk di kulit",
+      "nuance": "dari nyaman sejuk hingga menusuk tulang",
+      "members": [
+        "dingin",
+        "sejuk",
+        "beku",
+        "menusuk",
+        "menggigil",
+        "lembap",
+        "segar"
+      ],
+      "antonyms": [
+        "panas",
+        "hangat",
+        "gerah"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "bersuhu tinggi atau terasa menyengat",
+      "nuance": "cocok untuk siang tropis, dapur, atau demam",
+      "members": [
+        "panas",
+        "terik",
+        "gerah",
+        "pengap",
+        "hangat",
+        "menyengat",
+        "membara",
+        "mendidih"
+      ],
+      "antonyms": [
+        "dingin",
+        "sejuk",
+        "adem"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "ditutupi awan gelap atau kabut tipis",
+      "nuance": "membangun firasat sebelum hujan atau konflik",
+      "members": [
+        "mendung",
+        "berawan",
+        "berkabut",
+        "kelabu",
+        "muram",
+        "suram",
+        "lembap"
+      ],
+      "antonyms": [
+        "cerah",
+        "terik"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "uap air halus yang menggantung rendah dan menyamarkan jarak",
+      "nuance": "atmosferik untuk pagi pegunungan atau misteri",
+      "members": [
+        "kabut",
+        "embun",
+        "asap",
+        "halimun",
+        "awan",
+        "mendung"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "bentang air dan daratan alam",
+      "nuance": "dasar latar geografis nusantara",
+      "members": [
+        "laut",
+        "samudra",
+        "pantai",
+        "pesisir",
+        "teluk",
+        "sungai",
+        "kali",
+        "danau",
+        "telaga",
+        "hutan",
+        "rimba",
+        "bukit",
+        "gunung",
+        "lembah"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak ada bunyi atau keramaian sama sekali",
+      "nuance": "netral; bedakan sunyi (emosional), hening (khusyuk/tenang), lengang (sepi ruang)",
+      "members": [
+        "sunyi",
+        "hening",
+        "senyap",
+        "sepi",
+        "lengang",
+        "bisu",
+        "teduh"
+      ],
+      "antonyms": [
+        "ramai",
+        "bising",
+        "gaduh",
+        "riuh"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "sastra",
+      "gloss": "sunyi yang dalam, tenang, atau sedikit mencekam",
+      "nuance": "lebih bertekstur daripada sekadar sepi",
+      "members": [
+        "hening",
+        "senyap",
+        "sunyi senyap",
+        "lengang",
+        "syahdu",
+        "khidmat",
+        "bisu"
+      ],
+      "antonyms": [
+        "riuh",
+        "hingar-bingar",
+        "gaduh"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "penuh suara keras dan ramai yang mengganggu",
+      "nuance": "cocok untuk pasar, kota, atau kekacauan",
+      "members": [
+        "bising",
+        "gaduh",
+        "riuh",
+        "ramai",
+        "berisik",
+        "gemuruh",
+        "hingar-bingar",
+        "ricuh"
+      ],
+      "antonyms": [
+        "hening",
+        "sunyi",
+        "senyap",
+        "tenang"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "bunyi lembut berulang di latar suasana",
+      "nuance": "memberi tekstur audio pada paragraf deskriptif",
+      "members": [
+        "desir",
+        "gemerisik",
+        "gemericik",
+        "derai",
+        "degup",
+        "detak",
+        "derap",
+        "dengung",
+        "desau"
+      ],
+      "antonyms": [
+        "keheningan"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "bunyi keras dan mendadak",
+      "nuance": "efektif untuk kejutan atau aksi",
+      "members": [
+        "dentum",
+        "dentuman",
+        "ledakan",
+        "gelegar",
+        "gedebuk",
+        "brak",
+        "benturan",
+        "pekikan",
+        "deru"
+      ],
+      "antonyms": [
+        "bisikan",
+        "keheningan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berbunyi berulang-ulang atau memantul di ruangan",
+      "nuance": "menghidupkan ruang besar atau kenangan suara",
+      "members": [
+        "bergema",
+        "menggema",
+        "berkumandang",
+        "mengalun",
+        "berdesir",
+        "berderit",
+        "berdenting",
+        "berdegup",
+        "berdetak"
+      ],
+      "antonyms": [
+        "mereda",
+        "senyap"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "bau yang tercium oleh hidung",
+      "nuance": "aroma dan wangi bernuansa enak; bau lebih netral atau tak sedap",
+      "members": [
+        "aroma",
+        "wangi",
+        "harum",
+        "bau",
+        "semacam bau",
+        "wewangian",
+        "bau tanah basah"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "berbau sedap dan menyenangkan",
+      "nuance": "cocok untuk bunga, kopi, rempah, atau hujan",
+      "members": [
+        "harum",
+        "wangi",
+        "semerbak",
+        "sedap",
+        "segar",
+        "nikmat"
+      ],
+      "antonyms": [
+        "busuk",
+        "apek",
+        "amis",
+        "tengik"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "berbau tajam dan tidak menyenangkan",
+      "nuance": "spesifik: apek untuk ruang lama, amis untuk darah/ikan, tengik untuk minyak",
+      "members": [
+        "busuk",
+        "apek",
+        "amis",
+        "basi",
+        "pengap",
+        "tengik",
+        "pesing",
+        "sengit"
+      ],
+      "antonyms": [
+        "harum",
+        "wangi",
+        "segar"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "rasa di lidah yang jelas dan kaya",
+      "nuance": "juga sering dipakai secara kiasan untuk kehidupan",
+      "members": [
+        "manis",
+        "pahit",
+        "getir",
+        "asam",
+        "asin",
+        "gurih",
+        "pedas",
+        "kelat",
+        "hambar",
+        "tawar"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "permukaan yang halus dan menyenangkan disentuh",
+      "nuance": "dari kain, kulit, hingga tutur kata",
+      "members": [
+        "lembut",
+        "halus",
+        "licin",
+        "empuk",
+        "lunak",
+        "mulus"
+      ],
+      "antonyms": [
+        "kasar",
+        "keras",
+        "tajam"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "permukaan yang tidak rata, keras, atau melukai",
+      "nuance": "fisik maupun kiasan watak",
+      "members": [
+        "kasar",
+        "keras",
+        "kaku",
+        "tajam",
+        "kesat",
+        "berkerikil",
+        "pecah-pecah"
+      ],
+      "antonyms": [
+        "halus",
+        "lembut",
+        "lunak"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "mengandung banyak air atau uap air",
+      "nuance": "dari lembap sampai basah kuyup",
+      "members": [
+        "basah",
+        "lembap",
+        "becek",
+        "kuyup",
+        "basah kuyup",
+        "berembun",
+        "berkeringat"
+      ],
+      "antonyms": [
+        "kering",
+        "gersang",
+        "kerontang"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak mengandung air sama sekali",
+      "nuance": "untuk tanah, bibir, udara, atau gaya bicara",
+      "members": [
+        "kering",
+        "gersang",
+        "kerontang",
+        "tandus",
+        "garing",
+        "retak"
+      ],
+      "antonyms": [
+        "basah",
+        "lembap",
+        "subur"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "bagian depan kepala yang menampilkan perasaan",
+      "nuance": "wajah lebih halus/baku; raut menekankan ekspresi; muka lebih lugas",
+      "members": [
+        "wajah",
+        "raut",
+        "paras",
+        "muka",
+        "mimik",
+        "ekspresi",
+        "air muka"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menunjukkan ekspresi senang, getir, atau sinis dengan bibir",
+      "nuance": "perhatikan bedanya: tersenyum hangat vs menyeringai sinis",
+      "members": [
+        "tersenyum",
+        "menyeringai",
+        "tersipu",
+        "meringis",
+        "merengut",
+        "cemberut",
+        "mengerutkan kening"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "kehilangan warna alami di wajah karena takut, kaget, atau sakit",
+      "nuance": "isyarat visual cepat untuk syok atau kelelahan",
+      "members": [
+        "pucat",
+        "pucat pasi",
+        "kuyu",
+        "lesu",
+        "tirus",
+        "cekung",
+        "lelah"
+      ],
+      "antonyms": [
+        "segar",
+        "merona",
+        "cerah"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "kehabisan tenaga fisik atau mental",
+      "nuance": "bertingkat dari penat ringan sampai lunglai",
+      "members": [
+        "lelah",
+        "letih",
+        "penat",
+        "lesu",
+        "lunglai",
+        "payah",
+        "terkulai"
+      ],
+      "antonyms": [
+        "bugar",
+        "segar",
+        "kuat",
+        "bertenaga"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "percakapan",
+      "gloss": "merasa lelah dan kehabisan energi sehari-hari",
+      "nuance": "santai untuk dialog atau narasi akrab",
+      "members": [
+        "capek",
+        "loyo",
+        "tepar",
+        "lemas",
+        "kelelahan"
+      ],
+      "antonyms": [
+        "segar",
+        "bugar"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menarik dan mengeluarkan udara dari paru-paru",
+      "nuance": "sering menjadi penanda jeda emosi dalam prosa",
+      "members": [
+        "bernapas",
+        "menghela napas",
+        "mendesah",
+        "terengah-engah",
+        "terengah",
+        "tersengal",
+        "menahan napas",
+        "menghirup"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menggunakan akal untuk menimbang atau mencari jawaban",
+      "nuance": "dari refleksi tenang sampai keraguan panjang",
+      "members": [
+        "berpikir",
+        "merenung",
+        "menimbang",
+        "memikirkan",
+        "membayangkan",
+        "mengira",
+        "menduga",
+        "menerka"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menghadirkan kembali peristiwa masa lalu dalam benak",
+      "nuance": "mengenang lebih emosional dan hangat daripada sekadar mengingat",
+      "members": [
+        "mengingat",
+        "mengenang",
+        "teringat",
+        "terkenang",
+        "terngiang",
+        "terbayang",
+        "menghafal"
+      ],
+      "antonyms": [
+        "melupakan",
+        "lupa"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "tidak lagi menyimpan dalam ingatan atau sengaja melepaskan",
+      "nuance": "netral sampai menyakitkan",
+      "members": [
+        "melupakan",
+        "lupa",
+        "mengabaikan",
+        "melalaikan",
+        "menghapus ingatan",
+        "mengubur kenangan"
+      ],
+      "antonyms": [
+        "mengingat",
+        "mengenang"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mulai mengerti atau menangkap makna yang sebelumnya tersembunyi",
+      "nuance": "momen kunci dalam alur cerita",
+      "members": [
+        "menyadari",
+        "memahami",
+        "mengerti",
+        "insaf",
+        "tersadar",
+        "menangkap maksud",
+        "mendapati"
+      ],
+      "antonyms": [
+        "bingung",
+        "keliru"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak tahu pasti apa yang harus dipikirkan atau dipilih",
+      "nuance": "konflik batin sebelum keputusan",
+      "members": [
+        "bingung",
+        "bimbang",
+        "ragu",
+        "gamang",
+        "kalut",
+        "kacau",
+        "linglung",
+        "terombang-ambing"
+      ],
+      "antonyms": [
+        "yakin",
+        "mantap",
+        "tegas",
+        "jelas"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "percaya penuh tanpa keraguan",
+      "nuance": "mantap untuk tekad tokoh",
+      "members": [
+        "yakin",
+        "pasti",
+        "mantap",
+        "teguh",
+        "tegas",
+        "percaya diri",
+        "bulat tekad"
+      ],
+      "antonyms": [
+        "ragu",
+        "bimbang",
+        "gamang"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "sesuatu yang tersimpan di benak dari masa lalu",
+      "nuance": "kenangan bernuansa perasaan; memori lebih teknis/modern",
+      "members": [
+        "kenangan",
+        "ingatan",
+        "memori",
+        "bayangan",
+        "jejak",
+        "nostalgia"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "perasaan tidak pasti tentang sesuatu yang akan terjadi",
+      "nuance": "berguna untuk membangun foreshadowing",
+      "members": [
+        "firasat",
+        "pertanda",
+        "isyarat",
+        "dugaan",
+        "prasangka",
+        "kecurigaan",
+        "naluri",
+        "intuisi"
+      ],
+      "antonyms": [
+        "kepastian"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak gentar menghadapi kesulitan atau bahaya",
+      "nuance": "teguh, tidak hanya nekat",
+      "members": [
+        "berani",
+        "gagah",
+        "tegar",
+        "tangguh",
+        "perkasa",
+        "pantang mundur",
+        "nekat",
+        "lantang"
+      ],
+      "antonyms": [
+        "penakut",
+        "pengecut",
+        "gentar",
+        "ciut"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "memiliki hati yang baik dan suka menolong",
+      "nuance": "hangat, jujur, dan tenang",
+      "members": [
+        "baik",
+        "ramah",
+        "tulus",
+        "ikhlas",
+        "dermawan",
+        "rendah hati",
+        "santun",
+        "bijak",
+        "bijaksana"
+      ],
+      "antonyms": [
+        "jahat",
+        "kejam",
+        "angkuh",
+        "licik"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "bersikap merasa lebih tinggi dari orang lain",
+      "nuance": "bertingkat dari dingin angkuh sampai sombong terang-terangan",
+      "members": [
+        "angkuh",
+        "sombong",
+        "congkak",
+        "pongah",
+        "arogan",
+        "tinggi hati",
+        "jumawa"
+      ],
+      "antonyms": [
+        "rendah hati",
+        "santun",
+        "ramah"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "percakapan",
+      "gloss": "bertingkah sombong atau sok hebat",
+      "nuance": "akrab untuk dialog",
+      "members": [
+        "belagu",
+        "sok",
+        "songong",
+        "tengil",
+        "sombong"
+      ],
+      "antonyms": [
+        "rendah hati",
+        "ramah"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "berbuat jahat, tega menyakiti, atau penuh tipu daya",
+      "nuance": "bedakan kejam (brutal) vs licik (penuh muslihat)",
+      "members": [
+        "kejam",
+        "bengis",
+        "zalim",
+        "jahat",
+        "licik",
+        "culas",
+        "tega",
+        "sadis",
+        "keji"
+      ],
+      "antonyms": [
+        "baik",
+        "tulus",
+        "lembut",
+        "adil"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "teguh memegang pendirian dan tidak mudah goyah",
+      "nuance": "positif (teguh/gigih) hingga negatif (keras kepala)",
+      "members": [
+        "keras kepala",
+        "bebal",
+        "teguh",
+        "gigih",
+        "ulet",
+        "tabah",
+        "tegar",
+        "kukuh",
+        "konsisten"
+      ],
+      "antonyms": [
+        "rapuh",
+        "lemah",
+        "plin-plan"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tajam akal dan cepat memahami keadaan",
+      "nuance": "cerdik mengarah ke siasat; bijak ke kematangan",
+      "members": [
+        "cerdas",
+        "pintar",
+        "cerdik",
+        "pandai",
+        "tangkas",
+        "cekatan",
+        "cermat",
+        "teliti",
+        "jenius"
+      ],
+      "antonyms": [
+        "bodoh",
+        "ceroboh",
+        "lalai"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "jujur dan dapat dipercaya",
+      "nuance": "baku untuk integritas tokoh",
+      "members": [
+        "jujur",
+        "tulus",
+        "lurus",
+        "amanah",
+        "setia",
+        "tepercaya",
+        "terus terang",
+        "blak-blakan"
+      ],
+      "antonyms": [
+        "bohong",
+        "curang",
+        "khianat",
+        "munafik"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "menutup diri, sulit ditebak, atau menyimpan rahasia",
+      "nuance": "cocok untuk tokoh misterius atau penuh luka",
+      "members": [
+        "tertutup",
+        "pendiam",
+        "misterius",
+        "samar",
+        "rahasia",
+        "tersembunyi",
+        "terselubung",
+        "bungkam"
+      ],
+      "antonyms": [
+        "terbuka",
+        "ramah",
+        "terus terang"
+      ]
+    },
+    {
+      "pos": "r",
+      "register": "baku",
+      "gloss": "terjadi dalam waktu sangat singkat tanpa diduga",
+      "nuance": "variasi segar agar tidak terus-menerus memakai 'tiba-tiba'",
+      "members": [
+        "mendadak",
+        "sekonyong-konyong",
+        "serta-merta",
+        "seketika",
+        "tiba-tiba",
+        "kontan",
+        "spontan"
+      ],
+      "antonyms": [
+        "perlahan",
+        "berangsur-angsur"
+      ]
+    },
+    {
+      "pos": "r",
+      "register": "baku",
+      "gloss": "berlangsung tidak cepat, selangkah demi selangkah",
+      "nuance": "menciptakan ritme tenang atau menegangkan",
+      "members": [
+        "perlahan",
+        "pelan-pelan",
+        "berangsur-angsur",
+        "sedikit demi sedikit",
+        "lambat laun",
+        "bertahap",
+        "tenang"
+      ],
+      "antonyms": [
+        "mendadak",
+        "seketika",
+        "cepat"
+      ]
+    },
+    {
+      "pos": "r",
+      "register": "baku",
+      "gloss": "terus berlangsung tanpa jeda atau sering berulang",
+      "nuance": "untuk kebiasaan, suara latar, atau perasaan menetap",
+      "members": [
+        "selalu",
+        "senantiasa",
+        "kerap",
+        "sering",
+        "acapkali",
+        "terus-menerus",
+        "berulang kali",
+        "tak henti-henti"
+      ],
+      "antonyms": [
+        "jarang",
+        "sesekali",
+        "tak pernah"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "berlangsung sangat singkat lalu berlalu",
+      "nuance": "puitis untuk momen berharga atau bayangan",
+      "members": [
+        "sejenak",
+        "sesaat",
+        "sekejap",
+        "sekilas",
+        "singkat",
+        "fana",
+        "sementara"
+      ],
+      "antonyms": [
+        "lama",
+        "abadi",
+        "kekal"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "sastra",
+      "gloss": "tetap ada melampaui waktu",
+      "nuance": "khidmat dan puitis",
+      "members": [
+        "abadi",
+        "kekal",
+        "langgeng",
+        "lestari",
+        "abadi selamanya",
+        "tak lekang"
+      ],
+      "antonyms": [
+        "fana",
+        "sementara",
+        "sirna"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "berusia tua atau berasal dari masa jauh sebelum sekarang",
+      "nuance": "bedakan kuno (bersejarah), usang (aus dipakai), lawas (nostalgia)",
+      "members": [
+        "lama",
+        "tua",
+        "kuno",
+        "usang",
+        "lawas",
+        "silam",
+        "lampau",
+        "purba",
+        "renta"
+      ],
+      "antonyms": [
+        "baru",
+        "muda",
+        "modern",
+        "segar"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berkurang intensitasnya lalu hilang pelan-pelan",
+      "nuance": "kuat untuk hujan, amarah, suara, atau cahaya",
+      "members": [
+        "mereda",
+        "surut",
+        "pudar",
+        "memudar",
+        "meluruh",
+        "sirna",
+        "lenyap",
+        "menghilang",
+        "padam"
+      ],
+      "antonyms": [
+        "menguat",
+        "memuncak",
+        "menyala",
+        "berkobar"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "bertambah kuat atau mencapai titik tertinggi",
+      "nuance": "membangun klimaks adegan",
+      "members": [
+        "meningkat",
+        "menguat",
+        "memuncak",
+        "membuncah",
+        "meluap",
+        "berkobar",
+        "menggelegak",
+        "merajalela"
+      ],
+      "antonyms": [
+        "mereda",
+        "surut",
+        "menurun"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menyerbu atau memukul lawan dalam pertarungan",
+      "nuance": "tegas dan dinamis untuk adegan aksi",
+      "members": [
+        "menyerang",
+        "menerjang",
+        "menghantam",
+        "menghajar",
+        "memukul",
+        "menampar",
+        "menendang",
+        "menghunus",
+        "menebas"
+      ],
+      "antonyms": [
+        "bertahan",
+        "mundur",
+        "menghindar"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mengelak atau melindungi diri dari serangan",
+      "nuance": "cekatan dan taktis",
+      "members": [
+        "menghindar",
+        "mengelak",
+        "menangkis",
+        "menepis",
+        "berlindung",
+        "bertahan",
+        "mundur"
+      ],
+      "antonyms": [
+        "menyerang",
+        "menerjang"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "merobohkan atau membuat sesuatu tidak utuh lagi",
+      "nuance": "bertingkat dari retak hingga luluh lantak",
+      "members": [
+        "menghancurkan",
+        "merusak",
+        "memecahkan",
+        "meremukkan",
+        "mengoyak",
+        "merobek",
+        "meluluhlantakkan"
+      ],
+      "antonyms": [
+        "membangun",
+        "memperbaiki",
+        "merawat"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "terpecah atau rusak parah secara fisik maupun batin",
+      "nuance": "sering dipakai untuk kaca, bangunan, dan hati",
+      "members": [
+        "hancur",
+        "pecah",
+        "retak",
+        "remuk",
+        "koyak",
+        "robek",
+        "porak-poranda",
+        "luluh lantak",
+        "runtuh"
+      ],
+      "antonyms": [
+        "utuh",
+        "kokoh",
+        "tegak"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berhasil keluar dari bahaya atau kurungan",
+      "nuance": "penuh kelegaan dan ketegangan",
+      "members": [
+        "melarikan diri",
+        "kabur",
+        "lolos",
+        "bebas",
+        "terbebas",
+        "selamat",
+        "menyelamatkan diri"
+      ],
+      "antonyms": [
+        "tertangkap",
+        "terkurung",
+        "terjebak"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "keadaan yang dapat mendatangkan celaka atau maut",
+      "nuance": "netral sampai mengancam",
+      "members": [
+        "bahaya",
+        "ancaman",
+        "marabahaya",
+        "petaka",
+        "bencana",
+        "malapetaka",
+        "maut",
+        "risiko"
+      ],
+      "antonyms": [
+        "keselamatan",
+        "keamanan"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "pertikaian keras antara dua pihak",
+      "nuance": "dari cekcok lisan sampai peperangan",
+      "members": [
+        "konflik",
+        "pertengkaran",
+        "perselisihan",
+        "cekcok",
+        "pertikaian",
+        "bentrokan",
+        "pertarungan",
+        "perang",
+        "duel"
+      ],
+      "antonyms": [
+        "damai",
+        "perdamaian",
+        "kerukunan"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "memiliki ruang yang besar dan terbuka",
+      "nuance": "memberi rasa lega atau kecilnya tokoh di tengah dunia",
+      "members": [
+        "luas",
+        "lapang",
+        "lebar",
+        "terbuka",
+        "lega",
+        "megah",
+        "akbar",
+        "raksasa"
+      ],
+      "antonyms": [
+        "sempit",
+        "sesak",
+        "kecil"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "ruang terbatas dan terasa menekan",
+      "nuance": "efektif untuk klaustrofobia atau kemiskinan",
+      "members": [
+        "sempit",
+        "sesak",
+        "pengap",
+        "terimpit",
+        "padat",
+        "kecil",
+        "mungil"
+      ],
+      "antonyms": [
+        "luas",
+        "lapang",
+        "lega"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tampak teratur, bersih, dan enak dipandang",
+      "nuance": "ketelitian latar tempat",
+      "members": [
+        "rapi",
+        "bersih",
+        "teratur",
+        "apik",
+        "elok",
+        "asri",
+        "indah",
+        "cantik",
+        "molek",
+        "rupawan"
+      ],
+      "antonyms": [
+        "berantakan",
+        "kotor",
+        "kumuh",
+        "lusuh"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tampak kotor, tua, tidak terawat, atau kacau",
+      "nuance": "kuat untuk latar kota tua, gudang, atau pascakrisis",
+      "members": [
+        "kotor",
+        "kumuh",
+        "lusuh",
+        "kusam",
+        "berdebu",
+        "berantakan",
+        "acak-acakan",
+        "bobrok",
+        "reyot"
+      ],
+      "antonyms": [
+        "bersih",
+        "rapi",
+        "baru",
+        "megah"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "tempat tinggal yang memberi rasa pulang atau berlindung",
+      "nuance": "rumah (fisik/hangat), kediaman (formal), gubuk (sederhana)",
+      "members": [
+        "rumah",
+        "kediaman",
+        "hunian",
+        "tempat tinggal",
+        "pondok",
+        "gubuk",
+        "istana",
+        "asrama",
+        "kamar"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "jalur yang dilalui orang atau kendaraan",
+      "nuance": "bedakan jalan, gang (sempit), lorong (tertutup), setapak (alam)",
+      "members": [
+        "jalan",
+        "gang",
+        "lorong",
+        "jalan setapak",
+        "jalur",
+        "lintasan"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "keadaan batin atau lingkungan yang terasa menyelimuti adegan",
+      "nuance": "kunci atmosfer fiksi",
+      "members": [
+        "suasana",
+        "nuansa",
+        "atmosfer",
+        "hawa",
+        "keadaan",
+        "situasi",
+        "iklim"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "sangat kuat dan sulit digoyahkan",
+      "nuance": "kokoh untuk bangunan/tekad; kuat untuk fisik/argumen",
+      "members": [
+        "kuat",
+        "kokoh",
+        "tangguh",
+        "solid",
+        "mantap",
+        "ampuh",
+        "perkasa",
+        "hebat"
+      ],
+      "antonyms": [
+        "lemah",
+        "rapuh",
+        "ringkih"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "mudah patah, goyah, atau tak berdaya",
+      "nuance": "rapuh sangat efektif untuk emosi maupun benda",
+      "members": [
+        "lemah",
+        "rapuh",
+        "ringkih",
+        "rentan",
+        "goyah",
+        "tipis",
+        "fana",
+        "tak berdaya"
+      ],
+      "antonyms": [
+        "kuat",
+        "kokoh",
+        "tangguh"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "memiliki nilai atau dampak yang sangat berarti",
+      "nuance": "krusial dan genting untuk taruhan plot",
+      "members": [
+        "penting",
+        "krusial",
+        "vital",
+        "genting",
+        "mendesak",
+        "utama",
+        "pokok",
+        "berharga",
+        "berarti"
+      ],
+      "antonyms": [
+        "sepele",
+        "remeh",
+        "ringan"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak penting atau bernilai kecil",
+      "nuance": "cocok untuk meremehkan atau kontras dramatis",
+      "members": [
+        "sepele",
+        "remeh",
+        "kecil",
+        "ringan",
+        "biasa",
+        "sederhana",
+        "picisan"
+      ],
+      "antonyms": [
+        "penting",
+        "krusial",
+        "berharga"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak lazim dan menimbulkan rasa ingin tahu atau curiga",
+      "nuance": "janggal untuk petunjuk misteri; ganjil/aneh lebih umum",
+      "members": [
+        "aneh",
+        "ganjil",
+        "janggal",
+        "asing",
+        "tak lazim",
+        "misterius",
+        "ajaib",
+        "unik",
+        "nyeleneh"
+      ],
+      "antonyms": [
+        "biasa",
+        "wajar",
+        "lazim",
+        "normal"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "sesuai dengan kenyataan dan mudah dipahami",
+      "nuance": "lugas, jernih, tanpa kabut",
+      "members": [
+        "jelas",
+        "nyata",
+        "gamblang",
+        "terang",
+        "lugas",
+        "tegas",
+        "jernih",
+        "transparan",
+        "pasti"
+      ],
+      "antonyms": [
+        "samar",
+        "kabur",
+        "buram",
+        "ragu"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak jelas bentuk atau maksudnya",
+      "nuance": "samar dan kabur untuk ingatan, cahaya, atau niat",
+      "members": [
+        "samar",
+        "kabur",
+        "buram",
+        "remang",
+        "bias",
+        "tak jelas",
+        "tersirat",
+        "ambigu"
+      ],
+      "antonyms": [
+        "jelas",
+        "nyata",
+        "gamblang"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "bergerak atau selesai dalam waktu singkat",
+      "nuance": "cekatan dan gesit menekankan ketangkasan",
+      "members": [
+        "cepat",
+        "kilat",
+        "gesit",
+        "cekatan",
+        "sigap",
+        "tangkas",
+        "lekas",
+        "segera",
+        "deras",
+        "laju"
+      ],
+      "antonyms": [
+        "lambat",
+        "pelan",
+        "lamban"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "membutuhkan banyak waktu atau bergerak perlahan",
+      "nuance": "lamban bernuansa berat/enggan; pelan lebih netral",
+      "members": [
+        "lambat",
+        "pelan",
+        "perlahan",
+        "lamban",
+        "santai",
+        "tertatih",
+        "tertinggal"
+      ],
+      "antonyms": [
+        "cepat",
+        "gesit",
+        "cekatan"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "memerlukan banyak usaha untuk diatasi",
+      "nuance": "rumit untuk masalah bercabang; pelik untuk dilema",
+      "members": [
+        "sulit",
+        "susah",
+        "sukar",
+        "rumit",
+        "pelik",
+        "berat",
+        "terjal",
+        "getir",
+        "ruwet"
+      ],
+      "antonyms": [
+        "mudah",
+        "gampang",
+        "ringan",
+        "sederhana"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak memerlukan banyak tenaga atau pemikiran rumit",
+      "nuance": "lugas dan ringan",
+      "members": [
+        "mudah",
+        "ringan",
+        "sederhana",
+        "praktis",
+        "lancar",
+        "mulus"
+      ],
+      "antonyms": [
+        "sulit",
+        "sukar",
+        "rumit",
+        "pelik"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "percakapan",
+      "gloss": "mudah sekali dikerjakan dalam bahasa sehari-hari",
+      "nuance": "santai untuk dialog",
+      "members": [
+        "gampang",
+        "enteng",
+        "mudah",
+        "simpel"
+      ],
+      "antonyms": [
+        "susah",
+        "ribet",
+        "rumit"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mencoba keras mencapai sesuatu meski ada rintangan",
+      "nuance": "berjuang dan berupaya lebih aktif daripada sekadar mencoba",
+      "members": [
+        "berusaha",
+        "berupaya",
+        "mencoba",
+        "berjuang",
+        "berikhtiar",
+        "mengupayakan",
+        "merintis"
+      ],
+      "antonyms": [
+        "menyerah",
+        "berhenti"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berhenti melawan atau mengaku kalah",
+      "nuance": "pasrah lebih tenang/spiritual; menyerah lebih pada konflik",
+      "members": [
+        "menyerah",
+        "pasrah",
+        "tunduk",
+        "mengalah",
+        "bertekuk lutut",
+        "kalah",
+        "tumbang"
+      ],
+      "antonyms": [
+        "melawan",
+        "bertahan",
+        "berjuang"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menjaga sesuatu agar tidak terlihat atau diketahui",
+      "nuance": "menyembunyikan (fisik/niat), memendam (emosi), menutupi (kesalahan)",
+      "members": [
+        "menyembunyikan",
+        "memendam",
+        "menutupi",
+        "merahasiakan",
+        "menyelubungi",
+        "mengubur"
+      ],
+      "antonyms": [
+        "mengungkapkan",
+        "membeberkan",
+        "menunjukkan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "membuat sesuatu yang tersembunyi menjadi diketahui",
+      "nuance": "menyingkap dan membongkar kuat untuk adegan pengungkapan rahasia",
+      "members": [
+        "mengungkapkan",
+        "menyingkap",
+        "membongkar",
+        "membeberkan",
+        "mengakui",
+        "menunjukkan",
+        "memperlihatkan"
+      ],
+      "antonyms": [
+        "menyembunyikan",
+        "merahasiakan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menanti kedatangan seseorang atau sesuatu dengan harap atau cemas",
+      "nuance": "menanti lebih sabar dan puitis daripada menunggu",
+      "members": [
+        "menunggu",
+        "menanti",
+        "menantikan",
+        "menyongsong",
+        "mengharap",
+        "mengantisipasi"
+      ],
+      "antonyms": [
+        "meninggalkan",
+        "bergegas"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menginginkan sesuatu terjadi di masa depan",
+      "nuance": "mendambakan lebih dalam dan puitis daripada menginginkan",
+      "members": [
+        "berharap",
+        "mengharapkan",
+        "menginginkan",
+        "mendambakan",
+        "mengidamkan",
+        "bercita-cita",
+        "berhasrat"
+      ],
+      "antonyms": [
+        "putus asa",
+        "menolak"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "memilih tidak menerima tawaran, ajakan, atau kenyataan",
+      "nuance": "menampik lebih halus/sastra; menyangkal untuk tuduhan",
+      "members": [
+        "menolak",
+        "menampik",
+        "menyangkal",
+        "membantah",
+        "menepis",
+        "mengelak",
+        "mengingkari"
+      ],
+      "antonyms": [
+        "menerima",
+        "menyetujui",
+        "mengakui"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menyatakan sepakat atau menyambut sesuatu",
+      "nuance": "mengangguk sebagai isyarat nonverbal yang kuat",
+      "members": [
+        "menerima",
+        "menyetujui",
+        "mengiyakan",
+        "menyambut",
+        "mengakui",
+        "mengangguk",
+        "sepakat"
+      ],
+      "antonyms": [
+        "menolak",
+        "membantah"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "memberikan pertolongan atau perlindungan",
+      "nuance": "melindungi dan menaungi lebih hangat/kuat",
+      "members": [
+        "membantu",
+        "menolong",
+        "mendukung",
+        "melindungi",
+        "menaungi",
+        "membela",
+        "menyelamatkan",
+        "mendampingi"
+      ],
+      "antonyms": [
+        "meninggalkan",
+        "mengkhianati",
+        "menyakiti"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menyebabkan rasa sakit pada fisik atau perasaan orang lain",
+      "nuance": "melukai dan menorehkan luka untuk drama batin",
+      "members": [
+        "menyakiti",
+        "melukai",
+        "mengkhianati",
+        "mengecewakan",
+        "menyiksa",
+        "menindas",
+        "menciderai"
+      ],
+      "antonyms": [
+        "menyembuhkan",
+        "menghibur",
+        "melindungi"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menjadi atau membuat sesuatu berubah wujud/sifat",
+      "nuance": "EYD V baku memakai mengubah (bukan merubah)",
+      "members": [
+        "mengubah",
+        "berubah",
+        "beralih",
+        "berganti",
+        "bergeser",
+        "menjelma",
+        "bertransformasi"
+      ],
+      "antonyms": [
+        "bertahan",
+        "menetap"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mengambil sesuatu dari tempatnya atau mencarinya hingga ketemu",
+      "nuance": "menemukan dan mendapati untuk momen penemuan",
+      "members": [
+        "mencari",
+        "menelusuri",
+        "menyisir",
+        "menggeledah",
+        "menemukan",
+        "mendapati",
+        "memperoleh",
+        "meraih"
+      ],
+      "antonyms": [
+        "kehilangan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "berjalan atau bergerak mengikuti dari belakang",
+      "nuance": "mengejar lebih mendesak; membuntuti lebih diam-diam",
+      "members": [
+        "mengikuti",
+        "mengejar",
+        "memburu",
+        "membuntuti",
+        "menyusul",
+        "mengiringi",
+        "mengawal"
+      ],
+      "antonyms": [
+        "mendahului",
+        "menghindari"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "sastra",
+      "gloss": "masuk perlahan dan memenuhi ruang atau perasaan",
+      "nuance": "sangat efektif untuk aroma, dingin, rasa takut, atau sunyi",
+      "members": [
+        "merayap",
+        "meresap",
+        "menyelimuti",
+        "menyergap",
+        "merambat",
+        "menjalar",
+        "menyesakkan",
+        "memenuhi"
+      ],
+      "antonyms": [
+        "surut",
+        "menguap"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "sastra",
+      "gloss": "muncul tiba-tiba dalam pikiran atau di depan mata",
+      "nuance": "halus dan mengalir untuk kilas balik atau gagasan",
+      "members": [
+        "terlintas",
+        "terbersit",
+        "mengemuka",
+        "menyeruak",
+        "menyembul",
+        "merekah",
+        "timbul"
+      ],
+      "antonyms": [
+        "lenyap",
+        "sirna"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "sesuatu yang sengaja tidak diceritakan kepada orang lain",
+      "nuance": "tegang untuk misteri atau drama keluarga",
+      "members": [
+        "rahasia",
+        "teka-teki",
+        "misteri",
+        "aib",
+        "dusta",
+        "kebohongan",
+        "tipu daya"
+      ],
+      "antonyms": [
+        "kebenaran",
+        "kejujuran"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "kesanggupan yang diucapkan untuk ditepati",
+      "nuance": "sumpah dan ikrar jauh lebih berat dan sakral daripada janji",
+      "members": [
+        "janji",
+        "sumpah",
+        "ikrar",
+        "komitmen",
+        "kesepakatan",
+        "amanat",
+        "wasiat"
+      ],
+      "antonyms": [
+        "pengkhianatan"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "sastra",
+      "gloss": "jalan hidup yang terasa telah digariskan",
+      "nuance": "kuat dalam drama, sejarah, dan fantasi",
+      "members": [
+        "takdir",
+        "nasib",
+        "suratan",
+        "garis tangan",
+        "kodrat",
+        "ketentuan",
+        "jalan hidup"
+      ],
+      "antonyms": [
+        "pilihan"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "bekas cedera fisik atau kepedihan batin yang membekas",
+      "nuance": "luka dan parut sering dipakai secara harfiah maupun kiasan",
+      "members": [
+        "luka",
+        "goresan",
+        "memar",
+        "parut",
+        "bekas luka",
+        "trauma",
+        "pedih",
+        "pilu"
+      ],
+      "antonyms": [
+        "sembuh",
+        "pulih"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "keyakinan bahwa keadaan baik masih mungkin terjadi",
+      "nuance": "pilar emosional akhir bab atau resolusi",
+      "members": [
+        "harapan",
+        "asa",
+        "impian",
+        "cita-cita",
+        "peluang",
+        "secercah harap",
+        "keyakinan"
+      ],
+      "antonyms": [
+        "keputusasaan"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "hubungan dekat antara dua orang yang saling percaya",
+      "nuance": "kawan (akrab), sahabat (dekat), rekan (kerja/tujuan), sekutu (strategis)",
+      "members": [
+        "teman",
+        "sahabat",
+        "kawan",
+        "rekan",
+        "karib",
+        "sekutu",
+        "pendamping",
+        "pasangan"
+      ],
+      "antonyms": [
+        "musuh",
+        "lawan",
+        "seteru"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "pihak yang berseberangan atau ingin menjatuhkan",
+      "nuance": "seteru lebih sastra; rival untuk persaingan setara",
+      "members": [
+        "musuh",
+        "lawan",
+        "seteru",
+        "rival",
+        "pengkhianat",
+        "penentang",
+        "penghalang"
+      ],
+      "antonyms": [
+        "sahabat",
+        "sekutu",
+        "kawan"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "rangkaian peristiwa yang dituturkan",
+      "nuance": "kisah lebih hangat/personal; riwayat lebih historis",
+      "members": [
+        "cerita",
+        "kisah",
+        "riwayat",
+        "hikayat",
+        "dongeng",
+        "legenda",
+        "naskah",
+        "babak",
+        "alur"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "terasa sangat dekat dan nyaman dalam pergaulan",
+      "nuance": "hangat untuk keluarga atau persahabatan lama",
+      "members": [
+        "akrab",
+        "karib",
+        "dekat",
+        "hangat",
+        "mesra",
+        "harmonis",
+        "rukun",
+        "intim"
+      ],
+      "antonyms": [
+        "asing",
+        "jauh",
+        "renggang",
+        "dingin"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "berjarak dan tidak lagi sehangat dulu",
+      "nuance": "halus untuk retaknya relasi",
+      "members": [
+        "renggang",
+        "jauh",
+        "asing",
+        "kaku",
+        "canggung",
+        "dingin",
+        "terputus"
+      ],
+      "antonyms": [
+        "akrab",
+        "dekat",
+        "hangat"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "sangat indah hingga memikat hati",
+      "nuance": "elok/permai untuk alam; memukau/menawan untuk penampilan atau karya",
+      "members": [
+        "indah",
+        "elok",
+        "permai",
+        "cantik",
+        "menawan",
+        "memukau",
+        "memesona",
+        "anggun",
+        "syahdu",
+        "megah"
+      ],
+      "antonyms": [
+        "buruk",
+        "jelek",
+        "kusam",
+        "suram"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak menyenangkan dilihat atau bernilai rendah",
+      "nuance": "kelam dan muram lebih atmosferik daripada sekadar jelek",
+      "members": [
+        "buruk",
+        "jelek",
+        "kusam",
+        "suram",
+        "kelam",
+        "parah",
+        "kacau",
+        "mengerikan"
+      ],
+      "antonyms": [
+        "indah",
+        "baik",
+        "elok"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "percakapan",
+      "gloss": "sangat bagus atau mengagumkan dalam bahasa sehari-hari",
+      "nuance": "cocok untuk dialog santai dan modern",
+      "members": [
+        "keren",
+        "mantap",
+        "kece",
+        "hebat",
+        "luar biasa",
+        "dahsyat",
+        "tokcer",
+        "juara"
+      ],
+      "antonyms": [
+        "payah",
+        "buruk"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "percakapan",
+      "gloss": "santai, tidak kaku, tidak terburu-buru",
+      "nuance": "alami untuk percakapan urban",
+      "members": [
+        "santai",
+        "rileks",
+        "kalem",
+        "tenang",
+        "adem",
+        "nyantai",
+        "luwes"
+      ],
+      "antonyms": [
+        "tegang",
+        "panik",
+        "kaku"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "percakapan",
+      "gloss": "kesulitan memahami atau kehilangan arah sebentar",
+      "nuance": "ekspresif dalam dialog akrab",
+      "members": [
+        "pusing",
+        "pening",
+        "mumet",
+        "bingung",
+        "ribet",
+        "ruwet",
+        "repot"
+      ],
+      "antonyms": [
+        "jelas",
+        "sederhana",
+        "ringan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menulis atau mencatat gagasan pada media",
+      "nuance": "menggoreskan lebih puitis; menyusun lebih terstruktur",
+      "members": [
+        "menulis",
+        "mencatat",
+        "mengarang",
+        "menyusun",
+        "menggoreskan",
+        "menuangkan",
+        "merangkai kata"
+      ],
+      "antonyms": [
+        "menghapus"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "membaca dengan cermat dari awal hingga akhir",
+      "nuance": "menyimak untuk mendengar atau memperhatikan saksama",
+      "members": [
+        "membaca",
+        "menyimak",
+        "menelaah",
+        "mengeja",
+        "memindai",
+        "melahap bacaan"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mendengar dengan penuh perhatian",
+      "nuance": "menyimak lebih aktif daripada sekadar mendengar",
+      "members": [
+        "mendengar",
+        "mendengarkan",
+        "menyimak",
+        "menguping",
+        "memasang telinga"
+      ],
+      "antonyms": [
+        "mengabaikan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "merasakan sesuatu lewat batin atau indra",
+      "nuance": "mengecap lebih puitis; mengenyam untuk pengalaman",
+      "members": [
+        "merasa",
+        "merasakan",
+        "mengalami",
+        "mengecap",
+        "menghayati",
+        "menanggung",
+        "mengenyam"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "memberikan sesuatu kepada orang lain",
+      "nuance": "menyerahkan lebih resmi/berat; menyodorkan lebih visual",
+      "members": [
+        "memberi",
+        "memberikan",
+        "menyerahkan",
+        "menyodorkan",
+        "mengulurkan",
+        "menghadiahkan",
+        "menyumbangkan"
+      ],
+      "antonyms": [
+        "mengambil",
+        "menerima",
+        "merampas"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mengambil sesuatu dengan cepat atau paksa",
+      "nuance": "menyambar dan merenggut kuat untuk konflik",
+      "members": [
+        "mengambil",
+        "memungut",
+        "merenggut",
+        "merampas",
+        "menyambar",
+        "merebut",
+        "mencuri",
+        "menyita"
+      ],
+      "antonyms": [
+        "memberi",
+        "mengembalikan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "memilih satu di antara beberapa jalan atau kemungkinan",
+      "nuance": "menetapkan dan membulatkan tekad untuk titik balik plot",
+      "members": [
+        "memilih",
+        "memutuskan",
+        "menentukan",
+        "menetapkan",
+        "memilah",
+        "menyeleksi"
+      ],
+      "antonyms": [
+        "bimbang",
+        "ragu"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mengakhiri sesuatu yang sudah berlangsung",
+      "nuance": "menutup dan menyudahi lebih halus daripada memutus",
+      "members": [
+        "mengakhiri",
+        "menyudahi",
+        "menutup",
+        "menyelesaikan",
+        "menuntaskan",
+        "merampungkan",
+        "memutus"
+      ],
+      "antonyms": [
+        "memulai",
+        "membuka",
+        "melanjutkan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "memulai sesuatu yang baru",
+      "nuance": "mengawali dan merintis untuk pembukaan babak baru",
+      "members": [
+        "memulai",
+        "mengawali",
+        "membuka",
+        "merintis",
+        "mencetuskan",
+        "menyalakan"
+      ],
+      "antonyms": [
+        "mengakhiri",
+        "menutup",
+        "berhenti"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "meneruskan hal yang sempat tertunda atau sedang berjalan",
+      "nuance": "menyambung cocok untuk dialog atau cerita",
+      "members": [
+        "melanjutkan",
+        "meneruskan",
+        "menyambung",
+        "melangsungkan",
+        "mempertahankan",
+        "menerobos"
+      ],
+      "antonyms": [
+        "berhenti",
+        "menghentikan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menjatuhkan atau meluncur turun ke bawah",
+      "nuance": "meluruh (daun/air mata), merosot (tubuh/nilai), terjun (cepat)",
+      "members": [
+        "jatuh",
+        "terjatuh",
+        "gugur",
+        "luruh",
+        "meluruh",
+        "merosot",
+        "terjerembap",
+        "terjun",
+        "ambruk",
+        "roboh"
+      ],
+      "antonyms": [
+        "naik",
+        "bangkit",
+        "terbang"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "bergerak ke tempat lebih tinggi",
+      "nuance": "mendaki untuk lereng; membubung untuk asap/suara/rasa",
+      "members": [
+        "naik",
+        "mendaki",
+        "memanjat",
+        "menanjak",
+        "melambung",
+        "membubung",
+        "menjulang",
+        "meningkat"
+      ],
+      "antonyms": [
+        "turun",
+        "jatuh",
+        "merosot"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "bergerak meluncur atau mengalir seperti air",
+      "nuance": "mengalir, merembes, menetes, mengucur — beda volume dan ritme",
+      "members": [
+        "mengalir",
+        "menetes",
+        "mengucur",
+        "merembes",
+        "meluap",
+        "menyembur",
+        "berderai",
+        "bercucuran"
+      ],
+      "antonyms": [
+        "membeku",
+        "mengering",
+        "mampat"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menutup rapat atau mengikat agar tidak lepas",
+      "nuance": "fisik maupun kiasan rahasia",
+      "members": [
+        "mengikat",
+        "membelit",
+        "melilit",
+        "menjerat",
+        "merapatkan",
+        "mengunci",
+        "menyegel"
+      ],
+      "antonyms": [
+        "melepas",
+        "membuka",
+        "mengurai"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "membuat sesuatu yang terikat atau kusut menjadi lepas",
+      "nuance": "mengurai sangat kuat untuk rambut, benang, maupun masalah",
+      "members": [
+        "melepas",
+        "melepaskan",
+        "mengurai",
+        "membuka",
+        "melonggarkan",
+        "membebaskan"
+      ],
+      "antonyms": [
+        "mengikat",
+        "mengunci",
+        "menjerat"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "membakar atau menyala dengan api",
+      "nuance": "membara (tanpa lidah api besar), berkobar (besar dan garang)",
+      "members": [
+        "terbakar",
+        "membakar",
+        "menyala",
+        "membara",
+        "berkobar",
+        "hangus",
+        "menghanguskan",
+        "memijar"
+      ],
+      "antonyms": [
+        "padam",
+        "memadamkan"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "sangat banyak hingga penuh sesak",
+      "nuance": "melimpah bernuansa berkah; berjejal bernuansa padat",
+      "members": [
+        "banyak",
+        "melimpah",
+        "berlimpah",
+        "ramai",
+        "penuh",
+        "padat",
+        "berjejal",
+        "berjubel",
+        "bertaburan"
+      ],
+      "antonyms": [
+        "sedikit",
+        "langka",
+        "kosong",
+        "hampa"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "jumlahnya tidak banyak atau hampir habis",
+      "nuance": "langka bernilai khusus; tipis/minim untuk harapan atau cahaya",
+      "members": [
+        "sedikit",
+        "minim",
+        "tipis",
+        "terbatas",
+        "langka",
+        "jarang",
+        "secuil",
+        "sekelumit",
+        "samar"
+      ],
+      "antonyms": [
+        "banyak",
+        "melimpah",
+        "penuh"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tidak berisi apa pun di dalamnya",
+      "nuance": "hampa lebih emosional; kosong lebih fisik/netral",
+      "members": [
+        "kosong",
+        "hampa",
+        "nihil",
+        "melompong",
+        "lengang",
+        "sunyi"
+      ],
+      "antonyms": [
+        "penuh",
+        "padat",
+        "berisi"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "benar-benar sesuai fakta, bukan pura-pura",
+      "nuance": "asli untuk benda; sejati dan tulus untuk perasaan/tokoh",
+      "members": [
+        "asli",
+        "nyata",
+        "sejati",
+        "murni",
+        "tulus",
+        "sungguh",
+        "betul",
+        "benar"
+      ],
+      "antonyms": [
+        "palsu",
+        "semu",
+        "fana",
+        "bohong"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tampak nyata padahal tidak sebenarnya",
+      "nuance": "semu sangat puitis untuk harapan atau senyum",
+      "members": [
+        "palsu",
+        "semu",
+        "buatan",
+        "tiruan",
+        "pura-pura",
+        "maya",
+        "fiktif",
+        "bohong"
+      ],
+      "antonyms": [
+        "asli",
+        "nyata",
+        "sejati",
+        "tulus"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "bagian awal atau akhir suatu perjalanan",
+      "nuance": "awal/mula untuk pembukaan; ujung/penghujung untuk penutupan",
+      "members": [
+        "awal",
+        "mula",
+        "pangkal",
+        "permulaan",
+        "ujung",
+        "akhir",
+        "penghujung",
+        "puncak",
+        "muara"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "keadaan saat sesuatu berubah arah secara menentukan",
+      "nuance": "berguna untuk refleksi narator",
+      "members": [
+        "titik balik",
+        "persimpangan",
+        "perubahan",
+        "peralihan",
+        "babak baru",
+        "awal baru"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "sastra",
+      "gloss": "bagian terdalam dari diri dan perasaan manusia",
+      "nuance": "kalbu dan sanubari bernuansa sastra klasik/hangat; batin lebih baku-netral",
+      "members": [
+        "hati",
+        "batin",
+        "jiwa",
+        "kalbu",
+        "sanubari",
+        "nurani",
+        "lubuk hati",
+        "dada",
+        "benak"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "ekspresi tubuh yang menggambarkan isi hati",
+      "nuance": "isyarat nonverbal untuk 'show, don't tell'",
+      "members": [
+        "gerak-gerik",
+        "gelagat",
+        "tingkah",
+        "sikap",
+        "bahasa tubuh",
+        "isyarat",
+        "tanda"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "bekas langkah atau tanda yang tertinggal",
+      "nuance": "jejak dan tapak kuat untuk misteri maupun kenangan",
+      "members": [
+        "jejak",
+        "tapak",
+        "bekas",
+        "sisa",
+        "peninggalan",
+        "kenangan",
+        "bayang-bayang"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "tujuan yang ingin dicapai dalam perjalanan atau hidup",
+      "nuance": "arah lebih umum; haluan lebih metaforis",
+      "members": [
+        "arah",
+        "tujuan",
+        "haluan",
+        "sasaran",
+        "destinasi",
+        "muara",
+        "puncak"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "terasa berat di dada atau sulit bernapas",
+      "nuance": "fisik (ruang pengap) sekaligus emosional (menahan tangis)",
+      "members": [
+        "sesak",
+        "berat",
+        "terhimpit",
+        "tercekik",
+        "pengap",
+        "menyesakkan",
+        "sumpek"
+      ],
+      "antonyms": [
+        "lega",
+        "lapang",
+        "ringan"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "terasa nyaman, tidak berat, dan mudah dijalani",
+      "nuance": "ringan untuk langkah, beban, maupun suasana",
+      "members": [
+        "ringan",
+        "enteng",
+        "lega",
+        "lapang",
+        "nyaman",
+        "teduh",
+        "tenang"
+      ],
+      "antonyms": [
+        "berat",
+        "sesak",
+        "rumit"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "tenang, tidak tergesa, dan matang sikapnya",
+      "nuance": "teduh dan kalem pas untuk tokoh penenang",
+      "members": [
+        "tenang",
+        "teduh",
+        "kalem",
+        "sabar",
+        "santai",
+        "matang",
+        "dewasa",
+        "tenteram",
+        "damai"
+      ],
+      "antonyms": [
+        "panik",
+        "gelisah",
+        "gusar",
+        "gegabah"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "bertindak terburu-buru tanpa berpikir panjang",
+      "nuance": "gegabah dan ceroboh untuk kesalahan tokoh",
+      "members": [
+        "gegabah",
+        "ceroboh",
+        "sembrono",
+        "nekat",
+        "tergesa-gesa",
+        "konyol"
+      ],
+      "antonyms": [
+        "hati-hati",
+        "cermat",
+        "bijak",
+        "teliti"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "penuh perhatian agar tidak terjadi kesalahan",
+      "nuance": "cermat dan saksama sesuai EYD V",
+      "members": [
+        "hati-hati",
+        "waspada",
+        "cermat",
+        "teliti",
+        "saksama",
+        "awas",
+        "bijak"
+      ],
+      "antonyms": [
+        "ceroboh",
+        "gegabah",
+        "lalai"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "segera habis kesabaran atau mudah tersulut",
+      "nuance": "temperamental dan gusar",
+      "members": [
+        "pemarah",
+        "sensitif",
+        "mudah tersinggung",
+        "panas hati",
+        "gusar",
+        "ringan tangan",
+        "garang"
+      ],
+      "antonyms": [
+        "sabar",
+        "tenang",
+        "lembut"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "lembut tutur kata dan sikapnya kepada orang lain",
+      "nuance": "santun dan ramah untuk relasi hangat",
+      "members": [
+        "lembut",
+        "halus",
+        "santun",
+        "sopan",
+        "ramah",
+        "teduh",
+        "penuh kasih",
+        "hangat"
+      ],
+      "antonyms": [
+        "kasar",
+        "ketus",
+        "galak",
+        "bengis"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "berbicara singkat, dingin, dan agak menyakitkan",
+      "nuance": "ketus dan sinis sangat kuat untuk karakterisasi dialog",
+      "members": [
+        "ketus",
+        "sinis",
+        "dingin",
+        "tajam",
+        "pedas",
+        "getir",
+        "sarkastis",
+        "kasar"
+      ],
+      "antonyms": [
+        "ramah",
+        "lembut",
+        "hangat"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "merasa tidak percaya dan menduga ada niat tersembunyi",
+      "nuance": "curiga lebih aktif daripada sekadar ragu",
+      "members": [
+        "curiga",
+        "sangsi",
+        "waspada",
+        "ragu-ragu",
+        "skeptis",
+        "tak percaya",
+        "berprasangka"
+      ],
+      "antonyms": [
+        "percaya",
+        "yakin"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mengatakan sesuatu yang tidak benar dengan sengaja",
+      "nuance": "berdusta lebih sastra; membual bernuansa sombong",
+      "members": [
+        "berbohong",
+        "berdusta",
+        "menipu",
+        "mengelabui",
+        "membual",
+        "mengarang cerita",
+        "berpura-pura",
+        "bersandiwara"
+      ],
+      "antonyms": [
+        "jujur",
+        "mengakui"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "petunjuk kecil yang mengarah pada jawaban",
+      "nuance": "tulang punggung cerita detektif dan misteri",
+      "members": [
+        "petunjuk",
+        "bukti",
+        "saksi",
+        "jejak",
+        "tanda",
+        "isyarat",
+        "kode",
+        "sandi",
+        "kunci"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mengusut suatu perkara secara mendalam",
+      "nuance": "menyelidiki dan menelusuri untuk alur investigasi",
+      "members": [
+        "menyelidiki",
+        "mengusut",
+        "menelusuri",
+        "menggali",
+        "membongkar",
+        "menginterogasi",
+        "memeriksa"
+      ],
+      "antonyms": [
+        "menutupi"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "kepergian dari satu tempat ke tempat jauh",
+      "nuance": "pengembaraan bernuansa bebas/epik; perantauan akrab dengan budaya Indonesia",
+      "members": [
+        "perjalanan",
+        "pengembaraan",
+        "petualangan",
+        "ekspedisi",
+        "pelayaran",
+        "perantauan",
+        "ziarah",
+        "hijrah"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "pergi berpindah-pindah tempat jauh dari kampung halaman",
+      "nuance": "merantau sangat kaya resonansi kultural Indonesia",
+      "members": [
+        "merantau",
+        "mengembara",
+        "bertualang",
+        "berlayar",
+        "berkelana",
+        "menjelajah",
+        "melanglang"
+      ],
+      "antonyms": [
+        "menetap",
+        "pulang"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "orang yang datang dari tempat lain dan belum dikenal",
+      "nuance": "pendatang (netral), perantau (hangat), pengembara (epik)",
+      "members": [
+        "orang asing",
+        "pendatang",
+        "tamu",
+        "perantau",
+        "pengembara",
+        "musafir",
+        "pelancong",
+        "penjelajah"
+      ],
+      "antonyms": [
+        "penduduk",
+        "warga"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "gerak teratur suara, langkah, atau alur cerita",
+      "nuance": "ritme dan tempo juga berguna untuk deskripsi suasana",
+      "members": [
+        "irama",
+        "ritme",
+        "melodi",
+        "nada",
+        "alunan",
+        "dentingan",
+        "senandung",
+        "lagu",
+        "nyanyian"
+      ],
+      "antonyms": [
+        "kebisingan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menyanyikan lagu dengan lembut untuk diri sendiri",
+      "nuance": "bersenandung lembut dan intim; melantunkan lebih khidmat",
+      "members": [
+        "bersenandung",
+        "bernyanyi",
+        "melantunkan",
+        "mendendangkan",
+        "bersiul",
+        "menggumamkan"
+      ],
+      "antonyms": [
+        "membisu"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "hasil ciptaan penuh keindahan atau ketekunan",
+      "nuance": "karya dan mahakarya untuk dunia seni dan kriya",
+      "members": [
+        "karya",
+        "ciptaan",
+        "mahakarya",
+        "lukisan",
+        "pahatan",
+        "ukiran",
+        "tenunan",
+        "puisi",
+        "syair"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "kedudukan atau hak untuk memerintah dan menentukan",
+      "nuance": "wibawa menekankan kehormatan; kuasa lebih mentah",
+      "members": [
+        "kekuasaan",
+        "kuasa",
+        "wewenang",
+        "wibawa",
+        "otoritas",
+        "pengaruh",
+        "kendali",
+        "takhta",
+        "kedaulatan"
+      ],
+      "antonyms": [
+        "ketidakberdayaan"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "mengarahkan dan memegang kendali atas orang banyak",
+      "nuance": "memimpin (netral), menguasai (dominan), memerintah (tegas)",
+      "members": [
+        "memimpin",
+        "memerintah",
+        "menguasai",
+        "mengendalikan",
+        "mengomandoi",
+        "mengepalai",
+        "menakhodai"
+      ],
+      "antonyms": [
+        "tunduk",
+        "mengikuti"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "menuruti perintah atau aturan tanpa melawan",
+      "nuance": "patuh (positif/disiplin), tunduk (kalah kuasa), penurut (lembut/pasif)",
+      "members": [
+        "patuh",
+        "taat",
+        "tunduk",
+        "penurut",
+        "setia",
+        "loyal",
+        "disiplin"
+      ],
+      "antonyms": [
+        "membangkang",
+        "berontak",
+        "durhaka"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "menentang kekuasaan atau menolak perintah secara terbuka",
+      "nuance": "kuat untuk tema pemberontakan dan kebebasan",
+      "members": [
+        "memberontak",
+        "membangkang",
+        "melawan",
+        "menentang",
+        "menantang",
+        "menggugat",
+        "membantah"
+      ],
+      "antonyms": [
+        "patuh",
+        "tunduk",
+        "menyerah"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "memiliki banyak harta dan hidup serba cukup",
+      "nuance": "makmur untuk masyarakat; berada/mapan lebih halus daripada kaya",
+      "members": [
+        "kaya",
+        "makmur",
+        "sejahtera",
+        "berada",
+        "mapan",
+        "mewah",
+        "berkecukupan",
+        "bergelimang"
+      ],
+      "antonyms": [
+        "miskin",
+        "melarat",
+        "papa"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "kekurangan harta dan hidup dalam kesempitan",
+      "nuance": "melarat lebih keras; papa dan bersahaja lebih sastra",
+      "members": [
+        "miskin",
+        "melarat",
+        "papa",
+        "kekurangan",
+        "sengsara",
+        "sederhana",
+        "bersahaja",
+        "pas-pasan"
+      ],
+      "antonyms": [
+        "kaya",
+        "mewah",
+        "makmur"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "benda berharga atau kekayaan yang dimiliki",
+      "nuance": "pusaka bernilai turun-temurun; upeti untuk latar kerajaan",
+      "members": [
+        "harta",
+        "kekayaan",
+        "aset",
+        "pusaka",
+        "warisan",
+        "modal",
+        "upah",
+        "nafkah",
+        "rezeki"
+      ],
+      "antonyms": [
+        "utang"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "sesuatu yang dikenakan untuk menutupi tubuh",
+      "nuance": "busana lebih resmi/sastra; pakaian lebih baku-netral; baju sehari-hari",
+      "members": [
+        "pakaian",
+        "baju",
+        "busana",
+        "sandang",
+        "setelan"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "elok, berkelas, dan memancarkan ketenangan dalam penampilan",
+      "nuance": "anggun untuk gerak dan pembawaan; gagah untuk perawakan",
+      "members": [
+        "anggun",
+        "elegan",
+        "gagah",
+        "tampan",
+        "rupawan",
+        "menarik",
+        "rapi",
+        "bersih",
+        "sederhana"
+      ],
+      "antonyms": [
+        "kusut",
+        "kucel",
+        "lusuh"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "terlipat-lipat tak rapi atau pudar warnanya karena lama dipakai",
+      "nuance": "detail visual kecil yang langsung menghidupkan tokoh",
+      "members": [
+        "kusut",
+        "lusuh",
+        "kumal",
+        "compang-camping",
+        "sobek",
+        "kusam"
+      ],
+      "antonyms": [
+        "rapi",
+        "licin",
+        "baru"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "segala sesuatu yang dimakan atau disuguhkan",
+      "nuance": "hidangan dan jamuan bernuansa hangat/resmi; santapan lebih sastra",
+      "members": [
+        "makanan",
+        "hidangan",
+        "santapan",
+        "jamuan",
+        "sajian",
+        "masakan",
+        "kudapan",
+        "bekal",
+        "lauk"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "terasa sangat enak di lidah",
+      "nuance": "lezat (baku), nikmat (penuh rasa syukur), gurih (kaya bumbu)",
+      "members": [
+        "enak",
+        "lezat",
+        "nikmat",
+        "sedap",
+        "gurih",
+        "segar",
+        "menggugah selera"
+      ],
+      "antonyms": [
+        "hambar",
+        "basi",
+        "pahit"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "merasa perlu makan atau minum",
+      "nuance": "keroncongan untuk detail fisik ringan",
+      "members": [
+        "lapar",
+        "kelaparan",
+        "haus",
+        "dahaga",
+        "keroncongan"
+      ],
+      "antonyms": [
+        "kenyang",
+        "puas"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "keberhasilan mengungguli lawan atau rintangan",
+      "nuance": "kejayaan bernuansa besar/sejarah; pencapaian lebih personal",
+      "members": [
+        "kemenangan",
+        "keberhasilan",
+        "kesuksesan",
+        "kejayaan",
+        "pencapaian",
+        "prestasi",
+        "kegemilangan"
+      ],
+      "antonyms": [
+        "kekalahan",
+        "kegagalan"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "ketidakberhasilan mencapai tujuan",
+      "nuance": "kemalangan dan kejatuhan lebih dramatis",
+      "members": [
+        "kegagalan",
+        "kekalahan",
+        "kejatuhan",
+        "kemunduran",
+        "kerugian",
+        "kemalangan",
+        "kehancuran"
+      ],
+      "antonyms": [
+        "kemenangan",
+        "keberhasilan"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "kuat hati dalam menanggung cobaan berat",
+      "nuance": "tabah dan tegar sangat khas untuk narasi perjuangan",
+      "members": [
+        "tabah",
+        "tegar",
+        "sabar",
+        "kuat",
+        "tangguh",
+        "tahan uji",
+        "lapang dada",
+        "ikhlas"
+      ],
+      "antonyms": [
+        "rapuh",
+        "putus asa",
+        "lemah"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "berusia muda dan penuh daya tumbuh",
+      "nuance": "belia bernuansa lembut/sastra; remaja lebih spesifik",
+      "members": [
+        "muda",
+        "belia",
+        "remaja",
+        "segar",
+        "lincah",
+        "ranum",
+        "mekar"
+      ],
+      "antonyms": [
+        "tua",
+        "renta",
+        "uzur"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "berusia lanjut dan telah melewati banyak masa",
+      "nuance": "renta dan uzur menekankan kelemahan fisik; sepuh lebih hormat",
+      "members": [
+        "tua",
+        "lanjut usia",
+        "sepuh",
+        "renta",
+        "uzur"
+      ],
+      "antonyms": [
+        "muda",
+        "belia"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "akhir dari kehidupan manusia",
+      "nuance": "maut dan ajal lebih sastra/dramatis; wafat lebih hormat",
+      "members": [
+        "kematian",
+        "maut",
+        "ajal",
+        "kepergian",
+        "wafat",
+        "gugur",
+        "pulang ke rahmatullah"
+      ],
+      "antonyms": [
+        "kelahiran",
+        "kehidupan"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "sungguh-sungguh dan tidak mudah menyerah dalam mengerjakan sesuatu",
+      "nuance": "tekun (konsisten), ulet (tahan banting), rajin (umum)",
+      "members": [
+        "tekun",
+        "rajin",
+        "ulet",
+        "gigih",
+        "giat",
+        "telaten",
+        "sungguh-sungguh",
+        "dedikasi"
+      ],
+      "antonyms": [
+        "malas",
+        "lalai",
+        "ceroboh"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "enggan bekerja atau bergerak tanpa dorongan",
+      "nuance": "lalai menekankan kelengahan; lengah untuk keamanan",
+      "members": [
+        "malas",
+        "enggan",
+        "segan",
+        "lalai",
+        "lengah",
+        "abai"
+      ],
+      "antonyms": [
+        "rajin",
+        "tekun",
+        "giat",
+        "sigap"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "kemahiran khusus hasil latihan panjang",
+      "nuance": "keterampilan (praktis), kepiawaian (tinggi/halus), bakat (bawaan)",
+      "members": [
+        "keahlian",
+        "keterampilan",
+        "kepiawaian",
+        "kemahiran",
+        "kecakapan",
+        "bakat",
+        "talenta"
+      ],
+      "antonyms": [
+        "kecanggungan"
+      ]
+    },
+    {
+      "pos": "a",
+      "register": "baku",
+      "gloss": "penuh rasa hormat dan kesungguhan batin",
+      "nuance": "khidmat dan sakral untuk upacara atau momen sunyi",
+      "members": [
+        "khidmat",
+        "sakral",
+        "suci",
+        "khusyuk",
+        "syahdu",
+        "agung",
+        "luhur",
+        "mulia"
+      ],
+      "antonyms": [
+        "profan",
+        "remeh",
+        "gaduh"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "permohonan tulus yang dipanjatkan dalam hati atau lisan",
+      "nuance": "munajat lebih dalam dan puitis",
+      "members": [
+        "doa",
+        "harapan",
+        "permohonan",
+        "munajat",
+        "zikir",
+        "mantra",
+        "restu",
+        "berkah"
+      ],
+      "antonyms": [
+        "kutukan"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "gelombang air laut dari tenang sampai menghantam",
+      "nuance": "riak (halus), ombak (sedang), gelombang/badai (besar)",
+      "members": [
+        "ombak",
+        "gelombang",
+        "riak",
+        "arus",
+        "pasang",
+        "surut",
+        "pusaran air",
+        "buih"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "nyala panas yang menerangi atau melahap",
+      "nuance": "bara (menyala diam), kobaran (besar), percikan (awal kecil)",
+      "members": [
+        "api",
+        "nyala",
+        "bara",
+        "kobaran",
+        "percikan",
+        "pijar",
+        "asap",
+        "abu",
+        "jelaga"
+      ],
+      "antonyms": [
+        "air",
+        "es"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "bunyi dan kilat langit saat badai",
+      "nuance": "guruh lebih sastra daripada petir",
+      "members": [
+        "petir",
+        "kilat",
+        "guruh",
+        "guntur",
+        "halilintar",
+        "geledek"
+      ],
+      "antonyms": []
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "dasar pemikiran yang menjelaskan mengapa sesuatu terjadi",
+      "nuance": "dalih bernuansa mencari-cari alasan; bukti berbasis fakta",
+      "members": [
+        "alasan",
+        "sebab",
+        "pemicu",
+        "pangkal",
+        "dalih",
+        "dalil",
+        "argumen",
+        "pertimbangan",
+        "dasar"
+      ],
+      "antonyms": [
+        "akibat",
+        "dampak"
+      ]
+    },
+    {
+      "pos": "n",
+      "register": "baku",
+      "gloss": "hasil yang timbul dari suatu peristiwa atau tindakan",
+      "nuance": "konsekuensi lebih berat/formal; imbas lebih halus",
+      "members": [
+        "akibat",
+        "dampak",
+        "pengaruh",
+        "efek",
+        "konsekuensi",
+        "imbas",
+        "buah",
+        "hasil"
+      ],
+      "antonyms": [
+        "sebab",
+        "pemicu"
+      ]
+    },
+    {
+      "pos": "v",
+      "register": "baku",
+      "gloss": "beradu pendapat untuk mempertahankan pandangan",
+      "nuance": "berdebat (formal/tajam), berdiskusi (setara), bersitegang (emosional)",
+      "members": [
+        "berdebat",
+        "berdiskusi",
+        "berunding",
+        "bermusyawarah",
+        "berselisih",
+        "bersitegang",
+        "berargumen"
+      ],
+      "antonyms": [
+        "sepakat",
+        "akur"
+      ]
+    }
+  ]
+}

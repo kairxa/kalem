@@ -134,6 +134,7 @@ export const COMMANDS = [
   "pack_import",
   "pack_remove",
   "pack_wasm_bytes",
+  "pack_grammar_json",
   "pack_dict_add",
   "pack_dict_remove",
   "pack_rule_ignore",

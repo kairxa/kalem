@@ -201,3 +201,64 @@ test.describe('Android phone writing tools', () => {
     await page.evaluate(() => (window as MobileWindow).__kalemOnImeInset?.(0, false));
   });
 });
+
+test.describe("Android phone Indonesian Writer's Pack", () => {
+  test.use({
+    viewport: { width: 412, height: 839 },
+    mockConfig: {
+      packs: { installed: ['id-thesaurus', 'id-grammar'] },
+      settings: { locale: 'id', grammarEnabled: true },
+    },
+  });
+
+  test('opens Indonesian curated thesaurus and EYD V grammar above bottom spine on phone', async ({ page }) => {
+    await openMobileSample(page);
+    await expect(page.locator('html')).toHaveAttribute('data-platform', 'android');
+    await openMobileScene(page, 'Platform at Dusk');
+
+    await replaceSceneText(
+      page,
+      'Rani menatap lampu dermaga yang redup. Ia berdiri dirumah tua sambil memikirkan resiko besar.',
+    );
+    await selectWord(page, 'menatap');
+    await expect(page.getByTestId('mobile-format-bar')).toBeVisible();
+    await page.getByTestId('mobile-fmt-more').tap();
+    await page.getByTestId('mobile-fmt-thesaurus').tap();
+
+    const pop = page.getByTestId('thesaurus-popover');
+    await expect(pop).toBeVisible();
+    await expect(page.getByTestId('thesaurus-register').first()).toBeVisible();
+    const bottomBar = await page.locator('[data-testid="mobile-spine"], [data-testid="mobile-format-bar"]').first().boundingBox();
+    const box = await pop.boundingBox();
+    expect(box).not.toBeNull();
+    expect(bottomBar).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(8);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(412 - 8);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(bottomBar!.y - 8);
+
+    if (process.env.KALEM_REVIEW_DIR) {
+      await mkdir(process.env.KALEM_REVIEW_DIR, { recursive: true });
+      await page.screenshot({ path: join(process.env.KALEM_REVIEW_DIR, '28-id-thesaurus-phone-dark.png'), animations: 'disabled' });
+    }
+
+    const handled = await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press() ?? false);
+    expect(handled).toBe(true);
+    await expect(pop).toHaveCount(0);
+
+    const marks = page.locator('[data-testid="editor-host"] .cm-grammar-mark');
+    await expect(marks).toHaveCount(2, { timeout: 10000 });
+    await marks.filter({ hasText: 'dirumah' }).click();
+    const gpop = page.getByTestId('grammar-popover');
+    await expect(gpop).toBeVisible();
+    const gbox = await gpop.boundingBox();
+    expect(gbox).not.toBeNull();
+    expect(gbox!.y + gbox!.height).toBeLessThanOrEqual(bottomBar!.y - 8);
+
+    if (process.env.KALEM_REVIEW_DIR) {
+      await page.screenshot({ path: join(process.env.KALEM_REVIEW_DIR, '29-id-grammar-phone-dark.png'), animations: 'disabled' });
+    }
+
+    await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press());
+    await expect(gpop).toHaveCount(0);
+  });
+});

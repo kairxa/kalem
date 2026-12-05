@@ -579,7 +579,7 @@ const MUTATING = new Set([
   'timeline_calendar_set', 'timeline_event_create', 'timeline_event_update', 'timeline_event_delete', 'timeline_event_restore', 'timeline_scene_set', 'timeline_codex_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1593,6 +1593,8 @@ export class MockBackend {
         return this.packs.remove(s('id') as PackId);
       case 'pack_wasm_bytes':
         return this.packs.readWasmBase64(s('id') as PackId);
+      case 'pack_grammar_json':
+        return this.packs.readGrammarJson(s('id') as PackId);
       case 'pack_dict_add':
         return this.packs.addCustomWord(s('word'));
       case 'pack_dict_remove':
@@ -1602,7 +1604,7 @@ export class MockBackend {
       case 'pack_rule_restore':
         return this.packs.restoreRule(s('rule'));
       case 'thesaurus_lookup':
-        return this.packs.lookupThesaurus(s('word'));
+        return this.packs.lookupThesaurus(s('word'), typeof a.lang === 'string' ? a.lang : null);
       case 'plotlines_set':
         return this.plotlinesSet(a.plotlines as PlotlineDef[]);
       case 'plot_set':

@@ -68,8 +68,13 @@
       : isLand
         ? mobile.kbOffsetPx + 12
         : (mobile.form === 'tablet' ? 64 : 56) + mobile.kbOffsetPx + 12;
-    const width = Math.min(W, Math.max(220, window.innerWidth - leftMargin - rightMargin));
-    const left = Math.max(leftMargin, Math.min(anchor.left - 15, window.innerWidth - width - rightMargin));
+    const fullPhoneWidth = mobile.isCompact && !isLand;
+    const width = fullPhoneWidth
+      ? Math.max(220, window.innerWidth - leftMargin - rightMargin)
+      : Math.min(W, Math.max(220, window.innerWidth - leftMargin - rightMargin));
+    const left = fullPhoneWidth
+      ? leftMargin
+      : Math.max(leftMargin, Math.min(anchor.left - 15, window.innerWidth - width - rightMargin));
     const usableBottom = Math.max(topMargin + 80, window.innerHeight - botMargin);
     const availTotal = Math.max(80, usableBottom - topMargin);
     const anchorTop = Math.max(topMargin, Math.min(usableBottom, anchor.top));
@@ -138,6 +143,29 @@
     if (lint.rule === 'UnclosedQuotes') return t('grammar.msgUnclosedQuotes');
     if (lint.rule === 'WrongQuotes') return t('grammar.msgWrongQuotes');
     if (lint.rule === 'LongSentences') return t('grammar.msgLongSentence');
+    if (lint.rule === 'IdKataBaku' && lint.suggestions[0]) {
+      return t('grammar.msgIdKataBaku', { fix: lint.suggestions[0] });
+    }
+    if (lint.rule === 'IdDiPrefix' && lint.suggestions[0]) {
+      const fix = lint.suggestions[0];
+      return fix.includes(' ')
+        ? t('grammar.msgIdDiSplit', { fix })
+        : t('grammar.msgIdDiJoin', { fix });
+    }
+    if (lint.rule === 'IdPleonasm' && lint.suggestions[0]) {
+      return t('grammar.msgIdPleonasm', { fix: lint.suggestions[0] });
+    }
+    if (lint.rule === 'IdDialoguePunct') {
+      if (lint.suggestions.length === 0) return t('grammar.msgIdDialogueUnclosed');
+      if (lint.suggestions[0]?.includes(',')) return t('grammar.msgIdDialogueComma');
+      return t('grammar.msgIdDialogueSpace');
+    }
+    if (lint.rule === 'IdRepeatedWord' && word) {
+      const firstWord = word.split(/\s+/)[0] || lint.suggestions.at(-1) || word;
+      return t('grammar.msgRepeated', { word: firstWord });
+    }
+    if (lint.rule === 'IdCrutchWord' && word) return t('grammar.msgIdCrutch', { word });
+    if (lint.rule === 'IdEchoWord' && word) return t('grammar.msgIdEcho', { word });
     return lint.message;
   }
 
@@ -281,11 +309,12 @@
     {/if}
 
     <div class="actions">
-      {#if req.lint.kind === 'spelling'}
+      {#if req.lint.kind === 'spelling' && req.lint.rule !== 'IdDiPrefix'}
         <button type="button" class="act" data-testid="grammar-add-word" onclick={addToDictionary}>
           {t('grammar.addWord')}
         </button>
-      {:else}
+      {/if}
+      {#if req.lint.kind !== 'spelling' || req.lint.rule === 'IdKataBaku' || req.lint.rule === 'IdDiPrefix'}
         <button type="button" class="act" data-testid="grammar-ignore-rule" onclick={ignoreRule}>
           {t('grammar.ignoreRule')}
         </button>
@@ -303,9 +332,9 @@
     z-index: 46;
     background: var(--bg-raise);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 3px;
     padding: 12px 14px;
-    box-shadow: 0 18px 36px -20px var(--shadow);
+    box-shadow: 0 10px 24px -16px var(--shadow);
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -359,6 +388,7 @@
     font-size: 14px;
     line-height: 1.45;
     color: var(--ink);
+    text-wrap: pretty;
   }
   .chips {
     display: flex;
@@ -369,26 +399,25 @@
     min-width: 36px;
     min-height: 28px;
     padding: 3px 12px;
-    border: 1px solid color-mix(in oklch, var(--akari) 55%, var(--line));
-    border-radius: 5px;
+    border: 1px solid color-mix(in oklch, var(--ink-3) 28%, var(--line));
+    border-radius: 4px;
     font-family: var(--serif);
     font-size: 15px;
     text-align: center;
     color: var(--ink);
-    background: color-mix(in oklch, var(--akari) 8%, transparent);
+    background: color-mix(in oklch, var(--ink) 4%, transparent);
     transition: background-color 0.12s, border-color 0.12s;
   }
   @media (hover: hover) {
     .chip:hover {
-      background: color-mix(in oklch, var(--akari) 16%, transparent);
-      border-color: var(--akari);
+      background: var(--bg-hover);
+      border-color: var(--ink-3);
     }
   }
   .chip:focus-visible {
-    outline: none;
-    background: color-mix(in oklch, var(--akari) 16%, transparent);
-    border-color: var(--akari);
-    box-shadow: 0 0 0 var(--focus-ring-width, 1px) var(--focus-ring);
+    outline: 1.5px solid var(--focus-ring);
+    outline-offset: 2px;
+    background: var(--bg-hover);
   }
   .actions {
     display: flex;

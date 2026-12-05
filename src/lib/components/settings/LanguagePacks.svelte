@@ -23,6 +23,13 @@
     if (rule === 'UnclosedQuotes') return t('grammar.ruleUnclosedQuotes');
     if (rule === 'WrongQuotes') return t('grammar.ruleWrongQuotes');
     if (rule === 'VeryStyle') return t('grammar.ruleVeryStyle');
+    if (rule === 'IdKataBaku') return t('grammar.ruleIdKataBaku');
+    if (rule === 'IdDiPrefix') return t('grammar.ruleIdDiPrefix');
+    if (rule === 'IdPleonasm') return t('grammar.ruleIdPleonasm');
+    if (rule === 'IdDialoguePunct') return t('grammar.ruleIdDialoguePunct');
+    if (rule === 'IdCrutchWord') return t('grammar.ruleIdCrutchWord');
+    if (rule === 'IdRepeatedWord') return t('grammar.ruleIdRepeatedWord');
+    if (rule === 'IdEchoWord') return t('grammar.ruleIdEchoWord');
     const spaced = rule.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
     return spaced ? spaced[0].toUpperCase() + spaced.slice(1) : rule;
   }
@@ -86,9 +93,13 @@
     }
   }
 
-  const thesaurus = $derived(packs.pack('en-thesaurus'));
-  const grammar = $derived(packs.pack('en-grammar'));
-  const grammarInstalled = $derived(grammar?.state === 'installed');
+  const enThesaurus = $derived(packs.pack('en-thesaurus'));
+  const enGrammar = $derived(packs.pack('en-grammar'));
+  const idThesaurus = $derived(packs.pack('id-thesaurus'));
+  const idGrammar = $derived(packs.pack('id-grammar'));
+  const enGrammarInstalled = $derived(enGrammar?.state === 'installed');
+  const idGrammarInstalled = $derived(idGrammar?.state === 'installed');
+  const anyGrammarInstalled = $derived(enGrammarInstalled || idGrammarInstalled);
   const activeId = $derived(editorSession.activeId);
   const scenePaused = $derived(packs.isScenePaused(activeId));
 </script>
@@ -141,10 +152,15 @@
   <h3 class="label-caps" id="{uid}-title">{t('packs.heading')}</h3>
   <p class="hint">{t('packs.intro')}</p>
 
-  {@render packRow('en-thesaurus', t('packs.thesaurusName'), thesaurus, sizeText(4_080_000))}
-  {@render packRow('en-grammar', t('packs.grammarName'), grammar, sizeText(3_250_000))}
+  <h4 class="lang-head">{t('packs.langEnglish')}</h4>
+  {@render packRow('en-thesaurus', t('packs.thesaurusName'), enThesaurus, sizeText(4_080_000))}
+  {@render packRow('en-grammar', t('packs.grammarName'), enGrammar, sizeText(3_250_000))}
 
-  {#if grammarInstalled}
+  <h4 class="lang-head">{t('packs.langIndonesian')}</h4>
+  {@render packRow('id-thesaurus', t('packs.idThesaurusName'), idThesaurus, sizeText(760_000))}
+  {@render packRow('id-grammar', t('packs.idGrammarName'), idGrammar, sizeText(17_500))}
+
+  {#if anyGrammarInstalled}
     <div class="grammar-block">
       <label class="choice">
         <input
@@ -169,20 +185,22 @@
         </p>
       {/if}
 
-      <div class="opts">
-        <div class="opt">
-          <span id="{uid}-dialect">{t('packs.dialectLabel')}</span>
-          <Select
-            testid="settings-grammar-dialect"
-            labelledby="{uid}-dialect"
-            value={settings.grammarDialect}
-            options={dialectOptions}
-            onchange={(value) => {
-              settings.set('grammarDialect', value as GrammarDialect);
-              packs.syncGrammar();
-            }}
-          />
-        </div>
+      <div class="opts" class:single={!enGrammarInstalled}>
+        {#if enGrammarInstalled}
+          <div class="opt">
+            <span id="{uid}-dialect">{t('packs.dialectLabel')}</span>
+            <Select
+              testid="settings-grammar-dialect"
+              labelledby="{uid}-dialect"
+              value={settings.grammarDialect}
+              options={dialectOptions}
+              onchange={(value) => {
+                settings.set('grammarDialect', value as GrammarDialect);
+                packs.syncGrammar();
+              }}
+            />
+          </div>
+        {/if}
         <div class="opt">
           <span id="{uid}-preset">{t('packs.presetLabel')}</span>
           <Select
@@ -253,6 +271,7 @@
   .group h3 {
     margin: 0 0 10px;
     font-weight: 400;
+    color: var(--ink-2);
   }
   .hint {
     margin: 0 0 12px;
@@ -260,6 +279,17 @@
     color: var(--ink-3);
     line-height: 1.45;
     text-wrap: pretty;
+  }
+  .lang-head {
+    margin: 20px 0 4px;
+    font-size: var(--ui-small);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink-2);
+  }
+  .hint + .lang-head {
+    margin-top: 8px;
   }
   .pack-row {
     display: flex;
@@ -368,6 +398,9 @@
     grid-template-columns: 1fr 1fr;
     gap: 10px;
     margin: 8px 0 12px;
+  }
+  .opts.single {
+    grid-template-columns: 1fr;
   }
   .opt {
     display: flex;

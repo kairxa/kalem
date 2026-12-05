@@ -613,11 +613,13 @@ export const ipc = {
     call<PacksStatus>('pack_import', { id, path, signaturePath: signaturePath ?? null }),
   packRemove: (id: PackId) => call<PacksStatus>('pack_remove', { id }),
   packWasmBytes: (id: PackId) => call<string>('pack_wasm_bytes', { id }),
+  packGrammarJson: (id: PackId) => call<string>('pack_grammar_json', { id }),
   packDictAdd: (word: string) => call<PacksStatus>('pack_dict_add', { word }),
   packDictRemove: (word: string) => call<PacksStatus>('pack_dict_remove', { word }),
   packRuleIgnore: (rule: string) => call<PacksStatus>('pack_rule_ignore', { rule }),
   packRuleRestore: (rule: string) => call<PacksStatus>('pack_rule_restore', { rule }),
-  thesaurusLookup: (word: string) => call<ThesaurusResult>('thesaurus_lookup', { word }),
+  thesaurusLookup: (word: string, lang?: 'en' | 'id' | null) =>
+    call<ThesaurusResult>('thesaurus_lookup', lang ? { word, lang } : { word }),
 } as const;
 
 export function on<T>(name: string, cb: (payload: T) => void): Promise<UnlistenFn> {

@@ -90,23 +90,23 @@
   "show": "language-packs",
   "en": {
    "q": "How do I look up synonyms or definitions?",
-   "a": "Install the optional English dictionary and thesaurus pack in Settings › General › Language packs (English). Then place the cursor on a word and press Shift+F7, or open the editor menu on a selection and choose Synonyms & definitions. Click any synonym to replace the word while keeping its capitalisation.",
-   "where": "Settings › General › Language packs (English), or Shift+F7 in Write",
+   "a": "Install an optional offline thesaurus pack for English or Bahasa Indonesia in Settings › General › Language packs. Then place the cursor on a word and press Shift+F7, or open the editor menu on a selection and choose Synonyms & definitions. Indonesian entries include register badges (Standard, Literary, Colloquial) and literary nuance notes. Click any synonym to replace the word while keeping its capitalisation.",
+   "where": "Settings › General › Language packs, or Shift+F7 in Write",
    "keys": "Shift F7",
    "android": {
-    "a": "Install the optional English dictionary and thesaurus pack in Settings › General › Language packs (English). Select a word, tap ⋯ in the bottom format bar, and choose Synonyms & definitions — or press Shift+F7 with a hardware keyboard.",
-    "where": "Settings › General › Language packs (English), or ⋯ in the format bar",
+    "a": "Install an optional offline thesaurus pack for English or Bahasa Indonesia in Settings › General › Language packs. Select a word, tap ⋯ in the bottom format bar, and choose Synonyms & definitions — or press Shift+F7 with a hardware keyboard.",
+    "where": "Settings › General › Language packs, or ⋯ in the format bar",
     "keys": ""
    }
   },
   "id": {
    "q": "Bagaimana cara mencari sinonim atau definisi kata?",
-   "a": "Pasang paket kamus & tesaurus Inggris opsional di Pengaturan › Umum › Paket bahasa (Inggris). Lalu letakkan kursor di sebuah kata dan tekan Shift+F7, atau buka menu editor saat teks dipilih dan pilih Sinonim & definisi. Klik sinonim mana saja untuk mengganti kata sambil menjaga huruf kapitalnya.",
-   "where": "Pengaturan › Umum › Paket bahasa (Inggris), atau Shift+F7 di Tulis",
+   "a": "Pasang paket tesaurus offline opsional untuk bahasa Inggris atau bahasa Indonesia di Pengaturan › Umum › Paket bahasa. Lalu letakkan kursor di sebuah kata dan tekan Shift+F7, atau buka menu editor saat teks dipilih dan pilih Sinonim & definisi. Entri bahasa Indonesia dilengkapi label ragam (Baku, Sastra, Percakapan) dan catatan nuansa sastra. Klik sinonim mana saja untuk mengganti kata sambil menjaga huruf kapitalnya.",
+   "where": "Pengaturan › Umum › Paket bahasa, atau Shift+F7 di Tulis",
    "keys": "Shift F7",
    "android": {
-    "a": "Pasang paket kamus & tesaurus Inggris opsional di Pengaturan › Umum › Paket bahasa (Inggris). Pilih sebuah kata, ketuk ⋯ di bilah format bawah, lalu pilih Sinonim & definisi, atau tekan Shift+F7 dengan papan ketik fisik.",
-    "where": "Pengaturan › Umum › Paket bahasa (Inggris), atau ⋯ di bilah format",
+    "a": "Pasang paket tesaurus offline opsional untuk bahasa Inggris atau bahasa Indonesia di Pengaturan › Umum › Paket bahasa. Pilih sebuah kata, ketuk ⋯ di bilah format bawah, lalu pilih Sinonim & definisi, atau tekan Shift+F7 dengan papan ketik fisik.",
+    "where": "Pengaturan › Umum › Paket bahasa, atau ⋯ di bilah format",
     "keys": ""
    }
   }
@@ -116,24 +116,24 @@
   "topic": 1,
   "show": "language-packs",
   "en": {
-   "q": "Does Kalem check English grammar and spelling?",
-   "a": "Yes, as an optional offline download. Install the English grammar & spelling pack in Settings › General › Language packs (English), then turn on Check English grammar while writing. It runs locally on your device, skips Codex names and Indonesian paragraphs automatically, and lets you press Alt+Enter or click a proofreading mark to apply a fix, add a word, ignore a rule, or pause checking on a scene.",
-   "where": "Settings › General › Language packs (English)",
+   "q": "Does Kalem check grammar and spelling?",
+   "a": "Yes, via optional offline downloads for English and Bahasa Indonesia. Install a grammar pack in Settings › General › Language packs, then turn on Check grammar while writing. Everything runs locally on your device, skips Codex names automatically, skips Indonesian standard-word checks inside dialogue, and respects Indonesian reduplication (kata ulang). Press Alt+Enter or click a proofreading mark to apply a fix, add a word, ignore a rule, or pause checking on a scene.",
+   "where": "Settings › General › Language packs",
    "keys": "Alt Enter",
    "android": {
-    "a": "Yes, as an optional offline download. Install the English grammar & spelling pack in Settings › General › Language packs (English), then turn on Check English grammar while writing. It runs locally on your device and skips Codex names and Indonesian paragraphs automatically. Tap any proofreading mark to apply a fix, add a word, ignore a rule, or pause checking on a scene.",
-    "where": "Settings › General › Language packs (English)",
+    "a": "Yes, via optional offline downloads for English and Bahasa Indonesia. Install a grammar pack in Settings › General › Language packs, then turn on Check grammar while writing. Everything runs locally on your device, skips Codex names automatically, and skips Indonesian standard-word checks inside dialogue. Tap any proofreading mark to apply a fix, add a word, ignore a rule, or pause checking on a scene.",
+    "where": "Settings › General › Language packs",
     "keys": ""
    }
   },
   "id": {
-   "q": "Apakah Kalem bisa memeriksa tata bahasa dan ejaan Inggris?",
-   "a": "Bisa, lewat unduhan offline opsional. Pasang paket Tata bahasa & ejaan Inggris di Pengaturan › Umum › Paket bahasa (Inggris), lalu aktifkan Periksa tata bahasa Inggris sambil menulis. Pemeriksaan berjalan lokal di perangkatmu, otomatis melewati nama dari Kodeks dan paragraf bahasa Indonesia, dan kamu bisa menekan Alt+Enter atau mengklik garis pemeriksa untuk menerapkan perbaikan, menambah kata, mengabaikan aturan, atau menjeda pemeriksaan di satu adegan.",
-   "where": "Pengaturan › Umum › Paket bahasa (Inggris)",
+   "q": "Apakah Kalem bisa memeriksa tata bahasa dan ejaan?",
+   "a": "Bisa, lewat unduhan offline opsional untuk bahasa Inggris maupun bahasa Indonesia (EYD V & prosa). Pasang paket tata bahasa di Pengaturan › Umum › Paket bahasa, lalu aktifkan Periksa tata bahasa sambil menulis. Semuanya berjalan lokal di perangkatmu, otomatis melewati nama dari Kodeks, menjaga pemeriksaan kata baku tetap diam di dalam dialog, dan mengenali kata ulang Indonesia. Tekan Alt+Enter atau klik garis pemeriksa untuk menerapkan perbaikan, menambah kata, mengabaikan aturan, atau menjeda pemeriksaan di satu adegan.",
+   "where": "Pengaturan › Umum › Paket bahasa",
    "keys": "Alt Enter",
    "android": {
-    "a": "Bisa, lewat unduhan offline opsional. Pasang paket Tata bahasa & ejaan Inggris di Pengaturan › Umum › Paket bahasa (Inggris), lalu aktifkan Periksa tata bahasa Inggris sambil menulis. Pemeriksaan berjalan lokal di perangkatmu dan otomatis melewati nama dari Kodeks serta paragraf bahasa Indonesia. Ketuk garis pemeriksa untuk menerapkan perbaikan, menambah kata, mengabaikan aturan, atau menjeda pemeriksaan di satu adegan.",
-    "where": "Pengaturan › Umum › Paket bahasa (Inggris)",
+    "a": "Bisa, lewat unduhan offline opsional untuk bahasa Inggris maupun bahasa Indonesia (EYD V & prosa). Pasang paket tata bahasa di Pengaturan › Umum › Paket bahasa, lalu aktifkan Periksa tata bahasa sambil menulis. Semuanya berjalan lokal di perangkatmu, otomatis melewati nama dari Kodeks, dan menjaga pemeriksaan kata baku tetap diam di dalam dialog. Ketuk garis pemeriksa untuk menerapkan perbaikan, menambah kata, mengabaikan aturan, atau menjeda pemeriksaan di satu adegan.",
+    "where": "Pengaturan › Umum › Paket bahasa",
     "keys": ""
    }
   }

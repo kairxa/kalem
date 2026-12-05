@@ -1,4 +1,5 @@
-import { dedupeLints, maskForGrammar, splitParagraphs, type GrammarLint } from './text';
+import { compileIdRules, lintIndonesianParagraph, type CompiledIdRules, type IdGrammarRules } from './idGrammar';
+import { dedupeLints, looksEnglish, maskForGrammar, splitParagraphs, type GrammarLint } from './text';
 
 export interface WorkerConfig {
   dialect: 'american' | 'british' | 'canadian' | 'australian';
@@ -8,7 +9,7 @@ export interface WorkerConfig {
 }
 
 export type WorkerRequest =
-  | { type: 'init'; wasmBase64: string; config: WorkerConfig }
+  | { type: 'init'; wasmBase64: string | null; idGrammarJson: string | null; config: WorkerConfig }
   | { type: 'configure'; config: WorkerConfig }
   | { type: 'lint'; docId: string; seq: number; body: string };
 
@@ -32,12 +33,15 @@ const CACHE_LIMIT = 2000;
 
 let wasmExp: HarperExports | null = null;
 let mockMode = false;
+let idRules: CompiledIdRules | null = null;
 let currentConfig: WorkerConfig = {
   dialect: 'american',
   preset: 'fiction',
   customWords: [],
   ignoredRules: [],
 };
+let customWordsSet = new Set<string>();
+let ignoredRulesSet = new Set<string>();
 let cache = new Map<string, GrammarLint[]>();
 
 const encoder = new TextEncoder();
@@ -65,6 +69,8 @@ function callWasmJson(exp: HarperExports, fn: 'configure' | 'lint_paragraphs', p
 
 function configureWasm(cfg: WorkerConfig): void {
   currentConfig = cfg;
+  customWordsSet = new Set(cfg.customWords.map((w) => w.toLowerCase()));
+  ignoredRulesSet = new Set(cfg.ignoredRules);
   cache.clear();
   if (!wasmExp) return;
   callWasmJson(wasmExp, 'configure', {
@@ -156,31 +162,75 @@ function lintParagraphMock(text: string, offset: number, cfg: WorkerConfig): Gra
   return out;
 }
 
+function startsWithOpeningQuote(text: string): boolean {
+  const trimmed = text.trimStart();
+  return trimmed.startsWith('"') || trimmed.startsWith('“');
+}
+
 function lintBody(body: string): { lints: GrammarLint[]; skippedIndonesian: number } {
   const masked = maskForGrammar(body);
   const paragraphs = splitParagraphs(masked);
   let skippedIndonesian = 0;
-  const pending: { offset: number; text: string; hash: string }[] = [];
+  const enEnabled = mockMode || wasmExp !== null;
+  const pendingEn: { offset: number; text: string; hash: string }[] = [];
   const all: GrammarLint[] = [];
 
+  let idParas = 0;
+  let enParas = 0;
   for (const para of paragraphs) {
-    if (para.indonesian) {
-      skippedIndonesian++;
+    if (para.indonesian) idParas++;
+    else if (looksEnglish(para.text)) enParas++;
+  }
+  const sceneIsIndonesian = idParas > 0 && idParas >= enParas;
+
+  for (let i = 0; i < paragraphs.length; i++) {
+    const para = paragraphs[i];
+    const nextOpensQuote = i + 1 < paragraphs.length && startsWithOpeningQuote(paragraphs[i + 1].text);
+    const routeToId =
+      para.indonesian ||
+      (idRules !== null && !enEnabled) ||
+      (idRules !== null && sceneIsIndonesian && !looksEnglish(para.text));
+
+    if (routeToId) {
+      if (idRules) {
+        const key = `id:${nextOpensQuote ? '1' : '0'}:${para.hash}`;
+        const cached = cache.get(key);
+        if (cached) {
+          for (const item of cached) {
+            all.push({ ...item, from: para.offset + item.from, to: para.offset + item.to });
+          }
+        } else {
+          const rel = lintIndonesianParagraph(para.text, 0, idRules, {
+            preset: currentConfig.preset,
+            customWords: customWordsSet,
+            ignoredRules: ignoredRulesSet,
+            nextParagraphOpensQuote: nextOpensQuote,
+          });
+          storeCache(key, rel);
+          for (const item of rel) {
+            all.push({ ...item, from: para.offset + item.from, to: para.offset + item.to });
+          }
+        }
+      } else if (enEnabled) {
+        skippedIndonesian++;
+      }
       continue;
     }
-    const cached = cache.get(para.hash);
+    if (!enEnabled) continue;
+    const key = `en:${para.hash}`;
+    const cached = cache.get(key);
     if (cached) {
       for (const item of cached) {
         all.push({ ...item, from: para.offset + item.from, to: para.offset + item.to });
       }
     } else {
-      pending.push({ offset: para.offset, text: para.text, hash: para.hash });
+      pendingEn.push({ offset: para.offset, text: para.text, hash: key });
     }
   }
 
-  if (pending.length > 0) {
+  if (pendingEn.length > 0) {
     if (mockMode) {
-      for (const p of pending) {
+      for (const p of pendingEn) {
         const rel = lintParagraphMock(p.text, 0, currentConfig);
         storeCache(p.hash, rel);
         for (const item of rel) {
@@ -188,13 +238,13 @@ function lintBody(body: string): { lints: GrammarLint[]; skippedIndonesian: numb
         }
       }
     } else if (wasmExp) {
-      const reqParas = pending.map((p) => ({ offset: 0, text: p.text }));
-      for (let idx = 0; idx < pending.length; idx++) {
+      const reqParas = pendingEn.map((p) => ({ offset: 0, text: p.text }));
+      for (let idx = 0; idx < pendingEn.length; idx++) {
         const raw = callWasmJson(wasmExp, 'lint_paragraphs', { paragraphs: [reqParas[idx]] });
         const rel: GrammarLint[] = raw ? (JSON.parse(raw) as GrammarLint[]) : [];
-        storeCache(pending[idx].hash, rel);
+        storeCache(pendingEn[idx].hash, rel);
         for (const item of rel) {
-          all.push({ ...item, from: pending[idx].offset + item.from, to: pending[idx].offset + item.to });
+          all.push({ ...item, from: pendingEn[idx].offset + item.from, to: pendingEn[idx].offset + item.to });
         }
       }
     }
@@ -211,12 +261,23 @@ function storeCache(hash: string, rel: GrammarLint[]): void {
   cache.set(hash, rel);
 }
 
-async function initWasm(wasmBase64: string, config: WorkerConfig): Promise<void> {
+async function initWorker(
+  wasmBase64: string | null,
+  idGrammarJson: string | null,
+  config: WorkerConfig,
+): Promise<void> {
+  idRules = idGrammarJson ? compileIdRules(JSON.parse(idGrammarJson) as IdGrammarRules) : null;
+  if (!wasmBase64) {
+    wasmExp = null;
+    mockMode = false;
+    configureWasm(config);
+    self.postMessage({ type: 'ready' } satisfies WorkerResponse);
+    return;
+  }
   if (wasmBase64 === MOCK_HEADER) {
     wasmExp = null;
     mockMode = true;
-    currentConfig = config;
-    cache.clear();
+    configureWasm(config);
     self.postMessage({ type: 'ready' } satisfies WorkerResponse);
     return;
   }
@@ -241,7 +302,7 @@ async function initWasm(wasmBase64: string, config: WorkerConfig): Promise<void>
 self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const msg = event.data;
   if (msg.type === 'init') {
-    void initWasm(msg.wasmBase64, msg.config).catch((err: unknown) => {
+    void initWorker(msg.wasmBase64, msg.idGrammarJson, msg.config).catch((err: unknown) => {
       self.postMessage({
         type: 'error',
         message: err instanceof Error ? err.message : String(err),

@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { verifyMinisign } from '../../scripts/release';
@@ -10,11 +10,19 @@ const DEFAULT_BASE = 'https://dl.kalem.ink/packs';
 const OEWN_VERSION = '2025.1';
 const OEWN_URL = 'https://github.com/globalwordnet/english-wordnet/releases/download/2025-edition/english-wordnet-2025-json.zip';
 const GRAMMAR_VERSION = '3.2.0';
+const ID_THESAURUS_VERSION = '2026.1';
+const OMW_ID_URL = 'https://github.com/omwn/omw-data/releases/download/v2.0/omw-id-2.0.tar.xz';
+const OMW_ID_SHA256 = '54a01d197fcf29e3127bc60ea0d5067b3386439d6e1099a3530fcbae0d8154fc';
+const ID_CURATED_PATH = 'tools/packs/id-thesaurus-curated.json';
+const ID_GRAMMAR_VERSION = '1.0.0';
+const ID_GRAMMAR_RULES_PATH = 'tools/packs/id-grammar-rules.json';
 const TEST_KEY = 'src-tauri/tests/fixtures/update/test.key';
 const REAL_PUBKEY_SOURCE = 'src-tauri/tauri.conf.json';
 
+type PackId = 'en-thesaurus' | 'en-grammar' | 'id-thesaurus' | 'id-grammar';
+
 interface BuiltPack {
-  id: 'en-thesaurus' | 'en-grammar';
+  id: PackId;
   version: string;
   file: string;
   path: string;
@@ -106,7 +114,9 @@ for idx, (sid, (pos, members, gloss, similar)) in enumerate(raw_synsets.items())
 
 payload = json.dumps({'v': 1, 's': syn_list, 'i': idx_map}, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
 with zipfile.ZipFile(dest, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as out:
-    out.writestr('thesaurus.json', payload)
+    zi = zipfile.ZipInfo('thesaurus.json', date_time=(2026, 1, 1, 0, 0, 0))
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    out.writestr(zi, payload)
 print(f'en-thesaurus: {len(syn_list)} synsets, {len(idx_map)} lemmas, {len(payload)/1024/1024:.2f} MiB raw')
 `;
   run('python3', ['-c', py, oewnZip, dest]);
@@ -137,13 +147,189 @@ src, dest = sys.argv[1], sys.argv[2]
 with open(src, 'rb') as f:
     raw = f.read()
 with zipfile.ZipFile(dest, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as out:
-    out.writestr('kalem_harper.wasm', raw)
+    zi = zipfile.ZipInfo('kalem_harper.wasm', date_time=(2026, 1, 1, 0, 0, 0))
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    out.writestr(zi, raw)
 print(f'en-grammar: {len(raw)/1024/1024:.2f} MiB raw wasm')
 `;
   run('python3', ['-c', py, wasmPath, dest]);
   return {
     id: 'en-grammar',
     version: GRAMMAR_VERSION,
+    file,
+    path: dest,
+    bytes: statSync(dest).size,
+    sha256: sha256Of(dest),
+  };
+}
+
+function buildIdThesaurusPack(outDir: string, omwIdTar: string): BuiltPack {
+  if (!existsSync(omwIdTar)) {
+    mkdirSync(join(outDir, 'cache'), { recursive: true });
+    const tmp = `${omwIdTar}.tmp`;
+    run('curl', ['-fsSL', '-o', tmp, OMW_ID_URL]);
+    const gotSha = sha256Of(tmp);
+    if (gotSha !== OMW_ID_SHA256) {
+      try {
+        unlinkSync(tmp);
+      } catch {
+      }
+      throw new Error(`downloaded omw-id SHA-256 mismatch: got ${gotSha}, expected ${OMW_ID_SHA256}`);
+    }
+    renameSync(tmp, omwIdTar);
+  }
+  const gotSha = sha256Of(omwIdTar);
+  if (gotSha !== OMW_ID_SHA256) {
+    throw new Error(
+      `cached omw-id SHA-256 mismatch at ${omwIdTar}: got ${gotSha}, expected ${OMW_ID_SHA256} (delete the cached file and re-run)`,
+    );
+  }
+  const curatedPath = resolve(ID_CURATED_PATH);
+  const file = `id-thesaurus_${ID_THESAURUS_VERSION}.zip`;
+  const dest = join(outDir, file);
+  const py = `
+import json, sys, tarfile, zipfile
+import xml.etree.ElementTree as ET
+
+omw_tar, curated_path, dest = sys.argv[1], sys.argv[2], sys.argv[3]
+curated = json.load(open(curated_path, encoding='utf-8'))
+
+syn_list = []
+idx_map = {}
+
+def add_index(lemma, sid):
+    key = lemma.strip().lower()
+    if not key:
+        return
+    bucket = idx_map.setdefault(key, [])
+    if sid not in bucket:
+        bucket.append(sid)
+
+# 1. Handcrafted literary nuance layer first so register + shade notes lead lookups.
+VALID_POS = {'n', 'v', 'a', 'r'}
+VALID_REG = {'baku', 'sastra', 'percakapan'}
+for idx, item in enumerate(curated['synsets']):
+    pos = item['pos']
+    if pos not in VALID_POS:
+        raise ValueError(f'curated synset {idx}: invalid pos {pos!r}')
+    reg = item['register']
+    if reg not in VALID_REG:
+        raise ValueError(f'curated synset {idx}: invalid register {reg!r}')
+    members = [m.strip() for m in item['members'] if m.strip()]
+    gloss = item['gloss'].strip()
+    ants = [a.strip() for a in item.get('antonyms', []) if a.strip()]
+    nuance = item.get('nuance', '').strip()
+    if not members or not gloss:
+        raise ValueError(f'curated synset {idx}: empty members or gloss')
+    sid = len(syn_list)
+    syn_list.append([pos, members, gloss, ants, [], reg, nuance])
+    for m in members:
+        add_index(m, sid)
+
+curated_count = len(syn_list)
+
+# 2. Wordnet Bahasa (MIT, linked to Princeton WordNet 3.0) baseline underneath.
+with tarfile.open(omw_tar, 'r:xz') as tf:
+    xml_bytes = tf.extractfile('omw-id/omw-id.xml').read()
+    license_bytes = tf.extractfile('omw-id/LICENSE').read()
+
+root = ET.fromstring(xml_bytes)
+lex = root.find('Lexicon')
+if lex is None:
+    raise ValueError('omw-id.xml missing Lexicon')
+
+sense_to_lemma = {}
+for entry in lex.findall('LexicalEntry'):
+    lemma_el = entry.find('Lemma')
+    if lemma_el is None:
+        continue
+    written = (lemma_el.attrib.get('writtenForm') or '').replace('_', ' ').strip()
+    if not written:
+        continue
+    for sense in entry.findall('Sense'):
+        sid = sense.attrib.get('id')
+        if sid:
+            sense_to_lemma[sid] = written
+
+omw_added = 0
+for syn in lex.findall('Synset'):
+    pos = syn.attrib.get('partOfSpeech', 'n')
+    if pos == 's':
+        pos = 'a'
+    member_ids = (syn.attrib.get('members') or '').split()
+    seen = set()
+    members = []
+    for mid in member_ids:
+        w = sense_to_lemma.get(mid)
+        if w and w.lower() not in seen:
+            seen.add(w.lower())
+            members.append(w)
+    def_el = syn.find('Definition')
+    gloss = (def_el.text or '').strip() if def_el is not None else ''
+    if not members or (len(members) < 2 and not gloss):
+        continue
+    sid = len(syn_list)
+    syn_list.append([pos, members, gloss])
+    for m in members:
+        add_index(m, sid)
+    omw_added += 1
+
+pwn_notice = (
+    'WordNet Release 3.0\\n'
+    'This pack derives synset alignments from Wordnet Bahasa (MIT) and Princeton WordNet 3.0.\\n'
+    'WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.\\n'
+    'Permission to use, copy, modify and distribute this software and database and its\\n'
+    'documentation for any purpose and without fee or royalty is hereby granted, provided\\n'
+    'that you agree to comply with the WordNet License (https://wordnet.princeton.edu/license-and-commercial-use).\\n'
+).encode('utf-8')
+
+def write_det(zf, name, raw):
+    zi = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    zf.writestr(zi, raw)
+
+payload = json.dumps({'v': 2, 's': syn_list, 'i': idx_map}, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+with zipfile.ZipFile(dest, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as out:
+    write_det(out, 'thesaurus.json', payload)
+    write_det(out, 'LICENSE-WORDNET-BAHASA.txt', license_bytes)
+    write_det(out, 'LICENSE-WORDNET.txt', pwn_notice)
+print(f'id-thesaurus: {curated_count} curated + {omw_added} omw synsets, {len(idx_map)} lemmas, {len(payload)/1024/1024:.2f} MiB raw')
+`;
+  run('python3', ['-c', py, omwIdTar, curatedPath, dest]);
+  return {
+    id: 'id-thesaurus',
+    version: ID_THESAURUS_VERSION,
+    file,
+    path: dest,
+    bytes: statSync(dest).size,
+    sha256: sha256Of(dest),
+  };
+}
+
+function buildIdGrammarPack(outDir: string): BuiltPack {
+  const rulesPath = resolve(ID_GRAMMAR_RULES_PATH);
+  const file = `id-grammar_${ID_GRAMMAR_VERSION}.zip`;
+  const dest = join(outDir, file);
+  const py = `
+import json, sys, zipfile
+src, dest = sys.argv[1], sys.argv[2]
+data = json.load(open(src, encoding='utf-8'))
+if data.get('v') != 1:
+    raise ValueError('id-grammar rules must have v == 1')
+for key in ('kata_baku', 'kata_baku_phrases', 'di_locations', 'di_valid_words', 'di_verbs', 'pleonasms', 'plural_quantifiers', 'lexical_reduplications', 'dialogue_tags', 'crutch_words', 'stopwords'):
+    if key not in data or not data[key]:
+        raise ValueError(f'id-grammar rules missing {key}')
+payload = json.dumps(data, separators=(',', ':'), ensure_ascii=False, sort_keys=True).encode('utf-8')
+with zipfile.ZipFile(dest, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as out:
+    zi = zipfile.ZipInfo('id_grammar.json', date_time=(2026, 1, 1, 0, 0, 0))
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    out.writestr(zi, payload)
+print(f'id-grammar: {len(data["kata_baku"])} kata_baku, {len(data["di_locations"])} di_loc, {len(data["di_verbs"])} di_verbs, {len(payload)/1024:.1f} KiB raw')
+`;
+  run('python3', ['-c', py, rulesPath, dest]);
+  return {
+    id: 'id-grammar',
+    version: ID_GRAMMAR_VERSION,
     file,
     path: dest,
     bytes: statSync(dest).size,
@@ -175,6 +361,7 @@ function main(argv: string[]): void {
   const outDir = resolve(argValue(argv, '--out') ?? DEFAULT_OUT);
   const base = (argValue(argv, '--base') ?? DEFAULT_BASE).replace(/\/$/, '');
   const oewnZip = resolve(argValue(argv, '--oewn') ?? join(outDir, 'cache/english-wordnet-2025-json.zip'));
+  const omwIdTar = resolve(argValue(argv, '--omw-id') ?? join(outDir, 'cache/omw-id-2.0.tar.xz'));
   const only = argValue(argv, '--only');
   const testKey = argv.includes('--test-key');
   const keyArg = argValue(argv, '--key');
@@ -183,6 +370,8 @@ function main(argv: string[]): void {
   const built: BuiltPack[] = [];
   if (!only || only === 'en-thesaurus') built.push(buildThesaurusPack(outDir, oewnZip));
   if (!only || only === 'en-grammar') built.push(buildGrammarPack(outDir));
+  if (!only || only === 'id-thesaurus') built.push(buildIdThesaurusPack(outDir, omwIdTar));
+  if (!only || only === 'id-grammar') built.push(buildIdGrammarPack(outDir));
 
   if (testKey || keyArg) {
     const keyPath = resolve(testKey ? TEST_KEY : keyArg!);
@@ -210,8 +399,13 @@ function main(argv: string[]): void {
     };
   }
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-  const sums = built
-    .slice()
+  const sumFiles: { file: string; sha256: string }[] = [];
+  for (const [id, entry] of Object.entries(manifest.packs)) {
+    const file = `${id}_${entry.version}.zip`;
+    const p = join(outDir, file);
+    if (existsSync(p)) sumFiles.push({ file, sha256: sha256Of(p) });
+  }
+  const sums = sumFiles
     .sort((a, b) => a.file.localeCompare(b.file))
     .map((p) => `${p.sha256}  ${p.file}\n`)
     .join('');

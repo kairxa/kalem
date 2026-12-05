@@ -215,6 +215,7 @@ commands![
     packs::pack_import,
     packs::pack_remove,
     packs::pack_wasm_bytes,
+    packs::pack_grammar_json,
     packs::pack_dict_add,
     packs::pack_dict_remove,
     packs::pack_rule_ignore,

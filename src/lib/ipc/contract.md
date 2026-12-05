@@ -1568,17 +1568,18 @@ Optional offline packs stored per device under `<app_local_data_dir>/packs/` (wi
 
 | Command | Wrapper | Args | Returns | Notes / errors |
 |---|---|---|---|---|
-| `packs_status` | `packsStatus()` | — | `PacksStatus` | Installed/downloading/failed state of `en-thesaurus` and `en-grammar`, plus `custom_words` and `ignored_rules` |
+| `packs_status` | `packsStatus()` | — | `PacksStatus` | Installed/downloading/failed state of `en-thesaurus`, `en-grammar`, `id-thesaurus`, and `id-grammar`, plus `custom_words` and `ignored_rules` |
 | `pack_download` | `packDownload(id)` | `id: PackId` | `PacksStatus` | Starts a background download (`state: 'downloading'`), fetches manifest + zip, verifies minisign signature and archive contents, installs atomically, emits `PACKS_CHANGED` |
 | `pack_cancel` | `packCancel(id)` | `id: PackId` | `PacksStatus` | Cancels an in-flight download for `id` |
 | `pack_import` | `packImport(id, path, signaturePath?)` | `id: PackId`, `path: string`, `signaturePath?: string \| null` | `PacksStatus` | Imports a local `.zip` (and sibling `.zip.sig` or explicit `signaturePath`), verifying the minisign signature before installing. `invalid`, `not_found`, `io` |
-| `pack_remove` | `packRemove(id)` | `id: PackId` | `PacksStatus` | Deletes installed pack bytes and drops the in-memory thesaurus index if `en-thesaurus` |
+| `pack_remove` | `packRemove(id)` | `id: PackId` | `PacksStatus` | Deletes installed pack bytes and drops the in-memory thesaurus index if `en-thesaurus` or `id-thesaurus` |
 | `pack_wasm_bytes` | `packWasmBytes(id)` | `id: PackId` | `string` (base64) | Verifies BLAKE3 and reads `kalem_harper.wasm` from installed `en-grammar` pack for the sandboxed Web Worker. `not_found`, `invalid`, `io` |
+| `pack_grammar_json` | `packGrammarJson(id)` | `id: PackId` | `string` (JSON) | Verifies BLAKE3, extracts and schema-validates `id_grammar.json` from installed `id-grammar` pack for the sandboxed Web Worker. `not_found`, `invalid`, `io` |
 | `pack_dict_add` | `packDictAdd(word)` | `word: string` | `PacksStatus` | Adds a word to the per-device custom dictionary (case-insensitive dedupe). `invalid` |
 | `pack_dict_remove` | `packDictRemove(word)` | `word: string` | `PacksStatus` | Removes a word from the custom dictionary |
-| `pack_rule_ignore` | `packRuleIgnore(rule)` | `rule: string` | `PacksStatus` | Adds a Harper lint rule id to `ignored_rules`. `invalid` |
+| `pack_rule_ignore` | `packRuleIgnore(rule)` | `rule: string` | `PacksStatus` | Adds a grammar rule id (Harper or Indonesian `Id*`) to `ignored_rules`. `invalid` |
 | `pack_rule_restore` | `packRuleRestore(rule)` | `rule: string` | `PacksStatus` | Removes a rule id from `ignored_rules` |
-| `thesaurus_lookup` | `thesaurusLookup(word)` | `word: string` | `ThesaurusResult` | Verifies BLAKE3 and lazy-loads `en-thesaurus` (`thesaurus.json` from zip) on first call, lemmatises inflections, returns ranked senses (`pos`, `gloss`, `synonyms`, `antonyms`, `related`). Returns `installed: false` when not installed |
+| `thesaurus_lookup` | `thesaurusLookup(word, lang?)` | `word: string`, `lang?: "en" \| "id"` | `ThesaurusResult` | Verifies BLAKE3 and lazy-loads `en-thesaurus` and/or `id-thesaurus` (`thesaurus.json` v1/v2 from zip) on first call, lemmatises EN/ID inflections, prefers the hinted language pack with fallback to the other installed pack, and returns ranked senses (`pos`, `gloss`, `synonyms`, `antonyms`, `related`, `register`, `nuance`). Returns `installed: false` when neither thesaurus pack is installed |
 
 Frontend-only (not IPC): which view a folder or collection shows (corkboard / outliner) and the outliner's columns are **per device**, in the app settings store (`settings.json`), keyed by project id (§14 #6: `.kalem/local/` syncs, so it can't hold per-device state).
 

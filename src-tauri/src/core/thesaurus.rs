@@ -9,6 +9,7 @@ use crate::core::{Error, Result};
 
 pub const PACK_ENTRY_NAME: &str = "thesaurus.json";
 const MAX_JSON_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_QUERY_CHARS: usize = 128;
 const MAX_SENSES_RETURNED: usize = 24;
 const MAX_RELATED_PER_SENSE: usize = 16;
 
@@ -20,6 +21,10 @@ pub struct ThesaurusSense {
     pub synonyms: Vec<String>,
     pub antonyms: Vec<String>,
     pub related: Vec<String>,
+    #[serde(default)]
+    pub register: Option<String>,
+    #[serde(default)]
+    pub nuance: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -28,6 +33,8 @@ pub struct ThesaurusResult {
     pub query: String,
     pub lemma: Option<String>,
     pub installed: bool,
+    #[serde(default)]
+    pub lang: Option<String>,
     pub senses: Vec<ThesaurusSense>,
 }
 
@@ -45,6 +52,8 @@ struct RawSynset(
     String,
     #[serde(default)] Vec<String>,
     #[serde(default)] Vec<u32>,
+    #[serde(default)] Option<String>,
+    #[serde(default)] Option<String>,
 );
 
 #[derive(Debug)]
@@ -54,6 +63,8 @@ struct Synset {
     gloss: Box<str>,
     antonyms: Vec<Box<str>>,
     similar: Vec<u32>,
+    register: u8,
+    nuance: Option<Box<str>>,
 }
 
 #[derive(Debug)]
@@ -79,6 +90,25 @@ fn decode_pos(code: u8) -> &'static str {
         2 => "a",
         3 => "r",
         _ => "x",
+    }
+}
+
+fn encode_register(raw: Option<&str>) -> Result<u8> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok(0),
+        Some("baku") => Ok(1),
+        Some("sastra") => Ok(2),
+        Some("percakapan") => Ok(3),
+        Some(_) => Err(Error::Invalid("unknown thesaurus register".into())),
+    }
+}
+
+fn decode_register(code: u8) -> Option<String> {
+    match code {
+        1 => Some("baku".to_string()),
+        2 => Some("sastra".to_string()),
+        3 => Some("percakapan".to_string()),
+        _ => None,
     }
 }
 
@@ -111,7 +141,7 @@ impl ThesaurusIndex {
     pub fn from_json_bytes(json_bytes: &[u8]) -> Result<Self> {
         let raw: RawPack = serde_json::from_slice(json_bytes)
             .map_err(|_| Error::Invalid("thesaurus pack JSON could not be parsed".into()))?;
-        if raw.v != 1 || raw.s.is_empty() || raw.i.is_empty() {
+        if (raw.v != 1 && raw.v != 2) || raw.s.is_empty() || raw.i.is_empty() {
             return Err(Error::Invalid(
                 "unsupported or empty thesaurus pack format".into(),
             ));
@@ -119,6 +149,12 @@ impl ThesaurusIndex {
         let synset_count = raw.s.len();
         let mut synsets = Vec::with_capacity(synset_count);
         for item in raw.s {
+            let register = encode_register(item.5.as_deref())?;
+            let nuance = item
+                .6
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .map(String::into_boxed_str);
             synsets.push(Synset {
                 pos: encode_pos(&item.0),
                 members: item.1.into_iter().map(String::into_boxed_str).collect(),
@@ -129,6 +165,8 @@ impl ThesaurusIndex {
                     .into_iter()
                     .filter(|&idx| (idx as usize) < synset_count)
                     .collect(),
+                register,
+                nuance,
             });
         }
         let mut index = HashMap::with_capacity(raw.i.len());
@@ -156,35 +194,45 @@ impl ThesaurusIndex {
     }
 
     pub fn lookup(&self, query: &str) -> ThesaurusResult {
+        self.lookup_with_lang(query, "en")
+    }
+
+    pub fn lookup_with_lang(&self, query: &str, lang: &str) -> ThesaurusResult {
         let trimmed = query.trim();
-        if trimmed.is_empty() {
+        let lang_opt = Some(lang.to_string());
+        if trimmed.is_empty() || trimmed.chars().count() > MAX_QUERY_CHARS {
             return ThesaurusResult {
-                query: String::new(),
+                query: trimmed.chars().take(MAX_QUERY_CHARS).collect(),
                 lemma: None,
                 installed: true,
+                lang: lang_opt,
                 senses: Vec::new(),
             };
         }
         let lowered = trimmed.to_lowercase();
-        let resolved = self.resolve_lemma(&lowered);
+        let resolved = self.resolve_lemma(&lowered, lang);
         let Some((lemma, ids)) = resolved else {
             return ThesaurusResult {
                 query: trimmed.to_string(),
                 lemma: None,
                 installed: true,
+                lang: lang_opt,
                 senses: Vec::new(),
             };
         };
 
         let mut scored: Vec<(u8, usize, ThesaurusSense)> = Vec::with_capacity(ids.len());
         let mut seen_gloss = HashSet::new();
+        let mut seen_empty_key: HashSet<(u8, Vec<String>)> = HashSet::new();
         for (order, &id) in ids.iter().enumerate() {
             let Some(syn) = self.synsets.get(id as usize) else {
                 continue;
             };
-            let gloss_key = (syn.pos, syn.gloss.as_ref());
-            if !seen_gloss.insert(gloss_key) {
-                continue;
+            if !syn.gloss.is_empty() {
+                let gloss_key = (syn.pos, syn.register, syn.gloss.as_ref());
+                if !seen_gloss.insert(gloss_key) {
+                    continue;
+                }
             }
             let mut synonyms = Vec::new();
             let mut seen_words = HashSet::new();
@@ -193,6 +241,17 @@ impl ThesaurusIndex {
                 let lc = member.to_lowercase();
                 if seen_words.insert(lc) {
                     synonyms.push(member.to_string());
+                }
+            }
+            if syn.gloss.is_empty() {
+                if synonyms.is_empty() && syn.antonyms.is_empty() && syn.similar.is_empty() {
+                    continue;
+                }
+                let mut key_words: Vec<String> =
+                    synonyms.iter().map(|s| s.to_lowercase()).collect();
+                key_words.sort();
+                if !seen_empty_key.insert((syn.pos, key_words)) {
+                    continue;
                 }
             }
             let mut antonyms = Vec::new();
@@ -220,12 +279,15 @@ impl ThesaurusIndex {
                     break;
                 }
             }
-            let rank = if !synonyms.is_empty() {
+            let curated = syn.register != 0 || syn.nuance.is_some();
+            let rank = if curated && !synonyms.is_empty() {
                 0
-            } else if !related.is_empty() || !antonyms.is_empty() {
+            } else if !synonyms.is_empty() {
                 1
-            } else {
+            } else if !related.is_empty() || !antonyms.is_empty() {
                 2
+            } else {
+                3
             };
             scored.push((
                 rank,
@@ -236,6 +298,8 @@ impl ThesaurusIndex {
                     synonyms,
                     antonyms,
                     related,
+                    register: decode_register(syn.register),
+                    nuance: syn.nuance.as_deref().map(str::to_string),
                 },
             ));
         }
@@ -251,21 +315,153 @@ impl ThesaurusIndex {
             query: trimmed.to_string(),
             lemma: Some(lemma),
             installed: true,
+            lang: lang_opt,
             senses,
         }
     }
 
-    fn resolve_lemma<'a>(&'a self, lowered: &str) -> Option<(String, &'a [u32])> {
+    fn resolve_lemma<'a>(&'a self, lowered: &str, lang: &str) -> Option<(String, &'a [u32])> {
         if let Some(ids) = self.index.get(lowered) {
             return Some((lowered.to_string(), ids));
         }
-        for candidate in lemma_candidates(lowered) {
+        let candidates = if lang == "id" {
+            id_lemma_candidates(lowered)
+        } else {
+            lemma_candidates(lowered)
+        };
+        for candidate in candidates {
             if let Some(ids) = self.index.get(candidate.as_str()) {
                 return Some((candidate, ids));
             }
         }
         None
     }
+}
+
+fn id_lemma_candidates(word: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut push = |s: String| {
+        if s.chars().count() >= 3 && s != word && !out.contains(&s) {
+            out.push(s);
+        }
+    };
+
+    let mut bases = vec![word.to_string()];
+    let mut cur = word;
+    for suf in ["lah", "kah", "pun", "tah"] {
+        if let Some(stem) = cur.strip_suffix(suf)
+            && stem.chars().count() >= 3
+        {
+            push(stem.to_string());
+            bases.push(stem.to_string());
+            cur = stem;
+            break;
+        }
+    }
+    for suf in ["nya", "ku", "mu"] {
+        if let Some(stem) = cur.strip_suffix(suf)
+            && stem.chars().count() >= 3
+        {
+            push(stem.to_string());
+            bases.push(stem.to_string());
+            break;
+        }
+    }
+
+    let snapshot = bases.clone();
+    for b in &snapshot {
+        if let Some((left, right)) = b.split_once('-')
+            && !left.is_empty()
+            && !right.is_empty()
+        {
+            if left == right {
+                push(left.to_string());
+                bases.push(left.to_string());
+            } else if left.ends_with(right) && right.chars().count() >= 3 {
+                push(left.to_string());
+                push(right.to_string());
+                bases.push(left.to_string());
+                bases.push(right.to_string());
+            }
+        }
+    }
+
+    let mut expanded = bases.clone();
+    for b in &bases {
+        for suf in ["kan", "an", "i"] {
+            if let Some(stem) = b.strip_suffix(suf)
+                && stem.chars().count() >= 3
+            {
+                push(stem.to_string());
+                expanded.push(stem.to_string());
+            }
+        }
+    }
+
+    for b in &expanded {
+        if let Some(rest) = b.strip_prefix("meny")
+            && rest.chars().count() >= 2
+        {
+            push(format!("s{rest}"));
+        }
+        if let Some(rest) = b.strip_prefix("meng")
+            && rest.chars().count() >= 2
+        {
+            push(rest.to_string());
+            push(format!("k{rest}"));
+        }
+        if let Some(rest) = b.strip_prefix("mem")
+            && rest.chars().count() >= 2
+        {
+            push(rest.to_string());
+            push(format!("p{rest}"));
+        }
+        if let Some(rest) = b.strip_prefix("men")
+            && rest.chars().count() >= 2
+        {
+            push(rest.to_string());
+            push(format!("t{rest}"));
+        }
+        if let Some(rest) = b.strip_prefix("me")
+            && rest.chars().count() >= 3
+        {
+            push(rest.to_string());
+        }
+        if let Some(rest) = b.strip_prefix("peny")
+            && rest.chars().count() >= 2
+        {
+            push(format!("s{rest}"));
+        }
+        if let Some(rest) = b.strip_prefix("peng")
+            && rest.chars().count() >= 2
+        {
+            push(rest.to_string());
+            push(format!("k{rest}"));
+        }
+        if let Some(rest) = b.strip_prefix("pem")
+            && rest.chars().count() >= 2
+        {
+            push(rest.to_string());
+            push(format!("p{rest}"));
+        }
+        if let Some(rest) = b.strip_prefix("pen")
+            && rest.chars().count() >= 2
+        {
+            push(rest.to_string());
+            push(format!("t{rest}"));
+        }
+        for pre in [
+            "memper", "diper", "ber", "ter", "per", "di", "ke", "pe", "se",
+        ] {
+            if let Some(rest) = b.strip_prefix(pre)
+                && rest.chars().count() >= 3
+            {
+                push(rest.to_string());
+            }
+        }
+    }
+
+    out
 }
 
 fn lemma_candidates(word: &str) -> Vec<String> {
@@ -594,5 +790,60 @@ mod tests {
     fn rejects_invalid_archives() {
         assert!(ThesaurusIndex::from_zip_bytes(b"not a zip").is_err());
         assert!(ThesaurusIndex::from_json_bytes(br#"{"v":2,"s":[],"i":{}}"#).is_err());
+        assert!(
+            ThesaurusIndex::from_json_bytes(br#"{"v":3,"s":[["n",["a"],"b"]],"i":{"a":[0]}}"#)
+                .is_err()
+        );
+        assert!(
+            ThesaurusIndex::from_json_bytes(
+                br#"{"v":2,"s":[["n",["a"],"b",[],[],"invalid_reg","note"]],"i":{"a":[0]}}"#
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn indonesian_v2_parses_register_nuance_and_stems_affixes() {
+        let json = r#"{
+            "v": 2,
+            "s": [
+                ["v", ["menatap", "memandang", "mengamati"], "melihat dengan penuh perhatian", ["melengos"], [], "baku", "lekat dan sadar"],
+                ["v", ["sunyi", "hening", "senyap"], "tidak ada bunyi", ["ramai"], [], "sastra", "sunyi yang dalam"],
+                ["v", ["sapu", "bersih"], "membersihkan dengan sapu"],
+                ["v", ["tulis", "catat"], ""],
+                ["v", ["tulis", "karang"], ""]
+            ],
+            "i": {
+                "menatap": [0],
+                "sunyi": [1],
+                "sapu": [2],
+                "tulis": [3, 4]
+            }
+        }"#;
+        let idx = ThesaurusIndex::from_json_bytes(json.as_bytes()).unwrap();
+        let exact = idx.lookup_with_lang("Menatap", "id");
+        assert_eq!(exact.lang.as_deref(), Some("id"));
+        assert_eq!(exact.lemma.as_deref(), Some("menatap"));
+        assert_eq!(exact.senses[0].register.as_deref(), Some("baku"));
+        assert_eq!(exact.senses[0].nuance.as_deref(), Some("lekat dan sadar"));
+
+        assert_eq!(
+            idx.lookup_with_lang("menatapnya", "id").lemma.as_deref(),
+            Some("menatap")
+        );
+        assert_eq!(
+            idx.lookup_with_lang("kesunyian", "id").lemma.as_deref(),
+            Some("sunyi")
+        );
+        assert_eq!(
+            idx.lookup_with_lang("menyapu", "id").lemma.as_deref(),
+            Some("sapu")
+        );
+        assert_eq!(
+            idx.lookup_with_lang("menuliskannya", "id").lemma.as_deref(),
+            Some("tulis")
+        );
+        let tulis = idx.lookup_with_lang("tulis", "id");
+        assert_eq!(tulis.senses.len(), 2);
     }
 }

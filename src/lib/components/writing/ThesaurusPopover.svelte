@@ -7,24 +7,23 @@
   import type { ThesaurusResult } from '../../ipc';
   import { mobile } from '../../mobile/hooks.svelte';
   import { packs } from '../../stores/packs.svelte';
+  import { settings } from '../../stores/settings.svelte';
   import { ui } from '../../stores/ui.svelte';
-  import { matchCase } from '../../writing/text';
+  import { looksIndonesian, matchCase } from '../../writing/text';
   import Icon from '../ui/Icon.svelte';
 
   const uid = $props.id();
-  const W = 380;
-  const MAX_H = 440;
+  const W = 448;
+  const MAX_H = 560;
   const TITLEBAR_H = 44;
   const MAX_VISIBLE = 3;
 
   const req = $derived(ui.thesaurusPopover);
   let box = $state<HTMLElement | null>(null);
-  let sensesEl = $state<HTMLElement | null>(null);
   let showLoading = $state(false);
   let failed = $state(false);
   let result = $state.raw<ThesaurusResult | null>(null);
   let expanded = $state(false);
-  let hasOverflow = $state(false);
   let retrySeq = $state(0);
   let viewportTick = $state(0);
   let anchorOverride = $state.raw<{ left: number; right: number; top: number; bottom: number } | null>(null);
@@ -92,11 +91,11 @@
       const rightStart = Math.max(leftMargin, anchor.right + 12);
       const rightRoom = window.innerWidth - rightMargin - rightStart;
       if (rightRoom >= 240) {
-        return { left: rightStart, width: Math.min(440, rightRoom), top: `${topMargin}px`, bottom: 'auto', maxH: availTotal };
+        return { left: rightStart, width: Math.min(W, rightRoom), top: `${topMargin}px`, bottom: 'auto', maxH: availTotal };
       }
       const leftRoom = anchor.left - 12 - leftMargin;
       if (leftRoom >= 240) {
-        const w = Math.min(440, leftRoom);
+        const w = Math.min(W, leftRoom);
         return { left: anchor.left - 12 - w, width: w, top: `${topMargin}px`, bottom: 'auto', maxH: availTotal };
       }
     }
@@ -120,24 +119,18 @@
 
   const extraCount = $derived(result ? Math.max(0, result.senses.length - MAX_VISIBLE) : 0);
 
-  function syncOverflow(): void {
-    const el = sensesEl;
-    hasOverflow = !!el && el.scrollHeight > el.clientHeight + 2 && el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+  function detectLookupLang(from: number): 'en' | 'id' {
+    const view = editorView();
+    if (view && from >= 0 && from <= view.state.doc.length) {
+      const line = view.state.doc.lineAt(from).text;
+      if (looksIndonesian(line)) return 'id';
+      const words = line.toLowerCase().match(/[a-z']+/g);
+      if (words && words.length >= 4) return 'en';
+    }
+    return settings.resolvedLocale === 'id' ? 'id' : 'en';
   }
 
-  $effect(() => {
-    void visibleSenses;
-    void place;
-    const el = sensesEl;
-    if (!el) {
-      hasOverflow = false;
-      return;
-    }
-    const ro = new ResizeObserver(syncOverflow);
-    ro.observe(el);
-    void tick().then(syncOverflow);
-    return () => ro.disconnect();
-  });
+  let lookupLang = $state<'en' | 'id'>('en');
 
   $effect(() => {
     const r = req;
@@ -149,12 +142,14 @@
       result = null;
       failed = false;
       showLoading = false;
+      const lang = detectLookupLang(r.from);
+      lookupLang = lang;
       const seq = ++lookupSeq;
       timer = setTimeout(() => {
         if (seq === lookupSeq && !result && !failed) showLoading = true;
       }, 150);
       void packs
-        .lookupThesaurus(r.word)
+        .lookupThesaurus(r.word, lang)
         .then((res) => {
           if (seq !== lookupSeq) return;
           clearTimeout(timer);
@@ -191,6 +186,13 @@
     return code;
   }
 
+  function registerLabel(reg: string | null | undefined): string {
+    if (reg === 'baku') return t('thesaurus.regBaku');
+    if (reg === 'sastra') return t('thesaurus.regSastra');
+    if (reg === 'percakapan') return t('thesaurus.regPercakapan');
+    return '';
+  }
+
   function close(): void {
     ui.thesaurusPopover = null;
     editorView()?.focus();
@@ -214,9 +216,10 @@
   }
 
   async function openPackSettings(): Promise<void> {
+    const targetPack = lookupLang === 'id' ? 'id-thesaurus' : 'en-thesaurus';
     ui.thesaurusPopover = null;
     ui.openSettings?.('general');
-    const row = await waitForTarget('[data-testid="pack-row-en-thesaurus"]');
+    const row = await waitForTarget(`[data-testid="pack-row-${targetPack}"]`);
     if (!row) return;
     highlight(row, { focus: false });
     const btn = row.querySelector<HTMLElement>(
@@ -326,12 +329,25 @@
       <p class="note" data-testid="thesaurus-empty">{t('thesaurus.empty', { word: req.word })}</p>
     {:else if result}
       <p class="replace-hint">{t('thesaurus.replaceHint', { word: req.word })}</p>
-      <div class="senses" class:fade={hasOverflow} data-testid="thesaurus-senses" bind:this={sensesEl} onscroll={syncOverflow}>
+      <div class="senses" data-testid="thesaurus-senses">
         {#each visibleSenses as sense, idx (idx)}
+          {@const regText = registerLabel(sense.register)}
           <div class="sense" data-testid="thesaurus-sense">
             <div class="sense-head">
-              <span class="pos">{posLabel(sense.pos)}</span>
-              <span class="gloss">{sense.gloss}</span>
+              <div class="rail">
+                <span class="pos">{posLabel(sense.pos)}</span>
+                {#if regText}
+                  <span class="reg" data-register={sense.register} data-testid="thesaurus-register">{regText}</span>
+                {/if}
+              </div>
+              <div class="sense-meta">
+                {#if sense.gloss}
+                  <span class="gloss">{sense.gloss}</span>
+                {/if}
+                {#if sense.nuance}
+                  <p class="nuance" data-testid="thesaurus-nuance">{sense.nuance}</p>
+                {/if}
+              </div>
             </div>
             {#if sense.synonyms.length}
               <div class="chips" role="group" aria-label={t('thesaurus.synonyms')}>
@@ -396,9 +412,9 @@
     z-index: 46;
     background: var(--bg-raise);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 3px;
     padding: 12px 14px;
-    box-shadow: 0 18px 36px -20px var(--shadow);
+    box-shadow: 0 10px 24px -16px var(--shadow);
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -481,25 +497,23 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 2px 0 4px;
+    padding: 2px 0 12px;
+    scroll-snap-type: y proximity;
     scrollbar-width: thin;
+    scrollbar-gutter: stable;
     scrollbar-color: var(--ink-3) transparent;
-  }
-  .senses.fade {
-    padding-bottom: 24px;
-    margin-bottom: -6px;
-    mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 28px), transparent);
   }
   .sense {
     display: grid;
-    grid-template-columns: 72px 1fr;
+    grid-template-columns: 64px 1fr;
     column-gap: 10px;
-    row-gap: 8px;
-    align-items: baseline;
+    row-gap: 7px;
+    align-items: start;
+    scroll-snap-align: end;
   }
   .sense + .sense {
     border-top: 1px solid var(--line);
-    padding-top: 12px;
+    padding-top: 11px;
   }
   .sense-head,
   .subrow {
@@ -514,10 +528,12 @@
   .pop.short .senses {
     overflow-y: visible;
   }
-  .pop.short .senses.fade {
-    padding-bottom: 4px;
-    margin-bottom: 0;
-    mask-image: none;
+  .rail {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding-top: 2px;
   }
   .pos,
   .sublabel {
@@ -529,11 +545,34 @@
   .pos {
     font-style: italic;
   }
+  .reg {
+    font-family: var(--serif);
+    font-style: normal;
+    font-size: 11px;
+    line-height: 1.35;
+    letter-spacing: 0;
+    color: var(--ink-3);
+  }
+  .sense-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
   .gloss {
     font-family: var(--serif);
     font-size: 14px;
     line-height: 1.45;
+    color: var(--ink);
+    text-wrap: pretty;
+  }
+  .nuance {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
     color: var(--ink-2);
+    font-style: italic;
+    text-wrap: pretty;
   }
   .chips {
     display: flex;
@@ -557,10 +596,9 @@
     }
   }
   .chip:focus-visible {
-    outline: none;
+    outline: 1.5px solid var(--focus-ring);
+    outline-offset: 2px;
     background: var(--bg-hover);
-    border-color: var(--akari);
-    box-shadow: 0 0 0 var(--focus-ring-width, 1px) var(--focus-ring);
   }
   .chip.muted {
     color: var(--ink-2);
@@ -597,6 +635,12 @@
       display: flex;
       flex-direction: column;
       gap: 2px;
+    }
+    .rail {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 8px;
+      padding-top: 0;
     }
     .subrow {
       display: flex;

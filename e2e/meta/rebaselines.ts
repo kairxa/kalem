@@ -2723,11 +2723,25 @@ const ABOUT_TRADEMARK: RebaselineRecord = {
   },
 };
 
+const INDONESIAN_PACKS: RebaselineRecord = {
+  id: 'INDONESIAN_PACKS',
+  entries: {
+    ...app(
+      ['help.png', 'help-light.png'],
+      'Issue #11: Settings › Help updates Dictionary & thesaurus and Grammar checker entries to cover both English and Bahasa Indonesia packs',
+    ),
+    ...app(
+      ['settings-writing-marks.png', 'settings-writing-marks-light.png'],
+      'Issue #11: Settings › General groups Language packs under Bahasa Inggris / Bahasa Indonesia subheads with updated spacing',
+    ),
+  },
+};
+
 export const REBASELINES: RebaselineRecord[] = [
   P2, M6A, M6B, M7A, M7B, M9B, RENAME, M10, ID_CASUAL, DOT, FONT, REVIEW, GRAIN, RETENTION, AI_TILE,
-  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK,
+  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS,
 ];
 
-export const CURRENT_REBASELINE_IDS = ['ABOUT_TRADEMARK'];
+export const CURRENT_REBASELINE_IDS = ['INDONESIAN_PACKS'];
 
-export const CURRENT_CHANGE_LABEL = 'Settings › About: add Kalem and Kalem Sync trademark notice';
+export const CURRENT_CHANGE_LABEL = 'Issue #11: Offline Indonesian Writer’s Pack (Language packs UI + Help entries)';

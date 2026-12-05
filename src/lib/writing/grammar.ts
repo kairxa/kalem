@@ -29,7 +29,7 @@ export class GrammarClient {
     return this.#ready;
   }
 
-  async init(wasmBase64: string, config: WorkerConfig): Promise<void> {
+  async init(wasmBase64: string | null, idGrammarJson: string | null, config: WorkerConfig): Promise<void> {
     this.terminate();
     const worker = new Worker(new URL('./grammarWorker.ts', import.meta.url), { type: 'module' });
     this.#worker = worker;
@@ -88,7 +88,7 @@ export class GrammarClient {
       this.#onError(message);
     };
 
-    const req: WorkerRequest = { type: 'init', wasmBase64, config };
+    const req: WorkerRequest = { type: 'init', wasmBase64, idGrammarJson, config };
     worker.postMessage(req);
     return this.#readyPromise;
   }

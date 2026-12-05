@@ -111,11 +111,12 @@ test.describe('language packs in Settings › Writing', () => {
     });
   });
 
-  test('About › Sources lists Open English WordNet, Princeton WordNet, and Harper', async ({ page }) => {
+  test('About › Sources lists Open English WordNet, Princeton WordNet, Wordnet Bahasa, and Harper', async ({ page }) => {
     await openSample(page);
     await openSettings(page, 'about');
     await expect(page.locator('[data-testid="about-pack"][data-pack-id="oewn-2025"]')).toBeVisible();
     await expect(page.locator('[data-testid="about-pack"][data-pack-id="princeton-wordnet"]')).toBeVisible();
+    await expect(page.locator('[data-testid="about-pack"][data-pack-id="wordnet-bahasa"]')).toBeVisible();
     await expect(page.locator('[data-testid="about-pack"][data-pack-id="harper"]')).toBeVisible();
   });
 });
@@ -265,5 +266,60 @@ test.describe('English grammar checker', () => {
     await mock.dialog(page, '/tmp/en-thesaurus-2025.1.zip');
     await page.getByTestId('pack-import-en-thesaurus').click();
     await expect(page.getByTestId('pack-row-en-thesaurus')).toHaveAttribute('data-state', 'installed');
+  });
+});
+
+test.describe('Indonesian Writer’s Pack', () => {
+  test.use({
+    mockConfig: {
+      packs: { installed: ['id-thesaurus', 'id-grammar'] },
+      settings: { grammarEnabled: true },
+    },
+  });
+
+  test('shows Indonesian packs, curated register/nuance thesaurus, and EYD V grammar rules', async ({ page }) => {
+    await openSample(page);
+    await openWriting(page);
+
+    await expect(page.getByTestId('pack-row-id-thesaurus')).toHaveAttribute('data-state', 'installed');
+    await expect(page.getByTestId('pack-row-id-grammar')).toHaveAttribute('data-state', 'installed');
+    await expect(page.getByTestId('settings-grammar-dialect')).toHaveCount(0);
+    await expect(page.getByTestId('settings-grammar-preset')).toBeVisible();
+    expect(await axe(page, '[data-testid="settings-language-packs"]')).toEqual([]);
+    await page.keyboard.press('Escape');
+
+    await openScene(page, 'Platform at Dusk');
+    const text = [
+      'Dia menatap hujan dari beranda yang sunyi dan berjalan pelan-pelan.',
+      '',
+      'Dia duduk dirumah sambil menimbang resiko roti yang di makan kucing itu. "Aku tidak peduli soal resiko," katanya.',
+    ].join('\n');
+    await replaceSceneText(page, text);
+
+    await placeCaretInWord(page, 'menatap');
+    await page.keyboard.press('Shift+F7');
+    const tpop = page.getByTestId('thesaurus-popover');
+    await expect(tpop).toBeVisible();
+    await expect(tpop.getByTestId('thesaurus-register').first()).toBeVisible();
+    await expect(tpop.getByTestId('thesaurus-nuance').first()).toBeVisible();
+    expect(await axe(page, '[data-testid="thesaurus-popover"]')).toEqual([]);
+    await tpop.getByTestId('thesaurus-syn').filter({ hasText: 'memandang' }).first().click();
+    await expect(tpop).toHaveCount(0);
+    await expect(page.locator('[data-testid="editor-host"] .cm-content')).toContainText('Dia memandang hujan');
+
+    const marks = page.locator('[data-testid="editor-host"] .cm-grammar-mark');
+    await expect(marks).toHaveCount(3, { timeout: 10000 });
+    await expect(marks.filter({ hasText: 'pelan-pelan' })).toHaveCount(0);
+    await expect(marks.filter({ hasText: 'resiko' })).toHaveCount(1);
+
+    await marks.filter({ hasText: 'dirumah' }).click();
+    const gpop = page.getByTestId('grammar-popover');
+    await expect(gpop).toBeVisible();
+    await expect(gpop).toHaveAttribute('data-kind', 'spelling');
+    expect(await axe(page, '[data-testid="grammar-popover"]')).toEqual([]);
+    await page.getByTestId('grammar-fix').first().click();
+    await expect(gpop).toHaveCount(0);
+    await expect(page.locator('[data-testid="editor-host"] .cm-content')).toContainText('duduk di rumah');
+    await expect(marks).toHaveCount(2, { timeout: 10000 });
   });
 });

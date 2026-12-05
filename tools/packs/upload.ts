@@ -9,7 +9,7 @@ import { verifyMinisign } from '../../scripts/release';
 import { rcloneEnv } from '../../scripts/release-upload';
 
 const BASE = 'https://dl.kalem.ink/packs';
-const REQUIRED_PACKS = ['en-thesaurus', 'en-grammar'] as const;
+const REQUIRED_PACKS = ['en-thesaurus', 'en-grammar', 'id-thesaurus', 'id-grammar'] as const;
 const REAL_PUBKEY_SOURCE = 'src-tauri/tauri.conf.json';
 const TEST_KEYS = ['src-tauri/tests/fixtures/update/test.key.pub', 'src-tauri/tests/fixtures/update/foreign.key.pub'];
 
@@ -45,13 +45,24 @@ async function main(argv: string[]): Promise<number> {
     }
   }
 
-  const uploads: { file: string; key: string; url: string; contentType: string }[] = [];
+  const uploads: { file: string; key: string; url: string; contentType: string; remoteMatches?: boolean }[] = [];
   for (const [id, entry] of entries) {
     const file = `${id}_${entry.version}.zip`;
     const filePath = join(dir, file);
-    if (!existsSync(filePath)) throw new Error(`missing ${file}`);
     const expectedUrl = `${BASE}/${id}/${entry.version}/${file}`;
     if (entry.url !== expectedUrl) throw new Error(`${id}: url ${entry.url} != ${expectedUrl}`);
+    if (!existsSync(filePath)) {
+      const res = await fetch(expectedUrl);
+      if (!res.ok) throw new Error(`missing local ${file} and remote ${expectedUrl} returned ${res.status}`);
+      const remoteBytes = Buffer.from(await res.arrayBuffer());
+      const verified = verifyMinisign(realPub, entry.signature, remoteBytes);
+      if (!verified.ok) throw new Error(`remote ${file}: signature failed (${verified.why})`);
+      if (verified.trusted.file !== file || verified.trusted.version !== entry.version) {
+        throw new Error(`remote ${file}: trusted comment mismatch`);
+      }
+      uploads.push({ file: '', key: `packs/${id}/${entry.version}/${file}`, url: expectedUrl, contentType: 'application/zip', remoteMatches: true });
+      continue;
+    }
     const bytes = readFileSync(filePath);
     const verified = verifyMinisign(realPub, entry.signature, bytes);
     if (!verified.ok) throw new Error(`${file}: signature failed (${verified.why})`);
@@ -67,8 +78,12 @@ async function main(argv: string[]): Promise<number> {
   }
 
   for (const u of uploads) {
-    console.log(`put          ${u.key}  (Cache-Control: public, max-age=31536000, immutable)`);
-    console.log(`verify       ${u.url}`);
+    if (u.remoteMatches) {
+      console.log(`keep-live    ${u.key}  (verified on ${u.url})`);
+    } else {
+      console.log(`put          ${u.key}  (Cache-Control: public, max-age=31536000, immutable)`);
+      console.log(`verify       ${u.url}`);
+    }
   }
   console.log('put-manifest packs.json  (Cache-Control: no-cache; Content-Type: application/json)');
 
@@ -90,6 +105,7 @@ async function main(argv: string[]): Promise<number> {
   };
 
   for (const u of uploads) {
+    if (u.remoteMatches) continue;
     rclone([
       'copyto',
       '--immutable',
