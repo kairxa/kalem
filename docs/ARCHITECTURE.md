@@ -107,7 +107,7 @@ stay generic) and §14 #62 (Sync keys a file by its node id).
 | `svelte` | 5.57.2 |
 | `vite` / `@sveltejs/vite-plugin-svelte` | 8.3.5 / 7.3.1 |
 | `typescript` | 6.0.3 (7.0.2 is out; stay on 6 until svelte-check supports 7) |
-| `@tauri-apps/api` / `@tauri-apps/cli` | 2.12.4 / 2.12.4 |
+| `@tauri-apps/api` / `@tauri-apps/cli` | 2.12.4 / 2.13.0 |
 | `@tauri-apps/plugin-dialog` / `-store` / `-window-state` | 2.8.3 / 2.5.0 / 2.5.0 |
 | `@codemirror/view` | `~6.43.15` (upgrade on purpose: WebKitGTK regressions) |
 | `@codemirror/state` / `language` / `lang-markdown` / `commands` / `search` | 6.7.6 / 6.13.1 / 6.5.2 / 6.11.1 / 6.7.2 |

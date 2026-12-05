@@ -26,36 +26,6 @@ out=src-tauri/target/x86_64-pc-windows-msvc/release
 version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' src-tauri/tauri.conf.json)
 [ -z "$version_override" ] || version=$version_override
 
-seed_nsis() {
-  local cache=${XDG_CACHE_HOME:-$HOME/.cache}
-  local tools=$cache/tauri/NSIS keep=$cache/kalem-build/nsis
-  local dll=Plugins/x86-unicode/additional/nsis_tauri_utils.dll
-  local exe_sha=6d45d4e8ccf18fe1fdac9164058f356102a2ecf2
-  local dll_sha=75197fee3c6a814fe035788d1c34ead39349b860
-  local zip_sha=db14f8af2ea346b786c6ae19343f61aaf5e09b8e
-  local base=https://github.com/tauri-apps
-  _sha1() { sha1sum "$1" 2>/dev/null | cut -d' ' -f1 || true; }
-  if [ "$(_sha1 "$tools/NSIS.exe")" = "$exe_sha" ] && [ "$(_sha1 "$tools/$dll")" = "$dll_sha" ]; then
-    return 0
-  fi
-  mkdir -p "$keep"
-  if [ "$(_sha1 "$keep/NSIS.exe")" != "$exe_sha" ]; then
-    curl -fsSL --retry 3 -o "$keep/nsis.zip" "$base/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip"
-    [ "$(_sha1 "$keep/nsis.zip")" = "$zip_sha" ] || { echo "build-win: nsis-3.13.zip has the wrong hash" >&2; exit 1; }
-    unzip -p "$keep/nsis.zip" nsis-3.13/NSIS.exe > "$keep/NSIS.exe"
-    rm -f "$keep/nsis.zip"
-    [ "$(_sha1 "$keep/NSIS.exe")" = "$exe_sha" ] || { echo "build-win: NSIS.exe has the wrong hash" >&2; exit 1; }
-  fi
-  if [ "$(_sha1 "$keep/nsis_tauri_utils.dll")" != "$dll_sha" ]; then
-    curl -fsSL --retry 3 -o "$keep/nsis_tauri_utils.dll" \
-      "$base/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.5.3/nsis_tauri_utils.dll"
-    [ "$(_sha1 "$keep/nsis_tauri_utils.dll")" = "$dll_sha" ] || { echo "build-win: nsis_tauri_utils.dll has the wrong hash" >&2; exit 1; }
-  fi
-  mkdir -p "$tools/${dll%/*}"
-  cp "$keep/NSIS.exe" "$tools/NSIS.exe"
-  cp "$keep/nsis_tauri_utils.dll" "$tools/$dll"
-}
-
 build() {
   local f=$1 dest=$dest_root/$1 args=() o
   [ "$f" = ai ] && args=(--config src-tauri/tauri.ai.conf.json)
@@ -80,7 +50,6 @@ build() {
   ls -l "$dest"
 }
 
-seed_nsis
 if [ "$flavour" = both ]; then
   build ai
   build plain
