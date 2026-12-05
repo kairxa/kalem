@@ -128,3 +128,22 @@ jobs:
         run: git diff --exit-code src/lib/ipc/types
       - name: cargo test (sync crates)
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors
+
+  windows-installer:
+    name: Windows stub installer (clippy & tests)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure Rust toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy
+          rustup default 1.99.1
+      - name: cargo clippy (kalem-installer)
+        run: cargo clippy --locked --all-targets -p kalem-installer -- -D warnings
+      - name: cargo test (kalem-installer)
+        run: cargo test --locked -p kalem-installer

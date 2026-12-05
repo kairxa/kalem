@@ -197,15 +197,17 @@ pub struct StagedInstaller {
     lock_file: Option<File>,
     staging_dir: Option<StagingDir>,
     path: PathBuf,
+    #[cfg(windows)]
+    file_id: FileId,
     pub verified: VerifiedPayload,
 }
 
 impl StagedInstaller {
     fn cleanup_now(&mut self) {
         if let Some(file) = self.lock_file.take() {
-            #[cfg(windows)]
-            mark_handle_for_deletion(&file);
             drop(file);
+            #[cfg(windows)]
+            delete_verified_file(&self.path, self.file_id);
         }
         drop(self.staging_dir.take());
     }
@@ -539,6 +541,56 @@ fn create_exclusive_write_file(path: &Path) -> Result<(File, FileId), InstallerE
 }
 
 #[cfg(windows)]
+fn delete_verified_file(path: &Path, expected_id: FileId) {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::{ERROR_SHARING_VIOLATION, HANDLE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, GetFileInformationByHandle,
+    };
+
+    let mut attempt = 0u32;
+    let file = loop {
+        match OpenOptions::new()
+            .access_mode(DELETE | FILE_READ_ATTRIBUTES)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(path)
+        {
+            Ok(f) => break f,
+            Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32) && attempt < 10 => {
+                attempt += 1;
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(_) => return,
+        }
+    };
+
+    // SAFETY: BY_HANDLE_FILE_INFORMATION is a plain C struct zero-initialized before GetFileInformationByHandle populates it.
+    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    // SAFETY: `file` is a valid open Windows file handle and `info` points to initialized stack storage.
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle() as HANDLE, &mut info) } == 0 {
+        return;
+    }
+    if (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+        || (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0
+        || info.nNumberOfLinks != 1
+    {
+        return;
+    }
+    let id = FileId {
+        volume: info.dwVolumeSerialNumber,
+        index_high: info.nFileIndexHigh,
+        index_low: info.nFileIndexLow,
+    };
+    if id == expected_id {
+        mark_handle_for_deletion(&file);
+    }
+}
+
+#[cfg(windows)]
 fn open_locked_read_file(
     path: &Path,
     expected_filename: &str,
@@ -550,7 +602,7 @@ fn open_locked_read_file(
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Foundation::{ERROR_SHARING_VIOLATION, HANDLE};
     use windows_sys::Win32::Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+        BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
         FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_READ, FILE_NAME_NORMALIZED, FILE_SHARE_READ,
         GetFileAttributesW, GetFileInformationByHandle, GetFinalPathNameByHandleW,
         INVALID_FILE_ATTRIBUTES,
@@ -560,7 +612,7 @@ fn open_locked_read_file(
         let mut attempt = 0u32;
         loop {
             match OpenOptions::new()
-                .access_mode(FILE_GENERIC_READ | DELETE)
+                .access_mode(FILE_GENERIC_READ)
                 .share_mode(FILE_SHARE_READ)
                 .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
                 .open(path)
@@ -764,13 +816,17 @@ where
     ) {
         Ok(v) => v,
         Err(err) => {
-            mark_handle_for_deletion(&lock_file);
+            drop(lock_file);
+            #[cfg(windows)]
+            delete_verified_file(&canonical_path, reopened_id);
             return Err(err);
         }
     };
 
     if cancel.is_cancelled() {
-        mark_handle_for_deletion(&lock_file);
+        drop(lock_file);
+        #[cfg(windows)]
+        delete_verified_file(&canonical_path, reopened_id);
         return Err(InstallerError::Cancelled);
     }
 
@@ -778,6 +834,8 @@ where
         lock_file: Some(lock_file),
         staging_dir: Some(staging_dir),
         path: canonical_path,
+        #[cfg(windows)]
+        file_id: reopened_id,
         verified,
     })
 }
@@ -873,11 +931,21 @@ mod win_exec {
         }
     }
 
+    fn launch_path_wide(path: &Path) -> Vec<u16> {
+        let stripped = strip_extended_prefix_for_shell(path);
+        if stripped.len() < 260 {
+            stripped
+        } else {
+            wide_null(path.as_os_str())
+        }
+    }
+
     pub fn launch_and_wait_locked(path: &Path) -> Result<u32, InstallerError> {
         let work_dir = system32_wide()?;
-        let app_wide = wide_null(path.as_os_str());
+        let app_wide = launch_path_wide(path);
+        let app_no_nul = &app_wide[..app_wide.len().saturating_sub(1)];
         let mut cmd_wide: Vec<u16> = std::iter::once(b'"' as u16)
-            .chain(path.as_os_str().encode_wide())
+            .chain(app_no_nul.iter().copied())
             .chain([b'"' as u16, 0])
             .collect();
 
@@ -993,15 +1061,75 @@ mod tests {
 
         #[cfg(windows)]
         {
+            use std::os::windows::fs::OpenOptionsExt;
+            use windows_sys::Win32::Storage::FileSystem::{DELETE, FILE_SHARE_READ};
+
+            let nsis_self_open = OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ)
+                .open(&path);
+            assert!(
+                nsis_self_open.is_ok(),
+                "NSIS self-open (GENERIC_READ, FILE_SHARE_READ without FILE_SHARE_DELETE) must succeed while lock_file is held"
+            );
+            drop(nsis_self_open);
+
             assert!(
                 OpenOptions::new().write(true).open(&path).is_err(),
                 "locked read handle must block concurrent writers"
             );
+            assert!(
+                OpenOptions::new()
+                    .access_mode(DELETE)
+                    .share_mode(FILE_SHARE_READ)
+                    .open(&path)
+                    .is_err(),
+                "locked read handle must block concurrent delete/rename"
+            );
         }
 
-        mark_handle_for_deletion(&lock_file);
         drop(lock_file);
+        #[cfg(windows)]
+        delete_verified_file(&canonical, reopened_id);
         drop(dir);
         assert!(!path.exists(), "staged file should be deleted after drop");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn launch_and_wait_locked_executes_staged_windows_exe_and_cleans_up() {
+        let dir = create_private_staging_dir().expect("create private staging dir");
+        let dir_path = dir.path.clone();
+        let name = "kalem_0.1.0-alpha.7_x64-setup.exe";
+        let path = dir.path.join(name);
+
+        let sys_root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        let host_exe = PathBuf::from(sys_root)
+            .join("System32")
+            .join("hostname.exe");
+        let bytes = std::fs::read(&host_exe).expect("read System32 hostname.exe");
+
+        let (mut writer, written_id) =
+            create_exclusive_write_file(&path).expect("create exclusive exe");
+        writer.write_all(&bytes).expect("write exe bytes");
+        writer.flush().expect("flush exe bytes");
+        drop(writer);
+
+        let (lock_file, canonical, reopened_id) =
+            open_locked_read_file(&path, name, None).expect("open locked read exe");
+        assert!(reopened_id == written_id);
+
+        let exit_code =
+            win_exec::launch_and_wait_locked(&canonical).expect("launch locked staged exe");
+        assert_eq!(exit_code, 0, "staged child exe should exit 0");
+
+        drop(lock_file);
+        delete_verified_file(&canonical, reopened_id);
+        drop(dir);
+        assert!(!path.exists(), "staged exe must be deleted after launch");
+        assert!(
+            !dir_path.exists(),
+            "staging dir must be deleted after launch"
+        );
     }
 }
