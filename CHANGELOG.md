@@ -7,6 +7,38 @@ during `0.1.0`.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.7] - 2026-12-05
+
+### Added
+- Full Android phone room parity: native mobile layouts for Corkboard, Names,
+  History (manual Snapshots, Restore, and Conflicts with merge-draft
+  preservation), Plan, Research (SAF file import), vertical Plot Grid, and
+  compact Outliner, removing all remaining desktop-only room dead ends on phone
+  and portrait tablet.
+- Apple platforms verification and polish: macOS Apple Silicon packaging and
+  vibrancy/titlebar/menu fixes, iOS and iPadOS safe-area and layout parity, and
+  the iPhone Duo vertical spine.
+- Reusable scroll-safe touch long-press and visible mobile overflow menus
+  across Cast & world (list and grid with inline rename and trash), Manuscript,
+  Trash, Corkboard, Codex, Research, Collections, and Phone Plot, plus a mobile
+  Move to trash action in Entry details.
+- Calm Utsuwa enter animations across mobile sheets (honouring
+  `prefers-reduced-motion: reduce`).
+- Settings › About trademark notice for Kalem and Kalem Sync (EN/ID).
+
+### Changed
+- Standardised card containers across FontPicker, MobileOutliner, PhonePlot,
+  Codex Particulars, Plot beat banner, Plot Inspector, and Timeline echoes on
+  Corkboard's Utsuwa paper-card geometry (removing thick/curved left-border
+  highlights and adding an automated test guard).
+
+### Fixed
+- View-local modal isolation (`viewModalLock`), Titlebar focus guard while
+  locked Sync sub-sheets are open, Android FontPicker chevron alignment, and
+  Codex new-entry empty summary layout collision on mobile.
+
+## [0.1.0-alpha.6] - 2026-12-04
+
 ### Added
 - Android phone and tablet UI (`MobileShell`, touch drag handles, Direction A
   spine and opt-in Direction C margin notes, comment/footnote composer,
