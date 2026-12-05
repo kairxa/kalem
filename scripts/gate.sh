@@ -4,6 +4,7 @@ for v in $(compgen -e | grep '^LC_'); do unset "$v"; done
 export LANG=C.UTF-8 LC_ALL=C.UTF-8 LC_CTYPE=C.UTF-8
 source "$HOME/.cargo/env"
 cd "$(dirname "$0")/.."
+caller_xwin_cache_dir=${XWIN_CACHE_DIR:-}
 export XWIN_CACHE_DIR="${XWIN_CACHE_DIR:-$HOME/.cache/xwin}"
 export CARGO_TERM_COLOR=never NO_COLOR=1
 
@@ -440,11 +441,28 @@ remote_build_conf() {
   printf '%s/remote-build.conf\n' "$s"
 }
 remote_build_runner() { remote_e2e_runner "${1:-$(remote_build_conf)}"; }
-remote_build_env_overrides() {
+gate_env_vars() {
   env | LC_ALL=C sort |
-    grep -E '^(KALEM_|TAURI_|VITE_|RUST|CARGO_|XWIN_|NODE_|INSTA_|PROPTEST_|TS_RS_|CI=|TF_BUILD=|TZ=|LANG=|LC_)' |
-    grep -vE '^(KALEM_CHECK_STATE|KALEM_CHECK_LOGS|KALEM_ANDROID_ROOT|KALEM_ANDROID_MIN_FREE_GB|KALEM_E2E_OUT|KALEM_E2E_REPORT|KALEM_E2E_PORT|KALEM_E2E_AI_PORT|KALEM_MIN_FREE_GB|KALEM_MAX_TARGET_GB|KALEM_HOOK_BUDGET|KALEM_STOP_MAX_BLOCKS|KALEM_SYNC_''STAGING_SECRET_FILE|KALEM_SYNC_SEEN_FILE|KALEM_SYNC_REQUIRE_FAKE|KALEM_SYNC_DIR|KALEM_FLAVOURS_DIR|KALEM_FLAVOURS_LINUX_DIR|CARGO_TERM_COLOR|CARGO_HOME|RUSTUP_HOME|XWIN_CACHE_DIR|INSTA_UPDATE)=' |
-    grep -vE '^(LANG|LC_ALL|LC_CTYPE)=C\.UTF-8$' || true
+    grep -E '^(PW_|PWTEST_|PLAYWRIGHT_|KALEM_|TAURI_|VITE_|RUST|CARGO_|XWIN_|NODE_|INSTA_|PROPTEST_|TS_RS_|CI=|TF_BUILD=|TZ=|LANG=|LC_)' |
+    grep -vE '^(KALEM_CHECK_STATE|KALEM_CHECK_LOGS|KALEM_ANDROID_ROOT|KALEM_ANDROID_MIN_FREE_GB|KALEM_E2E_OUT|KALEM_E2E_REPORT|KALEM_E2E_PORT|KALEM_E2E_AI_PORT|KALEM_MIN_FREE_GB|KALEM_MAX_TARGET_GB|KALEM_HOOK_BUDGET|KALEM_STOP_MAX_BLOCKS|KALEM_SYNC_''STAGING_SECRET_FILE|KALEM_SYNC_SEEN_FILE|KALEM_SYNC_REQUIRE_FAKE|CARGO_TERM_COLOR|INSTA_UPDATE)=' || true
+}
+remote_build_env_overrides() {
+  local vars env_file
+  vars=$(gate_env_vars |
+    grep -vE '^(PW_|PWTEST_|PLAYWRIGHT_|KALEM_SYNC_DIR=)' |
+    grep -vE '^(LANG|LC_ALL|LC_CTYPE)=C\.UTF-8$' || true)
+  if [ "${in_selftest:-0}" = 1 ]; then
+    vars=$(printf '%s\n' "$vars" | grep -vE '^(KALEM_FLAVOURS_DIR|KALEM_FLAVOURS_LINUX_DIR)=' || true)
+  fi
+  if [ -z "${caller_xwin_cache_dir:-}" ] && [ "${XWIN_CACHE_DIR:-}" = "$HOME/.cache/xwin" ]; then
+    vars=$(printf '%s\n' "$vars" | grep -vE '^XWIN_CACHE_DIR=' || true)
+  fi
+  for env_file in .env.local .env.*.local; do
+    if [ -e "$env_file" ]; then
+      vars="${vars:+$vars$'\n'}ENV_FILE=$env_file"
+    fi
+  done
+  printf '%s' "$vars"
 }
 remote_build_supports() { [ "${REMOTE_BUILD_CAPS[$1]:-0}" = 1 ]; }
 remote_build_init() {
@@ -1258,9 +1276,7 @@ env_id() {
     ls -l --time-style=+%s node_modules/.bin 2>&1
     cat node_modules/*/package.json node_modules/@*/*/package.json 2>/dev/null | sha256sum
     cat .env.local .env.*.local 2>/dev/null | sha256sum
-    env | LC_ALL=C sort |
-      grep -E '^(PW_|PWTEST_|PLAYWRIGHT_|KALEM_|TAURI_|VITE_|RUST|CARGO_|XWIN_|NODE_|INSTA_|PROPTEST_|CI=|TF_BUILD=|TZ=|LANG=|LC_)' |
-      grep -vE '^(KALEM_CHECK_STATE|KALEM_CHECK_LOGS|KALEM_ANDROID_ROOT|KALEM_ANDROID_MIN_FREE_GB|KALEM_E2E_OUT|KALEM_E2E_REPORT|KALEM_E2E_PORT|KALEM_E2E_AI_PORT|KALEM_MIN_FREE_GB|KALEM_MAX_TARGET_GB|KALEM_HOOK_BUDGET|KALEM_STOP_MAX_BLOCKS|KALEM_SYNC_''STAGING_SECRET_FILE|KALEM_SYNC_SEEN_FILE|KALEM_SYNC_REQUIRE_FAKE|CARGO_TERM_COLOR|INSTA_UPDATE)='
+    gate_env_vars
   } | sha256sum | cut -c1-16
 }
 
@@ -1479,7 +1495,9 @@ can_reuse() {
 selftest_inputs() {
   # Run in a subshell so its INT/TERM/HUP traps never erase check-m1.sh's parent signal traps.
   (
-    local tmp fails
+    local tmp fails in_selftest=1
+    REMOTE_BUILD_STATE="" REMOTE_BUILD_RUNNER="" REMOTE_BUILD_FILE_ID="" REMOTE_BUILD_FP_TEXT="" REMOTE_BUILD_ERR="" REMOTE_BUILD_SUFFIX=""
+    REMOTE_BUILD_CAPS=()
     tmp=$(mktemp -d "${TMPDIR:-/tmp}/kalem-inputs-selftest-XXXXXX") || { echo "self-test: cannot make a temp dir"; exit 1; }
     trap 'rm -rf "$tmp"; exit 130' INT HUP
     trap 'rm -rf "$tmp"; exit 143' TERM
@@ -2924,12 +2942,31 @@ RUNNER
   cap_out=$(remote_build_dispatch "xbuild-spike" "lk-xbuild" cap_local 2>&1); cap_rc=$?
   [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] && [ ! -e "$logs/.remote-build-key-xbuild-spike" ] ||
     fail "remote caps unsupported" "unsupported step did not run locally cleanly: rc=$cap_rc"
-  # host env_id overrides (e.g. PROPTEST_CASES) force local execution instead of dropping env vars on remote
+  # host env_id overrides force local execution instead of dropping env vars on remote
+  local env_base env_tsrs
+  env_base=$(env_id)
+  env_tsrs=$(TS_RS_EXPORT_DIR=$tmp/ts-out env_id)
+  [ "$env_tsrs" != "$env_base" ] || fail "env_id TS_RS_" "TS_RS_EXPORT_DIR did not change env_id"
   rm -f "$cap_dir/local-ran"
   REMOTE_BUILD_STATE=""
   cap_out=$(PROPTEST_CASES=100000 remote_build_dispatch "cargo clippy" "lk-clippy" cap_local 2>&1); cap_rc=$?
   [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] ||
     fail "remote env override" "PROPTEST_CASES did not force local execution: rc=$cap_rc out='$cap_out'"
+  rm -f "$cap_dir/local-ran"
+  REMOTE_BUILD_STATE=""
+  cap_out=$(TS_RS_EXPORT_DIR=$tmp/ts-out remote_build_dispatch "cargo clippy" "lk-clippy" cap_local 2>&1); cap_rc=$?
+  [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] ||
+    fail "remote env override" "TS_RS_EXPORT_DIR did not force local execution: rc=$cap_rc out='$cap_out'"
+  rm -f "$cap_dir/local-ran"
+  REMOTE_BUILD_STATE=""
+  cap_out=$(XWIN_CACHE_DIR=$tmp/custom-xwin remote_build_dispatch "cargo clippy" "lk-clippy" cap_local 2>&1); cap_rc=$?
+  [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] ||
+    fail "remote env override" "custom XWIN_CACHE_DIR did not force local execution: rc=$cap_rc out='$cap_out'"
+  rm -f "$cap_dir/local-ran"
+  REMOTE_BUILD_STATE=""
+  cap_out=$(CARGO_HOME=$tmp/custom-cargo remote_build_dispatch "cargo clippy" "lk-clippy" cap_local 2>&1); cap_rc=$?
+  [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] ||
+    fail "remote env override" "custom CARGO_HOME did not force local execution: rc=$cap_rc out='$cap_out'"
   printf 'pass\n' >"$cap_dir/e2e-mode"
   rm -f "$cap_dir/local-ran" "$logs/.e2e-review-key-override"
   cap_out=$(remote_e2e_review_dispatch "$cap_econf" cap_local "th" "env0" "th-env0" "e2e" 2>&1); cap_rc=$?
@@ -3180,10 +3217,14 @@ rerun_inputs_why() {
   if [ -s "$history" ]; then
     row=$(awk -F'\t' -v k="$k" -v lk="$lk" -v rpfx="${base_lk}-remote-" -v m="$mode" -v s="$1" '
       $2 == m && $4 == s && $5 != "REUSED" {
-        if ($1 == k || (lk != "" && $1 == lk)) { r = $5; id = $3 }
-        else if ($5 == "FAIL" && index($1, rpfx) == 1) { r = "FAIL"; id = $3 }
+        if ($5 == "PASS" || $5 == "FAIL") {
+          if ($1 == k || (lk != "" && $1 == lk)) { r = $5; id = $3 }
+          else if ($5 == "FAIL" && index($1, rpfx) == 1) { r = "FAIL"; id = $3 }
+        } else if ($1 == k || (lk != "" && $1 == lk)) {
+          sr = $5; sid = $3
+        }
       }
-      END { if (r != "") print r, id }' "$history")
+      END { if (r != "") print r, id; else if (sr != "") print sr, sid }' "$history")
     if [ -n "$row" ]; then
       read -r r id <<<"$row"
       printf 'latest row for these inputs is %s (in %s)' "$r" "$id"
