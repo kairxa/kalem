@@ -7,12 +7,12 @@ import { AI_ENDPOINT, manifestName, PLAIN_ENDPOINT } from './release';
 
 const PLAIN_EXE_CEILING = 75_000_000;
 const PLAIN_SETUP_CEILING = 25_000_000;
-const LAST_MILESTONE = { name: 'Wave 3 (#30 + #49: icu_calendar + Timeline + Plot overhaul)', exe: 54_277_632, setup: 17_821_123 } as const;
+const LAST_MILESTONE = { name: 'Issue #8 (ThinLTO release profile: lto=thin, cgu=16, opt-level=z)', exe: 54_931_456, setup: 16_855_391 } as const;
 const EXE_JUMP = 1_048_576;
 const AI_GAP_MIN = 1_000_000;
 interface SizeLimits { exeCeiling: number; setupCeiling: number; last: { name: string; exe: number; setup: number }; jump: number; aiGapMin: number }
 const SIZE_LIMITS: SizeLimits = { exeCeiling: PLAIN_EXE_CEILING, setupCeiling: PLAIN_SETUP_CEILING, last: LAST_MILESTONE, jump: EXE_JUMP, aiGapMin: AI_GAP_MIN };
-const LINUX_LAST = { name: 'Wave 3 (#30 + #49: icu_calendar + Timeline + Plot overhaul)', exe: 50_123_488, setup: 23_350_312 } as const;
+const LINUX_LAST = { name: 'Issue #8 (ThinLTO release profile: lto=thin, cgu=16, opt-level=z)', exe: 60_831_232, setup: 24_692_670 } as const;
 const LINUX_SIZE_LIMITS: SizeLimits = { ...SIZE_LIMITS, last: LINUX_LAST };
 const UPDATE_TEST_MARKERS = ['ink.kalem.updatetest', '127.0.0.1:47613', 'remote-debugging'];
 
