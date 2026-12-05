@@ -516,7 +516,7 @@ fn file_id_of(file: &File) -> Result<FileId, InstallerError> {
 
 fn create_exclusive_write_file(path: &Path) -> Result<(File, FileId), InstallerError> {
     let mut opts = OpenOptions::new();
-    opts.create_new(true);
+    opts.write(true).create_new(true);
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
@@ -525,10 +525,6 @@ fn create_exclusive_write_file(path: &Path) -> Result<(File, FileId), InstallerE
         };
         opts.access_mode(FILE_GENERIC_WRITE | FILE_READ_ATTRIBUTES | DELETE);
         opts.share_mode(0);
-    }
-    #[cfg(not(windows))]
-    {
-        opts.write(true);
     }
     #[cfg(unix)]
     {
@@ -546,12 +542,13 @@ fn create_exclusive_write_file(path: &Path) -> Result<(File, FileId), InstallerE
 fn open_locked_read_file(
     path: &Path,
     expected_filename: &str,
+    cancel: Option<&CancelGate>,
 ) -> Result<(File, PathBuf, FileId), InstallerError> {
     use std::ffi::OsString;
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::Foundation::HANDLE;
+    use windows_sys::Win32::Foundation::{ERROR_SHARING_VIOLATION, HANDLE};
     use windows_sys::Win32::Storage::FileSystem::{
         BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
         FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_READ, FILE_NAME_NORMALIZED, FILE_SHARE_READ,
@@ -559,12 +556,29 @@ fn open_locked_read_file(
         INVALID_FILE_ATTRIBUTES,
     };
 
-    let file = OpenOptions::new()
-        .access_mode(FILE_GENERIC_READ | DELETE)
-        .share_mode(FILE_SHARE_READ)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-        .open(path)
-        .map_err(|e| InstallerError::Io(e.to_string()))?;
+    let file = {
+        let mut attempt = 0u32;
+        loop {
+            match OpenOptions::new()
+                .access_mode(FILE_GENERIC_READ | DELETE)
+                .share_mode(FILE_SHARE_READ)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+                .open(path)
+            {
+                Ok(f) => break f,
+                Err(e)
+                    if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32) && attempt < 10 =>
+                {
+                    if cancel.is_some_and(CancelGate::is_cancelled) {
+                        return Err(InstallerError::Cancelled);
+                    }
+                    attempt += 1;
+                    std::thread::sleep(std::time::Duration::from_millis(150));
+                }
+                Err(e) => return Err(InstallerError::Io(e.to_string())),
+            }
+        }
+    };
 
     // SAFETY: BY_HANDLE_FILE_INFORMATION is a plain C struct zero-initialized before GetFileInformationByHandle writes it.
     let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
@@ -653,6 +667,7 @@ fn open_locked_read_file(
 fn open_locked_read_file(
     path: &Path,
     expected_filename: &str,
+    _cancel: Option<&CancelGate>,
 ) -> Result<(File, PathBuf, FileId), InstallerError> {
     let meta = std::fs::symlink_metadata(path).map_err(|e| InstallerError::Io(e.to_string()))?;
     if !meta.is_file() || meta.file_type().is_symlink() {
@@ -731,7 +746,7 @@ where
 
     on_event(StageEvent::Verifying);
     let (mut lock_file, canonical_path, reopened_id) =
-        open_locked_read_file(&file_path, &filename)?;
+        open_locked_read_file(&file_path, &filename, Some(cancel))?;
     if reopened_id != written_id {
         return Err(InstallerError::FileSecurityViolation(
             "staged file identity changed before verification".into(),
@@ -934,5 +949,59 @@ mod win_exec {
             ));
         }
         wait_and_read_exit(sei.hProcess)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn exclusive_write_file_creates_writes_refuses_clobber_and_locks_on_windows() {
+        #[cfg_attr(windows, allow(unused_mut))]
+        let mut dir = create_private_staging_dir().expect("create private staging dir");
+        let name = "kalem_0.1.0-alpha.7_x64-setup.exe";
+        let path = dir.path.join(name);
+
+        let (mut file, id) = create_exclusive_write_file(&path).expect("create exclusive file");
+        #[cfg(not(windows))]
+        dir.record_payload(name.to_string(), id);
+        file.write_all(b"stub-payload").expect("write staged bytes");
+        file.flush().expect("flush staged bytes");
+
+        assert!(create_exclusive_write_file(&path).is_err());
+
+        #[cfg(windows)]
+        {
+            assert!(
+                OpenOptions::new().read(true).open(&path).is_err(),
+                "share_mode(0) must block concurrent reads during write"
+            );
+            assert!(
+                OpenOptions::new().write(true).open(&path).is_err(),
+                "share_mode(0) must block concurrent writes during write"
+            );
+        }
+
+        drop(file);
+
+        let (lock_file, canonical, reopened_id) =
+            open_locked_read_file(&path, name, None).expect("reopen locked read file");
+        assert!(reopened_id == id);
+        assert_eq!(canonical.file_name().and_then(|n| n.to_str()), Some(name));
+
+        #[cfg(windows)]
+        {
+            assert!(
+                OpenOptions::new().write(true).open(&path).is_err(),
+                "locked read handle must block concurrent writers"
+            );
+        }
+
+        mark_handle_for_deletion(&lock_file);
+        drop(lock_file);
+        drop(dir);
+        assert!(!path.exists(), "staged file should be deleted after drop");
     }
 }
