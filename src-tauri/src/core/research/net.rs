@@ -11,10 +11,14 @@ use reqwest::redirect;
 
 use crate::core::model::ClipFailure;
 
+pub fn crypto_provider() -> rustls::crypto::CryptoProvider {
+    super::tls_pq::crypto_provider()
+}
+
 pub fn install_crypto_provider() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = crypto_provider().install_default();
     });
 }
 

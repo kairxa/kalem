@@ -20,9 +20,11 @@ pub(crate) fn log(message: &str) {
 
 pub(crate) fn tls_config() -> rustls::ClientConfig {
     let roots = rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    rustls::ClientConfig::builder_with_provider(rustls::crypto::ring::default_provider().into())
-        .with_safe_default_protocol_versions()
-        .expect("ring supports the default TLS versions")
-        .with_root_certificates(roots)
-        .with_no_client_auth()
+    rustls::ClientConfig::builder_with_provider(
+        crate::core::research::net::crypto_provider().into(),
+    )
+    .with_safe_default_protocol_versions()
+    .expect("hybrid PQ provider supports the default TLS versions")
+    .with_root_certificates(roots)
+    .with_no_client_auth()
 }
