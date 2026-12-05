@@ -31,11 +31,37 @@ const SOURCE_FILES = [
   'scripts/build-receipt.ts',
   'scripts/check-noai.ts',
   'scripts/release.ts',
+  'scripts/web-build.ts',
+];
+
+const STAGING_ORDER_SOURCE_FILES = [
+  'Cargo.toml',
+  'Cargo.lock',
+  'package.json',
+  '.cargo/config.toml',
+  'src-tauri/.cargo/config.toml',
+  'src-tauri/Cargo.toml',
+  'src-tauri/Cargo.lock',
+  'src-tauri/build.rs',
+  'src/lib/ipc/sync-args.json',
+  'scripts/build-staging.sh',
+  'scripts/build-receipt.ts',
+  'scripts/check-noai.ts',
+  'scripts/release.ts',
 ];
 
 const SOURCE_DIRS = [
   'src',
   'public',
+  'crates',
+  'src-tauri/capabilities',
+  'src-tauri/icons',
+  'src-tauri/nsis',
+  'src-tauri/resources',
+  'src-tauri/src',
+];
+
+const STAGING_ORDER_SOURCE_DIRS = [
   'crates',
   'src-tauri/capabilities',
   'src-tauri/icons',
@@ -76,9 +102,11 @@ function collectFiles(root: string, dirRel: string, out: string[]): void {
   }
 }
 
-export function sourceSha256(root = '.'): string {
+export function sourceSha256(root = '.', kind?: string): string {
+  const sourceFiles = kind === 'staging-order' ? STAGING_ORDER_SOURCE_FILES : SOURCE_FILES;
+  const sourceDirs = kind === 'staging-order' ? STAGING_ORDER_SOURCE_DIRS : SOURCE_DIRS;
   const files = new Set<string>();
-  for (const rel of SOURCE_FILES) {
+  for (const rel of sourceFiles) {
     const abs = join(root, rel);
     if (existsSync(abs) && lstatSync(abs).isFile()) files.add(rel);
   }
@@ -92,7 +120,7 @@ export function sourceSha256(root = '.'): string {
     }
   }
   const walked: string[] = [];
-  for (const dir of SOURCE_DIRS) collectFiles(root, dir, walked);
+  for (const dir of sourceDirs) collectFiles(root, dir, walked);
   for (const rel of walked) files.add(rel);
   const hash = createHash('sha256');
   for (const rel of [...files].sort()) {
@@ -135,7 +163,7 @@ export function writeReceipt(
     schema: 1,
     kind,
     version,
-    source_sha256: sourceSha256(root),
+    source_sha256: sourceSha256(root, kind),
     artifacts,
   };
   const dest = join(destDir, RECEIPT_NAME);
@@ -207,7 +235,7 @@ export function verifyReceipt(
     if (relative(resolvedDest, abs).startsWith('..')) throw new Error(`unsafe artifact path ${rel}`);
     artifactBytes.set(rel, readRegularFile(abs, join(destDir, rel)));
   }
-  return verifyReceiptBytes(receiptBuf, sourceSha256(root), kind, version, artifactBytes, receiptPath);
+  return verifyReceiptBytes(receiptBuf, sourceSha256(root, kind), kind, version, artifactBytes, receiptPath);
 }
 
 function parseCli(argv: string[]): { cmd: string; dest: string; kind: string; version: string; files: string[] } {
@@ -231,7 +259,7 @@ if (import.meta.main) {
   try {
     const cli = parseCli(process.argv.slice(2));
     if (cli.cmd === 'source-hash') {
-      console.log(sourceSha256('.'));
+      console.log(sourceSha256('.', cli.kind || undefined));
     } else if (cli.cmd === 'write') {
       if (!cli.dest) throw new Error('--dest is required');
       writeReceipt('.', cli.dest, cli.kind, cli.version, cli.files);

@@ -62,4 +62,25 @@ describe('build-receipt', () => {
       env.cleanup();
     }
   });
+
+  it('decouples staging-order receipts from frontend src edits while invalidating on backend or sync-args edits', () => {
+    const env = makeRepo();
+    try {
+      mkdirSync(join(env.root, 'src', 'lib', 'ipc'), { recursive: true });
+      writeFileSync(join(env.root, 'src', 'lib', 'ipc', 'sync-args.json'), '{"v":1}\n');
+      writeReceipt(env.root, env.dest, 'staging-order', '0.1.0-alpha.7', ['kalem.exe']);
+
+      writeFileSync(join(env.root, 'src', 'main.ts'), 'export const x = 999;\n');
+      expect(() => verifyReceipt(env.root, env.dest, 'staging-order', '0.1.0-alpha.7', ['kalem.exe'])).not.toThrow();
+
+      writeFileSync(join(env.root, 'src', 'lib', 'ipc', 'sync-args.json'), '{"v":2}\n');
+      expect(() => verifyReceipt(env.root, env.dest, 'staging-order', '0.1.0-alpha.7', ['kalem.exe'])).toThrow(/source_sha256/);
+
+      writeReceipt(env.root, env.dest, 'staging-order', '0.1.0-alpha.7', ['kalem.exe']);
+      writeFileSync(join(env.root, 'src-tauri', 'src', 'lib.rs'), 'pub fn main() { let _ = 1; }\n');
+      expect(() => verifyReceipt(env.root, env.dest, 'staging-order', '0.1.0-alpha.7', ['kalem.exe'])).toThrow(/source_sha256/);
+    } finally {
+      env.cleanup();
+    }
+  });
 });

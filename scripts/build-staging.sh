@@ -184,10 +184,19 @@ case "${1:-both}" in
     start=$SECONDS
     scripts/disk-guard.sh
     mkdir -p "$dest/order"
-    bun run build
+    order_dist="$dest/order-dist"
+    mkdir -p "$order_dist"
+    order_html='<!doctype html><title>kalem-staging-order</title>'
+    if [ ! -f "$order_dist/index.html" ] || [ "$(cat "$order_dist/index.html")" != "$order_html" ]; then
+      printf '%s\n' "$order_html" > "$order_dist/index.html"
+    fi
     order_config=$(bun -e '
       import config from "./src-tauri/tauri.staging.conf.json";
-      console.log(JSON.stringify({ ...config, identifier: "ink.kalem.staging-order", build: { beforeBuildCommand: null } }));
+      console.log(JSON.stringify({
+        ...config,
+        identifier: "ink.kalem.staging-order",
+        build: { beforeBuildCommand: null, frontendDist: "target/flavours/staging/order-dist" },
+      }));
     ')
     args=(--no-bundle --features sync --config "$order_config" "${windows[@]}")
     staging_start=$SECONDS
