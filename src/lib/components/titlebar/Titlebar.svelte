@@ -633,16 +633,21 @@
       display: none;
     }
     .crumb {
+      max-width: calc(50vw - 80px - 215px - var(--titlebar-pill-room, 0px));
+    }
+    :global(html[data-platform='mac']) .crumb {
       max-width: calc(50vw - 80px - var(--mac-traffic-room, 0px) / 2 - 195px - var(--titlebar-pill-room, 0px));
     }
   }
-  @media (max-width: 1400px) {
-    .crumb strong {
+  @media (min-width: 941px) and (max-width: 1400px) {
+    :global(html[data-platform='mac']) .crumb strong {
       flex-shrink: 3;
     }
-    .crumb .scene {
+    :global(html[data-platform='mac']) .crumb .scene {
       min-width: 104px;
     }
+  }
+  @media (max-width: 1400px) {
     .tools.has-rev .compile,
     .tools.has-rev .close-project {
       width: 30px;

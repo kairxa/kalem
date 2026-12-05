@@ -721,7 +721,7 @@ test.describe('Issue #34: Tablet Portrait (825x1318)', () => {
     },
   });
 
-  test('names view and desktop-only notice on Android tablet portrait', async ({ page }) => {
+  test('names view and research PDF on Android tablet portrait', async ({ page }) => {
     const u = await openMobileSample(page);
     await expect(page.locator('html')).toHaveAttribute('data-platform', 'android');
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet');
@@ -751,8 +751,11 @@ test.describe('Issue #34: Tablet Portrait (825x1318)', () => {
 
     await openMobileContents(page);
     await page.getByTestId('research-row').filter({ hasText: 'Ferry timetable 1989' }).tap();
-    await expect(page.getByTestId('mobile-not-yet')).toBeVisible();
-    await capture(page, 'polish-34-mobile-notyet-tablet-port');
-    expect(await axe(page, '[data-testid="mobile-not-yet"]'), 'tablet port mobile-not-yet axe').toEqual([]);
+    await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
+    await expect(page.getByTestId('research-view')).toBeVisible();
+    await expect(page.getByTestId('research-pdf')).toBeVisible();
+    await expect(page.locator('[data-testid="research-pdf-page"][data-rendered="true"]').first()).toBeVisible();
+    await capture(page, 'polish-34-research-tablet-port');
+    expect(await axe(page, '[data-testid="research-view"]'), 'tablet port research axe').toEqual([]);
   });
 });

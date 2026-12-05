@@ -685,14 +685,15 @@ test.describe('Issue #33: Tablet portrait (825x1318)', () => {
     },
   });
 
-  test('history versions (read-only notice) and writing stats on Android tablet portrait', async ({ page }) => {
+  test('history versions and writing stats on Android tablet portrait', async ({ page }) => {
     const u = await openMobileSample(page);
     await expect(page.locator('html')).toHaveAttribute('data-platform', 'android');
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet');
     await openMobileScene(page, PD);
     await page.getByTestId('view-tab-history').tap();
     await expect(u.historyView).toBeVisible();
-    await expect(page.getByTestId('tablet-history-readonly')).toBeVisible();
+    await expect(page.getByTestId('tablet-history-readonly')).toHaveCount(0);
+    await expect(page.getByTestId('snapshot-take')).toBeVisible();
     await u.versionsOf('snapshot').filter({ hasText: ROOFTOP }).tap();
     await expect(u.compareView).toBeVisible();
     await capture(page, 'polish-33-history-tablet-port');

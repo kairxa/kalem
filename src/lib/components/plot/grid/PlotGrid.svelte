@@ -146,6 +146,12 @@
     const first = Math.max(0, edgeAfter(left + labelW) - BUFFER);
     return [Math.min(first, n), Math.min(n, edgeAfter(left + width) + 2 + BUFFER)];
   }
+  function measureMore() {
+    if (!scrollEl) return;
+    const total = sizes.edges[sizes.edges.length - 1] ?? 0;
+    const next = viewport > 0 ? scrollEl.scrollLeft + viewport < total - 1 : scrollEl.scrollLeft + scrollEl.clientWidth < scrollEl.scrollWidth - 1;
+    if (next !== more) more = next;
+  }
   function measure() {
     if (!scrollEl) return;
     const next = scrollEl.scrollLeft + scrollEl.clientWidth < scrollEl.scrollWidth - 1;
@@ -162,16 +168,23 @@
     if (next[0] !== win[0] || next[1] !== win[1]) win = next;
   }
   let scrollingTimer: ReturnType<typeof setTimeout> | undefined;
+  let scrollRaf = 0;
   function onScroll() {
-    updateWindow();
-    measure();
     if (!scrollEl) return;
     if (scrollingTimer === undefined) scrollEl.classList.add('scrolling');
     clearTimeout(scrollingTimer);
     scrollingTimer = setTimeout(() => {
       scrollingTimer = undefined;
       scrollEl?.classList.remove('scrolling');
+      measure();
     }, 120);
+    if (!scrollRaf) {
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        updateWindow();
+        measureMore();
+      });
+    }
   }
   $effect(() => {
     void sizes;
@@ -746,13 +759,17 @@
     scrollEl = el;
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) if (entry.target === el) viewport = entry.contentRect.width;
-      measure();
+      if (scrollingTimer === undefined) measure();
     });
     ro.observe(el);
     if (el.firstElementChild) ro.observe(el.firstElementChild);
     return () => {
       ro.disconnect();
       clearTimeout(scrollingTimer);
+      if (scrollRaf) {
+        cancelAnimationFrame(scrollRaf);
+        scrollRaf = 0;
+      }
       scrollEl = null;
     };
   }}
@@ -885,7 +902,10 @@
                 <span class="knot" aria-hidden="true" data-testid="plot-knot">+</span>
               {/if}
               {#if !empty}
-                <div class="stack" role="list" aria-label={t('plot.cellLabel', where)}>
+                {@const stackMenuOpen =
+                  (menu?.kind === 'card' && menu.row === row.id && ids.includes(menu.id)) ||
+                  (renamingCard?.row === row.id && ids.includes(renamingCard.id))}
+                <div class="stack" class:menu-open={stackMenuOpen} role="list" aria-label={t('plot.cellLabel', where)}>
                   {#each ids as id (id)}
                     {@const node = model.nodes.get(id)!}
                     {@const beat = beatOf(node)}
@@ -1185,7 +1205,7 @@
     flex-direction: column;
     gap: 7px;
   }
-  .stack:has(:global(.menu-open)) {
+  .stack.menu-open {
     z-index: 8;
   }
   .cell.empty {
