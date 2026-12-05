@@ -856,18 +856,24 @@ html[data-platform='android'] [data-testid='name-create-entry'] .plus {
   bottom: 12px;
 }
 
-html[data-platform='android'] .item:has(> [data-testid='codex-row-menu']) {
+html[data-platform='android'] .item:has(> [data-testid='codex-row-menu']),
+html[data-platform='android'] .item:has(> [data-testid='research-row-menu']),
+html[data-platform='android'] .item:has(> [data-testid='collection-menu']) {
   display: flex;
   align-items: center;
 }
 
-html[data-platform='android'] [data-testid='codex-row'] {
+html[data-platform='android'] [data-testid='codex-row'],
+html[data-platform='android'] [data-testid='research-row'],
+html[data-platform='android'] [data-testid='collection-row'] {
   flex: 1;
   min-width: 0;
 }
 
 html[data-platform='android'] .tree .row .more,
-html[data-platform='android'] [data-testid='codex-row-menu'] {
+html[data-platform='android'] [data-testid='codex-row-menu'],
+html[data-platform='android'] [data-testid='research-row-menu'],
+html[data-platform='android'] [data-testid='collection-menu'] {
   position: relative;
   top: auto;
   right: auto;
@@ -882,12 +888,16 @@ html[data-platform='android'] [data-testid='codex-row-menu'] {
   place-items: center;
 }
 
-html[data-platform='android'] [data-testid='codex-row-menu'] {
+html[data-platform='android'] [data-testid='codex-row-menu'],
+html[data-platform='android'] [data-testid='research-row-menu'],
+html[data-platform='android'] [data-testid='collection-menu'] {
   margin-right: 4px;
 }
 
 html[data-platform='android'] .tree .row .more::after,
-html[data-platform='android'] [data-testid='codex-row-menu']::after {
+html[data-platform='android'] [data-testid='codex-row-menu']::after,
+html[data-platform='android'] [data-testid='research-row-menu']::after,
+html[data-platform='android'] [data-testid='collection-menu']::after {
   content: '';
   position: absolute;
   inset: 0 -8px;
@@ -3015,6 +3025,35 @@ html[data-platform='android'] [data-testid='outliner-row-drawer'] [data-testid='
   min-height: 44px;
   height: 44px;
   margin: -4px -4px -4px 2px;
+}
+
+html[data-platform='android'] [data-testid='codex-view'] [data-testid='cast-list-row'] {
+  padding-right: 48px;
+}
+
+html[data-platform='android'] [data-testid='codex-view'] [data-testid='cast-row-menu'] {
+  opacity: 1;
+  min-width: 44px;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+}
+
+html[data-platform='android'] [data-testid='codex-view'] .row-more {
+  right: -8px;
+}
+
+html[data-platform='android'] [data-testid='codex-view'] .card-menu-anchor {
+  top: 4px;
+  right: 4px;
+}
+
+html[data-platform='android'] [data-testid='family-panel'] .ctools {
+  opacity: 1;
+}
+
+html[data-platform='android'] [data-testid='plot-grid'] .more {
+  opacity: 1;
 }
 
 @keyframes kalem-m-sheet-up {

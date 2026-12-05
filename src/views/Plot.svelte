@@ -677,9 +677,8 @@
     gap: 4px 12px;
     min-width: 0;
     background: color-mix(in oklch, var(--akari) 7%, var(--bg-drawer));
-    border: 1px solid color-mix(in oklch, var(--akari) 38%, var(--line));
-    border-left: 2.5px solid var(--akari);
-    border-radius: 2px;
+    border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
+    border-radius: 3px;
     font-size: 13px;
     color: var(--ink-2);
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { focusSelect } from '../../actions/focusSelect';
+  import { longPress } from '../../actions/longPress';
   import { isImeKey } from '../../editor/ime';
   import { t, type MessageKey } from '../../i18n';
   import type { CodexEntry, Ink } from '../../ipc';
@@ -291,6 +292,11 @@
                   onclick={() => void openEntry(entry.id)}
                   ondblclick={() => (codex.renamingId = entry.id)}
                   onkeydown={(e) => onRowKey(e, entry)}
+                  oncontextmenu={(e) => {
+                    e.preventDefault();
+                    menuFor = entry.id;
+                  }}
+                  use:longPress={{ enabled: codex.renamingId !== entry.id, onPress: () => (menuFor = entry.id) }}
                 >
                   {#if entry.portrait && assets.has(entry.portrait)}
                     <CodexPortrait {entry} size="xs" decorative />

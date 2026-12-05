@@ -3,6 +3,7 @@
   import { tick } from 'svelte';
   import { sortable } from '../../actions/sortable';
   import { focusSelect } from '../../actions/focusSelect';
+  import { longPress } from '../../actions/longPress';
   import { isImeKey } from '../../editor/ime';
   import { t } from '../../i18n';
   import { binder } from '../../stores/binder.svelte';
@@ -397,6 +398,7 @@
               e.preventDefault();
               menuFor = id;
             }}
+            use:longPress={{ enabled: binder.renamingId !== id, onPress: () => (menuFor = id) }}
           >
             {#if os === 'android'}
               <span
@@ -444,6 +446,7 @@
               class="more"
               class:shown={menuFor === id}
               data-no-drag
+              data-no-longpress
               data-testid="binder-node-menu"
               tabindex="-1"
               aria-label={t('binder.actions', { title: row.node.title })}
@@ -502,6 +505,7 @@
         e.preventDefault();
         trashMenuFor = node.id;
       }}
+      use:longPress={{ onPress: () => (trashMenuFor = node.id) }}
     >
       <IconTile icon={kind ? codex.iconFor(kind) : node.kind === 'folder' ? 'folder' : 'doc'} tint="trash" />
       <span class="lbl">{node.title}</span>

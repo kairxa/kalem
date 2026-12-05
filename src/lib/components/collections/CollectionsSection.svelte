@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { focusSelect } from '../../actions/focusSelect';
+  import { longPress } from '../../actions/longPress';
   import { isImeKey } from '../../editor/ime';
   import { t } from '../../i18n';
   import type { Collection } from '../../ipc';
@@ -109,6 +110,11 @@
             title={c.kind === 'smart' ? t('collections.smart') : t('collections.manual')}
             onclick={() => board.open({ kind: 'collection', id: c.id })}
             onkeydown={(e) => onRowKey(e, c)}
+            oncontextmenu={(e) => {
+              e.preventDefault();
+              menuFor = c.id;
+            }}
+            use:longPress={{ enabled: collections.renamingId !== c.id, onPress: () => (menuFor = c.id) }}
           >
             <IconTile icon={c.kind === 'smart' ? 'research' : 'collection'} tint={c.color} />
             <span class="lbl">{c.name}</span>

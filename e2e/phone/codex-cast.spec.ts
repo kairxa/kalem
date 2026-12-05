@@ -57,5 +57,56 @@ test.describe('Phone Cast & World gallery', () => {
     await summary.click();
     await expect(page.getByTestId('phone-entry-details')).toHaveAttribute('open', '');
     await expect(page.getByTestId('entry-summary')).toBeFocused();
+
+    await page.getByTestId('entry-trash').click();
+    await expect(page.getByTestId('codex-view')).toBeVisible();
+    await expect(page.getByTestId('cast-list-row')).toHaveCount(7);
+  });
+
+  test('Cast & world rows and cards expose overflow menu and touch long-press to rename or trash', async ({ page }) => {
+    await openMobileSample(page);
+    await openMobileContents(page);
+    await page.getByTestId('codex-browse').click();
+    await expect(page.getByTestId('cast-list-row')).toHaveCount(7);
+
+    await page.getByTestId('cast-new').click();
+    await page.getByTestId('cast-new-menu').getByRole('menuitem', { name: 'Character' }).click();
+    await page.getByTestId('entry-back-cast').click();
+    await expect(page.getByTestId('cast-list-row')).toHaveCount(8);
+
+    const newRow = page.locator('li.list-item').filter({ hasText: 'New character' }).first();
+    const menuBtn = newRow.getByTestId('cast-row-menu');
+    await expect(menuBtn).toBeVisible();
+    const box = await menuBtn.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+
+    await menuBtn.click();
+    await expect(page.getByTestId('cast-entry-menu')).toBeVisible();
+    await page.getByTestId('cast-entry-menu').getByRole('menuitem', { name: 'Rename' }).click();
+    const input = page.getByTestId('cast-rename-input');
+    await expect(input).toBeVisible();
+    await input.fill('Temp Harbourmaster');
+    await input.press('Enter');
+    await expect(page.getByTestId('cast-list-row').filter({ hasText: 'Temp Harbourmaster' })).toBeVisible();
+
+    const renamedRow = page.locator('li.list-item').filter({ hasText: 'Temp Harbourmaster' }).first();
+    await renamedRow.getByTestId('cast-list-row').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const down = new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 7,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: r.left + 40,
+        clientY: r.top + r.height / 2,
+      });
+      el.dispatchEvent(down);
+    });
+    await expect(page.getByTestId('cast-entry-menu')).toBeVisible({ timeout: 2000 });
+    await page.getByTestId('cast-entry-menu').getByRole('menuitem', { name: 'Move to trash' }).click();
+    await expect(page.getByTestId('cast-list-row')).toHaveCount(7);
   });
 });

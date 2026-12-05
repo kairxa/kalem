@@ -302,8 +302,7 @@
     resize: vertical;
     background: color-mix(in oklab, var(--bg) 50%, transparent);
     border: 1px solid var(--line-soft);
-    border-left: 1.5px solid var(--line);
-    border-radius: 2px;
+    border-radius: 3px;
     padding: 5px 8px;
     font-family: var(--serif);
     font-style: italic;

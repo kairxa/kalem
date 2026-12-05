@@ -1,9 +1,12 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { isBuiltin, type KindKey } from '../lib/codex/kinds';
+  import { focusSelect } from '../lib/actions/focusSelect';
+  import { longPress } from '../lib/actions/longPress';
+  import { customId, entryKey, isBuiltin, type KindKey } from '../lib/codex/kinds';
   import { importPortraitFile } from '../lib/codex/portrait';
   import { isImageFile } from '../lib/editor/insertImage';
   import { t, type MessageKey } from '../lib/i18n';
+  import { isImeKey } from '../lib/editor/ime';
   import type { CodexEntry } from '../lib/ipc';
   import { mobile } from '../lib/mobile/hooks.svelte';
   import { assets } from '../lib/stores/assets.svelte';
@@ -49,6 +52,9 @@
   let newMenu = $state(false);
   let newButton = $state<HTMLButtonElement>();
   let dropTarget = $state<string | null>(null);
+  let menuFor = $state<string | null>(null);
+  let renamingId = $state<string | null>(null);
+  let renameDraft = $state('');
 
   const layout = $derived(userLayout ?? (mobile.isPhone ? 'list' : 'grid'));
 
@@ -135,6 +141,67 @@
         run: () => (ui.templatePicker = { for: 'entry' }),
       },
     ];
+  }
+
+  function kindPatch(kind: KindKey) {
+    const id = customId(kind);
+    return id === null ? { kind: kind as Exclude<CodexEntry['kind'], 'custom'> } : { kind: 'custom' as const, custom_kind: id };
+  }
+
+  function startRename(e: CodexEntry) {
+    renamingId = e.id;
+    renameDraft = e.title;
+  }
+
+  async function commitRename(id: string) {
+    if (renamingId !== id) return;
+    const next = renameDraft.trim();
+    renamingId = null;
+    if (next) await codex.rename(id, next);
+  }
+
+  function onRenameKey(e: KeyboardEvent, id: string) {
+    if (isImeKey(e)) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void commitRename(id);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      renamingId = null;
+    }
+    e.stopPropagation();
+  }
+
+  function entryMenuItems(e: CodexEntry): MenuItem[] {
+    return [
+      { id: 'open', label: t('codex.open'), run: () => void openEntry(e.id) },
+      { id: 'rename', label: t('codex.rename'), run: () => startRename(e) },
+      {
+        kind: 'group',
+        id: 'kind',
+        label: t('codex.kind'),
+        value: codex.labelFor(entryKey(e)),
+        swatch: 'dot',
+        choices: codex.allKeys().map((kind) => ({
+          id: kind,
+          label: codex.labelFor(kind),
+          checked: kind === entryKey(e),
+          tint: isBuiltin(kind) ? codex.iconFor(kind) : codex.inkFor(kind),
+          data: { kind },
+          run: () => {
+            if (kind !== entryKey(e)) void codex.set(e.id, kindPatch(kind));
+          },
+        })),
+      },
+      { id: 'template', label: t('codex.saveAsTemplate'), run: () => void codex.saveTemplate(e.id, e.title) },
+      { id: 'trash', label: t('codex.trash'), run: () => void codex.trash(e.id), danger: true, separator: true },
+    ];
+  }
+
+  function onEntryContextMenu(e: MouseEvent, id: string) {
+    if ((e.target as Element).closest('input, [role="menu"]')) return;
+    e.preventDefault();
+    menuFor = id;
   }
 
   function onDragOver(e: DragEvent, entryId: string) {
@@ -348,33 +415,78 @@
                   {#each group.entries as entry (entry.id)}
                     {@const sub = entrySubtitle(entry)}
                     {@const fact = firstMetaFact(entry)}
-                    <button
-                      class="card c-{inkOf(entry)}"
-                      class:compact-card={!hasPortrait}
-                      class:drop-on={dropTarget === entry.id}
-                      data-testid="cast-card"
-                      data-entry-id={entry.id}
-                      data-codex-drop
-                      onclick={() => void openEntry(entry.id)}
-                      ondragover={(e) => onDragOver(e, entry.id)}
-                      ondragleave={() => onDragLeave(entry.id)}
-                      ondrop={(e) => void onDrop(e, entry.id)}
-                    >
-                      <CodexPortrait {entry} size="card" compact={!hasPortrait} decorative />
-                      <div class="rule" aria-hidden="true"></div>
-                      <div class="card-body">
-                        <h2 class="card-title">{entry.title}</h2>
-                        {#if sub}
-                          <p class="card-sub">{sub}</p>
+                    <div class="card-wrap" class:is-menu-open={menuFor === entry.id}>
+                      <button
+                        class="card c-{inkOf(entry)}"
+                        class:compact-card={!hasPortrait}
+                        class:drop-on={dropTarget === entry.id}
+                        data-testid="cast-card"
+                        data-entry-id={entry.id}
+                        data-codex-drop
+                        oncontextmenu={(e) => onEntryContextMenu(e, entry.id)}
+                        use:longPress={{ enabled: renamingId !== entry.id, onPress: () => (menuFor = entry.id) }}
+                        onclick={() => {
+                          if (renamingId !== entry.id) void openEntry(entry.id);
+                        }}
+                        ondragover={(e) => onDragOver(e, entry.id)}
+                        ondragleave={() => onDragLeave(entry.id)}
+                        ondrop={(e) => void onDrop(e, entry.id)}
+                      >
+                        <CodexPortrait {entry} size="card" compact={!hasPortrait} decorative />
+                        <div class="rule" aria-hidden="true"></div>
+                        <div class="card-body">
+                          {#if renamingId === entry.id}
+                            <input
+                              class="cast-rename"
+                              data-testid="cast-rename-input"
+                              aria-label={t('codex.renameLabel')}
+                              bind:value={renameDraft}
+                              use:focusSelect
+                              onclick={(e) => e.stopPropagation()}
+                              onkeydown={(e) => onRenameKey(e, entry.id)}
+                              onblur={() => void commitRename(entry.id)}
+                            />
+                          {:else}
+                            <h2 class="card-title">{entry.title}</h2>
+                          {/if}
+                          {#if sub}
+                            <p class="card-sub">{sub}</p>
+                          {/if}
+                          {#if fact || entry.family.length}
+                            <div class="card-meta">
+                              {#if fact}<span class="meta-fact">{fact}</span>{/if}
+                              {#if entry.family.length}<span class="meta-fam">{t('codex.relationsCount', { n: formatNumber(entry.family.length) })}</span>{/if}
+                            </div>
+                          {/if}
+                        </div>
+                      </button>
+                      <span class="card-menu-anchor">
+                        <button
+                          type="button"
+                          class="entry-more card-more"
+                          class:shown={menuFor === entry.id}
+                          data-no-longpress
+                          data-testid="cast-row-menu"
+                          aria-label={t('codex.actions', { title: entry.title })}
+                          aria-haspopup="menu"
+                          aria-expanded={menuFor === entry.id}
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            menuFor = menuFor === entry.id ? null : entry.id;
+                          }}
+                        >
+                          <Icon name="more" size={14} />
+                        </button>
+                        {#if menuFor === entry.id}
+                          <RowMenu
+                            label={t('codex.actions', { title: entry.title })}
+                            testid="cast-entry-menu"
+                            items={entryMenuItems(entry)}
+                            onclose={() => (menuFor = null)}
+                          />
                         {/if}
-                        {#if fact || entry.family.length}
-                          <div class="card-meta">
-                            {#if fact}<span class="meta-fact">{fact}</span>{/if}
-                            {#if entry.family.length}<span class="meta-fam">{t('codex.relationsCount', { n: formatNumber(entry.family.length) })}</span>{/if}
-                          </div>
-                        {/if}
-                      </div>
-                    </button>
+                      </span>
+                    </div>
                   {/each}
                 </div>
               {:else}
@@ -383,14 +495,18 @@
                     {@const sub = entrySubtitle(entry)}
                     {@const aka = distinctAliases(entry)}
                     {@const fact = firstMetaFact(entry)}
-                    <li>
+                    <li class="list-item" class:is-menu-open={menuFor === entry.id}>
                       <button
                         class="list-row c-{inkOf(entry)}"
                         class:drop-on={dropTarget === entry.id}
                         data-testid="cast-list-row"
                         data-entry-id={entry.id}
                         data-codex-drop
-                        onclick={() => void openEntry(entry.id)}
+                        oncontextmenu={(e) => onEntryContextMenu(e, entry.id)}
+                        use:longPress={{ enabled: renamingId !== entry.id, onPress: () => (menuFor = entry.id) }}
+                        onclick={() => {
+                          if (renamingId !== entry.id) void openEntry(entry.id);
+                        }}
                         ondragover={(e) => onDragOver(e, entry.id)}
                         ondragleave={() => onDragLeave(entry.id)}
                         ondrop={(e) => void onDrop(e, entry.id)}
@@ -398,11 +514,24 @@
                         <CodexPortrait {entry} size="sm" decorative />
                         <span class="row-body">
                           <span class="row-top">
-                            <span class="row-title">{entry.title}</span>
-                            {#if aka}
+                            {#if renamingId === entry.id}
+                              <input
+                                class="cast-rename"
+                                data-testid="cast-rename-input"
+                                aria-label={t('codex.renameLabel')}
+                                bind:value={renameDraft}
+                                use:focusSelect
+                                onclick={(e) => e.stopPropagation()}
+                                onkeydown={(e) => onRenameKey(e, entry.id)}
+                                onblur={() => void commitRename(entry.id)}
+                              />
+                            {:else}
+                              <span class="row-title">{entry.title}</span>
+                            {/if}
+                            {#if aka && renamingId !== entry.id}
                               <span class="row-aka">{aka}</span>
                             {/if}
-                            {#if fact || entry.family.length}
+                            {#if (fact || entry.family.length) && renamingId !== entry.id}
                               <span class="row-leader" aria-hidden="true"></span>
                               <span class="row-right">
                                 {#if fact}<span class="row-fact">{fact}</span>{/if}
@@ -417,6 +546,30 @@
                           {/if}
                         </span>
                       </button>
+                      <button
+                        type="button"
+                        class="entry-more row-more"
+                        class:shown={menuFor === entry.id}
+                        data-no-longpress
+                        data-testid="cast-row-menu"
+                        aria-label={t('codex.actions', { title: entry.title })}
+                        aria-haspopup="menu"
+                        aria-expanded={menuFor === entry.id}
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          menuFor = menuFor === entry.id ? null : entry.id;
+                        }}
+                      >
+                        <Icon name="more" size={14} />
+                      </button>
+                      {#if menuFor === entry.id}
+                        <RowMenu
+                          label={t('codex.actions', { title: entry.title })}
+                          testid="cast-entry-menu"
+                          items={entryMenuItems(entry)}
+                          onclose={() => (menuFor = null)}
+                        />
+                      {/if}
                     </li>
                   {/each}
                 </ul>
@@ -792,13 +945,24 @@
     grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
     gap: 16px 14px;
   }
+  .card-wrap {
+    position: relative;
+    display: flex;
+    min-width: 0;
+  }
+  .card-wrap.is-menu-open,
+  .list-item.is-menu-open {
+    z-index: 6;
+  }
   .card {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     text-align: left;
     padding: 0;
     overflow: hidden;
-    border-radius: 4px;
+    border-radius: 3px;
     background: var(--bg-raise);
     border: 1px solid var(--line-soft);
     box-shadow: 0 8px 18px -16px var(--shadow);
@@ -887,6 +1051,9 @@
     min-width: 0;
   }
   .list li {
+    position: relative;
+    display: flex;
+    align-items: center;
     min-width: 0;
   }
   .list li:not(:last-child) {
@@ -896,6 +1063,7 @@
     border-bottom-color: transparent;
   }
   .list-row {
+    flex: 1;
     width: calc(100% + 22px);
     margin-inline: -11px;
     min-width: 0;
@@ -908,6 +1076,58 @@
     text-align: left;
     overflow: hidden;
     transition: background-color 0.15s, border-color 0.15s;
+  }
+  .card-menu-anchor {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 2;
+  }
+  .entry-more {
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+    color: var(--ink-3);
+    opacity: 0;
+    transition: opacity 0.15s, background-color 0.15s, color 0.15s;
+  }
+  .card-more {
+    width: 26px;
+    height: 26px;
+    background: color-mix(in oklch, var(--bg-raise) 82%, transparent);
+    border: 1px solid color-mix(in oklch, var(--line-soft) 70%, transparent);
+  }
+  .row-more {
+    position: absolute;
+    right: -4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+  }
+  .card-wrap:hover .entry-more,
+  .card-wrap:focus-within .entry-more,
+  .list-item:hover .entry-more,
+  .list-item:focus-within .entry-more,
+  .entry-more.shown {
+    opacity: 1;
+  }
+  .entry-more:hover,
+  .entry-more.shown {
+    background: var(--bg-hover);
+    color: var(--ink);
+  }
+  .cast-rename {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 6px;
+    border: 1px solid color-mix(in oklch, var(--akari) 60%, var(--line));
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 15px;
+    outline: none;
   }
   .list-row:hover {
     background: var(--bg-raise);

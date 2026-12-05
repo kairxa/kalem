@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { autosize } from '../../actions/autosize';
+  import { longPress } from '../../actions/longPress';
   import { isImeKey } from '../../editor/ime';
   import { t } from '../../i18n';
   import type { BinderNode } from '../../ipc';
@@ -126,6 +127,7 @@
     e.preventDefault();
     onmenu(true);
   }}
+  use:longPress={{ enabled: !editing, onPress: () => onmenu(true) }}
   onclick={(e) => {
     if (os !== 'android' || editing) return;
     const el = e.target as Element;
@@ -214,6 +216,7 @@
     class:shown={!!menu}
     tabindex="-1"
     data-no-drag
+    data-no-longpress
     data-testid="card-menu"
     aria-label={t('binder.actions', { title: node.title })}
     aria-haspopup="menu"

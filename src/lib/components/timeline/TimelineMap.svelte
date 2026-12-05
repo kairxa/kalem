@@ -1171,9 +1171,8 @@
     gap: 4px;
     padding: 4px 7px;
     background: color-mix(in oklab, var(--bg-drawer) 76%, transparent);
-    border: 1px dotted var(--line);
-    border-left: 1.5px dashed var(--c, var(--line));
-    border-radius: 2px;
+    border: 1px dashed var(--line);
+    border-radius: 3px;
     color: var(--ink-3);
     font-size: 11px;
     white-space: nowrap;

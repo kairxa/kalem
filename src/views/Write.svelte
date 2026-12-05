@@ -346,6 +346,14 @@
       input?.focus();
     });
   }
+
+  async function trashPhoneEntry(id: string): Promise<void> {
+    const ok = await codex.trash(id);
+    if (ok && ui.codexReturn) {
+      ui.codexReturn = false;
+      ui.view = 'codex';
+    }
+  }
 </script>
 
 <svelte:window oncontextmenu={onWindowContextmenu} />
@@ -502,6 +510,16 @@
               <summary>{t('codex.details')}</summary>
               <div class="phone-entry-fields">
                 <EntryFields {entry} />
+                <div class="phone-entry-danger">
+                  <button
+                    type="button"
+                    class="phone-entry-trash"
+                    data-testid="entry-trash"
+                    onclick={() => void trashPhoneEntry(entry.id)}
+                  >
+                    <Icon name="trash" size={14} />{t('codex.trash')}
+                  </button>
+                </div>
               </div>
             </details>
           {/key}
@@ -837,6 +855,22 @@
   }
   .phone-entry-fields {
     padding-top: 14px;
+  }
+  .phone-entry-danger {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .phone-entry-trash {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 8px;
+    margin-left: -8px;
+    border-radius: 4px;
+    font-size: 13.5px;
+    color: var(--shu);
   }
   .entry-narrow {
     margin: 4px 0 24px;

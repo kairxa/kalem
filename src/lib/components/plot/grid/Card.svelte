@@ -390,8 +390,7 @@
     padding: 4px 8px;
     background: color-mix(in oklab, var(--bg-drawer) 88%, transparent);
     border: 1px dashed var(--line);
-    border-left: 2px solid var(--prim-c, var(--line));
-    border-radius: 0 2px 2px 0;
+    border-radius: 3px;
     box-shadow: none;
     color: var(--ink-2);
     font-size: 12.5px;
@@ -399,7 +398,6 @@
   .echo:hover,
   .echo:global(.is-lit) {
     border-color: var(--akari);
-    border-left-color: var(--akari);
     background: color-mix(in oklab, var(--bg-drawer) 88%, transparent);
     color: var(--ink);
   }

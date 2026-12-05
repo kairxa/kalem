@@ -663,10 +663,20 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1px;
     border: 1px solid var(--line-soft);
-    border-left: 2px solid color-mix(in oklch, var(--c) 72%, transparent);
     border-radius: 3px;
     background: var(--line-soft);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, white 3.5%, transparent),
+      0 1px 1px color-mix(in oklch, var(--shadow) 35%, transparent),
+      0 10px 22px -16px color-mix(in oklch, var(--shadow) 80%, transparent);
     overflow: hidden;
+  }
+  :global(html[data-theme-id='utsuwa-light']) .colophon-box {
+    border-color: var(--line);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, white 65%, transparent),
+      0 1px 2px color-mix(in oklch, var(--shadow) 22%, transparent),
+      0 10px 22px -18px color-mix(in oklch, var(--shadow) 42%, transparent);
   }
   .field {
     display: flex;

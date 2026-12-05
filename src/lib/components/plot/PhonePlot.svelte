@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import { longPress } from '../../actions/longPress';
   import { unfold } from '../../actions/motion';
   import { t } from '../../i18n';
   import type { BinderNode, PlotlineDef, PlotStructure } from '../../ipc';
@@ -753,6 +754,7 @@
                       class="pc-main"
                       data-testid="plot-phone-card-open"
                       onclick={() => onCardTap(node)}
+                      use:longPress={{ enabled: renamingId !== node.id && !armedBeat, onPress: () => (menuId = node.id) }}
                     >
                       {#if beatDef && structure}
                         <span class="pc-beat" data-testid="plot-card-beat">

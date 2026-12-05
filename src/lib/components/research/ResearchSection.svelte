@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { focusSelect } from '../../actions/focusSelect';
+  import { longPress } from '../../actions/longPress';
   import { isImeKey } from '../../editor/ime';
   import { t } from '../../i18n';
   import type { ResearchItem } from '../../ipc';
@@ -195,6 +196,11 @@
               if (item.kind === 'note') research.renamingId = item.id;
             }}
             onkeydown={(e) => onRowKey(e, item)}
+            oncontextmenu={(e) => {
+              e.preventDefault();
+              menuFor = item.path;
+            }}
+            use:longPress={{ enabled: !item.id || research.renamingId !== item.id, onPress: () => (menuFor = item.path) }}
           >
             <IconTile icon={iconOf(item)} tint="research" />
             <span class="lbl" data-testid="research-row-title">{item.title}</span>

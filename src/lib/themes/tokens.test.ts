@@ -153,6 +153,36 @@ describe('no colour outside the token list (P2 #1)', () => {
     expect([...unknown]).toEqual([]);
   });
 
+  it('no rounded card or container uses a thick/accent left-border highlight', () => {
+    const found: string[] = [];
+    for (const p of files) {
+      if (!/\.(svelte|css)$/.test(p)) continue;
+      const rel = relative(root, p);
+      const text = readFileSync(p, 'utf8');
+      const blocks = p.endsWith('.svelte') ? [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]) : [text];
+      for (const css of blocks) {
+        for (const m of css.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
+          const sel = m[1].replace(/\s+/g, ' ').trim();
+          const body = m[2];
+          const rad = body.match(/border-radius\s*:\s*([^;]+)/);
+          if (!rad) continue;
+          const rval = rad[1].trim();
+          if (/^(?:0(?:px)?|50%|999px)$/.test(rval)) continue;
+          const bl = body.match(/border-left\s*:\s*([^;]+)/);
+          if (bl) {
+            const bval = bl[1].trim();
+            if (!/^(?:0|none)$/.test(bval) && !/^1px\s+solid\s+var\(--line/.test(bval)) {
+              found.push(`${rel}: ${sel} { border-left: ${bval} }`);
+            }
+          }
+          const ins = body.match(/inset\s+([2-9]\d*(?:\.\d+)?|1\.[5-9]\d*)px\s+0\s+0/);
+          if (ins) found.push(`${rel}: ${sel} { box-shadow: ${ins[0]} }`);
+        }
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
   it('the scan bites: a stray literal is found', () => {
     expect('color: #a0b0c0; background: oklch(0.5 0.1 70)'.match(LITERAL)).toHaveLength(2);
     expect('var(--ink) #fff8'.match(LITERAL)).toEqual(['#fff8']);
