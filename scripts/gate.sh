@@ -1060,8 +1060,8 @@ inputs_of() {
       # import insta snapshots, the theme tests e2e/fixtures/themes, boot.test.ts index.html
       printf '%s\n' src public src-tauri/resources src-tauri/tests/fixtures docs/themes.md \
         src-tauri/src/core/guide.rs src-tauri/src/core/tests/snapshots e2e/fixtures index.html \
-        design-demos/3-designer.html vite.config.ts svelte.config.js tsconfig.json package.json \
-        bun.lock "$SELF" ;;
+        tools/packs/id-grammar-rules.json design-demos/3-designer.html vite.config.ts \
+        svelte.config.js tsconfig.json package.json bun.lock "$SELF" ;;
     "i18n lint")
       # the harness vitest (scripts/**, whose tests read src/ and the names/fixtures/tauri config;
       # startup-trend.test.ts imports e2e/real/startup.js; check-noai.test.ts runs its --self-test,
@@ -1078,7 +1078,7 @@ inputs_of() {
       printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
         src/lib/research/opens.ts e2e/fixtures \
         index.html src public src-tauri/resources src-tauri/tests/fixtures docs/themes.md \
-        src-tauri/src/core/guide.rs src-tauri/src/core/tests/snapshots \
+        src-tauri/src/core/guide.rs src-tauri/src/core/tests/snapshots tools/packs/id-grammar-rules.json \
         design-demos/3-designer.html vite.config.ts svelte.config.js tsconfig.json bun.lock "$SELF" ':(exclude)src-tauri/gen/android' ;;
     "exe + setup exist")
       # the ls of the flavour outputs is inline here (it judges build outputs through files_id,
