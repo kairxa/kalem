@@ -190,7 +190,7 @@ impl ActiveKeyExchange for ActiveX25519MlKem768 {
             return Err(INVALID_KEY_SHARE);
         }
         let (mlkem_ct_bytes, x25519_share) = peer_pub_key.split_at(MLKEM768_CT_LEN);
-        let cl = self.classical.complete(x25519_share)?;
+        let cl = ActiveKeyExchange::complete(self.classical, x25519_share)?;
         let ct: Ciphertext<MlKem768> = mlkem_ct_bytes.try_into().map_err(|_| INVALID_KEY_SHARE)?;
         let pq_ss = Zeroizing::new(self.dk.decapsulate(&ct));
 
@@ -210,7 +210,7 @@ impl ActiveKeyExchange for ActiveX25519MlKem768 {
         self: Box<Self>,
         peer_pub_key: &[u8],
     ) -> Result<SharedSecret, Error> {
-        self.classical.complete(peer_pub_key)
+        ActiveKeyExchange::complete(self.classical, peer_pub_key)
     }
 
     fn pub_key(&self) -> &[u8] {
@@ -373,7 +373,7 @@ mod tests {
 
         let completed = X25519MLKEM768.start_and_complete(active.pub_key()).unwrap();
         assert_eq!(completed.pub_key.len(), MLKEM768_CT_LEN + X25519_LEN);
-        let client_secret = active.complete(&completed.pub_key).unwrap();
+        let client_secret = ActiveKeyExchange::complete(active, &completed.pub_key).unwrap();
         assert_eq!(
             client_secret.secret_bytes().len(),
             MLKEM768_SS_LEN + X25519_LEN
@@ -390,7 +390,7 @@ mod tests {
         assert!(X25519MLKEM768.usable_for_version(ProtocolVersion::TLSv1_3));
 
         let active2 = X25519MLKEM768.start().unwrap();
-        assert!(active2.complete(&[0u8; 32]).is_err());
+        assert!(ActiveKeyExchange::complete(active2, &[0u8; 32]).is_err());
     }
 
     #[test]

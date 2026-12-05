@@ -596,7 +596,7 @@
     }
   }
   .chip:focus-visible {
-    outline: 1.5px solid var(--focus-ring);
+    outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
     background: var(--bg-hover);
   }
