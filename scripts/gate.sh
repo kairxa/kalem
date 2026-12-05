@@ -68,7 +68,7 @@ real_disk_timing() {
 }
 
 BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-sync-(engine|crypto)/Cargo\.toml|crates/kalem-installer/|(\.cargo|src-tauri/\.cargo)/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|core/ai|mcp|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|scripts/(build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-staging\.sh|build-receipt\.ts|web-build\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
-ANDROID_PATHS='^(src-tauri/(gen/android/|src/mobile/|tauri\.android\.conf\.json$)|scripts/(android-[^/]+|build-android\.sh|sign-android\.sh|check-android[^/]+)$)'
+ANDROID_PATHS='^(src-tauri/(gen/android/|src/mobile/|tauri\.android\.conf\.json$)|scripts/(android-[^/]+|web-build\.ts|build-android\.sh|sign-android\.sh|check-android[^/]+)$)'
 android_paths_changed() {
   local changed
   changed=$({ git diff --name-only --no-renames HEAD -- . && git ls-files -o --exclude-standard; }) || return 0
@@ -440,9 +440,15 @@ remote_build_conf() {
   printf '%s/remote-build.conf\n' "$s"
 }
 remote_build_runner() { remote_e2e_runner "${1:-$(remote_build_conf)}"; }
+remote_build_env_overrides() {
+  env | LC_ALL=C sort |
+    grep -E '^(KALEM_|TAURI_|VITE_|RUST|CARGO_|XWIN_|NODE_|INSTA_|PROPTEST_|TS_RS_|CI=|TF_BUILD=|TZ=|LANG=|LC_)' |
+    grep -vE '^(KALEM_CHECK_STATE|KALEM_CHECK_LOGS|KALEM_ANDROID_ROOT|KALEM_ANDROID_MIN_FREE_GB|KALEM_E2E_OUT|KALEM_E2E_REPORT|KALEM_E2E_PORT|KALEM_E2E_AI_PORT|KALEM_MIN_FREE_GB|KALEM_MAX_TARGET_GB|KALEM_HOOK_BUDGET|KALEM_STOP_MAX_BLOCKS|KALEM_SYNC_''STAGING_SECRET_FILE|KALEM_SYNC_SEEN_FILE|KALEM_SYNC_REQUIRE_FAKE|KALEM_SYNC_DIR|KALEM_FLAVOURS_DIR|KALEM_FLAVOURS_LINUX_DIR|CARGO_TERM_COLOR|CARGO_HOME|RUSTUP_HOME|XWIN_CACHE_DIR|INSTA_UPDATE)=' |
+    grep -vE '^(LANG|LC_ALL|LC_CTYPE)=C\.UTF-8$' || true
+}
 remote_build_supports() { [ "${REMOTE_BUILD_CAPS[$1]:-0}" = 1 ]; }
 remote_build_init() {
-  local conf=$1 run_id=$2 runner err rc=0 fp_hash caps cap
+  local conf=$1 run_id=$2 runner err rc=0 fp_hash caps cap env_overrides
   REMOTE_BUILD_STATE="absent" REMOTE_BUILD_RUNNER="" REMOTE_BUILD_FILE_ID="" REMOTE_BUILD_FP_TEXT="" REMOTE_BUILD_ERR="" REMOTE_BUILD_SUFFIX=""
   REMOTE_BUILD_CAPS=()
   err=$(remote_build_runner "$conf" 2>&1 >/dev/null); rc=$?
@@ -468,6 +474,10 @@ remote_build_init() {
     REMOTE_BUILD_CAPS[build-linux]=1
     REMOTE_BUILD_CAPS[staging-build-order]=1
   fi
+  env_overrides=$(remote_build_env_overrides)
+  if [ -n "$env_overrides" ]; then
+    REMOTE_BUILD_CAPS=()
+  fi
   if REMOTE_BUILD_FP_TEXT=$("$runner" fingerprint 2>/dev/null) && [ -n "$REMOTE_BUILD_FP_TEXT" ]; then
     fp_hash=$(remote_e2e_hash_text "$REMOTE_BUILD_FP_TEXT")
     REMOTE_BUILD_SUFFIX="-remote-$REMOTE_BUILD_FILE_ID-$fp_hash"
@@ -487,7 +497,7 @@ remote_session_end() {
     fi
     rm -f "$logs/.remote-build-session"
   fi
-  if [ -n "${logs:-}" ] && [ -f "$logs/.remote-e2e-session" ]; then
+  if [ -z "${e2e_bg_pid:-}" ] && [ -n "${logs:-}" ] && [ -f "$logs/.remote-e2e-session" ]; then
     if [ -n "${run:-}" ] && e2e_runner=$(remote_e2e_runner "$(remote_e2e_conf)" 2>/dev/null); then
       "$e2e_runner" end-session --session "$run" >/dev/null 2>&1 || true
     fi
@@ -1170,6 +1180,7 @@ if [ "$plan" = 1 ]; then
   remote_conf=$(remote_build_conf)
   if remote_build_init "$remote_conf" plan >/dev/null 2>&1; then
     build_caps=$(printf '%s\n' "${!REMOTE_BUILD_CAPS[@]}" | LC_ALL=C sort | paste -sd, - | sed 's/,/, /g')
+    [ -n "$build_caps" ] || build_caps="none (host env overrides active: running locally)"
     echo "remote build: $REMOTE_BUILD_RUNNER (from $remote_conf; capabilities: $build_caps; falls back to local)"
   elif [ -e "$remote_conf" ]; then
     echo "remote build: invalid config at $remote_conf (will fall back to local)"
@@ -1402,8 +1413,15 @@ latest_pass() {
   [ -s "$history" ] || return 1
   local k=${stepkey0[$1]:-$key0}
   local lk=${step_local_key[$1]:-}
-  awk -F'\t' -v k="$k" -v lk="$lk" -v m="$mode" -v s="$1" '
-    ($1 == k || (lk != "" && $1 == lk)) && $2 == m && $4 == s && $5 != "REUSED" && $5 != "SKIP" { r = $5; id = $3; o = ($7 == "" ? "-" : $7) }
+  local base_lk=${lk:-$k}
+  awk -F'\t' -v k="$k" -v lk="$lk" -v rpfx="${base_lk}-remote-" -v m="$mode" -v s="$1" '
+    $2 == m && $4 == s && $5 != "REUSED" && $5 != "SKIP" {
+      if ($1 == k || (lk != "" && $1 == lk)) {
+        r = $5; id = $3; o = ($7 == "" ? "-" : $7)
+      } else if ($5 == "FAIL" && index($1, rpfx) == 1) {
+        r = "FAIL"; id = $3; o = "-"
+      }
+    }
     END { if (r == "PASS") { print id "\t" o; ok = 1 } exit !ok }' "$history"
 }
 
@@ -1412,7 +1430,10 @@ fails_on_key() {
   [ -s "$history" ] || { echo 0; return; }
   local k=${stepkey0[$1]:-$key0}
   local lk=${step_local_key[$1]:-}
-  awk -F'\t' -v k="$k" -v lk="$lk" -v m="$mode" -v s="$1" '($1 == k || (lk != "" && $1 == lk)) && $2 == m && $4 == s && $5 == "FAIL" { n++ } END { print n + 0 }' "$history"
+  local base_lk=${lk:-$k}
+  awk -F'\t' -v k="$k" -v lk="$lk" -v rpfx="${base_lk}-remote-" -v m="$mode" -v s="$1" '
+    ($1 == k || (lk != "" && $1 == lk) || index($1, rpfx) == 1) && $2 == m && $4 == s && $5 == "FAIL" { n++ }
+    END { print n + 0 }' "$history"
 }
 
 # can_reuse <step>: exit 0 and print the run that passed it when that PASS can stand for this
@@ -2713,6 +2734,18 @@ RUNNER
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     k-local release r13 build-win FAIL 9 - - >>"$history"
   lp_out=$(latest_pass "build-win") && fail "ledger remote/local reuse" "remote PASS reused after newer local fallback FAIL ('$lp_out')"
+  # remote FAIL on an older fingerprint shadows an earlier local PASS and still counts in fails_on_key
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    k-local release r14 build-win PASS 9 f14 - \
+    k-local-remote-r1-fp1 release r15 build-win FAIL 9 - - >"$history"
+  stepkey0["build-win"]=k-local-remote-r1-fp2
+  step_local_key["build-win"]=k-local
+  lp_out=$(latest_pass "build-win") && fail "ledger remote/local reuse" "local PASS reused after newer FAIL on old remote fingerprint ('$lp_out')"
+  [ "$(fails_on_key "build-win")" = 1 ] || fail "ledger remote/local reuse" "fails_on_key missed old remote fingerprint FAIL"
+  stepkey0["build-win"]=k-local
+  unset 'step_local_key[build-win]'
+  lp_out=$(latest_pass "build-win") && fail "ledger remote/local reuse" "local-only run reused local PASS after newer remote FAIL ('$lp_out')"
+  [ "$(fails_on_key "build-win")" = 1 ] || fail "ledger remote/local reuse" "local-only fails_on_key missed remote FAIL"
   if [ -n "$lp_lk_saved" ]; then step_local_key["build-win"]=$lp_lk_saved; else unset 'step_local_key[build-win]'; fi
   history=$lp_hist_saved mode=$lp_mode_saved stepkey0["build-win"]=$lp_key_saved
   [ "$fails" = 0 ] && ok "ledger reuse: SKIP never shadows a PASS; FAIL does; local PASS satisfies active remote key while remote isolation holds"
@@ -2891,6 +2924,12 @@ RUNNER
   cap_out=$(remote_build_dispatch "xbuild-spike" "lk-xbuild" cap_local 2>&1); cap_rc=$?
   [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] && [ ! -e "$logs/.remote-build-key-xbuild-spike" ] ||
     fail "remote caps unsupported" "unsupported step did not run locally cleanly: rc=$cap_rc"
+  # host env_id overrides (e.g. PROPTEST_CASES) force local execution instead of dropping env vars on remote
+  rm -f "$cap_dir/local-ran"
+  REMOTE_BUILD_STATE=""
+  cap_out=$(PROPTEST_CASES=100000 remote_build_dispatch "cargo clippy" "lk-clippy" cap_local 2>&1); cap_rc=$?
+  [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] ||
+    fail "remote env override" "PROPTEST_CASES did not force local execution: rc=$cap_rc out='$cap_out'"
   printf 'pass\n' >"$cap_dir/e2e-mode"
   rm -f "$cap_dir/local-ran" "$logs/.e2e-review-key-override"
   cap_out=$(remote_e2e_review_dispatch "$cap_econf" cap_local "th" "env0" "th-env0" "e2e" 2>&1); cap_rc=$?
@@ -3137,9 +3176,13 @@ fi
 # passed in this mode.
 rerun_inputs_why() {
   local row id p f r k=${stepkey0[$1]:-$key0} lk=${step_local_key[$1]:-}
+  local base_lk=${lk:-$k}
   if [ -s "$history" ]; then
-    row=$(awk -F'\t' -v k="$k" -v lk="$lk" -v m="$mode" -v s="$1" '
-      ($1 == k || (lk != "" && $1 == lk)) && $2 == m && $4 == s && $5 != "REUSED" { r = $5; id = $3 }
+    row=$(awk -F'\t' -v k="$k" -v lk="$lk" -v rpfx="${base_lk}-remote-" -v m="$mode" -v s="$1" '
+      $2 == m && $4 == s && $5 != "REUSED" {
+        if ($1 == k || (lk != "" && $1 == lk)) { r = $5; id = $3 }
+        else if ($5 == "FAIL" && index($1, rpfx) == 1) { r = "FAIL"; id = $3 }
+      }
       END { if (r != "") print r, id }' "$history")
     if [ -n "$row" ]; then
       read -r r id <<<"$row"

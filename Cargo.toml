@@ -40,3 +40,19 @@ codegen-units = 16
 lto = "thin"
 opt-level = "z"
 strip = true
+
+# Keep Sync crypto, hashing, and vendored libgit2 fast instead of optimizing them for size.
+[profile.release.package.argon2]
+opt-level = 3
+
+[profile.release.package.blake3]
+opt-level = 3
+
+[profile.release.package.chacha20poly1305]
+opt-level = 3
+
+[profile.release.package.git2]
+opt-level = 2
+
+[profile.release.package.libgit2-sys]
+opt-level = 2
