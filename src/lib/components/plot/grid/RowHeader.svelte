@@ -353,11 +353,26 @@
   .more:focus-visible {
     box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
   }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .rh {
+    padding-right: 46px;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .more {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    opacity: 1;
+  }
   .rh :global([role='menu'][data-testid='plot-row-actions']) {
     left: 4px;
   }
   .rh :global([role='menu'][data-testid='plot-row-actions']:not(.up)) {
     top: 40px;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .rh :global([role='menu'][data-testid='plot-row-actions']:not(.up)) {
+    top: 44px;
   }
   .dyes {
     position: absolute;

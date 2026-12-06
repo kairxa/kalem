@@ -432,3 +432,22 @@ test.describe('formatting marks (M5a #3)', () => {
     });
   });
 });
+
+test.describe('editor undo and redo', () => {
+  test('Ctrl+Shift+Z redoes in the main editor on Windows', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'platform', { get: () => 'Win32', configurable: true });
+    });
+    const u = await openDesk(page);
+    await u.editor.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' WinRedoProbe');
+    await expect(u.editor).toContainText('WinRedoProbe');
+
+    await page.keyboard.press('Control+z');
+    await expect(u.editor).not.toContainText('WinRedoProbe');
+
+    await page.keyboard.press('Control+Shift+Z');
+    await expect(u.editor).toContainText('WinRedoProbe');
+  });
+});

@@ -1,7 +1,8 @@
 import { expect, test } from '../fixtures';
+import { MOCK_SCRIV_SOURCE } from '../helpers/importOutline';
 import { ipcMark, mock, waitForIpc } from '../helpers/ipc';
 import { openMobileContents, openMobileSample, openMobileScene, openMobileSettings } from '../helpers/mobile';
-import { selectText } from '../helpers/ui';
+import { gotoWelcome, selectText } from '../helpers/ui';
 
 type MobileWindow = Window & {
   __kalemAndroidBack?: { press: () => boolean; isRegistered: () => boolean };
@@ -855,5 +856,38 @@ test.describe('Android Back with Sync modal sheets', () => {
     expect(previewBox).not.toBeNull();
     await page.mouse.click(previewBox!.x + 20, previewBox!.y + previewBox!.height / 2);
     await expect(page.getByTestId('settings-font-popup')).toBeVisible();
+  });
+});
+
+test.describe('Android Back with ImportSheet', () => {
+  test.use({ mockConfig: { seed: 'empty' } });
+
+  test('Android Back stays locked while import runs and dismisses the finished report cleanly', async ({ page }) => {
+    const u = await gotoWelcome(page);
+    const pressBack = () => page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press() ?? false);
+
+    await u.import.open.click();
+    await expect(u.import.sheet).toBeVisible();
+    await mock.dialog(page, MOCK_SCRIV_SOURCE);
+    await u.import.choose.click();
+    await expect(u.import.sourcePath).toHaveText(MOCK_SCRIV_SOURCE);
+
+    await mock.dialog(page, '/mock/projects');
+    await mock.holdImport(page, 1);
+    await u.import.run.click();
+    await expect(u.import.progress).toBeVisible();
+
+    expect(await pressBack()).toBe(true);
+    await expect(u.import.sheet).toBeVisible();
+    await expect(u.import.progress).toBeVisible();
+
+    await mock.releaseImport(page);
+    await expect(u.import.report).toBeVisible();
+
+    expect(await pressBack()).toBe(true);
+    await expect(u.import.sheet).toBeHidden();
+    await expect(u.editor).toBeVisible();
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-testid="write-view"]'))).toBe(true);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
   });
 });

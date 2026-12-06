@@ -46,7 +46,7 @@ KALEM_E2E_PORT=4173 KALEM_E2E_AI_PORT=4174 \
    - All 9 desktop rooms/views: `Write`, `Corkboard`, `Outliner`, `Plot` (including delegated card/slot focus + horizontal scroll), `Plan` (7-step Snowflake Plan), `Timeline` (including Filter/Unscheduled/Add Event drawers and Calendar/Guide sheets), `Codex`, `History`, and `Names`.
    - Real prose typing into manuscript scenes (both English and Indonesian EYD V probes when `locale === 'id'`) with periodic `Ctrl+S` save flushes.
    - Offline writing packs: EN & ID thesaurus popover (`Shift+F7` with curated Indonesian register/nuance notes) and grammar worker checks without errors or stuck popovers.
-   - Undo and redo (`ControlOrMeta+z` / `ControlOrMeta+Shift+z`).
+   - Undo and redo (`ControlOrMeta+z` / `ControlOrMeta+Shift+z` across macOS/Linux/Windows, plus `Control+y` on Windows/Linux).
    - All 5 built-in themes (`utsuwa-dark`, `utsuwa-light`, `paper`, `high-contrast`, `glass`).
    - Locale toggles (`en` ↔ `id`).
    - Desktop viewport resizes (`1440×900`, `1280×800`, `1180×800`, `1024×768`, `900×700`).

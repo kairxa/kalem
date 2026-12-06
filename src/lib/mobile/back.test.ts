@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { importer } from '../stores/import.svelte';
 import { revision } from '../stores/revision.svelte';
 import { ui } from '../stores/ui.svelte';
 import { createBackController, isBackLayerOpen } from './back';
@@ -17,6 +18,8 @@ describe('Android Back hands sheets their own Escape', () => {
 
   beforeEach(() => {
     ui.reset();
+    importer.running = false;
+    importer.reset();
     revision.closeCompare();
     back = createBackController();
   });
@@ -24,6 +27,8 @@ describe('Android Back hands sheets their own Escape', () => {
   afterEach(() => {
     back.destroy();
     document.body.innerHTML = '';
+    importer.running = false;
+    importer.reset();
     revision.closeCompare();
     ui.reset();
   });
@@ -75,5 +80,30 @@ describe('Android Back hands sheets their own Escape', () => {
     expect(window.__kalemAndroidBack?.press()).toBe(true);
     expect(ui.thesaurusPopover).toBeNull();
     expect(isBackLayerOpen()).toBe(false);
+  });
+
+  it('ImportSheet while running swallows Back without dismissing or dispatching Escape', () => {
+    const heard = mountSheet('import-sheet');
+    ui.importOpen = true;
+    importer.running = true;
+    expect(isBackLayerOpen()).toBe(true);
+    back.sync(isBackLayerOpen());
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(heard).toEqual([]);
+    expect(ui.importOpen).toBe(true);
+  });
+
+  it('ImportSheet when idle gets Escape when mounted and clears ui.importOpen when unmounted', () => {
+    const heard = mountSheet('import-sheet');
+    ui.importOpen = true;
+    importer.running = false;
+    back.sync(isBackLayerOpen());
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(heard.map((e) => e.key)).toEqual(['Escape']);
+    expect(ui.importOpen).toBe(true);
+
+    document.body.innerHTML = '';
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(ui.importOpen).toBe(false);
   });
 });

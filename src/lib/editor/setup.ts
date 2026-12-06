@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, redo } from '@codemirror/commands';
 import { markdownKeymap } from '@codemirror/lang-markdown';
 import { LanguageSupport } from '@codemirror/language';
 import { Compartment, EditorState, Transaction, type Extension, type StateEffect } from '@codemirror/state';
@@ -414,7 +414,15 @@ export function editorExtensions(opts: EditorOptions = {}): Extension[] {
     history(),
     drawSelection(),
     EditorView.lineWrapping,
-    imeSafeKeymap([...(opts.keys ?? []), ...formatKeymap, ...paragraphKeymap, ...markdownKeymap, ...historyKeymap, ...defaultKeymap]),
+    imeSafeKeymap([
+      ...(opts.keys ?? []),
+      { key: 'Mod-Shift-z', run: redo, preventDefault: true },
+      ...formatKeymap,
+      ...paragraphKeymap,
+      ...markdownKeymap,
+      ...historyKeymap,
+      ...defaultKeymap,
+    ]),
     compartments.dialect.of(proseDialect()),
     compartments.highlight.of(markdownHighlight),
     compartments.live.of(liveStyling),

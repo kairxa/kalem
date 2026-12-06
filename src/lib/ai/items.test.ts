@@ -10,6 +10,7 @@ import { setLocale } from '../i18n';
 import { ASK_KEY, registerTasks, taskItems, unreviewed } from './items';
 import { whileModel } from './model.svelte';
 import { aiStore } from './store.svelte';
+import { panelRef } from './tile.svelte';
 import { FakeAi, deferred } from './test/fake-ai';
 
 const IDS = ['ai-edit', 'ai-feedback', 'ai-continuity', 'ai-synopsis', 'ai-codex', 'ai-ask', 'ai-unmark'];
@@ -98,6 +99,32 @@ describe('the task items', () => {
     aiStore.overview = { ...aiStore.overview!, model: null };
     flushSync();
     expect(ids()).toEqual([]);
+  });
+
+  it('Ctrl+Shift+A does not open Ask or steal focus while a Horizon picker menuitem is focused', async () => {
+    await project.open('/home/me/lantern');
+    const off = registerTasks();
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    menu.dataset.testid = 'timeline-pin-picker';
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.setAttribute('role', 'menuitem');
+    item.textContent = 'Platform at Dusk';
+    menu.append(item);
+    document.body.append(menu);
+    item.focus();
+    try {
+      const ev = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
+      item.dispatchEvent(ev);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(ev.defaultPrevented).toBe(false);
+      expect(panelRef.tasks?.open ?? false).toBe(false);
+      expect(document.activeElement).toBe(item);
+    } finally {
+      off();
+      menu.remove();
+    }
   });
 });
 

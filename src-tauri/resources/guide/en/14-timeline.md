@@ -8,7 +8,7 @@ Long empty stretches fold away so your busy years stay readable; click a fold to
 
 Turn on Lifespans to see how old everyone is in each scene. Characters get their birth and death dates from the Codex. If someone turns up after the Codex says they died, Kalem leaves a red pencil query in the margin. Mark the scene as a memory, shift the date, or leave it for later.
 
-On a narrow window or a tablet, the Margin slides in from the right when you pick a slip, and Esc or × puts it away.
+On a narrow window or a tablet, the Margin slides in from the right when you pick a slip, and Esc or × puts it away. On a tablet, close markers along the Horizon gather under a numbered button; tap it to open a picker for the scenes or events there.
 
 Things that happen off the page, like a storm or a funeral, can go on the map too: choose Add event. They live in a small timeline.yaml file beside your book. Scenes without a date wait under Unscheduled until you give them one.
 

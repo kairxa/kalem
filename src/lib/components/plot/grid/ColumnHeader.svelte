@@ -239,11 +239,26 @@
   .more:focus-visible {
     box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
   }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .tier {
+    padding-right: 46px;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .more {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    opacity: 1;
+  }
   .ch :global([role='menu'][data-testid='plot-column-actions']) {
     right: 4px;
   }
   .ch :global([role='menu'][data-testid='plot-column-actions']:not(.up)) {
     top: 32px;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .ch :global([role='menu'][data-testid='plot-column-actions']:not(.up)) {
+    top: 44px;
   }
   @media (prefers-reduced-motion: reduce) {
     .more,

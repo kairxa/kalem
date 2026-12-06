@@ -5,6 +5,7 @@ import { editorView } from '../editor/codemirror';
 import { collections } from '../stores/collections.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
 import { history } from '../stores/history.svelte';
+import { importer } from '../stores/import.svelte';
 import { plot } from '../stores/plot.svelte';
 import { project } from '../stores/project.svelte';
 import { clip } from '../stores/research.svelte';
@@ -125,7 +126,7 @@ function handleAndroidBack(): boolean {
     return true;
   }
   if (ui.importOpen) {
-    ui.importOpen = false;
+    if (!importer.running && !escapeTo('[data-testid="import-sheet"]')) ui.importOpen = false;
     return true;
   }
   if (ui.templatePicker) {

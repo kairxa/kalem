@@ -101,6 +101,7 @@ export function registerTasks(): () => void {
   offs.push(() => style.remove());
   const key = (e: KeyboardEvent) => {
     if (!isAskKey(e) || e.isComposing || e.keyCode === 229 || !project.info) return;
+    if (e.target instanceof Element && e.target.closest('[role="menu"]')) return;
     const view = editorView();
     if (view && isComposing(view)) return;
     e.preventDefault();

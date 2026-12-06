@@ -8,7 +8,7 @@ Rentang kosong yang panjang dilipat supaya tahun-tahun yang ramai tetap mudah di
 
 Nyalakan Rentang hidup untuk melihat umur setiap tokoh di tiap adegan. Tokoh mendapat tanggal lahir dan wafatnya dari Kodeks. Kalau seseorang muncul sesudah Kodeks mencatatnya wafat, Kalem meninggalkan catatan pensil merah di margin. Tandai adegannya sebagai kenangan, geser tanggalnya, atau biarkan dulu.
 
-Di jendela sempit atau tablet, Margin muncul dari kanan saat kamu memilih slip, dan Esc atau × menutupnya lagi.
+Di jendela sempit atau tablet, Margin muncul dari kanan saat kamu memilih slip, dan Esc atau × menutupnya lagi. Di tablet, penanda yang berdekatan di Cakrawala menyatu ke tombol bernomor; ketuk tombol itu untuk membuka daftar adegan atau peristiwa di sana.
 
 Kejadian di luar halaman, seperti badai atau pemakaman, juga bisa masuk peta: pilih Tambah peristiwa. Semuanya tinggal di file kecil timeline.yaml di samping bukumu. Adegan tanpa tanggal menunggu di Belum dijadwalkan sampai kamu memberinya tanggal.
 

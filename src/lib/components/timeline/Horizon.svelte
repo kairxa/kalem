@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t } from '../../i18n';
+  import type { TimelineItem } from '../../ipc/types/TimelineItem';
   import type { TimelineSnapshot } from '../../ipc/types/TimelineSnapshot';
+  import { isMobileOs } from '../../platform';
   import { timeline } from '../../stores/timeline.svelte';
   import type { Cluster } from '../../timeline/layout';
   import { itemTitle, shortName, tintOf } from '../../timeline/text';
@@ -14,9 +17,25 @@
     onfocus: (id: string | null) => void;
     onpick: (id: string) => void;
   }
+  interface PinGroup {
+    id: string;
+    firstX: number;
+    lastX: number;
+    centerX: number;
+    width: number;
+    pins: TimelineItem[];
+  }
   let { snap, clusters, visible, flagged, onfocus, onpick }: Props = $props();
 
   const EDGE = 1.5;
+  const PIN_TOUCH = 44;
+  const PIN_HALF = PIN_TOUCH / 2;
+  const PICKER_W = 240;
+  const touchPins = isMobileOs();
+  let trackW = $state(0);
+  let openGroupId = $state<string | null>(null);
+  let bandEl = $state<HTMLElement | null>(null);
+  let pickerEl = $state<HTMLElement | null>(null);
   const span = $derived.by(() => {
     let lo = Infinity;
     let hi = -Infinity;
@@ -54,9 +73,110 @@
   const bracket = $derived(focused && span ? { left: pct(focused.from), width: Math.max(1.2, pct(focused.to) - pct(focused.from)) } : { left: EDGE * 0.4, width: 100 - EDGE * 0.8 });
   const pins = $derived(snap.items.filter((i) => i.source !== 'codex' || i.codex_field === 'date'));
   const lives = $derived(timeline.lifespans ? snap.lives.slice(0, 4) : []);
+  const touchGroups = $derived.by((): PinGroup[] => {
+    if (!touchPins || !pins.length) return [];
+    const w = trackW > 0 ? trackW : 800;
+    const maxX = Math.max(PIN_HALF, w - PIN_HALF);
+    const positioned = pins
+      .map((pin) => ({
+        pin,
+        x: Math.min(Math.max((pct(pin.start.day) / 100) * w, PIN_HALF), maxX),
+      }))
+      .sort((a, b) => a.x - b.x || a.pin.id.localeCompare(b.pin.id));
+    const groups: PinGroup[] = [];
+    for (const { pin, x } of positioned) {
+      const prev = groups.at(-1);
+      if (!prev || x - prev.lastX >= PIN_TOUCH) {
+        groups.push({ id: pin.id, firstX: x, lastX: x, centerX: x, width: PIN_TOUCH, pins: [pin] });
+      } else {
+        prev.pins.push(pin);
+        prev.lastX = x;
+        prev.centerX = (prev.firstX + prev.lastX) / 2;
+        prev.width = prev.lastX - prev.firstX + PIN_TOUCH;
+      }
+    }
+    return groups;
+  });
+  const openGroup = $derived(openGroupId ? (touchGroups.find((g) => g.id === openGroupId && g.pins.length > 1) ?? null) : null);
+
+  function pickerLeft(centerX: number): number {
+    const w = trackW > 0 ? trackW : 800;
+    return Math.min(Math.max(8, Math.round(centerX - PICKER_W / 2)), Math.max(8, w - PICKER_W - 8));
+  }
+
+  function closePicker(restoreFocus = false) {
+    const id = openGroupId;
+    openGroupId = null;
+    if (restoreFocus && id) {
+      void tick().then(() => {
+        bandEl?.querySelector<HTMLElement>(`button[data-group="${CSS.escape(id)}"]`)?.focus();
+      });
+    }
+  }
+
+  function toggleGroup(id: string) {
+    if (openGroupId === id) {
+      openGroupId = null;
+      return;
+    }
+    openGroupId = id;
+    void tick().then(() => {
+      const items = pickerEl?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+      if (!items?.length) return;
+      const active = [...items].find((el) => el.dataset.id === timeline.selected);
+      (active ?? items[0]).focus();
+    });
+  }
+
+  function onPickerKey(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closePicker(true);
+      return;
+    }
+    if (e.key === 'Tab') {
+      closePicker(false);
+      return;
+    }
+    e.stopPropagation();
+    if (e.key === 'Enter' || e.key === ' ') return;
+    const items = [...(pickerEl?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    if (!items.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const cur = items.indexOf(document.activeElement as HTMLElement);
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      items[(cur + step + items.length) % items.length].focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      items[0].focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1].focus();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.ctrlKey || e.metaKey || e.altKey) {
+      e.preventDefault();
+    }
+  }
+
+  $effect(() => {
+    if (openGroupId && !openGroup) openGroupId = null;
+  });
+
+  $effect(() => {
+    if (!openGroup) return;
+    const away = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (pickerEl?.contains(target)) return;
+      if (target instanceof Element && target.closest(`button[data-group="${CSS.escape(openGroup.id)}"]`)) return;
+      openGroupId = null;
+    };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  });
 </script>
 
-<section class="macro-band" aria-label={t('timeline.horizon')} data-testid="timeline-horizon">
+<section class="macro-band" aria-label={t('timeline.horizon')} data-testid="timeline-horizon" bind:this={bandEl}>
   <div class="macro-bar">
     <div class="macro-left">
       <span class="macro-num" aria-hidden="true">{t('timeline.horizonNum')}</span>
@@ -70,32 +190,89 @@
     </div>
     <span class="macro-hint">{t('timeline.horizonHint', { n: clusters.length })}</span>
   </div>
-  <div class="macro-track" class:no-lives={!lives.length} style:height={lives.length ? `${32 + lives.length * 12}px` : undefined}>
+  <div class="macro-track" class:no-lives={!lives.length} style:height={lives.length ? `${32 + lives.length * 12}px` : undefined} bind:clientWidth={trackW}>
     <div class="macro-axis"></div>
     {#each marks as m (m.day)}
       <div class="macro-tick" style:left="{pct(m.day)}%"><span>{m.label}</span><i></i></div>
     {/each}
     <div class="macro-bracket" style:left="{bracket.left}%" style:width="{bracket.width}%" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
-    {#each pins as p (p.id)}
-      <button
-        type="button"
-        class="m-pin c-{tintOf(p)}"
-        class:circa={p.start.circa}
-        class:warn={flagged.has(p.id)}
-        class:sel={timeline.selected === p.id}
-        class:is-cross-lit={timeline.hover === p.id}
-        class:is-dim={!!visible && !visible.has(p.id)}
-        style:left="{pct(p.start.day)}%"
-        aria-label={`${itemTitle(p)} · ${p.display}`}
-        data-testid="timeline-pin"
-        data-id={p.id}
-        tabindex="-1"
-        use:tip={`${itemTitle(p)} · ${p.display}`}
-        onpointerenter={() => (timeline.hover = p.id)}
-        onpointerleave={() => (timeline.hover = null)}
-        onclick={() => onpick(p.id)}
-      ></button>
-    {/each}
+    {#if touchPins}
+      {#each touchGroups as g (g.id)}
+        {#if g.pins.length === 1}
+          {@const p = g.pins[0]}
+          <button
+            type="button"
+            class="m-pin c-{tintOf(p)}"
+            class:circa={p.start.circa}
+            class:warn={flagged.has(p.id)}
+            class:sel={timeline.selected === p.id}
+            class:is-cross-lit={timeline.hover === p.id}
+            class:is-dim={!!visible && !visible.has(p.id)}
+            style:left="{g.centerX}px"
+            aria-label={`${itemTitle(p)} · ${p.display}`}
+            data-testid="timeline-pin"
+            data-id={p.id}
+            onclick={() => {
+              openGroupId = null;
+              onpick(p.id);
+            }}
+          ></button>
+        {:else}
+          {#each g.pins as p (p.id)}
+            <span
+              class="m-pin-dot c-{tintOf(p)}"
+              class:circa={p.start.circa}
+              class:warn={flagged.has(p.id)}
+              class:sel={timeline.selected === p.id}
+              class:is-dim={!!visible && !visible.has(p.id)}
+              style:left="{pct(p.start.day)}%"
+              data-group={g.id}
+              data-pin-id={p.id}
+              aria-hidden="true"
+            ></span>
+          {/each}
+          <button
+            type="button"
+            class="m-pin m-pin-group"
+            class:warn={g.pins.some((p) => flagged.has(p.id))}
+            class:sel={g.pins.some((p) => timeline.selected === p.id)}
+            class:is-dim={!!visible && g.pins.every((p) => !visible.has(p.id))}
+            style:left="{g.centerX}px"
+            style:width="{g.width}px"
+            aria-label={t('timeline.lane.count', { n: g.pins.length })}
+            aria-haspopup="menu"
+            aria-expanded={openGroupId === g.id}
+            data-testid="timeline-pin"
+            data-group={g.id}
+            data-count={g.pins.length}
+            onclick={() => toggleGroup(g.id)}
+          >
+            <span class="pin-badge" aria-hidden="true">{g.pins.length}</span>
+          </button>
+        {/if}
+      {/each}
+    {:else}
+      {#each pins as p (p.id)}
+        <button
+          type="button"
+          class="m-pin c-{tintOf(p)}"
+          class:circa={p.start.circa}
+          class:warn={flagged.has(p.id)}
+          class:sel={timeline.selected === p.id}
+          class:is-cross-lit={timeline.hover === p.id}
+          class:is-dim={!!visible && !visible.has(p.id)}
+          style:left="{pct(p.start.day)}%"
+          aria-label={`${itemTitle(p)} · ${p.display}`}
+          data-testid="timeline-pin"
+          data-id={p.id}
+          tabindex="-1"
+          use:tip={`${itemTitle(p)} · ${p.display}`}
+          onpointerenter={() => (timeline.hover = p.id)}
+          onpointerleave={() => (timeline.hover = null)}
+          onclick={() => onpick(p.id)}
+        ></button>
+      {/each}
+    {/if}
     {#if lives.length}
       <div class="macro-lives" aria-hidden="true">
         {#each lives as l (l.entry)}
@@ -111,10 +288,44 @@
       </div>
     {/if}
   </div>
+  {#if openGroup}
+    <div
+      class="pin-picker"
+      role="menu"
+      tabindex="-1"
+      aria-label={t('timeline.lane.count', { n: openGroup.pins.length })}
+      data-testid="timeline-pin-picker"
+      style:left="{pickerLeft(openGroup.centerX)}px"
+      bind:this={pickerEl}
+      onkeydown={onPickerKey}
+    >
+      {#each openGroup.pins as p (p.id)}
+        <button
+          type="button"
+          role="menuitem"
+          class="pin-pick c-{tintOf(p)}"
+          class:sel={timeline.selected === p.id}
+          data-testid="timeline-pin-option"
+          data-id={p.id}
+          onclick={() => {
+            openGroupId = null;
+            onpick(p.id);
+          }}
+        >
+          <span class="pin-pick-dot" aria-hidden="true"></span>
+          <span class="pin-pick-copy">
+            <span class="pin-pick-title">{itemTitle(p)}</span>
+            <span class="pin-pick-date">{p.display}</span>
+          </span>
+        </button>
+      {/each}
+    </div>
+  {/if}
 </section>
 
 <style>
   .macro-band {
+    position: relative;
     padding: 6px 0 6px;
     border-top: 3px double var(--line);
   }
@@ -171,6 +382,19 @@
     height: 1.5px;
     background: var(--akari);
   }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .cluster-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .cluster-btn[aria-pressed='true']::after {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+  }
   .macro-hint {
     font-family: var(--serif);
     font-style: italic;
@@ -188,6 +412,9 @@
   }
   .macro-track.no-lives {
     height: 36px;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .macro-track {
+    min-height: 48px;
   }
   .macro-axis {
     position: absolute;
@@ -285,6 +512,170 @@
     transition:
       transform 0.14s var(--ease),
       box-shadow 0.14s var(--ease);
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .m-pin {
+    top: 2px;
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .m-pin:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .m-pin::before {
+    top: 17px;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .m-pin::after {
+    top: 14px;
+  }
+  .m-pin-dot {
+    position: absolute;
+    top: 15px;
+    width: 12px;
+    height: 18px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    z-index: 3;
+  }
+  .m-pin-dot::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 4px;
+    width: 2.5px;
+    height: 11px;
+    transform: translateX(-50%);
+    background: var(--c, var(--ink-2));
+  }
+  .m-pin-dot::after {
+    content: '';
+    position: absolute;
+    top: 1px;
+    left: 50%;
+    width: 5.5px;
+    height: 5.5px;
+    border-radius: 50%;
+    transform: translateX(-50%);
+    background: var(--c, var(--ink-2));
+  }
+  .m-pin-dot.circa::before {
+    width: 1px;
+    background: transparent;
+    border-left: 1.5px dashed var(--nezumi);
+  }
+  .m-pin-dot.circa::after {
+    background: var(--bg);
+    border: 1.5px solid var(--nezumi);
+  }
+  .m-pin-dot.warn::before,
+  .m-pin-dot.warn::after {
+    background: var(--shu);
+  }
+  .m-pin-dot.sel::after {
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--akari) 65%, transparent);
+    transform: translateX(-50%) scale(1.22);
+  }
+  .m-pin-dot.is-dim {
+    opacity: 0.25;
+  }
+  .m-pin-group {
+    display: grid;
+    place-items: center;
+  }
+  .m-pin-group::before,
+  .m-pin-group::after {
+    display: none;
+  }
+  .pin-badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    background: var(--bg-raise);
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 4px color-mix(in oklch, var(--shadow) 35%, transparent);
+  }
+  .m-pin-group.sel .pin-badge,
+  .m-pin-group[aria-expanded='true'] .pin-badge {
+    border-color: var(--akari);
+    color: var(--akari);
+  }
+  .m-pin-group.warn .pin-badge {
+    border-color: var(--shu);
+  }
+  .pin-picker {
+    position: absolute;
+    top: calc(100% - 4px);
+    z-index: 30;
+    width: 240px;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 4px;
+    background: var(--bg-raise);
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--akari);
+    border-radius: 6px;
+    box-shadow:
+      0 16px 36px -14px var(--shadow),
+      0 2px 8px -2px color-mix(in oklch, var(--shadow) 45%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pin-pick {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    color: var(--ink);
+  }
+  .pin-pick:hover,
+  .pin-pick:focus-visible,
+  .pin-pick.sel {
+    background: color-mix(in oklch, var(--akari) 12%, transparent);
+    outline: none;
+  }
+  .pin-pick:focus-visible {
+    box-shadow: inset 0 0 0 var(--focus-ring-width) var(--focus-ring);
+  }
+  .pin-pick-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c, var(--ink-2));
+  }
+  .pin-pick-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .pin-pick-title {
+    font-size: 13px;
+    line-height: 1.25;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pin-pick-date {
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
   }
   .m-pin.circa::before {
     width: 1px;

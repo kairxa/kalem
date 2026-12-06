@@ -631,7 +631,7 @@
    "where": "Left edge: Timeline",
    "keys": "Ctrl Shift T",
    "android": {
-    "a": "Open the Timeline from the bottom bar. On a phone the scenes run down a rail by story time; tap one to set its year, month, day, and time in the sheet. On a tablet, the Margin slides in from the right.",
+    "a": "Open the Timeline from the bottom bar. On a phone the scenes run down a rail by story time; tap one to set its year, month, day, and time in the sheet. On a tablet, the Margin slides in from the right, and close markers on the Horizon gather under a numbered button that opens a picker.",
     "where": "Bottom bar: Timeline"
    }
   },
@@ -641,7 +641,7 @@
    "where": "Tepi kiri: Lini masa",
    "keys": "Ctrl Shift T",
    "android": {
-    "a": "Buka Lini masa dari bilah bawah. Di ponsel, adegan berjajar di rel menurut waktu cerita; ketuk salah satunya untuk mengatur tahun, bulan, tanggal, dan jamnya di lembar bawah. Di tablet, Margin muncul dari kanan.",
+    "a": "Buka Lini masa dari bilah bawah. Di ponsel, adegan berjajar di rel menurut waktu cerita; ketuk salah satunya untuk mengatur tahun, bulan, tanggal, dan jamnya di lembar bawah. Di tablet, Margin muncul dari kanan, dan penanda yang berdekatan di Cakrawala menyatu ke tombol bernomor untuk membuka daftar pilihan.",
     "where": "Bilah bawah: Lini masa"
    }
   }

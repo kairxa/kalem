@@ -263,7 +263,7 @@
 
   function typing(e: KeyboardEvent): boolean {
     const el = e.target as HTMLElement | null;
-    return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable || !!el.closest('[role="listbox"], [role="dialog"]'));
+    return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable || !!el.closest('[role="listbox"], [role="menu"], [role="dialog"]'));
   }
 
   function onkeydown(e: KeyboardEvent) {

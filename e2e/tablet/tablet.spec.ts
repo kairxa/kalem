@@ -214,4 +214,170 @@ test.describe('Android tablet layouts', () => {
       expect(narrowOverflow.view).toBeLessThanOrEqual(1);
     });
   });
+
+  test.describe('tablet Timeline and Plot touch targets', () => {
+    test.use({ mockConfig: { seed: 'timeline' } });
+
+    test('tablet Timeline horizon controls and Plot Grid menu buttons meet 44x44 touch targets without pin overlap', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'tablet', 'portrait tablet project only');
+      await openMobileSample(page);
+
+      await page.getByTestId('view-tab-plot').tap();
+      await expect(page.getByTestId('plot-view')).toBeVisible();
+      for (const id of ['plot-column-menu', 'plot-row-menu']) {
+        const btn = page.getByTestId(id).first();
+        await expect(btn).toBeVisible();
+        const box = await btn.boundingBox();
+        expect(box, `${id} bounding box`).not.toBeNull();
+        expect(box!.width, `${id} width >= 44`).toBeGreaterThanOrEqual(44);
+        expect(box!.height, `${id} height >= 44`).toBeGreaterThanOrEqual(44);
+      }
+
+      await page.getByTestId('view-tab-timeline').tap();
+      await expect(page.getByTestId('timeline-view')).toBeVisible();
+      await expect(page.getByTestId('timeline-horizon')).toBeVisible();
+      for (const id of ['timeline-era-all', 'timeline-era']) {
+        const btn = page.getByTestId(id).first();
+        await expect(btn).toBeVisible();
+        const box = await btn.boundingBox();
+        expect(box, `${id} bounding box`).not.toBeNull();
+        expect(box!.width, `${id} width >= 44`).toBeGreaterThanOrEqual(44);
+        expect(box!.height, `${id} height >= 44`).toBeGreaterThanOrEqual(44);
+      }
+
+      const pins = page.getByTestId('timeline-pin');
+      const pinCount = await pins.count();
+      expect(pinCount).toBeGreaterThan(1);
+      const boxes: { x: number; width: number }[] = [];
+      for (let i = 0; i < pinCount; i++) {
+        const pin = pins.nth(i);
+        await expect(pin).toBeVisible();
+        const box = await pin.boundingBox();
+        expect(box, `timeline-pin[${i}] bounding box`).not.toBeNull();
+        expect(box!.width, `timeline-pin[${i}] width >= 44`).toBeGreaterThanOrEqual(44);
+        expect(box!.height, `timeline-pin[${i}] height >= 44`).toBeGreaterThanOrEqual(44);
+        boxes.push({ x: box!.x, width: box!.width });
+      }
+      boxes.sort((a, b) => a.x - b.x);
+      for (let i = 1; i < boxes.length; i++) {
+        expect(boxes[i].x, `timeline-pin[${i}] does not overlap previous pin`).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width - 0.5);
+      }
+
+      const closeMargin = async () => {
+        const closeBtn = page.getByTestId('timeline-margin-close');
+        if (await closeBtn.isVisible().catch(() => false)) {
+          await closeBtn.tap();
+          await expect(closeBtn).toBeHidden();
+        }
+      };
+
+      let sawSingle = false;
+      let sawGrouped = false;
+      for (let i = 0; i < pinCount; i++) {
+        await closeMargin();
+        const pin = pins.nth(i);
+        const id = await pin.getAttribute('data-id');
+        if (id) {
+          sawSingle = true;
+          await pin.tap();
+          await expect(page.locator(`[data-testid="timeline-slip"][data-id="${id}"]`)).toHaveClass(/\bsel\b/);
+        } else {
+          sawGrouped = true;
+          await pin.tap();
+          const picker = page.getByTestId('timeline-pin-picker');
+          await expect(picker).toBeVisible();
+          const options = picker.getByTestId('timeline-pin-option');
+          const optCount = await options.count();
+          expect(optCount).toBeGreaterThan(1);
+          const ids: string[] = [];
+          for (let j = 0; j < optCount; j++) {
+            const optBox = await options.nth(j).boundingBox();
+            expect(optBox, `timeline-pin-option[${j}] bounding box`).not.toBeNull();
+            expect(optBox!.height, `timeline-pin-option[${j}] height >= 44`).toBeGreaterThanOrEqual(44);
+            ids.push((await options.nth(j).getAttribute('data-id'))!);
+          }
+          for (let j = 0; j < ids.length; j++) {
+            if (j > 0) {
+              await closeMargin();
+              await pin.tap();
+              await expect(picker).toBeVisible();
+            }
+            await picker.locator(`[data-testid="timeline-pin-option"][data-id="${ids[j]}"]`).tap();
+            await expect(picker).toHaveCount(0);
+            await expect(page.locator(`[data-testid="timeline-slip"][data-id="${ids[j]}"]`)).toHaveClass(/\bsel\b/);
+          }
+        }
+      }
+      expect(sawSingle, 'exercised at least one single Horizon pin').toBe(true);
+      expect(sawGrouped, 'exercised at least one grouped Horizon pin cluster').toBe(true);
+
+      for (const [title, when] of [
+        ['Harbour Storm', '1 Sep 1988'],
+        ['Ferry Refit', '1 Sep 1991'],
+        ['Dry Dock', '1 Sep 1993'],
+      ] as const) {
+        await closeMargin();
+        await page.getByTestId('timeline-add-toggle').tap();
+        await expect(page.getByTestId('timeline-add-drawer')).toBeVisible();
+        await page.getByTestId('timeline-add-title').fill(title);
+        await page.getByTestId('timeline-add-when').fill(when);
+        await page.getByTestId('timeline-add-save').tap();
+        await expect(page.getByTestId('timeline-add-drawer')).toHaveCount(0);
+      }
+      await closeMargin();
+
+      const wideGroup = page.locator('[data-testid="timeline-pin"][data-group]').first();
+      await expect(wideGroup).toBeVisible();
+      const wideGroupId = (await wideGroup.getAttribute('data-group'))!;
+      const wideBox = (await wideGroup.boundingBox())!;
+      expect(wideBox.width, 'chained group widens to cover outer dots').toBeGreaterThan(44);
+
+      const memberDots = page.locator(`.m-pin-dot[data-group="${wideGroupId}"]`);
+      const dotBoxes = await memberDots.evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+        }),
+      );
+      dotBoxes.sort((a, b) => a.cx - b.cx);
+      expect(dotBoxes.length).toBeGreaterThan(2);
+      expect(dotBoxes.at(-1)!.cx - dotBoxes[0].cx, 'outer dots sit farther apart than a single 44px button').toBeGreaterThan(44);
+
+      const picker = page.getByTestId('timeline-pin-picker');
+      for (const dot of [dotBoxes[0], dotBoxes.at(-1)!]) {
+        await page.touchscreen.tap(dot.cx, dot.cy);
+        await expect(picker).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(picker).toHaveCount(0);
+      }
+
+      const lastEra = page.getByTestId('timeline-era').last();
+      await lastEra.focus();
+      let reachedGroup = false;
+      for (let step = 0; step < 12; step++) {
+        await page.keyboard.press('Tab');
+        const activeGroup = await page.evaluate(() => document.activeElement?.getAttribute('data-group') ?? null);
+        if (activeGroup === wideGroupId) {
+          reachedGroup = true;
+          break;
+        }
+      }
+      expect(reachedGroup, 'Tab reaches the grouped Horizon trigger').toBe(true);
+      await expect(wideGroup).toBeFocused();
+
+      const selectedBefore = await page.evaluate(() => document.querySelector('[data-testid="timeline-slip"].sel')?.getAttribute('data-id') ?? null);
+      await page.keyboard.press('Enter');
+      await expect(picker).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('role'))).toBe('menuitem');
+
+      await page.keyboard.press('ArrowRight');
+      await expect(picker).toBeVisible();
+      const selectedAfterRight = await page.evaluate(() => document.querySelector('[data-testid="timeline-slip"].sel')?.getAttribute('data-id') ?? null);
+      expect(selectedAfterRight).toBe(selectedBefore);
+
+      await page.keyboard.press('Escape');
+      await expect(picker).toHaveCount(0);
+      await expect(wideGroup).toBeFocused();
+    });
+  });
 });
