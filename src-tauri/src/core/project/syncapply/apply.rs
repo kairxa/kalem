@@ -319,7 +319,10 @@ impl Shared {
             if crosses_link(disk, target, &mut HashMap::new()) {
                 return false;
             }
-            (disk.fs.clone(), disk.abs(target))
+            let Ok(path) = disk.checked_abs(target) else {
+                return false;
+            };
+            (disk.fs.clone(), path)
         };
         let Some(dir) = path.parent() else {
             return false;
@@ -354,7 +357,10 @@ impl Shared {
             if crosses_link(disk, target, &mut HashMap::new()) {
                 return false;
             }
-            (disk.fs.clone(), disk.abs(target))
+            let Ok(path) = disk.checked_abs(target) else {
+                return false;
+            };
+            (disk.fs.clone(), path)
         };
         let sidecar = path.with_extension("json");
         if !matches!(fs.is_link(&path), Ok(false)) || !matches!(fs.is_link(&sidecar), Ok(false)) {
@@ -418,9 +424,9 @@ impl Shared {
                     .flatten()
                     .is_some_and(|entry| entry.is_file && entry.size > RENAME_HASH_MAX);
                 let bytes = if large {
-                    let (fs, abs) = (guard.disk.fs.clone(), guard.disk.abs(path));
+                    let (fs, abs) = (guard.disk.fs.clone(), guard.disk.checked_abs(path));
                     drop(guard);
-                    fs.read(&abs).ok()
+                    abs.ok().and_then(|abs| fs.read(&abs).ok())
                 } else {
                     guard.disk.read_opt(path).ok().flatten()
                 }
@@ -846,7 +852,7 @@ fn probe(disk: &Disk, path: &str) -> Present {
 
 impl Disk {
     fn write_sync_payload_new(&mut self, rel: &str, bytes: &[u8]) -> crate::core::Result<()> {
-        let path = self.abs(rel);
+        let path = self.checked_abs(rel)?;
         self.fs.write_sync_payload_new_atomic(&path, bytes)?;
         self.record_write(rel, path, bytes);
         Ok(())
@@ -858,7 +864,7 @@ impl Disk {
         bytes: &[u8],
         mut guard: impl FnMut(&dyn ProjectFs, &crate::core::watch::SelfWrites) -> bool,
     ) -> crate::core::Result<bool> {
-        let path = self.abs(rel);
+        let path = self.checked_abs(rel)?;
         let mut check = || guard(&*self.fs, &self.writes);
         if !self
             .fs
@@ -871,7 +877,7 @@ impl Disk {
     }
 
     fn rename_new(&mut self, from: &str, to: &str) -> crate::core::Result<()> {
-        let (source, target) = (self.abs(from), self.abs(to));
+        let (source, target) = (self.checked_abs(from)?, self.checked_abs(to)?);
         {
             let _move = self.moves.begin();
             self.fs.rename_new(&source, &target)?;
@@ -953,6 +959,9 @@ fn apply_write(
             Present::Missing | Present::Unreadable => Outcome::Stale(None),
         };
     }
+    let Ok(abs) = disk.checked_abs(path) else {
+        return Outcome::Stale(None);
+    };
     let missing = path
         .rsplit_once('/')
         .map(|(parent, _)| missing_parents(disk, parent))
@@ -968,7 +977,6 @@ fn apply_write(
         remove_created_parents(disk, &missing);
         return Outcome::Failed(LocalFail::Locked);
     }
-    let abs = disk.abs(path);
     let mut guard_seen = None;
     let install = match expect {
         Expect::Absent => disk
@@ -1061,6 +1069,9 @@ impl Shared {
             let Ok(pre) = disk.stat(path) else {
                 return Outcome::Stale(None);
             };
+            let Ok(abs) = disk.checked_abs(path) else {
+                return Outcome::Stale(None);
+            };
             let missing = path
                 .rsplit_once('/')
                 .map(|(parent, _)| missing_parents(disk, parent))
@@ -1077,7 +1088,7 @@ impl Shared {
                 remove_created_parents(disk, &missing);
                 return Outcome::Failed(LocalFail::Locked);
             }
-            (disk.sibling(), disk.abs(path), pre, missing)
+            (disk.sibling(), abs, pre, missing)
         };
         let fs = copy_disk.fs.clone();
         let undo = || {

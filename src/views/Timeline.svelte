@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
-  import { viewFade } from '../lib/actions/motion';
+  import { reducedMotion, viewFade } from '../lib/actions/motion';
   import CalendarSheet from '../lib/components/timeline/CalendarSheet.svelte';
   import EventDrawer from '../lib/components/timeline/EventDrawer.svelte';
   import FilterDrawer from '../lib/components/timeline/FilterDrawer.svelte';
@@ -226,7 +226,7 @@
   function focusEra(id: string | null) {
     timeline.focusSeg = id;
     const seg = layout.segments.find((s) => s.id === id);
-    scroller?.scrollTo({ left: seg ? Math.max(0, seg.x - 24) : 0, behavior: 'smooth' });
+    scroller?.scrollTo({ left: seg ? Math.max(0, seg.x - 24) : 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 
   function stepEra(dir: 1 | -1) {
@@ -237,7 +237,7 @@
 
   function wholeStory() {
     timeline.focusSeg = null;
-    scroller?.scrollTo({ left: 0, behavior: 'smooth' });
+    scroller?.scrollTo({ left: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 
   function setDrawer(d: typeof timeline.drawer) {
@@ -508,7 +508,7 @@
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
-    padding: 0 24px 24px 28px;
+    padding: 0 var(--room-x-end) 24px var(--room-x);
   }
   .margin {
     min-height: 0;
@@ -554,8 +554,7 @@
     padding-bottom: calc(24px + var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px));
   }
   .head {
-    padding-top: var(--room-top);
-    padding-bottom: 4px;
+    padding: var(--room-top) 0 4px;
     container-type: inline-size;
   }
   .kicker {
@@ -628,7 +627,7 @@
   }
   .title-row h1 {
     margin-bottom: 0;
-    font-size: clamp(24px, 3.2cqi, 38px);
+    font-size: clamp(24px, 3cqi, 38px);
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
@@ -826,7 +825,8 @@
     gap: 4px 14px;
     margin: 0 0 8px;
     padding: 5px 10px;
-    border-left: 2px solid var(--akari);
+    border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
+    border-radius: 3px;
     background: color-mix(in oklch, var(--akari) 6%, transparent);
   }
   .o-txt {
@@ -957,6 +957,9 @@
     margin-left: 16px;
     margin-right: 16px;
   }
+  .tl.phone .room > :global(:is(.sub-drawer, .tray)) {
+    padding-inline: 16px;
+  }
   .tl.phone .o-act {
     min-height: 44px;
   }
@@ -986,7 +989,7 @@
   }
   @media (max-width: 900px) {
     .room {
-      padding: 0 16px 20px;
+      padding-bottom: 20px;
     }
   }
   :global(.tl-tip) {

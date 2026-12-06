@@ -35,7 +35,7 @@ pub mod trash;
 mod yamlmerge;
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
@@ -260,8 +260,30 @@ impl Disk {
 
     pub fn abs(&self, rel: &str) -> PathBuf {
         let mut p = self.root.clone();
-        p.extend(rel.split('/').filter(|s| !s.is_empty()));
+        for seg in rel.split('/') {
+            p.extend(Path::new(seg).components().filter_map(|c| match c {
+                Component::Normal(name) => Some(name),
+                _ => None,
+            }));
+        }
         p
+    }
+
+    pub(crate) fn checked_abs(&self, rel: &str) -> Result<PathBuf> {
+        let mut p = self.root.clone();
+        if rel.is_empty() {
+            return Ok(p);
+        }
+        for seg in rel.split('/') {
+            if !naming::plain_segment(seg, cfg!(windows)) {
+                return Err(Error::Invalid(format!(
+                    "unsafe project path {}",
+                    self.shown(rel)
+                )));
+            }
+            p.push(seg);
+        }
+        Ok(p)
     }
 
     pub fn format_err(&self, rel: &str, message: String) -> Error {
@@ -272,12 +294,12 @@ impl Disk {
     }
 
     pub fn read(&self, rel: &str) -> Result<Vec<u8>> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         self.fs.read(&p).map_err(|e| io_err(&p, e))
     }
 
     pub fn read_opt(&self, rel: &str) -> Result<Option<Vec<u8>>> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         match self.fs.read(&p) {
             Ok(b) => Ok(Some(b)),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -287,12 +309,12 @@ impl Disk {
     }
 
     pub fn stat(&self, rel: &str) -> Result<Option<Entry>> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         self.fs.stat(&p).map_err(|e| io_err(&p, e))
     }
 
     pub fn list(&self, rel: &str) -> Result<Vec<Entry>> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         self.fs.list(&p).map_err(|e| io_err(&p, e))
     }
 
@@ -301,7 +323,7 @@ impl Disk {
     }
 
     pub fn write(&mut self, rel: &str, bytes: &[u8]) -> Result<()> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         self.fs.write_atomic(&p, bytes)?;
         self.record_write(rel, p, bytes);
         Ok(())
@@ -309,7 +331,7 @@ impl Disk {
 
     #[cfg(feature = "sync")]
     fn write_sync_payload(&mut self, rel: &str, bytes: &[u8]) -> Result<()> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         self.fs.write_sync_payload_atomic(&p, bytes)?;
         self.record_write(rel, p, bytes);
         Ok(())
@@ -322,7 +344,7 @@ impl Disk {
     }
 
     pub fn mkdir(&mut self, rel: &str) -> Result<()> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         self.fs.create_dir_all(&p).map_err(|e| io_err(&p, e))?;
         self.writes.record(p, Expect::Present);
         self.notify(rel);
@@ -338,14 +360,14 @@ impl Disk {
         }
         self.mkdir(rel)?;
         for dir in made {
-            let parent = self.abs(dir.rsplit_once('/').map_or("", |(parent, _)| parent));
+            let parent = self.checked_abs(dir.rsplit_once('/').map_or("", |(parent, _)| parent))?;
             self.fs.sync_dir(&parent).map_err(|e| io_err(&parent, e))?;
         }
         Ok(())
     }
 
     pub fn rename(&mut self, from: &str, to: &str) -> Result<()> {
-        let (f, t) = (self.abs(from), self.abs(to));
+        let (f, t) = (self.checked_abs(from)?, self.checked_abs(to)?);
         {
             let _move = self.moves.begin();
             self.fs.rename(&f, &t)?;
@@ -428,7 +450,7 @@ impl Disk {
     }
 
     pub fn remove_dir(&mut self, rel: &str) -> Result<()> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         {
             let _move = self.moves.begin();
             self.fs.remove_dir(&p).map_err(|e| io_err(&p, e))?;
@@ -439,19 +461,19 @@ impl Disk {
     }
 
     pub fn install_appended(&mut self, rel: &str, whole: &[u8]) -> Result<()> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         self.fs.write_atomic(&p, whole)?;
         self.notify(rel);
         Ok(())
     }
 
     pub fn is_link(&self, rel: &str) -> Result<bool> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         self.fs.is_link(&p).map_err(|e| io_err(&p, e))
     }
 
     pub fn remove_link(&mut self, rel: &str) -> Result<()> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         self.fs.remove_link(&p).map_err(|e| io_err(&p, e))?;
         self.writes.record(p, Expect::Absent);
         self.changed();
@@ -460,7 +482,7 @@ impl Disk {
     }
 
     pub fn remove_file(&mut self, rel: &str) -> Result<()> {
-        let p = self.abs(rel);
+        let p = self.checked_abs(rel)?;
         self.fs.remove_file(&p).map_err(|e| io_err(&p, e))?;
         self.writes.record(p, Expect::Absent);
         self.changed();

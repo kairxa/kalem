@@ -709,3 +709,335 @@ fn feature_names_match_the_contract() {
         .collect();
     assert_eq!(got, want);
 }
+
+fn files_under(root: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let Ok(list) = std::fs::read_dir(root) else {
+        return out;
+    };
+    for e in list {
+        let e = e.unwrap();
+        let t = e.file_type().unwrap();
+        if t.is_dir() {
+            out.extend(files_under(&e.path()));
+        } else if t.is_file() {
+            out.push(e.path());
+        }
+    }
+    out
+}
+
+fn assert_no_secret(dest: &Path) {
+    for f in files_under(dest) {
+        let bytes = std::fs::read(&f).unwrap();
+        assert!(
+            !String::from_utf8_lossy(&bytes).contains("SECRET"),
+            "{} holds outside text",
+            f.display()
+        );
+    }
+}
+
+const ATTACH: &str = "{\\rtf1\\ansi Body.\\par{{\\NeXTGraphic NAME \\width100 \\height50 \\appleattachmentpadding0}\\'ac}End}";
+
+#[test]
+fn scrivener_paths_never_leave_the_source_or_the_new_project() {
+    let tmp = tempfile::tempdir().unwrap();
+    let outside = tmp.path().join("outside");
+    put(&outside, "synopsis.txt", "SECRET synopsis");
+    put(&outside, "content.rtf", "{\\rtf1\\ansi SECRET body}");
+    put(&outside, "notes.rtf", "{\\rtf1\\ansi SECRET note}");
+    std::fs::write(outside.join("content.png"), super::assets::png(4, 4)).unwrap();
+    let src = tmp.path().join("Evil.scriv");
+    let abs = outside.display().to_string();
+    let items = format!(
+        r#"<BinderItem UUID="D" Type="DraftFolder"><Title>Draft</Title><Children>
+<BinderItem UUID="../../../outside" Type="Text"><Title>Up</Title></BinderItem>
+<BinderItem UUID="{abs}" Type="Text"><Title>Absolute</Title></BinderItem>
+<BinderItem UUID="C:\Windows" Type="Text"><Title>Drive</Title></BinderItem>
+<BinderItem UUID="" Type="Text"><Title>Blank</Title></BinderItem>
+<BinderItem UUID="U1" Type="Text"><Title>Attach</Title></BinderItem>
+</Children></BinderItem>
+<BinderItem UUID="M1" Type="Image"><Title>a.x/../../../pwned</Title></BinderItem>
+<BinderItem UUID="../../../outside" Type="Image"><Title>Stolen</Title></BinderItem>"#
+    );
+    put(
+        &src,
+        "Evil.scrivx",
+        &format!("<ScrivenerProject><Binder>{items}</Binder></ScrivenerProject>"),
+    );
+    if cfg!(unix) {
+        put(&src, "Files/Data/C:\\Windows/synopsis.txt", "SECRET drive");
+    }
+    put(&src, "Files/Data/synopsis.txt", "SECRET blank");
+    put(
+        &src,
+        "Files/Data/U1/content.rtf",
+        &ATTACH.replace("NAME", "../secret.png"),
+    );
+    std::fs::write(src.join("Files/Data/secret.png"), super::assets::png(4, 4)).unwrap();
+    put(&src, "Files/Data/M1/content.", "media bytes");
+    let dest = tmp.path().join("out").join("Evil");
+    let before = stamps(&outside);
+
+    let (r, _) = run(ImportKind::Scrivener, &src, &dest, "en");
+    let report = r.unwrap();
+
+    assert_eq!(report.images, 0, "../secret.png is not read");
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|i| i.kind == ImportIssueKind::ImageMissing
+                && i.detail.as_deref() == Some("../secret.png")),
+        "{:?}",
+        report.issues
+    );
+    for title in ["Up", "Absolute", "Drive", "Blank"] {
+        assert!(
+            report
+                .issues
+                .iter()
+                .any(|i| i.kind == ImportIssueKind::Unreadable && i.item == title),
+            "{title}: {:?}",
+            report.issues
+        );
+    }
+    assert_eq!(report.research_files, 1, "only the plain media item");
+    let research: Vec<PathBuf> = files_under(&dest.join(import::RESEARCH_DIR));
+    assert_eq!(research.len(), 1, "{research:?}");
+    let name = research[0].file_name().unwrap().to_string_lossy();
+    assert!(!name.contains(['/', '\\']), "{name}");
+    assert_eq!(std::fs::read(&research[0]).unwrap(), b"media bytes");
+    for f in files_under(tmp.path()) {
+        if f.to_string_lossy().contains("pwned") {
+            assert!(
+                f.starts_with(dest.join(import::RESEARCH_DIR)),
+                "{}",
+                f.display()
+            );
+        }
+    }
+    assert_no_secret(&dest);
+    assert_eq!(stamps(&outside), before, "nothing written outside");
+}
+
+#[cfg(unix)]
+#[test]
+fn scrivener_links_out_of_the_source_are_not_followed() {
+    use std::os::unix::fs::symlink;
+    let tmp = tempfile::tempdir().unwrap();
+    let outside = tmp.path().join("outside");
+    put(&outside, "content.rtf", "{\\rtf1\\ansi SECRET body}");
+    put(&outside, "notes.rtf", "{\\rtf1\\ansi SECRET note}");
+    std::fs::write(outside.join("leak.png"), super::assets::png(4, 4)).unwrap();
+    let src = tmp.path().join("Links.scriv");
+    put(
+        &src,
+        "Links.scrivx",
+        r#"<ScrivenerProject><Binder><BinderItem UUID="D" Type="DraftFolder"><Title>Draft</Title><Children>
+<BinderItem UUID="L1" Type="Text"><Title>Linked dir</Title></BinderItem>
+<BinderItem UUID="U1" Type="Text"><Title>Linked files</Title></BinderItem>
+</Children></BinderItem></Binder></ScrivenerProject>"#,
+    );
+    std::fs::create_dir_all(src.join("Files/Data")).unwrap();
+    symlink(&outside, src.join("Files/Data/L1")).unwrap();
+    put(
+        &src,
+        "Files/Data/U1/content.rtf",
+        &ATTACH.replace("NAME", "leak.png"),
+    );
+    symlink(
+        outside.join("notes.rtf"),
+        src.join("Files/Data/U1/notes.rtf"),
+    )
+    .unwrap();
+    symlink(outside.join("leak.png"), src.join("Files/Data/U1/leak.png")).unwrap();
+    let dest = tmp.path().join("out").join("Links");
+
+    let (r, _) = run(ImportKind::Scrivener, &src, &dest, "en");
+    let report = r.unwrap();
+
+    assert_eq!(report.images, 0, "{:?}", report.issues);
+    assert_no_secret(&dest);
+
+    let data = tmp.path().join("Data.scriv");
+    put(
+        &data,
+        "Data.scrivx",
+        "<ScrivenerProject><Binder/></ScrivenerProject>",
+    );
+    std::fs::create_dir_all(data.join("Files")).unwrap();
+    symlink(&outside, data.join("Files/Data")).unwrap();
+    let (r, _) = run(
+        ImportKind::Scrivener,
+        &data,
+        &tmp.path().join("out/Data"),
+        "en",
+    );
+    assert_eq!(kind_of(r.unwrap_err()), "format");
+}
+
+#[test]
+fn scrivener_and_markdown_side_files_are_read_with_a_cap() {
+    let tmp = tempfile::tempdir().unwrap();
+    let src = tmp.path().join("Capped.scriv");
+    put(
+        &src,
+        "Capped.scrivx",
+        r#"<ScrivenerProject><Binder><BinderItem UUID="D" Type="DraftFolder"><Title>Draft</Title><Children>
+<BinderItem UUID="U1" Type="Text"><Title>Scene</Title></BinderItem>
+</Children></BinderItem>
+<BinderItem UUID="M1" Type="Image"><Title>Map</Title></BinderItem></Binder></ScrivenerProject>"#,
+    );
+    put(
+        &src,
+        "Files/Data/U1/content.rtf",
+        &ATTACH.replace("NAME", "pic.png"),
+    );
+    put(&src, "Files/Data/U1/synopsis.txt", "Short.");
+    put(&src, "Files/Data/U1/content.comments", "<Comments/>");
+    std::fs::write(src.join("Files/Data/U1/pic.png"), super::assets::png(4, 4)).unwrap();
+    std::fs::File::create(src.join("Files/Data/U1/notes.rtf"))
+        .unwrap()
+        .set_len(import::scrivener::MAX_RTF + 1)
+        .unwrap();
+    put(&src, "Files/Data/M1/content.png", "map");
+    let fs = Arc::new(FaultFs::default());
+    let dest = tmp.path().join("out").join("Capped");
+    let report = import::import(
+        fs.clone(),
+        ImportKind::Scrivener,
+        &src,
+        &dest,
+        "en",
+        &mut |_, _, _| {},
+    )
+    .unwrap();
+    assert_eq!(report.images, 1);
+    assert!(
+        report.issues.iter().any(
+            |i| i.kind == ImportIssueKind::TooLarge && i.detail.as_deref() == Some("notes.rtf")
+        ),
+        "{:?}",
+        report.issues
+    );
+    let p = open(&dest);
+    let tree = p.binder_tree().unwrap();
+    assert_eq!(by_title(&tree, "Scene").synopsis.as_deref(), Some("Short."));
+
+    let vault = tmp.path().join("Vault");
+    put(&vault, "a.md", "![big](big.png) and ![small](small.png)\n");
+    std::fs::write(vault.join("small.png"), super::assets::png(4, 4)).unwrap();
+    std::fs::File::create(vault.join("big.png"))
+        .unwrap()
+        .set_len(crate::core::assets::MAX_INPUT + 1)
+        .unwrap();
+    let md_dest = tmp.path().join("out").join("Vault");
+    let report = import::import(
+        fs.clone(),
+        ImportKind::Markdown,
+        &vault,
+        &md_dest,
+        "en",
+        &mut |_, _, _| {},
+    )
+    .unwrap();
+    assert_eq!(report.images, 1);
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|i| i.kind == ImportIssueKind::TooLarge && i.detail.as_deref() == Some("big.png")),
+        "{:?}",
+        report.issues
+    );
+
+    let plain = fs.plain_reads.lock().unwrap().clone();
+    let unbounded: Vec<&PathBuf> = plain
+        .iter()
+        .filter(|p| p.starts_with(&src) || p.starts_with(&vault))
+        .collect();
+    assert!(
+        unbounded.is_empty(),
+        "unbounded source reads: {unbounded:?}"
+    );
+}
+
+#[test]
+fn markdown_backslash_paths_stay_inside_the_source() {
+    let tmp = tempfile::tempdir().unwrap();
+    let src = tmp.path().join("Vault");
+    put(
+        &src,
+        "notes/a.md",
+        r"![a](..\\..\\secret.png) ![b](%5c..%5csecret.png) ![c](C:secret.png) ![d](sub\\..\\..\\secret.png)",
+    );
+    if cfg!(unix) {
+        for name in ["..\\..\\secret.png", "\\..\\secret.png", "C:secret.png"] {
+            std::fs::write(src.join("notes").join(name), super::assets::png(4, 4)).unwrap();
+        }
+    }
+    std::fs::write(tmp.path().join("secret.png"), super::assets::png(4, 4)).unwrap();
+    let dest = tmp.path().join("out").join("Vault");
+    let (r, _) = run(ImportKind::Markdown, &src, &dest, "en");
+    let report = r.unwrap();
+    assert_eq!(report.images, 0, "{:?}", report.issues);
+    let missing: Vec<&str> = report
+        .issues
+        .iter()
+        .filter(|i| i.kind == ImportIssueKind::ImageMissing)
+        .filter_map(|i| i.detail.as_deref())
+        .collect();
+    assert_eq!(
+        missing,
+        [
+            "sub\\..\\..\\secret.png",
+            "%5c..%5csecret.png",
+            "..\\..\\secret.png"
+        ],
+        "{:?}",
+        report.issues
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn markdown_skips_link_cycles_dangling_links_and_links_out() {
+    use std::os::unix::fs::symlink;
+    let tmp = tempfile::tempdir().unwrap();
+    put(tmp.path(), "secret.md", "SECRET text");
+    std::fs::write(tmp.path().join("secret.png"), super::assets::png(4, 4)).unwrap();
+    let src = tmp.path().join("Vault");
+    put(
+        &src,
+        "a.md",
+        "Hi ![p](pic.png) ![[pic.png]] ![q](up/secret.png)\n",
+    );
+    put(&src, "part/b.md", "Two\n");
+    symlink(&src, src.join("loop")).unwrap();
+    symlink(src.join("part"), src.join("part/again")).unwrap();
+    symlink(src.join("nowhere.md"), src.join("gone.md")).unwrap();
+    symlink(tmp.path().join("secret.md"), src.join("leak.md")).unwrap();
+    symlink(tmp.path().join("secret.png"), src.join("pic.png")).unwrap();
+    symlink(tmp.path(), src.join("up")).unwrap();
+    let dest = tmp.path().join("out").join("Vault");
+
+    let (r, _) = run(ImportKind::Markdown, &src, &dest, "en");
+    let report = r.unwrap();
+
+    assert_eq!((report.docs, report.folders), (2, 1), "{:?}", report.issues);
+    assert_eq!(report.images, 0);
+    let mut links: Vec<&str> = report
+        .issues
+        .iter()
+        .filter(|i| i.kind == ImportIssueKind::Skipped && i.detail.as_deref() == Some("link"))
+        .map(|i| i.item.as_str())
+        .collect();
+    links.sort();
+    assert_eq!(
+        links,
+        ["gone.md", "leak.md", "loop", "part/again", "pic.png", "up"]
+    );
+    assert_no_secret(&dest);
+}

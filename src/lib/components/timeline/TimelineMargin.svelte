@@ -743,15 +743,16 @@
     color: var(--ink);
   }
   .qy-box {
-    padding: 8px 10px 8px 11px;
-    border-left: 2px solid var(--shu);
+    padding: 8px 10px;
+    border: 1px solid color-mix(in oklch, var(--shu) 55%, transparent);
+    border-radius: 3px;
     background: linear-gradient(90deg, color-mix(in oklch, var(--shu) 8%, transparent), transparent 95%);
     display: flex;
     flex-direction: column;
     gap: 5px;
   }
   .qy-box.calm {
-    border-left-color: var(--line);
+    border-color: var(--line);
     background: color-mix(in oklab, var(--bg-rail) 55%, transparent);
   }
   .qy-head {

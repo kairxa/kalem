@@ -32,6 +32,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use crate::config::{Channel, EditionConfig};
 use crate::error::InstallerError;
+use crate::finish::{FinishStep, after_finish};
 use crate::i18n::Strings;
 use crate::staging::{CancelGate, StageEvent, download_and_verify};
 use crate::transport::{ChannelProbe, ChannelStatus, HttpTransport, probe_all_channels};
@@ -490,35 +491,38 @@ impl AppState {
                     Self::set_text(self.controls.status, self.strings.launching);
                     self.set_marquee(true);
                 }
-                UiEvent::Finished(Ok(())) => {
-                    self.exit_ok = true;
-                    return WindowAction::Destroy;
-                }
-                UiEvent::Finished(Err(InstallerError::Cancelled)) => {
-                    self.set_marquee(false);
-                    if self.close_on_finish {
+                UiEvent::Finished(result) => match after_finish(&result, self.close_on_finish) {
+                    FinishStep::Close => {
+                        self.exit_ok = result.is_ok();
+                        self.set_marquee(false);
                         return WindowAction::Destroy;
                     }
-                    if let Some(probe) = self.probe.clone() {
-                        self.apply_probe(probe);
-                        Self::set_text(self.controls.status, self.strings.cancelled);
+                    FinishStep::ShowCancelled => {
+                        self.set_marquee(false);
+                        if let Some(probe) = self.probe.clone() {
+                            self.apply_probe(probe);
+                            Self::set_text(self.controls.status, self.strings.cancelled);
+                        }
                     }
-                }
-                UiEvent::Finished(Err(err)) => {
-                    self.set_marquee(false);
-                    let msg = self.strings.format_error(&err);
-                    if let Some(probe) = self.probe.clone() {
-                        self.apply_probe(probe);
-                    } else {
-                        self.phase = Phase::Ready;
-                        Self::set_enabled(self.controls.cancel_btn, true);
+                    FinishStep::ShowError => {
+                        let Err(err) = result else {
+                            continue;
+                        };
+                        self.set_marquee(false);
+                        let msg = self.strings.format_error(&err);
+                        if let Some(probe) = self.probe.clone() {
+                            self.apply_probe(probe);
+                        } else {
+                            self.phase = Phase::Ready;
+                            Self::set_enabled(self.controls.cancel_btn, true);
+                        }
+                        Self::set_text(self.controls.status, &msg);
+                        action = WindowAction::ShowError {
+                            title: self.strings.error_title.to_string(),
+                            body: msg,
+                        };
                     }
-                    Self::set_text(self.controls.status, &msg);
-                    action = WindowAction::ShowError {
-                        title: self.strings.error_title.to_string(),
-                        body: msg,
-                    };
-                }
+                },
             }
         }
         action

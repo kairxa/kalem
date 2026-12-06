@@ -296,7 +296,7 @@
     container-name: history;
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
-    padding: var(--room-top) 56px 0;
+    padding: var(--room-top) var(--room-x-end) 0 var(--room-x);
   }
   .hhead {
     display: flex;
@@ -304,7 +304,6 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 16px 32px;
-    padding-left: 4px;
   }
   .name {
     min-width: 0;
@@ -629,9 +628,6 @@
     margin-top: 12vh;
   }
   @media (max-width: 900px) {
-    .history {
-      padding: var(--room-top) 24px 0;
-    }
     .versions {
       grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
       gap: 20px;
@@ -639,7 +635,6 @@
   }
   @container history (max-width: 860px) {
     .hhead {
-      padding-left: 0;
       gap: 12px 20px;
     }
     .tabs {
@@ -658,12 +653,6 @@
     .compare-col {
       padding-left: 10px;
       padding-right: 2px;
-    }
-  }
-  @media (max-width: 1120px) {
-    .history {
-      padding-left: 28px;
-      padding-right: 28px;
     }
   }
 </style>

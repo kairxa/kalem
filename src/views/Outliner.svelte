@@ -446,7 +446,7 @@
     scrollbar-color: var(--line) transparent;
   }
   .outliner-in {
-    padding: 0 64px 0 56px;
+    padding: 0 var(--room-x-end) 0 var(--room-x);
   }
   .cols {
     position: relative;
@@ -639,14 +639,9 @@
     font-size: 17px;
     color: var(--ink-3);
   }
-  @container outliner (max-width: 1040px) {
-    .outliner-in {
-      padding: 0 36px;
-    }
-  }
   @container outliner (max-width: 820px) {
     .outliner-in {
-      padding: 0 24px;
+      padding-inline: 24px;
     }
     .sort {
       padding: 9px 6px 7px;
@@ -688,9 +683,6 @@
     .outliner {
       --pad-top: var(--room-top);
       padding: var(--pad-top) 0 40px;
-    }
-    .outliner-in {
-      padding: 0 24px;
     }
   }
   @media (prefers-reduced-motion: reduce) {

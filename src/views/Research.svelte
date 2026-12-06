@@ -1,6 +1,7 @@
 <script lang="ts">
   import { convertFileSrc } from '@tauri-apps/api/core';
   import { onMount } from 'svelte';
+  import { viewFade } from '../lib/actions/motion';
   import PdfViewer from '../lib/components/research/PdfViewer.svelte';
   import { dragKind, droppedUrl } from '../lib/components/research/drop';
   import { isMobileOs } from '../lib/platform';
@@ -74,12 +75,14 @@
   {ondragleave}
   {ondrop}
   {onpaste}
+  in:viewFade
+  out:viewFade
 >
   {#if item}
     <div class="sheet" class:pdf={item.kind === 'pdf'}>
       <header class="head">
-        <div class="kicker">{t('research.title')}</div>
-        <h1 id="{uid}-title" data-testid="research-title">{item.title}</h1>
+        <div class="room-kicker kicker">{t('research.title')}</div>
+        <h1 class="room-title" id="{uid}-title" data-testid="research-title">{item.title}</h1>
         <p class="meta" data-testid="research-meta">{t(KIND_NAME[item.kind])} · {sizeText(item.bytes)}</p>
         {#if item.large}<p class="large" data-testid="research-large">{t('research.large')}</p>{/if}
       </header>
@@ -128,15 +131,13 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    width: min(100% - 48px, var(--text-w) + var(--margin-gap) + var(--margin-w));
-    margin: 0 auto;
-    padding-top: var(--room-top);
+    padding: var(--room-top) max(24px, (100% - var(--text-w) - var(--margin-gap) - var(--margin-w)) / 2) 0;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
   }
   .sheet.pdf {
-    width: 100%;
+    padding-inline: 0;
     overflow: hidden;
   }
   .sheet.pdf .head {
@@ -144,23 +145,10 @@
     margin: 0 auto;
   }
   .kicker {
-    font-size: 12px;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
     color: var(--ai);
-    min-height: 22px;
-    display: flex;
-    align-items: center;
   }
   h1 {
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: 38px;
-    line-height: 1.12;
-    letter-spacing: -0.012em;
-    margin: 14px 0 8px;
-    color: var(--ink);
-    font-variation-settings: 'opsz' 60;
+    margin-bottom: 8px;
     overflow-wrap: anywhere;
     text-wrap: balance;
   }

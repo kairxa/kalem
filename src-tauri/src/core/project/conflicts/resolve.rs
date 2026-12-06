@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::super::format::{
     CONFLICTS_DIR, FOLDER_FILE, FolderFile, PROJECT_FILE, RECOVERY_DIR, from_yaml,
 };
-use super::super::{Disk, Inner, Shared, frontmatter};
+use super::super::{Disk, Inner, Shared, frontmatter, naming};
 use super::{Sidecar, bytes_id, file_id, followed, join, list, split};
 use crate::core::diff::diff;
 use crate::core::model::{
@@ -89,15 +89,13 @@ fn json(value: &impl Serialize) -> Vec<u8> {
     serde_json::to_vec(value).expect("serializable conflict data")
 }
 
-fn safe_path(disk: &Disk, path: &str) -> Result<bool> {
+pub(in crate::core::project) fn safe_path(disk: &Disk, path: &str) -> Result<bool> {
     if path.is_empty() || path.contains(['\\', '\0']) {
         return Ok(false);
     }
     let mut prefix = String::new();
     for part in path.split('/') {
-        if matches!(part, "" | "." | "..")
-            || cfg!(windows) && (part.contains(':') || part.ends_with(['.', ' ']))
-        {
+        if !naming::plain_segment(part, cfg!(windows)) {
             return Ok(false);
         }
         prefix = join(&prefix, part);
@@ -272,10 +270,7 @@ impl Sides {
             info.path = followed(&g.store, sidecar);
         }
         let path = &info.path;
-        let blocked = [".git", CONFLICTS_DIR, RECOVERY_DIR].iter().any(|dir| {
-            path.strip_prefix(dir)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-        });
+        let blocked = crate::core::project::history::internal_path(path);
         let safe_path = !blocked && safe_path(&g.disk, path)?;
         let parent = safe_path
             .then(|| parent_id(&g.disk, path, info.kind))
@@ -469,7 +464,7 @@ fn unsafe_target() -> Error {
 }
 
 fn sync_directory(disk: &Disk, dir: &str) -> Result<()> {
-    let absolute = disk.abs(dir);
+    let absolute = disk.checked_abs(dir)?;
     disk.fs
         .sync_dir(&absolute)
         .map_err(|error| super::super::io_err(&absolute, error))
@@ -729,10 +724,10 @@ impl Shared {
                 || g.disk.stat(&stage_path(id)).ok().flatten().is_none()
         });
         let pending_finishable = !cleanup_pending
-            && sides
-                .progress
-                .as_ref()
-                .is_some_and(|progress| progress.base == sides.base);
+            && sides.target_safe
+            && sides.progress.as_ref().is_some_and(|progress| {
+                progress.base == sides.base && progress.info.path == sides.info.path
+            });
         ConflictCompare {
             instance: instance.to_string(),
             revision: sides.revision(instance),
@@ -991,8 +986,15 @@ impl Shared {
                 return Err(unsafe_target());
             }
             if let Some(bytes) = g.disk.read_opt(&staged)? {
-                if progress.base != Sides::read(&g, id)?.base
+                let checked = Sides::read(&g, id)?;
+                if !checked.target_safe
+                    || crate::core::project::history::internal_path(target)
+                    || checked.info.path != *target
                     || !safe_path(&g.disk, target)?
+                {
+                    return Err(unsafe_target());
+                }
+                if progress.base != checked.base
                     || progress.after.as_deref() != Some(crate::core::store::hash(&bytes).as_str())
                 {
                     return Err(stale());

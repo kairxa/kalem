@@ -694,6 +694,9 @@
     background: var(--bg);
     flex-shrink: 0;
   }
+  .codex-room:not(.is-board-tab) .board-head {
+    padding-inline: calc(max(0px, (100% - 1200px) / 2) + clamp(24px, 4.5vw, 52px));
+  }
   .board-head-left {
     display: flex;
     align-items: stretch;
@@ -711,6 +714,7 @@
     letter-spacing: -0.01em;
     margin: 0;
     color: var(--ink);
+    font-variation-settings: 'opsz' 60;
   }
   .board-panel {
     flex: 1 1 auto;
@@ -762,29 +766,11 @@
     background: var(--bg-raise);
     color: var(--ink);
   }
-  .title-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px 16px;
-    margin-top: 10px;
-    flex-wrap: wrap;
-  }
   .title-left {
     display: flex;
     align-items: baseline;
     gap: 14px;
     flex-wrap: wrap;
-  }
-  h1 {
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: 38px;
-    line-height: 1.12;
-    letter-spacing: -0.012em;
-    margin: 0;
-    color: var(--ink);
-    font-variation-settings: 'opsz' 60;
   }
   .count {
     font-size: 13px;
@@ -1194,10 +1180,12 @@
     padding: 48px 0;
     text-align: center;
     color: var(--ink-3);
-    font-size: 14px;
   }
   .empty-state p {
     margin: 0 0 16px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
   }
   .empty-actions {
     display: flex;
@@ -1207,7 +1195,10 @@
   }
   @media (max-width: 900px) {
     .inner {
-      padding: var(--room-top) 20px 80px;
+      padding: 28px 24px 80px;
+    }
+    .codex-room:not(.is-board-tab) .board-head {
+      padding-inline: 24px;
     }
     .band {
       gap: 12px;
@@ -1216,10 +1207,10 @@
   }
   @media (max-width: 640px) {
     .inner {
-      padding: 20px 16px 84px;
+      padding: 28px 16px 84px;
     }
-    h1 {
-      font-size: 28px;
+    .codex-room:not(.is-board-tab) .board-head {
+      padding-inline: 16px;
     }
     .pills {
       flex-wrap: nowrap;

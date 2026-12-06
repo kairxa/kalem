@@ -7,7 +7,8 @@ use std::time::Duration;
 use chrono::{DateTime, FixedOffset};
 use git2::Oid;
 
-use super::format::PROJECT_FILE;
+use super::conflicts::safe_path;
+use super::format::{CONFLICTS_DIR, PROJECT_FILE, RECOVERY_DIR};
 use super::syncroot::{self, EnvFn};
 use super::{Inner, Project, frontmatter};
 use crate::core::diff::diff;
@@ -983,7 +984,8 @@ impl Shared {
     }
 
     fn restore_project(&self, store: &mut Store, v: Oid) -> Result<Vec<DocChange>> {
-        let keep = |p: &String| !p.starts_with(&format!("{STATS_DIR}/"));
+        let stats_prefix = format!("{STATS_DIR}/");
+        let keep = |p: &String| !p.to_ascii_lowercase().starts_with(&stats_prefix);
         let target_tree = store.tree_of(v).map_err(git_err)?;
         let target: Vec<(String, Oid)> = store
             .files_at(target_tree)
@@ -1020,6 +1022,16 @@ impl Shared {
         let mut removed: Vec<String> = Vec::new();
         let result = (|| -> Result<()> {
             for (path, blob) in &target {
+                if internal_path(path) {
+                    log(&format!("{path} not restored: it is Kalem's or Git's own"));
+                    continue;
+                }
+                if !safe_path(&g.disk, path)? {
+                    log(&format!(
+                        "{path} not restored: its path runs through a link"
+                    ));
+                    continue;
+                }
                 let bytes = store.blob(*blob).map_err(git_err)?;
                 let old = g.disk.read_opt(path)?;
                 if old.as_deref() == Some(bytes.as_slice()) {
@@ -1043,6 +1055,14 @@ impl Shared {
                 .iter()
                 .filter(|(p, _)| !wanted.contains(p.as_str()))
             {
+                if internal_path(path) {
+                    log(&format!("{path} not removed: it is Kalem's or Git's own"));
+                    continue;
+                }
+                if !safe_path(&g.disk, path)? {
+                    log(&format!("{path} not removed: its path runs through a link"));
+                    continue;
+                }
                 let Some(old) = g.disk.read_opt(path)? else {
                     continue;
                 };
@@ -1060,6 +1080,12 @@ impl Shared {
         })();
         if let Err(e) = result {
             for (path, old) in undo.into_iter().rev() {
+                if !matches!(safe_path(&g.disk, &path), Ok(true)) {
+                    log(&format!(
+                        "restore roll-back of {path} skipped: its path runs through a link"
+                    ));
+                    continue;
+                }
                 let back = match old {
                     Some(bytes) => match path.rsplit_once('/') {
                         Some((dir, _)) if !matches!(g.disk.stat(dir), Ok(Some(_))) => {
@@ -1124,10 +1150,28 @@ impl Shared {
     }
 }
 
+const INTERNAL_DIRS: [&str; 5] = [
+    CONFLICTS_DIR,
+    RECOVERY_DIR,
+    ".kalem/local",
+    ".kalem/cache",
+    ".kalem/ai",
+];
+
+pub(super) fn internal_path(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    let under = |dir: &str| {
+        lower
+            .strip_prefix(dir)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    };
+    under(".git") || INTERNAL_DIRS.iter().any(|dir| under(dir))
+}
+
 fn remove_empty_dirs(g: &mut Inner, file: &str) {
     let mut dir = file.rsplit_once('/').map(|(d, _)| d.to_string());
     while let Some(d) = dir {
-        if !d.contains('/') {
+        if !d.contains('/') || internal_path(&d) || !matches!(safe_path(&g.disk, &d), Ok(true)) {
             break;
         }
         match g.disk.list(&d) {

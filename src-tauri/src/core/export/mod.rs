@@ -152,11 +152,8 @@ pub(crate) fn lexical(path: &Path) -> PathBuf {
 
 pub fn write_output(fs: &dyn ProjectFs, path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = tmp_path(path);
-    let result = fs
-        .write_synced(&tmp, bytes)
-        .map_err(|e| io_err(&tmp, e))
-        .and_then(|()| fs.rename(&tmp, path));
-    if let Err(e) = result {
+    fs.write_synced(&tmp, bytes).map_err(|e| io_err(&tmp, e))?;
+    if let Err(e) = fs.rename(&tmp, path) {
         let _ = fs.remove_file(&tmp);
         return Err(match e {
             Error::Busy(p) => io_err(

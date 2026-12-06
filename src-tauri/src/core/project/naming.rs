@@ -1,3 +1,5 @@
+use std::path::{Component, Path};
+
 use unicode_normalization::UnicodeNormalization;
 
 pub const MAX_STEM: usize = 80;
@@ -38,6 +40,33 @@ pub fn stem_for_title(title: &str) -> String {
         stem.insert(base_len, '_');
     }
     stem
+}
+
+pub fn is_reserved_device(segment: &str) -> bool {
+    let base = segment
+        .split('.')
+        .next()
+        .unwrap_or(segment)
+        .trim_end_matches(' ');
+    RESERVED.iter().any(|r| r.eq_ignore_ascii_case(base))
+}
+
+pub fn windows_unsafe_segment(segment: &str) -> bool {
+    segment.contains(['\\', ':']) || segment.ends_with(['.', ' ']) || is_reserved_device(segment)
+}
+
+pub fn plain_segment(segment: &str, windows: bool) -> bool {
+    if segment.is_empty()
+        || segment.contains(['/', '\0'])
+        || windows && windows_unsafe_segment(segment)
+    {
+        return false;
+    }
+    let mut parts = Path::new(segment).components();
+    matches!(
+        (parts.next(), parts.next()),
+        (Some(Component::Normal(n)), None) if n == segment
+    )
 }
 
 pub fn safe_part(s: &str) -> String {

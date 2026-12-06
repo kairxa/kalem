@@ -164,7 +164,7 @@
     background: var(--bg-raise);
     border: 1px solid var(--line-soft);
     border-top: 2px solid var(--c);
-    border-radius: 2px;
+    border-radius: 3px;
     padding: 6px 10px 7px;
     cursor: pointer;
     outline: none;
@@ -195,16 +195,6 @@
     border-top-color: var(--akari);
     box-shadow: 0 0 0 1px color-mix(in oklch, var(--akari) 38%, transparent);
     z-index: 5;
-  }
-  .card.sel::before {
-    content: '';
-    position: absolute;
-    left: -6px;
-    top: 7px;
-    bottom: 7px;
-    width: 2px;
-    border-radius: 2px;
-    background: var(--akari);
   }
   .card.is-open:not(.sel) {
     border-color: color-mix(in oklch, var(--akari) 50%, transparent);

@@ -37,6 +37,12 @@ pub trait ProjectFs: Send + Sync {
         let _ = max;
         self.read(path)
     }
+    fn read_regular_max(&self, path: &Path, max: u64) -> io::Result<Vec<u8>> {
+        if self.is_link(path)? || !self.stat(path)?.is_some_and(|e| e.is_file) {
+            return Err(not_regular());
+        }
+        self.read_max(path, max)
+    }
     fn write_synced(&self, path: &Path, data: &[u8]) -> io::Result<()>;
     #[cfg(feature = "sync")]
     fn write_sync_payload(&self, path: &Path, data: &[u8]) -> io::Result<()> {
@@ -140,11 +146,9 @@ pub trait ProjectFs: Send + Sync {
     #[cfg(feature = "sync")]
     fn write_sync_payload_new_atomic(&self, path: &Path, data: &[u8]) -> Result<()> {
         let tmp = unique_tmp(self, path)?;
-        let install = self
-            .write_sync_payload(&tmp, data)
-            .map_err(|e| io_err(&tmp, e))
-            .and_then(|()| self.install_new(&tmp, path));
-        if let Err(e) = install {
+        self.write_sync_payload(&tmp, data)
+            .map_err(|e| io_err(&tmp, e))?;
+        if let Err(e) = self.install_new(&tmp, path) {
             let _ = self.remove_file(&tmp);
             return Err(e);
         }
@@ -680,7 +684,7 @@ pub struct StdFs;
 
 impl StdFs {
     fn write_file(path: &Path, data: &[u8], kind: WriteKind) -> io::Result<()> {
-        let mut file = File::create(path)?;
+        let mut file = open_fresh_tmp(path, false)?;
         with_write_priority(&mut file, data.len(), kind, |file| {
             write_in_steps(file, data, SYNC_STEP)
         })
@@ -698,6 +702,26 @@ impl ProjectFs for StdFs {
         std::fs::File::open(path)?
             .take(max.saturating_add(1))
             .read_to_end(&mut out)?;
+        Ok(out)
+    }
+
+    fn read_regular_max(&self, path: &Path, max: u64) -> io::Result<Vec<u8>> {
+        use std::io::Read;
+        let before = std::fs::symlink_metadata(path)?;
+        if !before.is_file() {
+            return Err(not_regular());
+        }
+        let mut opts = std::fs::OpenOptions::new();
+        opts.read(true);
+        #[cfg(all(feature = "sync", any(target_os = "linux", target_os = "android")))]
+        opts.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+        let file = opts.open(path)?;
+        let after = file.metadata()?;
+        if !after.is_file() || !same_file(&before, &after) {
+            return Err(not_regular());
+        }
+        let mut out = Vec::new();
+        file.take(max.saturating_add(1)).read_to_end(&mut out)?;
         Ok(out)
     }
 
@@ -857,29 +881,66 @@ impl ProjectFs for StdFs {
 }
 
 fn write_secret_tmp(tmp: &Path, data: &[u8]) -> io::Result<()> {
+    let mut file = open_fresh_tmp(tmp, true)?;
+    write_in_steps(&mut file, data, SYNC_STEP)
+}
+
+const STALE_TMP_TRIES: usize = 3;
+
+fn open_fresh_tmp(tmp: &Path, secret: bool) -> io::Result<File> {
     let open = || {
         let mut opts = std::fs::OpenOptions::new();
         opts.write(true).create_new(true);
         #[cfg(unix)]
-        opts.mode(0o600);
+        if secret {
+            opts.mode(0o600);
+        }
+        #[cfg(not(unix))]
+        let _ = secret;
         opts.open(tmp)
     };
-    let mut file = match open() {
-        Ok(file) => file,
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-            let stale = std::fs::symlink_metadata(tmp).is_ok_and(|meta| meta.is_file());
-            if !stale {
-                return Err(io::Error::other("refusing a non-regular tmp file"));
+    let mut tries = 0;
+    let file = loop {
+        match open() {
+            Ok(file) => break file,
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && tries < STALE_TMP_TRIES => {
+                tries += 1;
+                match std::fs::symlink_metadata(tmp) {
+                    Ok(meta) if meta.is_file() => match std::fs::remove_file(tmp) {
+                        Ok(()) => {}
+                        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                        Err(e) => return Err(e),
+                    },
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                    _ => return Err(not_regular_tmp()),
+                }
             }
-            std::fs::remove_file(tmp)?;
-            open()?
+            Err(e) => return Err(e),
         }
-        Err(e) => return Err(e),
     };
     if !file.metadata()?.is_file() {
-        return Err(io::Error::other("refusing a non-regular tmp file"));
+        return Err(not_regular_tmp());
     }
-    write_in_steps(&mut file, data, SYNC_STEP)
+    Ok(file)
+}
+
+fn not_regular_tmp() -> io::Error {
+    io::Error::other("refusing a non-regular tmp file")
+}
+
+fn not_regular() -> io::Error {
+    io::Error::other("not a regular file")
+}
+
+#[cfg(unix)]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    a.dev() == b.dev() && a.ino() == b.ino()
+}
+
+#[cfg(not(unix))]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    a.len() == b.len() && a.modified().ok() == b.modified().ok()
 }
 
 fn watch_std(root: &Path, on_change: WatchFn) -> io::Result<WatchGuard> {
@@ -948,6 +1009,7 @@ pub mod fault {
         pub fail_renames: AtomicUsize,
         pub ok_renames: AtomicUsize,
         pub fail_reads: AtomicUsize,
+        pub plain_reads: std::sync::Mutex<Vec<PathBuf>>,
         pub fail_list_at: std::sync::Mutex<Option<PathBuf>>,
         pub rename_calls: AtomicUsize,
         #[cfg(feature = "sync")]
@@ -1014,6 +1076,7 @@ pub mod fault {
 
     impl ProjectFs for FaultFs {
         fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+            self.plain_reads.lock().unwrap().push(path.to_path_buf());
             if take(&self.fail_reads) {
                 return Err(io::Error::new(
                     io::ErrorKind::ResourceBusy,
@@ -1323,6 +1386,39 @@ mod tests {
             .map(|e| e.name)
             .collect();
         assert_eq!(names, ["a.md"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_atomic_refuses_a_linked_tmp_and_replaces_a_stale_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("a.md");
+        let victim = dir.path().join("victim.txt");
+        std::fs::write(&victim, b"keep me").unwrap();
+        std::os::unix::fs::symlink(&victim, tmp_path(&p)).unwrap();
+        assert!(StdFs.write_atomic(&p, b"attack").is_err());
+        assert_eq!(std::fs::read(&victim).unwrap(), b"keep me");
+        assert!(!p.exists());
+
+        std::fs::remove_file(tmp_path(&p)).unwrap();
+        std::fs::write(tmp_path(&p), b"stale leftover").unwrap();
+        StdFs.write_atomic(&p, b"fresh").unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"fresh");
+        assert!(!tmp_path(&p).exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_regular_max_refuses_links_and_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.md");
+        std::fs::write(&file, vec![b'a'; 100]).unwrap();
+        assert_eq!(StdFs.read_regular_max(&file, 10).unwrap().len(), 11);
+        assert_eq!(StdFs.read_regular_max(&file, 100).unwrap().len(), 100);
+        let link = dir.path().join("link.md");
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        assert!(StdFs.read_regular_max(&link, 100).is_err());
+        assert!(StdFs.read_regular_max(dir.path(), 100).is_err());
     }
 
     #[test]
@@ -1784,5 +1880,24 @@ mod no_replace_tests {
         assert_eq!(fs.renames(), 1);
         assert!(from.exists());
         assert!(!to.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_sync_payload_guarded_atomic_refuses_a_linked_tmp() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = dir.path().join("outside");
+        let target = dir.path().join("scene.md");
+        std::fs::write(&outside, b"untouched").unwrap();
+        std::fs::write(&target, b"original").unwrap();
+        let tmp = tmp_path(&target);
+        std::os::unix::fs::symlink(&outside, &tmp).unwrap();
+        let err = StdFs
+            .write_sync_payload_guarded_atomic(&target, b"incoming", &mut || true)
+            .unwrap_err();
+        assert!(matches!(err, Error::Io { .. }));
+        assert_eq!(std::fs::read(&outside).unwrap(), b"untouched");
+        assert_eq!(std::fs::read(&target).unwrap(), b"original");
+        assert!(StdFs.is_link(&tmp).unwrap());
     }
 }

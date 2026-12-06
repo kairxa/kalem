@@ -9,6 +9,7 @@ compile_error!("select exactly one edition feature: `plain` (default) or `ai`");
 pub mod cli;
 pub mod config;
 pub mod error;
+pub mod finish;
 pub mod i18n;
 pub mod manifest;
 pub mod policy;

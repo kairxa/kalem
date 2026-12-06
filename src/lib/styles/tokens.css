@@ -50,13 +50,18 @@
   --margin-w: 236px;
   /* alpha.2 U17: every room's header starts this far below the title bar (typography.css .room-*) */
   --room-top: 44px;
+  /* one room inset: every room's head and body sit this far from its left and right edges */
+  --room-x: 60px;
+  --room-x-end: 64px;
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-/* alpha.2 U17: a narrow window's rooms start nearer the title bar, all alike */
+/* alpha.2 U17: a narrow window's rooms start nearer the title bar and its edges, all alike */
 @media (max-width: 900px) {
   :root {
     --room-top: 32px;
+    --room-x: 24px;
+    --room-x-end: 24px;
   }
 }
 

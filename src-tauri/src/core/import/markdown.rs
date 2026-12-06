@@ -3,8 +3,11 @@ use std::path::Path;
 
 use serde_json::Value as JsonValue;
 
-use super::{Item, Plan, Progress, asset_image, natural_cmp, strip_number};
-use crate::core::assets::image_spans;
+use super::{
+    Item, Plan, Progress, asset_image, natural_cmp, plain_segment, read_capped, strip_number,
+    through_link,
+};
+use crate::core::assets::{MAX_INPUT, image_spans};
 use crate::core::fs::{Entry, ProjectFs, io_err};
 use crate::core::model::{ImportIssueKind, ImportStage};
 use crate::core::project::format::{Front, from_yaml};
@@ -32,15 +35,29 @@ fn hidden(name: &str) -> bool {
     name.starts_with('.')
 }
 
-fn entries(fs: &dyn ProjectFs, dir: &Path) -> Result<Vec<Entry>> {
-    let mut list: Vec<Entry> = fs
-        .list(dir)
-        .map_err(|e| io_err(dir, e))?
-        .into_iter()
-        .filter(|e| !hidden(&e.name))
-        .collect();
-    list.sort_by(|a, b| natural_cmp(&a.name, &b.name));
-    Ok(list)
+struct Listing {
+    kept: Vec<Entry>,
+    links: Vec<String>,
+}
+
+fn entries(fs: &dyn ProjectFs, dir: &Path) -> Result<Listing> {
+    let mut out = Listing {
+        kept: Vec::new(),
+        links: Vec::new(),
+    };
+    for e in fs.list(dir).map_err(|e| io_err(dir, e))? {
+        if hidden(&e.name) {
+            continue;
+        }
+        if fs.is_link(&dir.join(&e.name)).unwrap_or(true) {
+            out.links.push(e.name);
+        } else {
+            out.kept.push(e);
+        }
+    }
+    out.kept.sort_by(|a, b| natural_cmp(&a.name, &b.name));
+    out.links.sort_by(|a, b| natural_cmp(a, b));
+    Ok(out)
 }
 
 struct Cx<'a, 'p> {
@@ -70,14 +87,24 @@ pub fn read(fs: &dyn ProjectFs, source: &Path, progress: Progress) -> Result<Pla
 }
 
 impl Cx<'_, '_> {
+    fn skip_links(&mut self, rel: &str, links: Vec<String>) {
+        for name in links {
+            self.plan.issue(
+                ImportIssueKind::Skipped,
+                &join(rel, &name),
+                Some("link".into()),
+            );
+        }
+    }
+
     fn index(&mut self, dir: &Path, rel: &str) -> Result<()> {
-        for e in entries(self.fs, dir)? {
+        for e in entries(self.fs, dir)?.kept {
             let r = join(rel, &e.name);
             if e.is_dir {
                 self.index(&dir.join(&e.name), &r)?;
-            } else if is_markdown(&e.name) {
+            } else if e.is_file && is_markdown(&e.name) {
                 self.total += 1;
-            } else if is_image(&e.name) {
+            } else if e.is_file && is_image(&e.name) {
                 self.by_name
                     .entry(e.name.to_lowercase())
                     .or_default()
@@ -88,7 +115,8 @@ impl Cx<'_, '_> {
     }
 
     fn has_markdown(&self, dir: &Path) -> bool {
-        entries(self.fs, dir).unwrap_or_default().iter().any(|e| {
+        let kept = entries(self.fs, dir).map_or_else(|_| Vec::new(), |l| l.kept);
+        kept.iter().any(|e| {
             if e.is_dir {
                 self.has_markdown(&dir.join(&e.name))
             } else {
@@ -99,18 +127,21 @@ impl Cx<'_, '_> {
 
     fn folder(&mut self, dir: &Path, rel: &str) -> Result<Vec<Item>> {
         let mut out = Vec::new();
-        for e in entries(self.fs, dir)? {
+        let listing = entries(self.fs, dir)?;
+        self.skip_links(rel, listing.links);
+        for e in listing.kept {
             let path = dir.join(&e.name);
             let r = join(rel, &e.name);
             if e.is_dir {
-                let empty = entries(self.fs, &path)?.is_empty();
+                let inner = entries(self.fs, &path)?;
+                let empty = inner.kept.is_empty() && inner.links.is_empty();
                 if empty || self.has_markdown(&path) {
                     let kids = self.folder(&path, &r)?;
                     out.push(Item::folder(&strip_number(&e.name), Front::default(), kids));
                 } else {
                     self.non_binder(&path, &r)?;
                 }
-            } else if is_markdown(&e.name) {
+            } else if e.is_file && is_markdown(&e.name) {
                 self.done += 1;
                 (self.progress)(ImportStage::Reading, self.done, self.total);
                 if let Some(item) = self.doc(&path, &r, &e)? {
@@ -125,7 +156,9 @@ impl Cx<'_, '_> {
     }
 
     fn non_binder(&mut self, dir: &Path, rel: &str) -> Result<()> {
-        for e in entries(self.fs, dir)? {
+        let listing = entries(self.fs, dir)?;
+        self.skip_links(rel, listing.links);
+        for e in listing.kept {
             let r = join(rel, &e.name);
             if e.is_dir {
                 self.non_binder(&dir.join(&e.name), &r)?;
@@ -146,8 +179,16 @@ impl Cx<'_, '_> {
             );
             return Ok(None);
         }
-        let bytes = match self.fs.read(path) {
-            Ok(b) => b,
+        let bytes = match read_capped(self.fs, path, MAX_MD) {
+            Ok(Some(b)) => b,
+            Ok(None) => {
+                self.plan.issue(
+                    ImportIssueKind::TooLarge,
+                    rel,
+                    Some(format!("{} MB", MAX_MD / 1024 / 1024)),
+                );
+                return Ok(None);
+            }
             Err(err) => {
                 self.plan
                     .issue(ImportIssueKind::Unreadable, rel, Some(err.to_string()));
@@ -260,11 +301,22 @@ impl Cx<'_, '_> {
     }
 
     fn add(&mut self, alt: &str, target: &str, rel: &str, written: &str) -> Option<String> {
-        let path = target
-            .split('/')
+        let segs: Vec<&str> = target.split('/').collect();
+        let path = segs
+            .iter()
             .fold(self.source.to_path_buf(), |p, s| p.join(s));
-        let bytes = match self.fs.read(&path) {
-            Ok(b) => b,
+        if !segs.iter().all(|s| plain_segment(s)) || through_link(self.fs, self.source, &segs) {
+            self.plan
+                .issue(ImportIssueKind::ImageMissing, rel, Some(written.into()));
+            return None;
+        }
+        let bytes = match read_capped(self.fs, &path, MAX_INPUT) {
+            Ok(Some(b)) => b,
+            Ok(None) => {
+                self.plan
+                    .issue(ImportIssueKind::TooLarge, rel, Some(written.into()));
+                return None;
+            }
             Err(_) => {
                 self.plan
                     .issue(ImportIssueKind::ImageMissing, rel, Some(written.into()));
@@ -306,7 +358,8 @@ fn join_rel(dir: &str, path: &str) -> Option<String> {
             ".." => {
                 segs.pop()?;
             }
-            s => segs.push(s),
+            s if plain_segment(s) => segs.push(s),
+            _ => return None,
         }
     }
     (!segs.is_empty()).then(|| segs.join("/"))
@@ -502,6 +555,20 @@ mod tests {
             Some("attachments/rain.png")
         );
         assert_eq!(join_rel("", "../x.png"), None);
+        for hostile in [
+            "..\\..\\secret.png",
+            "sub\\..\\..\\secret.png",
+            "C:\\secret.png",
+            "C:secret.png",
+            "a/C:/secret.png",
+            "nul\0.png",
+        ] {
+            assert_eq!(join_rel("notes", hostile), None, "{hostile:?}");
+        }
+        let decoded = percent_decode("%5c..%5csecret.png").unwrap();
+        assert_eq!(decoded, "\\..\\secret.png");
+        assert_eq!(join_rel("notes", &decoded), None);
+        assert_eq!(join_rel("a/b", "../../../x.png"), None);
         assert_eq!(distance("a/b", "a/c"), 2);
         assert_eq!(distance("a", "a"), 0);
     }

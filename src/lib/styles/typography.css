@@ -85,18 +85,12 @@ input {
   font-variation-settings: 'opsz' 60;
 }
 /* Grid ↔ Plan (muse/polish): one head rule. The kicker and the Grid · Plan switch sit on
-   one line, 60 px from the room's left edge and 64 px from its right (24 px each at
-   ≤ 900 px), in both rooms — switching rooms moves neither. Plot's head and the Plan's
-   top row share this class; each keeps only its own vertical padding. */
+   one line, --room-x from the room's left edge and --room-x-end from its right (tokens.css),
+   in both rooms — switching rooms moves neither. Plot's head and the Plan's top row share
+   this class; each keeps only its own vertical padding. */
 .room-head {
-  padding-left: 60px;
-  padding-right: 64px;
-}
-@media (max-width: 900px) {
-  .room-head {
-    padding-left: 24px;
-    padding-right: 24px;
-  }
+  padding-left: var(--room-x);
+  padding-right: var(--room-x-end);
 }
 
 /* alpha.2 U17: one rule for a sheet's buttons. Right-aligned, Cancel first as text, then the action: an

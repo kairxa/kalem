@@ -996,7 +996,7 @@
     background: var(--bg-raise);
     border: 1px solid var(--line-soft);
     border-top: 2px solid var(--c, var(--ink-3));
-    border-radius: 2px;
+    border-radius: 3px;
     padding: 3.5px 7px 4px;
     text-align: left;
     box-shadow:

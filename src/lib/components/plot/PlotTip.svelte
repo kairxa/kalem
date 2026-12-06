@@ -209,18 +209,19 @@
   .delta {
     margin-top: 5px;
     padding: 3px 7px;
-    border-left: 2px solid var(--kaki);
+    border: 1px solid color-mix(in oklch, var(--kaki) 55%, transparent);
+    border-radius: 3px;
     background: color-mix(in oklch, var(--kaki) 11%, transparent);
     font-size: 12px;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
   }
   .delta.on {
-    border-left-color: var(--koke);
+    border-color: color-mix(in oklch, var(--koke) 55%, transparent);
     background: color-mix(in oklch, var(--koke) 11%, transparent);
   }
   .delta.early {
-    border-left-color: var(--seiji);
+    border-color: color-mix(in oklch, var(--seiji) 55%, transparent);
     background: color-mix(in oklch, var(--seiji) 11%, transparent);
   }
   @media (prefers-reduced-motion: reduce) {

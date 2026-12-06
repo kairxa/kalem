@@ -4,6 +4,7 @@ pub mod rtf;
 pub mod scrivener;
 
 use std::collections::{HashMap, HashSet};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -16,7 +17,7 @@ use crate::core::project::format::{
     FOLDER_FILE, FolderFile, Front, MANUSCRIPT, PROJECT_FILE, TRASH, TagEntry, project_from_yaml,
     to_yaml,
 };
-use crate::core::project::naming::{stem_for_title, unique_name};
+use crate::core::project::naming::{self, stem_for_title, unique_name};
 use crate::core::project::{Disk, Project, ids};
 use crate::core::{Error, Result, log};
 
@@ -46,6 +47,30 @@ pub fn refused(code: &str) -> Error {
         .find(|(c, _)| *c == code)
         .expect("a known refusal code");
     Error::Invalid((*m).to_string())
+}
+
+pub const MAX_EXT: usize = 10;
+
+pub fn plain_segment(s: &str) -> bool {
+    naming::plain_segment(s, true)
+}
+
+pub fn clean_ext(ext: &str) -> Option<String> {
+    (!ext.is_empty() && ext.len() <= MAX_EXT && ext.bytes().all(|b| b.is_ascii_alphanumeric()))
+        .then(|| ext.to_ascii_lowercase())
+}
+
+pub fn through_link(fs: &dyn ProjectFs, root: &Path, rel: &[&str]) -> bool {
+    let mut p = root.to_path_buf();
+    rel.iter().any(|seg| {
+        p.push(seg);
+        fs.is_link(&p).unwrap_or(true)
+    })
+}
+
+pub fn read_capped(fs: &dyn ProjectFs, path: &Path, max: u64) -> io::Result<Option<Vec<u8>>> {
+    let bytes = fs.read_regular_max(path, max)?;
+    Ok((bytes.len() as u64 <= max).then_some(bytes))
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -144,11 +169,18 @@ fn fill_assets(body: &str, doc_path: &str) -> String {
     out
 }
 
+#[derive(Debug)]
+pub struct Research {
+    pub title: String,
+    pub ext: Option<String>,
+    pub bytes: Vec<u8>,
+}
+
 #[derive(Debug, Default)]
 pub struct Plan {
     pub manuscript: Vec<Item>,
     pub trash: Vec<Item>,
-    pub research: Vec<(String, Vec<u8>)>,
+    pub research: Vec<Research>,
     pub labels: Option<Vec<TagEntry>>,
     pub statuses: Option<Vec<TagEntry>>,
     pub images: Images,
@@ -293,13 +325,19 @@ fn build(
     let mut research_names = Vec::new();
     if !plan.research.is_empty() {
         w.disk.mkdir(RESEARCH_DIR)?;
-        for (name, bytes) in &plan.research {
-            let (stem, ext) = match name.rsplit_once('.') {
-                Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
-                _ => (name.clone(), String::new()),
-            };
-            let file = unique_name(&stem_for_title(&stem), &ext, &research_names);
-            w.disk.write(&format!("{RESEARCH_DIR}/{file}"), bytes)?;
+        for r in &plan.research {
+            let ext = r
+                .ext
+                .as_deref()
+                .and_then(clean_ext)
+                .map_or_else(String::new, |e| format!(".{e}"));
+            let file = unique_name(&stem_for_title(&r.title), &ext, &research_names);
+            if !plain_segment(&file) {
+                return Err(Error::Invalid(format!(
+                    "unsafe research file name {file:?}"
+                )));
+            }
+            w.disk.write(&format!("{RESEARCH_DIR}/{file}"), &r.bytes)?;
             research_names.push(file);
         }
     }
@@ -497,6 +535,62 @@ mod tests {
                 "Malam.md"
             ]
         );
+    }
+
+    #[test]
+    fn only_plain_names_pass_as_one_segment() {
+        for good in [
+            "U1",
+            "4F2A-B0C1",
+            "Pasted Graphic.png",
+            "content.rtf",
+            "a.b",
+        ] {
+            assert!(plain_segment(good), "{good}");
+        }
+        for bad in [
+            "",
+            ".",
+            "..",
+            "../../etc",
+            "/etc",
+            "a/b",
+            "..\\secret.png",
+            "C:\\Windows",
+            "C:",
+            "nul\0byte",
+            "CON",
+            "con.md",
+            "COM1.md",
+            "lpt9",
+            "AUX.tar.gz",
+            "nul .txt",
+            "name.",
+            "name ",
+            "content.rtf.",
+        ] {
+            assert!(!plain_segment(bad), "{bad:?}");
+        }
+        for fine in ["CONSOLE.md", "com10", "Aux-notes.md", "lpt.md"] {
+            assert!(plain_segment(fine), "{fine}");
+        }
+    }
+
+    #[test]
+    fn extensions_are_short_and_plain() {
+        assert_eq!(clean_ext("PNG").as_deref(), Some("png"));
+        assert_eq!(clean_ext("tiff").as_deref(), Some("tiff"));
+        for bad in [
+            "",
+            "x/../../../pwned",
+            "p.ng",
+            "a\\b",
+            "..",
+            "ab:c",
+            "abcdefghijk",
+        ] {
+            assert_eq!(clean_ext(bad), None, "{bad:?}");
+        }
     }
 
     #[test]

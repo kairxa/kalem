@@ -409,3 +409,103 @@ fn a_failed_codex_create_leaves_no_entry() {
         .unwrap();
     assert!(root.join("codex/characters/Ren.md").is_file());
 }
+
+#[test]
+fn disk_paths_never_climb_out_of_the_root() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("book");
+    let disk = crate::core::project::Disk::new(Arc::new(crate::core::fs::StdFs), &root);
+    for rel in [
+        "../../etc/passwd",
+        "manuscript/../../../outside",
+        "/etc/passwd",
+        "./a/./b",
+        "research//x.png",
+    ] {
+        let p = disk.abs(rel);
+        assert!(p.starts_with(&root), "{rel} -> {}", p.display());
+        assert!(
+            p.components().all(|c| !matches!(
+                c,
+                std::path::Component::ParentDir | std::path::Component::CurDir
+            )),
+            "{rel} -> {}",
+            p.display()
+        );
+    }
+    assert_eq!(
+        disk.abs("manuscript/a.md"),
+        root.join("manuscript").join("a.md")
+    );
+    #[cfg(windows)]
+    for rel in ["C:\\Windows\\x", "..\\..\\x", "\\\\server\\share\\x"] {
+        assert!(disk.abs(rel).starts_with(&root), "{rel}");
+    }
+}
+
+#[test]
+fn disk_io_refuses_paths_that_are_not_plain() {
+    use crate::core::project::naming::plain_segment;
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("book");
+    let mut disk = crate::core::project::Disk::new(Arc::new(crate::core::fs::StdFs), &root);
+    let invalid = |r: crate::core::Result<()>| matches!(r, Err(crate::core::Error::Invalid(_)));
+    let mut refused = vec![
+        "..",
+        "../outside",
+        "manuscript/../../outside",
+        "/etc/passwd",
+        "manuscript//a.md",
+        "manuscript/",
+        "./a.md",
+        "manuscript/./a.md",
+        "a\0b.md",
+    ];
+    let windows_only = [
+        "..\\outside",
+        "manuscript\\a.md",
+        "C:",
+        "a:b.md",
+        "manuscript/.. ",
+        "manuscript/a.md.",
+        "manuscript/a.md ",
+        "CON",
+        "research/COM1.md",
+        "lpt3.txt",
+    ];
+    if cfg!(windows) {
+        refused.extend(windows_only);
+    }
+    for rel in &refused {
+        assert!(invalid(disk.read(rel).map(drop)), "read {rel:?}");
+        assert!(invalid(disk.read_opt(rel).map(drop)), "read_opt {rel:?}");
+        assert!(invalid(disk.stat(rel).map(drop)), "stat {rel:?}");
+        assert!(invalid(disk.list(rel).map(drop)), "list {rel:?}");
+        assert!(invalid(disk.is_link(rel).map(drop)), "is_link {rel:?}");
+        assert!(invalid(disk.write(rel, b"x")), "write {rel:?}");
+        assert!(invalid(disk.mkdir(rel)), "mkdir {rel:?}");
+        assert!(invalid(disk.remove_file(rel)), "remove_file {rel:?}");
+        assert!(invalid(disk.remove_dir(rel)), "remove_dir {rel:?}");
+        assert!(invalid(disk.remove_link(rel)), "remove_link {rel:?}");
+        assert!(invalid(disk.rename("a.md", rel)), "rename to {rel:?}");
+        assert!(invalid(disk.rename(rel, "a.md")), "rename from {rel:?}");
+    }
+    for rel in windows_only {
+        let last = rel.rsplit('/').next().unwrap();
+        assert!(!plain_segment(last, true), "{rel:?}");
+    }
+    assert!(!root.exists(), "nothing was created");
+
+    std::fs::create_dir_all(&root).unwrap();
+    assert_eq!(disk.stat("").unwrap().map(|e| e.is_dir), Some(true));
+    assert!(disk.list("").unwrap().is_empty());
+    disk.mkdir("manuscript").unwrap();
+    disk.write("manuscript/a.md", b"fine").unwrap();
+    assert_eq!(disk.read("manuscript/a.md").unwrap(), b"fine");
+    #[cfg(unix)]
+    for legal_here in ["Part 1: Start", "aux.md", "notes.", "a\\b.md"] {
+        let rel = format!("manuscript/{legal_here}");
+        disk.write(&rel, b"kept").unwrap();
+        assert_eq!(disk.read(&rel).unwrap(), b"kept", "{rel:?}");
+    }
+}

@@ -5,7 +5,11 @@ use roxmltree::{Document, Node};
 use serde_json::Value as JsonValue;
 
 use super::rtf::{self, Comment, Picture};
-use super::{Item, Plan, Progress, asset_image};
+use super::{
+    Item, Plan, Progress, Research, asset_image, clean_ext, plain_segment, read_capped,
+    through_link,
+};
+use crate::core::assets::MAX_INPUT;
 use crate::core::fs::{ProjectFs, io_err};
 use crate::core::model::{ImportIssueKind, ImportStage};
 use crate::core::project::format::{DEFAULT_LABELS, DEFAULT_STATUSES, Front, TagEntry};
@@ -17,10 +21,11 @@ pub const SCRIVENER_2: &str =
 pub const MAX_RTF: u64 = 50 * 1024 * 1024;
 
 pub fn find_scrivx(fs: &dyn ProjectFs, source: &Path) -> Result<PathBuf> {
-    if fs
-        .stat(&source.join("Files").join("Docs"))
-        .map_err(|e| io_err(source, e))?
-        .is_some_and(|e| e.is_dir)
+    if !through_link(fs, source, &["Files", "Docs"])
+        && fs
+            .stat(&source.join("Files").join("Docs"))
+            .map_err(|e| io_err(source, e))?
+            .is_some_and(|e| e.is_dir)
     {
         return Err(super::refused("scrivener_2"));
     }
@@ -37,7 +42,12 @@ pub fn find_scrivx(fs: &dyn ProjectFs, source: &Path) -> Result<PathBuf> {
 }
 
 pub fn read(fs: &dyn ProjectFs, source: &Path, scrivx: &Path, progress: Progress) -> Result<Plan> {
-    let raw = fs.read(scrivx).map_err(|e| io_err(scrivx, e))?;
+    let raw = read_capped(fs, scrivx, MAX_RTF)
+        .map_err(|e| io_err(scrivx, e))?
+        .ok_or_else(|| Error::Format {
+            path: scrivx.to_path_buf(),
+            message: format!("the .scrivx is over {} MB", MAX_RTF / 1024 / 1024),
+        })?;
     let text = String::from_utf8_lossy(&raw);
     let text = text.trim_start_matches('\u{feff}');
     let format = |message: String| Error::Format {
@@ -47,6 +57,9 @@ pub fn read(fs: &dyn ProjectFs, source: &Path, scrivx: &Path, progress: Progress
     let doc = Document::parse(text).map_err(|e| format(format!("not XML: {e}")))?;
     let root = doc.root_element();
     let binder = child(root, "Binder").ok_or_else(|| format("no Binder in the .scrivx".into()))?;
+    if through_link(fs, source, &["Files", "Data"]) {
+        return Err(format("Files/Data is a link out of the project".into()));
+    }
     let mut cx = Cx {
         fs,
         data: source.join("Files").join("Data"),
@@ -152,17 +165,30 @@ impl Cx<'_, '_> {
         self.tick();
         let title = title_of(node);
         let kind = node.attribute("Type").unwrap_or("Text");
-        let uuid = node.attribute("UUID").unwrap_or("").to_string();
-        let dir = self.data.join(&uuid);
+        let uuid = node.attribute("UUID").unwrap_or("");
+        let dir = (plain_segment(uuid) && !through_link(self.fs, &self.data, &[uuid]))
+            .then(|| self.data.join(uuid));
+        if dir.is_none() {
+            self.plan.issue(
+                ImportIssueKind::Unreadable,
+                &title,
+                Some(format!("its UUID {uuid:?} is not a plain folder")),
+            );
+        }
         if !matches!(
             kind,
             "Text" | "Folder" | "DraftFolder" | "ResearchFolder" | "TrashFolder"
         ) {
-            self.media(&title, &dir);
+            if let Some(dir) = &dir {
+                self.media(&title, dir);
+            }
             return Ok(None);
         }
-        let front = self.front(node, &dir);
-        let body = self.body(&title, &dir);
+        let front = self.front(node, &title, dir.as_deref());
+        let body = dir
+            .as_deref()
+            .map(|dir| self.body(&title, dir))
+            .unwrap_or_default();
         let kids = self.items(node)?;
         let compile_off = front.extra.get("compile") == Some(&JsonValue::Bool(false));
         if kids.is_empty() && kind == "Text" {
@@ -190,7 +216,7 @@ impl Cx<'_, '_> {
             .list(dir)
             .unwrap_or_default()
             .into_iter()
-            .find(|e| !e.is_dir && e.name.starts_with("content."));
+            .find(|e| e.is_file && e.name.starts_with("content."));
         let Some(file) = file else {
             self.plan.issue(
                 ImportIssueKind::Unreadable,
@@ -199,35 +225,44 @@ impl Cx<'_, '_> {
             );
             return;
         };
-        let ext = file
-            .name
-            .rsplit_once('.')
-            .map_or("", |(_, e)| e)
-            .to_string();
-        if file.size > crate::core::assets::MAX_INPUT {
-            self.plan.issue(
+        let ext = file.name.rsplit_once('.').and_then(|(_, e)| clean_ext(e));
+        let too_large = |plan: &mut Plan, size: u64| {
+            plan.issue(
                 ImportIssueKind::TooLarge,
                 title,
-                Some(format!("{} MB", file.size / 1024 / 1024)),
-            );
+                Some(format!("{} MB", size / 1024 / 1024)),
+            )
+        };
+        if file.size > MAX_INPUT {
+            too_large(&mut self.plan, file.size);
             return;
         }
-        match self.fs.read(&dir.join(&file.name)) {
-            Ok(bytes) => {
-                let name = if ext.is_empty() {
-                    title.to_string()
-                } else {
-                    format!("{title}.{ext}")
-                };
-                self.plan.research.push((name, bytes));
-            }
+        match read_capped(self.fs, &dir.join(&file.name), MAX_INPUT) {
+            Ok(Some(bytes)) => self.plan.research.push(Research {
+                title: title.to_string(),
+                ext,
+                bytes,
+            }),
+            Ok(None) => too_large(&mut self.plan, MAX_INPUT + 1),
             Err(e) => self
                 .plan
                 .issue(ImportIssueKind::Unreadable, title, Some(e.to_string())),
         }
     }
 
-    fn front(&mut self, node: Node, dir: &Path) -> Front {
+    fn small_file(&mut self, title: &str, path: &Path) -> Option<Vec<u8>> {
+        match read_capped(self.fs, path, MAX_RTF) {
+            Ok(Some(bytes)) => Some(bytes),
+            Ok(None) => {
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+                self.plan.issue(ImportIssueKind::TooLarge, title, name);
+                None
+            }
+            Err(_) => None,
+        }
+    }
+
+    fn front(&mut self, node: Node, title: &str, dir: Option<&Path>) -> Front {
         let mut f = Front::default();
         let meta = child(node, "MetaData");
         let get = |name: &str| meta.and_then(|m| child(m, name)).map(text_of);
@@ -259,7 +294,7 @@ impl Cx<'_, '_> {
                 }
             }
         }
-        if let Ok(bytes) = self.fs.read(&dir.join("synopsis.txt")) {
+        if let Some(bytes) = dir.and_then(|d| self.small_file(title, &d.join("synopsis.txt"))) {
             let s = String::from_utf8_lossy(&bytes)
                 .trim_start_matches('\u{feff}')
                 .replace("\r\n", "\n")
@@ -275,20 +310,34 @@ impl Cx<'_, '_> {
     fn body(&mut self, title: &str, dir: &Path) -> String {
         let dir_there = self.fs.stat(dir).ok().flatten().is_some_and(|e| e.is_dir);
         let content = dir.join("content.rtf");
-        let comments = self.comments(dir);
+        let comments = self.comments(title, dir);
         let mut body = String::new();
-        match self.fs.stat(&content) {
+        let found = match self.fs.is_link(&content) {
+            Ok(false) => self.fs.stat(&content),
+            Ok(true) => Err(std::io::Error::other("a link, not a file")),
+            Err(e) => Err(e),
+        };
+        match found {
             Ok(Some(e)) if e.size > MAX_RTF => self.plan.issue(
                 ImportIssueKind::TooLarge,
                 title,
                 Some(format!("{} MB", e.size / 1024 / 1024)),
             ),
-            Ok(Some(_)) => match self.fs.read(&content) {
-                Ok(bytes) => body = self.convert(title, dir, &bytes, &comments),
+            Ok(Some(_)) => match read_capped(self.fs, &content, MAX_RTF) {
+                Ok(Some(bytes)) => body = self.convert(title, dir, &bytes, &comments),
+                Ok(None) => self.plan.issue(
+                    ImportIssueKind::TooLarge,
+                    title,
+                    Some(format!("{} MB", MAX_RTF / 1024 / 1024)),
+                ),
                 Err(e) => self
                     .plan
                     .issue(ImportIssueKind::Unreadable, title, Some(e.to_string())),
             },
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                self.plan
+                    .issue(ImportIssueKind::Unreadable, title, Some(e.to_string()));
+            }
             _ if dir_there => self.plan.issue(
                 ImportIssueKind::Unreadable,
                 title,
@@ -296,7 +345,7 @@ impl Cx<'_, '_> {
             ),
             _ => {}
         }
-        if let Ok(bytes) = self.fs.read(&dir.join("notes.rtf")) {
+        if let Some(bytes) = self.small_file(title, &dir.join("notes.rtf")) {
             let notes = rtf::to_markdown(&bytes, &HashMap::new(), &mut |_| None).markdown;
             let notes: Vec<&str> = notes
                 .split("\n\n")
@@ -330,13 +379,27 @@ impl Cx<'_, '_> {
                 let (data, ext) = match p {
                     Picture::Bytes { data, ext } => (data, ext.to_string()),
                     Picture::Attachment(name) => {
-                        let found = fs
-                            .read(&dir.join(&name))
-                            .or_else(|_| fs.read(&dir.join("content.rtfd").join(&name)));
+                        if !plain_segment(&name) {
+                            issues.push((ImportIssueKind::ImageMissing, Some(name)));
+                            return None;
+                        }
+                        let found = read_capped(fs, &dir.join(&name), MAX_INPUT).or_else(|e| {
+                            if through_link(fs, dir, &["content.rtfd"]) {
+                                return Err(e);
+                            }
+                            read_capped(fs, &dir.join("content.rtfd").join(&name), MAX_INPUT)
+                        });
                         match found {
-                            Ok(d) => {
-                                let ext = name.rsplit_once('.').map_or("png", |(_, e)| e);
-                                (d, ext.to_string())
+                            Ok(Some(d)) => {
+                                let ext = name
+                                    .rsplit_once('.')
+                                    .and_then(|(_, e)| clean_ext(e))
+                                    .unwrap_or_else(|| "png".into());
+                                (d, ext)
+                            }
+                            Ok(None) => {
+                                issues.push((ImportIssueKind::TooLarge, Some(name)));
+                                return None;
                             }
                             Err(_) => {
                                 issues.push((ImportIssueKind::ImageMissing, Some(name)));
@@ -361,9 +424,9 @@ impl Cx<'_, '_> {
         out.markdown
     }
 
-    fn comments(&self, dir: &Path) -> HashMap<String, Comment> {
+    fn comments(&mut self, title: &str, dir: &Path) -> HashMap<String, Comment> {
         let mut out = HashMap::new();
-        let Ok(raw) = self.fs.read(&dir.join("content.comments")) else {
+        let Some(raw) = self.small_file(title, &dir.join("content.comments")) else {
             return out;
         };
         let text = String::from_utf8_lossy(&raw);
@@ -416,10 +479,11 @@ fn unsupported(cx: &mut Cx, root: Node, source: &Path) {
     }) {
         found.push("collections");
     }
-    if cx
-        .fs
-        .list(&source.join("Snapshots"))
-        .is_ok_and(|l| !l.is_empty())
+    if !through_link(cx.fs, source, &["Snapshots"])
+        && cx
+            .fs
+            .list(&source.join("Snapshots"))
+            .is_ok_and(|l| !l.is_empty())
     {
         found.push("snapshots");
     }

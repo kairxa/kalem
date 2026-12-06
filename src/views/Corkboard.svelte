@@ -357,7 +357,7 @@
     scrollbar-color: var(--line) transparent;
   }
   .board-in {
-    padding: 0 64px 0 56px;
+    padding: 0 var(--room-x-end) 0 var(--room-x);
   }
   .bands {
     position: relative;
@@ -474,22 +474,14 @@
     border-color: color-mix(in oklch, var(--akari) 55%, transparent);
     box-shadow: 0 22px 40px -20px var(--shadow);
   }
-  @container board (max-width: 1040px) {
+  @container board (max-width: 820px) {
     .board-in {
-      padding: 0 36px;
-    }
-  }
-  @container board (max-width: 780px) {
-    .board-in {
-      padding: 0 24px;
+      padding-inline: 24px;
     }
   }
   @media (max-width: 900px) {
     .board {
       padding: var(--room-top) 0 40px;
-    }
-    .board-in {
-      padding: 0 24px;
     }
   }
   @media (prefers-reduced-motion: reduce) {

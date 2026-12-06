@@ -1765,8 +1765,9 @@ fn only_exact_history_coverage_can_replace_the_recovery_copy() {
             .exists()
     );
 
-    let internal = ".kalem/ai/private.md";
+    let internal = "research/private.txt";
     let local = "Words that History does not hold.\n";
+    put(&root, ".gitignore", "research/private.txt\n");
     put(&root, internal, local);
     let copy = format!(".kalem/conflicts/{GUARDED_SCENE}");
     put(&root, &copy, "Saved internal words.\n");
@@ -1992,4 +1993,84 @@ fn an_unread_conflict_sidecar_survives_reopen_until_acknowledged() {
     assert_eq!(list.conflicts[0].id, id);
     assert_eq!(list.conflicts[0].notice_unread, None);
     project.close().unwrap();
+}
+
+#[test]
+fn conflict_resolve_refuses_uppercase_git_config() {
+    let (_t, root) = copy_fixture("en-id");
+    let mut p = open(&root);
+    let copy_id = "20260418T120000Z-gitcfg.conf";
+    let dir = root.join(".kalem/conflicts");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(copy_id), b"[core]\n\thooksPath = /tmp/evil\n").unwrap();
+    std::fs::write(
+        dir.join(format!("{copy_id}.json")),
+        serde_json::json!({
+            "path": ".GIT/config",
+            "source": "kalem-sync",
+            "found_at": NOW
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let err = p
+        .conflict_resolve(copy_id, &Resolution::Theirs)
+        .unwrap_err();
+    assert_eq!(kind_of(err), "invalid");
+    assert!(!root.join(".GIT").exists());
+}
+
+#[test]
+fn finish_conflict_refuses_prepared_journal_targeting_git_config() {
+    let (_t, root) = copy_fixture("en-id");
+    let mut p = open(&root);
+    let copy_id = "20260418T120001Z-gitprep.conf";
+    let dir = root.join(".kalem/conflicts");
+    std::fs::create_dir_all(&dir).unwrap();
+    let payload = b"[core]\n\thooksPath = /tmp/evil\n";
+    std::fs::write(dir.join(copy_id), payload).unwrap();
+    std::fs::write(
+        dir.join(format!("{copy_id}.json")),
+        serde_json::json!({
+            "path": ".GIT/config",
+            "source": "kalem-sync",
+            "found_at": NOW
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let id_hash = crate::core::store::hash(copy_id.as_bytes());
+    let staged_name = format!(".resolve-{id_hash}.data");
+    let journal_name = format!(".resolve-{id_hash}.json");
+    std::fs::write(dir.join(&staged_name), payload).unwrap();
+    let saved_hash = crate::core::store::hash(payload);
+    let journal = serde_json::json!({
+        "phase": "Prepared",
+        "info": {
+            "id": copy_id,
+            "path": ".GIT/config",
+            "kind": "other",
+            "title": "config",
+            "source": "kalem-sync",
+            "found_at": NOW,
+            "size": payload.len()
+        },
+        "resolution": { "kind": "theirs" },
+        "base": {
+            "saved": saved_hash,
+            "mine": null,
+            "target": ".GIT/config",
+            "dir": null
+        },
+        "saved": saved_hash,
+        "after": saved_hash,
+        "version": null
+    });
+    std::fs::write(dir.join(&journal_name), journal.to_string()).unwrap();
+
+    let err = p
+        .conflict_resolve(copy_id, &Resolution::Theirs)
+        .unwrap_err();
+    assert_eq!(kind_of(err), "invalid");
+    assert!(!root.join(".GIT").exists());
 }

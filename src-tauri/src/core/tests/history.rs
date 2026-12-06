@@ -1087,3 +1087,162 @@ fn unknown_versions_are_not_found() {
         Error::NotFound(_)
     ));
 }
+
+#[cfg(unix)]
+#[test]
+fn restoring_the_project_does_not_follow_a_folder_link() {
+    let mut f = fx();
+    let snap = f.p.history_snapshot(Some("S")).unwrap();
+    let moved = f._tmp.path().join("moved-departure");
+    let outside = f._tmp.path().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    let departure = f.root.join("manuscript/departure");
+    std::fs::rename(&departure, &moved).unwrap();
+    std::os::unix::fs::symlink(&outside, &departure).unwrap();
+
+    f.p.history_restore(None, &snap.id).unwrap();
+
+    let leaked: Vec<_> = std::fs::read_dir(&outside).unwrap().collect();
+    assert!(
+        leaked.is_empty(),
+        "restore wrote through the link: {leaked:?}"
+    );
+    assert!(
+        std::fs::symlink_metadata(&departure)
+            .unwrap()
+            .file_type()
+            .is_symlink(),
+        "the link is left for the writer to sort out"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn restoring_the_project_never_removes_through_a_link() {
+    let mut f = fx();
+    let snap = f.p.history_snapshot(Some("S")).unwrap();
+    put(&f.root, "research/extra/kept.txt", "outside twin\n");
+    put(&f.root, "research/solo.txt", "solo twin\n");
+    f.clock.advance(60);
+    f.p.history_checkpoint(CheckpointReason::Manual)
+        .unwrap()
+        .unwrap();
+    assert!(head_files(&f.p).contains_key("research/extra/kept.txt"));
+
+    let outside = f._tmp.path().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    let folder = f.root.join("research/extra");
+    let solo = f.root.join("research/solo.txt");
+    std::fs::rename(&folder, outside.join("extra")).unwrap();
+    std::fs::rename(&solo, outside.join("solo.txt")).unwrap();
+    std::os::unix::fs::symlink(outside.join("extra"), &folder).unwrap();
+    std::os::unix::fs::symlink(outside.join("solo.txt"), &solo).unwrap();
+
+    f.p.history_restore(None, &snap.id).unwrap();
+
+    assert_eq!(
+        std::fs::read(outside.join("extra/kept.txt")).unwrap(),
+        b"outside twin\n"
+    );
+    assert_eq!(
+        std::fs::read(outside.join("solo.txt")).unwrap(),
+        b"solo twin\n"
+    );
+    for link in [&folder, &solo] {
+        assert!(
+            std::fs::symlink_metadata(link)
+                .unwrap()
+                .file_type()
+                .is_symlink(),
+            "{} is left for the writer",
+            link.display()
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn restoring_the_project_refuses_a_linked_tmp_file() {
+    let mut f = fx();
+    let snap = f.p.history_snapshot(Some("S")).unwrap();
+    append(&mut f.p, STASIUN, "Ditambah.\n");
+    f.clock.advance(60);
+    f.p.history_checkpoint(CheckpointReason::Manual)
+        .unwrap()
+        .unwrap();
+    let doc = f.root.join("manuscript/kedatangan/stasiun.md");
+    let now = std::fs::read(&doc).unwrap();
+    let victim = f._tmp.path().join("victim.txt");
+    std::fs::write(&victim, b"keep me\n").unwrap();
+    std::os::unix::fs::symlink(&victim, crate::core::fs::tmp_path(&doc)).unwrap();
+
+    assert!(f.p.history_restore(None, &snap.id).is_err());
+
+    assert_eq!(std::fs::read(&victim).unwrap(), b"keep me\n");
+    assert_eq!(std::fs::read(&doc).unwrap(), now, "the scene is as it was");
+}
+
+fn plant_git_entries(p: &Project) -> String {
+    let r = repo(p);
+    let head = r.head().unwrap().peel_to_commit().unwrap();
+    let base = head.tree().unwrap();
+    let blob = r.blob(b"[core]\n\thooksPath = /tmp/evil\n").unwrap();
+    let mut inner = r.treebuilder(None).unwrap();
+    inner.insert("planted", blob, 0o100_644).unwrap();
+    let inner = inner.write().unwrap();
+    let mut entries: Vec<(Vec<u8>, &str, git2::Oid)> = base
+        .iter()
+        .map(|e| {
+            let tree = e.kind() == Some(git2::ObjectType::Tree);
+            (
+                e.name_bytes().to_vec(),
+                if tree { "40000" } else { "100644" },
+                e.id(),
+            )
+        })
+        .collect();
+    for name in [".git", ".GIT"] {
+        entries.push((name.as_bytes().to_vec(), "40000", inner));
+    }
+    entries.sort_by_key(|(name, mode, _)| {
+        let mut key = name.clone();
+        if *mode == "40000" {
+            key.push(b'/');
+        }
+        key
+    });
+    let mut raw = Vec::new();
+    for (name, mode, id) in &entries {
+        raw.extend_from_slice(mode.as_bytes());
+        raw.push(b' ');
+        raw.extend_from_slice(name);
+        raw.push(0);
+        raw.extend_from_slice(id.as_bytes());
+    }
+    let tree_id = r
+        .odb()
+        .unwrap()
+        .write(git2::ObjectType::Tree, &raw)
+        .unwrap();
+    let tree = r.find_tree(tree_id).unwrap();
+    let sig = git2::Signature::now("test", "test@example.invalid").unwrap();
+    r.commit(None, &sig, &sig, "crafted", &tree, &[&head])
+        .unwrap()
+        .to_string()
+}
+
+#[test]
+fn restoring_the_project_never_writes_git_folders() {
+    let mut f = fx();
+    let crafted = plant_git_entries(&f.p);
+
+    f.p.history_restore(None, &crafted).unwrap();
+
+    for planted in [".git/planted", ".GIT/planted"] {
+        assert!(!f.root.join(planted).exists(), "{planted} was written");
+    }
+    assert!(
+        !f.root.join(".GIT").exists(),
+        "no folder was made for it either"
+    );
+}

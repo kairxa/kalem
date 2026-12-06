@@ -442,7 +442,8 @@
   }
   li.armed .row {
     background: color-mix(in oklch, var(--akari) 12%, var(--bg-raise));
-    box-shadow: inset 2px 0 0 var(--akari);
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--akari) 55%, transparent);
+    border-radius: 3px;
   }
   .mk {
     width: 7px;

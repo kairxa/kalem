@@ -306,7 +306,11 @@ impl Shared {
                 if !pre.is_file {
                     return None;
                 }
-                (guard.disk.fs.clone(), guard.disk.abs(rel), pre)
+                (
+                    guard.disk.fs.clone(),
+                    guard.disk.checked_abs(rel).ok()?,
+                    pre,
+                )
             };
             let Ok(bytes) = fs.read(&abs) else {
                 continue;

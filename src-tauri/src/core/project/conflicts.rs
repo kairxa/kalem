@@ -18,6 +18,7 @@ mod resolve;
 
 #[cfg(feature = "sync")]
 use resolve::pending;
+pub(super) use resolve::safe_path;
 use resolve::{JOURNAL_PREFIX, Progress, journal_name, parent_id};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -217,8 +218,8 @@ pub(super) fn put_copy(
 
 #[cfg(feature = "sync")]
 fn sync_copy_dirs(disk: &Disk) -> Result<()> {
-    let dir = disk.abs(CONFLICTS_DIR);
-    for path in [dir.as_path(), disk.abs(".kalem").as_path()] {
+    let dir = disk.checked_abs(CONFLICTS_DIR)?;
+    for path in [dir.as_path(), disk.checked_abs(".kalem")?.as_path()] {
         disk.fs
             .sync_dir(path)
             .map_err(|error| super::io_err(path, error))?;

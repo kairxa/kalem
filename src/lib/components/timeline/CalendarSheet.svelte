@@ -466,7 +466,8 @@
   .builder {
     margin-top: 10px;
     padding: 4px 12px 12px;
-    border-left: 2px solid color-mix(in oklch, var(--fuji) 60%, var(--line));
+    border: 1px solid color-mix(in oklch, var(--fuji) 55%, transparent);
+    border-radius: 3px;
     background: color-mix(in oklab, var(--bg-rail) 50%, transparent);
   }
   .presets {

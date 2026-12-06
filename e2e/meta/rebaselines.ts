@@ -2737,11 +2737,39 @@ const INDONESIAN_PACKS: RebaselineRecord = {
   },
 };
 
+const BETA1_WAVE1_ALIGN: RebaselineRecord = {
+  id: 'BETA1_WAVE1_ALIGN',
+  entries: {
+    ...app(
+      [
+        'corkboard.png',
+        'corkboard-light.png',
+        'collections.png',
+        'collection-editor.png',
+        'theme-paper-corkboard.png',
+        'theme-high-contrast-corkboard.png',
+        'theme-glass-corkboard.png',
+        'theme-glass-solid-corkboard.png',
+        'outliner.png',
+      ],
+      'Beta.1 Wave 1: unify --room-x / --room-x-end (60px / 64px) across Corkboard and Outliner so Ctrl+1–5 headers share one stable left/right edge',
+    ),
+    ...app(
+      ['history.png', 'history-light.png', 'history-side.png', 'history-project.png', 'stats.png', 'conflict.png', 'conflict-merge.png'],
+      'Beta.1 Wave 1: align History header and body column to --room-x / --room-x-end (60px / 64px) and remove the conflicting 1120px/900px cascade step',
+    ),
+    ...app(
+      ['plot-beats.png'],
+      'Beta.1 Wave 1: Plot cards adopt 3px corners and armed beat rows replace the 2px left bar with a 1px inset perimeter border (card design rule)',
+    ),
+  },
+};
+
 export const REBASELINES: RebaselineRecord[] = [
   P2, M6A, M6B, M7A, M7B, M9B, RENAME, M10, ID_CASUAL, DOT, FONT, REVIEW, GRAIN, RETENTION, AI_TILE,
-  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS,
+  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS, BETA1_WAVE1_ALIGN,
 ];
 
-export const CURRENT_REBASELINE_IDS = ['INDONESIAN_PACKS'];
+export const CURRENT_REBASELINE_IDS = ['BETA1_WAVE1_ALIGN'];
 
-export const CURRENT_CHANGE_LABEL = 'Issue #11: Offline Indonesian Writer’s Pack (Language packs UI + Help entries)';
+export const CURRENT_CHANGE_LABEL = 'Beta.1 Wave 1: unified room alignment (#19) and card-rule border polish';

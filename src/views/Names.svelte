@@ -75,7 +75,7 @@
   <div class="scroller">
     <div class="sheet">
       <div class="col">
-        <div class="kicker">
+        <div class="room-kicker kicker">
           <button
             class="kicker-btn"
             data-testid="names-back-cast"
@@ -86,7 +86,7 @@
             <span class="chev" aria-hidden="true">‹</span>{t('codex.title')}
           </button>
         </div>
-        <h1 id="{uid}-title">{t('names.title')}</h1>
+        <h1 class="room-title" id="{uid}-title">{t('names.title')}</h1>
 
         <div class="filters">
           <div class="cultures" role="group" aria-label={t('names.cultures')} title={filter.cultures.length ? undefined : t('names.culturesAll')}>
@@ -314,13 +314,7 @@
     top: var(--room-top);
   }
   .kicker {
-    font-size: 12px;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
     color: var(--kaki);
-    min-height: 22px;
-    display: flex;
-    align-items: center;
   }
   .kicker-btn {
     display: inline-flex;
@@ -347,14 +341,7 @@
     outline-offset: 2px;
   }
   h1 {
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: 38px;
-    line-height: 1.12;
-    letter-spacing: -0.012em;
-    margin: 14px 0 22px;
-    color: var(--ink);
-    font-variation-settings: 'opsz' 60;
+    margin-bottom: 22px;
     text-wrap: balance;
   }
   .filters {
@@ -731,6 +718,12 @@
   @container names (max-width: 580px) {
     .list {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 900px) {
+    .sheet {
+      width: min(100%, 808px);
+      padding-inline: 24px;
     }
   }
   @keyframes view-in {
