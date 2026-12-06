@@ -7,9 +7,9 @@ use crate::core::project::Project;
 use crate::core::project::format::{KALEM_DIR, PROJECT_FILE};
 use crate::core::{Error, Result};
 
-const BASE_GUIDE_VERSION: u32 = 11;
+const BASE_GUIDE_VERSION: u32 = 12;
 pub const GUIDE_VERSION: u32 = BASE_GUIDE_VERSION + if cfg!(feature = "sync") { 14 } else { 0 };
-const ANDROID_GUIDE_VERSION: u32 = 9;
+const ANDROID_GUIDE_VERSION: u32 = 10;
 
 fn guide_stamp(android: bool, version: u32, android_version: u32) -> String {
     if android {
@@ -122,13 +122,25 @@ const EN: &[(&str, &str)] = &[
         "09-focus-and-targets.android.md",
         include_str!("../../resources/guide/en/09-focus-and-targets.android.md"),
     ),
+    #[cfg(not(target_os = "android"))]
     (
         "10-research.md",
         include_str!("../../resources/guide/en/10-research.md"),
     ),
+    #[cfg(target_os = "android")]
+    (
+        "10-research.android.md",
+        include_str!("../../resources/guide/en/10-research.android.md"),
+    ),
+    #[cfg(not(target_os = "android"))]
     (
         "11-compile.md",
         include_str!("../../resources/guide/en/11-compile.md"),
+    ),
+    #[cfg(target_os = "android")]
+    (
+        "11-compile.android.md",
+        include_str!("../../resources/guide/en/11-compile.android.md"),
     ),
     #[cfg(all(not(feature = "sync"), not(target_os = "android")))]
     (
@@ -252,13 +264,25 @@ const ID: &[(&str, &str)] = &[
         "09-focus-and-targets.android.md",
         include_str!("../../resources/guide/id/09-focus-and-targets.android.md"),
     ),
+    #[cfg(not(target_os = "android"))]
     (
         "10-research.md",
         include_str!("../../resources/guide/id/10-research.md"),
     ),
+    #[cfg(target_os = "android")]
+    (
+        "10-research.android.md",
+        include_str!("../../resources/guide/id/10-research.android.md"),
+    ),
+    #[cfg(not(target_os = "android"))]
     (
         "11-compile.md",
         include_str!("../../resources/guide/id/11-compile.md"),
+    ),
+    #[cfg(target_os = "android")]
+    (
+        "11-compile.android.md",
+        include_str!("../../resources/guide/id/11-compile.android.md"),
     ),
     #[cfg(all(not(feature = "sync"), not(target_os = "android")))]
     (
@@ -605,12 +629,16 @@ mod tests {
                 "03-bold-italic-headings.md",
                 "03-bold-italic-headings.android.md",
             ),
+            ("04-book-as-cards.md", "04-book-as-cards.android.md"),
             ("05-codex.md", "05-codex.android.md"),
             (
                 "06-comments-footnotes-suggestions.md",
                 "06-comments-footnotes-suggestions.android.md",
             ),
+            ("08-plotting.md", "08-plotting.android.md"),
             ("09-focus-and-targets.md", "09-focus-and-targets.android.md"),
+            ("10-research.md", "10-research.android.md"),
+            ("11-compile.md", "11-compile.android.md"),
             ("12-your-files.md", "12-your-files.android.md"),
             ("12-your-files.sync.md", "12-your-files.sync.android.md"),
         ];

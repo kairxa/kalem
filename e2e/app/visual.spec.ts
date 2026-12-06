@@ -101,21 +101,24 @@ test.describe('screenshots', () => {
     await expect(page).toHaveScreenshot('binder-open.png', { mask: dynamic(page) });
   });
 
-  test('editor with live styling (markup only on the caret line)', async ({ page }) => {
-    const u = await openSample(page);
-    await openScene(page, 'Lanterns on the Water');
-    await page.keyboard.press('Control+Backslash');
-    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
-    await caretAfter(page, 'seven');
-    await expect(u.line('seven')).toContainText('**seven**');
-    const inactive = await page.evaluate(() =>
-      [...document.querySelectorAll('[data-testid="editor-host"] .cm-line:not(.cm-activeLine)')].map((l) => l.textContent ?? ''),
-    );
-    expect(inactive.length).toBeGreaterThan(3);
-    for (const text of inactive) expect(text).not.toMatch(/\*\*|^#|\* \* \*|\]\(|^> /);
-    await expect(page.locator('.cm-scene-break')).toHaveCount(1);
-    await settle(page);
-    await expect(page).toHaveScreenshot('editor-live.png', { mask: dynamic(page) });
+  test.describe('active-line mode', () => {
+    test.use({ mockConfig: { settings: { formattingMarks: 'active-line' } } });
+    test('editor with live styling (markup only on the caret line)', async ({ page }) => {
+      const u = await openSample(page);
+      await openScene(page, 'Lanterns on the Water');
+      await page.keyboard.press('Control+Backslash');
+      await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
+      await caretAfter(page, 'seven');
+      await expect(u.line('seven')).toContainText('**seven**');
+      const inactive = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid="editor-host"] .cm-line:not(.cm-activeLine)')].map((l) => l.textContent ?? ''),
+      );
+      expect(inactive.length).toBeGreaterThan(3);
+      for (const text of inactive) expect(text).not.toMatch(/\*\*|^#|\* \* \*|\]\(|^> /);
+      await expect(page.locator('.cm-scene-break')).toHaveCount(1);
+      await settle(page);
+      await expect(page).toHaveScreenshot('editor-live.png', { mask: dynamic(page) });
+    });
   });
 
   test.describe('midnight session', () => {
@@ -498,8 +501,8 @@ test.describe('screenshots (P1)', () => {
         await page.waitForTimeout(450);
         await expect(page).toHaveScreenshot(theme === 'dark' ? 'settings-writing.png' : 'settings-writing-light.png', { mask: dynamic(page) });
         await u.format.marks.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-        await expect(u.format.marksRadio('active-line')).toBeChecked();
-        await expect(u.format.marksRadio('never')).not.toBeChecked();
+        await expect(u.format.marksRadio('never')).toBeChecked();
+        await expect(u.format.marksRadio('active-line')).not.toBeChecked();
         await expect(u.format.marks).toBeInViewport();
         await page.mouse.move(0, 0);
         await page.waitForTimeout(250);
@@ -2130,15 +2133,18 @@ for (const theme of ['dark', 'light'] as const) {
 test.describe('screenshots (M5b, images)', () => {
   test.use({ mockConfig: { seed: 'illustrated', settings: { hintsSeen: ['bubble'] } } });
 
-  test('editor-image-active: the caret on the image line shows its source above the plate', async ({ page }) => {
-    const u = await illustrated(page);
-    const body = (await mock.body(page, 'Lanterns on the Water'))!;
-    await setCaret(page, paragraphAt(body, 2).start + 3);
-    expect(await caretLineText(page)).toMatch(/^!\[Lanterns drifting on the harbour\]\(\.\.\/\.\.\/\.\.\/_assets\/lanterns-/);
-    await expect(u.line('![Lanterns')).toBeVisible();
-    await expect(u.image.widget.first()).toHaveAttribute('data-state', 'loaded');
-    await settle(page);
-    await expect(page).toHaveScreenshot('editor-image-active.png', { mask: dynamic(page) });
+  test.describe('active-line mode', () => {
+    test.use({ mockConfig: { seed: 'illustrated', settings: { hintsSeen: ['bubble'], formattingMarks: 'active-line' } } });
+    test('editor-image-active: the caret on the image line shows its source above the plate', async ({ page }) => {
+      const u = await illustrated(page);
+      const body = (await mock.body(page, 'Lanterns on the Water'))!;
+      await setCaret(page, paragraphAt(body, 2).start + 3);
+      expect(await caretLineText(page)).toMatch(/^!\[Lanterns drifting on the harbour\]\(\.\.\/\.\.\/\.\.\/_assets\/lanterns-/);
+      await expect(u.line('![Lanterns')).toBeVisible();
+      await expect(u.image.widget.first()).toHaveAttribute('data-state', 'loaded');
+      await settle(page);
+      await expect(page).toHaveScreenshot('editor-image-active.png', { mask: dynamic(page) });
+    });
   });
 
   test('editor-image-missing: the placeholder for a file that is not there', async ({ page }) => {
@@ -2520,12 +2526,15 @@ test.describe('screenshots (M6a)', () => {
     await expect(page).toHaveScreenshot('suggestions.png', { mask: dynamic(page) });
   });
 
-  test('suggestions-active-line: the caret in the substitution shows its marks (alpha.2 U10: that span only)', async ({ page }) => {
-    const u = await annotated(page, 'hundreds');
-    await expect(u.line('Paper lanterns').first()).toContainText('{~~hundreds~>dozens~~}');
-    await expect(u.line('Paper lanterns').first()).not.toContainText('{--');
-    await expect(u.review.criticMarks.first()).toBeVisible();
-    await expect(page).toHaveScreenshot('suggestions-active-line.png', { mask: dynamic(page) });
+  test.describe('active-line mode', () => {
+    test.use({ mockConfig: { seed: 'annotated', settings: { hintsSeen: ['bubble'], formattingMarks: 'active-line' } } });
+    test('suggestions-active-line: the caret in the substitution shows its marks (alpha.2 U10: that span only)', async ({ page }) => {
+      const u = await annotated(page, 'hundreds');
+      await expect(u.line('Paper lanterns').first()).toContainText('{~~hundreds~>dozens~~}');
+      await expect(u.line('Paper lanterns').first()).not.toContainText('{--');
+      await expect(u.review.criticMarks.first()).toBeVisible();
+      await expect(page).toHaveScreenshot('suggestions-active-line.png', { mask: dynamic(page) });
+    });
   });
 
   test.describe('never mode', () => {

@@ -1,6 +1,6 @@
 # The story in time
 
-Your book has two orders: the order a reader meets the scenes, and the order things happen. The Timeline shows the second one. Open it from the Timeline button on the spine, or press Ctrl+Shift+T.
+Your book has two orders: the order a reader meets the scenes, and the order things happen. The Timeline shows the second one. Open it from the Timeline button on the left edge, or press Ctrl+Shift+T.
 
 Pick a slip and set its date in the Margin: the year, month, day, and an optional time, read in your calendar, plus how exact it is (day, month, or year) and Circa when you only know roughly. Where you type a date, as when you add an event, write it the way you'd say it: 14 August 1989, Aug 1989, 1989, or ~1920. Kalem stores each date once, in one canonical form, so you can switch calendars later and nothing in your scenes moves. Pick Gregorian, Japanese eras, Hijri, Chinese, Hebrew, Buddhist, Persian, a simple Day 1, Day 2 count, or build a calendar of your own with its own months, eras, leap years, and weekdays.
 

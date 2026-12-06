@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { defaultKeymap, history, undo } from '@codemirror/commands';
+import { defaultKeymap, history, selectAll, undo } from '@codemirror/commands';
 import { markdownLanguage } from '@codemirror/lang-markdown';
 import { forceParsing, LanguageSupport } from '@codemirror/language';
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
@@ -414,6 +414,13 @@ describe('deleting never breaks a mark (DoD #6)', () => {
     expect(view.state.sliceDoc()).toBe('**aX** d');
     expect(seen.filter((tr) => tr.docChanged)).toHaveLength(1);
     expect(seen.find((tr) => tr.docChanged)!.isUserEvent('input.type')).toBe(true);
+  });
+
+  it('Ctrl+A (selectAll) on a heading keeps the whole document selected from 0 to end', () => {
+    const v = open('## |Harbour\n\nStill water.');
+    expect(selectAll(v)).toBe(true);
+    expect(v.state.selection.main.from).toBe(0);
+    expect(v.state.selection.main.to).toBe(v.state.doc.length);
   });
 });
 

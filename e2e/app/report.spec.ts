@@ -155,7 +155,7 @@ test.describe('Report a problem', () => {
     await page.locator(R.send).click();
     const failed = page.locator(R.failed);
     await expect(failed).toHaveAttribute('data-failure', 'offline');
-    await expect(failed).toContainText('couldn’t reach the report server');
+    await expect(failed).toContainText("couldn't reach the report server");
     await expect(page.locator(R.story)).toHaveValue('It froze when I pasted.');
     await page.locator(R.copy).click();
     await expect(page.locator(R.copy)).toHaveText('Copied.');

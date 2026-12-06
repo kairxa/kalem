@@ -47,6 +47,7 @@ const lanterns = (page: Page) => ui(page).image.widget.nth(0);
 const gone = (page: Page) => ui(page).image.widget.nth(1);
 
 test.describe('the widget (#5)', () => {
+  test.use({ mockConfig: { seed: 'illustrated', settings: { hintsSeen: ['bubble'], formattingMarks: 'active-line' } } });
   test('draws the lanterns image with its caption, at the column width and 16:9, no taller than 60% of the window', async ({ page }) => {
     const u = await openLanterns(page);
     const fig = lanterns(page);

@@ -4,8 +4,8 @@ You already know this part. In Docs you select text and click Bold. In Kalem you
 
 If you forget the keys, just select some text. A small bubble appears with Bold, Italic, Heading, and more. Click what you want. You can also reach that bubble from the keyboard with Tab, move with the arrow keys, and press Esc to go back to your text.
 
-Now put the caret on a bold word. You will see two small stars, like **this**. Those are marks. They tell Kalem what the text means, and they show only where your caret is: move on and they hide again.
+Behind the scenes, Kalem stores bold and italics as plain marks, like **this**, so your files stay ordinary text. By default those marks stay out of sight: your bold looks bold, and your headings look like headings.
 
-If you never want to see them at all, open Settings, go to General, find Formatting marks, and choose Never show marks. Your bold stays bold, your headings stay headings, and the stars stay out of sight.
+If you would rather see the marks on the line you are editing, open Settings, go to General, find Formatting marks, and choose Show marks where I'm editing. They will appear only around your caret, and hide again as soon as you move on.
 
 You can ignore this until you need it.

@@ -4,6 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { ipc, KalemError, type DocChange, type ExternalChange } from '../ipc';
 import { t, type MessageKey } from '../i18n';
 import { applyEditorMode, editorExtensions, emptyState, lineBreakOf, lineSeparatorFor } from '../editor/setup';
+import { clampSelectionPastPrefixes } from '../editor/extensions/marks';
 import { HeldSceneInput, replaySceneInput } from '../editor/heldSceneInput';
 import { binder } from './binder.svelte';
 import { stats } from './stats.svelte';
@@ -163,7 +164,7 @@ export class EditorSession {
   }
 
   #createState(id: string, body: string): EditorState {
-    return EditorState.create({
+    const state = EditorState.create({
       doc: body,
       extensions: [
         this.#extensions(id),
@@ -171,6 +172,8 @@ export class EditorSession {
         this.#holdEditorInput,
       ],
     });
+    const selection = clampSelectionPastPrefixes(state, true);
+    return selection ? state.update({ selection, annotations: Transaction.addToHistory.of(false) }).state : state;
   }
 
   isOpen(id: string): boolean {

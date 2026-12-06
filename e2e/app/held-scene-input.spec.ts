@@ -38,7 +38,7 @@ test('typing during a binder click goes to the new scene and can be undone', asy
   await finishRead(page);
   await expect(u.sceneTitle).toHaveText(B);
   await expect(u.editor).toBeFocused();
-  expect(await cmDoc(page)).toMatch(/^Held text\. /);
+  expect(await cmDoc(page)).toMatch(/^## Held text\. The Harbour at Night/);
   expect(await timers.flush(page, 'editor.autosave')).toBe(1);
   const write = await waitForIpc(page, 'doc_write', { since: mark });
   expect(write.args).toMatchObject({ id: await mock.findId(page, B), body: await cmDoc(page) });
@@ -59,7 +59,7 @@ test('an open with the old editor focused sends no changes or writes to that sce
   expect(await cmDoc(page)).toBe(original);
   await finishRead(page);
   await expect(u.sceneTitle).toHaveText(B);
-  expect(await cmDoc(page)).toMatch(/^Held text\. /);
+  expect(await cmDoc(page)).toMatch(/^## Held text\. The Harbour at Night/);
   expect(await timers.flush(page, 'editor.autosave')).toBe(1);
   await waitForIpc(page, 'doc_write', { since: mark });
   expect((await callsSince(page, 'doc_write', mark)).map((entry) => entry.args)).toEqual([
@@ -70,22 +70,28 @@ test('an open with the old editor focused sends no changes or writes to that sce
   expect(await cmDoc(page)).toBe(original);
 });
 
-test('Enter, Backspace and Delete replay between typed characters in order', async ({ page }) => {
-  const { u, mark } = await slowOpen(page);
-  await u.node(B).click();
-  await page.keyboard.type('ab');
-  await page.keyboard.press('Backspace');
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('cd');
-  await page.keyboard.press('Backspace');
-  await page.keyboard.type('e');
-  await page.keyboard.press('Delete');
-  await finishRead(page);
-  const read = await waitForIpc(page, 'doc_read', { since: mark });
-  const { body } = read.result as { body: string };
-  await expect(u.sceneTitle).toHaveText(B);
-  expect(await cmDoc(page)).toBe('a\n\nce' + body.slice(1));
-});
+for (const mode of ['never', 'active-line'] as const) {
+  test.describe(`${mode} mode: mixed keys`, () => {
+    test.use({ mockConfig: { settings: { formattingMarks: mode } } });
+    test('Enter, Backspace and Delete replay between typed characters in order', async ({ page }) => {
+      const { u, mark } = await slowOpen(page);
+      await u.node(B).click();
+      await page.keyboard.type('ab');
+      await page.keyboard.press('Backspace');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('cd');
+      await page.keyboard.press('Backspace');
+      await page.keyboard.type('e');
+      await page.keyboard.press('Delete');
+      await finishRead(page);
+      const read = await waitForIpc(page, 'doc_read', { since: mark });
+      const { body } = read.result as { body: string };
+      await expect(u.sceneTitle).toHaveText(B);
+      const expected = mode === 'never' ? '## a\n\nce' + body.slice(4) : 'a\n\nce' + body.slice(1);
+      expect(await cmDoc(page)).toBe(expected);
+    });
+  });
+}
 
 test('text follows a newer open even when the first read finishes first', async ({ page }) => {
   const { u, mark } = await slowOpen(page);
@@ -152,7 +158,7 @@ test('Ctrl+S still flushes the old buffer during a scene read and contributes no
   await finishRead(page);
   const read = await waitForIpc(page, 'doc_read', { since: mark });
   await expect(u.sceneTitle).toHaveText(B);
-  expect(await cmDoc(page)).toBe(MSG + (read.result as { body: string }).body);
+  expect(await cmDoc(page)).toBe('## ' + MSG + (read.result as { body: string }).body.slice(3));
 });
 
 test('Ctrl+1 switches to Write during a board open and cancels the held text', async ({ page }) => {
@@ -185,7 +191,7 @@ test('paste and mobile beforeinput hold plain text without keydown', async ({ pa
   await finishRead(page);
   await expect(u.sceneTitle).toHaveText(B);
   const read = await waitForIpc(page, 'doc_read', { since: mark });
-  expect(await cmDoc(page)).toBe('"pasted" tapped ' + (read.result as { body: string }).body);
+  expect(await cmDoc(page)).toBe('## "pasted" tapped ' + (read.result as { body: string }).body.slice(3));
 });
 
 test('Chromium IME holds only the committed composition in the destination', async ({ page, context }) => {
@@ -200,7 +206,7 @@ test('Chromium IME holds only the committed composition in the destination', asy
   await finishRead(page);
   await expect(u.sceneTitle).toHaveText(B);
   const read = await waitForIpc(page, 'doc_read', { since: mark });
-  expect(await cmDoc(page)).toBe('灯り' + (read.result as { body: string }).body);
+  expect(await cmDoc(page)).toBe('## 灯り' + (read.result as { body: string }).body.slice(3));
 });
 
 test('compositionend holds the IME result once before any input after it', async ({ page }) => {
@@ -222,7 +228,7 @@ test('compositionend holds the IME result once before any input after it', async
   await finishRead(page);
   await expect(u.sceneTitle).toHaveText(B);
   const read = await waitForIpc(page, 'doc_read', { since: mark });
-  expect(await cmDoc(page)).toBe('灯り next ' + (read.result as { body: string }).body);
+  expect(await cmDoc(page)).toBe('## 灯り next ' + (read.result as { body: string }).body.slice(3));
 });
 
 test('Android Chromium insertText reaches the destination with no keydown', async ({ page }) => {
@@ -238,7 +244,7 @@ test('Android Chromium insertText reaches the destination with no keydown', asyn
   await finishRead(page);
   await expect(u.sceneTitle).toHaveText(B);
   const read = await waitForIpc(page, 'doc_read', { since: mark });
-  expect(await cmDoc(page)).toBe('画面入力 ' + (read.result as { body: string }).body);
+  expect(await cmDoc(page)).toBe('## 画面入力 ' + (read.result as { body: string }).body.slice(3));
 });
 
 test('a failed scene read reports its error and applies no held text anywhere', async ({ page, guard }) => {
@@ -284,7 +290,7 @@ test('Enter in the binder opens for typing and arrow navigation keeps focus in t
   await finishRead(page);
   await expect(u.sceneTitle).toHaveText(B);
   await expect(u.editor).toBeFocused();
-  expect(await cmDoc(page)).toMatch(/^Held text\. /);
+  expect(await cmDoc(page)).toMatch(/^## Held text\. The Harbour at Night/);
 
   await mock.latency(page, LATENCY);
   await row.press('ArrowUp');
@@ -351,7 +357,7 @@ for (const view of ['corkboard', 'outliner'] as const) {
     await finishRead(page);
     await expect(u.sceneTitle).toHaveText(B);
     await expect(u.editor).toBeFocused();
-    expect(await cmDoc(page)).toMatch(/^Held text\. /);
+    expect(await cmDoc(page)).toMatch(/^## Held text\. The Harbour at Night/);
   });
 }
 

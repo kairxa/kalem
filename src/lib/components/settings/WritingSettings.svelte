@@ -27,8 +27,8 @@
     ['book', 'settings.paragraphBook'],
   ];
   const marks: [FormattingMarks, MessageKey][] = [
-    ['active-line', 'settings.marksActiveLine'],
     ['never', 'settings.marksNever'],
+    ['active-line', 'settings.marksActiveLine'],
   ];
 
   function shown(key: SliderKey, value: number): string {

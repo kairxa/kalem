@@ -43,7 +43,7 @@ test.describe('the template picker for scenes (M4 #18)', () => {
     await expect(u.templatePickerEmpty).toBeVisible();
     await expect(u.templatePickerEmpty).toContainText('Save as template');
     await expect(u.templateOptions).toHaveCount(0);
-    await expect(u.templatePickerEmpty.getByRole('heading', { name: 'Reuse a scene you’ve set up once' })).toBeVisible();
+    await expect(u.templatePickerEmpty.getByRole('heading', { name: "Reuse a scene you've set up once" })).toBeVisible();
     await expect(u.templatePickerEmpty.locator('ul li')).toHaveCount(3);
     await expect(u.templatePickerEmpty.locator('ol li')).toHaveCount(3);
     await expect(u.templateSaveOpen).toHaveCount(0);

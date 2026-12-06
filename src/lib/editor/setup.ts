@@ -1,7 +1,7 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdownKeymap } from '@codemirror/lang-markdown';
 import { LanguageSupport } from '@codemirror/language';
-import { Compartment, EditorState, type Extension, type StateEffect } from '@codemirror/state';
+import { Compartment, EditorState, Transaction, type Extension, type StateEffect } from '@codemirror/state';
 import { drawSelection, EditorView, type KeyBinding } from '@codemirror/view';
 import { getLocale, type Locale } from '../i18n';
 import { focusDim } from './extensions/focus';
@@ -13,7 +13,7 @@ import { dashInput } from './extensions/dashes';
 import { quoteInput } from './extensions/quotes';
 import { searchMarks } from './extensions/searchMarks';
 import { typingFormat } from './extensions/typingFormat';
-import { marksFor } from './extensions/marks';
+import { clampSelectionPastPrefixes, marksFor } from './extensions/marks';
 import { criticLayer } from './extensions/critic';
 import { NO_REVISION } from './extensions/revision';
 import { NO_GRAMMAR, writingTargetField } from './extensions/grammar';
@@ -312,7 +312,7 @@ export const editorMode: {
   focus: false,
   locale: getLocale(),
   paragraphs: 'book',
-  marks: 'active-line',
+  marks: 'never',
   codex: [],
   revision: () => NO_REVISION,
   grammar: NO_GRAMMAR,
@@ -339,6 +339,8 @@ export function applyEditorMode(view: EditorView): void {
   const imageSync = imageSyncEffect(view.state);
   if (imageSync) effects.push(imageSync);
   if (effects.length) view.dispatch({ effects });
+  const selection = clampSelectionPastPrefixes(view.state, true);
+  if (selection) view.dispatch({ selection, annotations: Transaction.addToHistory.of(false) });
 }
 
 export function refreshImageViews(): void {

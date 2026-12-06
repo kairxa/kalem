@@ -103,7 +103,7 @@ export const DEFAULT_SETTINGS: Settings = {
   detailsOpen: false,
   ...TYPOGRAPHY_DEFAULTS,
   namesFilter: DEFAULT_NAMES_FILTER,
-  formattingMarks: 'active-line',
+  formattingMarks: 'never',
   hintsSeen: [],
   smartDashes: true,
   smartQuotes: true,

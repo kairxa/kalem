@@ -1111,9 +1111,12 @@ test.describe('M6a 106–116 comments, footnotes, suggestions', () => {
     await shot(page, '109-suggestions');
   });
 
-  test('110 suggestions with the caret on paragraph 2: every mark shows', async ({ page }) => {
-    await annotated(page, 'Paper lanterns');
-    await shot(page, '110-suggestions-active-line');
+  test.describe('active-line mode', () => {
+    test.use({ mockConfig: { seed: 'annotated', settings: { hintsSeen: ['bubble'], formattingMarks: 'active-line' } } });
+    test('110 suggestions with the caret on paragraph 2: every mark shows', async ({ page }) => {
+      await annotated(page, 'Paper lanterns');
+      await shot(page, '110-suggestions-active-line');
+    });
   });
 
   test('111 the suggestion bar over "dozens"', async ({ page }) => {

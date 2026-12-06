@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { LANTERNS_BODY } from '../../src/dev/mock-backend';
 import { expect, test } from '../fixtures';
 import { appCalls, diffLines, ipcMark, mock, waitForIpc } from '../helpers/ipc';
-import { cmDoc, cmSelection, createScene, openSample, openScene, openWriting, setCaret, setParagraphStyle, ui } from '../helpers/ui';
+import { cmDoc, cmSelection, createScene, openSample, openScene, openWriting, setCaret, setFormattingMarks, setParagraphStyle, ui } from '../helpers/ui';
 
 const CH1 = 'Chapter 1: The Last Ferry';
 
@@ -366,6 +366,7 @@ test.describe('display (P1 #3)', () => {
 
   test('a separator holding the caret is a normal line; the hard break\'s \\ hides unless the caret is at it', async ({ page }) => {
     const u = await sceneWith(page, 'Breaks', 'First line\\\nsecond line\n\nNext paragraph.\n');
+    await setFormattingMarks(page, 'active-line');
     await setCaret(page, 'First line\\\nsecond line\n\nNext'.length);
     await expect(u.line('First line')).not.toContainText('\\');
     await setCaret(page, 3);

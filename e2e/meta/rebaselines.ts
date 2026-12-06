@@ -2765,11 +2765,73 @@ const BETA1_WAVE1_ALIGN: RebaselineRecord = {
   },
 };
 
+const BETA1_WAVE3_MARKS_COPY: RebaselineRecord = {
+  id: 'BETA1_WAVE3_MARKS_COPY',
+  entries: {
+    ...app(
+      [
+        'settings-writing.png',
+        'settings-writing-light.png',
+        'settings-writing-marks.png',
+        'settings-writing-marks-light.png',
+      ],
+      'Issue #20: Formatting marks defaults to Never show marks and lists it first in Settings › General',
+    ),
+    ...app(
+      [
+        'annotated-light.png',
+        'binder-status.png',
+        'codex-entry-light.png',
+        'codex-entry.png',
+        'comment-note-hot.png',
+        'comment-note.png',
+        'editor-book.png',
+        'editor-light.png',
+        'editor-spaced.png',
+        'entry-relations.png',
+        'font-picker.png',
+        'format-bubble.png',
+        'lore-entry-light.png',
+        'lore-entry.png',
+        'suggestion-bar.png',
+        'theme-glass-annotated.png',
+        'theme-high-contrast-annotated.png',
+        'theme-paper-annotated.png',
+      ],
+      'Issue #20: Formatting marks default to hidden on the caret line (plus font-picker system-fonts header wording "Installed on this device")',
+    ),
+    ...app(
+      ['help.png', 'help-light.png'],
+      'Issue #20 & Beta.1 Wave 3: Settings › Help updates hide-marks entry for the default-hidden marks setting and replaces internal "Spine" wording',
+    ),
+    ...app(
+      [
+        'plot-beats-light.png',
+        'plot-beats.png',
+        'plot-card-menu.png',
+        'plot-drag.png',
+        'plot-grid.png',
+        'plot-story.png',
+        'theme-high-contrast-plot.png',
+        'theme-paper-plot.png',
+        'report-sheet.png',
+      ],
+      'Beta.1 Wave 3: standardize English UI apostrophes to straight quotes and remove em-dash in Report crash-log hint',
+    ),
+    ...Object.fromEntries(
+      aiFiles(['ai-panel-notes.png', 'ai-panel-notes-light.png', 'ai-write-notes.png']).map((f) => [
+        f,
+        'Issue #20: Formatting marks default to hidden on the caret line in annotated scenes',
+      ]),
+    ),
+  },
+};
+
 export const REBASELINES: RebaselineRecord[] = [
   P2, M6A, M6B, M7A, M7B, M9B, RENAME, M10, ID_CASUAL, DOT, FONT, REVIEW, GRAIN, RETENTION, AI_TILE,
-  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS, BETA1_WAVE1_ALIGN,
+  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS, BETA1_WAVE1_ALIGN, BETA1_WAVE3_MARKS_COPY,
 ];
 
-export const CURRENT_REBASELINE_IDS = ['BETA1_WAVE1_ALIGN'];
+export const CURRENT_REBASELINE_IDS = ['BETA1_WAVE3_MARKS_COPY'];
 
-export const CURRENT_CHANGE_LABEL = 'Beta.1 Wave 1: unified room alignment (#19) and card-rule border polish';
+export const CURRENT_CHANGE_LABEL = 'Beta.1 Wave 3: default formattingMarks to never (#20) and bilingual copy/Help/Guide polish';

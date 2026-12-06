@@ -674,7 +674,7 @@ it('pins the batch 7 Writing toggle in both languages', () => {
   expect(main['settings.fileNamesFollowTitles']).toBe('Keep file names matching scene titles');
   expect(main['settings.fileNamesFollowTitlesHint']).toBe('Renaming a scene renames its file too. Turn this off to name files yourself.');
   expect(mainId['settings.fileNamesFollowTitles']).toBe('Selalu samakan nama file dengan judul adegan');
-  expect(mainId['settings.fileNamesFollowTitlesHint']).toBe('Mengganti judul adegan juga mengganti nama filenya. Matikan kalau kamu ingin menamai file sendiri.');
+  expect(mainId['settings.fileNamesFollowTitlesHint']).toBe('Mengganti judul adegan juga mengganti nama file-nya. Matikan kalau kamu ingin menamai file sendiri.');
 });
 
 it('pins the L5 U-a History trouble lines in both languages', () => {

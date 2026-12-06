@@ -6,6 +6,6 @@ Karena proyek hanyalah folder, ia cocok dengan alat sinkron yang sudah kamu paka
 
 Bagaimana kalau dua salinan berubah bersamaan? Kalem tidak pernah menggabungkannya diam-diam. Dengan Dropbox, OneDrive, atau Syncthing, tabrakan itu menunggu di Riwayat, di bawah Konflik, dan kamu melihat kedua salinan berdampingan. Pilih Pakai versiku, Pakai versi lain, atau Gabungkan manual, dan Kalem menyimpan titik simpan dulu. Dengan alat sinkron lain tabrakannya tidak terdeteksi: salinan tambahannya muncul di Daftar Isi sebagai adegan baru.
 
-Riwayat sendiri tetap di perangkat ini, di luar folder sinkron, jadi versi tidak akan bertengkar antar mesin.
+Riwayat sendiri tetap di perangkat ini, di luar folder sinkron, jadi versi nggak akan saling berebut antarperangkat.
 
 Bagian ini boleh kamu lewati sampai kamu butuh.

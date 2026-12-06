@@ -4,8 +4,8 @@ Bagian ini pasti sudah kamu kenal. Di Docs kamu pilih teks lalu klik Tebal. Di K
 
 Kalau lupa tombolnya, pilih saja sebagian teks. Gelembung kecil muncul dengan pilihan Tebal, Miring, Judul, dan lainnya. Klik yang kamu mau. Kamu juga bisa masuk ke gelembung itu dengan Tab, pindah dengan tombol panah, dan tekan Esc untuk kembali ke teks.
 
-Sekarang letakkan kursor di kata bercetak tebal. Kamu akan melihat dua bintang kecil, seperti **ini**. Itu namanya tanda. Tanda memberi tahu Kalem arti teksmu, dan hanya tampil di tempat kursormu: pindah, dan mereka sembunyi lagi.
+Di balik layar, Kalem menyimpan cetak tebal dan miring sebagai tanda teks biasa, seperti **ini**, supaya file-nya tetap berupa teks standar. Secara bawaan tanda itu tersembunyi: teks tebal tetap terlihat tebal, dan judul tetap terlihat seperti judul.
 
-Kalau kamu tidak mau melihatnya sama sekali, buka Pengaturan, masuk ke Umum, cari Tanda format, lalu pilih Sembunyikan tanda. Tebal tetap tebal, judul tetap judul, dan bintangnya tidak terlihat.
+Kalau kamu lebih suka melihat tanda itu di baris yang sedang diedit, buka Pengaturan, masuk ke Umum, cari Tanda format, lalu pilih Tampilkan tanda di bagian yang sedang diedit. Tandanya hanya muncul di sekitar kursormu, lalu tersembunyi lagi begitu kursor berpindah.
 
 Bagian ini boleh kamu lewati sampai kamu butuh.

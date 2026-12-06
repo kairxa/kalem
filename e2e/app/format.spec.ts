@@ -226,34 +226,36 @@ test.describe('shortcuts (#2)', () => {
 });
 
 test.describe('formatting marks setting (#3)', () => {
-  test('Never show marks applies at once to the mounted editor and cached states, persists, and needs no IPC', async ({ page }) => {
+  test('Never show marks by default (#20); Show marks where I’m editing applies at once to the mounted editor and cached states, persists, and needs no IPC', async ({ page }) => {
     const u = await open(page);
-    await expect(u.format.editor).toHaveAttribute('data-marks', 'active-line');
-    await openWriting(page);
-    await expect(u.format.marksRadio('active-line')).toBeChecked();
-    const mark = await ipcMark(page);
-    await u.format.marksRadio('never').check();
-    await expect(u.format.editor).toHaveAttribute('data-marks', 'never');
-    expect(await appCalls(page, mark)).toEqual([]);
-    await expect.poll(async () => (await mock.store(page)).formattingMarks).toBe('never');
-    await page.keyboard.press('Escape');
-    await openScene(page, 'Cap Pos');
-    await expect(u.format.editor).toHaveAttribute('data-marks', 'never');
-    await openScene(page, TITLE);
-    await expect(u.format.editor).toHaveAttribute('data-marks', 'never');
-    await page.reload();
-    await u.recent('Kapal Lentera').click();
-    await openScene(page, 'Cap Pos');
     await expect(u.format.editor).toHaveAttribute('data-marks', 'never');
     await openWriting(page);
     await expect(u.format.marksRadio('never')).toBeChecked();
+    await expect(u.format.marksRadio('active-line')).not.toBeChecked();
+    const mark = await ipcMark(page);
     await u.format.marksRadio('active-line').check();
     await expect(u.format.editor).toHaveAttribute('data-marks', 'active-line');
+    expect(await appCalls(page, mark)).toEqual([]);
     await expect.poll(async () => (await mock.store(page)).formattingMarks).toBe('active-line');
+    await page.keyboard.press('Escape');
+    await openScene(page, 'Cap Pos');
+    await expect(u.format.editor).toHaveAttribute('data-marks', 'active-line');
+    await openScene(page, TITLE);
+    await expect(u.format.editor).toHaveAttribute('data-marks', 'active-line');
+    await page.reload();
+    await u.recent('Kapal Lentera').click();
+    await openScene(page, 'Cap Pos');
+    await expect(u.format.editor).toHaveAttribute('data-marks', 'active-line');
+    await openWriting(page);
+    await expect(u.format.marksRadio('active-line')).toBeChecked();
+    await u.format.marksRadio('never').check();
+    await expect(u.format.editor).toHaveAttribute('data-marks', 'never');
+    await expect.poll(async () => (await mock.store(page)).formattingMarks).toBe('never');
   });
 
   test('the caret line hides its markup in never mode and shows it in active-line mode', async ({ page }) => {
     await open(page, 'A line with **strong** text.');
+    await setFormattingMarks(page, 'active-line');
     await setCaret(page, 15);
     const line = async () => (await lineShown(page)).find((l) => l.doc.includes('strong'))!;
     expect((await line()).shown).toContain('**strong**');
@@ -306,6 +308,7 @@ test.describe('never mode: arrows step over marks (#5)', () => {
 
   test('NEG: in active-line mode the same presses stop at every offset, so the test measures the never-mode stepping', async ({ page }) => {
     await open(page, BOLD);
+    await setFormattingMarks(page, 'active-line');
     await setCaret(page, 0);
     const froms = [];
     for (let i = 0; i < 8; i++) {
@@ -462,6 +465,7 @@ test.describe('never mode: deleting never breaks a mark (#6)', () => {
 
   test('NEG: in active-line mode Backspace after the closing marks deletes a *', async ({ page }) => {
     await open(page, BOLD);
+    await setFormattingMarks(page, 'active-line');
     await setCaret(page, 10);
     await page.keyboard.press('Backspace');
     expect(await cmDoc(page)).toBe('x **bold* y');

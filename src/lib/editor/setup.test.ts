@@ -26,7 +26,7 @@ afterEach(() => {
   editorMode.focus = false;
   editorMode.locale = 'en';
   editorMode.paragraphs = 'book';
-  editorMode.marks = 'active-line';
+  editorMode.marks = 'never';
   setLocale('en');
 });
 
@@ -128,7 +128,8 @@ describe('scroll margins', () => {
 });
 
 describe('highlight', () => {
-  it('strikes the words of ~~text~~ but not the ~~ marks', () => {
+  it('strikes the words of ~~text~~ but not the ~~ marks (active-line shows them on the caret line)', () => {
+    editorMode.marks = 'active-line';
     view = makeView(EditorState.create({ doc: 'a ~~gone~~ b', extensions: editorExtensions() }));
     view.dispatch({ selection: { anchor: 4 } });
     const struck = [...view.dom.querySelectorAll('.cm-md-strike')].map((e) => e.textContent);
@@ -140,20 +141,24 @@ describe('highlight', () => {
 });
 
 describe('formatting marks (M5a #3)', () => {
-  it('active-line by default; setFormattingMarks reaches every mounted view, and a cached state when shown', () => {
+  it('never by default (#20); setFormattingMarks reaches every mounted view, and a cached state when shown', () => {
+    expect(editorMode.marks).toBe('never');
     view = makeView(EditorState.create({ doc: 'x **bold** y', extensions: editorExtensions() }));
     const unregister = registerView(view);
+    expect(compartments.marks.get(view.state)).toBe(marksFor.never);
+    expect(view.dom.dataset.marks).toBe('never');
+    const cached = EditorState.create({ doc: 'other', extensions: editorExtensions() });
+    setFormattingMarks('active-line');
     expect(compartments.marks.get(view.state)).toBe(marksFor['active-line']);
     expect(view.dom.dataset.marks).toBe('active-line');
-    const cached = EditorState.create({ doc: 'other', extensions: editorExtensions() });
+    view.setState(cached);
+    applyEditorMode(view);
+    expect(compartments.marks.get(view.state)).toBe(marksFor['active-line']);
+    expect(view.state.sliceDoc()).toBe('other');
+    expect(compartments.marks.get(EditorState.create({ extensions: editorExtensions() }))).toBe(marksFor['active-line']);
     setFormattingMarks('never');
     expect(compartments.marks.get(view.state)).toBe(marksFor.never);
     expect(view.dom.dataset.marks).toBe('never');
-    view.setState(cached);
-    applyEditorMode(view);
-    expect(compartments.marks.get(view.state)).toBe(marksFor.never);
-    expect(view.state.sliceDoc()).toBe('other');
-    expect(compartments.marks.get(EditorState.create({ extensions: editorExtensions() }))).toBe(marksFor.never);
     unregister();
   });
 });

@@ -22,6 +22,7 @@ afterEach(() => {
   view?.destroy();
   view = null;
   editorMode.paragraphs = 'book';
+  editorMode.marks = 'never';
 });
 
 function open(text: string, crlf = false): EditorView {
@@ -231,7 +232,8 @@ describe('moving around a separator (DoD #2)', () => {
     expect(text(v)).toBe('A\n\nN|\n\nB');
   });
 
-  it('Backspace / Delete next to a run of blank lines trims it to one first, then joins', () => {
+  it.each(['never', 'active-line'] as const)('Backspace / Delete next to a run of blank lines trims it to one first, then joins (%s)', (marks) => {
+    editorMode.marks = marks;
     const v = open('A\n\n\n\n|B');
     expect(press(v, 'Backspace')).toBe(true);
     expect(text(v)).toBe('A\n\n|B');

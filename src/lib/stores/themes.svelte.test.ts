@@ -131,7 +131,7 @@ describe('add and remove', () => {
     expect(card.state).toBe('unusable');
     expect(ui.toasts).toHaveLength(1);
     expect(ui.toasts[0].kind).toBe('warn');
-    expect(ui.toasts[0].text).toBe(`mytheme.json was added, but it can’t be used: ${problemText(card.problems[0])}`);
+    expect(ui.toasts[0].text).toBe(`mytheme.json was added, but it can't be used: ${problemText(card.problems[0])}`);
     expect(themes.reveal).toBe(card.key);
   });
 

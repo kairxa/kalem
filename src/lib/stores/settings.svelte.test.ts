@@ -63,6 +63,22 @@ describe('settings store', () => {
     await vi.waitFor(() => expect(backend.appStore).toMatchObject({ formattingMarks: 'active-line', hintsSeen: ['bubble'] }));
   });
 
+  it('#20: formatting marks default to never; a saved active-line is still honoured', async () => {
+    expect(DEFAULT_SETTINGS.formattingMarks).toBe('never');
+    backend.appStore = {};
+    const fresh = new SettingsStore();
+    await fresh.init();
+    expect(fresh.formattingMarks).toBe('never');
+    expect(editorMode.marks).toBe('never');
+
+    backend.appStore = { formattingMarks: 'active-line' };
+    const kept = new SettingsStore();
+    await kept.init();
+    expect(kept.formattingMarks).toBe('active-line');
+    expect(editorMode.marks).toBe('active-line');
+    expect(backend.appStore).toMatchObject({ formattingMarks: 'active-line' });
+  });
+
   it('loads valid saved values, ignores invalid ones and persists changes', async () => {
     backend.appStore = { theme: 'light', sessionMode: 'midnight', showTargets: false, locale: 'constructor', contentsOpen: 'yes' };
     const s = new SettingsStore();

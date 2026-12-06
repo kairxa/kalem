@@ -702,4 +702,10 @@ describe('stale reads never hijack the editor', () => {
     expect(view.state.sliceDoc()).toBe('The ferry was late.');
     expect(session.docs.s1.hash).toBe(hashOf('The ferry was late.'));
   });
+
+  it('opening a heading scene in never mode starts the caret past the hidden prefix', async () => {
+    backend.editOnDisk('s3', '## Harbour\n\nStill water.');
+    await session.open('s3');
+    expect(view.state.selection.main.head).toBe(3);
+  });
 });

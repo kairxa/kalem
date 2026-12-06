@@ -6,6 +6,6 @@ Sebelum mengompilasi, tentukan isinya. Pilih Seluruh naskah untuk semuanya, atau
 
 Komentar tidak ikut secara bawaan, dan Word bisa menyimpannya sebagai komentar Word asli. Saran bisa diterima, ditolak, atau ditampilkan sebagai perubahan bertanda, dengan perubahan terlacak di Word.
 
-Coba sekarang. Pilih Kompilasi, pilih PDF, dan buka filenya untuk melihat bukumu seperti yang akan dibaca orang.
+Coba sekarang. Pilih Kompilasi, pilih PDF, dan buka file-nya untuk melihat bukumu seperti yang akan dibaca orang.
 
 Bagian ini boleh kamu lewati sampai kamu butuh.

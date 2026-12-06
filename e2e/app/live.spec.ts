@@ -7,6 +7,8 @@ const SCENE = 'Lanterns on the Water';
 const body = async (page: Parameters<typeof diskFile>[0]) =>
   (await diskFile(page, `/${SCENE}.md`))!.replace(/^---\n[\s\S]*?\n---\n/, '');
 
+test.use({ mockConfig: { settings: { formattingMarks: 'active-line' } } });
+
 test.beforeEach(async ({ page }) => {
   await openSample(page);
   await openScene(page, SCENE);

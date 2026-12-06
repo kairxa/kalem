@@ -1,4 +1,4 @@
-import { syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import {
   Annotation,
   CharCategory,
@@ -56,17 +56,40 @@ function hiddenAt(view: EditorView, pos: number, dir: 1 | -1): { from: number; t
 
 const DEF_START = /^ {0,3}\[\^[\p{L}\p{N}_-]+\]: ?/u;
 
-function definitionTextStart(state: EditorState, line: Line): number | null {
+function definitionTextStart(state: EditorState, line: Line, force = false): number | null {
   const m = DEF_START.exec(line.text);
   if (!m) return null;
-  for (let n: SyntaxNode | null = syntaxTree(state).resolveInner(line.from + m[0].length - 1, 1); n; n = n.parent) {
+  const tree = (force ? ensureSyntaxTree(state, line.to, 50) : null) ?? syntaxTree(state);
+  for (let n: SyntaxNode | null = tree.resolveInner(line.from + m[0].length - 1, 1); n; n = n.parent) {
     if (n.name === 'FootnoteDefinition') return n.from === line.from + m[0].length - m[0].trimStart().length ? line.from + m[0].length : null;
   }
   return null;
 }
 
-export function prefixEnd(state: EditorState, line: Line): number {
-  return definitionTextStart(state, line) ?? contentStart(state, line, { heading: true, ordered: false, force: false });
+export function prefixEnd(state: EditorState, line: Line, force = false): number {
+  return definitionTextStart(state, line, force) ?? contentStart(state, line, { heading: true, ordered: false, force });
+}
+
+function isWholeDoc(state: EditorState, selection: EditorSelection): boolean {
+  return selection.ranges.length === 1 && !selection.main.empty && selection.main.from === 0 && selection.main.to === state.doc.length;
+}
+
+export function clampSelectionPastPrefixes(state: EditorState, force = false): EditorSelection | null {
+  if (state.facet(marksMode) !== 'never' || isWholeDoc(state, state.selection)) return null;
+  let moved = false;
+  const ranges = state.selection.ranges.map((r) => {
+    const fix = (pos: number) => {
+      const line = state.doc.lineAt(pos);
+      const start = prefixEnd(state, line, force);
+      if (pos >= line.from && pos < start) {
+        moved = true;
+        return start;
+      }
+      return pos;
+    };
+    return r.empty ? EditorSelection.cursor(fix(r.head), r.assoc) : EditorSelection.range(fix(r.anchor), fix(r.head));
+  });
+  return moved ? EditorSelection.create(ranges, state.selection.mainIndex) : null;
 }
 
 function visibleStep(view: EditorView, pos: number, forward: boolean): { pos: number; text: string } {
@@ -303,7 +326,7 @@ function join(view: EditorView, line: Line, forward: boolean, event: string): bo
   if (blanks >= 2) {
     const a = doc.line(line.number + (forward ? 1 : -blanks));
     const b = doc.line(line.number + (forward ? blanks : -1));
-    return apply(view, [{ from: a.to, to: b.to }], event, () => (forward ? line.to : doc.line(line.number - blanks).to));
+    return apply(view, [{ from: a.to, to: b.to }], event, (map) => map(forward ? line.to : line.from));
   }
   const other = doc.line(line.number + (forward ? blanks + 1 : -(blanks + 1)));
   const upper = forward ? line.to : other.to;
@@ -345,6 +368,7 @@ const deleteChar =
 const keepPrefixes = EditorState.transactionFilter.of((tr) => {
   if (!tr.selection || tr.isUserEvent('input.type.compose') || tr.isUserEvent('select.all')) return tr;
   const state = tr.state;
+  if (isWholeDoc(state, tr.selection)) return tr;
   let moved = false;
   const ranges = tr.selection.ranges.map((r) => {
     const fix = (pos: number) => {

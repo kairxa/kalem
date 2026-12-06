@@ -18,15 +18,15 @@
   },
   "id": {
    "q": "Aku perlu menekan simpan?",
-   "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik. Bagian atas jendela menulis Tersimpan kalau semuanya sudah aman.",
+   "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik. Bagian atas jendela menampilkan Tersimpan kalau semuanya sudah aman.",
    "where": "Atas jendela: Tersimpan, Menyimpan…, Diubah, atau Belum tersimpan",
    "keys": "",
    "android": {
-    "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik dan saat kamu berpindah aplikasi. Bilah bawah menulis Tersimpan kalau semuanya sudah aman.",
+    "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik dan saat kamu berpindah aplikasi. Bilah bawah menampilkan Tersimpan kalau semuanya sudah aman.",
     "where": "Bilah bawah: Tersimpan, Menyimpan…, Diubah, atau Belum tersimpan"
    },
    "androidTopBar": {
-    "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik dan saat kamu berpindah aplikasi. Bagian atas jendela menulis Tersimpan kalau semuanya sudah aman."
+    "a": "Tidak. Kalem menyimpan sendiri sambil kamu mengetik dan saat kamu berpindah aplikasi. Bagian atas jendela menampilkan Tersimpan kalau semuanya sudah aman."
    }
   }
  },
@@ -94,7 +94,7 @@
    "where": "Settings › General › Language packs, or Shift+F7 in Write",
    "keys": "Shift F7",
    "android": {
-    "a": "Install an optional offline thesaurus pack for English or Bahasa Indonesia in Settings › General › Language packs. Select a word, tap ⋯ in the bottom format bar, and choose Synonyms & definitions — or press Shift+F7 with a hardware keyboard.",
+    "a": "Install an optional offline thesaurus pack for English or Bahasa Indonesia in Settings › General › Language packs. Select a word, tap ⋯ in the bottom format bar, and choose Synonyms & definitions, or press Shift+F7 with a hardware keyboard.",
     "where": "Settings › General › Language packs, or ⋯ in the format bar",
     "keys": ""
    }
@@ -128,11 +128,11 @@
   },
   "id": {
    "q": "Apakah Kalem bisa memeriksa tata bahasa dan ejaan?",
-   "a": "Bisa, lewat unduhan offline opsional untuk bahasa Inggris maupun bahasa Indonesia (EYD V & prosa). Pasang paket tata bahasa di Pengaturan › Umum › Paket bahasa, lalu aktifkan Periksa tata bahasa sambil menulis. Semuanya berjalan lokal di perangkatmu, otomatis melewati nama dari Kodeks, menjaga pemeriksaan kata baku tetap diam di dalam dialog, dan mengenali kata ulang Indonesia. Tekan Alt+Enter atau klik garis pemeriksa untuk menerapkan perbaikan, menambah kata, mengabaikan aturan, atau menjeda pemeriksaan di satu adegan.",
+   "a": "Bisa, lewat unduhan offline opsional untuk bahasa Inggris dan bahasa Indonesia. Pasang paket tata bahasa di Pengaturan › Umum › Paket bahasa, lalu nyalakan Periksa tata bahasa sambil menulis. Semuanya berjalan lokal di perangkatmu, otomatis melewati nama dari Kodeks, tidak memeriksa kata baku di dalam dialog, dan mengenali kata ulang bahasa Indonesia. Tekan Alt+Enter atau klik garis pemeriksa untuk menerapkan perbaikan, menambah kata, mengabaikan aturan, atau menjeda pemeriksaan di satu adegan.",
    "where": "Pengaturan › Umum › Paket bahasa",
    "keys": "Alt Enter",
    "android": {
-    "a": "Bisa, lewat unduhan offline opsional untuk bahasa Inggris maupun bahasa Indonesia (EYD V & prosa). Pasang paket tata bahasa di Pengaturan › Umum › Paket bahasa, lalu aktifkan Periksa tata bahasa sambil menulis. Semuanya berjalan lokal di perangkatmu, otomatis melewati nama dari Kodeks, dan menjaga pemeriksaan kata baku tetap diam di dalam dialog. Ketuk garis pemeriksa untuk menerapkan perbaikan, menambah kata, mengabaikan aturan, atau menjeda pemeriksaan di satu adegan.",
+    "a": "Bisa, lewat unduhan offline opsional untuk bahasa Inggris dan bahasa Indonesia. Pasang paket tata bahasa di Pengaturan › Umum › Paket bahasa, lalu nyalakan Periksa tata bahasa sambil menulis. Semuanya berjalan lokal di perangkatmu, otomatis melewati nama dari Kodeks, dan tidak memeriksa kata baku di dalam dialog. Ketuk garis pemeriksa untuk menerapkan perbaikan, menambah kata, mengabaikan aturan, atau menjeda pemeriksaan di satu adegan.",
     "where": "Pengaturan › Umum › Paket bahasa",
     "keys": ""
    }
@@ -154,7 +154,7 @@
   },
   "id": {
    "q": "Bagaimana cara menambah adegan atau bab?",
-   "a": "Pakai tombol Adegan baru dan Folder baru di samping Naskah di bagian atas Daftar Isi. Menu bab (… atau klik kanan) juga punya Adegan baru. Adegan baru terbuka di Tulis, dan kamu bisa langsung mengetik. Untuk mengganti judul, buka menunya lalu pilih Ganti nama. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan. Mengganti judul adegan juga mengganti nama filenya. Matikan kalau kamu ingin menamai file sendiri.",
+   "a": "Pakai tombol Adegan baru dan Folder baru di samping Naskah di bagian atas Daftar Isi. Menu bab (… atau klik kanan) juga punya Adegan baru. Adegan baru terbuka di Tulis, dan kamu bisa langsung mengetik. Untuk mengganti judul, buka menunya lalu pilih Ganti nama. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan. Mengganti judul adegan juga mengganti nama file-nya. Matikan kalau kamu ingin menamai file sendiri.",
    "where": "Daftar Isi: tombol di samping Naskah",
    "keys": "",
    "android": {
@@ -272,15 +272,15 @@
   "topic": 3,
   "show": "marks-setting",
   "en": {
-   "q": "How do I stop seeing the ** marks?",
-   "a": "Those are marks: put the caret on a bold word, like **this**, and its two small stars show; move on and they hide again. To hide them fully, go to General in Settings and choose Never show marks under Formatting marks.",
-   "where": "Settings: General, Formatting marks, then Never show marks",
+   "q": "Can I show or hide the ** formatting marks?",
+   "a": "Kalem hides formatting marks like **this** around a bold word by default, so your page stays clean. To see marks on the line you're editing (and hide them again when you move on), go to General in Settings and choose Show marks where I'm editing under Formatting marks.",
+   "where": "Settings: General, Formatting marks",
    "keys": ""
   },
   "id": {
-   "q": "Bagaimana cara menghilangkan tanda **?",
-   "a": "Itu namanya tanda: letakkan kursor di kata bercetak tebal, seperti **ini**, dan dua bintangnya tampil; pindah, dan mereka sembunyi lagi. Untuk menyembunyikannya total, buka Umum di Pengaturan, lalu pilih Sembunyikan tanda di bawah Tanda format.",
-   "where": "Pengaturan: Umum, Tanda format, lalu Sembunyikan tanda",
+   "q": "Bisakah tanda format ** ditampilkan atau disembunyikan?",
+   "a": "Secara bawaan Kalem menyembunyikan tanda format seperti **ini** di sekitar teks tebal supaya halamanmu tetap bersih. Kalau kamu ingin melihat tanda di baris yang sedang diedit (lalu tersembunyi lagi saat kursor berpindah), buka Umum di Pengaturan dan pilih Tampilkan tanda di bagian yang sedang diedit di bawah Tanda format.",
+   "where": "Pengaturan: Umum, Tanda format",
    "keys": ""
   }
  },
@@ -294,7 +294,7 @@
    "where": "Corkboard or Outliner view",
    "keys": "Ctrl 2",
    "android": {
-    "a": "Open Corkboard for index cards or Outliner for a compact chapter-and-scene list — from Contents on a phone, or from the bottom bar on a tablet. Tap a scene to write it, or expand a row in Outliner to edit its synopsis and fields.",
+    "a": "Open Corkboard for index cards or Outliner for a compact chapter-and-scene list, from Contents on a phone or from the bottom bar on a tablet. Tap a scene to write it, or expand a row in Outliner to edit its synopsis and fields.",
     "where": "Phone: Contents › Corkboard or Outliner; Tablet: bottom bar › Corkboard or Outliner",
     "keys": ""
    }
@@ -305,7 +305,7 @@
    "where": "Tampilan Papan atau Kerangka",
    "keys": "Ctrl 2",
    "android": {
-    "a": "Buka Papan untuk kartu indeks atau Kerangka untuk daftar bab dan adegan yang ringkas — dari Daftar Isi di ponsel, atau dari bilah bawah di tablet. Ketuk adegan untuk menulisnya, atau bentangkan baris di Kerangka untuk mengubah sinopsis dan kolomnya.",
+    "a": "Buka Papan untuk kartu indeks atau Kerangka untuk daftar bab dan adegan yang ringkas, dari Daftar Isi di ponsel atau dari bilah bawah di tablet. Ketuk adegan untuk menulisnya, atau bentangkan baris di Kerangka untuk mengubah sinopsis dan kolomnya.",
     "where": "Ponsel: Daftar Isi › Papan atau Kerangka; Tablet: bilah bawah › Papan atau Kerangka",
     "keys": ""
    }
@@ -407,8 +407,8 @@
    "where": "Kodeks: Pembuat nama",
    "keys": "",
    "android": {
-    "a": "Buka Pembuat nama dari Daftar Isi (atau di bawah Kodeks) di ponsel, atau dari bilah bawah di tablet, pilih budaya yang kamu suka, lalu ketuk nama untuk menyalin, menandai, atau menjadikannya entri Kodeks.",
-    "where": "Daftar Isi: Pembuat nama (atau di bawah Kodeks); Tablet: bilah bawah › Pembuat nama"
+    "a": "Buka Nama dari Daftar Isi (atau di bawah Kodeks) di ponsel, atau dari bilah bawah di tablet, pilih budaya yang kamu suka, lalu ketuk nama untuk menyalin, menandai, atau menjadikannya entri Kodeks.",
+    "where": "Daftar Isi: Nama (atau di bawah Kodeks); Tablet: bilah bawah › Nama"
    }
   }
  },
@@ -628,7 +628,7 @@
   "en": {
    "q": "How do I see when things happen in my story?",
    "a": "Open the Timeline. Pick a slip and set its year, month, day, and time in the Margin, or type a date like 14 August 1989 or ~1920 when you add one, and scenes line up by story time, lane by plotline. Lifespans show each character's age, and a red pencil query flags anyone who appears after the Codex says they died.",
-   "where": "Spine: Timeline",
+   "where": "Left edge: Timeline",
    "keys": "Ctrl Shift T",
    "android": {
     "a": "Open the Timeline from the bottom bar. On a phone the scenes run down a rail by story time; tap one to set its year, month, day, and time in the sheet. On a tablet, the Margin slides in from the right.",
@@ -637,8 +637,8 @@
   },
   "id": {
    "q": "Bagaimana melihat kapan kejadian di ceritaku terjadi?",
-   "a": "Buka Lini masa. Pilih slip lalu atur tahun, bulan, tanggal, dan jamnya di Margin, atau ketik tanggal seperti 14 Agustus 1989 atau ~1920 saat menambahkannya, dan adegan berjajar menurut waktu cerita, satu jalur per alur. Rentang hidup menunjukkan umur tiap tokoh, dan catatan pensil merah menandai tokoh yang muncul sesudah Kodeks mencatatnya wafat.",
-   "where": "Spine: Lini masa",
+   "a": "Buka Lini masa. Pilih slip lalu atur tahun, bulan, tanggal, dan jamnya di Margin, atau ketik tanggal seperti 14 Agustus 1989 atau ~1920 saat menambahkannya, dan adegan berjajar menurut waktu cerita, satu lajur per jalur cerita. Rentang hidup menunjukkan umur tiap tokoh, dan catatan pensil merah menandai tokoh yang muncul sesudah Kodeks mencatatnya wafat.",
+   "where": "Tepi kiri: Lini masa",
    "keys": "Ctrl Shift T",
    "android": {
     "a": "Buka Lini masa dari bilah bawah. Di ponsel, adegan berjajar di rel menurut waktu cerita; ketuk salah satunya untuk mengatur tahun, bulan, tanggal, dan jamnya di lembar bawah. Di tablet, Margin muncul dari kanan.",
@@ -700,7 +700,7 @@
    "where": "Contents: Research; Add files…, New note, or Clip a web page…",
    "keys": "",
    "android": {
-    "a": "Open Contents, scroll to Research, and tap + to add PDFs, pictures, or notes. Tap any item to read it right inside Kalem. Web clipping stays on your computer.",
+    "a": "Open Contents, scroll to Research, and tap + to add PDFs, pictures, or notes. Tap a PDF, picture, note, or saved clip to read it right inside Kalem. Web clipping stays on your computer.",
     "where": "Contents: Research"
    }
   },
@@ -710,7 +710,7 @@
    "where": "Daftar Isi: Riset; Tambah file…, Catatan baru, atau Kliping halaman web…",
    "keys": "",
    "android": {
-    "a": "Buka Daftar Isi, gulir ke Riset, lalu ketuk + untuk menambah PDF, gambar, atau catatan. Ketuk item mana saja untuk membacanya langsung di Kalem. Kliping web tetap ada di komputermu.",
+    "a": "Buka Daftar Isi, gulir ke Riset, lalu ketuk + untuk menambah PDF, gambar, atau catatan. Ketuk PDF, gambar, catatan, atau kliping tersimpan untuk membacanya langsung di Kalem. Kliping web tetap ada di komputermu.",
     "where": "Daftar Isi: Riset"
    }
   }
@@ -800,7 +800,7 @@
   },
   "id": {
    "q": "Bagaimana cara membuka proyek dari Google Drive?",
-   "a": "Simpan folder proyek di perangkat ini dengan Tersedia offline. Lalu pilih Buka proyek dan pilih foldernya.",
+   "a": "Simpan folder proyek di perangkat ini dengan Tersedia offline. Lalu pilih Buka proyek dan pilih folder-nya.",
    "where": "Buka proyek",
    "keys": "",
    "android": {
@@ -829,7 +829,7 @@
   },
   "id": {
    "q": "Bagaimana kalau aku dan temanku mengedit bersamaan?",
-   "a": "Kalem tidak punya edit bareng langsung. Dengan Dropbox, OneDrive, atau Syncthing, kalau dua salinan bertabrakan, keduanya menunggu di Riwayat bawah Konflik, dan kamu memilih dengan Pakai versiku, Pakai versi lain, atau Gabungkan manual. Dengan alat sinkron lain tabrakannya tidak terdeteksi: salinan tambahannya muncul di Daftar Isi sebagai adegan baru.",
+   "a": "Kalem tidak punya edit bareng langsung. Dengan Dropbox, OneDrive, atau Syncthing, kalau dua salinan bertabrakan, keduanya menunggu di Riwayat › Konflik, dan kamu memilih dengan Pakai versiku, Pakai versi lain, atau Gabungkan manual. Dengan alat sinkron lain tabrakannya tidak terdeteksi: salinan tambahannya muncul di Daftar Isi sebagai adegan baru.",
    "where": "Riwayat: Konflik",
    "keys": "",
    "android": {

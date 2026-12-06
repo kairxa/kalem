@@ -5,7 +5,7 @@ import { setLocale } from '../../i18n';
 import { ipc } from '../../ipc';
 import { resetTypographyState } from '../../editor/typography';
 import { editorMode } from '../../editor/setup';
-import { settings, TYPOGRAPHY_DEFAULTS } from '../../stores/settings.svelte';
+import { DEFAULT_SETTINGS, settings, TYPOGRAPHY_DEFAULTS } from '../../stores/settings.svelte';
 import WritingSettings from './WritingSettings.svelte';
 
 const FONTS = [
@@ -131,7 +131,7 @@ describe('font picker', () => {
     settings.set('editorFont', 'system:Nope Sans');
     render(WritingSettings);
     await settle();
-    expect(screen.getByTestId('settings-font-missing').textContent).toBe("Nope Sans isn't installed on this computer, so Literata is shown.");
+    expect(screen.getByTestId('settings-font-missing').textContent).toBe("Nope Sans isn't installed on this device, so Literata is shown.");
     expect(settings.editorFont).toBe('system:Nope Sans');
     expect(root().getPropertyValue('--prose-font')).toBe('var(--serif)');
     expect(button().textContent).toContain('Nope Sans');
@@ -200,20 +200,24 @@ describe('sliders, paragraphs and reset', () => {
 
 describe('formatting marks (M5a #3)', () => {
   afterEach(() => {
-    settings.set('formattingMarks', 'active-line');
+    settings.set('formattingMarks', 'never');
   });
 
-  it('two radios, active-line first and checked by default; Never applies at once', async () => {
+  it('two radios, never first and checked by default; Show marks where I’m editing applies at once (#20)', async () => {
+    expect(DEFAULT_SETTINGS.formattingMarks).toBe('never');
+    expect(settings.formattingMarks).toBe('never');
     render(WritingSettings);
     const group = screen.getByTestId('settings-formatting-marks');
     const radios = [...group.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
-    expect(radios.map((r) => r.value)).toEqual(['active-line', 'never']);
+    expect(radios.map((r) => r.value)).toEqual(['never', 'active-line']);
     expect(radios[0].checked).toBe(true);
+    expect(radios[1].checked).toBe(false);
     expect(group.textContent).toContain("Show marks where I'm editing");
     await fireEvent.click(radios[1]);
     flushSync();
-    expect(settings.formattingMarks).toBe('never');
-    expect(editorMode.marks).toBe('never');
+    expect(settings.formattingMarks).toBe('active-line');
+    expect(editorMode.marks).toBe('active-line');
     expect(radios[1].checked).toBe(true);
+    expect(radios[0].checked).toBe(false);
   });
 });

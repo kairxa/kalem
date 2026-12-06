@@ -10,6 +10,6 @@ Try it now. Click a scene in Contents, and type a sentence. Watch the top of the
 
 That is the whole trick. You write small pieces, Kalem keeps them safe, and Contents keeps them in order.
 
-Settings › General › Language packs also offers optional offline packs for English and Bahasa Indonesia — curated dictionary & thesaurus lookups (press Shift+F7 on any word) and opt-in grammar & EYD V checking that stays on your device and skips Codex names automatically.
+Settings › General › Language packs also offers optional offline packs for English and Bahasa Indonesia: a curated dictionary and thesaurus (press Shift+F7 on any word), and grammar and EYD V checking you can turn on. Everything runs on your device and skips Codex names automatically.
 
-If you ever need a hand, open Settings › Help to search how things work, reopen this guide, or choose Report a problem (also in Settings › About). Reports send what you type, any screenshot you add, and the app details listed in the sheet. A crash log goes only if you tick it. Kalem never adds your book’s text by itself.
+If you ever need a hand, open Settings › Help to search how things work, reopen this guide, or choose Report a problem (also in Settings › About). Reports send what you type, any screenshot you add, and the app details listed in the sheet. A crash log goes only if you tick it. Kalem never adds your book's text by itself.

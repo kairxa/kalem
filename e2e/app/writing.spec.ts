@@ -397,7 +397,8 @@ test.describe('formatting marks (M5a #3)', () => {
     await expect(u.format.marks).toBeVisible();
     await expect(u.format.marks.locator('label:has(input[value="active-line"])')).toContainText("Show marks where I'm editing");
     await expect(u.format.marks.locator('label:has(input[value="never"])')).toContainText('Never show marks');
-    await expect(u.format.marksRadio('active-line')).toBeChecked();
+    await expect(u.format.marksRadio('never')).toBeChecked();
+    await expect(u.format.marks.locator('input[type="radio"]').first()).toHaveAttribute('value', 'never');
     await u.paragraphStyle('book').focus();
     let reached = false;
     for (let i = 0; i < 40 && !reached; i++) {
@@ -405,19 +406,20 @@ test.describe('formatting marks (M5a #3)', () => {
       reached = await u.format.marks.evaluate((el) => el.contains(document.activeElement));
     }
     expect(reached, 'Tab reaches the formatting marks group').toBe(true);
-    await expect(u.format.marksRadio('active-line')).toBeFocused();
+    await expect(u.format.marksRadio('never')).toBeFocused();
     await page.keyboard.press('ArrowDown');
+    await expect(u.format.marksRadio('active-line')).toBeChecked();
+    await expect(u.format.editor).toHaveAttribute('data-marks', 'active-line');
+    await page.keyboard.press('ArrowUp');
     await expect(u.format.marksRadio('never')).toBeChecked();
     await expect(u.format.editor).toHaveAttribute('data-marks', 'never');
-    await page.keyboard.press('ArrowUp');
-    await expect(u.format.marksRadio('active-line')).toBeChecked();
     await page.keyboard.press('ArrowDown');
-    await expect.poll(async () => (await mock.store(page)).formattingMarks).toBe('never');
+    await expect.poll(async () => (await mock.store(page)).formattingMarks).toBe('active-line');
     await page.reload();
     await u.recent('Kapal Lentera').click();
     await openScene(page, 'Platform at Dusk');
     await openWriting(page);
-    await expect(u.format.marksRadio('never')).toBeChecked();
+    await expect(u.format.marksRadio('active-line')).toBeChecked();
   });
 
   test.describe('in Indonesian', () => {
