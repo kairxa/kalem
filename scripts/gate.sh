@@ -1067,9 +1067,9 @@ inputs_of() {
       # startup-trend.test.ts imports e2e/real/startup.js; check-noai.test.ts runs its --self-test,
       # which reads the engine's marker from its lib.rs); e2e-gate.test.ts checks the map,
       # risk order and shadow report. Also the .svelte scan of src/.
-      printf '%s\n' scripts src src-tauri/resources src-tauri/tests/fixtures src-tauri/tauri.conf.json src-tauri/gen/android/gradle/wrapper \
+      printf '%s\n' scripts src src-tauri/src src-tauri/resources src-tauri/tests/fixtures src-tauri/tauri.conf.json src-tauri/gen/android/gradle/wrapper \
         e2e/real/startup.js e2e/affected-specs.ts e2e/risk-order.ts e2e/shadow-result.ts \
-        crates/kalem-sync-engine/src/lib.rs crates/kalem-sync-crypto package.json bun.lock "$SELF" ;;
+        crates/kalem-sync-engine/src/lib.rs crates/kalem-sync-crypto .oxlintrc.json tsconfig.json package.json bun.lock "$SELF" ;;
     "names dataset")
       # the checker over the dataset file only (its test runs in `i18n lint`)
       printf '%s\n' scripts/check-names.ts src-tauri/resources/names.v1.json "$SELF" ;;
@@ -1899,6 +1899,7 @@ crates/kalem-sync-crypto/src/lib.rs
 crates/kalem-sync-engine/src/sim/oracle/probe.rs
 crates/rustfmt.toml
 scripts/check-sync-legibility.py
+.oxlintrc.json
 FILES
     git add -A || exit 1
     git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm init || exit 1
@@ -2079,6 +2080,8 @@ FILES
   t_round src/lib/other.ts "svelte-check" "cargo clippy"
   t_round e2e/helpers/h.ts "e2e typecheck" "svelte-check"
   t_round scripts/other.sh "i18n lint" "svelte-check"
+  t_round_changes .oxlintrc.json "i18n lint"
+  t_round src-tauri/src/a.rs "i18n lint" "names dataset"
   t_round src-tauri/resources/names.v1.json "names dataset" "no openssl"
   t_round src-tauri/tauri.conf.json "playwright e2e" "svelte-check"
   t_round src-tauri/tests/fixtures/contract/c.json "vitest" "names dataset"

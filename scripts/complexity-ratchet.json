@@ -1,0 +1,301 @@
+{
+  "caps": {
+    "css_lines": 600,
+    "svelte_lines": 1200,
+    "rust_lines": 1000,
+    "ts_file_lines": 500,
+    "ts_fn_lines": 120,
+    "ts_complexity": 18,
+    "ts_max_depth": 4,
+    "ts_max_nested_callbacks": 3
+  },
+  "oxlint": {
+    "src/App.svelte": {
+      "eslint(complexity)": 2
+    },
+    "src/lib/actions/gridDrag.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/lib/actions/sortable.ts": {
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/lib/ai/components/AiPanel.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/ai/resolve.ts": {
+      "eslint(max-depth)": 2
+    },
+    "src/lib/ai/tasks.svelte.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines)": 1
+    },
+    "src/lib/codex/family-layout.ts": {
+      "eslint(complexity)": 2,
+      "eslint(max-lines)": 1,
+      "eslint(max-lines-per-function)": 2
+    },
+    "src/lib/components/binder/Binder.svelte": {
+      "eslint(complexity)": 2
+    },
+    "src/lib/components/binder/RowMenu.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/components/board/text.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/components/codex/EntryPortrait.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/components/codex/FamilyTreeView.svelte": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines)": 1
+    },
+    "src/lib/components/codex/PinBoardView.svelte": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines)": 1
+    },
+    "src/lib/components/family/FamilyPanel.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/components/format/FormatBubble.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/components/format/SuggestionBar.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/components/format/open.ts": {
+      "eslint(complexity)": 2
+    },
+    "src/lib/components/history/ConflictsTab.svelte": {
+      "eslint(complexity)": 2
+    },
+    "src/lib/components/history/labels.ts": {
+      "eslint(eqeqeq)": 1
+    },
+    "src/lib/components/margin/MarginNotes.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/components/names/names.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/components/plot/grid/PlotGrid.svelte": {
+      "eslint(complexity)": 3,
+      "eslint(max-lines)": 1
+    },
+    "src/lib/components/settings/HelpPage.svelte": {
+      "eslint(complexity)": 2
+    },
+    "src/lib/components/templates/TemplatePicker.svelte": {
+      "eslint(max-nested-callbacks)": 2
+    },
+    "src/lib/components/timeline/TimelineMargin.svelte": {
+      "eslint(complexity)": 3
+    },
+    "src/lib/components/ui/Select.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/components/writing/GrammarPopover.svelte": {
+      "eslint(complexity)": 2
+    },
+    "src/lib/components/writing/ThesaurusPopover.svelte": {
+      "eslint(complexity)": 1,
+      "eslint(max-nested-callbacks)": 2
+    },
+    "src/lib/editor/comments.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/editor/extensions.ts": {
+      "eslint(eqeqeq)": 1
+    },
+    "src/lib/editor/extensions/critic.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/editor/extensions/footnote.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/editor/extensions/images.ts": {
+      "eslint(complexity)": 3,
+      "eslint(max-lines)": 1
+    },
+    "src/lib/editor/extensions/live.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/lib/editor/extensions/marks.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/editor/extensions/paragraphs.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/editor/extensions/revision.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/editor/extensions/searchMarks.ts": {
+      "eslint(max-depth)": 1
+    },
+    "src/lib/editor/extensions/typingFormat.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/editor/format.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines)": 1
+    },
+    "src/lib/editor/formatItems.ts": {
+      "eslint(eqeqeq)": 1
+    },
+    "src/lib/editor/heldSceneInput.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/ipc/index.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines)": 1
+    },
+    "src/lib/mobile/MobileCommentComposer.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/mobile/MobileMarginSheet.svelte": {
+      "eslint(complexity)": 3,
+      "eslint(max-depth)": 3
+    },
+    "src/lib/mobile/MobileShell.svelte": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/lib/mobile/back.ts": {
+      "eslint(complexity)": 2,
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/lib/mobile/hooks.svelte.ts": {
+      "eslint(complexity)": 3,
+      "eslint(max-depth)": 2
+    },
+    "src/lib/names/family.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/plot/grid.ts": {
+      "eslint(complexity)": 3
+    },
+    "src/lib/report/screenshot.ts": {
+      "typescript(no-base-to-string)": 1
+    },
+    "src/lib/stores/boards.svelte.ts": {
+      "eslint(complexity)": 2
+    },
+    "src/lib/stores/compile.svelte.ts": {
+      "eslint(complexity)": 2
+    },
+    "src/lib/stores/conflicts.svelte.ts": {
+      "eslint(complexity)": 2
+    },
+    "src/lib/stores/editorSession.svelte.ts": {
+      "eslint(max-lines)": 1
+    },
+    "src/lib/stores/history.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-depth)": 8,
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/lib/stores/packs.svelte.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/stores/plot.svelte.ts": {
+      "eslint(complexity)": 2,
+      "eslint(max-depth)": 2
+    },
+    "src/lib/sync/askJobs.svelte.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/sync/components/AccountSecurity.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/sync/components/Books.svelte": {
+      "eslint(complexity)": 2
+    },
+    "src/lib/sync/conflictCopy.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/sync/derive.ts": {
+      "eslint(complexity)": 5
+    },
+    "src/lib/sync/flows/recover.ts": {
+      "eslint(complexity)": 1,
+      "eslint(no-unreachable)": 1
+    },
+    "src/lib/sync/flows/signup.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-lines-per-function)": 1,
+      "eslint(no-unreachable)": 1
+    },
+    "src/lib/sync/openNotices.svelte.ts": {
+      "eslint(max-lines-per-function)": 1,
+      "eslint(max-nested-callbacks)": 3
+    },
+    "src/lib/sync/reportStates.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/sync/runtime.svelte.ts": {
+      "eslint(max-lines-per-function)": 1,
+      "eslint(max-nested-callbacks)": 1
+    },
+    "src/lib/themes/color.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/themes/contrast-rules.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/themes/validate.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/writing/grammarEngine.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/lib/writing/idGrammar.ts": {
+      "eslint(complexity)": 1,
+      "eslint(max-depth)": 12,
+      "eslint(max-lines)": 1,
+      "eslint(max-lines-per-function)": 1
+    },
+    "src/lib/writing/text.ts": {
+      "eslint(complexity)": 1
+    },
+    "src/views/Corkboard.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/views/Outliner.svelte": {
+      "eslint(complexity)": 1
+    },
+    "src/views/Plot.svelte": {
+      "eslint(complexity)": 2
+    },
+    "src/views/Timeline.svelte": {
+      "eslint(complexity)": 2
+    }
+  },
+  "file_lines": {
+    "src-tauri/src/core/ai/tasks.rs": 1134,
+    "src-tauri/src/core/export/ir.rs": 1148,
+    "src-tauri/src/core/fs.rs": 1144,
+    "src-tauri/src/core/git.rs": 1004,
+    "src-tauri/src/core/import/rtf.rs": 1018,
+    "src-tauri/src/core/model.rs": 1730,
+    "src-tauri/src/core/packs.rs": 1137,
+    "src-tauri/src/core/project/conflicts/resolve.rs": 1014,
+    "src-tauri/src/core/project/format.rs": 1024,
+    "src-tauri/src/core/project/history.rs": 1183,
+    "src-tauri/src/core/project/mod.rs": 1785,
+    "src-tauri/src/core/project/plot.rs": 1005,
+    "src-tauri/src/core/project/syncapply/apply.rs": 1541,
+    "src-tauri/src/core/project/timeline.rs": 1392,
+    "src-tauri/src/core/sync_model.rs": 1020,
+    "src-tauri/src/core/volatile_fs.rs": 1243,
+    "src/lib/ai/components/AiSettings.svelte": 1206,
+    "src/lib/components/codex/FamilyTreeView.svelte": 2247,
+    "src/lib/components/codex/PinBoardView.svelte": 2942,
+    "src/lib/components/plot/PhonePlot.svelte": 1555,
+    "src/lib/components/plot/grid/PlotGrid.svelte": 1478,
+    "src/lib/mobile/MobileMarginSheet.svelte": 1282,
+    "src/lib/mobile/MobileSpine.svelte": 1519,
+    "src/lib/mobile/mobile.css": 2854,
+    "src/views/Codex.svelte": 1230
+  }
+}

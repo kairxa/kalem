@@ -11,6 +11,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "lint:oxlint": "oxlint --type-aware --config .oxlintrc.json src/",
+    "lint:complexity": "python3 scripts/check-complexity-ratchet.py",
+    "lint:hotspots": "python3 scripts/check-complexity-ratchet.py --report",
     "e2e": "playwright test",
     "tauri": "tauri"
   },
@@ -40,6 +43,8 @@
     "@types/node": "24.19.1",
     "jsdom": "30.1.2",
     "knip": "6.44.1",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "svelte": "5.57.2",
     "svelte-check": "4.7.7",
     "typescript": "6.0.3",
