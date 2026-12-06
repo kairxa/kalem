@@ -17,6 +17,7 @@
   import type { Row } from '../../stores/tree';
   import type { BinderNode } from '../../ipc';
   import { ui } from '../../stores/ui.svelte';
+  import { mobile } from '../../mobile/hooks.svelte';
   import { settings } from '../../stores/settings.svelte';
   import { isMobileOs } from '../../platform';
   import CodexSection from '../codex/CodexSection.svelte';
@@ -141,9 +142,9 @@
       onopen?.(id);
       return;
     }
-    await binder.select(id, { holdInput: !!onopen && ui.view !== 'history' && binder.renamingId !== id });
+    await binder.select(id, { holdInput: !!onopen && (mobile.isCompact || ui.view !== 'history') && binder.renamingId !== id });
     if (editorSession.activeId !== id && binder.selectedId !== id) return;
-    if (node?.kind === 'doc' && ui.view !== 'write' && ui.view !== 'history') {
+    if (node?.kind === 'doc' && ui.view !== 'write' && (mobile.isCompact || ui.view !== 'history')) {
       ui.view = 'write';
       await tick();
     }
@@ -387,7 +388,7 @@
               if (el.closest('[data-no-drag], [data-sortable-handle]')) return;
               if (el.closest('.chev')) binder.toggle(id);
               else if (isMobileOs() && row.node.kind === 'folder') binder.toggle(id);
-              else void choose(id);
+              else void choose(id, mobile.isCompact);
             }}
             ondblclick={(e) => {
               if (!(e.target as Element).closest('.chev, [data-no-drag]')) binder.startRename(id);

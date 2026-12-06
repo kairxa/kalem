@@ -401,6 +401,12 @@ export function plan(dir: string, version: string): Step[] {
   return steps;
 }
 
+export function rcloneCopyArgs(step: Step, bucket: string): string[] {
+  const headerArgs = Object.entries(step.headers).flatMap(([k, v]) => ['--header-upload', `${k}: ${v}`]);
+  const extra = step.kind === 'put' ? ['--immutable'] : ['--no-check-dest', '--s3-no-head'];
+  return ['copyto', step.file, `R2:${bucket}/${step.key}`, ...headerArgs, ...extra];
+}
+
 export function rcloneEnv(envFile: string): NodeJS.ProcessEnv {
   const kv = Object.fromEntries(readFileSync(envFile, 'utf8').split('\n').filter((l) => l.includes('=') && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim().replace(/^["']|["']$/g, '')]));
   for (const k of ['CLOUDFLARE_R2_ACCESS_KEY_ID', 'CLOUDFLARE_R2_SECRET_ACCESS_KEY', 'CLOUDFLARE_R2_API_ENDPOINT', 'CLOUDFLARE_R2_BUCKET']) if (!kv[k]) throw new Error(`${envFile} has no ${k}`);
@@ -692,10 +698,8 @@ async function main(argv: string[]): Promise<number> {
             if (s.kind === 'verify-mutable') mutableVerified.push(s.key);
             continue;
           }
-          const headerArgs = Object.entries(s.headers).flatMap(([k, v]) => ['--header-upload', `${k}: ${v}`]);
-          const extra = s.kind === 'put' ? ['--immutable'] : [];
           if (s.kind === 'put-manifest' || s.kind === 'put-root') mutableAttempted.push(s.key);
-          rclone(['copyto', s.file, `R2:${bucket}/${s.key}`, ...headerArgs, ...extra]);
+          rclone(rcloneCopyArgs(s, bucket));
         } catch (err) {
           if (isMutable) {
             throw new Error(

@@ -13,6 +13,7 @@ import {
   contentType,
   hasCacheControlDirective,
   plan,
+  rcloneCopyArgs,
   rcloneEnv,
   verifyStubProvenance,
 } from './release-upload';
@@ -312,6 +313,27 @@ describe('release-upload', () => {
         async () => ({ status: 200, body: Buffer.from('{}') }),
       ),
     ).rejects.toThrow(/invalid or missing version/);
+  });
+
+  it('uses --immutable for versioned artifacts and --no-check-dest --s3-no-head for mutable uploads', () => {
+    const plainStub = fakePe64(`https://updates.kalem.ink/stable.json https://updates.kalem.ink/alpha.json https://dl.kalem.ink ${pub}`);
+    const aiStub = fakePe64(`https://updates.kalem.ink/stable-ai.json https://updates.kalem.ink/alpha-ai.json https://dl.kalem.ink ${pub}`);
+    const dir = folder((d) => {
+      writeFileSync(join(d, 'kalem-installer.exe'), plainStub);
+      writeFileSync(join(d, 'kalem-ai-installer.exe'), aiStub);
+    });
+    const steps = plan(dir, V);
+    const putStep = steps.find((s) => s.kind === 'put')!;
+    const manifestStep = steps.find((s) => s.kind === 'put-manifest')!;
+    const rootStep = steps.find((s) => s.kind === 'put-root')!;
+    expect(rcloneCopyArgs(putStep, 'kalem-dl')).toContain('--immutable');
+    expect(rcloneCopyArgs(putStep, 'kalem-dl')).not.toContain('--no-check-dest');
+    for (const s of [manifestStep, rootStep]) {
+      const args = rcloneCopyArgs(s, 'kalem-dl');
+      expect(args).toContain('--no-check-dest');
+      expect(args).toContain('--s3-no-head');
+      expect(args).not.toContain('--immutable');
+    }
   });
 
   it('passes only the S3-style keys to rclone, as env vars', () => {

@@ -40,15 +40,21 @@ KALEM_E2E_PORT=4173 KALEM_E2E_AI_PORT=4174 \
 
 ### What Layer 1 exercises and asserts
 
-Each run opens the sample project with `reopenAtStart: true` and executes seeded Mulberry32 actions across:
+`e2e/qa/invariant-monkey.spec.ts` runs two seeded Mulberry32 monkeys under `--project=qa` (desktop + Android phone):
 
-- All 7 rooms: `Write`, `Corkboard`, `Outliner`, `Plot`, `Timeline`, `Codex`, and `History`.
-- Real prose typing into manuscript scenes with periodic `Ctrl+S` save flushes.
-- Undo and redo (`ControlOrMeta+z` / `ControlOrMeta+Shift+z`).
-- Built-in dark and light theme switches (`utsuwa-dark`, `utsuwa-light`, `paper`).
-- Locale toggles (`en` ↔ `id`).
-- Desktop viewport resizes (`1440×900`, `1280×800`, `1180×800`, `1024×768`).
-- Transient sheets, menus, and popovers (Settings General/Help/Sync/About, Compile, Snapshot, Codex quick-create popover, Format menu) opened and dismissed with `Esc`.
+1. **Desktop invariant monkey** (with `reopenAtStart: true` and EN + ID Writer's Packs installed):
+   - All 9 desktop rooms/views: `Write`, `Corkboard`, `Outliner`, `Plot` (including delegated card/slot focus + horizontal scroll), `Plan` (7-step Snowflake Plan), `Timeline` (including Filter/Unscheduled/Add Event drawers and Calendar/Guide sheets), `Codex`, `History`, and `Names`.
+   - Real prose typing into manuscript scenes (both English and Indonesian EYD V probes when `locale === 'id'`) with periodic `Ctrl+S` save flushes.
+   - Offline writing packs: EN & ID thesaurus popover (`Shift+F7` with curated Indonesian register/nuance notes) and grammar worker checks without errors or stuck popovers.
+   - Undo and redo (`ControlOrMeta+z` / `ControlOrMeta+Shift+z`).
+   - All 5 built-in themes (`utsuwa-dark`, `utsuwa-light`, `paper`, `high-contrast`, `glass`).
+   - Locale toggles (`en` ↔ `id`).
+   - Desktop viewport resizes (`1440×900`, `1280×800`, `1180×800`, `1024×768`, `900×700`).
+   - Transient sheets, menus, and popovers (Settings General/Writing/Help/Sync/About, Compile, Snapshot, Codex quick-create popover, Format menu, Timeline Calendar & Guide sheets) opened and dismissed with `Esc`.
+
+2. **Android phone invariant monkey** (`data-platform="android"`, touch viewport `412×839` / `360×740`):
+   - Full mobile room parity: `Write`, `Corkboard`, `Outliner`, vertical `Plot` (with plotline filter / synopsis toggle), `Plan` (steps 1–7), `Timeline`, `Codex`, `History` (Versions / Writing / Conflicts tabs), and `Names` (star/shortlist).
+   - Real prose edits + `page.reload()` persistence oracle, theme & locale (`en` ↔ `id`) switching via mobile Settings, and mobile sheets/menus dismissed cleanly via Android Back (`__kalemAndroidBack`) or `Esc`, asserting zero `mobile-not-yet` dead ends, zero horizontal overflow, zero stuck overlays, and zero runtime/IPC errors.
 
 Hard invariants asserted after **every** step:
 
@@ -82,6 +88,7 @@ Run these 8 time-boxed charters on live desktop builds (Windows and Linux) and o
   - Add, edit, resolve, and delete margin comments, footnotes, and CriticMarkup suggestions; verify leader lines, numbering, and accept/reject behavior.
   - Start a revision round, edit paragraphs, toggle revision marks on/off, and inspect revision compare.
   - Paste a huge scene (20,000+ words), scroll top-to-bottom, type at the middle and end, and verify responsiveness and autosave stability.
+  - **Offline Writing Packs (EN & ID):** install/enable `en-thesaurus`, `en-grammar`, `id-thesaurus`, and `id-grammar` in Settings › Writing. Open the thesaurus (`Shift+F7`) on English and Indonesian affixed/reduplicated words (e.g., *menatap*, *pelan-pelan*), confirm curated Indonesian register and nuance notes render and replace cleanly, and verify Tier 1 EYD V grammar checks (*kata baku* like `resiko` → `risiko`, `di-` prefix vs preposition like `dirumah` / `di makan`, pleonasms, dialogue punctuation, echoes) run cleanly in the Web Worker and fix/ignore without corrupting prose or undo history.
   - Toggle Focus mode (`Ctrl+.`) and exit via `Esc`; on Android, test on-screen keyboard insets, IME composition mid-autosave, and backgrounding/resuming while dirty.
 
 ### Charter 2 — Binder & cross-room consistency
@@ -98,8 +105,9 @@ Run these 8 time-boxed charters on live desktop builds (Windows and Linux) and o
 - **Goal:** Stress structural planning and calendar math across Plot, Plan, and Timeline.
 - **Desktop + Android probes:**
   - Switch beat structures (e.g. Save the Cat, Three-Act), customize beats, toggle synopses, and add/remove plotlines and planned placeholder chapters.
-  - Walk through Snowflake Plan steps and verify changes reflect back in Plot Grid and project metadata.
-  - Open Timeline (`Ctrl+Shift+T`), switch calendars (Gregorian, Hijri, custom preset, primary + secondary calendar), and schedule/reschedule scenes and world events from the unscheduled tray.
+  - Scroll a wide Plot Grid horizontally (including fast trackpad/wheel sweeps), click/keyboard-navigate cards and unplotted slots (`NO_PLOTLINE`), and confirm zero dropped clicks, stale metadata, or jank spikes.
+  - Walk through Snowflake Plan steps (1–7) on both desktop and phone and verify changes reflect back in Plot Grid and project metadata.
+  - Open Timeline (`Ctrl+Shift+T`), switch calendars (Gregorian, Hijri, custom preset, primary + secondary calendar), and schedule/reschedule scenes and world events from the unscheduled tray. Verify empty-state and populated-state header/content alignment at wide and narrow widths.
   - Trigger chronology warnings (e.g. scene dated before birth or after death of a Codex character) and verify flags clear when dates are fixed.
   - Round-trip edits: edit dates/plotlines in Plot Grid → inspect in Timeline → jump to scene in Write → restart app and confirm exact persistence.
 
@@ -142,7 +150,8 @@ Run these 8 time-boxed charters on live desktop builds (Windows and Linux) and o
   - Switch through every built-in theme (`utsuwa-dark`, `utsuwa-light`, `paper`, `high-contrast`, `glass`) plus a custom theme file; verify instant repaint, readability, and persistence across restart.
   - Switch locale to Indonesian (`id`) and sweep every room, Settings tab, Help page, Compile sheet, Timeline calendar sheet, and empty state for truncation, overflow, or untranslated keys.
   - Resize desktop windows from wide (`1440×900`) down to `minWidth` (`720×480`), watching for horizontal overflow, overlapping titlebar controls, or clipped dialogs.
-  - Test Android phone (`data-platform="android"`, compact layout) and tablet portrait/landscape layouts (`825×1318`, `1318×825`, plus window resize): confirm touch targets, sheets, bottom/drawer navigation, and desktop-only view messaging work cleanly.
+  - Test Android phone (`data-platform="android"`, compact `360px`–`412px` layout) and tablet portrait/landscape layouts (`825×1318`, `1318×825`, plus window resize): confirm full native room parity with **zero** desktop-only dead ends (`Corkboard`, `Names`, `History` + Snapshots/Restore/Conflicts with merge-draft preservation, `Plan`, `Research` with SAF file import, vertical `PhonePlot`, and compact `Outliner`), 44px touch targets, scroll-safe touch long-press + visible overflow menus across Cast & world / Manuscript / Trash / Corkboard / Codex / Research / Collections / Phone Plot, mobile Move to trash in Entry details, and Utsuwa enter animations (honouring `prefers-reduced-motion: reduce`).
+  - On macOS / iOS / iPadOS builds (when available): verify titlebar/vibrancy/menu parity, iOS/iPadOS safe areas, and iPhone Duo vertical spine.
   - Complete a full write → switch room → open Settings/Help → compile → dismiss workflow using **keyboard only** (`Tab`, `Shift+Tab`, arrows, `Enter`, `Esc`, shortcuts); confirm visible focus rings, proper modal focus traps, and focus restoration on close.
 
 ### Charter 8 — Settings, AI failure/offline/cancel modes, No-AI purity, Sync "Coming soon" tab & Report a problem
@@ -151,6 +160,7 @@ Run these 8 time-boxed charters on live desktop builds (Windows and Linux) and o
 - **Desktop + Android probes:**
   - **AI build:** test offline/disconnected network, invalid API key, provider timeout/error, and mid-stream cancel; confirm clean cancellation, clear actionable error states, no corrupted prose, and no leaked credentials in logs or UI.
   - **No-AI build:** confirm zero AI settings tab, zero AI actions/menus, zero AI network calls, and verify build artifacts with `bun scripts/check-noai.ts --dist-only` (or `--linux` / Windows mode when packaged).
+  - **Installers, TLS & About notices:** on Windows, verify the perpetual stub installers (`kalem-installer.exe` and `kalem-ai-installer.exe`) fetch, verify, and launch NSIS cleanly without lock-handle failures; confirm outbound update/pack/Sync HTTPS requests succeed with hybrid post-quantum TLS (`X25519MLKEM768` + classical fallback); check Settings › About displays the Kalem / Kalem Sync trademark notice and Wordnet Bahasa attribution in both `en` and `id`.
   - **Sync tab (without `sync` feature):** open Settings → Sync and verify the "Coming soon" badge, copy, and layout in both `en` and `id`, with no broken controls or failed Sync IPC calls.
   - **Report a problem:** open from the Alpha pill, Settings → About, and Settings → Help; verify draft persistence across `Esc`/reopen, optional screenshot attach/remove, crash-log toggle/preview, privacy notice, and graceful handling when offline/send fails.
 

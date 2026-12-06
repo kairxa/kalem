@@ -233,6 +233,29 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
     await expect(u.app).toHaveAttribute('data-view', 'write');
   });
 
+  test('tapping a scene in Contents while in Corkboard, Outliner, or History opens Write and closes Contents', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const u = await openMobileSample(page);
+    await openMobileScene(page, 'Platform at Dusk');
+
+    for (const [tab, targetScene] of [
+      ['corkboard', 'Platform at Dusk'],
+      ['outliner', 'Platform at Dusk'],
+      ['history', 'Toko Alat Tulis Kisaragi'],
+    ] as const) {
+      await openMobileContents(page);
+      await page.getByTestId('mobile-view-row').getByTestId(`view-tab-${tab}`).click();
+      await expect(u.app).toHaveAttribute('data-view', tab);
+
+      await openMobileContents(page);
+      await u.node(targetScene).click();
+      await expect(page.getByTestId('contents')).toBeHidden();
+      await expect(u.app).toHaveAttribute('data-view', 'write');
+      await expect(u.sceneTitle).toHaveText(targetScene);
+      await expect(u.editor).toBeVisible();
+    }
+  });
+
   test.describe('Indonesian light theme phone layout parity (390×844)', () => {
     test.use({ mockConfig: { settings: { locale: 'id', theme: 'light' } } });
 
