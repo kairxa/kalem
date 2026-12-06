@@ -1,6 +1,6 @@
 [package]
 name = "kalem"
-version = "0.1.0-alpha.7"
+version = "0.1.0-alpha.8"
 description = "A lean, modern Scrivener alternative"
 license = "GPL-3.0-or-later"
 edition = "2024"

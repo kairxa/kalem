@@ -7,6 +7,35 @@ during `0.1.0`.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.8] - 2026-12-06
+
+### Added
+- Offline Indonesian Writer's Pack (`id-thesaurus` and `id-grammar`): curated
+  literary thesaurus with register and nuance notes layered over Wordnet Bahasa
+  (OMW Indonesian 2.0) with an Indonesian affix/reduplication stemmer, plus a
+  Tier 1 EYD V and prose checker (`kata baku`, `di-` prefix vs preposition,
+  pleonasms, dialogue punctuation, repeated words, crutch words, and echoes)
+  running inside the sandboxed grammar Web Worker.
+- Hybrid post-quantum TLS key exchange (`X25519MLKEM768`, RFC 10024 / FIPS 203)
+  via pure-Rust `ml-kem` + `ring` across desktop, Android, and Sync, keeping
+  1-RTT classical X25519 and TLS 1.2 fallback intact.
+- Bilingual English and Indonesian Help entries and bundled Guide updates for
+  the Indonesian Writer's Pack (`BASE_GUIDE_VERSION` 11 / `ANDROID_GUIDE_VERSION`
+  9), plus Wordnet Bahasa attribution in Settings › About.
+- Native `windows-latest` GitHub Actions CI job for `kalem-installer` clippy
+  and security/staging tests.
+
+### Changed
+- Upgraded `@tauri-apps/cli` to `2.13.0` and retired the Windows NSIS
+  cross-build `seed_nsis` workaround.
+- Switched release Rust builds to parallel ThinLTO (`codegen-units=16`,
+  `opt-level="z"`, `strip=true`) for ~5× faster warm rebuilds.
+
+### Fixed
+- Dropped `DELETE` access from the Windows stub installer lock handle so NSIS
+  self-open succeeds when launching the verified setup executable, and marked
+  update test fixture blobs binary in `.gitattributes` for Windows checkouts.
+
 ## [0.1.0-alpha.7] - 2026-12-05
 
 ### Added
