@@ -1,1 +1,3 @@
 src-tauri/resources/guide/** text eol=lf
+src-tauri/tests/fixtures/update/blobs/** binary
+
