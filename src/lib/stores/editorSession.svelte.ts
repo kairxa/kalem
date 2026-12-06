@@ -204,7 +204,13 @@ export class EditorSession {
   }
 
   #requestOpen(id: string, holdInput: boolean, select?: () => void, shouldApply?: () => boolean): Promise<void> {
-    if (id === this.activeId) return Promise.resolve();
+    if (id === this.activeId) {
+      this.#openToken++;
+      this.#pending.clear();
+      this.#openingId = null;
+      this.cancelHeldInput();
+      return Promise.resolve();
+    }
     if (!holdInput) this.cancelHeldInput();
     else if (!this.#states.has(id)) this.#beginHeldInput();
     else this.#heldInput?.retarget();
@@ -229,8 +235,10 @@ export class EditorSession {
         read = await ipc.docRead(id);
       } catch (e) {
         if (this.#pending.get(id) === token) this.#pending.delete(id);
-        if (token === this.#openToken) this.cancelHeldInput();
-        ui.report(e);
+        if (token === this.#openToken) {
+          this.cancelHeldInput();
+          ui.report(e);
+        }
         return;
       }
       if (this.#pending.get(id) !== token) return;
@@ -259,6 +267,7 @@ export class EditorSession {
   }
 
   async #revalidate(id: string): Promise<void> {
+    const before = this.docs[id];
     let read;
     try {
       read = await ipc.docRead(id);
@@ -267,7 +276,7 @@ export class EditorSession {
       return;
     }
     const entry = this.docs[id];
-    if (!entry || entry.dirty || entry.orphan || read.hash === entry.hash) return;
+    if (!entry || entry !== before || entry.dirty || entry.orphan || read.hash === entry.hash) return;
     this.#replaceBody(id, read.body);
     this.#base.set(id, read.body);
     entry.hash = read.hash;
@@ -548,11 +557,11 @@ export class EditorSession {
     try {
       read = await ipc.docRead(change.id);
     } catch (e) {
-      ui.report(e);
+      if (this.docs[change.id] === entry) ui.report(e);
       return;
     }
     const now = this.docs[change.id];
-    if (!now) return;
+    if (!now || now !== entry) return;
     if (now.dirty) {
       ui.toast(t('toast.externalDirty', { title: now.title }), 'warn', { key: `disk-dirty:${change.id}`, ms: 0 });
       return;
@@ -566,17 +575,19 @@ export class EditorSession {
   async applyChanges(changes: readonly DocChange[]): Promise<void> {
     for (const change of changes) {
       binder.setCounts(change.id, change.counts);
-      if (!this.docs[change.id]) continue;
+      const before = this.docs[change.id];
+      if (!before) continue;
       let read;
       try {
         read = await ipc.docRead(change.id);
       } catch (e) {
-        ui.report(e);
+        if (this.docs[change.id] === before) ui.report(e);
         continue;
       }
-      const entry = this.docs[change.id];
-      if (!entry) continue;
+      if (this.docs[change.id] !== before) continue;
       await this.#inflight.get(change.id);
+      const entry = this.docs[change.id];
+      if (!entry || entry !== before) continue;
       const base = this.#base.get(change.id);
       const typed = base !== undefined && this.bodyOf(change.id) !== base;
       this.#base.set(change.id, read.body);

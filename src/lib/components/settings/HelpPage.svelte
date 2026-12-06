@@ -77,7 +77,7 @@
   });
 
   const compactKind = $derived<CompactKind>(
-    mobile.isPhone ? 'phone' : mobile.isTabletPortrait ? 'tablet' : null,
+    !mobile.active ? null : mobile.isPhone ? 'phone' : mobile.isTabletPortrait ? 'tablet' : 'tablet-land',
   );
 
   async function navigate(place: ShowPlace): Promise<void> {
@@ -144,7 +144,7 @@
         ui.openTimeline();
         break;
       case 'compile':
-        ui.compileOpen = true;
+        if (!mobile.active) ui.compileOpen = true;
         break;
       case 'focus':
       case 'sync-state':

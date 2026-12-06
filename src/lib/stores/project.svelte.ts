@@ -278,35 +278,47 @@ class ProjectStore {
   }
 
   async close(): Promise<void> {
-    if (!this.info) return;
-    if (!(await editorSession.closeAll())) return;
-    await binder.settleMeta();
-    this.#nextSession();
-    this.openContext = null;
+    if (!this.info || this.busy) return;
+    this.busy = true;
     try {
-      await ipc.projectClose();
-    } catch (e) {
-      ui.report(e);
+      if (!(await editorSession.closeAll())) return;
+      await binder.settleMeta();
+      this.#nextSession();
+      this.openContext = null;
+      try {
+        await ipc.projectClose();
+      } catch (e) {
+        ui.report(e);
+      }
+      this.info = null;
+      binder.reset();
+      board.reset();
+      collections.reset();
+      compile.reset();
+      stats.reset();
+      history.reset();
+      search.reset();
+      conflicts.reset();
+      codex.reset();
+      names.reset();
+      assets.reset();
+      revision.reset();
+      research.reset();
+      packs.resetProject();
+      this.#resetProjectUi();
+      ui.view = 'welcome';
+    } finally {
+      this.busy = false;
     }
-    this.info = null;
-    binder.reset();
-    board.reset();
-    collections.reset();
-    compile.reset();
-    stats.reset();
-    history.reset();
-    search.reset();
-    conflicts.reset();
-    codex.reset();
-    names.reset();
-    assets.reset();
-    revision.reset();
-    research.reset();
-    packs.resetProject();
+    await this.loadRecent();
+  }
+
+  #resetProjectUi(): void {
     ui.codexTab = 'cast';
     ui.codexReturnId = null;
-    ui.view = 'welcome';
-    await this.loadRecent();
+    ui.codexReturn = false;
+    ui.thesaurusPopover = null;
+    ui.grammarPopover = null;
   }
 
   async #load(fn: () => Promise<ProjectSnapshot>, opts: OpenOptions = {}): Promise<boolean> {
@@ -344,8 +356,7 @@ class ProjectStore {
     revision.reset();
     research.reset();
     packs.resetProject();
-    ui.codexTab = 'cast';
-    ui.codexReturnId = null;
+    this.#resetProjectUi();
     this.info = snapshot.project;
     this.openContext = snapshot.open ?? null;
     binder.setTree(snapshot.tree);

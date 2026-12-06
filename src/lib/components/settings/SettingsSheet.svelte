@@ -18,6 +18,7 @@
   import { syncHooks } from '../../sync/hooks';
   import ThemePicker from './ThemePicker.svelte';
   import WritingSettings from './WritingSettings.svelte';
+  import { trapSheetTab } from '../ui/sheet';
 
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
@@ -130,18 +131,7 @@
       return;
     }
     if (e.key !== 'Tab') return;
-    const list = tabbables();
-    if (!list.length) return;
-    const first = list[0];
-    const last = list[list.length - 1];
-    const active = document.activeElement;
-    if (e.shiftKey && (active === first || !sheet?.contains(active))) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && (active === last || !sheet?.contains(active))) {
-      e.preventDefault();
-      first.focus();
-    }
+    trapSheetTab(e, sheet, tabbables());
   }
 
   function commit(key: TargetKey, input: HTMLInputElement) {

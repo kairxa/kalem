@@ -13,7 +13,7 @@
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
   import type { SelectOption } from '../ui/select';
-  import { viewModal } from '../ui/sheet';
+  import { trapSheetTab, viewModal } from '../ui/sheet';
 
   interface Props {
     from: string;
@@ -166,18 +166,7 @@
       e.preventDefault();
       void save();
     } else if (e.key === 'Tab') {
-      const list = tabbables();
-      if (!list.length) return;
-      const first = list[0];
-      const last = list[list.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || !sheet?.contains(active))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (active === last || !sheet?.contains(active))) {
-        e.preventDefault();
-        first.focus();
-      }
+      trapSheetTab(e, sheet, tabbables());
     }
   }
 </script>

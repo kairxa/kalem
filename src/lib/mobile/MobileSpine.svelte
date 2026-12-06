@@ -474,10 +474,10 @@
           <button
             type="button"
             class="m-btn"
-            class:on={ui.view === 'timeline'}
+            class:on={ui.view === 'timeline' && !mobile.notYetView}
             tabindex={sheetOpen || timelineDetailOnly ? -1 : undefined}
             aria-label={t('timeline.open')}
-            aria-current={ui.view === 'timeline' ? 'page' : undefined}
+            aria-current={ui.view === 'timeline' && !mobile.notYetView ? 'page' : undefined}
             data-testid="mobile-timeline-toggle"
             onclick={openTimeline}
           >

@@ -68,6 +68,8 @@
       menuTick,
       ui.editorMenu,
       ui.linkPopover,
+      ui.thesaurusPopover,
+      ui.grammarPopover,
       ui.codexCreate,
       ui.confirm,
       ui.codexKindSheet,
@@ -343,6 +345,8 @@
     <MobileCodexCard />
     <MobileCommentComposer {syncPill} />
   {/if}
+{:else if mobile.active && !ui.focus && project.info}
+  <MobileNotYet />
 {/if}
 
 <style>

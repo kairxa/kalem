@@ -199,27 +199,39 @@ class CodexStore {
     this.#setEntries(sorted, true);
   }
 
+  #live(epoch: number): boolean {
+    return epoch === this.#epoch;
+  }
+
+  #report(epoch: number, e: unknown): void {
+    if (this.#live(epoch)) ui.report(e);
+  }
+
   async create(key: KindKey, title: string, aliases: Alias[] = [], template: string | null = null): Promise<string | null> {
+    const epoch = this.#epoch;
     try {
       const { kind, custom_kind } = pairOf(key);
       const res = await ipc.codexCreate(kind, custom_kind, title, aliases, template);
+      if (!this.#live(epoch)) return null;
       this.reveal(key);
       this.#setEntries(res.entries);
       return res.id;
     } catch (e) {
-      ui.report(e);
+      this.#report(epoch, e);
       return null;
     }
   }
 
   async fromName(name: GeneratedName): Promise<string | null> {
+    const epoch = this.#epoch;
     try {
       const res = await ipc.codexFromName(name);
+      if (!this.#live(epoch)) return null;
       this.reveal('character');
       this.#setEntries(res.entries);
       return res.id;
     } catch (e) {
-      ui.report(e);
+      this.#report(epoch, e);
       return null;
     }
   }
@@ -230,35 +242,41 @@ class CodexStore {
   }
 
   async familyLink(fromId: string, relation: FamilyRelation, ofId: string): Promise<boolean> {
+    const epoch = this.#epoch;
     try {
       const list = await ipc.codexFamilyLink(fromId, relation, ofId);
+      if (!this.#live(epoch)) return false;
       this.#setEntries(list);
       return true;
     } catch (e) {
-      ui.report(e);
+      this.#report(epoch, e);
       return false;
     }
   }
 
   async familyUnlink(aId: string, bId: string, relation?: FamilyRelation | null): Promise<boolean> {
+    const epoch = this.#epoch;
     try {
       const list = await ipc.codexFamilyUnlink(aId, bId, relation ?? null);
+      if (!this.#live(epoch)) return false;
       this.#setEntries(list);
       return true;
     } catch (e) {
-      ui.report(e);
+      this.#report(epoch, e);
       return false;
     }
   }
 
   async set(id: string, patch: CodexPatch): Promise<boolean> {
+    const epoch = this.#epoch;
     try {
       const entry = await ipc.codexSet(id, patch);
+      if (!this.#live(epoch)) return false;
       if (patch.kind) this.reveal(keyOf(patch.kind, patch.custom_kind));
       this.#setEntries(this.entries.map((e) => (e.id === id ? entry : e)));
       return true;
     } catch (e) {
-      ui.report(e);
+      this.#report(epoch, e);
       return false;
     }
   }
@@ -268,23 +286,29 @@ class CodexStore {
     const entry = this.find(id);
     const clean = title.replace(/\s*\n\s*/g, ' ').trim();
     if (!entry || !clean || clean === entry.title) return;
+    const epoch = this.#epoch;
+    let tree;
     try {
-      binder.setTree(await ipc.nodeRename(id, clean));
+      tree = await ipc.nodeRename(id, clean);
     } catch (e) {
-      ui.report(e);
+      this.#report(epoch, e);
       return;
     }
+    if (!this.#live(epoch)) return;
+    binder.setTree(tree);
     this.#setEntries(this.entries.map((e) => (e.id === id ? { ...e, title: clean } : e)));
     void this.refresh();
   }
 
   async setField(id: string, key: string, value: JsonValue | null): Promise<boolean> {
+    const epoch = this.#epoch;
     try {
       const meta = await ipc.docSetMeta(id, { meta: { [key]: value } });
+      if (!this.#live(epoch)) return false;
       this.#setEntries(this.entries.map((e) => (e.id === id ? { ...e, meta: { ...meta.meta } } : e)));
       return true;
     } catch (e) {
-      ui.report(e);
+      this.#report(epoch, e);
       return false;
     }
   }
@@ -292,18 +316,23 @@ class CodexStore {
   async trash(id: string): Promise<boolean> {
     const entry = this.find(id);
     if (!entry) return false;
+    const epoch = this.#epoch;
     const open = editorSession.isOpen(id) ? [id] : [];
     const unsafe = await editorSession.secure(open);
+    if (!this.#live(epoch)) return false;
     if (unsafe.length) {
       ui.toast(t('toast.trashRefused', { title: entry.title }), 'error', { key: `trash:${id}` });
       return false;
     }
+    let tree;
     try {
-      binder.setTree(await ipc.nodeTrash(id));
+      tree = await ipc.nodeTrash(id);
     } catch (e) {
-      ui.report(e);
+      this.#report(epoch, e);
       return false;
     }
+    if (!this.#live(epoch)) return false;
+    binder.setTree(tree);
     for (const x of open) editorSession.close(x, { discard: true });
     this.#setEntries(this.entries.filter((e) => e.id !== id));
     void this.refresh();
@@ -311,13 +340,16 @@ class CodexStore {
   }
 
   async saveTemplate(id: string, title: string): Promise<boolean> {
+    const epoch = this.#epoch;
     try {
       await editorSession.flush(id);
+      if (!this.#live(epoch)) return false;
       await ipc.templateSave(id, title);
+      if (!this.#live(epoch)) return false;
       ui.toast(t('codex.templateSaved', { title }));
       return true;
     } catch (e) {
-      ui.report(e);
+      this.#report(epoch, e);
       return false;
     }
   }

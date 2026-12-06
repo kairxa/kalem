@@ -61,6 +61,13 @@ export function isBackLayerOpen(): boolean {
   return false;
 }
 
+function escapeTo(selector: string): boolean {
+  const el = document.querySelector<HTMLElement>(selector);
+  if (!el) return false;
+  el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  return true;
+}
+
 function handleAndroidBack(): boolean {
   if (mobile.formatMoreOpen) {
     mobile.formatMoreOpen = false;
@@ -106,7 +113,7 @@ function handleAndroidBack(): boolean {
     return true;
   }
   if (ui.familyPanel) {
-    ui.familyPanel = null;
+    if (!escapeTo('[data-testid="family-panel"]')) ui.familyPanel = null;
     return true;
   }
   if (ui.reportOpen) {
@@ -138,7 +145,7 @@ function handleAndroidBack(): boolean {
     return true;
   }
   if (revision.compare) {
-    revision.compare = null;
+    if (!escapeTo('[data-testid="revision-compare-sheet"]')) revision.closeCompare();
     return true;
   }
   if (ui.hasViewModal) {

@@ -1,5 +1,6 @@
 import { ipc, KalemError, type BoardData, type BoardEdge, type BoardInfo, type BoardNode, type CodexEntry, type FamilyRelation } from '../ipc';
 import { resolveEntryRelations } from '../codex/family-layout';
+import { project } from './project.svelte';
 import { ui } from './ui.svelte';
 
 export interface LiveKinOverlayEdge {
@@ -93,6 +94,14 @@ export function computeLiveKinEdges(
   return out;
 }
 
+interface SaveJob {
+  id: string;
+  boardEpoch: number;
+  nodes: BoardNode[];
+  edges: BoardEdge[];
+  done: Promise<boolean>;
+}
+
 class BoardsStore {
   list = $state.raw<BoardInfo[]>([]);
   current = $state.raw<BoardData | null>(null);
@@ -100,7 +109,28 @@ class BoardsStore {
   saving = $state(false);
   conflict = $state(false);
 
+  #epoch = 0;
+  #openToken = 0;
+  #loads = 0;
+  #saves = 0;
+  #saveChain: Promise<unknown> = Promise.resolve();
+  #nextSave: SaveJob | null = null;
+  #queued = new Set<SaveJob>();
+  #boardEpoch = new Map<string, number>();
+
+  constructor() {
+    project.onSession(() => this.reset());
+  }
+
   reset(): void {
+    this.#epoch++;
+    this.#openToken++;
+    this.#loads = 0;
+    this.#saves = 0;
+    this.#saveChain = Promise.resolve();
+    this.#nextSave = null;
+    this.#queued.clear();
+    this.#boardEpoch.clear();
     this.list = [];
     this.current = null;
     this.loading = false;
@@ -108,11 +138,50 @@ class BoardsStore {
     this.conflict = false;
   }
 
-  async loadList(preferredId?: string | null): Promise<void> {
+  #cancelBoardSaves(id: string): void {
+    this.#boardEpoch.set(id, (this.#boardEpoch.get(id) ?? 0) + 1);
+    if (this.#nextSave?.id === id) this.#nextSave = null;
+    for (const job of this.#queued) {
+      if (job.id === id) this.#queued.delete(job);
+    }
+  }
+
+  #live(epoch: number): boolean {
+    return epoch === this.#epoch;
+  }
+
+  #beginLoad(): number {
+    this.#loads++;
     this.loading = true;
+    return this.#epoch;
+  }
+
+  #endLoad(epoch: number): void {
+    if (!this.#live(epoch)) return;
+    this.#loads = Math.max(0, this.#loads - 1);
+    this.loading = this.#loads > 0;
+  }
+
+  #beginSave(): number {
+    this.#saves++;
+    this.saving = true;
+    return this.#epoch;
+  }
+
+  #endSave(epoch: number): void {
+    if (!this.#live(epoch)) return;
+    this.#saves = Math.max(0, this.#saves - 1);
+    this.saving = this.#saves > 0;
+  }
+
+  async loadList(preferredId?: string | null): Promise<void> {
+    const epoch = this.#beginLoad();
+    const token = ++this.#openToken;
     try {
       const items = await ipc.boardList();
+      if (!this.#live(epoch)) return;
       this.list = items;
+      if (token !== this.#openToken) return;
       if (items.length === 0) {
         this.current = null;
         this.conflict = false;
@@ -124,71 +193,109 @@ class BoardsStore {
         items[0].id;
       await this.open(target);
     } catch (e) {
-      ui.report(e);
+      if (this.#live(epoch)) ui.report(e);
     } finally {
-      this.loading = false;
+      this.#endLoad(epoch);
     }
   }
 
   async open(id: string): Promise<BoardData | null> {
-    this.loading = true;
+    const epoch = this.#beginLoad();
+    const token = ++this.#openToken;
+    this.#cancelBoardSaves(id);
     try {
       const data = await ipc.boardRead(id);
+      if (!this.#live(epoch) || token !== this.#openToken) return null;
       this.current = data;
       this.conflict = false;
       this.#upsertInfo(data.info);
       return data;
     } catch (e) {
-      ui.report(e);
+      if (this.#live(epoch) && token === this.#openToken) ui.report(e);
       return null;
     } finally {
-      this.loading = false;
+      this.#endLoad(epoch);
     }
   }
 
   async create(name: string, nodes: BoardNode[] = [], edges: BoardEdge[] = []): Promise<BoardData | null> {
-    this.saving = true;
+    const epoch = this.#beginSave();
     try {
       const data = await ipc.boardCreate(name, nodes, edges);
+      if (!this.#live(epoch)) return null;
+      this.#openToken++;
       this.current = data;
       this.conflict = false;
       this.#upsertInfo(data.info);
       return data;
     } catch (e) {
-      ui.report(e);
+      if (this.#live(epoch)) ui.report(e);
       return null;
     } finally {
-      this.saving = false;
+      this.#endSave(epoch);
     }
   }
 
-  async save(nodes: BoardNode[], edges: BoardEdge[]): Promise<boolean> {
-    if (!this.current) return false;
-    this.saving = true;
+  save(nodes: BoardNode[], edges: BoardEdge[]): Promise<boolean> {
+    if (!this.current) return Promise.resolve(false);
     const id = this.current.info.id;
-    const expectedRev = this.current.info.rev;
+    const boardEpoch = this.#boardEpoch.get(id) ?? 0;
+    const queued = this.#nextSave;
+    if (queued && queued.id === id && queued.boardEpoch === boardEpoch && this.#queued.has(queued)) {
+      queued.nodes = nodes;
+      queued.edges = edges;
+      return queued.done;
+    }
+    const epoch = this.#epoch;
+    const job: SaveJob = { id, boardEpoch, nodes, edges, done: Promise.resolve(false) };
+    this.#queued.add(job);
+    job.done = this.#saveChain.then(() => {
+      this.#queued.delete(job);
+      if (this.#nextSave === job) this.#nextSave = null;
+      return this.#runSave(job, epoch);
+    });
+    this.#nextSave = job;
+    this.#saveChain = job.done.catch(() => {});
+    return job.done;
+  }
+
+  #revOf(id: string): string | null {
+    return this.list.find((b) => b.id === id)?.rev ?? (this.current?.info.id === id ? this.current.info.rev : null);
+  }
+
+  async #runSave(job: SaveJob, epoch: number): Promise<boolean> {
+    if (!this.#live(epoch) || (this.#boardEpoch.get(job.id) ?? 0) !== job.boardEpoch) return false;
+    const expectedRev = this.#revOf(job.id);
+    if (expectedRev === null) return false;
+    this.#beginSave();
     try {
-      const saved = await ipc.boardSave(id, nodes, edges, expectedRev);
-      this.current = saved;
-      this.conflict = false;
+      const saved = await ipc.boardSave(job.id, job.nodes, job.edges, expectedRev);
+      if (!this.#live(epoch) || (this.#boardEpoch.get(job.id) ?? 0) !== job.boardEpoch) return false;
       this.#upsertInfo(saved.info);
+      const hasPending = [...this.#queued].some((j) => j.id === saved.info.id);
+      if (!hasPending && this.current?.info.id === saved.info.id) {
+        this.current = saved;
+        this.conflict = false;
+      }
       return true;
     } catch (e) {
+      if (!this.#live(epoch) || (this.#boardEpoch.get(job.id) ?? 0) !== job.boardEpoch) return false;
       if (e instanceof KalemError && e.kind === 'conflict') {
-        this.conflict = true;
+        if (this.current?.info.id === job.id) this.conflict = true;
         return false;
       }
-      ui.report(e);
+      if (this.#revOf(job.id) !== null) ui.report(e);
       return false;
     } finally {
-      this.saving = false;
+      this.#endSave(epoch);
     }
   }
 
   async rename(id: string, name: string): Promise<BoardInfo | null> {
-    this.saving = true;
+    const epoch = this.#beginSave();
     try {
       const info = await ipc.boardRename(id, name);
+      if (!this.#live(epoch)) return null;
       this.list = this.list
         .map((b) => (b.id === id ? info : b))
         .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.name.localeCompare(b.name));
@@ -197,19 +304,22 @@ class BoardsStore {
       }
       return info;
     } catch (e) {
-      ui.report(e);
+      if (this.#live(epoch)) ui.report(e);
       return null;
     } finally {
-      this.saving = false;
+      this.#endSave(epoch);
     }
   }
 
   async remove(id: string): Promise<boolean> {
-    this.saving = true;
+    const epoch = this.#beginSave();
     try {
       await ipc.boardDelete(id);
+      if (!this.#live(epoch)) return false;
       this.list = this.list.filter((b) => b.id !== id);
+      this.#cancelBoardSaves(id);
       if (this.current?.info.id === id) {
+        this.#openToken++;
         this.current = null;
         this.conflict = false;
         if (this.list.length > 0) {
@@ -218,14 +328,15 @@ class BoardsStore {
       }
       return true;
     } catch (e) {
-      ui.report(e);
+      if (this.#live(epoch)) ui.report(e);
       return false;
     } finally {
-      this.saving = false;
+      this.#endSave(epoch);
     }
   }
 
   #upsertInfo(info: BoardInfo): void {
+    if (!this.list.some((b) => b.id === info.id) && this.current?.info.id !== info.id) return;
     const rest = this.list.filter((b) => b.id !== info.id);
     this.list = [...rest, info].sort(
       (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.name.localeCompare(b.name),

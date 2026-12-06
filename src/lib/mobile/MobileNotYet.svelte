@@ -4,16 +4,7 @@
   import { mobile } from './hooks.svelte';
 
   const VIEW_LABELS: Record<string, MessageKey> = {
-    corkboard: 'view.corkboard',
-    outliner: 'view.outliner',
-    history: 'view.history',
-    conflicts: 'history.tabConflicts',
-    names: 'names.title',
-    plot: 'view.plot',
-    plan: 'plan.title',
-    research: 'research.title',
     compile: 'compile.open',
-    snapshot: 'snapshot.title',
   };
 
   const title = $derived(mobile.notYetView ? t(VIEW_LABELS[mobile.notYetView] ?? 'view.write') : '');
@@ -28,6 +19,7 @@
   <section
     class="m-notyet"
     class:phone-land={mobile.form === 'phone-land'}
+    class:land={mobile.isTabletLandscape}
     aria-label={title}
     data-testid="mobile-not-yet"
     data-view={mobile.notYetView}
@@ -35,7 +27,7 @@
     <div class="m-ny-box">
       <div class="m-ny-kick">{title}</div>
       <p class="m-ny-line">{t('mobile.notYet')}</p>
-      <p class="m-ny-detail">{t(mobile.notYetView === 'research' ? 'mobile.notYetResearch' : 'mobile.notYetOther')}</p>
+      <p class="m-ny-detail">{t('mobile.notYetOther')}</p>
       <button type="button" class="m-ny-back" data-testid="mobile-not-yet-back" onclick={backToWrite}>
         {t('mobile.notYetBack')}
       </button>
@@ -55,6 +47,9 @@
   }
   .m-notyet.phone-land {
     inset: var(--safe-top, 0px) var(--safe-right, 0px) calc(var(--kb, 0px) + var(--safe-bottom-eff, 0px)) calc(72px + var(--safe-left, 0px));
+  }
+  .m-notyet.land {
+    inset: var(--safe-top, 0px) var(--safe-right, 0px) calc(var(--kb, 0px) + var(--safe-bottom-eff, 0px)) var(--safe-left, 0px);
   }
   .m-ny-box {
     max-width: 340px;

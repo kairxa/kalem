@@ -100,20 +100,14 @@ export function isShowPlace(key: string): key is ShowPlace {
   return key in SHOW_PLACES;
 }
 
-export type CompactKind = 'phone' | 'tablet' | null;
+export type CompactKind = 'phone' | 'tablet' | 'tablet-land' | null;
 
-const PHONE_NOT_YET_PLACES: ReadonlySet<ShowPlace> = new Set([
-  'compile',
-]);
-
-const TABLET_NOT_YET_PLACES: ReadonlySet<ShowPlace> = new Set([
+const MOBILE_NOT_YET_PLACES: ReadonlySet<ShowPlace> = new Set([
   'compile',
 ]);
 
 export function isNotYetPlace(place: ShowPlace, compact: CompactKind): boolean {
-  if (compact === 'phone') return PHONE_NOT_YET_PLACES.has(place);
-  if (compact === 'tablet') return TABLET_NOT_YET_PLACES.has(place);
-  return false;
+  return compact !== null && MOBILE_NOT_YET_PLACES.has(place);
 }
 
 export function showTargetFor(place: ShowPlace, compact: CompactKind): ShowTarget {
@@ -122,6 +116,7 @@ export function showTargetFor(place: ShowPlace, compact: CompactKind): ShowTarge
   if (isNotYetPlace(place, compact)) {
     return { ...base, selector: '[data-testid="mobile-not-yet"]', focus: false, focusSelector: undefined };
   }
+  if (compact === 'tablet-land') return base;
   if (place === 'format') {
     return { ...base, selector: '[data-testid="mobile-spine"]', focus: false, focusSelector: undefined };
   }

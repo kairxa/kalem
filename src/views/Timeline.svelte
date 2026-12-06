@@ -241,8 +241,17 @@
   }
 
   function setDrawer(d: typeof timeline.drawer) {
-    timeline.drawer = timeline.drawer === d ? null : d;
+    const prev = timeline.drawer;
+    timeline.drawer = prev === d ? null : d;
     if (timeline.drawer !== 'unscheduled' && timeline.drawer !== 'add') timeline.preview = null;
+    if (timeline.drawer === null && prev) void restoreDrawerFocus(prev);
+  }
+
+  async function restoreDrawerFocus(prev: NonNullable<typeof timeline.drawer>) {
+    await tick();
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    (room?.querySelector<HTMLElement>(`[data-testid="timeline-${prev}-toggle"]`) ?? room)?.focus();
   }
 
   async function closeSheet() {
@@ -502,6 +511,8 @@
     grid-template-columns: minmax(0, 1fr) 290px;
     overflow: hidden;
     background: var(--bg);
+  }
+  .tl:not([data-show-ring]) {
     outline: none;
   }
   .room {

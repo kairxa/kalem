@@ -25,6 +25,7 @@
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
   import type { SelectOption } from '../ui/select';
+  import { trapSheetTab } from '../ui/sheet';
 
   let { request, onclose }: { request: FamilyPanelRequest; onclose: () => void } = $props();
 
@@ -425,18 +426,7 @@
       if (slot && slot.state === 'choosing') void cancel(slot);
       else requestClose();
     } else if (e.key === 'Tab') {
-      const list = tabbables();
-      if (!list.length) return;
-      const first = list[0];
-      const last = list[list.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || !sheet?.contains(active))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (active === last || !sheet?.contains(active))) {
-        e.preventDefault();
-        first.focus();
-      }
+      trapSheetTab(e, sheet ?? null, tabbables());
     }
   }
 

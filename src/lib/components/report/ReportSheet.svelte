@@ -7,6 +7,7 @@
   import { imageOf, prepareShot } from '../../report/screenshot';
   import { ui } from '../../stores/ui.svelte';
   import Icon from '../ui/Icon.svelte';
+  import { trapSheetTab } from '../ui/sheet';
 
   const uid = $props.id();
   const OS: Record<ReportOs, string> = { windows: 'Windows', macos: 'macOS', linux: 'Linux', android: 'Android' };
@@ -197,18 +198,7 @@
       e.preventDefault();
       trySend();
     } else if (e.key === 'Tab') {
-      const list = tabbables();
-      if (!list.length) return;
-      const first = list[0];
-      const last = list[list.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || !sheet?.contains(active))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (active === last || !sheet?.contains(active))) {
-        e.preventDefault();
-        first.focus();
-      }
+      trapSheetTab(e, sheet, tabbables());
     }
   }
 </script>

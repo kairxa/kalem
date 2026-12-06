@@ -68,6 +68,22 @@ describe('ConfirmSheet', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('Shift+Tab from the sheet itself wraps to the last control instead of leaving the sheet', async () => {
+    open(request());
+    const sheet = screen.getByTestId('confirm-sheet');
+    sheet.focus();
+    expect(document.activeElement).toBe(sheet);
+    const back = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+    sheet.dispatchEvent(back);
+    expect(back.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(screen.getByTestId('confirm-ok'));
+    sheet.focus();
+    const fwd = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    sheet.dispatchEvent(fwd);
+    expect(fwd.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(screen.getByTestId('confirm-cancel'));
+  });
+
   it('OK closes, then runs the request once', async () => {
     const order: string[] = [];
     const run = vi.fn(() => order.push('run'));

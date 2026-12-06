@@ -235,3 +235,50 @@ describe('project store: reopen the last project at start (alpha.2)', () => {
     expect(project.info).toBeNull();
   });
 });
+
+describe('project store: close is single-flight and leaves no project UI behind', () => {
+  it('two close() calls in a row close the project once', async () => {
+    let release!: () => void;
+    backend.holds.set('project_close', new Promise((r) => (release = r)));
+    backend.calls.length = 0;
+    const first = project.close();
+    const second = project.close();
+    await vi.waitFor(() => expect(backend.callsOf('project_close')).toHaveLength(1));
+    expect(project.busy).toBe(true);
+    release();
+    await Promise.all([first, second]);
+    expect(backend.callsOf('project_close')).toHaveLength(1);
+    expect(project.info).toBeNull();
+    expect(project.busy).toBe(false);
+    expect(ui.view).toBe('welcome');
+  });
+
+  it('a close refused by unsafe buffers releases the busy flag', async () => {
+    vi.spyOn(editorSession, 'closeAll').mockResolvedValue(false);
+    await project.close();
+    expect(project.info).not.toBeNull();
+    expect(project.busy).toBe(false);
+  });
+
+  function dirtyProjectUi() {
+    ui.codexReturn = true;
+    ui.thesaurusPopover = { word: 'late' } as unknown as typeof ui.thesaurusPopover;
+    ui.grammarPopover = { message: 'x' } as unknown as typeof ui.grammarPopover;
+  }
+
+  it('close clears the codex return and the writing popovers', async () => {
+    dirtyProjectUi();
+    await project.close();
+    expect(ui.codexReturn).toBe(false);
+    expect(ui.thesaurusPopover).toBeNull();
+    expect(ui.grammarPopover).toBeNull();
+  });
+
+  it('opening another project clears the codex return and the writing popovers', async () => {
+    dirtyProjectUi();
+    expect(await project.open('/home/me/lantern')).toBe(true);
+    expect(ui.codexReturn).toBe(false);
+    expect(ui.thesaurusPopover).toBeNull();
+    expect(ui.grammarPopover).toBeNull();
+  });
+});

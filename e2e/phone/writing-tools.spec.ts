@@ -4,10 +4,11 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { openMobileSample, openMobileScene } from '../helpers/mobile';
+import { settled } from '../helpers/ui';
 
 interface MobileWindow extends Window {
   __kalemOnImeInset?: (imePx: number, nativeResized?: boolean, fullHeightDp?: number) => void;
-  __kalemAndroidBack?: { press: () => boolean };
+  __kalemAndroidBack?: { press: () => boolean; isRegistered: () => boolean };
 }
 
 async function selectWord(page: Page, word: string) {
@@ -34,10 +35,13 @@ async function selectWord(page: Page, word: string) {
 
 async function replaceSceneText(page: Page, text: string) {
   const editor = page.locator('[data-testid="editor-host"] .cm-content');
+  await expect(editor).toContainText(/\S/);
+  await settled(page);
   await editor.click();
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Backspace');
   await page.keyboard.insertText(text);
+  await expect(editor).toContainText(text);
 }
 
 test.describe('Android phone writing tools', () => {
@@ -99,6 +103,27 @@ test.describe('Android phone writing tools', () => {
     const handledG = await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press() ?? false);
     expect(handledG).toBe(true);
     await expect(gpop).toHaveCount(0);
+  });
+
+  test('a grammar popover on its own arms Android Back, and Back dismisses it instead of leaving the app', async ({ page }) => {
+    await openMobileSample(page);
+    await openMobileScene(page, 'Platform at Dusk');
+    await replaceSceneText(page, 'The lantern glowed near teh pier.');
+    await page.keyboard.press('End');
+    const marks = page.locator('[data-testid="editor-host"] .cm-grammar-mark');
+    await expect(marks).toHaveCount(1, { timeout: 10000 });
+    const armed = () => page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.isRegistered() ?? false);
+    await expect.poll(armed).toBe(false);
+
+    await marks.first().click();
+    const gpop = page.getByTestId('grammar-popover');
+    await expect(gpop).toBeVisible();
+    await expect.poll(armed).toBe(true);
+
+    const handled = await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press() ?? false);
+    expect(handled).toBe(true);
+    await expect(gpop).toHaveCount(0);
+    await expect.poll(armed).toBe(false);
   });
 
   test('keeps popovers open and above soft keyboard in portrait, native IME resize, and phone landscape', async ({ page }) => {

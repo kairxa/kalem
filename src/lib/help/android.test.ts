@@ -71,4 +71,19 @@ describe('Android Help overrides', () => {
     expect(showTargetFor('compile', 'tablet').selector).toBe('[data-testid="mobile-not-yet"]');
     expect(showTargetFor('save-state', 'phone').selector).toBe('[data-testid="save-state"]');
   });
+
+  it('keeps Compile behind the not-yet screen on every mobile form, tablet landscape included', () => {
+    for (const form of ['phone', 'tablet', 'tablet-land'] as const) {
+      expect(isNotYetPlace('compile', form), form).toBe(true);
+      const target = showTargetFor('compile', form);
+      expect(target.selector, form).toBe('[data-testid="mobile-not-yet"]');
+      expect(target.focus, form).toBe(false);
+    }
+    expect(isNotYetPlace('compile', null)).toBe(false);
+    for (const place of Object.keys(SHOW_PLACES) as ShowPlace[]) {
+      if (place === 'compile') continue;
+      expect(isNotYetPlace(place, 'tablet-land'), place).toBe(false);
+      expect(showTargetFor(place, 'tablet-land'), place).toBe(SHOW_PLACES[place]);
+    }
+  });
 });

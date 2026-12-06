@@ -43,6 +43,7 @@ class HistoryStore {
   }
   range = $state<30 | 90 | 365>(30);
   enabled = $state<boolean | null>(null);
+  #epoch = 0;
   #token = 0;
   #compareToken = 0;
 
@@ -117,10 +118,13 @@ class HistoryStore {
   }
 
   async checkEnabled(): Promise<boolean | null> {
+    const epoch = this.#epoch;
     try {
-      this.enabled = (await ipc.historyStatus()).enabled;
+      const enabled = (await ipc.historyStatus()).enabled;
+      if (epoch !== this.#epoch) return null;
+      this.enabled = enabled;
     } catch (e) {
-      console.warn('[kalem] history_status', e);
+      if (epoch === this.#epoch) console.warn('[kalem] history_status', e);
     }
     return this.enabled;
   }
@@ -162,18 +166,21 @@ class HistoryStore {
   async #refreshCompare(fresh: boolean): Promise<void> {
     const v = this.selected;
     if (!v) return;
+    const token = ++this.#compareToken;
     if (this.scope === 'project') {
       await editorSession.flushAll();
+      if (token !== this.#compareToken) return;
       try {
         const changes = await ipc.historyChanges(v.id);
-        if (this.selectedId !== v.id) return;
+        if (token !== this.#compareToken || this.selectedId !== v.id) return;
         this.changes = changes;
         if (!this.docId || !changes.some((c) => c.id === this.docId)) this.docId = changes[0]?.id ?? null;
       } catch (e) {
-        ui.report(e);
+        if (token === this.#compareToken) ui.report(e);
         return;
       }
     }
+    if (token !== this.#compareToken) return;
     await this.#compare(fresh);
   }
 
@@ -187,6 +194,7 @@ class HistoryStore {
       return;
     }
     if (editorSession.isOpen(doc)) await editorSession.flush(doc);
+    if (token !== this.#compareToken) return;
     try {
       const diff = await ipc.historyCompare(doc, v.id, null, this.granularity);
       if (token !== this.#compareToken) return;
@@ -244,6 +252,7 @@ class HistoryStore {
   }
 
   reset(): void {
+    this.#epoch++;
     this.#token++;
     this.#clearSelection();
     this.tab = 'versions';

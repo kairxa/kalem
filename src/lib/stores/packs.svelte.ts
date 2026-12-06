@@ -1,5 +1,5 @@
 import { untrack } from 'svelte';
-import type { EditorState } from '@codemirror/state';
+import type { EditorState, Text } from '@codemirror/state';
 import type { ViewUpdate } from '@codemirror/view';
 import { grammarLayer, grammarLintAt, NO_GRAMMAR, setGrammarLints } from '../editor/extensions/grammar';
 import { isComposing } from '../editor/ime';
@@ -32,7 +32,10 @@ class PacksStore {
   #initPackKey = '';
   #cancelTimer: (() => void) | null = null;
   #afterCompose = false;
-  #seq = new Map<string, number>();
+  #nextSeq = 0;
+  #requests = new Map<string, { seq: number; doc: Text }>();
+  #listening = false;
+  #statusGen = 0;
   #lastConfigKey = '';
   #loadedPackKey = '';
   #epoch = 0;
@@ -43,14 +46,28 @@ class PacksStore {
     if (this.#started) return;
     this.#started = true;
     this.#installHooks();
+    this.#listen();
+    const gen = this.#statusGen;
+    let status: PacksStatus;
     try {
-      this.status = await ipc.packsStatus();
+      status = await ipc.packsStatus();
     } catch (e) {
       console.warn('[kalem] packs_status', e);
+      this.#started = false;
       return;
     }
-    void onPacksChanged((s) => this.#applyStatus(s)).catch(() => {});
+    if (gen === this.#statusGen) this.status = status;
     this.syncGrammar();
+  }
+
+  #listen(): void {
+    if (this.#listening) return;
+    this.#listening = true;
+    void onPacksChanged((s) => this.#applyStatus(s)).catch((e: unknown) => {
+      console.warn('[kalem] packs_changed listen', e);
+      this.#listening = false;
+      this.#started = false;
+    });
   }
 
   #installHooks(): void {
@@ -109,6 +126,7 @@ class PacksStore {
   }
 
   #applyStatus(next: PacksStatus): void {
+    this.#statusGen++;
     const prevKey = this.#grammarPackKey();
     this.status = next;
     const nextKey = this.#grammarPackKey();
@@ -200,6 +218,7 @@ class PacksStore {
     const epoch = this.#epoch;
     this.#initPackKey = packKey;
     this.#initPromise = (async () => {
+      let retry = false;
       try {
         this.workerError = null;
         const [{ GrammarClient }, enRes, idRes] = await Promise.all([
@@ -228,7 +247,7 @@ class PacksStore {
         const client = new GrammarClient(
           (res) => {
             if (this.#client !== client) return;
-            this.#onLints(res.docId, res.seq, res.body, res.lints, res.skippedIndonesian);
+            this.#onLints(res.docId, res.seq, res.lints, res.skippedIndonesian);
           },
           (msg) => {
             if (this.#client !== client) return;
@@ -257,16 +276,19 @@ class PacksStore {
         if (epoch !== this.#epoch) return;
         this.workerError = e instanceof Error ? e.message : String(e);
         this.workerReady = false;
-        this.#failedVersion = packKey;
         this.#loadedPackKey = '';
         this.#client?.terminate();
         this.#client = null;
+        retry = !this.#recoveredOnce && this.hasGrammarPack && settings.grammarEnabled;
+        if (retry) this.#recoveredOnce = true;
+        else this.#failedVersion = packKey;
       } finally {
         if (epoch === this.#epoch) {
           this.#initPromise = null;
           this.#initPackKey = '';
         }
       }
+      if (retry && epoch === this.#epoch) this.syncGrammar();
     })();
     return this.#initPromise;
   }
@@ -321,18 +343,18 @@ class PacksStore {
     if (!this.#client?.ready || !this.grammarActiveFor(id)) return;
     const state = editorSession.stateOf(id);
     if (!state) return;
-    const body = state.sliceDoc();
-    const seq = (this.#seq.get(id) ?? 0) + 1;
-    this.#seq.set(id, seq);
-    this.#client.lint(id, seq, body);
+    const seq = ++this.#nextSeq;
+    this.#requests.set(id, { seq, doc: state.doc });
+    this.#client.lint(id, seq, state.sliceDoc());
   }
 
-  #onLints(docId: string, seq: number, body: string, lints: GrammarLint[], skippedIndonesian: number): void {
-    if (this.#seq.get(docId) !== seq || !this.grammarActiveFor(docId)) return;
+  #onLints(docId: string, seq: number, lints: GrammarLint[], skippedIndonesian: number): void {
+    const request = this.#requests.get(docId);
+    if (request?.seq !== seq || !this.grammarActiveFor(docId)) return;
     if (docId === editorSession.activeId) {
       this.skippedIndonesian = skippedIndonesian > 0;
     }
-    const effects = setGrammarLints.of({ text: body, lints });
+    const effects = setGrammarLints.of({ doc: request.doc, lints });
     const mark = typeof performance !== 'undefined' && typeof performance.mark === 'function';
     if (mark) performance.mark(`${APPLY_MEASURE}:start`);
     editorSession.update(docId, { effects });
@@ -435,7 +457,7 @@ class PacksStore {
     this.pausedScenes = [];
     this.skippedIndonesian = false;
     this.#clearTimer();
-    this.#seq.clear();
+    this.#requests.clear();
   }
 }
 

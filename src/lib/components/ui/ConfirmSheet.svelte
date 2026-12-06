@@ -3,6 +3,7 @@
   import { t } from '../../i18n';
   import type { ConfirmRequest } from '../../stores/ui.svelte';
   import IconTile from './IconTile.svelte';
+  import { trapSheetTab } from './sheet';
 
   let { request, onclose, onreturn }: { request: ConfirmRequest; onclose: () => void; onreturn?: () => void } = $props();
 
@@ -44,18 +45,7 @@
       e.stopPropagation();
       onclose();
     } else if (e.key === 'Tab') {
-      const list = tabbables();
-      if (!list.length) return;
-      const first = list[0];
-      const last = list[list.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || !sheet?.contains(active))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (active === last || !sheet?.contains(active))) {
-        e.preventDefault();
-        first.focus();
-      }
+      trapSheetTab(e, sheet, tabbables());
     }
   }
 </script>

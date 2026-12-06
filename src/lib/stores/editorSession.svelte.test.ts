@@ -8,7 +8,7 @@ import { codemirror } from '../editor/codemirror';
 import { editorMode, setParagraphStyle } from '../editor/setup';
 import { TestBackend } from '../test/mock-adapter';
 import { hashBody as hashOf } from '../../dev/mock-backend';
-import { KalemError } from '../ipc';
+import { ipc, KalemError, type DocRead } from '../ipc';
 import { AUTOSAVE_MAX_MS, AUTOSAVE_MS, DISCARD_WINDOW_MS, EditorSession, SECURE_MS, UNSAVED_AFTER, saveErrorOf } from './editorSession.svelte';
 import { ui } from './ui.svelte';
 
@@ -612,5 +612,94 @@ describe('select (M3 search hits)', () => {
     await session.select('s3', 14, 19);
     const { from, to } = view.state.selection.main;
     expect(view.state.sliceDoc(from, to)).toBe('ferry');
+  });
+});
+
+describe('stale reads never hijack the editor', () => {
+  function gateReads(match: (id: string, n: number) => boolean, rewrite?: (read: DocRead) => DocRead) {
+    const real = ipc.docRead.bind(ipc);
+    const held: Array<() => void> = [];
+    let n = 0;
+    vi.spyOn(ipc, 'docRead').mockImplementation(async (id: string) => {
+      if (!match(id, n++)) return real(id);
+      await new Promise<void>((r) => held.push(r));
+      const read = await real(id);
+      return rewrite ? rewrite(read) : read;
+    });
+    return { release: () => held.splice(0).forEach((r) => r()) };
+  }
+
+  it('A -> B -> A: a late read of B does not take the editor away from A', async () => {
+    await session.open('s1');
+    const gate = gateReads((id) => id === 's2');
+    const toB = session.open('s2');
+    expect(session.openingId).toBe('s2');
+    await session.open('s1');
+    expect(session.openingId).toBeNull();
+    gate.release();
+    await toB;
+    await settle();
+    expect(session.activeId).toBe('s1');
+    expect(view.state.sliceDoc()).toBe('The ferry was late.');
+  });
+
+  it('a revalidation read from the previous project does not overwrite a same-id doc in the next one', async () => {
+    await session.open('s1');
+    await session.open('s2');
+    const gate = gateReads((id, n) => id === 's1' && n === 0, (read) => ({ ...read, body: 'Project one.', hash: 'stale' }));
+    const reopen = session.open('s1');
+    expect(session.activeId).toBe('s1');
+    session.reset();
+    await session.open('s1');
+    gate.release();
+    await reopen;
+    await settle();
+    expect(session.activeId).toBe('s1');
+    expect(view.state.sliceDoc()).toBe('The ferry was late.');
+    expect(session.docs.s1.hash).toBe(hashOf('The ferry was late.'));
+  });
+
+  it('an external-change read from the previous project does not overwrite a same-id doc in the next one', async () => {
+    await session.open('s1');
+    const gate = gateReads((id, n) => id === 's1' && n === 0, (read) => ({ ...read, body: 'Project one.', hash: 'stale' }));
+    const external = session.external({ kind: 'doc_modified', id: 's1', hash: 'stale' });
+    session.reset();
+    await session.open('s1');
+    gate.release();
+    await external;
+    await settle();
+    expect(view.state.sliceDoc()).toBe('The ferry was late.');
+    expect(session.docs.s1).toMatchObject({ hash: hashOf('The ferry was late.'), dirty: false });
+  });
+
+  it('applyChanges does not overwrite a same-id doc reopened while awaiting an in-flight write', async () => {
+    await session.open('s1');
+    let releaseWrite!: () => void;
+    const writeGate = new Promise<void>((r) => {
+      releaseWrite = r;
+    });
+    const realWrite = ipc.docWrite.bind(ipc);
+    vi.spyOn(ipc, 'docWrite').mockImplementationOnce(async (...args) => {
+      await writeGate;
+      return realWrite(...args);
+    });
+    view.dispatch({ changes: { from: 0, insert: 'Draft ' } });
+    const flushing = session.flush('s1');
+    await vi.waitFor(() => expect(ipc.docWrite).toHaveBeenCalled());
+
+    const readGate = gateReads((id, n) => id === 's1' && n === 0, (read) => ({ ...read, body: 'Project one.', hash: 'stale' }));
+    const applying = session.applyChanges([{ id: 's1', hash: 'stale', counts: { words: 2, chars: 12 } }]);
+    readGate.release();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    session.reset();
+    await session.open('s1');
+    releaseWrite();
+    await flushing;
+    await applying;
+    await settle();
+    expect(view.state.sliceDoc()).toBe('The ferry was late.');
+    expect(session.docs.s1.hash).toBe(hashOf('The ferry was late.'));
   });
 });

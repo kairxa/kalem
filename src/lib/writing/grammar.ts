@@ -6,7 +6,6 @@ export type { GrammarLint, WorkerConfig };
 export interface GrammarLintResult {
   docId: string;
   seq: number;
-  body: string;
   lints: GrammarLint[];
   skippedIndonesian: number;
 }
@@ -39,6 +38,15 @@ export class GrammarClient {
       this.#rejectReady = reject;
     });
 
+    const fail = (message: string) => {
+      if (this.#worker !== worker) return;
+      const wasReady = this.#ready;
+      const reject = this.#rejectReady;
+      this.terminate();
+      if (wasReady) this.#onError(message);
+      else reject?.(new Error(message));
+    };
+
     worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
       const msg = event.data;
       if (msg.type === 'ready') {
@@ -50,43 +58,16 @@ export class GrammarClient {
         this.#onLints({
           docId: msg.docId,
           seq: msg.seq,
-          body: msg.body,
           lints: msg.lints,
           skippedIndonesian: msg.skippedIndonesian,
         });
       } else if (msg.type === 'error') {
-        const wasReady = this.#ready;
-        if (!wasReady && this.#rejectReady) {
-          this.#rejectReady(new Error(msg.message));
-          this.#resolveReady = null;
-          this.#rejectReady = null;
-        }
-        this.terminate();
-        this.#onError(msg.message);
+        fail(msg.message);
       }
     };
 
-    worker.onerror = (event) => {
-      const message = event.message || 'grammar worker error';
-      if (!this.#ready && this.#rejectReady) {
-        this.#rejectReady(new Error(message));
-        this.#resolveReady = null;
-        this.#rejectReady = null;
-      }
-      this.terminate();
-      this.#onError(message);
-    };
-
-    worker.onmessageerror = () => {
-      const message = 'grammar worker message error';
-      if (!this.#ready && this.#rejectReady) {
-        this.#rejectReady(new Error(message));
-        this.#resolveReady = null;
-        this.#rejectReady = null;
-      }
-      this.terminate();
-      this.#onError(message);
-    };
+    worker.onerror = (event) => fail(event.message || 'grammar worker error');
+    worker.onmessageerror = () => fail('grammar worker message error');
 
     const req: WorkerRequest = { type: 'init', wasmBase64, idGrammarJson, config };
     worker.postMessage(req);

@@ -159,7 +159,7 @@ input {
   animation: show-ring-fade 1.2s ease-out forwards;
 }
 /* a whole view is the desk's own size, so an outside ring would clip: ring it from inside */
-[data-show-ring]:is(.board, .names, .history, .plot, .plan) {
+[data-show-ring]:is(.board, .names, .history, .plot, .plan, .tl) {
   outline-offset: -2px;
 }
 @keyframes show-ring-fade {

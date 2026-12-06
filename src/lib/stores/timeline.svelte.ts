@@ -141,6 +141,9 @@ class TimelineStore {
     this.preview = null;
     this.#undo = [];
     this.undoLabel = null;
+    this.loading = false;
+    this.error = null;
+    this.announce = '';
   }
 
   async load(): Promise<void> {
@@ -209,10 +212,11 @@ class TimelineStore {
       if (step.session !== project.session) return false;
       this.#take(snap);
       await binder.refresh();
+      if (step.session !== project.session) return false;
       this.announce = t('timeline.undone', { what: step.label });
       return true;
     } catch (e) {
-      ui.report(e);
+      if (step.session === project.session) ui.report(e);
       return false;
     }
   }

@@ -1,9 +1,9 @@
-import { StateEffect, StateField, type EditorState, type Extension, type Range } from '@codemirror/state';
+import { StateEffect, StateField, type EditorState, type Extension, type Range, type Text } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import type { GrammarKind, GrammarLint } from '../../writing/text';
 
 export interface GrammarMarksPayload {
-  text: string;
+  doc: Text;
   lints: readonly GrammarLint[];
 }
 
@@ -100,7 +100,7 @@ export const grammarField = StateField.define<GrammarFieldState>({
     }
     for (const e of tr.effects) {
       if (e.is(setGrammarLints)) {
-        if (e.value.text !== tr.state.sliceDoc()) continue;
+        if (e.value.doc !== tr.state.doc) continue;
         lints = crlfToCmPositions(tr.state, e.value.lints);
         deco = buildDecorations(tr.state, lints);
       }

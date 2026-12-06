@@ -47,6 +47,7 @@ class NamesStore {
   #shortPending = 0;
   #regen: ReturnType<typeof setTimeout> | null = null;
   #genToken = 0;
+  #epoch = 0;
   #shortRead = false;
 
   get filter(): NamesFilterSetting {
@@ -85,28 +86,37 @@ class NamesStore {
 
   async ensureShortlist(): Promise<void> {
     if (this.#shortRead) return;
+    const epoch = this.#epoch;
     this.#shortRead = true;
     try {
-      this.shortlist = await ipc.namesShortlist();
+      const list = await ipc.namesShortlist();
+      if (epoch === this.#epoch) this.shortlist = list;
     } catch (e) {
-      this.#shortRead = false;
+      if (epoch === this.#epoch) this.#shortRead = false;
       console.warn('[kalem] names_shortlist', e);
     }
   }
 
   async open(): Promise<void> {
+    const epoch = this.#epoch;
     const asked = this.#genToken;
     if (!this.info) {
       try {
-        this.info = await ipc.namesInfo();
+        const info = await ipc.namesInfo();
+        if (epoch !== this.#epoch) return;
+        this.info = info;
       } catch (e) {
+        if (epoch !== this.#epoch) return;
         ui.report(e);
       }
     }
     try {
-      this.shortlist = await ipc.namesShortlist();
+      const list = await ipc.namesShortlist();
+      if (epoch !== this.#epoch) return;
+      this.shortlist = list;
       this.#shortRead = true;
     } catch (e) {
+      if (epoch !== this.#epoch) return;
       console.warn('[kalem] names_shortlist', e);
     }
     if (!this.rows.length && this.#genToken === asked) await this.generate();
@@ -121,7 +131,7 @@ class NamesStore {
       const list = await ipc.namesGenerate(this.nameFilter());
       if (token === this.#genToken) this.rows = list.map((name) => ({ key: this.#key++, name, locked: [] }));
     } catch (e) {
-      ui.report(e);
+      if (token === this.#genToken) ui.report(e);
     } finally {
       if (token === this.#genToken) this.loading = false;
     }
@@ -134,13 +144,15 @@ class NamesStore {
   async reroll(key: number): Promise<void> {
     const row = this.rows.find((r) => r.key === key);
     if (!row) return;
+    const epoch = this.#epoch;
     let next: GeneratedName[];
     try {
       next = await ipc.namesGenerate(rerollFilter(row, this.filter));
     } catch (e) {
-      ui.report(e);
+      if (epoch === this.#epoch) ui.report(e);
       return;
     }
+    if (epoch !== this.#epoch) return;
     const name = next[0];
     if (!name) return;
     const locked = row.locked.map((i) => row.name.parts[i]).flatMap((p) => {
@@ -164,17 +176,21 @@ class NamesStore {
   }
 
   #star(name: GeneratedName, on: boolean): Promise<void> {
+    const epoch = this.#epoch;
     const rest = this.shortlist.filter((n) => n.display !== name.display);
     this.shortlist = on ? [...rest, name] : rest;
     this.#shortPending++;
     const run = this.#shortQueue.then(async () => {
+      if (epoch !== this.#epoch) return;
       let list: GeneratedName[] | null = null;
       try {
         list = await ipc.namesShortlistToggle(name, on);
       } catch (e) {
+        if (epoch !== this.#epoch) return;
         ui.report(e);
         list = await ipc.namesShortlist().catch(() => null);
       }
+      if (epoch !== this.#epoch) return;
       if (--this.#shortPending === 0 && list) this.shortlist = list;
     });
     this.#shortQueue = run;
@@ -193,8 +209,13 @@ class NamesStore {
   reset(): void {
     if (this.#regen) clearTimeout(this.#regen);
     this.#regen = null;
+    this.#epoch++;
+    this.#genToken++;
+    this.#shortQueue = Promise.resolve();
+    this.#shortPending = 0;
     this.shortlist = [];
     this.rows = [];
+    this.loading = false;
     this.#shortRead = false;
   }
 }

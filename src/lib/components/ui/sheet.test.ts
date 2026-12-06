@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { portal, sheetKeys } from './sheet';
+import { portal, sheetKeys, trapSheetTab } from './sheet';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -47,6 +47,24 @@ describe('sheetKeys', () => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     sheetKeys(key('Tab', true), root, close);
     expect(document.activeElement).toBe(b);
+  });
+
+  it('Shift+Tab with the sheet root focused wraps to the last control, Tab to the first', () => {
+    const root = sheet();
+    root.tabIndex = -1;
+    const a = root.querySelector<HTMLElement>('#a')!;
+    const b = root.querySelector<HTMLElement>('#b')!;
+    root.focus();
+    expect(document.activeElement).toBe(root);
+    const back = key('Tab', true);
+    trapSheetTab(back, root, [a, b]);
+    expect(back.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(b);
+    root.focus();
+    const fwd = key('Tab');
+    trapSheetTab(fwd, root, [a, b]);
+    expect(fwd.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(a);
   });
 
   it('Esc closes; other keys pass through to nothing', () => {

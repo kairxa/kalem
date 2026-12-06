@@ -8,7 +8,7 @@ describe('grammar extension', () => {
     let state = EditorState.create({ doc, extensions: [grammarLayer] });
     state = state.update({
       effects: setGrammarLints.of({
-        text: doc,
+        doc: state.doc,
         lints: [
           { from: 7, to: 14, kind: 'grammar', rule: 'AnA', message: 'Use "a" here.', suggestions: ['a test'] },
         ],
@@ -21,11 +21,11 @@ describe('grammar extension', () => {
     expect(grammarLintAt(state, 2)).toBeNull();
   });
 
-  it('ignores stale lint payloads whose text does not match the current doc', () => {
+  it('ignores stale lint payloads from another doc version, even one with the same text', () => {
     const state = EditorState.create({ doc: 'Current text.', extensions: [grammarLayer] });
     const next = state.update({
       effects: setGrammarLints.of({
-        text: 'Older text.',
+        doc: EditorState.create({ doc: 'Current text.' }).doc,
         lints: [{ from: 0, to: 5, kind: 'spelling', rule: 'SpellCheck', message: 'Typo', suggestions: ['Other'] }],
       }),
     }).state;
@@ -37,7 +37,7 @@ describe('grammar extension', () => {
     let state = EditorState.create({ doc, extensions: [grammarLayer] });
     state = state.update({
       effects: setGrammarLints.of({
-        text: doc,
+        doc: state.doc,
         lints: [{ from: 6, to: 9, kind: 'spelling', rule: 'SpellCheck', message: 'Typo', suggestions: ['the'] }],
       }),
     }).state;
@@ -61,7 +61,7 @@ describe('grammar extension', () => {
     const start = raw.indexOf('An test');
     state = state.update({
       effects: setGrammarLints.of({
-        text: raw,
+        doc: state.doc,
         lints: [{ from: start, to: start + 7, kind: 'grammar', rule: 'AnA', message: 'Use a', suggestions: ['A test'] }],
       }),
     }).state;

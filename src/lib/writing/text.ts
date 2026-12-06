@@ -42,88 +42,93 @@ const EN_STOPWORDS = new Set([
 
 const AMBIGUOUS_NAME_WORDS = new Set(['mari', 'sana', 'tanya']);
 
-function blankSpan(chars: string[], from: number, to: number): void {
-  const end = Math.min(to, chars.length);
-  for (let i = Math.max(0, from); i < end; i++) {
-    if (chars[i] !== '\n' && chars[i] !== '\r') chars[i] = ' ';
+type Span = [number, number];
+
+const NOT_LINE_BREAK = /[^\n\r]/g;
+
+function blankRanges(src: string, spans: readonly Span[]): string {
+  if (spans.length === 0) return src;
+  let out = '';
+  let at = 0;
+  for (const [rawFrom, rawTo] of spans) {
+    const from = Math.max(at, rawFrom);
+    const to = Math.min(rawTo, src.length);
+    if (to <= from) continue;
+    out += src.slice(at, from) + src.slice(from, to).replace(NOT_LINE_BREAK, ' ');
+    at = to;
   }
+  return at === 0 ? src : out + src.slice(at);
 }
 
-export function maskForGrammar(body: string): string {
-  const chars = body.split('');
-  const len = body.length;
+function matchSpans(src: string, re: RegExp): Span[] {
+  const spans: Span[] = [];
+  for (const m of src.matchAll(re)) spans.push([m.index, m.index + m[0].length]);
+  return spans;
+}
 
-  let pos = 0;
+function maskBlocks(body: string): string {
+  const spans: Span[] = [];
   let fenceChar = '';
   let fenceLen = 0;
-  const lines = body.split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i];
-    const lineStart = pos;
-    const lineEnd = pos + raw.length;
-    pos = lineEnd + 1;
-
-    const trimmed = raw.trimStart();
+  let lineStart = 0;
+  while (lineStart <= body.length) {
+    const nl = body.indexOf('\n', lineStart);
+    const lineEnd = nl === -1 ? body.length : nl;
+    const trimmed = body.slice(lineStart, lineEnd).trimStart();
     const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed);
     if (fenceChar) {
-      blankSpan(chars, lineStart, lineEnd);
+      spans.push([lineStart, lineEnd]);
       if (fenceMatch && fenceMatch[1][0] === fenceChar && fenceMatch[1].length >= fenceLen && trimmed.slice(fenceMatch[1].length).trim() === '') {
         fenceChar = '';
         fenceLen = 0;
       }
-      continue;
-    }
-    if (fenceMatch) {
+    } else if (fenceMatch) {
       fenceChar = fenceMatch[1][0];
       fenceLen = fenceMatch[1].length;
-      blankSpan(chars, lineStart, lineEnd);
-      continue;
+      spans.push([lineStart, lineEnd]);
+    } else if (/^\[\^[^\]]+\]:/.test(trimmed)) {
+      spans.push([lineStart, lineEnd]);
     }
-    if (/^\[\^[^\]]+\]:/.test(trimmed)) {
-      blankSpan(chars, lineStart, lineEnd);
-    }
+    if (nl === -1) break;
+    lineStart = nl + 1;
   }
+  return blankRanges(body, spans);
+}
 
-  let masked = chars.join('');
-  const blankRegex = (re: RegExp) => {
-    for (const m of masked.matchAll(re)) {
-      if (m.index !== undefined) blankSpan(chars, m.index, m.index + m[0].length);
-    }
-    masked = chars.join('');
-  };
-
-  blankRegex(/<!--[\s\S]*?-->/g);
-  blankRegex(/`[^`\n]+`/g);
-  blankRegex(/\{>>[^\n]*?<<\}/g);
-  blankRegex(/\{--[^\n]*?--\}/g);
-
-  for (const m of masked.matchAll(/\{~~([^\n]*?)~>([^\n]*?)~~\}/g)) {
-    if (m.index === undefined) continue;
-    const oldEnd = m.index + 3 + m[1].length + 2;
-    blankSpan(chars, m.index, oldEnd);
-    blankSpan(chars, m.index + m[0].length - 3, m.index + m[0].length);
+function substitutionSpans(src: string): Span[] {
+  const spans: Span[] = [];
+  for (const m of src.matchAll(/\{~~([^\n]*?)~>([^\n]*?)~~\}/g)) {
+    const end = m.index + m[0].length;
+    spans.push([m.index, m.index + 3 + m[1].length + 2], [end - 3, end]);
   }
-  masked = chars.join('');
+  return spans;
+}
 
-  for (const m of masked.matchAll(/(\{\+\+|\+\+\}|\{==|==\})/g)) {
-    if (m.index !== undefined) blankSpan(chars, m.index, m.index + m[0].length);
-  }
-  masked = chars.join('');
-
-  blankRegex(/!\[[^\]]*\]\([^)]*\)/g);
-  for (const m of masked.matchAll(/\[([^\]]+)\]\(([^)]*)\)/g)) {
-    if (m.index === undefined) continue;
-    chars[m.index] = ' ';
+function linkSpans(src: string): Span[] {
+  const spans: Span[] = [];
+  for (const m of src.matchAll(/\[([^\]]+)\]\(([^)]*)\)/g)) {
     const closeBracket = m.index + 1 + m[1].length;
-    blankSpan(chars, closeBracket, m.index + m[0].length);
+    spans.push([m.index, m.index + 1], [closeBracket, m.index + m[0].length]);
   }
-  masked = chars.join('');
+  return spans;
+}
 
-  blankRegex(/\[\^[^\]]+\]/g);
-  blankRegex(/https?:\/\/\S+/g);
-
-  const out = chars.join('');
-  return out.length === len ? out : body;
+export function maskForGrammar(body: string): string {
+  let masked = maskBlocks(body);
+  const blank = (re: RegExp) => {
+    masked = blankRanges(masked, matchSpans(masked, re));
+  };
+  blank(/<!--[\s\S]*?-->/g);
+  blank(/`[^`\n]+`/g);
+  blank(/\{>>[^\n]*?<<\}/g);
+  blank(/\{--[^\n]*?--\}/g);
+  masked = blankRanges(masked, substitutionSpans(masked));
+  blank(/(\{\+\+|\+\+\}|\{==|==\})/g);
+  blank(/!\[[^\]]*\]\([^)]*\)/g);
+  masked = blankRanges(masked, linkSpans(masked));
+  blank(/\[\^[^\]]+\]/g);
+  blank(/https?:\/\/\S+/g);
+  return masked.length === body.length ? masked : body;
 }
 
 export function looksIndonesian(text: string): boolean {
