@@ -302,7 +302,7 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phon
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] [data-testid='history-view'],
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] [data-testid='plan-view'],
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] [data-testid='research-view'] {
-  left: calc(72px + var(--safe-left));
+  left: 0;
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] main.desk {
@@ -2246,17 +2246,6 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phon
     display: none;
   }
 
-  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='family-tree-view'] .ft-bar {
-    padding: 6px 10px;
-    gap: 6px;
-  }
-
-  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='family-tree-view'] .ft-bar-left {
-    padding-right: 0;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-
   html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='family-tree-view'] .cluster-pills {
     gap: 4px;
   }
@@ -2280,7 +2269,6 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phon
   }
 }
 
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .floating-fit,
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='pinboard-view'] .floating-fit {
   left: auto;
   right: 10px;
@@ -2288,15 +2276,76 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phon
   bottom: auto;
 }
 
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .floating-fit {
+  left: auto;
+  top: auto;
+  right: 12px;
+  bottom: 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .ft-bar {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .ft-bar::-webkit-scrollbar {
+  display: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .ft-bar-left,
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .ft-bar-right,
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .cluster-pills {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .ft-bar-right {
+  margin-left: auto;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .ft-bar button:focus-visible {
+  outline-offset: -2px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .focus-chip,
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='pinboard-view'] .focus-chip,
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='pinboard-view'] .connect-chip {
+  left: 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .pill,
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='family-tree-view'] .tool-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='family-tree-view'] .ft-bar {
   padding: 6px 14px;
   gap: 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='family-tree-view'] .focus-chip {
+  left: 14px;
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='pinboard-view'] .pb-bar {
   padding: 6px 12px;
   gap: 6px;
   flex-wrap: nowrap;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='pinboard-view'] .focus-chip,
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='pinboard-view'] .connect-chip {
+  left: 12px;
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='family-tree-view'] .ft-bar-left,
@@ -2311,6 +2360,23 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phon
   padding-right: 18px;
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
   mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
+}
+
+@media (max-width: 400px) {
+  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='family-tree-view'] .ft-bar {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='family-tree-view'] .focus-chip {
+    left: 10px;
+  }
+
+  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='family-tree-view'] .ft-bar-left {
+    padding-right: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='pinboard-view'] .pb-bar-left {
@@ -2557,8 +2623,6 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phon
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='names-view'] .line-actions {
-  width: 100%;
-  margin-left: 0;
   justify-content: flex-end;
   flex-wrap: wrap;
 }

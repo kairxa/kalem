@@ -241,7 +241,6 @@
 
 <section
   class="codex-room glow"
-  class:is-board-tab={ui.codexTab !== 'cast'}
   data-testid="codex-view"
   aria-labelledby="{uid}-title"
 >
@@ -313,7 +312,7 @@
           <div class="inner" class:is-list-view={layout === 'list'}>
             <div class="cast-head">
               <div class="title-left">
-                <h2 class="cast-heading">{t('codex.browseTitle')}</h2>
+                <h2 class="cast-heading room-title">{t('codex.browseTitle')}</h2>
                 {#if codex.entries.length}
                   <span class="count" data-testid="cast-count">{t('codex.entryCount', { n: formatNumber(codex.entries.length) })}</span>
                 {/if}
@@ -609,9 +608,7 @@
     scrollbar-color: var(--line) transparent;
   }
   .inner {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 28px clamp(24px, 4.5vw, 52px) 84px;
+    padding: 0 var(--room-x-end) 84px var(--room-x);
   }
   .inner.is-list-view .bands {
     max-width: 884px;
@@ -620,13 +617,8 @@
     margin-bottom: 10px;
   }
   .cast-heading {
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: 32px;
-    line-height: 1.15;
-    letter-spacing: -0.012em;
     margin: 0;
-    color: var(--ink);
+    padding-top: var(--room-top);
   }
   .codex-tabs {
     display: flex;
@@ -639,6 +631,9 @@
     gap: 18px;
     align-items: stretch;
     align-self: stretch;
+  }
+  .codex-tabs.compact .codex-tab[aria-selected='true']::after {
+    bottom: 0;
   }
   .codex-tab {
     position: relative;
@@ -689,13 +684,10 @@
     justify-content: space-between;
     gap: 12px 20px;
     height: 48px;
-    padding: 0 24px;
+    padding: 0 var(--room-x-end) 0 var(--room-x);
     border-bottom: 1px solid var(--line-soft);
     background: var(--bg);
     flex-shrink: 0;
-  }
-  .codex-room:not(.is-board-tab) .board-head {
-    padding-inline: calc(max(0px, (100% - 1200px) / 2) + clamp(24px, 4.5vw, 52px));
   }
   .board-head-left {
     display: flex;
@@ -1194,22 +1186,14 @@
     flex-wrap: wrap;
   }
   @media (max-width: 900px) {
-    .inner {
-      padding: 28px 24px 80px;
-    }
-    .codex-room:not(.is-board-tab) .board-head {
-      padding-inline: 24px;
-    }
     .band {
       gap: 12px;
       padding: 18px 0 22px;
     }
   }
   @media (max-width: 640px) {
-    .inner {
-      padding: 28px 16px 84px;
-    }
-    .codex-room:not(.is-board-tab) .board-head {
+    .inner,
+    .board-head {
       padding-inline: 16px;
     }
     .pills {

@@ -1104,6 +1104,7 @@
     color: var(--ink);
   }
   .start.first {
+    border-radius: 999px;
     background: color-mix(in oklch, var(--akari) 10%, transparent);
     border-color: color-mix(in oklch, var(--akari) 55%, transparent);
     color: var(--ink);

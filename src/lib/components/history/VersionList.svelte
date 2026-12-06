@@ -162,12 +162,14 @@
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 8px 10px;
-    border-radius: 6px;
+    padding: 7px 9px;
+    border: 1px solid transparent;
+    border-radius: 3px;
     text-align: left;
     color: var(--ink-2);
     transition:
       background-color 0.15s,
+      border-color 0.15s,
       color 0.15s;
   }
   .row:hover {
@@ -175,17 +177,8 @@
   }
   .row.sel {
     background: var(--bg-raise);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
     color: var(--ink);
-  }
-  .row.sel::before {
-    content: '';
-    position: absolute;
-    left: -9px;
-    top: 10px;
-    bottom: 10px;
-    width: 2px;
-    border-radius: 2px;
-    background: var(--akari);
   }
   .row:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
@@ -243,11 +236,8 @@
     padding-left: 6px;
   }
   .row.small {
-    padding: 6px 10px;
+    padding: 5px 9px;
     font-size: 13px;
-  }
-  .row.small.sel::before {
-    left: -8px;
   }
   .why {
     color: var(--ink-3);

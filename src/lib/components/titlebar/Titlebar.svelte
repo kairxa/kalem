@@ -339,15 +339,23 @@
       background-color 0.45s var(--ease),
       border-color 0.45s var(--ease);
   }
+  .titlebar:has(> .wc) {
+    --wc-room: calc(3 * 46px + 3px);
+  }
   .lead {
     flex: 1;
     min-width: 0;
     height: 100%;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+    grid-template-rows: 100%;
+    column-gap: 16px;
     align-items: center;
+    margin-right: calc(-1 * var(--wc-room, 0px));
     transition: opacity 0.45s var(--ease);
   }
   .titles {
+    grid-column: 1;
     display: flex;
     align-items: baseline;
     min-width: 0;
@@ -379,12 +387,6 @@
     text-transform: uppercase;
     color: var(--ink-3);
   }
-  .titles:has(:where(button.alpha)) {
-    --titlebar-pill-room: 60px;
-  }
-  .titles:has(.preview-pill) {
-    --titlebar-pill-room: 120px;
-  }
   .titles:has(.preview-pill) .alpha {
     align-self: baseline;
   }
@@ -413,7 +415,6 @@
     align-items: center;
     gap: 10px;
     min-width: 0;
-    max-width: calc(50vw - 80px - var(--mac-traffic-room, 0px) / 2 - 330px - var(--titlebar-pill-room, 0px));
     font-size: 13px;
     color: var(--ink-3);
     white-space: nowrap;
@@ -473,10 +474,7 @@
     background: var(--shu);
   }
   .tabs {
-    position: absolute;
-    left: calc(50% + var(--mac-traffic-room, 0px) / 2);
-    top: 0;
-    transform: translateX(-50%);
+    grid-column: 2;
     display: flex;
     gap: 4px;
     height: 100%;
@@ -527,8 +525,10 @@
     margin-right: 6px;
   }
   .tools {
+    grid-column: 3;
     flex: none;
     margin-left: auto;
+    margin-right: var(--wc-room, 0px);
     display: flex;
     align-items: center;
     gap: 2px;
@@ -632,12 +632,6 @@
     .tab kbd {
       display: none;
     }
-    .crumb {
-      max-width: calc(50vw - 80px - 215px - var(--titlebar-pill-room, 0px));
-    }
-    :global(html[data-platform='mac']) .crumb {
-      max-width: calc(50vw - 80px - var(--mac-traffic-room, 0px) / 2 - 195px - var(--titlebar-pill-room, 0px));
-    }
   }
   @media (min-width: 941px) and (max-width: 1400px) {
     :global(html[data-platform='mac']) .crumb strong {
@@ -667,23 +661,22 @@
     }
   }
   @media (max-width: 1380px) {
-    :global(html[data-platform='mac']) .crumb {
-      max-width: none;
+    :global(html[data-platform='mac']) .lead {
+      display: flex;
+      column-gap: 0;
     }
     :global(html[data-platform='mac']) .tabs {
-      position: static;
-      transform: none;
       flex: none;
       margin-left: auto;
     }
   }
   @media (max-width: 1340px) {
-    .crumb {
-      max-width: none;
+    .lead {
+      display: flex;
+      column-gap: 0;
+      --wc-room: 0px;
     }
     .tabs {
-      position: static;
-      transform: none;
       flex: none;
       margin-left: auto;
     }
@@ -724,9 +717,12 @@
     }
   }
   @media (min-width: 1181px) {
+    .lead.has-rev {
+      display: flex;
+      column-gap: 0;
+      --wc-room: 0px;
+    }
     .lead.has-rev .tabs {
-      position: static;
-      transform: none;
       flex: none;
       gap: 0;
       margin-left: 8px;
@@ -743,9 +739,6 @@
     }
   }
   @media (max-width: 1180px) {
-    .crumb {
-      max-width: none;
-    }
     .titles:has(.preview-pill) .crumb strong,
     .titles:has(.preview-pill) .crumb .sep {
       display: none;
@@ -763,8 +756,6 @@
       margin-left: 0;
     }
     .tabs {
-      position: static;
-      transform: none;
       flex: none;
       gap: 0;
       margin-left: 8px;

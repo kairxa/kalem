@@ -50,7 +50,7 @@
 
   const MAX_TITLE = 200;
   const COL_MAX = 216;
-  const COL_MIN = 164;
+  const COL_MIN = 210;
   const PLANNED = 0.84;
   const BUFFER = 2;
 
@@ -656,6 +656,8 @@
     return openScene(id, node ? primaryOf(node) : NO_PLOTLINE);
   }
 
+  const blank = $derived(!model.columns.length && !model.rows.length && !newRow);
+
   export function addPlotline() {
     newRow = true;
   }
@@ -932,10 +934,10 @@
     <!-- svelte-ignore a11y_interactive_supports_focus (pointer and drag highlights only; keys live on the roving cells and cards) -->
     <div
       class="grid"
-      role="grid"
-      aria-label={t('plot.grid')}
-      aria-rowcount={model.rows.length + 1 + (newRow ? 1 : 0)}
-      aria-colcount={model.columns.length + 1}
+      role={blank ? undefined : 'grid'}
+      aria-label={blank ? undefined : t('plot.grid')}
+      aria-rowcount={blank ? undefined : model.rows.length + 1 + (newRow ? 1 : 0)}
+      aria-colcount={blank ? undefined : model.columns.length + 1}
       data-testid="plot-grid"
       bind:this={gridEl}
       onfocusin={onFocusIn}
@@ -949,6 +951,7 @@
       ondragleave={onDragLeave}
       ondrop={onBeatDrop}
     >
+      {#if !blank}
       <div class="row head" class:tiers role="row" aria-rowindex={1} data-drag-cover="top" style:grid-template-columns={template}>
         <div class="corner" role="columnheader" aria-colindex={1}>
           {#if tiers}<span class="ck part" aria-hidden="true">{t('plot.part')}</span>{/if}
@@ -985,6 +988,7 @@
           />
         {/each}
       </div>
+      {/if}
       {#each model.rows as row, ri (row.id)}
         {@const label = rowLabel(row)}
         {@const dye = dyes.get(row.id) ?? 'nezumi'}

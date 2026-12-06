@@ -209,6 +209,12 @@
   });
 
   const sendAgain = $derived(phase === 'result' && (aiTasks.state === 'failed' || aiTasks.state === 'stopped' || aiTasks.state === 'cancelled') && t !== 'unmark');
+  const footAction = $derived.by((): 'go' | 'stop' | 'again' | null => {
+    if (home) return null;
+    if (phase === 'estimate' && (t !== 'codex' || aiTasks.asking)) return 'go';
+    if (phase === 'running' && t !== 'unmark') return 'stop';
+    return sendAgain ? 'again' : null;
+  });
 </script>
 
 {#if aiTasks.open}
@@ -400,24 +406,26 @@
 
     <p class="visually-hidden" aria-live="polite" data-testid="ai-announce">{announce}</p>
 
-    <footer class="foot">
-      {#if !home && phase === 'estimate' && (t !== 'codex' || aiTasks.asking)}
-        <button
-          type="button"
-          class="run"
-          data-testid="ai-panel-go"
-          disabled={blocked}
-          aria-describedby={reason ? `${uid}-fits` : undefined}
-          bind:this={goButton}
-          onclick={() => void aiTasks.go()}>{ta(t === 'unmark' ? 'ai.panel.remove' : 'ai.panel.send')}</button
-        >
-      {:else if !home && phase === 'running' && t !== 'unmark'}
-        <button type="button" class="run" data-testid="ai-panel-stop" onclick={() => void aiTasks.stop()}>{ta('ai.panel.stop')}</button>
-      {:else if !home && sendAgain}
-        <button type="button" class="run" data-testid="ai-panel-go" bind:this={goButton} onclick={() => void aiTasks.go()}>{ta('ai.panel.sendAgain')}</button>
-      {/if}
-      <button type="button" class="quiet" onclick={close}>{ta('ai.panel.close')}</button>
-    </footer>
+    {#if footAction}
+      <footer class="foot sheet-actions">
+        <button type="button" class="btn-cancel" onclick={close}>{ta('ai.panel.close')}</button>
+        {#if footAction === 'go'}
+          <button
+            type="button"
+            class="btn-action run"
+            data-testid="ai-panel-go"
+            disabled={blocked}
+            aria-describedby={reason ? `${uid}-fits` : undefined}
+            bind:this={goButton}
+            onclick={() => void aiTasks.go()}>{ta(t === 'unmark' ? 'ai.panel.remove' : 'ai.panel.send')}</button
+          >
+        {:else if footAction === 'stop'}
+          <button type="button" class="btn-action run" data-testid="ai-panel-stop" onclick={() => void aiTasks.stop()}>{ta('ai.panel.stop')}</button>
+        {:else}
+          <button type="button" class="btn-action run" data-testid="ai-panel-go" bind:this={goButton} onclick={() => void aiTasks.go()}>{ta('ai.panel.sendAgain')}</button>
+        {/if}
+      </footer>
+    {/if}
   </div>
 {/if}
 
@@ -682,20 +690,10 @@
     bottom: 0;
     margin-top: auto;
     padding: 16px 0 20px;
+    border-top: 1px solid var(--line-soft);
     background: var(--bg-drawer);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .run {
-    padding: 6px 16px;
-    border: 1px solid color-mix(in oklch, var(--akari) 45%, transparent);
-    border-radius: 6px;
-    font-size: 13px;
-    color: var(--akari);
-  }
-  .run:hover:not(:disabled) {
-    background: var(--bg-raise);
+    justify-content: flex-end;
+    gap: 8px;
   }
   .run:disabled {
     color: var(--ink-3);
@@ -712,7 +710,6 @@
     color: var(--ink);
     background: var(--bg-raise);
   }
-  .run:focus-visible,
   .quiet:focus-visible,
   .x:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);

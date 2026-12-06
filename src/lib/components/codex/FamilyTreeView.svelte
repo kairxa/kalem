@@ -146,10 +146,12 @@
     if (rect.width < 40 || rect.height < 40) return;
     stageWidth = rect.width;
     stageHeight = rect.height;
+    const isPhoneLand = mobile.form === 'phone-land';
     const padX = rect.width < 600 ? 16 : 24;
-    const padY = rect.width < 600 ? 24 : mobile.active ? 44 : 28;
+    const padY = isPhoneLand ? 8 : rect.width < 600 ? 24 : mobile.active ? 44 : 28;
+    const padBottom = isPhoneLand ? 64 : padY;
     const fitW = (rect.width - padX * 2) / Math.max(1, cluster.width);
-    const fitH = (rect.height - padY * 2) / Math.max(1, cluster.height);
+    const fitH = (rect.height - padY - padBottom) / Math.max(1, cluster.height);
     const rawFit = Math.min(fitW, fitH);
 
     const railOpen = !mobile.isPhone && ((selectedId !== null && mode === 'canvas' && !overviewAll) || (trayOpen && graph.unlinked.length > 0));
@@ -183,11 +185,15 @@
 
     const minZoom = fullOverview
       ? 0.28
-      : mobile.form === 'phone-land'
-        ? 0.80
+      : isPhoneLand
+        ? 0.55
         : 0.85;
     const clamped = Math.max(minZoom, Math.min(1.0, rawFit));
-    zoom = fullOverview ? Number(clamped.toFixed(2)) : snapZoom(clamped);
+    zoom = fullOverview
+      ? Number(clamped.toFixed(2))
+      : isPhoneLand
+        ? Math.max(minZoom, Math.floor(clamped * 20) / 20)
+        : snapZoom(clamped);
     const renderedW = cluster.width * zoom;
     const renderedH = cluster.height * zoom;
     if (renderedW <= rect.width - padX) {
@@ -201,9 +207,15 @@
       const minPanX = Math.round(rect.width - renderedW - padX);
       panX = Math.max(minPanX, Math.min(padX, rawPanX));
     }
-    if (mobile.form === 'phone-land' && !fullOverview) {
+    if (isPhoneLand) {
       const minCardY = cluster.cards.length ? Math.min(...cluster.cards.map((c) => c.y)) : 0;
-      panY = Math.round(6 - minCardY * zoom);
+      const maxCardY = cluster.cards.length ? Math.max(...cluster.cards.map((c) => c.y + c.h)) : cluster.height;
+      const contentH = (maxCardY - minCardY) * zoom;
+      const availH = rect.height - padY - padBottom;
+      panY =
+        contentH < availH
+          ? Math.round(padY + (availH - contentH) / 2 - minCardY * zoom)
+          : Math.round(padY - minCardY * zoom);
     } else if (mobile.form === 'tablet' && !fullOverview) {
       panY = renderedH < rect.height ? Math.round((rect.height - renderedH) * 0.36) : padY;
     } else if (mobile.isPhone && !fullOverview) {
@@ -833,6 +845,7 @@
           style:width="{activeCluster.width}px"
           style:height="{activeCluster.height}px"
           style:transform="translate({panX}px, {panY}px) scale({zoom})"
+          style:--ft-label-scale={Math.min(1.3, Math.max(1, 1 / Math.max(0.3, zoom))).toFixed(3)}
         >
           {#each activeCluster.bands as band (band.gen)}
             <div
@@ -1222,7 +1235,7 @@
     justify-content: space-between;
     gap: 10px 14px;
     flex-wrap: wrap;
-    padding: 8px 24px;
+    padding: 8px var(--room-x-end) 8px var(--room-x);
     border-bottom: 1px solid var(--line-soft);
     background: var(--bg);
     flex-shrink: 0;
@@ -1289,7 +1302,7 @@
   .focus-chip {
     position: absolute;
     top: 12px;
-    left: 16px;
+    left: var(--room-x);
     z-index: 4;
     display: inline-flex;
     align-items: center;
@@ -1612,10 +1625,10 @@
     left: 10px;
     top: 50%;
     transform: translateY(-50%);
-    width: 48px;
-    font-size: 11px;
+    min-width: 48px;
+    font-size: calc(11px * var(--ft-label-scale, 1));
     font-weight: 500;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
     color: var(--ink-3);
     white-space: nowrap;
@@ -1682,8 +1695,8 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-    border-radius: 4px;
-    border: 1px solid transparent;
+    border-radius: 3px;
+    border: 1px solid var(--line-soft);
     background: transparent;
     color: var(--ink);
     text-align: center;
@@ -1709,7 +1722,7 @@
   .tree-card.is-selected,
   .tree-card.is-focused {
     background: var(--bg-raise);
-    border-color: var(--akari);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
     box-shadow: 0 10px 22px -16px var(--shadow);
     transform: translateY(-1px);
   }

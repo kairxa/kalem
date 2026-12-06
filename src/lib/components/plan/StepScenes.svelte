@@ -14,6 +14,7 @@
   import { plot } from '../../stores/plot.svelte';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
+  import Icon from '../ui/Icon.svelte';
   import AddInput from './AddInput.svelte';
   import LazySelect from './LazySelect.svelte';
   import PlanField from './PlanField.svelte';
@@ -89,7 +90,7 @@
             data-testid="plan-planned-add"
             aria-label={t('plan.addSceneIn', { title: g.title?.trim() || t('plot.untitledColumn') })}
             data-tip={t('plan.addSceneJumpTip', { title: g.title?.trim() || t('plot.untitledColumn') })}
-            onclick={() => addInGrid(g.column)}>+ {t('plan.addSceneJump')}</button
+            onclick={() => addInGrid(g.column)}><Icon name="plus" size={12} />{t('plan.addSceneJump')}</button
           >
         </section>
       {/if}
@@ -295,17 +296,19 @@
     color: var(--ink-3);
   }
   .jump {
-    margin-top: 10px;
-    padding: 0 0 1px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 15px;
-    color: var(--akari);
-    border-bottom: 1px solid color-mix(in oklch, var(--akari) 50%, transparent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 14px;
+    line-height: inherit;
+    color: var(--ink-3);
+    transition: color 0.2s;
   }
   .jump:hover {
     color: var(--ink);
-    border-bottom-color: var(--ink);
   }
   .jump:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);

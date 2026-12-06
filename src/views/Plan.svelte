@@ -311,12 +311,14 @@
     grid-template-rows: auto auto;
     column-gap: 8px;
     align-items: center;
-    padding: 6px 8px;
-    border-radius: 2px;
+    padding: 5px 7px;
+    border: 1px solid transparent;
+    border-radius: 3px;
     text-align: left;
     color: var(--ink-3);
     transition:
       color 0.2s,
+      border-color 0.2s,
       background-color 0.2s;
   }
   .st:hover {
@@ -326,16 +328,7 @@
   .st[aria-current='step'] {
     color: var(--ink);
     background: color-mix(in oklch, var(--akari) 7%, var(--bg-raise));
-  }
-  .st[aria-current='step']::before {
-    content: '';
-    position: absolute;
-    left: -10px;
-    top: 9px;
-    bottom: 9px;
-    width: 2px;
-    border-radius: 2px;
-    background: var(--akari);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
   }
   .num {
     font-family: var(--serif);

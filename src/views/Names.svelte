@@ -86,7 +86,27 @@
             <span class="chev" aria-hidden="true">‹</span>{t('codex.title')}
           </button>
         </div>
-        <h1 class="room-title" id="{uid}-title">{t('names.title')}</h1>
+        <div class="head-row">
+          <h1 class="room-title" id="{uid}-title">{t('names.title')}</h1>
+          <span class="line-actions">
+            {#if names.shortlist.length}
+              <button
+                class="shortlist-jump"
+                data-testid="names-shortlist-jump"
+                onclick={() => {
+                  const target = shortEl?.querySelectorAll<HTMLElement>('[data-row]')[Math.min(shortStop, names.shortlist.length - 1)];
+                  (target ?? shortEl)?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+                  target?.focus({ preventScroll: true });
+                }}
+              >
+                <Icon name="star" size={12} />{t('names.shortlist')} ({names.shortlist.length})
+              </button>
+            {/if}
+            <button class="generate" data-testid="names-generate" disabled={names.loading} onclick={() => void names.generate()}>
+              <Icon name="dice" size={14} />{t('names.generate')}
+            </button>
+          </span>
+        </div>
 
         <div class="filters">
           <div class="cultures" role="group" aria-label={t('names.cultures')} title={filter.cultures.length ? undefined : t('names.culturesAll')}>
@@ -135,24 +155,6 @@
               title={canMix ? t('names.mixHint') : t('names.mixOff')}
               onclick={() => names.setFilter({ mix: !filter.mix })}>{t('names.mix')}</button
             >
-            <span class="line-actions">
-              {#if names.shortlist.length}
-                <button
-                  class="shortlist-jump"
-                  data-testid="names-shortlist-jump"
-                  onclick={() => {
-                    const target = shortEl?.querySelectorAll<HTMLElement>('[data-row]')[Math.min(shortStop, names.shortlist.length - 1)];
-                    (target ?? shortEl)?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
-                    target?.focus({ preventScroll: true });
-                  }}
-                >
-                  <Icon name="star" size={12} />{t('names.shortlist')} ({names.shortlist.length})
-                </button>
-              {/if}
-              <button class="generate" data-testid="names-generate" disabled={names.loading} onclick={() => void names.generate()}>
-                <Icon name="dice" size={14} />{t('names.generate')}
-              </button>
-            </span>
           </div>
         </div>
 
@@ -295,11 +297,10 @@
     scrollbar-color: var(--line) transparent;
   }
   .sheet {
-    max-width: 1200px;
-    margin: 0 auto;
+    max-width: calc(1200px + var(--room-x) + var(--room-x-end));
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--margin-gap) 260px;
-    padding: var(--room-top) clamp(24px, 4.5vw, 52px) 84px;
+    padding: var(--room-top) var(--room-x-end) 84px var(--room-x);
   }
   .col {
     grid-column: 1;
@@ -324,8 +325,12 @@
     letter-spacing: inherit;
     text-transform: inherit;
     color: inherit;
-    padding: 0;
-    border-radius: 3px;
+    padding: 2px 6px;
+    margin: -2px -6px -2px -16px;
+    border-radius: 4px;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'])) .kicker-btn {
+    margin-left: -6px;
   }
   .kicker-btn .chev {
     font-size: 14px;
@@ -340,8 +345,16 @@
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
   }
+  .head-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin-bottom: 18px;
+  }
   h1 {
-    margin-bottom: 22px;
+    margin-bottom: 0;
     text-wrap: balance;
   }
   .filters {
@@ -391,11 +404,12 @@
     cursor: not-allowed;
   }
   .cultures {
-    gap: 2px;
-    margin-left: -8px;
+    gap: 1px;
+    margin-left: -6px;
   }
   .cultures .chip {
-    padding: 1px 8px;
+    padding: 1px 6px;
+    font-size: 12.5px;
     border-color: transparent;
     color: var(--ink-3);
     box-shadow: none;
@@ -440,7 +454,7 @@
   }
   .opt {
     position: relative;
-    padding: 1px 8px;
+    padding: 1px 7px;
     border: 1px solid transparent;
     border-radius: 999px;
     font-size: 13px;
@@ -470,7 +484,7 @@
     width: 1px;
     height: 14px;
     background: var(--line);
-    margin: 0 6px;
+    margin: 0 4px;
   }
   .line-actions {
     margin-left: auto;
@@ -693,9 +707,7 @@
       display: inline-flex;
     }
     .sheet {
-      width: min(100% - 48px, 760px);
-      padding-left: 0;
-      padding-right: 0;
+      max-width: calc(760px + var(--room-x) + var(--room-x-end));
       grid-template-columns: minmax(0, 1fr);
     }
     .side {
@@ -718,12 +730,6 @@
   @container names (max-width: 580px) {
     .list {
       grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  @media (max-width: 900px) {
-    .sheet {
-      width: min(100%, 808px);
-      padding-inline: 24px;
     }
   }
   @keyframes view-in {

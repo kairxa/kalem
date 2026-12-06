@@ -221,9 +221,20 @@
     return false;
   }
 
+  const LABEL_FONT_BASE = 11;
+  const LABEL_FONT_FLOOR = 12;
+  const LABEL_FONT_CAP = 18;
+
+  const labelFont = $derived(
+    mobile.active || zoom < 1
+      ? Math.min(LABEL_FONT_CAP, Math.max(LABEL_FONT_FLOOR, Math.ceil(LABEL_FONT_FLOOR / Math.max(0.3, zoom))))
+      : LABEL_FONT_BASE,
+  );
+  const labelPillH = $derived(labelFont * 2);
+
   function pillHitsNode(x: number, y: number, w: number): boolean {
     const hw = w / 2 + 2;
-    const hh = 11;
+    const hh = labelPillH / 2;
     return foregroundNodes.some(
       (o) => x + hw > o.x && x - hw < o.x + o.width && y + hh > o.y && y - hh < o.y + o.height,
     );
@@ -266,6 +277,8 @@
     const secretOnly = !showAll && localEdges.length <= 14;
     if (!showAll && !secretOnly) return [];
     const placed: EdgeLabelPlacement[] = [];
+    const fs = labelFont;
+    const charW = fs * 0.51;
     const candidates = [0.5, 0.36, 0.64, 0.28, 0.72, 0.43, 0.57, 0.22, 0.78];
 
     const placeOnCurve = (
@@ -286,7 +299,7 @@
         }
         if (pillHitsNode(pt.x, pt.y, w)) score += 100;
         for (const p of placed) {
-          if (Math.abs(p.x - pt.x) < (p.w + w) / 2 + 6 && Math.abs(p.y - pt.y) < 24) {
+          if (Math.abs(p.x - pt.x) < (p.w + w) / 2 + 6 && Math.abs(p.y - pt.y) < labelPillH + 2) {
             score += 40;
           }
         }
@@ -306,9 +319,9 @@
       const geom = edgeGeoms.get(`e:${edge.id}`);
       if (!geom) continue;
       const rawText = edge.label || edgeKindLabel(edge.kalemKind);
-      const maxChars = focusNodeId !== null ? 26 : Math.max(12, Math.min(24, Math.floor((geom.span - 8) / 6.4)));
+      const maxChars = focusNodeId !== null ? 28 : Math.max(12, Math.min(26, Math.floor((geom.span + 20) / charW)));
       const short = rawText.length > maxChars ? `${rawText.slice(0, maxChars - 1)}…` : rawText;
-      const w = Math.max(54, Math.min(184, Math.round(short.length * 6.6 + 18)));
+      const w = Math.max(fs * 4.5, Math.min(fs * 17.5, Math.round(short.length * charW + fs * 1.25)));
       placeOnCurve(`e:${edge.id}`, short, w, geom);
     }
 
@@ -318,7 +331,7 @@
         const geom = edgeGeoms.get(`k:${k.id}`);
         if (!geom || geom.span < 56) continue;
         const kinText = t('pinboard.kind.kin');
-        const kinW = Math.max(30, Math.round(kinText.length * 6.6 + 12));
+        const kinW = Math.max(fs * 2.7, Math.round(kinText.length * charW + fs * 1.1));
         placeOnCurve(`k:${k.id}`, kinText, kinW, geom);
       }
     }
@@ -1512,12 +1525,18 @@
                   <rect
                     class="edge-halo"
                     x={lbl.x - lbl.w / 2}
-                    y={lbl.y - 11}
+                    y={lbl.y - labelPillH / 2}
                     width={lbl.w}
-                    height="22"
-                    rx="11"
+                    height={labelPillH}
+                    rx={labelPillH / 2}
                   />
-                  <text class="edge-label" x={lbl.x} y={lbl.y + 4} text-anchor="middle">
+                  <text
+                    class="edge-label"
+                    x={lbl.x}
+                    y={lbl.y + Math.round(labelFont * 0.36)}
+                    text-anchor="middle"
+                    style:font-size="{labelFont}px"
+                  >
                     {lbl.text}
                   </text>
                 </g>
@@ -1933,7 +1952,7 @@
     justify-content: space-between;
     gap: 10px 14px;
     flex-wrap: wrap;
-    padding: 8px 24px;
+    padding: 8px var(--room-x-end) 8px var(--room-x);
     border-bottom: 1px solid var(--line-soft);
     background: var(--bg);
     flex-shrink: 0;
@@ -2057,7 +2076,7 @@
   .connect-chip {
     position: absolute;
     top: 12px;
-    left: 16px;
+    left: var(--room-x);
     z-index: 4;
     display: inline-flex;
     align-items: center;
@@ -2428,15 +2447,15 @@
     flex-direction: column;
     justify-content: flex-end;
     padding: 0;
-    border-radius: 4px;
-    border: 1px solid var(--line);
+    border-radius: 3px;
+    border: 1px solid var(--line-soft);
     background: var(--bg-raise);
     color: var(--ink);
     overflow: hidden;
     box-shadow: 0 10px 22px -15px var(--shadow);
   }
   .pb-card.is-selected {
-    border-color: var(--akari);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
   }
   .pb-card.is-dim {
     background: var(--bg);

@@ -89,7 +89,6 @@
     flex-wrap: wrap;
     gap: 16px 32px;
     margin-bottom: 34px;
-    padding-left: 4px;
   }
   .name {
     min-width: 0;
@@ -104,7 +103,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin: -2px -6px;
+    margin: -2px -6px -2px -22px;
     padding: 2px 6px;
     border-radius: 4px;
     letter-spacing: inherit;
@@ -123,6 +122,9 @@
     background: var(--bg-raise);
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 1px;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'])) .up {
+    margin-left: -6px;
   }
   .up :global(.back) {
     transform: rotate(180deg);

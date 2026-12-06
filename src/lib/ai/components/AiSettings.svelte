@@ -418,7 +418,7 @@
   <p class="hint" data-testid="ai-settings-hint">{ta('ai.settings.hint')}</p>
 
   {#if overview}
-    <h4 class="sub" id="{uid}-providers">{ta('ai.providers.title')}</h4>
+    <h4 class="sub label-caps" id="{uid}-providers">{ta('ai.providers.title')}</h4>
     <ul class="providers" data-testid="ai-providers" aria-labelledby="{uid}-providers">
       {#each overview.providers as p (p.id)}
         {@const state = providerState(p)}
@@ -657,7 +657,7 @@
     </ul>
 
     <div class="block" data-testid="ai-model">
-      <h4 class="sub" id="{uid}-model">{ta('ai.model.title')}</h4>
+      <h4 class="sub label-caps" id="{uid}-model">{ta('ai.model.title')}</h4>
       {#if !usableProviders.length}
         <p class="hint">{ta('ai.model.noProvider')}</p>
       {/if}
@@ -779,7 +779,7 @@
     </div>
 
     <div class="block" data-testid="ai-memory">
-      <h4 class="sub" tabindex="-1" bind:this={memoryTitle}>{ta('ai.memory.title')}</h4>
+      <h4 class="sub label-caps" tabindex="-1" bind:this={memoryTitle}>{ta('ai.memory.title')}</h4>
       <p class="hint">{ta('ai.memory.hint')}</p>
       {#if !project.info}
         <p class="note" data-testid="ai-memory-noproject">{ta('ai.memory.noProject')}</p>
@@ -837,7 +837,7 @@
     </div>
 
     <div class="block" data-testid="ai-consents">
-      <h4 class="sub" id="{uid}-consents" tabindex="-1" bind:this={consentsTitle}>{ta('ai.consents.title')}</h4>
+      <h4 class="sub label-caps" id="{uid}-consents" tabindex="-1" bind:this={consentsTitle}>{ta('ai.consents.title')}</h4>
       {#if !project.info}
         <p class="hint">{ta('ai.consents.noProject')}</p>
       {:else if granted.length}
@@ -861,7 +861,7 @@
     </div>
 
     <div class="block" data-testid="ai-mcp">
-      <h4 class="sub">{ta('ai.mcp.title')}</h4>
+      <h4 class="sub label-caps">{ta('ai.mcp.title')}</h4>
       <p class="hint">{ta('ai.mcp.hint')}</p>
       <fieldset>
         <legend>{ta('ai.mcp.client')}</legend>
@@ -901,12 +901,8 @@
     font-weight: 400;
   }
   .sub {
-    margin: 20px 0 8px;
-    font-family: var(--serif);
+    margin: 22px 0 8px;
     font-weight: 400;
-    font-size: 16px;
-    letter-spacing: -0.003em;
-    color: var(--ink);
   }
   .block {
     margin-top: 6px;
@@ -1093,9 +1089,9 @@
   }
 
   .act {
-    padding: 4px 12px;
+    padding: 4px 14px;
     border: 1px solid color-mix(in oklch, var(--akari) 45%, transparent);
-    border-radius: 6px;
+    border-radius: 999px;
     font-size: 13px;
     color: var(--akari);
   }

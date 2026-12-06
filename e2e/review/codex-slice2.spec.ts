@@ -105,7 +105,7 @@ async function seed25CastAndBoard(page: Page) {
     });
 
     await tauri.invoke('board_create', {
-      name: 'Shiomi Harbor Web',
+      name: 'Shiomi Harbour Web',
       nodes: [
         { id: 'g1', type: 'group', x: 24, y: 54, width: 410, height: 422, label: 'Kisaragi Pier House' },
         { id: 'g2', type: 'group', x: 560, y: 54, width: 404, height: 422, label: 'Customs & Slipway' },

@@ -581,24 +581,32 @@
   .row:hover td {
     background: color-mix(in oklch, var(--bg-raise) 55%, transparent);
   }
-  .row.is-open td.c-title {
-    box-shadow: inset 2px 0 0 var(--akari);
+  .row.is-open :where(td) {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, var(--akari) 55%, transparent),
+      inset 0 -1px 0 color-mix(in oklch, var(--akari) 55%, transparent);
+  }
+  .row.is-open :where(td:first-child) {
+    box-shadow:
+      inset 1px 0 0 color-mix(in oklch, var(--akari) 55%, transparent),
+      inset 0 1px 0 color-mix(in oklch, var(--akari) 55%, transparent),
+      inset 0 -1px 0 color-mix(in oklch, var(--akari) 55%, transparent);
+  }
+  .row.is-open :where(td:last-child) {
+    box-shadow:
+      inset -1px 0 0 color-mix(in oklch, var(--akari) 55%, transparent),
+      inset 0 1px 0 color-mix(in oklch, var(--akari) 55%, transparent),
+      inset 0 -1px 0 color-mix(in oklch, var(--akari) 55%, transparent);
+  }
+  .row.is-open :where(td:first-child:last-child) {
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--akari) 55%, transparent);
   }
   td.active:focus-visible {
     box-shadow: inset 0 0 0 var(--focus-ring-width) var(--focus-ring);
     background: color-mix(in oklch, var(--akari) 8%, transparent);
   }
-  .row.is-open td.c-title.active:focus-visible {
-    box-shadow:
-      inset 2px 0 0 var(--akari),
-      inset 0 0 0 var(--focus-ring-width) var(--focus-ring);
-  }
   td.active.editing {
     box-shadow: none;
-    background: transparent;
-  }
-  .row.is-open td.c-title.active.editing {
-    box-shadow: inset 2px 0 0 var(--akari);
     background: transparent;
   }
   .tag {

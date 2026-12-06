@@ -875,14 +875,18 @@ test.describe('M5b 72–76 images', () => {
     await shot(page, '72-editor-image');
   });
 
-  test('73 the caret on the image line: its source above the plate', async ({ page }) => {
-    const u = await lanternsPlate(page);
-    const body = (await mock.body(page, 'Lanterns on the Water'))!;
-    await setCaret(page, paragraphAt(body, 2).start + 3);
-    expect(await caretLineText(page)).toContain('![Lanterns');
-    await expect(u.line('![Lanterns')).toBeVisible();
-    await still(page);
-    await shot(page, '73-editor-image-active');
+  test.describe('with marks on the active line', () => {
+    test.use({ mockConfig: { seed: 'illustrated', settings: { hintsSeen: ['bubble'], formattingMarks: 'active-line' } } });
+
+    test('73 the caret on the image line: its source above the plate', async ({ page }) => {
+      const u = await lanternsPlate(page);
+      const body = (await mock.body(page, 'Lanterns on the Water'))!;
+      await setCaret(page, paragraphAt(body, 2).start + 3);
+      expect(await caretLineText(page)).toContain('![Lanterns');
+      await expect(u.line('![Lanterns')).toBeVisible();
+      await still(page);
+      await shot(page, '73-editor-image-active');
+    });
   });
 
   test('75 the placeholder for a file that is not there', async ({ page }) => {

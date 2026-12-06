@@ -35,13 +35,16 @@ async function selectWord(page: Page, word: string) {
 
 async function replaceSceneText(page: Page, text: string) {
   const editor = page.locator('[data-testid="editor-host"] .cm-content');
+  const placeholder = editor.locator('.cm-placeholder');
   await expect(editor).toContainText(/\S/);
   await settled(page);
   await editor.click();
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Backspace');
+  await expect(placeholder).toBeVisible();
   await page.keyboard.insertText(text);
-  await expect(editor).toContainText(text);
+  await expect(placeholder).toHaveCount(0);
+  await expect(editor).toHaveText(text);
 }
 
 test.describe('Android phone writing tools', () => {

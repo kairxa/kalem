@@ -211,7 +211,7 @@
   .secondary {
     height: 36px;
     padding: 0 16px;
-    border-radius: 6px;
+    border-radius: 999px;
     font-size: 14px;
     white-space: nowrap;
   }

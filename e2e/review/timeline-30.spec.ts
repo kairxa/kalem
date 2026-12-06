@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { SAMPLE_TITLE, TIMELINE_BREAK_SCENE, TIMELINE_FLASHBACK } from '../../src/dev/mock-backend';
 import { expect, test } from '../fixtures';
 import { axe } from '../helpers/axe';
+import { mock } from '../helpers/ipc';
 import { openMobileSample } from '../helpers/mobile';
 import { gotoWelcome, settled } from '../helpers/ui';
 import { reviewOutput } from './shot';
@@ -249,6 +250,23 @@ test.describe('Issue #30: Timeline light (Washi)', () => {
     await openTimeline(page);
     await capture(page, 'timeline-30-desktop-light');
     expect(await axe(page, ROOM), 'timeline light axe').toEqual([]);
+  });
+});
+
+test.describe('Issue #30: Timeline empty (Dark)', () => {
+  test.use({ mockConfig: { settings: DARK } });
+
+  test('empty timeline in a new book', async ({ page }) => {
+    const u = await gotoWelcome(page);
+    await mock.dialog(page, '/home/writer/kalem-projects');
+    await u.welcomeTitle.fill('Buku Baru');
+    await u.welcomeCreate.click();
+    await expect(u.welcome).toBeHidden();
+    await settled(page);
+    await page.getByTestId('spine-timeline').click();
+    await expect(page.getByTestId('timeline-empty')).toBeVisible();
+    await capture(page, 'timeline-30-empty-dark');
+    expect(await axe(page, ROOM), 'empty timeline axe').toEqual([]);
   });
 });
 

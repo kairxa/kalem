@@ -28,6 +28,13 @@
   let viewportTick = $state(0);
   let anchorOverride = $state.raw<{ left: number; right: number; top: number; bottom: number } | null>(null);
   let lookupSeq = 0;
+  let sensesEl = $state<HTMLElement | null>(null);
+  let fadeBottom = $state(false);
+
+  function updateFade(): void {
+    const el = sensesEl;
+    fadeBottom = !!el && el.scrollHeight - el.scrollTop - el.clientHeight > 2;
+  }
 
   const anchor = $derived(anchorOverride ?? req);
 
@@ -88,15 +95,25 @@
     const over = Math.max(0, anchorTop - topMargin - 8);
     const cap = mobile.isCompact ? availTotal : MAX_H;
     if (isLand && Math.max(under, over) < 160) {
+      const lineGap = 6;
+      const belowTop = anchorBottom + lineGap;
+      const belowRoom = usableBottom - belowTop;
+      const aboveRoom = anchorTop - lineGap - topMargin;
+      const vertical =
+        Math.max(belowRoom, aboveRoom) < 120
+          ? { top: `${topMargin}px`, bottom: 'auto', maxH: availTotal }
+          : belowRoom >= aboveRoom
+            ? { top: `${belowTop}px`, bottom: 'auto', maxH: belowRoom }
+            : { top: 'auto', bottom: `${window.innerHeight - anchorTop + lineGap}px`, maxH: aboveRoom };
       const rightStart = Math.max(leftMargin, anchor.right + 12);
       const rightRoom = window.innerWidth - rightMargin - rightStart;
       if (rightRoom >= 240) {
-        return { left: rightStart, width: Math.min(W, rightRoom), top: `${topMargin}px`, bottom: 'auto', maxH: availTotal };
+        return { left: rightStart, width: Math.min(W, rightRoom), ...vertical };
       }
       const leftRoom = anchor.left - 12 - leftMargin;
       if (leftRoom >= 240) {
         const w = Math.min(W, leftRoom);
-        return { left: anchor.left - 12 - w, width: w, top: `${topMargin}px`, bottom: 'auto', maxH: availTotal };
+        return { left: anchor.left - 12 - w, width: w, ...vertical };
       }
     }
     if (Math.max(under, over) < 120) {
@@ -109,6 +126,23 @@
       top: up ? 'auto' : `${anchorBottom + 8}px`,
       bottom: up ? `${window.innerHeight - anchorTop + 8}px` : 'auto',
       maxH: Math.max(80, Math.min(cap, up ? over : under)),
+    };
+  });
+
+  $effect(() => {
+    const el = sensesEl;
+    void visibleSenses;
+    void place.maxH;
+    if (!el) {
+      fadeBottom = false;
+      return;
+    }
+    const raf = requestAnimationFrame(updateFade);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateFade) : null;
+    ro?.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
     };
   });
 
@@ -329,7 +363,13 @@
       <p class="note" data-testid="thesaurus-empty">{t('thesaurus.empty', { word: req.word })}</p>
     {:else if result}
       <p class="replace-hint">{t('thesaurus.replaceHint', { word: req.word })}</p>
-      <div class="senses" data-testid="thesaurus-senses">
+      <div
+        class="senses"
+        class:fade-bottom={fadeBottom}
+        data-testid="thesaurus-senses"
+        bind:this={sensesEl}
+        onscroll={updateFade}
+      >
         {#each visibleSenses as sense, idx (idx)}
           {@const regText = registerLabel(sense.register)}
           <div class="sense" data-testid="thesaurus-sense">
@@ -522,11 +562,25 @@
   .sense > .chips {
     grid-column: 2;
   }
+  .senses.fade-bottom {
+    -webkit-mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 20px), transparent);
+    mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 20px), transparent);
+  }
   .pop.short {
     overflow-y: auto;
+    padding: 8px 12px 10px;
+    gap: 6px;
+  }
+  .pop.short .head {
+    padding-bottom: 6px;
+  }
+  .pop.short .replace-hint {
+    margin-top: -2px;
   }
   .pop.short .senses {
-    overflow-y: visible;
+    flex: 1 1 auto;
+    min-height: 56px;
+    padding-bottom: 8px;
   }
   .rail {
     display: flex;

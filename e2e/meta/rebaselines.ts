@@ -2827,11 +2827,130 @@ const BETA1_WAVE3_MARKS_COPY: RebaselineRecord = {
   },
 };
 
+const BETA1_WAVE4_DESIGN: RebaselineRecord = {
+  id: 'BETA1_WAVE4_DESIGN',
+  entries: {
+    ...app(
+      ['welcome.png', 'welcome-alpha-note.png', 'welcome-alpha-note-id.png', 'empty-desk-book.png'],
+      'Beta.1 Wave 4: unify Welcome primary/secondary actions and empty-Write CTA as rounded pills',
+    ),
+    ...app(
+      [
+        'corkboard.png',
+        'corkboard-light.png',
+        'theme-glass-corkboard.png',
+        'theme-glass-solid-corkboard.png',
+        'theme-high-contrast-corkboard.png',
+        'theme-paper-corkboard.png',
+      ],
+      'Beta.1 Wave 4: align BoardHeader on --room-x with hanging parent-folder chevron',
+    ),
+    ...app(
+      ['outliner.png'],
+      'Beta.1 Wave 4: align BoardHeader on --room-x and replace 2px left-edge bar on open Outliner row with a full 1px 55% --akari perimeter',
+    ),
+    ...app(
+      ['history.png', 'history-light.png', 'history-project.png', 'history-side.png'],
+      'Beta.1 Wave 4: apply 3px-corner and 55% --akari perimeter card rule to History VersionList',
+    ),
+    ...app(
+      [
+        'plan-1.png',
+        'plan-1-light.png',
+        'plan-2.png',
+        'plan-3.png',
+        'plan-4.png',
+        'plan-4-light.png',
+        'plan-5.png',
+        'plan-6.png',
+        'plan-6-light.png',
+        'plan-7.png',
+        'plan-empty.png',
+        'plan-id.png',
+        'theme-high-contrast-plan.png',
+        'theme-paper-plan.png',
+      ],
+      'Beta.1 Wave 4: apply 3px-corner / 55% --akari perimeter card rule in Plan and unify Step 6 Add a scene button',
+    ),
+    ...app(
+      [
+        'plot-empty.png',
+        'plot-grid.png',
+        'plot-grid-light.png',
+        'plot-beats.png',
+        'plot-beats-light.png',
+        'plot-card-menu.png',
+        'plot-drag.png',
+        'plot-id.png',
+        'plot-planned.png',
+        'plot-story.png',
+        'theme-glass-plot.png',
+        'theme-high-contrast-plot.png',
+        'theme-paper-plot.png',
+      ],
+      'Beta.1 Wave 4: hide empty Plot grid header row and widen populated Plot columns to 210px minimum',
+    ),
+    ...app(
+      ['names.png', 'names-id.png'],
+      'Beta.1 Wave 4: align Names on --room-x, hang Codex back chevron, place New list on heading row, and keep EN/ID filter bars single-row',
+    ),
+    ...app(
+      [
+        'collection-editor.png',
+        'collections.png',
+        'family-panel.png',
+        'family-panel-light.png',
+        'family-rules.png',
+        'import-sheet.png',
+        'mention-hover.png',
+        'research-clip-note.png',
+        'structure-sheet.png',
+      ],
+      'Beta.1 Wave 4: replace Titlebar crumb width clamp with 3-column grid so breadcrumbs stay centered and untruncated',
+    ),
+    ...Object.fromEntries(
+      aiFiles([
+        'ai-chatgpt-waiting.png',
+        'ai-endpoint-form.png',
+        'ai-key-form.png',
+        'ai-mcp.png',
+        'ai-panel-answer-light.png',
+        'ai-panel-answer.png',
+        'ai-panel-codex-light.png',
+        'ai-panel-codex.png',
+        'ai-panel-edits-light.png',
+        'ai-panel-edits.png',
+        'ai-panel-estimate-light.png',
+        'ai-panel-estimate.png',
+        'ai-panel-home-light.png',
+        'ai-panel-home.png',
+        'ai-panel-notes-light.png',
+        'ai-panel-notes.png',
+        'ai-panel-running-light.png',
+        'ai-panel-running.png',
+        'ai-panel-synopsis-light.png',
+        'ai-panel-synopsis.png',
+        'ai-settings-connected.png',
+        'ai-settings-endpoint.png',
+        'ai-settings-id.png',
+        'ai-settings-light.png',
+        'ai-settings.png',
+        'theme-glass-ai-settings.png',
+        'theme-high-contrast-ai-settings.png',
+        'theme-paper-ai-settings.png',
+      ]).map((f) => [
+        f,
+        'Beta.1 Wave 4: right-align AI panel sheet-actions with pill CTAs, drop redundant Close, and style AI Settings section kickers and pill actions',
+      ]),
+    ),
+  },
+};
+
 export const REBASELINES: RebaselineRecord[] = [
   P2, M6A, M6B, M7A, M7B, M9B, RENAME, M10, ID_CASUAL, DOT, FONT, REVIEW, GRAIN, RETENTION, AI_TILE,
-  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS, BETA1_WAVE1_ALIGN, BETA1_WAVE3_MARKS_COPY,
+  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS, BETA1_WAVE1_ALIGN, BETA1_WAVE3_MARKS_COPY, BETA1_WAVE4_DESIGN,
 ];
 
-export const CURRENT_REBASELINE_IDS = ['BETA1_WAVE3_MARKS_COPY'];
+export const CURRENT_REBASELINE_IDS = ['BETA1_WAVE4_DESIGN'];
 
-export const CURRENT_CHANGE_LABEL = 'Beta.1 Wave 3: default formattingMarks to never (#20) and bilingual copy/Help/Guide polish';
+export const CURRENT_CHANGE_LABEL = 'Beta.1 Wave 4: 3-reviewer visual design polish (all >= 9.5/10)';

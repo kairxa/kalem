@@ -87,11 +87,11 @@ const ALLOWED_LITERALS: { file: string; text: string }[] = [
 const NOT_THEME_VARS = new Set([
   ...['serif', 'sans', 'ui-size', 'ui-small', 'prose-size', 'prose-leading', 'prose-opsz', 'prose-font'],
   ...['focus-prose-size', 'focus-prose-leading', 'focus-prose-opsz'],
-  ...['titlebar-h', 'titlebar-pill-room', 'mac-traffic-room', 'spine-w', 'mobile-spine-h', 'mobile-margin-w', 'mobile-margin-exposed', 'kb', 'safe-top', 'safe-right', 'safe-bottom', 'safe-left', 'safe-bottom-eff', 'duo-rail-w', 'duo-rail-top', 'sheet-w', 'text-w', 'focus-w', 'margin-gap', 'margin-w', 'room-top', 'room-x', 'room-x-end', 'drawer-w', 'sheet-span', 'pad-top', 'ease', 'aside-w'],
+  ...['titlebar-h', 'wc-room', 'mac-traffic-room', 'spine-w', 'mobile-spine-h', 'mobile-margin-w', 'mobile-margin-exposed', 'kb', 'safe-top', 'safe-right', 'safe-bottom', 'safe-left', 'safe-bottom-eff', 'duo-rail-w', 'duo-rail-top', 'sheet-w', 'text-w', 'focus-w', 'margin-gap', 'margin-w', 'room-top', 'room-x', 'room-x-end', 'drawer-w', 'sheet-span', 'pad-top', 'ease', 'aside-w'],
   ...['c', 'cx', 'p', 'd', 'at', 'depth', 'head-top', 'head-right', 'side-w', 'sheet-action-gap'],
   ...['gutter', 'chart-w', 'ruler-bg'],
   ...['glow-at', 'glow-tint', 'glow-stop', 'grain'],
-  ...['row-c', 'prim-c', 'tip-c', 'thread-y', 'gutter', 'sb', 'sbh', 'plot-margin-w'],
+  ...['row-c', 'prim-c', 'tip-c', 'thread-y', 'gutter', 'sb', 'sbh', 'plot-margin-w', 'ft-label-scale'],
 ]);
 
 function sources(dir: string): string[] {

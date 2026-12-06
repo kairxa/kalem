@@ -187,6 +187,17 @@
     width: 1px;
     background: var(--line);
   }
+  .p-rail::after {
+    content: '';
+    display: block;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    height: 16px;
+    margin: -10px -16px 0 -34px;
+    background: linear-gradient(to bottom, transparent, var(--bg));
+    pointer-events: none;
+  }
   .p-node {
     position: relative;
     margin: 0 0 10px;
