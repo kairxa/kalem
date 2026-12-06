@@ -223,7 +223,11 @@ export function readDebBinaries(pkg: string, ai: boolean): Buffer[] {
     } finally {
       closeSync(fd);
     }
-    const entries = execFileSync('tar', ['-tf', tar], { encoding: 'utf8' }).trimEnd().split('\n');
+    const entries = execFileSync('tar', ['-tvf', tar], { encoding: 'utf8' })
+      .split('\n')
+      .filter((l) => /^-/.test(l))
+      .map((l) => l.match(/\d\d:\d\d (.+?)(?: -> .*)?$/)?.[1])
+      .filter((p): p is string => !!p);
     return installedBinaries(entries, ai, '').map((entry) => {
       if (!/^((\.\/)?usr\/bin\/)kalem(-mcp)?$/.test(entry)) throw new Error('unexpected Debian executable path');
       const contents = execFileSync('tar', ['-xOf', tar, '--', entry], { maxBuffer: 100 * 1024 * 1024 });
@@ -347,6 +351,7 @@ function stagingSelfTest(): number {
     const debRoot = join(dir, 'package');
     const bin = join(debRoot, 'usr/bin');
     mkdirSync(bin, { recursive: true });
+    mkdirSync(join(debRoot, 'usr/lib/Kalem/gstreamer-1.0'), { recursive: true });
     mkdirSync(join(debRoot, 'DEBIAN'));
     writeFileSync(join(debRoot, 'DEBIAN/control'),
       'Package: kalem-control\nVersion: 1\nArchitecture: all\nMaintainer: Test <test@example.invalid>\nDescription: staging scan control\n');
