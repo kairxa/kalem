@@ -1,20 +1,39 @@
+<script lang="ts" module>
+  export interface CardView {
+    statusColor: string;
+    unset: boolean;
+    statusText: string;
+    stub: boolean;
+    countText: string;
+    pov: string;
+    whenText: string;
+    whenSort: boolean;
+    synopsis: string;
+    beat: string | null;
+    beatLabel: string | null;
+    primary: string;
+    cardLabel: string;
+    menuLabel: string;
+  }
+  export interface CardHandlers {
+    onmenu: (open: boolean, column: string, row: string, id: string) => void;
+    onrename: (id: string, title: string | null) => void;
+  }
+</script>
+
 <script lang="ts">
   import { isImeKey } from '../../../editor/ime';
   import { t } from '../../../i18n';
-  import type { BinderNode, TagDef } from '../../../ipc';
-  import { displayValue } from '../../../stores/fields';
-  import { formatCount, stats } from '../../../stores/stats.svelte';
+  import type { BinderNode } from '../../../ipc';
   import { isAppShortcut } from '../../../stores/shortcuts';
-  import { findTag, sameTag, tagName } from '../../../stores/tags';
   import RowMenu, { type MenuItem } from '../../binder/RowMenu.svelte';
-  import { sceneWhen } from './labels';
 
   let {
     node,
+    column,
     row,
-    statuses,
-    beat = null,
-    beatLabel = null,
+    view,
+    noSynopsis = '',
     echo = null,
     synopses = false,
     focusable = false,
@@ -22,18 +41,13 @@
     selected = false,
     renaming = false,
     menu = null,
-    onkey,
-    onfocus,
-    onselect,
-    onopen,
-    onmenu,
-    onrename,
+    handlers,
   }: {
     node: BinderNode;
+    column: string;
     row: string;
-    statuses: readonly TagDef[];
-    beat?: string | null;
-    beatLabel?: string | null;
+    view: CardView;
+    noSynopsis?: string;
     echo?: { numeral: string; name: string; dye: string } | null;
     synopses?: boolean;
     focusable?: boolean;
@@ -41,28 +55,10 @@
     selected?: boolean;
     renaming?: boolean;
     menu?: MenuItem[] | null;
-    onkey: (e: KeyboardEvent) => void;
-    onfocus: () => void;
-    onselect: () => void;
-    onopen: () => void;
-    onmenu: (open: boolean) => void;
-    onrename: (title: string | null) => void;
+    handlers: CardHandlers;
   } = $props();
 
   const uid = $props.id();
-  const status = $derived(findTag(statuses, node.status));
-  const statusText = $derived(status ? tagName(status, 'status') : t('status.none'));
-  const count = $derived(stats.pick(node.counts));
-  const stub = $derived(sameTag(node.status, 'idea') && count === 0);
-  const countText = $derived(stub ? t('plot.stub') : formatCount(count, stats.unit));
-  const pov = $derived(displayValue(node.meta.pov).trim());
-  const when = $derived(sceneWhen(displayValue(node.meta.story_date), displayValue(node.meta.story_sort)));
-  const synopsis = $derived(node.synopsis?.trim() ?? '');
-  const label = $derived(
-    echo
-      ? t('plot.echoLabel', { title: node.title, plotline: echo.name })
-      : t('plot.cardLabel', { title: node.title, status: statusText, count: countText }),
-  );
   let draft = $state('');
 
   function onRenameKey(e: KeyboardEvent) {
@@ -70,55 +66,45 @@
     if (!isAppShortcut(e)) e.stopPropagation();
     if (e.key === 'Enter') {
       e.preventDefault();
-      onrename(draft);
+      handlers.onrename(node.id, draft);
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      onrename(null);
+      handlers.onrename(node.id, null);
     }
   }
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (a roving-tabindex grid; the grid handles the keys) -->
 <div
-  class="card c-{status?.color ?? 'none'}"
+  class="card c-{view.statusColor}"
   class:echo={!!echo}
-  class:unset={!status}
-  class:stub
+  class:unset={view.unset}
+  class:stub={view.stub}
   class:is-open={open}
   class:sel={selected}
   class:menu-open={!!menu || renaming}
   role="listitem"
   tabindex={focusable ? 0 : -1}
-  aria-label={label}
+  aria-label={echo ? t('plot.echoLabel', { title: node.title, plotline: echo.name }) : view.cardLabel}
   aria-current={selected ? 'true' : undefined}
   data-testid="plot-card"
   data-id={node.id}
   data-status={node.status ?? undefined}
-  data-stub={stub ? 'true' : 'false'}
-  data-beat={beat ?? undefined}
+  data-stub={view.stub ? 'true' : 'false'}
+  data-beat={view.beat ?? undefined}
   data-echo={echo ? 'true' : undefined}
   data-tip-rich="card"
   data-grid-card
   data-flip-id="{row}:{node.id}"
   style:--prim-c={echo ? `var(--${echo.dye})` : undefined}
-  onkeydown={onkey}
-  ondblclick={(e) => {
-    if (!(e.target as Element).closest('[data-no-drag], input')) onopen();
-  }}
-  onclick={(e) => {
-    if (!(e.target as Element).closest('[data-no-drag], [data-sortable-handle], input')) onselect();
-  }}
-  onfocus={(e) => {
-    if (e.target === e.currentTarget) onfocus();
-  }}
 >
   {#if echo}
     <span class="e-arr" aria-hidden="true">↳</span>
     <em id="{uid}-t" data-testid="plot-card-title">{node.title}</em>
     <span class="e-src" aria-hidden="true">{echo.numeral}</span>
   {:else}
-    {#if beatLabel}
-      <span class="beat" data-testid="plot-card-beat"><i aria-hidden="true"></i>{beatLabel}</span>
+    {#if view.beatLabel}
+      <span class="beat" data-testid="plot-card-beat"><i aria-hidden="true"></i>{view.beatLabel}</span>
     {/if}
     {#if renaming}
       <input
@@ -130,7 +116,7 @@
         value={node.title}
         oninput={(e) => (draft = e.currentTarget.value.replace(/[\r\n]+/g, ' '))}
         onkeydown={onRenameKey}
-        onblur={() => onrename(draft)}
+        onblur={() => handlers.onrename(node.id, draft)}
         {@attach (el: HTMLInputElement) => {
           draft = node.title;
           el.focus();
@@ -141,17 +127,17 @@
       <h4 id="{uid}-t" data-testid="plot-card-title">{node.title}</h4>
     {/if}
     {#if synopses}
-      <div class="syn-wrap" aria-hidden={synopsis ? undefined : 'true'}>
-        <div><p class="syn" class:empty={!synopsis} data-testid="plot-card-synopsis">{synopsis || t('plot.noSynopsis')}</p></div>
+      <div class="syn-wrap" aria-hidden={view.synopsis ? undefined : 'true'}>
+        <div><p class="syn" class:empty={!view.synopsis} data-testid="plot-card-synopsis">{view.synopsis || noSynopsis || t('plot.noSynopsis')}</p></div>
       </div>
     {/if}
     <div class="foot">
-      <span class="st" data-testid="plot-card-status"><i aria-hidden="true"></i>{statusText}</span>
-      <span class="w" data-testid="plot-card-count">{countText}</span>
+      <span class="st" data-testid="plot-card-status"><i aria-hidden="true"></i>{view.statusText}</span>
+      <span class="w" data-testid="plot-card-count">{view.countText}</span>
     </div>
-    {#if pov || when.text}
+    {#if view.pov || view.whenText}
       <div class="cue" data-testid="plot-card-cue">
-        {#if pov}<b>{pov}</b>{/if}{#if pov && when.text}<span aria-hidden="true">{' · '}</span>{/if}{#if when.text}<span class:sort={when.sort}>{when.text}</span>{/if}
+        {#if view.pov}<b>{view.pov}</b>{/if}{#if view.pov && view.whenText}<span aria-hidden="true">{' · '}</span>{/if}{#if view.whenText}<span class:sort={view.whenSort}>{view.whenText}</span>{/if}
       </div>
     {/if}
   {/if}
@@ -160,13 +146,13 @@
     class:shown={!!menu}
     tabindex="-1"
     data-no-drag
-    aria-label={t('plot.menu.label', { name: node.title })}
+    data-card-more
+    aria-label={view.menuLabel}
     aria-haspopup="menu"
     aria-expanded={!!menu}
-    onclick={() => onmenu(!menu)}
   ></button>
   {#if menu}
-    <RowMenu label={t('plot.menu.label', { name: node.title })} testid="plot-card-menu" items={menu} onclose={() => onmenu(false)} />
+    <RowMenu label={view.menuLabel} testid="plot-card-menu" items={menu} onclose={() => handlers.onmenu(false, column, row, node.id)} />
   {/if}
 </div>
 

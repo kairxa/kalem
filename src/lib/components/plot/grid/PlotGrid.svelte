@@ -3,25 +3,26 @@
   import { gridDrag, type DragCard, type DragTarget, type DropMode } from '../../../actions/gridDrag';
   import { captureRects, playFlip } from '../../../actions/motion';
   import { isImeKey } from '../../../editor/ime';
-  import { t } from '../../../i18n';
-  import type { BinderNode, PlotStructure } from '../../../ipc';
+  import { getLocale, t } from '../../../i18n';
+  import type { BinderNode, PlotStructure, TagDef } from '../../../ipc';
   import { beatName, beatOf, fieldValueLabel } from '../../../plot/beats';
   import { roman, type Dye } from '../../../plot/dyes';
   import { NO_PLOTLINE, cellOf, gridNav, resolveFocus, rowsOf, sameFocus, type Column, type Focus, type GridModel, type MoveKey, type NavKey } from '../../../plot/grid';
   import { binder } from '../../../stores/binder.svelte';
   import { board } from '../../../stores/board.svelte';
   import { editorSession } from '../../../stores/editorSession.svelte';
-  import { listValue } from '../../../stores/fields';
+  import { displayValue, listValue } from '../../../stores/fields';
   import { plot } from '../../../stores/plot.svelte';
   import { project } from '../../../stores/project.svelte';
   import { formatCount, stats } from '../../../stores/stats.svelte';
+  import { sameTag, tagName } from '../../../stores/tags';
   import { scenesText } from '../../board/text';
   import { ui } from '../../../stores/ui.svelte';
   import type { MenuItem } from '../../binder/RowMenu.svelte';
-  import Card from './Card.svelte';
+  import Card, { type CardHandlers, type CardView } from './Card.svelte';
   import ColumnHeader from './ColumnHeader.svelte';
   import RowHeader from './RowHeader.svelte';
-  import { columnLabel, rowLabel } from './labels';
+  import { columnLabel, rowLabel, sceneWhen } from './labels';
 
   let {
     model,
@@ -74,6 +75,73 @@
   const numerals = $derived(new Map(model.rows.map((r) => [r.id, r.id === NO_PLOTLINE ? '' : roman(plotlines.findIndex((p) => p.id === r.id) + 1)])));
   const rowNames = $derived(new Map(model.rows.map((r) => [r.id, rowLabel(r)])));
   const colIndex = $derived(new Map(model.columns.map((c, i) => [c.key, i])));
+  const colEntries = $derived(model.columns.map((col, ci) => ({ col, ci })));
+  const colLabels = $derived(model.columns.map(columnLabel));
+  const knotTip = $derived(t('plot.knotTip'));
+  const noSynopsis = $derived(t('plot.noSynopsis'));
+  const cellEmptyTpl = $derived(t('plot.cellEmpty'));
+  const cellLabelTpl = $derived(t('plot.cellLabel'));
+  const formatWhere = (tpl: string, column: string, plotline: string) =>
+    tpl.replace('{column}', column).replace('{plotline}', plotline);
+  const statusNone = $derived(t('status.none'));
+  const stubLabel = $derived(t('plot.stub'));
+  const statusLookup = $derived.by(() => {
+    const exact = new Map<string, TagDef>();
+    const norm = new Map<string, TagDef>();
+    for (const d of statuses) {
+      exact.set(d.id, d);
+      norm.set(d.id.toLowerCase().replace(/\s+/g, ''), d);
+    }
+    return { exact, norm };
+  });
+  const cardCache = $derived.by(() => {
+    void statuses;
+    void structure;
+    void stats.unit;
+    void known;
+    void getLocale();
+    return new Map<BinderNode, CardView>();
+  });
+  function viewOf(node: BinderNode): CardView {
+    const hit = cardCache.get(node);
+    if (hit) return hit;
+    const rawStatus = node.status;
+    let status: TagDef | null = null;
+    if (rawStatus?.trim()) {
+      status =
+        statusLookup.exact.get(rawStatus) ??
+        statusLookup.norm.get(rawStatus.toLowerCase().replace(/\s+/g, '')) ??
+        { id: rawStatus, name: null, color: 'nezumi' };
+    }
+    const statusText = status ? tagName(status, 'status') : statusNone;
+    const count = stats.pick(node.counts);
+    const stub = count === 0 && sameTag(rawStatus, 'idea');
+    const countText = stub ? stubLabel : formatCount(count, stats.unit);
+    const pov = displayValue(node.meta.pov).trim();
+    const when = sceneWhen(displayValue(node.meta.story_date), displayValue(node.meta.story_sort));
+    const synopsis = node.synopsis?.trim() ?? '';
+    const beat = beatOf(node);
+    const beatLabel = structure && beat ? fieldValueLabel(structure, 'beat', beat) : null;
+    const primary = rowsOf(node, known)[0];
+    const v: CardView = {
+      statusColor: status?.color ?? 'none',
+      unset: !status,
+      statusText,
+      stub,
+      countText,
+      pov,
+      whenText: when.text,
+      whenSort: when.sort,
+      synopsis,
+      beat,
+      beatLabel,
+      primary,
+      cardLabel: t('plot.cardLabel', { title: node.title, status: statusText, count: countText }),
+      menuLabel: t('plot.menu.label', { name: node.title }),
+    };
+    cardCache.set(node, v);
+    return v;
+  }
   const tiers = $derived(model.columns.some((c) => !!c.kicker));
   const colCounts = $derived.by(() => {
     const out = new Map<string, number>();
@@ -107,7 +175,8 @@
     const n = col.scenes.length;
     return n ? `${scenesText(n)} · ${formatCount(colCounts.get(col.key) ?? 0, stats.unit)}` : scenesText(0);
   }
-  const primaryOf = (node: BinderNode) => rowsOf(node, known)[0];
+  const colMetas = $derived(model.columns.map(colMeta));
+  const primaryOf = (node: BinderNode) => viewOf(node).primary;
   let winW = $state(typeof window === 'undefined' ? 1440 : window.innerWidth);
   const narrow = $derived(winW <= 900);
   const labelW = $derived(narrow ? 144 : 196);
@@ -169,6 +238,7 @@
   }
   let scrollingTimer: ReturnType<typeof setTimeout> | undefined;
   let scrollRaf = 0;
+  let lastScrollLeft = -1;
   function onScroll() {
     if (!scrollEl) return;
     if (scrollingTimer === undefined) scrollEl.classList.add('scrolling');
@@ -176,14 +246,18 @@
     scrollingTimer = setTimeout(() => {
       scrollingTimer = undefined;
       scrollEl?.classList.remove('scrolling');
-      measure();
-    }, 120);
-    if (!scrollRaf) {
-      scrollRaf = requestAnimationFrame(() => {
-        scrollRaf = 0;
-        updateWindow();
-        measureMore();
-      });
+      measureMore();
+    }, 250);
+    const left = scrollEl.scrollLeft;
+    if (left !== lastScrollLeft) {
+      lastScrollLeft = left;
+      if (!scrollRaf) {
+        scrollRaf = requestAnimationFrame(() => {
+          scrollRaf = 0;
+          updateWindow();
+          measureMore();
+        });
+      }
     }
   }
   $effect(() => {
@@ -192,8 +266,8 @@
     untrack(updateWindow);
   });
   const shown = $derived.by(() => {
-    const cols = model.columns;
-    const end = Math.min(win[1], cols.length);
+    const entries = colEntries;
+    const end = Math.min(win[1], entries.length);
     const keep = new Set<number>();
     for (let i = Math.min(win[0], end); i < end; i++) keep.add(i);
     const pin = (key: string | null | undefined) => {
@@ -206,7 +280,7 @@
     if (renamingCard) pin(model.columnOf.get(renamingCard.id));
     if (menu?.kind === 'column') pin(menu.key);
     if (menu?.kind === 'card') pin(model.columnOf.get(menu.id));
-    return [...keep].sort((a, b) => a - b).map((ci) => ({ col: cols[ci], ci }));
+    return [...keep].sort((a, b) => a - b).map((ci) => entries[ci]);
   });
 
   const shownParts = $derived.by(() => {
@@ -262,8 +336,80 @@
 
   let keysHere = false;
   function onFocusIn(e: FocusEvent) {
-    const el = e.target as Element;
+    const el = e.target as HTMLElement;
     keysHere = el.matches('[data-grid-card], [data-grid-cell], [data-testid="plot-cell-add"]') || !!el.closest('[data-grid-card] [role="menu"]');
+    if (el.matches('[data-grid-card]')) {
+      const cell = el.closest<HTMLElement>('[data-grid-cell]');
+      const id = el.dataset.id;
+      const column = cell?.dataset.column;
+      const row = cell?.dataset.plotline;
+      if (id && column !== undefined && row !== undefined && !sameFocus(plot.focus, { column, row, id })) plot.focus = { column, row, id };
+    } else if (el.matches('[data-testid="plot-cell-add"]') || el.matches('[data-grid-cell][data-empty="true"]')) {
+      const cell = el.closest<HTMLElement>('[data-grid-cell]');
+      const column = cell?.dataset.column;
+      const row = cell?.dataset.plotline;
+      if (column !== undefined && row !== undefined) plot.focus = { column, row, id: null };
+    }
+  }
+  function onGridClick(e: MouseEvent) {
+    const target = e.target as HTMLElement | null;
+    if (!target || target.closest('[role="menu"], input')) return;
+    const moreBtn = target.closest<HTMLElement>('[data-card-more]');
+    if (moreBtn) {
+      const card = moreBtn.closest<HTMLElement>('[data-grid-card]');
+      const cell = card?.closest<HTMLElement>('[data-grid-cell]');
+      const id = card?.dataset.id;
+      const column = cell?.dataset.column;
+      const row = cell?.dataset.plotline;
+      if (id && column !== undefined && row !== undefined) {
+        const isOpen = menu?.kind === 'card' && menu.id === id && menu.row === row;
+        cardHandlers.onmenu(!isOpen, column, row, id);
+      }
+      return;
+    }
+    const addBtn = target.closest<HTMLElement>('[data-testid="plot-cell-add"]');
+    if (addBtn) {
+      const cell = addBtn.closest<HTMLElement>('[data-grid-cell]');
+      if (cell?.dataset.column !== undefined && cell.dataset.plotline !== undefined) openInput(cell.dataset.column, cell.dataset.plotline, '');
+      return;
+    }
+    const card = target.closest<HTMLElement>('[data-grid-card]');
+    if (card) {
+      if (!target.closest('[data-no-drag], [data-sortable-handle], input')) {
+        const id = card.dataset.id;
+        if (id) {
+          if (plot.armed && structure && card.dataset.echo !== 'true') onplace(plot.armed, id);
+          else onselect(id);
+        }
+      }
+      return;
+    }
+    const cell = target.closest<HTMLElement>('[data-grid-cell][data-empty="true"]');
+    if (cell?.dataset.column !== undefined && cell.dataset.plotline !== undefined && !inputHere(cell.dataset.column, cell.dataset.plotline)) {
+      openInput(cell.dataset.column, cell.dataset.plotline, '');
+    }
+  }
+  function onGridDblClick(e: MouseEvent) {
+    const target = e.target as HTMLElement | null;
+    if (!target || target.closest('[data-no-drag], input, [role="menu"]')) return;
+    const card = target.closest<HTMLElement>('[data-grid-card]');
+    const cell = card?.closest<HTMLElement>('[data-grid-cell]');
+    if (card?.dataset.id && cell?.dataset.plotline !== undefined) void openScene(card.dataset.id, cell.dataset.plotline);
+  }
+  function onGridKeyDown(e: KeyboardEvent) {
+    const target = e.target as HTMLElement | null;
+    if (!target || target.tagName === 'INPUT' || target.closest('[role="menu"]')) return;
+    if (target.matches('[data-grid-card]')) {
+      const cell = target.closest<HTMLElement>('[data-grid-cell]');
+      if (target.dataset.id && cell?.dataset.plotline !== undefined) onCardKey(e, target.dataset.id, cell.dataset.plotline);
+      return;
+    }
+    if (target.matches('[data-testid="plot-cell-add"]') || target.matches('[data-grid-cell][data-empty="true"]')) {
+      const cell = target.closest<HTMLElement>('[data-grid-cell]');
+      if (cell?.dataset.column !== undefined && cell.dataset.plotline !== undefined && !inputHere(cell.dataset.column, cell.dataset.plotline)) {
+        onSlotKey(e, cell.dataset.column, cell.dataset.plotline);
+      }
+    }
   }
   function onFocusOut(e: FocusEvent) {
     const to = e.relatedTarget as Element | null;
@@ -561,7 +707,7 @@
   }
 
   function onCardKey(e: KeyboardEvent, id: string, row: string) {
-    if (isImeKey(e) || e.target !== e.currentTarget) return;
+    if (isImeKey(e)) return;
     const column = model.columnOf.get(id) ?? '';
     if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
       e.preventDefault();
@@ -596,7 +742,7 @@
   const printable = (e: KeyboardEvent) => !e.ctrlKey && !e.metaKey && !e.altKey && [...e.key].length === 1;
 
   function onSlotKey(e: KeyboardEvent, column: string, row: string) {
-    if (isImeKey(e) || e.target !== e.currentTarget) return;
+    if (isImeKey(e)) return;
     if (nav(e, { column, row, id: null })) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -740,6 +886,14 @@
   const windowBlur = () => !document.hasFocus();
 
 
+  const cardHandlers: CardHandlers = {
+    onmenu: (o, column, row, id) => {
+      menu = o ? { kind: 'card', id, row } : null;
+      if (!o) void focusStop({ column, row, id });
+    },
+    onrename: (id, title) => void renameCard(id, title),
+  };
+
   const sceneCount = (row: string) => {
     let n = 0;
     for (const col of model.columns) n += cellOf(model, col.key, row).length;
@@ -786,6 +940,9 @@
       bind:this={gridEl}
       onfocusin={onFocusIn}
       onfocusout={onFocusOut}
+      onclick={onGridClick}
+      ondblclick={onGridDblClick}
+      onkeydown={onGridKeyDown}
       onpointerover={onOver}
       onpointerleave={() => lightTwins(null)}
       ondragover={onDragOver}
@@ -806,9 +963,9 @@
         {#each shown as { col, ci } (eachKey(col))}
           <ColumnHeader
             column={col}
-            label={columnLabel(col)}
+            label={colLabels[ci]}
             index={ci + 2}
-            meta={colMeta(col)}
+            meta={colMetas[ci]}
             {tiers}
             partBreak={partBreak(ci)}
             lit={litColumn === col.key}
@@ -876,7 +1033,7 @@
             {@const ids = cellOf(model, col.key, row.id)}
             {@const open = inputHere(col.key, row.id)}
             {@const empty = ids.length === 0}
-            {@const where = { column: columnLabel(col), plotline: label }}
+            {@const colLabel = colLabels[ci]}
             <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (an empty cell is the grid's stop: keys in onSlotKey) -->
             <div
               class="cell"
@@ -887,16 +1044,13 @@
               aria-colindex={ci + 2}
               style:grid-column={ci + 2}
               tabindex={empty && !open ? (isStop(col.key, row.id, null) ? 0 : -1) : undefined}
-              aria-label={empty && !open ? t('plot.cellEmpty', where) : undefined}
+              aria-label={empty && !open ? formatWhere(cellEmptyTpl, colLabel, label) : undefined}
               data-testid="plot-cell"
               data-column={col.key}
               data-plotline={row.id}
               data-empty={empty ? 'true' : 'false'}
-              data-tip={empty && !open ? t('plot.knotTip') : undefined}
+              data-tip={empty && !open ? knotTip : undefined}
               data-grid-cell
-              onkeydown={empty && !open ? (e) => onSlotKey(e, col.key, row.id) : undefined}
-              onclick={empty && !open ? () => openInput(col.key, row.id, '') : undefined}
-              onfocus={empty ? (e) => e.target === e.currentTarget && (plot.focus = { column: col.key, row: row.id, id: null }) : undefined}
             >
               {#if empty && !open}
                 <span class="knot" aria-hidden="true" data-testid="plot-knot">+</span>
@@ -905,39 +1059,26 @@
                 {@const stackMenuOpen =
                   (menu?.kind === 'card' && menu.row === row.id && ids.includes(menu.id)) ||
                   (renamingCard?.row === row.id && ids.includes(renamingCard.id))}
-                <div class="stack" class:menu-open={stackMenuOpen} role="list" aria-label={t('plot.cellLabel', where)}>
+                <div class="stack" class:menu-open={stackMenuOpen} role="list" aria-label={formatWhere(cellLabelTpl, colLabel, label)}>
                   {#each ids as id (id)}
                     {@const node = model.nodes.get(id)!}
-                    {@const beat = beatOf(node)}
-                    {@const prim = primaryOf(node)}
+                    {@const view = viewOf(node)}
+                    {@const prim = view.primary}
                     {@const isEcho = row.id !== NO_PLOTLINE && prim !== row.id}
                     <Card
                       {node}
+                      column={col.key}
                       row={row.id}
-                      {statuses}
+                      {view}
+                      {noSynopsis}
                       {synopses}
-                      {beat}
-                      beatLabel={structure && beat ? fieldValueLabel(structure, 'beat', beat) : null}
                       echo={isEcho ? { numeral: numerals.get(prim) ?? '', name: rowNames.get(prim) ?? '', dye: dyes.get(prim) ?? 'nezumi' } : null}
                       focusable={isStop(col.key, row.id, id)}
                       open={editorSession.activeId === id}
                       selected={plot.selected === id}
                       renaming={!!renamingCard && renamingCard.id === id && renamingCard.row === row.id}
                       menu={menu?.kind === 'card' && menu.id === id && menu.row === row.id ? cardMenu(node, row.id) : null}
-                      onkey={(e) => onCardKey(e, id, row.id)}
-                      onfocus={() => {
-                        if (!sameFocus(plot.focus, { column: col.key, row: row.id, id })) plot.focus = { column: col.key, row: row.id, id };
-                      }}
-                      onselect={() => {
-                        if (plot.armed && structure && !isEcho) onplace(plot.armed, id);
-                        else onselect(id);
-                      }}
-                      onopen={() => void openScene(id, row.id)}
-                      onmenu={(o) => {
-                        menu = o ? { kind: 'card', id, row: row.id } : null;
-                        if (!o) void focusStop({ column: col.key, row: row.id, id });
-                      }}
-                      onrename={(title) => void renameCard(id, title)}
+                      handlers={cardHandlers}
                     />
                   {/each}
                 </div>
@@ -948,7 +1089,7 @@
                     class="cell-input"
                     data-testid="plot-cell-input"
                     data-no-drag
-                    aria-label={t('plot.cellLabel', where)}
+                    aria-label={formatWhere(cellLabelTpl, colLabel, label)}
                     placeholder={t('plot.cellHint')}
                     maxlength={MAX_TITLE}
                     value={editing!.text}
@@ -976,11 +1117,8 @@
                   data-testid="plot-cell-add"
                   data-no-drag
                   tabindex={isStop(col.key, row.id, null) ? 0 : -1}
-                  aria-label={t('plot.cellLabel', where)}
-                  data-tip={t('plot.knotTip')}
-                  onkeydown={(e) => onSlotKey(e, col.key, row.id)}
-                  onfocus={() => (plot.focus = { column: col.key, row: row.id, id: null })}
-                  onclick={() => openInput(col.key, row.id, '')}>+</button
+                  aria-label={formatWhere(cellLabelTpl, colLabel, label)}
+                  data-tip={knotTip}>+</button
                 >
               {/if}
             </div>
@@ -1066,6 +1204,11 @@
   .scroll:global(.scrolling) .sheet:not(.beat-drag) {
     pointer-events: none;
   }
+  .scroll:global(.scrolling) .sheet :global(.card),
+  .scroll:global(.scrolling) .knot,
+  .scroll:global(.scrolling) .add {
+    transition: none;
+  }
   .sheet {
     --gutter: 58px;
     position: relative;
@@ -1076,6 +1219,7 @@
   .row {
     --thread-y: 22px;
     display: grid;
+    contain: style;
   }
   .row.head {
     position: sticky;
