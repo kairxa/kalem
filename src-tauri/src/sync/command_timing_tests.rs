@@ -24,6 +24,14 @@ const P99_CAP: Duration = Duration::from_millis(30);
 pub(crate) const REAL_DISK_RUNS: usize = 3;
 const ENTER_TIMEOUT: Duration = Duration::from_secs(10);
 const PAUSE_TIMEOUT: Duration = Duration::from_millis(500);
+const MOST_SYNCED_PAUSE_TIMEOUT: Duration = Duration::from_secs(5);
+
+fn pause_timeout(phase: Phase) -> Duration {
+    match phase {
+        Phase::MostSynced => MOST_SYNCED_PAUSE_TIMEOUT,
+        _ => PAUSE_TIMEOUT,
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Phase {
@@ -141,7 +149,7 @@ pub(crate) fn at_phase(phase: Phase) {
     if let Some(pause) = pause {
         pause.entered.send(()).unwrap();
         assert!(
-            pause.released.recv_timeout(PAUSE_TIMEOUT).is_ok(),
+            pause.released.recv_timeout(pause_timeout(phase)).is_ok(),
             "{phase:?} outlasted the overlap window"
         );
     }

@@ -37,9 +37,26 @@
   let pointerDown = false;
   let suppressed = false;
   let readFrame: number | null = null;
+  let retryFrame: number | null = null;
+  let measureGen = 0;
   let parked = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const MEASURE = {};
+
+  function clearRetry(): void {
+    if (retryFrame !== null) {
+      cancelAnimationFrame(retryFrame);
+      retryFrame = null;
+    }
+  }
+
+  function scheduleRetry(gen: number): void {
+    if (retryFrame !== null) return;
+    retryFrame = requestAnimationFrame(() => {
+      retryFrame = null;
+      if (gen === measureGen) measure();
+    });
+  }
 
   function focusOk(view: EditorView): boolean {
     if (view.hasFocus) return true;
@@ -49,11 +66,17 @@
 
   function eligible(view: EditorView): boolean {
     const { state } = view;
-    return ui.view === 'write' && !!editorSession.activeId && !state.readOnly && !isComposing(view) && !state.selection.main.empty && !ui.linkPopover && focusOk(view);
+    return !suppressed && ui.view === 'write' && !!editorSession.activeId && !state.readOnly && !isComposing(view) && !state.selection.main.empty && !ui.linkPopover && focusOk(view);
+  }
+
+  function canMeasure(gen: number, view: EditorView): boolean {
+    return gen === measureGen && !pointerDown && eligible(view);
   }
 
   function hide(): void {
+    measureGen++;
     clearTimeout(timer);
+    clearRetry();
     parked = false;
     if (!shown) return;
     const hadFocus = !!el && el.contains(document.activeElement);
@@ -96,6 +119,8 @@
   }
 
   function measure(): void {
+    const gen = ++measureGen;
+    clearRetry();
     const view = editorView();
     if (!view || pointerDown || !eligible(view)) return hide();
     const next = bubbleGroups();
@@ -103,7 +128,7 @@
     view.requestMeasure({
       key: MEASURE,
       read(v) {
-        if (!eligible(v)) return null;
+        if (!canMeasure(gen, v)) return null;
         const frame = Number(document.timeline.currentTime ?? -1);
         if (frame >= 0 && frame === readFrame) return 'again' as const;
         readFrame = frame;
@@ -134,13 +159,9 @@
         return { ...p, hint: placeHint(p, { lastBottom: b.bottom, height: bubbleH, viewport: { height: window.innerHeight } }) };
       },
       write(p, v) {
+        if (gen !== measureGen) return;
         if (!p) return hide();
-        if (p === 'again') {
-          requestAnimationFrame(() => {
-            if (shown || parked) measure();
-          });
-          return;
-        }
+        if (p === 'again') return scheduleRetry(gen);
         if (p === 'parked') {
           shown = false;
           hint = false;
@@ -240,8 +261,10 @@
     window.addEventListener('scroll', follow, { capture: true, passive: true });
     window.addEventListener('resize', follow);
     return () => {
+      measureGen++;
       off();
       clearTimeout(timer);
+      clearRetry();
       window.removeEventListener('pointerdown', down, true);
       window.removeEventListener('pointerup', up, true);
       window.removeEventListener('keydown', key, true);
@@ -261,6 +284,12 @@
 
   $effect(() => {
     if (ui.linkPopover) untrack(hide);
+    else {
+      untrack(() => {
+        const view = editorView();
+        if (view && !pointerDown && eligible(view)) schedule(0);
+      });
+    }
   });
 
   const pressed = (item: FormatItem) => (item.active ? !!flags && item.active(flags) : undefined);

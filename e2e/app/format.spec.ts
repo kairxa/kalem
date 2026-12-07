@@ -986,6 +986,82 @@ for (const mode of ['active-line', 'never'] as const) {
       expect(await cmDoc(page)).toBe(RAIN);
     });
 
+    test('reopening the bubble after LinkPopover Escape still succeeds when the first measure lands in the same frame', async ({ page }) => {
+      type TimelineHook = {
+        freeze: () => void;
+        unfreeze: () => void;
+        counts: () => { frozen: number; afterUnfreeze: number };
+        restore: () => void;
+      };
+      const u = await open(page);
+      await page.evaluate(() => {
+        const tl = document.timeline;
+        const orig = Object.getOwnPropertyDescriptor(AnimationTimeline.prototype, 'currentTime')!;
+        let lastReal = Number(orig.get!.call(tl) ?? 0);
+        let frozen = false;
+        let unfrozen = false;
+        let frozenReads = 0;
+        let afterUnfreezeReads = 0;
+        Object.defineProperty(tl, 'currentTime', {
+          configurable: true,
+          get() {
+            if (frozen) {
+              frozenReads += 1;
+              return lastReal;
+            }
+            if (unfrozen) afterUnfreezeReads += 1;
+            const real = Number(orig.get!.call(this) ?? 0);
+            lastReal = Math.max(real, lastReal + 16);
+            return lastReal;
+          },
+        });
+        (window as unknown as { __bubbleTimeline?: TimelineHook }).__bubbleTimeline = {
+          freeze: () => {
+            frozen = true;
+          },
+          unfreeze: () => {
+            frozen = false;
+            unfrozen = true;
+          },
+          counts: () => ({ frozen: frozenReads, afterUnfreeze: afterUnfreezeReads }),
+          restore: () => {
+            delete (tl as unknown as Record<string, unknown>).currentTime;
+          },
+        };
+      });
+      try {
+        await selectDrummed(page);
+        await expect(u.format.bubble).toBeVisible({ timeout: 2_000 });
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('l');
+        await expect(u.format.linkUrl).toBeFocused();
+        await page.evaluate(() => (window as unknown as { __bubbleTimeline?: TimelineHook }).__bubbleTimeline?.freeze());
+        await page.keyboard.press('Escape');
+        await expect(u.editor).toBeFocused();
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const content = document.querySelector('[data-testid="editor-host"] .cm-content') as { cmTile?: { root?: { view?: { hasFocus?: boolean } } } } | null;
+              return !!content?.cmTile?.root?.view?.hasFocus;
+            }),
+          )
+          .toBe(true);
+        await expect
+          .poll(async () => (await page.evaluate(() => (window as unknown as { __bubbleTimeline?: TimelineHook }).__bubbleTimeline?.counts().frozen ?? 0)))
+          .toBeGreaterThanOrEqual(2);
+        await page.evaluate(
+          () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => r())))),
+        );
+        await expect(u.format.bubble).toBeHidden();
+        await page.evaluate(() => (window as unknown as { __bubbleTimeline?: TimelineHook }).__bubbleTimeline?.unfreeze());
+        await expect(u.format.bubble).toBeVisible({ timeout: 2_000 });
+        const counts = await page.evaluate(() => (window as unknown as { __bubbleTimeline?: TimelineHook }).__bubbleTimeline?.counts());
+        expect(counts?.afterUnfreeze).toBeGreaterThanOrEqual(1);
+      } finally {
+        await page.evaluate(() => (window as unknown as { __bubbleTimeline?: TimelineHook }).__bubbleTimeline?.restore());
+      }
+    });
+
     test('in the editor the letters type over the selection, and Tab with no bubble keeps its old behaviour', async ({ page }) => {
       const u = await open(page);
       await selectDrummed(page);
