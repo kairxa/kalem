@@ -249,12 +249,6 @@
     "src/lib/writing/grammarEngine.ts": {
       "eslint(complexity)": 1
     },
-    "src/lib/writing/idGrammar.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-depth)": 12,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
     "src/lib/writing/text.ts": {
       "eslint(complexity)": 1
     },
