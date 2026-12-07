@@ -301,23 +301,32 @@ class PlotStore {
     });
   }
 
+  async #refreshTree(session: number): Promise<boolean> {
+    try {
+      const live = await ipc.binderTree();
+      if (session !== project.session) return false;
+      binder.setTree(live);
+      return true;
+    } catch (e) {
+      ui.report(e);
+      return false;
+    }
+  }
+
+  #shouldTrashOnlyScene(at: ReturnType<typeof binder.find>, id: string): boolean {
+    if (at?.inTrash) return false;
+    const kids = at ? at.node.children : [];
+    return !at?.parent || kids.length !== 1 || kids[0].id !== id;
+  }
+
   #unstub(id: string, made: Realisation | null, row: string, session: number): Promise<boolean> {
     if (!made) return binder.trash(id);
     return this.#enqueue(async () => {
       await binder.settleMeta();
-      if (session !== project.session) return false;
-      try {
-        const live = await ipc.binderTree();
-        if (session !== project.session) return false;
-        binder.setTree(live);
-      } catch (e) {
-        ui.report(e);
-        return false;
-      }
+      if (session !== project.session || !(await this.#refreshTree(session))) return false;
       const at = binder.find(made.folder);
-      const kids = at && !at.inTrash ? at.node.children : [];
+      if (this.#shouldTrashOnlyScene(at, id)) return binder.trash(id);
       const alreadyTrashed = !!at?.inTrash;
-      if (!alreadyTrashed && (!at?.parent || kids.length !== 1 || kids[0].id !== id)) return binder.trash(id);
       const home = at?.parent ? { parent: at.parent.id, index: at.index } : null;
       if (!alreadyTrashed && !(await binder.trash(made.folder))) return false;
       const realised = this.realised;
@@ -379,51 +388,55 @@ class PlotStore {
     return true;
   }
 
+  async #runCreate(c: Extract<Call, { cmd: 'node_create' }>, realise: string | null, res: RunResult): Promise<boolean> {
+    const parent = c.parent === NEW_FOLDER ? res.folder : c.parent;
+    const take =
+      c.kind === 'folder' && realise
+        ? (folder: string) => {
+            this.realised = new Map([...this.realised, [placeholderKey(realise), folder]]);
+            this.realising = new Set([...this.realising, realise]);
+          }
+        : undefined;
+    const id = parent ? await binder.createWithMeta(parent, c.kind, c.title, c.index, c.meta, take) : null;
+    if (!id) return false;
+    if (c.kind === 'folder') res.folder = id;
+    else res.created = id;
+    return true;
+  }
+
+  async #rollbackStubFolder(folder: string, realise: string, res: RunResult, calls: readonly Call[]): Promise<void> {
+    if (!res.created || calls.some((x) => x.cmd === 'node_move')) return;
+    const folderNode = binder.find(folder)?.node;
+    const onlyNewStub = !!folderNode && folderNode.children.length === 1 && folderNode.children[0].id === res.created;
+    if (!onlyNewStub || !(await binder.trash(folder))) return;
+    this.realised = new Map([...this.realised].filter(([k]) => k !== placeholderKey(realise)));
+    res.folder = null;
+    res.created = null;
+  }
+
+  async #runCall(c: Call, realise: string | null, res: RunResult, calls: readonly Call[]): Promise<boolean> {
+    if (c.cmd === 'node_create') return this.#runCreate(c, realise, res);
+    if (c.cmd === 'node_move') {
+      const parent = c.parent === NEW_FOLDER ? res.folder : c.parent;
+      return !!parent && (await binder.move(c.id, { parent, index: c.index }));
+    }
+    if (c.cmd === 'doc_set_meta') {
+      const lines = c.lines;
+      const patch = lines ? (node: BinderNode) => plotlinesPatch(node, lines.from, lines.to, lines.mode) : c.patch;
+      return binder.setMeta(c.id, patch);
+    }
+    const folder = res.folder;
+    const ok = await project.setPlot((cur) => (folder ? resolvePlot(withoutPlaceholder(cur, c.placeholder, NEW_FOLDER), folder) : c.plot));
+    if (!ok && folder && realise) await this.#rollbackStubFolder(folder, realise, res, calls);
+    return ok;
+  }
+
   async run(calls: readonly Call[]): Promise<RunResult> {
     const res: RunResult = { ok: false, created: null, folder: null };
     const realise = calls.find((c) => c.cmd === 'plot_set')?.placeholder ?? null;
-    const at = (parent: string) => (parent === NEW_FOLDER ? res.folder : parent);
     try {
       for (const c of calls) {
-        if (c.cmd === 'node_create') {
-          const parent = at(c.parent);
-          const take =
-            c.kind === 'folder' && realise
-              ? (folder: string) => {
-                  this.realised = new Map([...this.realised, [placeholderKey(realise), folder]]);
-                  this.realising = new Set([...this.realising, realise]);
-                }
-              : undefined;
-          const id = parent ? await binder.createWithMeta(parent, c.kind, c.title, c.index, c.meta, take) : null;
-          if (!id) return res;
-          if (c.kind === 'folder') res.folder = id;
-          else res.created = id;
-        } else if (c.cmd === 'node_move') {
-          const parent = at(c.parent);
-          if (!parent || !(await binder.move(c.id, { parent, index: c.index }))) return res;
-        } else if (c.cmd === 'doc_set_meta') {
-          const lines = c.lines;
-          const patch = lines ? (node: BinderNode) => plotlinesPatch(node, lines.from, lines.to, lines.mode) : c.patch;
-          if (!(await binder.setMeta(c.id, patch))) return res;
-        } else {
-          const folder = res.folder;
-          const ok = await project.setPlot((cur) => (folder ? resolvePlot(withoutPlaceholder(cur, c.placeholder, NEW_FOLDER), folder) : c.plot));
-          if (!ok) {
-            if (folder && realise && res.created && !calls.some((x) => x.cmd === 'node_move')) {
-              const folderNode = binder.find(folder)?.node;
-              const onlyNewStub =
-                !!folderNode &&
-                folderNode.children.length === 1 &&
-                folderNode.children[0].id === res.created;
-              if (onlyNewStub && (await binder.trash(folder))) {
-                this.realised = new Map([...this.realised].filter(([k]) => k !== placeholderKey(realise)));
-                res.folder = null;
-                res.created = null;
-              }
-            }
-            return res;
-          }
-        }
+        if (!(await this.#runCall(c, realise, res, calls))) return res;
       }
       res.ok = true;
       return res;

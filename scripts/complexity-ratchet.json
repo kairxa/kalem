@@ -135,9 +135,6 @@
     "src/lib/names/family.ts": {
       "eslint(complexity)": 1
     },
-    "src/lib/plot/grid.ts": {
-      "eslint(complexity)": 3
-    },
     "src/lib/report/screenshot.ts": {
       "typescript(no-base-to-string)": 1
     },
@@ -155,10 +152,6 @@
     },
     "src/lib/stores/packs.svelte.ts": {
       "eslint(complexity)": 1
-    },
-    "src/lib/stores/plot.svelte.ts": {
-      "eslint(complexity)": 2,
-      "eslint(max-depth)": 2
     },
     "src/lib/sync/askJobs.svelte.ts": {
       "eslint(complexity)": 1

@@ -334,6 +334,28 @@ export interface CardTarget {
   at?: { id: string; pos: 'before' | 'after' } | null;
 }
 
+function manuscriptMoveCalls(
+  tree: BinderTree,
+  plot: PlotConfig | null,
+  cardId: string,
+  col: Column,
+  target: CardTarget,
+  newColumn: boolean,
+  opts: PlaceOptions,
+): Call[] {
+  if (col.kind === 'placeholder') {
+    return realise(tree, plot ?? EMPTY_PLOT, col.placeholder!, opts.untitled, { cmd: 'node_move', id: cardId, parent: NEW_FOLDER, index: 0 });
+  }
+  if (!col.folder) return [];
+  const to: MoveTarget | null =
+    target.at && target.at.id !== cardId
+      ? dropToMove(tree, cardId, target.at.id, target.at.pos)
+      : newColumn
+        ? dropToMove(tree, cardId, col.folder, 'inside')
+        : null;
+  return to && !isNoop(tree, cardId, to) ? [{ cmd: 'node_move', id: cardId, ...to }] : [];
+}
+
 export function cardMove(
   model: GridModel,
   tree: BinderTree,
@@ -351,12 +373,7 @@ export function cardMove(
   const newColumn = target.column !== from;
   const sameCell = !newColumn && target.row === card.row;
   if (model.order === 'manuscript' && (newColumn || (sameCell && target.at))) {
-    if (col.kind === 'placeholder') {
-      calls.push(...realise(tree, plot ?? EMPTY_PLOT, col.placeholder!, opts.untitled, { cmd: 'node_move', id: card.id, parent: NEW_FOLDER, index: 0 }));
-    } else if (col.folder) {
-      const to: MoveTarget | null = target.at && target.at.id !== card.id ? dropToMove(tree, card.id, target.at.id, target.at.pos) : newColumn ? dropToMove(tree, card.id, col.folder, 'inside') : null;
-      if (to && !isNoop(tree, card.id, to)) calls.push({ cmd: 'node_move', id: card.id, ...to });
-    }
+    calls.push(...manuscriptMoveCalls(tree, plot, card.id, col, target, newColumn, opts));
   } else if (model.order === 'story' && newColumn) {
     calls.push({ cmd: 'doc_set_meta', id: card.id, patch: { meta: { story_sort: col.kind === 'sort' ? col.sortKey : null } } });
   }
@@ -412,12 +429,33 @@ export function removePlaceholder(plot: PlotConfig, id: string): PlotConfig {
   return ph ? withoutPlaceholder(plot, id, ph.after) : plot;
 }
 
+function isMovablePlaceholderNeighbor(tree: BinderTree, n: Column | undefined): n is Column {
+  if (!n || (n.kind !== 'chapter' && n.kind !== 'placeholder')) return false;
+  return n.kind !== 'placeholder' || liveFolder(tree, n.placeholder!.parent);
+}
+
+function anchorLeftOfChapter(
+  model: GridModel,
+  tree: BinderTree,
+  cols: readonly PlotColumn[],
+  k: number,
+  id: string,
+  chapter: Column,
+): { parent: string; after: string | null } {
+  const m = model.columns[k - 2];
+  const at = locate(tree, chapter.folder!);
+  const parent = chapter.parent!;
+  const prevPh = m?.kind === 'placeholder' && m.placeholder!.id !== id ? cols.find((c) => c.id === m.placeholder!.id) : null;
+  const before = prevPh?.parent === parent ? prevPh.id : null;
+  const sibling = at && at.parent && at.index > 0 ? at.parent.children[at.index - 1].id : null;
+  return { parent, after: before ?? sibling };
+}
+
 export function movePlaceholder(model: GridModel, tree: BinderTree, plot: PlotConfig, id: string, dir: -1 | 1): PlotConfig | null {
   const k = model.columns.findIndex((c) => c.key === placeholderKey(id));
   const ph = plot.columns.find((c) => c.id === id);
   const n = model.columns[k + dir];
-  if (k < 0 || !ph || !n || n.kind === 'loose' || (n.kind !== 'chapter' && n.kind !== 'placeholder')) return null;
-  if (n.kind === 'placeholder' && !liveFolder(tree, n.placeholder!.parent)) return null;
+  if (k < 0 || !ph || !isMovablePlaceholderNeighbor(tree, n)) return null;
   let cols = plot.columns.map((c) => (c.after === id ? { ...c, after: ph.after } : c));
   const get = (pid: string) => cols.find((c) => c.id === pid)!;
   const set = (pid: string, patch: Partial<PlotColumn>) => (cols = cols.map((c) => (c.id === pid ? { ...c, ...patch } : c)));
@@ -431,12 +469,7 @@ export function movePlaceholder(model: GridModel, tree: BinderTree, plot: PlotCo
     set(id, { parent: other.parent, after: other.after });
     set(other.id, { after: id });
   } else {
-    const m = model.columns[k - 2];
-    const at = locate(tree, n.folder!);
-    const parent = n.parent!;
-    const before = m?.kind === 'placeholder' && m.placeholder!.id !== id && get(m.placeholder!.id).parent === parent ? m.placeholder!.id : null;
-    const sibling = at && at.parent && at.index > 0 ? at.parent.children[at.index - 1].id : null;
-    set(id, { parent, after: before ?? sibling });
+    set(id, anchorLeftOfChapter(model, tree, cols, k, id, n));
   }
   return { ...plot, columns: cols };
 }
@@ -462,69 +495,4 @@ export function plotlineRemove(list: readonly PlotlineDef[], id: string): Plotli
   return list.filter((p) => p.id !== id);
 }
 
-export interface Focus {
-  column: string;
-  row: string;
-  id: string | null;
-}
-
-export type NavKey = 'left' | 'right' | 'up' | 'down' | 'home' | 'end' | 'first' | 'last';
-
-function slots(model: GridModel, column: string, row: string): (string | null)[] {
-  return [...cellOf(model, column, row), null];
-}
-
-export function resolveFocus(model: GridModel, focus: Focus | null): Focus | null {
-  const first = model.columns[0] && model.rows[0] ? { column: model.columns[0].key, row: model.rows[0].id, id: cellOf(model, model.columns[0].key, model.rows[0].id)[0] ?? null } : null;
-  if (!focus) return first;
-  const hasRow = model.rows.some((r) => r.id === focus.row);
-  const hasCol = model.columns.some((c) => c.key === focus.column);
-  if (focus.id === null) return hasRow && hasCol ? focus : first;
-  const col = model.columnOf.get(focus.id);
-  if (col) {
-    if (cellOf(model, col, focus.row).includes(focus.id)) return { column: col, row: focus.row, id: focus.id };
-    const row = model.rows.find((r) => cellOf(model, col, r.id).includes(focus.id!));
-    if (row) return { column: col, row: row.id, id: focus.id };
-  }
-  return hasRow && hasCol ? { column: focus.column, row: focus.row, id: null } : first;
-}
-
-export function gridNav(model: GridModel, focus: Focus, key: NavKey): Focus | null {
-  const cols = model.columns;
-  const rows = model.rows;
-  const c = cols.findIndex((x) => x.key === focus.column);
-  const r = rows.findIndex((x) => x.id === focus.row);
-  if (c < 0 || r < 0) return null;
-  const here = slots(model, focus.column, focus.row);
-  const i = Math.max(0, here.indexOf(focus.id));
-  const stop = (ci: number, ri: number, pick: (s: (string | null)[]) => number): Focus => {
-    const s = slots(model, cols[ci].key, rows[ri].id);
-    return { column: cols[ci].key, row: rows[ri].id, id: s[pick(s)] };
-  };
-  const lastCard = (s: (string | null)[]) => Math.max(0, s.length - 2);
-  switch (key) {
-    case 'left':
-    case 'right': {
-      const ci = c + (key === 'left' ? -1 : 1);
-      if (ci < 0 || ci >= cols.length) return null;
-      const fromAdd = focus.id === null && here.length > 1;
-      return stop(ci, r, (s) => (fromAdd || s.length === 1 ? s.length - 1 : Math.min(i, s.length - 2)));
-    }
-    case 'up':
-      if (i > 0) return { ...focus, id: here[i - 1] };
-      return r > 0 ? stop(c, r - 1, lastCard) : null;
-    case 'down':
-      if (i < here.length - 1) return { ...focus, id: here[i + 1] };
-      return r < rows.length - 1 ? stop(c, r + 1, () => 0) : null;
-    case 'home':
-      return stop(0, r, () => 0);
-    case 'end':
-      return stop(cols.length - 1, r, () => 0);
-    case 'first':
-      return stop(0, 0, () => 0);
-    case 'last':
-      return stop(cols.length - 1, rows.length - 1, lastCard);
-  }
-}
-
-export const sameFocus = (a: Focus | null, b: Focus | null) => !!a && !!b && a.column === b.column && a.row === b.row && a.id === b.id;
+export { gridNav, resolveFocus, sameFocus, type Focus, type NavKey } from './gridNav';
