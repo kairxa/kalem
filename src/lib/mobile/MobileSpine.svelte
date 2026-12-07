@@ -1,10 +1,8 @@
 <script lang="ts">
   import { onMount, type Component } from 'svelte';
-  import { editorView } from '../editor/codemirror';
-  import { activeFormats } from '../editor/format';
-  import { bubbleGroups, formatItems, itemEnabled, itemLabel, type FormatItem } from '../editor/formatItems';
+  import { bubbleGroups, formatItems } from '../editor/formatItems';
   import { onViewUpdate } from '../editor/viewUpdates';
-  import { t, type MessageKey } from '../i18n';
+  import { t } from '../i18n';
   import { editorSession, SAVE_HINT } from '../stores/editorSession.svelte';
   import { notes } from '../stores/notes.svelte';
   import { project } from '../stores/project.svelte';
@@ -12,11 +10,22 @@
   import { stats } from '../stores/stats.svelte';
   import { timeline } from '../stores/timeline.svelte';
   import { ui, type TabView } from '../stores/ui.svelte';
-  import Glyph from '../components/format/Glyph.svelte';
-  import { openThesaurusPopover } from '../components/format/open';
   import Icon from '../components/ui/Icon.svelte';
   import IconTile from '../components/ui/IconTile.svelte';
   import { mobile } from './hooks.svelte';
+  import MobileFormatBar from './MobileFormatBar.svelte';
+  import MobileFormatButton from './MobileFormatButton.svelte';
+  import MobileReanchorBar from './MobileReanchorBar.svelte';
+  import {
+    SAVE_LABEL,
+    TABLET_VIEWS,
+    computeViewsFade,
+    isActiveFormatItem,
+    isEnabledFormatItem,
+    observeDuoRail,
+    runSpineFormat,
+    type TabletViewId,
+  } from './spineFormat';
 
   let {
     syncPill = null,
@@ -27,13 +36,6 @@
     onfocus: () => void;
     onview: (view: TabView) => void;
   } = $props();
-
-  const SAVE_LABEL: Record<string, MessageKey> = {
-    saved: 'save.saved',
-    dirty: 'save.dirty',
-    saving: 'save.saving',
-    unsaved: 'save.unsaved',
-  };
 
   const active = $derived(editorSession.active);
   const hasComment = $derived(notes.comments.length > 0);
@@ -52,35 +54,9 @@
   const duoKbBar = $derived(duoRail && mobile.form === 'phone' && mobile.kbOpen);
   const duoKbTight = $derived(duoKbBar && mobile.viewportHeight > 0 && mobile.viewportHeight - mobile.kbPx - (duoRailTop + 6) < 156);
   let formatTick = $state(0);
-  let moreBtn = $state<HTMLButtonElement>();
-  let fmtBarEl = $state<HTMLDivElement>();
-  let fmtInnerWidth = $state(0);
   let viewsEl = $state<HTMLDivElement>();
   let viewsFadeL = $state(false);
   let viewsFadeR = $state(false);
-
-  function syncFmtWidth(): void {
-    const el = fmtBarEl;
-    if (!el) {
-      fmtInnerWidth = 0;
-      return;
-    }
-    const cs = getComputedStyle(el);
-    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-    fmtInnerWidth = Math.max(0, el.clientWidth - padX);
-  }
-
-  $effect(() => {
-    const el = fmtBarEl;
-    if (!el) {
-      fmtInnerWidth = 0;
-      return;
-    }
-    syncFmtWidth();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncFmtWidth) : null;
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  });
 
   function syncViewsFade(): void {
     const el = viewsEl;
@@ -89,9 +65,9 @@
       viewsFadeR = false;
       return;
     }
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    viewsFadeL = maxScroll > 2 && el.scrollLeft > 2;
-    viewsFadeR = maxScroll > 2 && el.scrollLeft < maxScroll - 2;
+    const fade = computeViewsFade(el.scrollWidth, el.clientWidth, el.scrollLeft);
+    viewsFadeL = fade.left;
+    viewsFadeR = fade.right;
   }
 
   $effect(() => {
@@ -118,68 +94,22 @@
   });
 
   onMount(() => {
-    const syncDuoRail = () => {
-      const root = document.documentElement;
-      const v = root.dataset.duoRail;
-      duoRail = root.dataset.platform === 'ios' && (v === 'trailing' || v === 'leading');
-      const parsed = parseFloat(getComputedStyle(root).getPropertyValue('--duo-rail-top'));
-      duoRailTop = Number.isFinite(parsed) && parsed > 0 ? parsed : 174;
-    };
-    syncDuoRail();
-    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(syncDuoRail) : null;
-    mo?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-duo-rail', 'data-platform', 'style'] });
+    const offDuo = observeDuoRail((on, top) => {
+      duoRail = on;
+      duoRailTop = top;
+    });
     const offView = onViewUpdate((u) => {
       if (turned && (u.docChanged || u.selectionSet)) formatTick += 1;
     });
     return () => {
-      mo?.disconnect();
+      offDuo();
       offView();
     };
   });
 
-  const TABLET_VIEWS: { id: 'write' | 'corkboard' | 'outliner' | 'plot' | 'names' | 'plan' | 'timeline' | 'history'; label: MessageKey }[] = [
-    { id: 'write', label: 'view.write' },
-    { id: 'corkboard', label: 'view.corkboard' },
-    { id: 'outliner', label: 'view.outliner' },
-    { id: 'plot', label: 'view.plot' },
-    { id: 'names', label: 'names.title' },
-    { id: 'plan', label: 'plan.title' },
-    { id: 'timeline', label: 'timeline.title' },
-    { id: 'history', label: 'view.history' },
-  ];
-
-  const OVERFLOW_PRIORITY = ['link', 'codex', 'quote', 'heading'] as const;
-
-  function formatBarWidth(items: FormatItem[], hasMore: boolean): number {
-    const count = items.length + (hasMore ? 1 : 0);
-    if (count === 0) return 0;
-    const hasNote = items.some((item) => item.id === 'codex' || item.id === 'comment' || item.id === 'footnote');
-    const hasMark = items.some((item) => item.id !== 'codex' && item.id !== 'comment' && item.id !== 'footnote');
-    return count * 44 + Math.max(0, count - 1) * 2 + (hasNote && hasMark ? 3 : 0);
-  }
-
   const allItems = $derived(turned ? bubbleGroups().flat().filter((item) => item.group !== 'extension') : []);
   const thesaurusItem = $derived(turned ? formatItems().find((item) => item.id === 'thesaurus') : undefined);
   const landItems = $derived(thesaurusItem ? [...allItems, thesaurusItem] : allItems);
-  const fmtAvailWidth = $derived(fmtInnerWidth > 0 ? fmtInnerWidth : Math.max(0, mobile.viewportWidth - 12));
-  const movedFormatIds = $derived.by(() => {
-    const moved = new Set<string>();
-    const avail = fmtAvailWidth;
-    if (avail <= 0) return moved;
-    for (const id of OVERFLOW_PRIORITY) {
-      const kept = allItems.filter((item) => !moved.has(item.id));
-      const hasMore = moved.size > 0 || !!thesaurusItem;
-      if (formatBarWidth(kept, hasMore) <= avail) break;
-      if (allItems.some((item) => item.id === id)) moved.add(id);
-    }
-    return moved;
-  });
-  const primaryItems = $derived(allItems.filter((item) => !movedFormatIds.has(item.id)));
-  const overflowItems = $derived([
-    ...allItems.filter((item) => movedFormatIds.has(item.id)),
-    ...(thesaurusItem ? [thesaurusItem] : []),
-  ]);
-  const firstNoteIdx = $derived(primaryItems.findIndex((item) => item.id === 'codex' || item.id === 'comment' || item.id === 'footnote'));
 
   function openTimeline(): void {
     if (ui.hasViewModal) return;
@@ -204,7 +134,7 @@
     else mobile.openMargin();
   }
 
-  function selectTabletView(id: (typeof TABLET_VIEWS)[number]['id']): void {
+  function selectTabletView(id: TabletViewId): void {
     if (ui.hasViewModal) return;
     mobile.closeLayers();
     if (id === 'timeline') {
@@ -215,72 +145,34 @@
       onview(id);
     }
   }
-
-  function runFormat(item: FormatItem): void {
-    const wasMore = mobile.formatMoreOpen;
-    mobile.formatMoreOpen = false;
-    const view = editorView();
-    if (!view) return;
-    if (item.id === 'comment' || item.id === 'footnote') {
-      const sel = view.state.selection.main;
-      const docLen = view.state.doc.length;
-      const raw = view.state.sliceDoc(sel.from, sel.to);
-      const leadWs = raw.length - raw.trimStart().length;
-      const trailWs = raw.length - raw.trimEnd().length;
-      const from = Math.min(sel.to, sel.from + leadWs);
-      const to = Math.max(from, sel.to - trailWs);
-      const quote = view.state.sliceDoc(from, to);
-      const prefix = view.state.sliceDoc(Math.max(0, from - 24), from);
-      const suffix = view.state.sliceDoc(to, Math.min(docLen, to + 24));
-      mobile.openCommentComposer(quote, from, to, editorSession.activeId ?? '', item.id, undefined, prefix, suffix);
-      return;
-    }
-    const status = itemEnabled(item, view.state);
-    if (!status.ok) return;
-    if (item.id === 'thesaurus') {
-      openThesaurusPopover(view, false);
-      formatTick += 1;
-      return;
-    }
-    item.run(view);
-    formatTick += 1;
-    if (!item.opens) view.focus();
-    else if (wasMore) moreBtn?.focus({ preventScroll: true });
-  }
-
-  function isActiveItem(item: FormatItem, _tick: number): boolean {
-    const view = editorView();
-    if (!view || !item.active) return false;
-    return item.active(activeFormats(view.state));
-  }
-
-  function isEnabledItem(item: FormatItem, _tick: number): boolean {
-    return itemEnabled(item, editorView()?.state).ok;
-  }
 </script>
+
+{#snippet saveSyncStatus()}
+  {#if active}
+    <span
+      class="m-save"
+      data-state={active.save}
+      data-testid="save-state"
+      data-error={active.error ?? undefined}
+      title={active.save === 'unsaved' ? t(SAVE_HINT[active.error ?? 'locked']) : undefined}
+    >
+      <i></i><span>{t(SAVE_LABEL[active.save])}</span>
+    </span>
+  {/if}
+  {#if syncPill}
+    {@const Pill = syncPill}
+    <Pill modal={false} />
+  {/if}
+{/snippet}
 
 {#if project.info}
   {#if reanchoringDraft && ui.view === 'write' && !mobile.commentComposer && !mobile.contentsOpen && !mobile.marginOpen}
-    <div
-      class="m-reanchor"
-      class:phone-land={isLand}
-      class:tablet={isTablet}
-      class:fn={reanchoringDraft.kind === 'footnote'}
-      role="status"
-      data-testid="mobile-reanchor-bar"
-    >
-      <span class="m-reanchor-txt">
-        {reanchoringDraft.kind === 'footnote' ? t('mobile.reanchorFootnote') : t('mobile.reanchorComment')}
-      </span>
-      <button
-        type="button"
-        class="m-reanchor-cancel"
-        data-testid="mobile-reanchor-cancel"
-        onclick={() => (mobile.reanchoringDraftId = null)}
-      >
-        {t('confirm.cancel')}
-      </button>
-    </div>
+    <MobileReanchorBar
+      kind={reanchoringDraft.kind}
+      {isLand}
+      {isTablet}
+      oncancel={() => (mobile.reanchoringDraftId = null)}
+    />
   {/if}
   {#if isLand}
     <nav class="m-rail" aria-label={t('binder.contents')} data-testid="mobile-spine" data-mode="rail" inert={spineInert}>
@@ -329,42 +221,17 @@
       {#if turned}
         <div class="m-pad" role="toolbar" aria-label={t('format.bubble')} data-testid="mobile-format-bar">
           {#each landItems as item (item.id)}
-            <button
-              type="button"
-              class="m-fmt"
-              class:shu={item.id === 'comment'}
-              class:on={isActiveItem(item, formatTick)}
-              disabled={!isEnabledItem(item, formatTick)}
-              aria-label={itemLabel(item)}
-              data-testid="mobile-fmt-{item.id}"
-              onpointerdown={(e) => e.preventDefault()}
-              onclick={() => runFormat(item)}
-            >
-              {#if item.icon}
-                <Icon name={item.icon} size={17} />
-              {:else if item.glyph}
-                <Glyph name={item.glyph} size={17} />
-              {/if}
-            </button>
+            <MobileFormatButton
+              {item}
+              active={isActiveFormatItem(item, formatTick)}
+              enabled={isEnabledFormatItem(item, formatTick)}
+              onrun={() => runSpineFormat(item, { onTick: () => (formatTick += 1) })}
+            />
           {/each}
         </div>
       {:else}
         <div class="m-mid">
-          {#if active}
-            <span
-              class="m-save"
-              data-state={active.save}
-              data-testid="save-state"
-              data-error={active.error ?? undefined}
-              title={active.save === 'unsaved' ? t(SAVE_HINT[active.error ?? 'locked']) : undefined}
-            >
-              <i></i><span>{t(SAVE_LABEL[active.save])}</span>
-            </span>
-          {/if}
-          {#if syncPill}
-            {@const Pill = syncPill}
-            <Pill modal={false} />
-          {/if}
+          {@render saveSyncStatus()}
           {#if settings.showTargets}
             <div class="m-bar" aria-hidden="true"><span style:width="{progressPct}%"></span></div>
             <span class="m-sess" data-testid="mobile-session-count">{stats.sessionText}</span>
@@ -389,67 +256,7 @@
       </div>
     {/if}
   {:else if turned}
-    <div class="m-spine turned" bind:this={fmtBarEl} role="toolbar" aria-label={t('format.bubble')} data-testid="mobile-format-bar" data-mode="format">
-      {#each primaryItems as item, idx (item.id)}
-        {#if idx > 0 && idx === firstNoteIdx}
-          <i class="m-fmt-sep" aria-hidden="true"></i>
-        {/if}
-        <button
-          type="button"
-          class="m-fmt"
-          class:shu={item.id === 'comment'}
-          class:on={isActiveItem(item, formatTick)}
-          disabled={!isEnabledItem(item, formatTick)}
-          aria-label={itemLabel(item)}
-          data-testid="mobile-fmt-{item.id}"
-          onpointerdown={(e) => e.preventDefault()}
-          onclick={() => runFormat(item)}
-        >
-          {#if item.icon}
-            <Icon name={item.icon} size={17} />
-          {:else if item.glyph}
-            <Glyph name={item.glyph} size={17} />
-          {/if}
-        </button>
-      {/each}
-      {#if overflowItems.length}
-        <button
-          type="button"
-          class="m-fmt"
-          class:on={mobile.formatMoreOpen}
-          bind:this={moreBtn}
-          aria-label={t('mobile.formatMore')}
-          aria-expanded={mobile.formatMoreOpen}
-          data-testid="mobile-fmt-more"
-          onpointerdown={(e) => e.preventDefault()}
-          onclick={() => (mobile.formatMoreOpen = !mobile.formatMoreOpen)}
-        >
-          <Icon name="more" size={17} />
-        </button>
-      {/if}
-    </div>
-    {#if mobile.formatMoreOpen && overflowItems.length}
-      <div class="m-fmt-pop" role="menu" data-testid="mobile-fmt-overflow">
-        {#each overflowItems as item (item.id)}
-          <button
-            type="button"
-            role="menuitem"
-            class="m-fmt-item"
-            disabled={!isEnabledItem(item, formatTick)}
-            data-testid="mobile-fmt-{item.id}"
-            onpointerdown={(e) => e.preventDefault()}
-            onclick={() => runFormat(item)}
-          >
-            {#if item.icon}
-              <Icon name={item.icon} size={16} />
-            {:else if item.glyph}
-              <Glyph name={item.glyph} size={16} />
-            {/if}
-            <span>{itemLabel(item)}</span>
-          </button>
-        {/each}
-      </div>
-    {/if}
+    <MobileFormatBar {allItems} {thesaurusItem} {formatTick} ontick={() => (formatTick += 1)} />
   {:else}
     <nav class="m-spine" class:tablet={isTablet} class:duo-kb-tight={duoKbTight} aria-label={t('binder.contents')} data-testid="mobile-spine" data-mode="bar" inert={spineInert}>
       <div class="m-grp" inert={timelineDetailOnly}>
@@ -517,21 +324,7 @@
       {#if !duoKbBar}
         <div class="m-mid" inert={sheetOpen || timelineDetailOnly}>
           <div class="m-status-row">
-            {#if active}
-              <span
-                class="m-save"
-                data-state={active.save}
-                data-testid="save-state"
-                data-error={active.error ?? undefined}
-                title={active.save === 'unsaved' ? t(SAVE_HINT[active.error ?? 'locked']) : undefined}
-              >
-                <i></i><span>{t(SAVE_LABEL[active.save])}</span>
-              </span>
-            {/if}
-            {#if syncPill}
-              {@const Pill = syncPill}
-              <Pill modal={false} />
-            {/if}
+            {@render saveSyncStatus()}
           </div>
           {#if settings.showTargets && ui.view === 'write'}
             {@const when = stats.sessionWhen}
@@ -584,21 +377,7 @@
       <div class="m-duo-kb-bar" class:tight={duoKbTight} inert={spineInert || sheetOpen || timelineDetailOnly} data-testid="duo-kb-status">
         <div class="m-duo-kb-meta">
           <div class="m-status-row">
-            {#if active}
-              <span
-                class="m-save"
-                data-state={active.save}
-                data-testid="save-state"
-                data-error={active.error ?? undefined}
-                title={active.save === 'unsaved' ? t(SAVE_HINT[active.error ?? 'locked']) : undefined}
-              >
-                <i></i><span>{t(SAVE_LABEL[active.save])}</span>
-              </span>
-            {/if}
-            {#if syncPill}
-              {@const Pill = syncPill}
-              <Pill modal={false} />
-            {/if}
+            {@render saveSyncStatus()}
           </div>
           {#if duoKbTight && settings.showTargets && ui.view === 'write'}
             <span class="m-sess" data-testid="mobile-session-count">{stats.sessionText}</span>
@@ -662,20 +441,13 @@
     padding: 0 calc(14px + var(--safe-right, 0px)) var(--safe-bottom-eff, 0px) calc(14px + var(--safe-left, 0px));
     gap: 10px;
   }
-  .m-spine.turned {
-    display: flex;
-    justify-content: center;
-    gap: 2px;
-    padding: 0 calc(6px + var(--safe-right, 0px)) var(--safe-bottom-eff, 0px) calc(6px + var(--safe-left, 0px));
-  }
   .m-grp {
     display: flex;
     align-items: center;
     gap: 2px;
     flex: none;
   }
-  .m-btn,
-  .m-fmt {
+  .m-btn {
     min-width: 44px;
     min-height: 44px;
     border-radius: 10px;
@@ -686,8 +458,7 @@
     flex: none;
     -webkit-tap-highlight-color: transparent;
   }
-  .m-btn.on,
-  .m-fmt.on {
+  .m-btn.on {
     background: var(--bg-raise);
     color: var(--ink);
   }
@@ -703,18 +474,6 @@
   }
   .m-spine.tablet:has(.m-vw.on) .m-btn.on::after {
     display: none;
-  }
-  .m-fmt-sep {
-    width: 1px;
-    height: 22px;
-    background: var(--line);
-    flex: none;
-  }
-  .m-fmt.shu {
-    color: var(--shu);
-  }
-  .m-fmt:disabled {
-    opacity: 0.35;
   }
   .m-dot {
     position: absolute;
@@ -852,56 +611,6 @@
     max-width: 100%;
     font-variant-numeric: tabular-nums;
     pointer-events: none;
-  }
-  .m-reanchor {
-    position: fixed;
-    left: calc(12px + var(--safe-left, 0px));
-    right: calc(12px + var(--safe-right, 0px));
-    bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px) + 8px);
-    z-index: 28;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 0 6px 0 14px;
-    min-height: 44px;
-    border-radius: 10px;
-    border: 1px solid color-mix(in oklch, var(--shu) 50%, var(--line));
-    background: var(--bg-drawer);
-    box-shadow: 0 10px 28px -14px var(--shadow);
-  }
-  .m-reanchor.fn {
-    border-color: color-mix(in oklch, var(--akari) 50%, var(--line));
-  }
-  .m-reanchor.phone-land {
-    left: calc(84px + var(--safe-left, 0px));
-    right: auto;
-    bottom: calc(var(--kb, 0px) + var(--safe-bottom-eff, 0px) + 12px);
-    max-width: min(360px, calc(100vw - 260px - var(--safe-left, 0px) - var(--safe-right, 0px)));
-  }
-  .m-reanchor.tablet {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    width: min(420px, calc(100vw - 32px - var(--safe-left, 0px) - var(--safe-right, 0px)));
-    bottom: calc(var(--mobile-spine-h, 64px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px) + 12px);
-  }
-  .m-reanchor-txt {
-    font-size: 13px;
-    color: var(--ink);
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .m-reanchor-cancel {
-    flex: none;
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 10px;
-    border-radius: 8px;
-    font-size: 13px;
-    color: var(--ink-2);
   }
   .m-views {
     display: flex;
@@ -1140,32 +849,6 @@
       right: 7px;
     }
   }
-  .m-fmt-pop {
-    position: fixed;
-    right: calc(8px + var(--safe-right, 0px));
-    bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px) + 4px);
-    z-index: 32;
-    background: var(--bg-drawer);
-    border: 1px solid var(--line);
-    border-radius: 12px 12px 4px 12px;
-    padding: 6px;
-    box-shadow: 0 14px 32px -16px var(--shadow);
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    animation: m-pop-up 0.16s var(--ease);
-  }
-  .m-fmt-item {
-    min-height: 44px;
-    padding: 0 12px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 15px;
-    color: var(--ink);
-    white-space: nowrap;
-  }
   .m-rail {
     position: fixed;
     left: 0;
@@ -1254,14 +937,6 @@
     border-radius: 12px;
     background: var(--bg-rail);
     border: 1px solid var(--line-soft);
-  }
-  @keyframes m-pop-up {
-    from { opacity: 0; transform: translateY(8px); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .m-fmt-pop {
-      animation: none;
-    }
   }
   :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine[data-mode='bar'],
   :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine[data-mode='bar']:has(:global([data-testid='sync-state'])) {
@@ -1539,8 +1214,5 @@
     align-items: center;
     gap: 2px;
     flex: none;
-  }
-  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine.turned {
-    padding: 0 10px var(--safe-bottom-eff, 0px) 10px;
   }
 </style>

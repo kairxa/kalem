@@ -257,7 +257,6 @@
     "src-tauri/src/core/sync_model.rs": 1020,
     "src-tauri/src/core/volatile_fs.rs": 1243,
     "src/lib/ai/components/AiSettings.svelte": 1206,
-    "src/lib/mobile/MobileSpine.svelte": 1519,
     "src/views/Codex.svelte": 1230
   }
 }
