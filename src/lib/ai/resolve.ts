@@ -70,6 +70,15 @@ function after(r: Resolve, state: EditorState): Promise<void> {
   return run;
 }
 
+async function writeBeforeResolve(doc: string, before: string, expectedHash: string): Promise<string> {
+  const w = await ipc.docWrite(doc, before, expectedHash);
+  if (w.kind === 'busy') throw new KalemError('doc_write', 'busy', 'the scene is locked');
+  if (w.kind === 'conflict') throw new KalemError('doc_write', 'conflict', 'the scene changed on disk');
+  binder.setCounts(doc, w.counts);
+  editorSession.rebased(doc, before, w.hash);
+  return w.hash;
+}
+
 async function resolveOne(doc: string, before: string, body: string, accept: boolean, undo: Undo): Promise<void> {
   let saved: string | null = null;
   try {
@@ -77,14 +86,7 @@ async function resolveOne(doc: string, before: string, body: string, accept: boo
       try {
         const entry = editorSession.docs[doc];
         if (!entry) return;
-        if (saved === null) {
-          const w = await ipc.docWrite(doc, before, entry.hash);
-          if (w.kind === 'busy') throw new KalemError('doc_write', 'busy', 'the scene is locked');
-          if (w.kind === 'conflict') throw new KalemError('doc_write', 'conflict', 'the scene changed on disk');
-          binder.setCounts(doc, w.counts);
-          editorSession.rebased(doc, before, w.hash);
-          saved = w.hash;
-        }
+        if (saved === null) saved = await writeBeforeResolve(doc, before, entry.hash);
         const res = await aiIpc.aiResolve(doc, saved, body, accept, ta('ai.version.accepted'));
         if (res.change) {
           binder.setCounts(doc, res.change.counts);

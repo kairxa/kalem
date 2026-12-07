@@ -37,7 +37,8 @@
   import { search } from './lib/stores/search.svelte';
   import { settings } from './lib/stores/settings.svelte';
   import { themes } from './lib/stores/themes.svelte';
-  import { TAB_VIEWS, ui, type SettingsPage, type TabView } from './lib/stores/ui.svelte';
+  import { matchGlobalShortcut } from './lib/app/shortcuts';
+  import { ui, type SettingsPage, type TabView } from './lib/stores/ui.svelte';
   import Corkboard from './views/Corkboard.svelte';
   import Outliner from './views/Outliner.svelte';
   import Welcome from './views/Welcome.svelte';
@@ -316,73 +317,71 @@
     ui.settingsOpen = true;
   }
 
-  function onkeydown(e: KeyboardEvent) {
-    if (isImeKey(e)) return;
-    const mod = e.ctrlKey || e.metaKey;
-    const key = e.key.toLowerCase();
-    const backslash = mod && !e.altKey && (e.key === '\\' || e.code === 'Backslash');
-    const period = mod && !e.altKey && !e.shiftKey && (e.key === '.' || e.code === 'Period');
-    const digit = mod && !e.altKey && !e.shiftKey ? viewKey(e) : null;
-    const comma = mod && !e.altKey && !e.shiftKey && (e.key === ',' || e.code === 'Comma');
-    const snapKey = mod && !e.altKey && e.shiftKey && (key === 's' || e.code === 'KeyS');
-    const findKey = mod && !e.altKey && e.shiftKey && (key === 'f' || e.code === 'KeyF');
-    const timelineKey = mod && !e.altKey && e.shiftKey && (key === 't' || e.code === 'KeyT');
-    if (nonSettingsModal() && (digit || backslash || period || comma || snapKey || findKey || timelineKey)) {
-      e.preventDefault();
-    } else if (digit) {
-      e.preventDefault();
-      void showView(digit);
-    } else if (snapKey) {
-      e.preventDefault();
-      openSnapshot();
-    } else if (findKey) {
-      e.preventDefault();
-      openSearch();
-    } else if (timelineKey) {
-      e.preventDefault();
-      openTimeline();
-    } else if (ui.settingsOpen && (backslash || period)) {
-      e.preventDefault();
-    } else if (ui.settingsOpen && !nonSettingsModal() && e.key === 'Escape') {
+  function toggleContentsFromShortcut(e: KeyboardEvent) {
+    if (!project.info || ui.focus) return;
+    e.preventDefault();
+    if (mobile.isCompact) {
+      if (mobile.contentsOpen) mobile.closeContents();
+      else mobile.openContents('manuscript');
+      return;
+    }
+    const wasOpen = settings.contentsOpen;
+    settings.toggleContents();
+    if (wasOpen && document.getElementById('contents')?.contains(document.activeElement)) {
+      if (isBoardView(ui.view) || ui.view === 'plot' || ui.view === 'plan' || ui.view === 'timeline') giveKeysToView();
+      else editorSession.focus();
+    }
+  }
+
+  function handleEscapeShortcut(e: KeyboardEvent) {
+    if (ui.settingsOpen && !nonSettingsModal()) {
       if (!e.defaultPrevented) {
         e.preventDefault();
         void closeSettings();
       }
-    } else if (backslash) {
-      if (!project.info || ui.focus) return;
-      e.preventDefault();
-      if (mobile.isCompact) {
-        if (mobile.contentsOpen) mobile.closeContents();
-        else mobile.openContents('manuscript');
-        return;
-      }
-      const wasOpen = settings.contentsOpen;
-      settings.toggleContents();
-      if (wasOpen && document.getElementById('contents')?.contains(document.activeElement)) {
-        if (isBoardView(ui.view) || ui.view === 'plot' || ui.view === 'plan' || ui.view === 'timeline') giveKeysToView();
-        else editorSession.focus();
-      }
-    } else if (period) {
-      e.preventDefault();
-      void setFocus(!ui.focus);
-    } else if (comma) {
-      e.preventDefault();
-      openSettings();
-    } else if (e.key === 'Escape' && ui.focus && !e.defaultPrevented) {
+      return;
+    }
+    if (ui.focus && !e.defaultPrevented) {
       e.preventDefault();
       void setFocus(false);
-    } else if (mod && !e.altKey && key === 's') {
-      e.preventDefault();
-      void editorSession.flushAll();
-    } else if (DEBUG && e.ctrlKey && e.altKey && (key === 'p' || e.code === 'KeyP')) {
-      e.preventDefault();
-      ui.perfOverlay = !ui.perfOverlay;
     }
   }
 
-  function viewKey(e: KeyboardEvent): TabView | null {
-    const n = ['1', '2', '3', '4', '5'].indexOf(e.key) + 1 || ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code) + 1;
-    return n ? TAB_VIEWS[n - 1] : null;
+  function onkeydown(e: KeyboardEvent) {
+    if (isImeKey(e)) return;
+    const s = matchGlobalShortcut(e, DEBUG);
+    if (!s) return;
+    if (nonSettingsModal() && s.modalBlocked) return e.preventDefault();
+    if (ui.settingsOpen && s.settingsBlocked) return e.preventDefault();
+    if (s.kind === 'contents') return toggleContentsFromShortcut(e);
+    if (s.kind === 'escape') return handleEscapeShortcut(e);
+    e.preventDefault();
+    switch (s.kind) {
+      case 'view':
+        void showView(s.view);
+        break;
+      case 'snapshot':
+        openSnapshot();
+        break;
+      case 'search':
+        openSearch();
+        break;
+      case 'timeline':
+        openTimeline();
+        break;
+      case 'focus':
+        void setFocus(!ui.focus);
+        break;
+      case 'settings':
+        openSettings();
+        break;
+      case 'save':
+        void editorSession.flushAll();
+        break;
+      case 'perf':
+        ui.perfOverlay = !ui.perfOverlay;
+        break;
+    }
   }
 
   function giveKeysToView() {
@@ -420,6 +419,43 @@
     if (inside) giveKeysToView();
   }
 
+  function focusConflictLanding(opened: boolean) {
+    const target = opened ? document.querySelector<HTMLElement>('[data-testid="conflict-heading"]') : null;
+    (
+      target ??
+      document.querySelector<HTMLElement>('[data-testid="conflict-list"] [tabindex="0"]') ??
+      document.querySelector<HTMLElement>('[data-testid="history-tab-conflicts"]')
+    )?.focus();
+  }
+
+  async function openConflictFromToast(id: string, instance?: string) {
+    const session = project.session;
+    const stillHere = () =>
+      !!project.info &&
+      project.session === session &&
+      (instance === undefined || project.openContext?.instance === instance) &&
+      !modal();
+    if (!stillHere()) return;
+    if (ui.focus) await setFocus(false);
+    if (!stillHere()) return;
+    history.tab = 'conflicts';
+    if (instance !== undefined) conflicts.setFilter('all');
+    await showView('history');
+    if (instance !== undefined) await loadHistory();
+    await conflicts.load();
+    if (!stillHere()) return;
+    const exists = conflicts.list.some((row) => row.id === id);
+    const opened = exists && (await conflicts.open(id));
+    if (instance === undefined || !stillHere()) return;
+    if (!exists && conflicts.presentation) {
+      conflicts.close();
+      conflicts.notice = conflicts.presentation.gone;
+    }
+    await tick();
+    if (!stillHere()) return;
+    focusConflictLanding(opened);
+  }
+
   onMount(() => {
     ui.modalOpen = modal;
     ui.focusView = () => {
@@ -428,32 +464,7 @@
         document.querySelector<HTMLElement>('[data-testid="welcome-open"], [data-testid="settings-open"]')?.focus();
       }
     };
-    ui.openConflict = async (id, instance) => {
-      const session = project.session;
-      const current = () => project.info && project.session === session &&
-        (instance === undefined || project.openContext?.instance === instance);
-      if (!current() || modal()) return;
-      if (ui.focus) await setFocus(false);
-      if (!current() || modal()) return;
-      history.tab = 'conflicts';
-      if (instance !== undefined) conflicts.setFilter('all');
-      await showView('history');
-      if (instance !== undefined) await loadHistory();
-      await conflicts.load();
-      if (!current() || modal()) return;
-      const exists = conflicts.list.some((row) => row.id === id);
-      const opened = exists && await conflicts.open(id);
-      if (instance === undefined || !current() || modal()) return;
-      if (!exists && conflicts.presentation) {
-        conflicts.close();
-        conflicts.notice = conflicts.presentation.gone;
-      }
-      await tick();
-      if (!current() || modal()) return;
-      const target = opened ? document.querySelector<HTMLElement>('[data-testid="conflict-heading"]') : null;
-      (target ?? document.querySelector<HTMLElement>('[data-testid="conflict-list"] [tabindex="0"]') ??
-        document.querySelector<HTMLElement>('[data-testid="history-tab-conflicts"]'))?.focus();
-    };
+    ui.openConflict = openConflictFromToast;
     ui.openSettings = showSettingsPage;
     void project.loadRecent();
     void themes.load();

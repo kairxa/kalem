@@ -1,114 +1,19 @@
 import { untrack } from 'svelte';
-import { ipc, KalemError, type BinderNode, type CodexKind } from '../ipc';
+import { KalemError, type BinderNode } from '../ipc';
 import { binder } from '../stores/binder.svelte';
-import { codex } from '../stores/codex.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
-import { history } from '../stores/history.svelte';
 import { project } from '../stores/project.svelte';
-import { locate } from '../stores/tree';
 import { ui } from '../stores/ui.svelte';
-import { openEntry, openMention } from '../components/codex/open';
-import type { Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { onViewUpdate } from '../editor/viewUpdates';
 import { errorText } from './format';
-import { findQuote } from './find';
 import { ta } from './i18n';
-import {
-  aiIpc,
-  onAiTaskProgress,
-  type AiCite,
-  type AiCodexCandidate,
-  type AiCodexIdea,
-  type AiPlaceItem,
-  type AiPlaceOutcome,
-  type AiRange,
-  type AiSend,
-  type AiTask,
-  type AiTaskAnswer,
-  type AiTaskEstimate,
-  type AiTaskProgress,
-  type AiTaskState,
-  type AiThink,
-} from './ipc';
+import { aiIpc, onAiTaskProgress, type AiCite, type AiCodexCandidate, type AiCodexIdea, type AiPlaceItem, type AiRange, type AiSend, type AiTask, type AiTaskAnswer, type AiTaskEstimate, type AiTaskProgress, type AiTaskState, type AiThink } from './ipc';
 import { aiStore } from './store.svelte';
 import { later } from '../timers';
+import { aliasCodexFromCandidate, applySynopsisProposals, buildMemoryProposal, createCodexFromCandidate, createSelectionTracker, dismissCodexCandidate, isProposalStale, liveTrackedRange, loadCodexOpenState, openAiCite, placeTaskItems, readMemorySummary, resolveTaskContext, unmarkScenes } from './taskActions';
+import { buildTaskRequest, estimateReasonText, findCodexIdea, persistThink, PROMPT_MS, savedThink, scopeIds, scopeMatchesContext, SCOPES, sentRangeTarget, THINK_LEVELS, THINKS, type PanelTask, type Phase, type Proposal, type ResultRow, type Scope, type TaskContext, type TrackedSelection } from './taskHelpers';
 
-export type PanelTask = AiTask['kind'] | 'unmark';
-export type Scope = 'selection' | 'scene' | 'chapter' | 'part' | 'book';
-export type Phase = 'estimate' | 'running' | 'result';
-
-export interface ResultRow {
-  outcome: AiPlaceOutcome | 'unreadable';
-  text: string;
-  replacement?: string;
-}
-
-export interface Proposal {
-  id: string;
-  title: string;
-  text: string;
-  current: string | null;
-  base: string | null;
-  state: 'open' | 'used' | 'discarded';
-}
-
-interface Context {
-  doc: string | null;
-  range: AiRange | null;
-  chapter: BinderNode | null;
-  part: BinderNode | null;
-}
-
-interface Tracked {
-  doc: string;
-  from: number;
-  to: number;
-  text: Text;
-  off: () => void;
-}
-
-export const PROMPT_MS = 300;
-
-const SCOPES: Record<PanelTask, Scope[]> = {
-  edit: ['selection', 'scene'],
-  feedback: ['selection', 'scene'],
-  continuity: ['selection', 'scene', 'chapter', 'part'],
-  synopsis: ['scene', 'chapter', 'part'],
-  unmark: ['scene', 'chapter', 'part'],
-  ask: ['book'],
-  codex: ['book'],
-};
-
-export const THINKS: readonly PanelTask[] = ['ask', 'feedback', 'edit', 'continuity'];
-export const THINK_LEVELS: readonly AiThink[] = ['low', 'medium', 'high'];
-const THINK_KEY = 'kalem.ai.think';
-
-function savedThink(): AiThink {
-  try {
-    const v = localStorage.getItem(THINK_KEY);
-    return THINK_LEVELS.includes(v as AiThink) ? (v as AiThink) : 'low';
-  } catch {
-    return 'low';
-  }
-}
-
-const VERSION_TITLE = {
-  continuity: 'ai.version.continuity',
-  feedback: 'ai.version.feedback',
-  edit: 'ai.version.edit',
-} as const;
-
-function scenesOf(node: BinderNode): BinderNode[] {
-  return node.children.flatMap((c) => (c.kind === 'doc' ? [c] : scenesOf(c)));
-}
-
-const sameText = (a: string | null | undefined, b: string | null | undefined) => (a ?? '').trim() === (b ?? '').trim();
-
-function composed(): Promise<void> {
-  if (!editorSession.composing) return Promise.resolve();
-  return new Promise((resolve) => document.addEventListener('compositionend', () => setTimeout(resolve, 0), { once: true, capture: true }));
-}
+export { PROMPT_MS, THINK_LEVELS, THINKS, type PanelTask, type Proposal, type Scope };
 
 export class AiTasks {
   open = $state(false);
@@ -144,7 +49,7 @@ export class AiTasks {
   unseen = $state(false);
   refreshing = $state(false);
 
-  #ctx: Context = { doc: null, range: null, chapter: null, part: null };
+  #ctx: TaskContext = { doc: null, range: null, chapter: null, part: null };
   #job = 0;
   #stopped = false;
   #estimateSeq = 0;
@@ -152,7 +57,7 @@ export class AiTasks {
   #promptDirty = false;
   #clock: ReturnType<typeof setInterval> | undefined;
   #projectId: string | null = null;
-  #tracked: Tracked | null = null;
+  #tracked: TrackedSelection | null = null;
   #sent: { doc: string; range: AiRange } | null = null;
 
   get running(): boolean {
@@ -191,9 +96,9 @@ export class AiTasks {
     this.#projectId = project.info?.id ?? null;
     this.task = task;
     if (opts.prompt) this.prompt = opts.prompt;
-    this.#ctx = this.#context(view);
+    this.#ctx = resolveTaskContext(view, (doc, v, from, to) => this.#track(doc, v, from, to));
     this.selected = !!this.#ctx.range;
-    this.scopes = SCOPES[task].filter((s) => this.#scopeOk(s));
+    this.scopes = SCOPES[task].filter((s) => scopeMatchesContext(this.#ctx, s));
     const sel = this.#ctx.range && this.scopes.includes('selection');
     this.scope = sel ? 'selection' : (this.scopes.find((s) => s !== 'selection') ?? 'book');
     this.open = true;
@@ -237,10 +142,7 @@ export class AiTasks {
   setThink(t: AiThink): void {
     if (this.think === t || this.running) return;
     this.think = t;
-    try {
-      localStorage.setItem(THINK_KEY, t);
-    } catch {
-    }
+    persistThink(t);
   }
 
   #thinkArg(): AiThink | undefined {
@@ -287,22 +189,7 @@ export class AiTasks {
 
   #track(doc: string, view: EditorView, from: number, to: number): void {
     this.#untrack();
-    const t: Tracked = { doc, from, to, text: view.state.doc, off: () => {} };
-    t.off = onViewUpdate((u) => {
-      if (!u.docChanged || u.startState.doc !== t.text) return;
-      t.from = u.changes.mapPos(t.from, 1);
-      t.to = Math.max(t.from, u.changes.mapPos(t.to, -1));
-      t.text = u.state.doc;
-    });
-    this.#tracked = t;
-  }
-
-  #liveRange(): AiRange | null {
-    const t = this.#tracked;
-    const state = t && editorSession.stateOf(t.doc);
-    if (!t || !state || state.doc !== t.text) return null;
-    const start = state.sliceDoc(0, t.from).length;
-    return { start, end: start + state.sliceDoc(t.from, t.to).length };
+    this.#tracked = createSelectionTracker(doc, view, from, to);
   }
 
   projectChanged(id: string | null): void {
@@ -319,65 +206,11 @@ export class AiTasks {
     this.open = false;
   }
 
-  #context(view: EditorView | null): Context {
-    const doc = editorSession.activeId;
-    const tree = binder.tree;
-    const at = doc && tree ? locate(tree, doc) : null;
-    if (!doc || !at || at.inTrash || at.node.kind !== 'doc') return { doc: null, range: null, chapter: null, part: null };
-    const root = tree!.manuscript.id;
-    const chapter = at.parent && at.parent.id !== root ? at.parent : null;
-    const up = chapter ? locate(tree!, chapter.id) : null;
-    const part = up?.parent && up.parent.id !== root ? up.parent : null;
-    let range: AiRange | null = null;
-    const sel = view?.state.selection.main;
-    if (view && sel && !sel.empty) {
-      const start = view.state.sliceDoc(0, sel.from).length;
-      range = { start, end: start + view.state.sliceDoc(sel.from, sel.to).length };
-      this.#track(doc, view, sel.from, sel.to);
-    }
-    return { doc, range, chapter, part };
-  }
-
-  #scopeOk(s: Scope): boolean {
-    const c = this.#ctx;
-    if (s === 'book') return true;
-    if (!c.doc) return false;
-    if (s === 'selection') return !!c.range;
-    if (s === 'chapter') return !!c.chapter;
-    if (s === 'part') return !!c.part;
-    return true;
-  }
-
-  #ids(): string[] {
-    const c = this.#ctx;
-    const folder = this.scope === 'chapter' ? c.chapter : this.scope === 'part' ? c.part : null;
-    if (!folder) return c.doc ? [c.doc] : [];
-    if (this.task !== 'synopsis') return [folder.id];
-    const kids = this.scope === 'chapter' ? scenesOf(folder) : folder.children.filter((n) => n.kind === 'folder');
-    return [...kids.map((n) => n.id), folder.id];
-  }
-
   request(): AiTask | null {
     const c = this.#ctx;
-    if (this.scope === 'selection') c.range = this.#liveRange() ?? c.range;
+    if (this.scope === 'selection') c.range = liveTrackedRange(this.#tracked) ?? c.range;
     const range = this.scope === 'selection' ? c.range : null;
-    const text = this.prompt.trim() || null;
-    switch (this.task) {
-      case 'edit':
-        return c.doc ? { kind: 'edit', id: c.doc, range, instruction: text } : null;
-      case 'feedback':
-        return c.doc ? { kind: 'feedback', id: c.doc, range, focus: text } : null;
-      case 'continuity':
-        return c.doc ? { kind: 'continuity', ids: this.#ids(), range } : null;
-      case 'synopsis':
-        return c.doc ? { kind: 'synopsis', ids: this.#ids() } : null;
-      case 'ask':
-        return { kind: 'ask', question: this.prompt.trim() };
-      case 'codex':
-        return { kind: 'codex' };
-      case 'unmark':
-        return null;
-    }
+    return buildTaskRequest(this.task, c, this.scope, this.prompt, range);
   }
 
   setScope(s: Scope): void {
@@ -426,10 +259,7 @@ export class AiTasks {
   }
 
   get reason(): string | null {
-    const e = this.estimate;
-    if (!e) return null;
-    if (e.reason) return ta(`ai.reason.${e.reason}`);
-    return e.fits ? null : ta('ai.reason.too_long');
+    return estimateReasonText(this.estimate);
   }
 
   get blocked(): boolean {
@@ -459,11 +289,7 @@ export class AiTasks {
     this.consent = null;
   }
 
-  async run(): Promise<void> {
-    const model = aiStore.model;
-    const task = this.request();
-    if (!model || !task || this.running) return;
-    const job = aiStore.nextJob();
+  #beginRun(job: number): ReturnType<typeof setInterval> {
     this.#job = job;
     this.#stopped = false;
     this.stopped = false;
@@ -475,6 +301,30 @@ export class AiTasks {
     this.startedAt = this.now = Date.now();
     const clock = setInterval(() => (this.now = Date.now()), 1000);
     this.#clock = clock;
+    return clock;
+  }
+
+  #reportRunError(job: number, e: unknown): void {
+    if (job !== this.#job) return;
+    this.state = null;
+    ui.toast(ta('ai.panel.failed', { reason: errorText(e) }), 'warn', { key: 'ai-task' });
+    if (!(e instanceof KalemError)) console.warn('[kalem] ai_task_run', e);
+  }
+
+  #finishRun(job: number, unlisten: (() => void) | null, clock: ReturnType<typeof setInterval>): void {
+    unlisten?.();
+    clearInterval(clock);
+    if (job !== this.#job) return;
+    this.phase = this.state ? 'result' : 'estimate';
+    if (this.phase === 'result' && !this.open) this.unseen = true;
+  }
+
+  async run(): Promise<void> {
+    const model = aiStore.model;
+    const task = this.request();
+    if (!model || !task || this.running) return;
+    const job = aiStore.nextJob();
+    const clock = this.#beginRun(job);
     let unlisten: (() => void) | null = null;
     try {
       unlisten = await onAiTaskProgress((p) => {
@@ -487,9 +337,7 @@ export class AiTasks {
         return;
       }
       const sent = this.request() ?? task;
-      const range = 'range' in sent ? sent.range : null;
-      const one = sent.kind === 'feedback' || sent.kind === 'edit' ? sent.id : sent.kind === 'continuity' && sent.ids.length === 1 ? sent.ids[0] : null;
-      this.#sent = range && one ? { doc: one, range } : null;
+      this.#sent = sentRangeTarget(sent);
       const answer = await aiIpc.aiTaskRun(model, sent, job, this.#thinkArg());
       if (job !== this.#job) return;
       this.answer = answer;
@@ -500,17 +348,9 @@ export class AiTasks {
       await this.#land(answer, job);
       this.state = answer.state;
     } catch (e) {
-      if (job !== this.#job) return;
-      this.state = null;
-      ui.toast(ta('ai.panel.failed', { reason: errorText(e) }), 'warn', { key: 'ai-task' });
-      if (!(e instanceof KalemError)) console.warn('[kalem] ai_task_run', e);
+      this.#reportRunError(job, e);
     } finally {
-      unlisten?.();
-      clearInterval(clock);
-      if (job === this.#job) {
-        this.phase = this.state ? 'result' : 'estimate';
-        if (this.phase === 'result' && !this.open) this.unseen = true;
-      }
+      this.#finishRun(job, unlisten, clock);
     }
   }
 
@@ -543,125 +383,55 @@ export class AiTasks {
   }
 
   async #place(job: number, doc: string, baseHash: string, items: AiPlaceItem[]): Promise<ResultRow[]> {
-    if (!items.length) return [];
-    const kind = this.task === 'edit' ? 'edit' : this.task === 'feedback' ? 'feedback' : 'continuity';
-    try {
-      await composed();
-      const placed = await editorSession.rewriting(async () => {
-        if (this.#stopped || job !== this.#job) return null;
-        const entry = editorSession.docs[doc];
-        const body = entry && !entry.dirty ? editorSession.bodyOf(doc) : undefined;
-        const scoped = this.#sent?.doc === doc ? this.#sent.range : null;
-        const live = scoped ? this.#liveRange() : null;
-        let hash = baseHash;
-        let range: AiRange | null = scoped;
-        let end: number | null = null;
-        if (entry && body !== undefined && (!scoped || (live && this.#tracked?.doc === doc))) {
-          hash = entry.hash;
-          range = live;
-          end = live ? live.end : body.length;
-        }
-        const send = end === null ? items : items.map((i) => (i.kind === 'note' && !i.anchor && i.at !== null ? { ...i, at: end } : i));
-        const res = await aiIpc.aiPlace(doc, hash, send, ta(VERSION_TITLE[kind]), range);
-        await composed();
-        if (res.change) await editorSession.applyChanges([res.change]);
-        return res;
-      });
-      if (!placed) return [];
-      if (placed.items.some((i) => i.outcome === 'placed')) this.restore = !!placed.version;
-      return placed.items.map((i) => {
-        const item = items[i.index];
-        return item?.kind === 'edit' ? { outcome: i.outcome, text: item.old, replacement: item.new } : { outcome: i.outcome, text: item?.anchor ?? item?.text ?? '' };
-      });
-    } catch (e) {
-      ui.report(e);
-      return [];
-    }
+    const { rows, restoredVersion } = await placeTaskItems({
+      task: this.task,
+      doc,
+      baseHash,
+      items,
+      sent: this.#sent,
+      tracked: this.#tracked,
+      isActive: () => !this.#stopped && job === this.#job,
+    });
+    if (restoredVersion !== null) this.restore = restoredVersion;
+    return rows;
   }
 
   async #unmark(): Promise<void> {
-    const ids = this.#ids();
+    const ids = scopeIds(this.#ctx, this.scope, this.task);
     if (!ids.length) return;
     this.phase = 'running';
     this.startedAt = this.now = Date.now();
-    try {
-      const res = await editorSession.rewriting(async () => {
-        const res = await aiIpc.aiUnmark(ids, ta('ai.version.unmark'));
-        await composed();
-        await editorSession.applyChanges(res.changes);
-        return res;
-      });
-      this.removed = res.removed;
-      this.state = res.removed ? 'done' : 'empty';
-      this.restore = res.removed ? !!res.version : null;
-      this.phase = 'result';
-    } catch (e) {
-      ui.report(e);
+    const res = await unmarkScenes(ids);
+    if (!res) {
       this.phase = 'estimate';
+      return;
     }
+    this.removed = res.removed;
+    this.state = res.removed ? 'done' : 'empty';
+    this.restore = res.removed ? !!res.version : null;
+    this.phase = 'result';
   }
 
   async #readMemory(id: string): Promise<void> {
-    try {
-      const m = await aiIpc.aiMemoryRead(id);
-      if (this.#ctx.doc === id) this.memorySummary = m?.summary.trim() || null;
-    } catch {
-      this.memorySummary = null;
-    }
+    const summary = await readMemorySummary(id);
+    if (this.#ctx.doc === id) this.memorySummary = summary;
   }
 
   fromMemory(): void {
     const id = this.#ctx.doc;
     if (!id || !this.memorySummary || !this.estimate?.memory_fresh || this.running) return;
-    const d = editorSession.docs[id];
-    this.proposals = [{ id, title: this.title(id), text: this.memorySummary, current: binder.find(id)?.node.synopsis ?? null, base: d && !d.dirty ? d.hash : null, state: 'open' }];
+    this.proposals = [buildMemoryProposal(id, this.title(id), this.memorySummary)];
     this.state = 'done';
     this.phase = 'result';
   }
 
   stale(p: Proposal): boolean {
-    const node = binder.find(p.id)?.node;
-    if (!node) return true;
-    if (!sameText(node.synopsis, p.current)) return true;
-    const d = editorSession.docs[p.id];
-    return !!d && (d.dirty || (p.base !== null && p.base !== d.hash));
-  }
-
-  async #staleOnDisk(p: Proposal): Promise<boolean> {
-    if (this.stale(p)) return true;
-    if (p.base === null || editorSession.docs[p.id]) return false;
-    try {
-      return (await ipc.docRead(p.id)).hash !== p.base;
-    } catch {
-      return true;
-    }
+    return isProposalStale(p);
   }
 
   async use(list: Proposal[]): Promise<void> {
-    const open = list.filter((p) => p.state === 'open');
-    const gone = await Promise.all(open.map((p) => this.#staleOnDisk(p)));
-    const take = open.filter((_, i) => !gone[i]);
-    if (!take.length) return;
-    const before = take.map((p) => ({ id: p.id, synopsis: binder.find(p.id)?.node.synopsis ?? null }));
-    try {
-      if (await history.checkEnabled()) await ipc.historyCheckpoint('before_apply');
-      const done: string[] = [];
-      for (const p of take) if (await binder.setMeta(p.id, { synopsis: p.text })) done.push(p.id);
-      await aiIpc.aiCommit(ta('ai.version.synopsis'));
-      this.proposals = this.proposals.map((p) => (done.includes(p.id) ? { ...p, state: 'used' } : p));
-      const text = done.length === 1 ? ta('ai.synopsis.replaced') : ta('ai.synopsis.replacedMany', { n: done.length });
-      ui.toast(text, 'info', {
-        key: 'ai-synopsis',
-        action: {
-          label: ta('ai.synopsis.undo'),
-          run: () => {
-            for (const b of before) if (done.includes(b.id)) void binder.setMeta(b.id, { synopsis: b.synopsis });
-          },
-        },
-      });
-    } catch (e) {
-      ui.report(e);
-    }
+    const done = await applySynopsisProposals(list);
+    if (done) this.proposals = this.proposals.map((p) => (done.includes(p.id) ? { ...p, state: 'used' } : p));
   }
 
   discard(p: Proposal): void {
@@ -671,18 +441,15 @@ export class AiTasks {
   async #codexOpen(): Promise<void> {
     this.phase = 'result';
     this.state = null;
-    try {
-      const status = await aiIpc.aiMemoryStatus();
-      if (!status.built && !status.stale) {
-        this.noMemory = true;
-        this.openMemorySheet();
-        return;
-      }
-      this.candidates = await aiIpc.aiCodexCandidates();
-      this.state = this.candidates.length ? 'done' : 'empty';
-    } catch (e) {
-      ui.report(e);
+    const res = await loadCodexOpenState();
+    if (!res) return;
+    if (res.kind === 'no_memory') {
+      this.noMemory = true;
+      this.openMemorySheet();
+      return;
     }
+    this.candidates = res.candidates;
+    this.state = this.candidates.length ? 'done' : 'empty';
   }
 
   async askModel(): Promise<void> {
@@ -694,8 +461,7 @@ export class AiTasks {
   }
 
   idea(name: string): AiCodexIdea | null {
-    const key = name.normalize('NFC').toLowerCase();
-    return this.ideas.find((i) => i.name.normalize('NFC').toLowerCase() === key) ?? null;
+    return findCodexIdea(this.ideas, name);
   }
 
   #drop(name: string): void {
@@ -703,41 +469,15 @@ export class AiTasks {
   }
 
   async create(c: AiCodexCandidate): Promise<void> {
-    const kind = (this.idea(c.name)?.kind ?? 'character') as CodexKind;
-    try {
-      if (await history.checkEnabled()) await ipc.historyCheckpoint('before_apply');
-      const id = await codex.create(kind, c.name);
-      if (!id) return;
-      await aiIpc.aiCommit(ta('ai.version.codex'));
-      this.#drop(c.name);
-      ui.toast(ta('ai.codex.created', { title: c.name }), 'info', { key: 'ai-codex' });
-    } catch (e) {
-      ui.report(e);
-    }
+    if (await createCodexFromCandidate(c, this.idea(c.name))) this.#drop(c.name);
   }
 
   async alias(c: AiCodexCandidate): Promise<void> {
-    const of = this.idea(c.name)?.of;
-    const entry = of ? codex.find(of) : null;
-    if (!entry) return;
-    try {
-      if (await history.checkEnabled()) await ipc.historyCheckpoint('before_apply');
-      if (!(await codex.set(entry.id, { aliases: [...entry.aliases, { text: c.name, case: 'auto', disabled: false }] }))) return;
-      await aiIpc.aiCommit(ta('ai.version.codex'));
-      this.#drop(c.name);
-      ui.toast(ta('ai.codex.aliased', { name: c.name, title: entry.title }), 'info', { key: 'ai-codex' });
-    } catch (e) {
-      ui.report(e);
-    }
+    if (await aliasCodexFromCandidate(c, this.idea(c.name))) this.#drop(c.name);
   }
 
   async dismiss(c: AiCodexCandidate): Promise<void> {
-    try {
-      await aiIpc.aiCodexDismiss([c.name]);
-      this.#drop(c.name);
-    } catch (e) {
-      ui.report(e);
-    }
+    if (await dismissCodexCandidate(c)) this.#drop(c.name);
   }
 
   openMemorySheet(): void {
@@ -754,19 +494,8 @@ export class AiTasks {
     }
   }
 
-  async openCite(c: AiCite): Promise<void> {
-    try {
-      await editorSession.flushAll();
-      const body = editorSession.bodyOf(c.doc) ?? (c.found ? (await ipc.docRead(c.doc)).body : null);
-      const at = c.found && body !== null ? findQuote(body, c.quote) : null;
-      if (at) await openMention(c.doc, at.start, at.end);
-      else {
-        binder.selectedId = c.doc;
-        await openEntry(c.doc);
-      }
-    } catch (e) {
-      ui.report(e);
-    }
+  openCite(c: AiCite): Promise<void> {
+    return openAiCite(c);
   }
 
   resetAll(): void {
