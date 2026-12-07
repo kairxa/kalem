@@ -45,46 +45,82 @@ function hasOpenInlineEditor(): boolean {
   );
 }
 
-export function isBackLayerOpen(): boolean {
-  if (mobile.formatMoreOpen) return true;
-  if (hasOpenRowMenu() || hasOpenInlineEditor()) return true;
-  if (ui.editorMenu || ui.linkPopover || ui.thesaurusPopover || ui.grammarPopover || ui.codexCreate) return true;
-  if (ui.confirm || ui.codexKindSheet || ui.familyPanel || ui.reportOpen || ui.compileOpen) return true;
-  if (ui.importOpen || ui.templatePicker || ui.snapshotOpen || collections.editing || clip.open || revision.compare) return true;
-  if (ui.hasViewModal || ui.timelineSheet) return true;
-  if (ui.settingsOpen) return true;
-  if (mobile.commentComposer || mobile.codexCard || mobile.marginOpen || mobile.contentsOpen) return true;
-  if (mobile.reanchoringDraftId) return true;
-  if (mobile.notYetView) return true;
+function hasOpenUiPopover(): boolean {
+  return !!(ui.editorMenu || ui.linkPopover || ui.thesaurusPopover || ui.grammarPopover || ui.codexCreate);
+}
+
+function hasOpenUiSheet(): boolean {
+  return !!(
+    ui.confirm ||
+    ui.codexKindSheet ||
+    ui.familyPanel ||
+    ui.reportOpen ||
+    ui.compileOpen ||
+    ui.importOpen ||
+    ui.templatePicker ||
+    ui.snapshotOpen ||
+    collections.editing ||
+    clip.open ||
+    revision.compare
+  );
+}
+
+function hasOpenMobileLayer(): boolean {
+  return !!(
+    mobile.formatMoreOpen ||
+    mobile.commentComposer ||
+    mobile.codexCard ||
+    mobile.marginOpen ||
+    mobile.contentsOpen ||
+    mobile.reanchoringDraftId ||
+    mobile.notYetView
+  );
+}
+
+function hasActiveBackView(): boolean {
   if (BACK_TO_WRITE_VIEWS.has(ui.view) || (ui.view === 'write' && ui.codexReturn)) return true;
   if (mobile.isCompact && mobile.hasSelection && ui.view === 'write') return true;
-  if (ui.focus) return true;
-  return false;
+  return ui.focus;
+}
+
+export function isBackLayerOpen(): boolean {
+  if (hasOpenMobileLayer() || hasOpenRowMenu() || hasOpenInlineEditor()) return true;
+  if (hasOpenUiPopover() || hasOpenUiSheet()) return true;
+  if (ui.hasViewModal || ui.timelineSheet || ui.settingsOpen) return true;
+  return hasActiveBackView();
+}
+
+function dispatchEscape(el: HTMLElement): void {
+  el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
 }
 
 function escapeTo(selector: string): boolean {
   const el = document.querySelector<HTMLElement>(selector);
   if (!el) return false;
-  el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  dispatchEscape(el);
   return true;
 }
 
-function handleAndroidBack(): boolean {
+function dismissPopupMenu(): boolean {
   if (mobile.formatMoreOpen) {
     mobile.formatMoreOpen = false;
     return true;
   }
   const openMenu = document.querySelector<HTMLElement>('[role="menu"]');
   if (openMenu) {
-    openMenu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    dispatchEscape(openMenu);
     return true;
   }
   const openListbox = document.querySelector<HTMLElement>('[role="listbox"]');
   if (openListbox) {
     const trigger = document.querySelector<HTMLElement>('[aria-haspopup="listbox"][aria-expanded="true"]') ?? openListbox;
-    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    dispatchEscape(trigger);
     return true;
   }
+  return false;
+}
+
+function dismissUiPopover(): boolean {
   if (ui.editorMenu) {
     ui.editorMenu = null;
     return true;
@@ -113,6 +149,10 @@ function handleAndroidBack(): boolean {
     ui.codexKindSheet = null;
     return true;
   }
+  return false;
+}
+
+function dismissUiSheet(): boolean {
   if (ui.familyPanel) {
     if (!escapeTo('[data-testid="family-panel"]')) ui.familyPanel = null;
     return true;
@@ -149,34 +189,37 @@ function handleAndroidBack(): boolean {
     if (!escapeTo('[data-testid="revision-compare-sheet"]')) revision.closeCompare();
     return true;
   }
-  if (ui.hasViewModal) {
-    const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].filter((el) => {
-      if (el.dataset.testid === 'settings-sheet' || el.closest('[inert], [hidden]')) return false;
-      const s = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
-    });
-    const top = modals.at(-1);
-    if (top) {
-      if (top.dataset.modalLocked === 'true') return true;
-      top.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-      return true;
-    }
-    if (ui.hasLockedViewModal) return true;
-    if (ui.timelineSheet) {
-      ui.timelineSheet = false;
-      return true;
-    }
+  return false;
+}
+
+function dismissViewModal(): boolean {
+  if (!ui.hasViewModal) return false;
+  const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].filter((el) => {
+    if (el.dataset.testid === 'settings-sheet' || el.closest('[inert], [hidden]')) return false;
+    const s = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+  });
+  const top = modals.at(-1);
+  if (top) {
+    if (top.dataset.modalLocked === 'true') return true;
+    dispatchEscape(top);
     return true;
   }
+  if (ui.hasLockedViewModal) return true;
+  if (ui.timelineSheet) {
+    ui.timelineSheet = false;
+    return true;
+  }
+  return true;
+}
+
+function dismissMobileLayer(): boolean {
   if (ui.settingsOpen) {
     ui.settingsOpen = false;
-    if (mobile.settingsFromContents && mobile.isCompact && project.info) {
-      mobile.settingsFromContents = false;
-      mobile.openContents();
-    } else {
-      mobile.settingsFromContents = false;
-    }
+    const reopen = mobile.settingsFromContents && mobile.isCompact && project.info;
+    mobile.settingsFromContents = false;
+    if (reopen) mobile.openContents();
     return true;
   }
   if (mobile.commentComposer) {
@@ -196,11 +239,8 @@ function handleAndroidBack(): boolean {
     return true;
   }
   if (mobile.contentsOpen) {
-    if (search.open) {
-      search.hide();
-      return true;
-    }
-    mobile.closeContents();
+    if (search.open) search.hide();
+    else mobile.closeContents();
     return true;
   }
   if (mobile.reanchoringDraftId) {
@@ -212,31 +252,29 @@ function handleAndroidBack(): boolean {
     ui.view = 'write';
     return true;
   }
-  if (ui.view === 'history' && history.tab === 'versions' && history.confirming) {
+  return false;
+}
+
+function dismissHistoryBack(): boolean {
+  if (ui.view !== 'history') return false;
+  if (history.tab === 'versions' && history.confirming) {
     history.confirming = false;
     return true;
   }
-  if (ui.view === 'history' && mobile.isPhone && history.tab === 'versions' && history.selectedId) {
+  if (mobile.isPhone && history.tab === 'versions' && history.selectedId) {
     history.clearSelection();
     return true;
   }
-  if (ui.view === 'history' && history.tab === 'conflicts' && conflicts.busy) {
-    return true;
-  }
-  if (ui.view === 'history' && mobile.isPhone && history.tab === 'conflicts' && conflicts.selectedId) {
+  if (history.tab === 'conflicts' && conflicts.busy) return true;
+  if (mobile.isPhone && history.tab === 'conflicts' && conflicts.selectedId) {
     conflicts.close();
     return true;
   }
-  const datePop = document.querySelector<HTMLElement>('.date > .pop[role="dialog"]');
-  if (datePop) {
-    datePop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    return true;
-  }
-  const fieldForm = document.querySelector<HTMLElement>('[data-testid="field-form"]');
-  if (fieldForm) {
-    fieldForm.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    return true;
-  }
+  return false;
+}
+
+function dismissInlineDom(): boolean {
+  if (escapeTo('.date > .pop[role="dialog"]') || escapeTo('[data-testid="field-form"]')) return true;
   const outlinerEditor = document.querySelector<HTMLElement>('[data-testid="outliner-editor"]');
   if (outlinerEditor) {
     outlinerEditor.dispatchEvent(new CustomEvent('kalem-commit'));
@@ -249,6 +287,10 @@ function handleAndroidBack(): boolean {
     inlineForm.dispatchEvent(new CustomEvent('kalem-back'));
     return true;
   }
+  return false;
+}
+
+function dismissViewOrSelection(): boolean {
   if (ui.view === 'plot' && plot.armed) {
     plot.armed = null;
     return true;
@@ -277,6 +319,19 @@ function handleAndroidBack(): boolean {
     return true;
   }
   return false;
+}
+
+function handleAndroidBack(): boolean {
+  return (
+    dismissPopupMenu() ||
+    dismissUiPopover() ||
+    dismissUiSheet() ||
+    dismissViewModal() ||
+    dismissMobileLayer() ||
+    dismissHistoryBack() ||
+    dismissInlineDom() ||
+    dismissViewOrSelection()
+  );
 }
 
 export function createBackController(): { sync: (armed: boolean) => void; destroy: () => void } {
