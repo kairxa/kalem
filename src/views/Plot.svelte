@@ -163,31 +163,22 @@
     return ui.modalOpen() || !!sheetFrom || plot.guide;
   }
 
-  function onkeydown(e: KeyboardEvent) {
-    if (isImeKey(e) || e.defaultPrevented || ui.view !== 'plot' || blocked()) return;
-    const mod = e.ctrlKey || e.metaKey;
-    if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
-      if (editable(e.target) || !plot.undoCount) return;
+  function handlePlotEscape(e: KeyboardEvent) {
+    if (plot.guide || editable(e.target)) return;
+    if (plot.armed) {
       e.preventDefault();
-      void plot.undo();
-      return;
+      plot.armed = null;
+      hoverScene = null;
+      plot.say(t('plot.announce.disarmed'));
+    } else if (plot.selected) {
+      e.preventDefault();
+      const id = plot.selected;
+      plot.selected = null;
+      void grid?.reveal(id);
     }
-    if (e.key === 'Escape') {
-      if (plot.guide || editable(e.target)) return;
-      if (plot.armed) {
-        e.preventDefault();
-        plot.armed = null;
-        hoverScene = null;
-        plot.say(t('plot.announce.disarmed'));
-      } else if (plot.selected) {
-        e.preventDefault();
-        const id = plot.selected;
-        plot.selected = null;
-        void grid?.reveal(id);
-      }
-      return;
-    }
-    if (mod || e.altKey || editable(e.target) || plot.guide) return;
+  }
+
+  function handlePlotPlainKey(e: KeyboardEvent) {
     const k = e.key;
     if (k === '?') {
       e.preventDefault();
@@ -204,10 +195,48 @@
     }
   }
 
+  function onkeydown(e: KeyboardEvent) {
+    if (isImeKey(e) || e.defaultPrevented || ui.view !== 'plot' || blocked()) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      if (editable(e.target) || !plot.undoCount) return;
+      e.preventDefault();
+      void plot.undo();
+      return;
+    }
+    if (e.key === 'Escape') return handlePlotEscape(e);
+    if (mod || e.altKey || editable(e.target) || plot.guide) return;
+    handlePlotPlainKey(e);
+  }
+
   function onHover(e: Event) {
     if (!plot.armed) return;
     const card = (e.target as Element | null)?.closest?.<HTMLElement>('[data-grid-card]:not([data-echo])');
     hoverScene = card?.dataset.id ?? null;
+  }
+
+  function sceneTipMeta(node: NonNullable<typeof model>['nodes'] extends Map<string, infer N> ? N : never, start: number): string[] {
+    const meta = [t('plot.tip.at', { count: formatCount(stats.pick(node.counts), stats.unit), at: formatPercent(percentOf(start) / 100) })];
+    const pov = displayValue(node.meta.pov).trim();
+    const when = whenLabel(displayValue(node.meta.story_date));
+    if (pov) meta.push(t('plot.tip.pov', { pov }));
+    if (when) meta.push(when);
+    return meta;
+  }
+
+  function sceneTipDelta(node: NonNullable<typeof model>['nodes'] extends Map<string, infer N> ? N : never, start: number): TipContent['delta'] {
+    const beat = beatOf(node);
+    const def = beat && structure ? structure.beats.find((b) => b.id === beat) : null;
+    if (!def || !structure) return null;
+    const d = drift(start * 100, def);
+    return {
+      text: t('plot.tip.beatLine', { beat: beatName(def, structure.template), at: formatPercent(percentOf(start) / 100), span: spanLabel(def), drift: driftText(d) }),
+      kind: d.kind,
+    };
+  }
+
+  function plotlineLabel(id: string): string {
+    return plotlines.find((p) => p.id === id)?.name?.trim() || id;
   }
 
   function sceneTip(el: HTMLElement): TipContent | null {
@@ -228,29 +257,16 @@
       };
     }
     const status = findTag(info?.statuses ?? [], node.status);
-    const lines = rowsOf(node, known)
-      .map((r) => plotlines.find((p) => p.id === r)?.name?.trim() || r)
-      .filter(Boolean);
-    const prim = rowsOf(node, known)[0];
-    const meta = [t('plot.tip.at', { count: formatCount(stats.pick(node.counts), stats.unit), at: formatPercent(percentOf(start) / 100) })];
-    const pov = displayValue(node.meta.pov).trim();
-    const when = whenLabel(displayValue(node.meta.story_date));
-    if (pov) meta.push(t('plot.tip.pov', { pov }));
-    if (when) meta.push(when);
-    const beat = beatOf(node);
-    const def = beat && structure ? structure.beats.find((b) => b.id === beat) : null;
-    const d = def ? drift(start * 100, def) : null;
+    const nodeRows = rowsOf(node, known);
+    const prim = nodeRows[0];
     return {
       head: echo
-        ? t('plot.tip.echoOf', { plotline: plotlines.find((p) => p.id === prim)?.name?.trim() || prim })
+        ? t('plot.tip.echoOf', { plotline: plotlineLabel(prim) })
         : `${status ? tagName(status, 'status') : t('status.none')} · ${columnOfScene(node.id)}`,
-      side: lines.join(' · '),
+      side: nodeRows.map(plotlineLabel).filter(Boolean).join(' · '),
       title: node.title,
-      lines: meta,
-      delta:
-        def && d && structure
-          ? { text: t('plot.tip.beatLine', { beat: beatName(def, structure.template), at: formatPercent(percentOf(start) / 100), span: spanLabel(def), drift: driftText(d) }), kind: d.kind }
-          : null,
+      lines: sceneTipMeta(node, start),
+      delta: sceneTipDelta(node, start),
       text: node.synopsis?.trim() || t('plot.tip.noSynopsis'),
       ink: echo ? dyes.get(prim) : (status?.color ?? 'nezumi'),
     };

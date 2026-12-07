@@ -176,22 +176,14 @@
 
   const KEYS: Record<string, GridKey> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'home', End: 'end' };
 
-  function onKey(e: KeyboardEvent, node: BinderNode) {
-    if (isImeKey(e) || e.target !== e.currentTarget) return;
-    const id = node.id;
-    const isDoc = node.kind === 'doc';
-    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
-      e.preventDefault();
-      if (isDoc) menuFor = id;
-      return;
-    }
-    if (e.altKey && e.key in KEYS && !e.ctrlKey && !e.metaKey) {
-      e.preventDefault();
-      if (isDoc && (e.key === 'ArrowLeft' || e.key === 'ArrowUp')) move(id, -1);
-      else if (isDoc && (e.key === 'ArrowRight' || e.key === 'ArrowDown')) move(id, 1);
-      return;
-    }
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+  function handleAltCardMove(e: KeyboardEvent, id: string, isDoc: boolean) {
+    e.preventDefault();
+    if (!isDoc) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') move(id, -1);
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') move(id, 1);
+  }
+
+  function handlePlainCardKey(e: KeyboardEvent, id: string, isDoc: boolean) {
     if (e.key in KEYS) {
       e.preventDefault();
       const next = gridMove(ids, columns(), id, KEYS[e.key]);
@@ -204,6 +196,23 @@
       e.preventDefault();
       editingId = id;
     }
+  }
+
+  function onKey(e: KeyboardEvent, node: BinderNode) {
+    if (isImeKey(e) || e.target !== e.currentTarget) return;
+    const id = node.id;
+    const isDoc = node.kind === 'doc';
+    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      e.preventDefault();
+      if (isDoc) menuFor = id;
+      return;
+    }
+    if (e.altKey && e.key in KEYS && !e.ctrlKey && !e.metaKey) {
+      handleAltCardMove(e, id, isDoc);
+      return;
+    }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    handlePlainCardKey(e, id, isDoc);
   }
 
   async function saveSynopsis(id: string, text: string | null) {

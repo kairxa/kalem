@@ -107,6 +107,20 @@
     return def ? fieldName(def) : (metaKeyOf(col) ?? col);
   }
 
+  function formatMetaCell(node: BinderNode, key: string, col: string): string {
+    const def = fieldOf(col);
+    if (def?.type === 'plotlines') {
+      const names = new Map((project.info?.plotlines ?? []).map((p) => [p.id, p.name || p.id]));
+      return listValue(node.meta[key])
+        .map((id) => names.get(id) ?? id)
+        .join(', ');
+    }
+    const text = displayValue(node.meta[key]);
+    if (def?.type === 'codex-ref') return codex.refText(text);
+    if (def?.type === 'choice') return fieldValueLabel(project.info?.plot.structure ?? null, key, text);
+    return def?.type === 'date' ? (formatIsoDate(text) ?? text) : text;
+  }
+
   function cellText(node: BinderNode, col: string): string {
     switch (col) {
       case 'title':
@@ -119,18 +133,7 @@
         return node.synopsis ?? '';
     }
     const key = metaKeyOf(col);
-    if (!key) return '';
-    const def = fieldOf(col);
-    if (def?.type === 'plotlines') {
-      const names = new Map((project.info?.plotlines ?? []).map((p) => [p.id, p.name || p.id]));
-      return listValue(node.meta[key])
-        .map((id) => names.get(id) ?? id)
-        .join(', ');
-    }
-    const text = displayValue(node.meta[key]);
-    if (def?.type === 'codex-ref') return codex.refText(text);
-    if (def?.type === 'choice') return fieldValueLabel(project.info?.plot.structure ?? null, key, text);
-    return def?.type === 'date' ? (formatIsoDate(text) ?? text) : text;
+    return key ? formatMetaCell(node, key, col) : '';
   }
 
   const cellEl = (row: string, col: string) => grid?.querySelector<HTMLElement>(`tr[data-node-id="${CSS.escape(row)}"] td[data-col="${CSS.escape(col)}"]`) ?? null;

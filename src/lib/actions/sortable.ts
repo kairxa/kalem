@@ -82,23 +82,109 @@ export function gridHitTest(cards: HTMLElement[], x: number, y: number): DropTar
   return { id, pos: x < hit.b.left + hit.b.width / 2 ? 'before' : 'after', row: hit.el };
 }
 
+interface SortableDrag {
+  id: string;
+  row: HTMLElement;
+  pointerId: number;
+  pointerType: string;
+  captureEl?: Element;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  active: boolean;
+  ghost?: HTMLElement;
+  indicator?: HTMLElement;
+  target: DropTarget | null;
+}
+
+function captureHandle(handle: Element | null, pointerId: number): Element | undefined {
+  if (!handle || typeof handle.setPointerCapture !== 'function') return undefined;
+  try {
+    handle.setPointerCapture(pointerId);
+    return handle;
+  } catch {
+    return undefined;
+  }
+}
+
+function releaseHandle(captureEl: Element | undefined, pointerId: number) {
+  if (!captureEl || typeof captureEl.releasePointerCapture !== 'function') return;
+  try {
+    captureEl.releasePointerCapture(pointerId);
+  } catch {
+    void 0;
+  }
+}
+
+function createGhost(row: HTMLElement, layout: SortableOptions['layout']): HTMLElement {
+  const b = row.getBoundingClientRect();
+  const ghost = row.cloneNode(true) as HTMLElement;
+  for (const el of [ghost, ...ghost.querySelectorAll('*')]) {
+    for (const attr of ['id', 'role', 'tabindex', 'data-testid', 'data-sortable-id', 'data-node-id']) el.removeAttribute(attr);
+  }
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.classList.add('sortable-ghost');
+  const width = layout === 'grid' ? { width: `${b.width}px`, height: `${b.height}px` } : { width: 'max-content', maxWidth: `${b.width}px` };
+  Object.assign(ghost.style, { position: 'fixed', left: '0', top: '0', ...width, margin: '0', pointerEvents: 'none', zIndex: '1000' });
+  document.body.append(ghost);
+  return ghost;
+}
+
+function createIndicator(container: HTMLElement, layout: SortableOptions['layout']): HTMLElement {
+  const indicator = document.createElement('div');
+  indicator.className = layout === 'grid' ? 'sortable-indicator grid' : 'sortable-indicator';
+  indicator.setAttribute('data-testid', 'drop-indicator');
+  Object.assign(indicator.style, { position: 'absolute', pointerEvents: 'none', display: 'none' });
+  container.append(indicator);
+  return indicator;
+}
+
+function positionIndicator(container: HTMLElement, ind: HTMLElement, target: DropTarget | null, layout: SortableOptions['layout']) {
+  if (!target) {
+    ind.style.display = 'none';
+    return;
+  }
+  const c = container.getBoundingClientRect();
+  const r = target.row.getBoundingClientRect();
+  const top = r.top - c.top + container.scrollTop;
+  ind.dataset.pos = target.pos;
+  ind.style.display = 'block';
+  if (layout === 'grid') {
+    const edge = target.pos === 'before' ? r.left - GRID_GUTTER - 1 : r.right + GRID_GUTTER - 1;
+    const whole = target.pos === 'inside';
+    Object.assign(ind.style, {
+      left: `${(whole ? r.left : edge) - c.left + container.scrollLeft}px`,
+      top: `${top}px`,
+      width: whole ? `${r.width}px` : '2px',
+      height: `${r.height}px`,
+    });
+    return;
+  }
+  const indent = parseFloat(getComputedStyle(target.row).paddingLeft) || 0;
+  ind.style.left = `${r.left - c.left + (target.pos === 'inside' ? 0 : indent)}px`;
+  ind.style.width = `${r.width - (target.pos === 'inside' ? 0 : indent)}px`;
+  if (target.pos === 'inside') {
+    ind.style.top = `${top}px`;
+    ind.style.height = `${r.height}px`;
+  } else {
+    ind.style.top = `${top + (target.pos === 'after' ? r.height : 0) - 1}px`;
+    ind.style.height = '2px';
+  }
+}
+
+function swallowClickOnce(container: HTMLElement) {
+  const swallow = (ev: Event) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+  };
+  container.addEventListener('click', swallow, { capture: true, once: true });
+  setTimeout(() => container.removeEventListener('click', swallow, { capture: true }), 0);
+}
+
 export function sortable(container: HTMLElement, options: SortableOptions): ActionReturn<SortableOptions> {
   let opts = options;
-  let drag: {
-    id: string;
-    row: HTMLElement;
-    pointerId: number;
-    pointerType: string;
-    captureEl?: Element;
-    x: number;
-    y: number;
-    dx: number;
-    dy: number;
-    active: boolean;
-    ghost?: HTMLElement;
-    indicator?: HTMLElement;
-    target: DropTarget | null;
-  } | null = null;
+  let drag: SortableDrag | null = null;
   let release: (() => void) | null = null;
 
   const rows = () => Array.from(container.querySelectorAll<HTMLElement>('[data-sortable-id]'));
@@ -118,21 +204,12 @@ export function sortable(container: HTMLElement, options: SortableOptions): Acti
     const row = el.closest<HTMLElement>('[data-sortable-id]');
     if (!row || !container.contains(row)) return;
     const b = row.getBoundingClientRect();
-    let captureEl: Element | undefined;
-    if (handle && typeof handle.setPointerCapture === 'function') {
-      try {
-        handle.setPointerCapture(e.pointerId);
-        captureEl = handle;
-      } catch {
-        captureEl = undefined;
-      }
-    }
     drag = {
       id: row.dataset.sortableId!,
       row,
       pointerId: e.pointerId,
       pointerType: e.pointerType,
-      captureEl,
+      captureEl: captureHandle(handle, e.pointerId),
       x: e.clientX,
       y: e.clientY,
       dx: e.clientX - b.left,
@@ -152,88 +229,31 @@ export function sortable(container: HTMLElement, options: SortableOptions): Acti
     if (!drag) return;
     drag.active = true;
     clearSelectionIn(container);
-    const b = drag.row.getBoundingClientRect();
-    const ghost = drag.row.cloneNode(true) as HTMLElement;
-    for (const el of [ghost, ...ghost.querySelectorAll('*')]) {
-      for (const attr of ['id', 'role', 'tabindex', 'data-testid', 'data-sortable-id', 'data-node-id']) el.removeAttribute(attr);
-    }
-    ghost.setAttribute('aria-hidden', 'true');
-    ghost.classList.add('sortable-ghost');
-    const width = opts.layout === 'grid' ? { width: `${b.width}px`, height: `${b.height}px` } : { width: 'max-content', maxWidth: `${b.width}px` };
-    Object.assign(ghost.style, { position: 'fixed', left: '0', top: '0', ...width, margin: '0', pointerEvents: 'none', zIndex: '1000' });
-    document.body.append(ghost);
-    const indicator = document.createElement('div');
-    indicator.className = opts.layout === 'grid' ? 'sortable-indicator grid' : 'sortable-indicator';
-    indicator.setAttribute('data-testid', 'drop-indicator');
-    Object.assign(indicator.style, { position: 'absolute', pointerEvents: 'none', display: 'none' });
-    container.append(indicator);
-    drag.ghost = ghost;
-    drag.indicator = indicator;
+    drag.ghost = createGhost(drag.row, opts.layout);
+    drag.indicator = createIndicator(container, opts.layout);
     drag.row.classList.add('sortable-source');
     document.body.classList.add('is-sorting');
   }
 
   function onPointerMove(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.pointerId) return;
-    if (drag.pointerType !== 'touch' && (e.buttons & 1) === 0) {
-      cancel();
-      return;
-    }
+    if (drag.pointerType !== 'touch' && (e.buttons & 1) === 0) return cancel();
     if (!drag.active) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < (opts.threshold ?? DRAG_THRESHOLD)) return;
       begin();
     }
     e.preventDefault();
     drag.ghost!.style.transform = `translate(${e.clientX - drag.dx + GHOST_OFFSET}px, ${e.clientY - drag.dy + GHOST_OFFSET}px)`;
-    autoScroll(e.clientY);
+    const s = scroller();
+    const b = s.getBoundingClientRect();
+    if (e.clientY < b.top + EDGE) s.scrollTop -= 8;
+    else if (e.clientY > b.bottom - EDGE) s.scrollTop += 8;
 
     const within = inside(dropArea(), e.clientX, e.clientY);
     const hit = !within ? null : opts.layout === 'grid' ? gridHitTest(rows(), e.clientX, e.clientY) : hitTest(rows(), e.clientY);
     const ok = hit && hit.id !== drag.id && (opts.canDrop?.(drag.id, hit.id, hit.pos) ?? true);
     drag.target = ok ? hit : null;
-    showIndicator(drag.target);
-  }
-
-  function showIndicator(target: DropTarget | null) {
-    const ind = drag?.indicator;
-    if (!ind) return;
-    if (!target) {
-      ind.style.display = 'none';
-      return;
-    }
-    const c = container.getBoundingClientRect();
-    const r = target.row.getBoundingClientRect();
-    const top = r.top - c.top + container.scrollTop;
-    ind.dataset.pos = target.pos;
-    ind.style.display = 'block';
-    if (opts.layout === 'grid') {
-      const edge = target.pos === 'before' ? r.left - GRID_GUTTER - 1 : r.right + GRID_GUTTER - 1;
-      const whole = target.pos === 'inside';
-      Object.assign(ind.style, {
-        left: `${(whole ? r.left : edge) - c.left + container.scrollLeft}px`,
-        top: `${top}px`,
-        width: whole ? `${r.width}px` : '2px',
-        height: `${r.height}px`,
-      });
-      return;
-    }
-    const indent = parseFloat(getComputedStyle(target.row).paddingLeft) || 0;
-    ind.style.left = `${r.left - c.left + (target.pos === 'inside' ? 0 : indent)}px`;
-    ind.style.width = `${r.width - (target.pos === 'inside' ? 0 : indent)}px`;
-    if (target.pos === 'inside') {
-      ind.style.top = `${top}px`;
-      ind.style.height = `${r.height}px`;
-    } else {
-      ind.style.top = `${top + (target.pos === 'after' ? r.height : 0) - 1}px`;
-      ind.style.height = '2px';
-    }
-  }
-
-  function autoScroll(y: number) {
-    const s = scroller();
-    const b = s.getBoundingClientRect();
-    if (y < b.top + EDGE) s.scrollTop -= 8;
-    else if (y > b.bottom - EDGE) s.scrollTop += 8;
+    if (drag.indicator) positionIndicator(container, drag.indicator, drag.target, opts.layout);
   }
 
   function onPointerUp(e: PointerEvent) {
@@ -241,12 +261,7 @@ export function sortable(container: HTMLElement, options: SortableOptions): Acti
     const { active, target, id } = drag;
     cleanup();
     if (!active) return;
-    const swallow = (ev: Event) => {
-      ev.stopPropagation();
-      ev.preventDefault();
-    };
-    container.addEventListener('click', swallow, { capture: true, once: true });
-    setTimeout(() => container.removeEventListener('click', swallow, { capture: true }), 0);
+    swallowClickOnce(container);
     if (target) opts.onDrop(id, target.id, target.pos);
   }
 
@@ -276,13 +291,7 @@ export function sortable(container: HTMLElement, options: SortableOptions): Acti
     release?.();
     release = null;
     if (drag) {
-      if (drag.captureEl && typeof drag.captureEl.releasePointerCapture === 'function') {
-        try {
-          drag.captureEl.releasePointerCapture(drag.pointerId);
-        } catch {
-          void 0;
-        }
-      }
+      releaseHandle(drag.captureEl, drag.pointerId);
       drag.ghost?.remove();
       drag.indicator?.remove();
       drag.row.classList.remove('sortable-source');

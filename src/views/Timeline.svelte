@@ -177,6 +177,18 @@
     });
   });
 
+  function scrollSlipIntoView(id: string) {
+    const at = lanes.flatMap((l) => l.slips).find((s) => !s.echo && s.item.id === id);
+    if (!scroller || !at) return;
+    const pane = slide ? room?.querySelector('[data-testid="timeline-margin-pane"]')?.getBoundingClientRect() : undefined;
+    const cover = pane ? Math.max(0, scroller.getBoundingClientRect().right - pane.left) + 12 : 0;
+    const view = Math.max(at.w + 16, scroller.clientWidth - GUTTER_W - cover);
+    const l = at.x - 4;
+    const visible = l >= scroller.scrollLeft + 8 && l + at.w <= scroller.scrollLeft + view;
+    const want = visible ? scroller.scrollLeft : l + at.w / 2 - view / 2;
+    scroller.scrollLeft = clearOfGutter(lanes, want, view, scroller.scrollWidth - scroller.clientWidth, { l, r: l + at.w });
+  }
+
   async function select(id: string | null, focus = true, openSheet = true) {
     timeline.selected = id;
     if (!id) return;
@@ -186,16 +198,7 @@
     if (home) toggleLane(home.id);
     await tick();
     const el = room?.querySelector<HTMLElement>(`[data-testid="timeline-slip"][data-id="${CSS.escape(id)}"]`);
-    const at = lanes.flatMap((l) => l.slips).find((s) => !s.echo && s.item.id === id);
-    if (scroller && at) {
-      const pane = slide ? room?.querySelector('[data-testid="timeline-margin-pane"]')?.getBoundingClientRect() : undefined;
-      const cover = pane ? Math.max(0, scroller.getBoundingClientRect().right - pane.left) + 12 : 0;
-      const view = Math.max(at.w + 16, scroller.clientWidth - GUTTER_W - cover);
-      const l = at.x - 4;
-      const visible = l >= scroller.scrollLeft + 8 && l + at.w <= scroller.scrollLeft + view;
-      const want = visible ? scroller.scrollLeft : l + at.w / 2 - view / 2;
-      scroller.scrollLeft = clearOfGutter(lanes, want, view, scroller.scrollWidth - scroller.clientWidth, { l, r: l + at.w });
-    }
+    scrollSlipIntoView(id);
     el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (focus) el?.focus({ preventScroll: true });
   }
@@ -266,74 +269,77 @@
     return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable || !!el.closest('[role="listbox"], [role="menu"], [role="dialog"]'));
   }
 
+  function handleTimelineArrow(e: KeyboardEvent): boolean {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      void select(nextItem(order, timeline.selected, e.key === 'ArrowRight' ? 1 : -1));
+      return true;
+    }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const current = lanes.flatMap((l) => l.slips).find((s) => !s.echo && s.item.id === timeline.selected) ?? null;
+      const next = nearestInLane(lanes, current, e.key === 'ArrowDown' ? 1 : -1);
+      if (next) {
+        e.preventDefault();
+        void select(next);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function handleTimelineEscape(e: KeyboardEvent) {
+    if (timeline.drawer) {
+      e.preventDefault();
+      setDrawer(null);
+    } else if (slide && ui.timelineSheet) {
+      e.preventDefault();
+      closeMargin();
+    } else if (timeline.selected) {
+      e.preventDefault();
+      timeline.selected = null;
+    }
+  }
+
+  const TIMELINE_KEY_ACTIONS: Record<string, () => void> = {
+    '[': () => stepEra(-1),
+    ']': () => stepEra(1),
+    '/': () => {
+      timeline.drawer = 'filter';
+    },
+    u: () => setDrawer('unscheduled'),
+    U: () => setDrawer('unscheduled'),
+    n: () => setDrawer('add'),
+    N: () => setDrawer('add'),
+    '?': () => {
+      timeline.sheet = 'guide';
+    },
+  };
+
+  function isUndoShortcut(e: KeyboardEvent): boolean {
+    return (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z';
+  }
+
+  function handleTimelineEnter(e: KeyboardEvent) {
+    if (!timeline.selected || (e.target as HTMLElement)?.dataset.testid !== 'timeline-slip') return;
+    e.preventDefault();
+    room?.querySelector<HTMLInputElement>('[data-testid="timeline-ledger-when"]')?.focus();
+  }
+
   function onkeydown(e: KeyboardEvent) {
-    if (e.defaultPrevented || e.isComposing || timeline.sheet || ui.modalOpen()) return;
-    const mod = e.ctrlKey || e.metaKey;
-    if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !typing(e)) {
+    if (e.defaultPrevented || e.isComposing || timeline.sheet || ui.modalOpen() || typing(e)) return;
+    if (isUndoShortcut(e)) {
       e.preventDefault();
       void timeline.undo();
       return;
     }
-    if (mod || e.altKey || typing(e)) return;
-    const current = lanes.flatMap((l) => l.slips).find((s) => !s.echo && s.item.id === timeline.selected) ?? null;
-    switch (e.key) {
-      case 'ArrowRight':
-      case 'ArrowLeft': {
-        e.preventDefault();
-        void select(nextItem(order, timeline.selected, e.key === 'ArrowRight' ? 1 : -1));
-        break;
-      }
-      case 'ArrowUp':
-      case 'ArrowDown': {
-        const next = nearestInLane(lanes, current, e.key === 'ArrowDown' ? 1 : -1);
-        if (next) {
-          e.preventDefault();
-          void select(next);
-        }
-        break;
-      }
-      case 'Enter':
-        if (timeline.selected && (e.target as HTMLElement)?.dataset.testid !== 'timeline-slip') return;
-        if (timeline.selected) {
-          e.preventDefault();
-          room?.querySelector<HTMLInputElement>('[data-testid="timeline-ledger-when"]')?.focus();
-        }
-        break;
-      case '[':
-      case ']':
-        e.preventDefault();
-        stepEra(e.key === ']' ? 1 : -1);
-        break;
-      case '/':
-        e.preventDefault();
-        timeline.drawer = 'filter';
-        break;
-      case 'u':
-      case 'U':
-        e.preventDefault();
-        setDrawer('unscheduled');
-        break;
-      case 'n':
-      case 'N':
-        e.preventDefault();
-        setDrawer('add');
-        break;
-      case '?':
-        e.preventDefault();
-        timeline.sheet = 'guide';
-        break;
-      case 'Escape':
-        if (timeline.drawer) {
-          e.preventDefault();
-          setDrawer(null);
-        } else if (slide && ui.timelineSheet) {
-          e.preventDefault();
-          closeMargin();
-        } else if (timeline.selected) {
-          e.preventDefault();
-          timeline.selected = null;
-        }
-        break;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (handleTimelineArrow(e)) return;
+    if (e.key === 'Enter') return handleTimelineEnter(e);
+    if (e.key === 'Escape') return handleTimelineEscape(e);
+    const action = Object.hasOwn(TIMELINE_KEY_ACTIONS, e.key) ? TIMELINE_KEY_ACTIONS[e.key] : undefined;
+    if (action) {
+      e.preventDefault();
+      action();
     }
   }
 </script>

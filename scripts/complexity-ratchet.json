@@ -10,12 +10,6 @@
     "ts_max_nested_callbacks": 3
   },
   "oxlint": {
-    "src/lib/actions/gridDrag.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/lib/actions/sortable.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "src/lib/ai/components/AiPanel.svelte": {
       "eslint(complexity)": 1
     },
@@ -150,18 +144,6 @@
     },
     "src/lib/writing/text.ts": {
       "eslint(complexity)": 1
-    },
-    "src/views/Corkboard.svelte": {
-      "eslint(complexity)": 1
-    },
-    "src/views/Outliner.svelte": {
-      "eslint(complexity)": 1
-    },
-    "src/views/Plot.svelte": {
-      "eslint(complexity)": 2
-    },
-    "src/views/Timeline.svelte": {
-      "eslint(complexity)": 2
     }
   },
   "file_lines": {
