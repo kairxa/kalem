@@ -4,7 +4,7 @@
   import type { EditorView, ViewUpdate } from '@codemirror/view';
   import { editorView } from '../../editor/codemirror';
   import { isComposing, isImeKey } from '../../editor/ime';
-  import { acceptSuggestion, rejectSuggestion, suggestionAt, type SuggestionKind } from '../../editor/suggestions';
+  import { acceptSuggestion, rejectSuggestion, suggestionAt, type Suggestion, type SuggestionKind } from '../../editor/suggestions';
   import { onViewUpdate } from '../../editor/viewUpdates';
   import { t, type MessageKey } from '../../i18n';
   import { editorSession } from '../../stores/editorSession.svelte';
@@ -44,83 +44,118 @@
     timer = setTimeout(measure, delay);
   }
 
+  function measureWidth(): { width: number; guessed: boolean } {
+    const drawn = barEl?.offsetWidth ?? 0;
+    if (drawn) known = { labels: labels(), width: drawn };
+    const guessed = !drawn && known.labels !== labels();
+    return { width: drawn || (guessed ? guess() : known.width), guessed };
+  }
+
+  function placeAroundProse(
+    v: EditorView,
+    a: { left: number; top: number; bottom: number },
+    b: { bottom: number },
+    right: number,
+    top: number,
+    bottom: number,
+    width: number,
+    lo: number,
+    hi: number,
+    minTop: number,
+  ): Placement | null {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const lineRects = [...v.contentDOM.querySelectorAll('.cm-line')].flatMap((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+    });
+    const hitsProse = (lx: number, ty: number) =>
+      lineRects.some((r) => lx < r.right + 2 && lx + width > r.left - 2 && ty < r.bottom + 2 && ty + BAR_H > r.top - 2);
+    const maxRight = Math.max(right, a.left);
+    const centre = (a.left + maxRight) / 2;
+    const cx = Math.max(lo, Math.min(centre - width / 2, Math.max(lo, hi - width)));
+    const belowTop = b.bottom + GAP;
+    const aboveTop = top - GAP - BAR_H;
+    if (belowTop + BAR_H <= vh - EDGE && !hitsProse(cx, belowTop)) {
+      return { left: cx, top: Math.max(minTop + EDGE, belowTop), below: true };
+    }
+    if (aboveTop >= minTop + EDGE && !hitsProse(cx, aboveTop)) {
+      return { left: cx, top: aboveTop, below: false };
+    }
+    return placeBubble({
+      first: { left: a.left, right: maxRight, top, bottom },
+      pitch: v.defaultLineHeight,
+      lastBottom: b.bottom,
+      width,
+      height: BAR_H,
+      viewport: { width: vw, height: vh },
+      minTop,
+    });
+  }
+
+  function trySidePlacement(
+    aLeft: number,
+    right: number,
+    content: DOMRect,
+    lineEndCoords: { right: number } | null,
+    sideY: number,
+    width: number,
+    lo: number,
+    hi: number,
+  ): Placement | null {
+    if (aLeft - content.left <= 32 && content.left - SIDE_GAP - width >= lo) {
+      return { left: Math.round(content.left - SIDE_GAP - width), top: sideY, below: false };
+    }
+    if (lineEndCoords && lineEndCoords.right - Math.max(right, aLeft) <= 90 && lineEndCoords.right + SIDE_GAP + width <= Math.min(hi, content.right)) {
+      return { left: Math.round(lineEndCoords.right + SIDE_GAP), top: sideY, below: false };
+    }
+    return null;
+  }
+
+  function visibleSuggestionCoords(v: EditorView, s: Suggestion) {
+    const a = v.coordsAtPos(s.from, 1) ?? v.coordsAtPos(s.from, -1);
+    const b = v.coordsAtPos(s.to, -1) ?? v.coordsAtPos(s.to, 1);
+    if (!a || !b) return null;
+    const multi = b.top - a.top > 2;
+    const top = multi ? a.top : Math.min(a.top, b.top);
+    const bottom = multi ? a.bottom : Math.max(a.bottom, b.bottom);
+    const desk = v.dom.closest('[data-testid="write-view"]')?.getBoundingClientRect();
+    const clip = v.dom.closest('.scroller')?.getBoundingClientRect() ?? desk;
+    if (bottom < 0 || top > window.innerHeight) return null;
+    if (clip && (bottom < clip.top + 4 || top > clip.bottom - 4)) return null;
+    return { a, b, multi, top, bottom, desk };
+  }
+
+  function readSuggestionPlacement(v: EditorView): { p: Placement; kind: Suggestion['kind']; guessed: boolean } | null {
+    if (!eligible(v)) return null;
+    const s = suggestionAt(v.state);
+    if (!s) return null;
+    const coords = visibleSuggestionCoords(v, s);
+    if (!coords) return null;
+    const { a, b, multi, top, bottom, desk } = coords;
+    const lineEnd = v.moveToLineBoundary(EditorSelection.cursor(s.from, 1), true, true).head;
+    const lineEndCoords = v.coordsAtPos(lineEnd, -1);
+    const right = multi ? (lineEndCoords ?? a).right : b.right;
+    const content = v.contentDOM.getBoundingClientRect();
+    const { width, guessed } = measureWidth();
+    const minTop = desk?.top ?? 0;
+    const lo = Math.max(EDGE, desk ? desk.left + EDGE : EDGE);
+    const hi = Math.min(window.innerWidth - EDGE, desk ? desk.right - EDGE : window.innerWidth - EDGE);
+    const sideY = Math.max(minTop + EDGE, Math.min(Math.round((top + bottom - BAR_H) / 2), window.innerHeight - BAR_H - EDGE));
+
+    const p =
+      trySidePlacement(a.left, right, content, lineEndCoords, sideY, width, lo, hi) ??
+      placeAroundProse(v, a, b, right, top, bottom, width, lo, hi, minTop);
+    return p ? { p, kind: s.kind, guessed } : null;
+  }
+
   function measure(): void {
     const view = editorView();
     if (!view || pointerDown || dismissed || !eligible(view)) return hide();
     view.requestMeasure({
       key: MEASURE,
-      read(v) {
-        if (!eligible(v)) return null;
-        const s = suggestionAt(v.state);
-        if (!s) return null;
-        const a = v.coordsAtPos(s.from, 1) ?? v.coordsAtPos(s.from, -1);
-        const b = v.coordsAtPos(s.to, -1) ?? v.coordsAtPos(s.to, 1);
-        if (!a || !b) return null;
-        let right = b.right;
-        if (b.top - a.top > 2) {
-          const end = v.moveToLineBoundary(EditorSelection.cursor(s.from, 1), true, true).head;
-          right = (v.coordsAtPos(end, -1) ?? a).right;
-        }
-        const desk = v.dom.closest('[data-testid="write-view"]')?.getBoundingClientRect();
-        const clip = v.dom.closest('.scroller')?.getBoundingClientRect() ?? desk;
-        const content = v.contentDOM.getBoundingClientRect();
-        const multi = b.top - a.top > 2;
-        const top = multi ? a.top : Math.min(a.top, b.top);
-        const bottom = multi ? a.bottom : Math.max(a.bottom, b.bottom);
-        if (bottom < 0 || top > window.innerHeight) return null;
-        if (clip && (bottom < clip.top + 4 || top > clip.bottom - 4)) return null;
-        const drawn = barEl?.offsetWidth ?? 0;
-        if (drawn) known = { labels: labels(), width: drawn };
-        const guessed = !drawn && known.labels !== labels();
-        const width = drawn || (guessed ? guess() : known.width);
-        const minTop = desk?.top ?? 0;
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        const lo = Math.max(EDGE, desk ? desk.left + EDGE : EDGE);
-        const hi = Math.min(vw - EDGE, desk ? desk.right - EDGE : vw - EDGE);
-        const clampY = (y: number) => Math.max(minTop + EDGE, Math.min(y, vh - BAR_H - EDGE));
-
-        const lineEnd = v.moveToLineBoundary(EditorSelection.cursor(s.from, 1), true, true).head;
-        const lineEndCoords = v.coordsAtPos(lineEnd, -1);
-        const sideY = clampY(Math.round((top + bottom - BAR_H) / 2));
-
-        let p: Placement | null = null;
-        if (a.left - content.left <= 32 && content.left - SIDE_GAP - width >= lo) {
-          p = { left: Math.round(content.left - SIDE_GAP - width), top: sideY, below: false };
-        } else if (lineEndCoords && lineEndCoords.right - Math.max(right, a.left) <= 90 && lineEndCoords.right + SIDE_GAP + width <= Math.min(hi, content.right)) {
-          p = { left: Math.round(lineEndCoords.right + SIDE_GAP), top: sideY, below: false };
-        }
-
-        if (!p) {
-          const lineRects = [...v.contentDOM.querySelectorAll('.cm-line')].flatMap((el) => {
-            const range = document.createRange();
-            range.selectNodeContents(el);
-            return [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
-          });
-          const hitsProse = (lx: number, ty: number) =>
-            lineRects.some((r) => lx < r.right + 2 && lx + width > r.left - 2 && ty < r.bottom + 2 && ty + BAR_H > r.top - 2);
-          const centre = (a.left + Math.max(right, a.left)) / 2;
-          const cx = Math.max(lo, Math.min(centre - width / 2, Math.max(lo, hi - width)));
-          const belowTop = b.bottom + GAP;
-          const aboveTop = top - GAP - BAR_H;
-          if (belowTop + BAR_H <= vh - EDGE && !hitsProse(cx, belowTop)) {
-            p = { left: cx, top: Math.max(minTop + EDGE, belowTop), below: true };
-          } else if (aboveTop >= minTop + EDGE && !hitsProse(cx, aboveTop)) {
-            p = { left: cx, top: aboveTop, below: false };
-          } else {
-            p = placeBubble({
-              first: { left: a.left, right: Math.max(right, a.left), top, bottom },
-              pitch: v.defaultLineHeight,
-              lastBottom: b.bottom,
-              width,
-              height: BAR_H,
-              viewport: { width: vw, height: vh },
-              minTop,
-            });
-          }
-        }
-        return p ? { p, kind: s.kind, guessed } : null;
-      },
+      read: readSuggestionPlacement,
       write(r) {
         if (!r) return hide();
         place = r.p;

@@ -190,6 +190,26 @@
     });
   }
 
+  function hideOnBlur(): void {
+    queueMicrotask(() => {
+      const view = editorView();
+      if (!view || !focusOk(view)) hide();
+    });
+  }
+
+  function needsBubbleReschedule(u: ViewUpdate): boolean {
+    return u.selectionSet || u.docChanged || u.focusChanged || u.geometryChanged;
+  }
+
+  function shouldSkipHiddenUpdate(u: ViewUpdate): boolean {
+    return !shown && (!u.selectionSet || u.state.selection.main.empty) && !u.focusChanged;
+  }
+
+  function bubbleDelay(formatting: boolean, focusChanged: boolean): number {
+    if (formatting) return AFTER_FORMAT_MS;
+    return shown || focusChanged ? 0 : SETTLE_MS;
+  }
+
   function onUpdate(u: ViewUpdate): void {
     if (u.transactions.some((tr) => tr.isUserEvent('select.search'))) {
       suppressed = true;
@@ -199,22 +219,13 @@
       if (u.selectionSet || u.docChanged) suppressed = false;
       else return;
     }
-    if (!shown && (!u.selectionSet || u.state.selection.main.empty) && !u.focusChanged) return;
+    if (shouldSkipHiddenUpdate(u)) return;
     if (isComposing(u.view)) return hide();
     const formatting = u.transactions.some((tr) => tr.isUserEvent('input.format'));
     if (u.docChanged && !formatting) return hide();
-    if (u.focusChanged && !u.view.hasFocus) {
-      queueMicrotask(() => {
-        const view = editorView();
-        if (!view || !focusOk(view)) hide();
-      });
-      return;
-    }
+    if (u.focusChanged && !u.view.hasFocus) return hideOnBlur();
     if (u.state.selection.main.empty) return hide();
-    if (u.selectionSet || u.docChanged || u.focusChanged || u.geometryChanged) {
-      if (pointerDown) return;
-      schedule(formatting ? AFTER_FORMAT_MS : shown || u.focusChanged ? 0 : SETTLE_MS);
-    }
+    if (needsBubbleReschedule(u) && !pointerDown) schedule(bubbleDelay(formatting, u.focusChanged));
   }
 
   function run(item: FormatItem): void {

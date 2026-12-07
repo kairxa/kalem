@@ -161,19 +161,24 @@
 
   const answer = $derived(aiTasks.answer);
   const placedCount = $derived(aiTasks.rows.filter((r) => r.outcome === 'placed').length);
+  function unmarkResultText(n: number): string {
+    return n === 0 ? ta('ai.result.removedNone') : n === 1 ? ta('ai.result.removedOne') : ta('ai.result.removed', { n: formatInt(n) });
+  }
+
+  function placedResultText(task: typeof t, count: number): string {
+    if (task === 'edit') return count === 1 ? ta('ai.result.editsOne') : ta('ai.result.edits', { n: formatInt(count) });
+    if (task === 'feedback' || task === 'continuity') return count === 1 ? ta('ai.result.notesOne') : ta('ai.result.notes', { n: formatInt(count) });
+    return '';
+  }
+
   const resultText = $derived.by((): string => {
     const s = aiTasks.state;
     const a = answer;
-    if (t === 'unmark') {
-      const n = aiTasks.removed ?? 0;
-      return n === 0 ? ta('ai.result.removedNone') : n === 1 ? ta('ai.result.removedOne') : ta('ai.result.removed', { n: formatInt(n) });
-    }
+    if (t === 'unmark') return unmarkResultText(aiTasks.removed ?? 0);
     if (s === 'cancelled' && (aiTasks.stopped || !a?.failure)) return ta('ai.result.cancelled');
     if (a?.failure && s !== 'done' && s !== 'empty' && s !== 'partial') return failureText(a.failure);
     if (s === 'empty') return ta('ai.result.empty');
-    if (t === 'edit') return placedCount === 1 ? ta('ai.result.editsOne') : ta('ai.result.edits', { n: formatInt(placedCount) });
-    if (t === 'feedback' || t === 'continuity') return placedCount === 1 ? ta('ai.result.notesOne') : ta('ai.result.notes', { n: formatInt(placedCount) });
-    return '';
+    return placedResultText(t, placedCount);
   });
   const failedTitles = $derived((answer?.failed ?? []).map((f) => aiTasks.title(f.id)).join(', '));
 

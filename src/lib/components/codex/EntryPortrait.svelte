@@ -44,13 +44,19 @@
     imgSize = null;
   });
 
+  function naturalImageSize(): [number, number] {
+    if (imgSize) return imgSize;
+    const img = frameEl?.querySelector('img');
+    const nw = (img && img.naturalWidth > 0 ? img.naturalWidth : assetMeta?.width) ?? 0;
+    const nh = (img && img.naturalHeight > 0 ? img.naturalHeight : assetMeta?.height) ?? 0;
+    return [nw, nh];
+  }
+
   function containBox(): { left: number; top: number; width: number; height: number } {
     const fw = frameEl?.clientWidth ?? 0;
     const fh = frameEl?.clientHeight ?? 0;
     if (!fw || !fh) return { left: 0, top: 0, width: 1, height: 1 };
-    const img = frameEl?.querySelector('img');
-    const nw = (imgSize?.[0] ?? (img && img.naturalWidth > 0 ? img.naturalWidth : assetMeta?.width)) ?? 0;
-    const nh = (imgSize?.[1] ?? (img && img.naturalHeight > 0 ? img.naturalHeight : assetMeta?.height)) ?? 0;
+    const [nw, nh] = naturalImageSize();
     if (!nw || !nh) return { left: 0, top: 0, width: fw, height: fh };
     const scale = Math.min(fw / nw, fh / nh);
     const width = nw * scale;

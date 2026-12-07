@@ -158,23 +158,40 @@
 
   const printable = (e: KeyboardEvent) => e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
 
+  function keydownClosed(e: KeyboardEvent) {
+    const k = e.key;
+    if (k === 'Enter' || k === ' ' || k === 'ArrowDown' || k === 'ArrowUp') {
+      e.preventDefault();
+      void show(chosen);
+    } else if (k === 'Home' || k === 'End') {
+      e.preventDefault();
+      void show(k === 'Home' ? first() : last());
+    } else if (printable(e)) {
+      e.preventDefault();
+      void show(chosen).then(() => typeahead(e.key));
+    }
+  }
+
+  function moveByPage(dir: 1 | -1) {
+    const to = Math.max(0, Math.min(options.length - 1, active + dir * PAGE));
+    const hit = scan(to, dir);
+    move(hit >= 0 ? hit : scan(to, dir === 1 ? -1 : 1));
+  }
+
+  function handleOpenTypeKey(e: KeyboardEvent) {
+    if (e.key === ' ' && (!typed || Date.now() - typedAt > TYPE_MS)) {
+      e.preventDefault();
+      choose(active);
+    } else if (printable(e)) {
+      e.preventDefault();
+      typeahead(e.key);
+    }
+  }
+
   function keydown(e: KeyboardEvent) {
     onkeydown?.(e);
     if (e.defaultPrevented || disabled || e.isComposing || e.keyCode === 229) return;
-    if (!open) {
-      const k = e.key;
-      if (k === 'Enter' || k === ' ' || k === 'ArrowDown' || k === 'ArrowUp') {
-        e.preventDefault();
-        void show(chosen);
-      } else if (k === 'Home' || k === 'End') {
-        e.preventDefault();
-        void show(k === 'Home' ? first() : last());
-      } else if (printable(e)) {
-        e.preventDefault();
-        void show(chosen).then(() => typeahead(e.key));
-      }
-      return;
-    }
+    if (!open) return keydownClosed(e);
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
@@ -194,14 +211,10 @@
         move(last());
         break;
       case 'PageDown':
-      case 'PageUp': {
+      case 'PageUp':
         e.preventDefault();
-        const dir = e.key === 'PageDown' ? 1 : -1;
-        const to = Math.max(0, Math.min(options.length - 1, active + dir * PAGE));
-        const hit = scan(to, dir);
-        move(hit >= 0 ? hit : scan(to, dir === 1 ? -1 : 1));
+        moveByPage(e.key === 'PageDown' ? 1 : -1);
         break;
-      }
       case 'Enter':
         e.preventDefault();
         choose(active);
@@ -216,13 +229,7 @@
         hide();
         break;
       default:
-        if (e.key === ' ' && (!typed || Date.now() - typedAt > TYPE_MS)) {
-          e.preventDefault();
-          choose(active);
-        } else if (printable(e)) {
-          e.preventDefault();
-          typeahead(e.key);
-        }
+        handleOpenTypeKey(e);
     }
   }
 

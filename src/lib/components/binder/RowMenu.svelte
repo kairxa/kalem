@@ -277,18 +277,23 @@
     menu?.querySelector<HTMLButtonElement>(`[data-group-head="${id}"]`)?.focus();
   }
 
+  function focusNavItem(key: string, list: HTMLButtonElement[], i: number): boolean {
+    if (key === 'ArrowDown') list[(i + 1) % list.length]?.focus();
+    else if (key === 'ArrowUp') list[(i - 1 + list.length) % list.length]?.focus();
+    else if (key === 'Home') list[0]?.focus();
+    else if (key === 'End') list.at(-1)?.focus();
+    else return false;
+    return true;
+  }
+
   function onkeydown(e: KeyboardEvent) {
     const list = focusables();
     const el = document.activeElement as HTMLButtonElement;
-    const i = list.indexOf(el);
     const head = el?.dataset.groupHead;
     const inGroup = el?.dataset.group;
     if (e.key === 'Escape') onclose('escape');
     else if (e.key === 'Tab') onclose('tab');
-    else if (e.key === 'ArrowDown') list[(i + 1) % list.length]?.focus();
-    else if (e.key === 'ArrowUp') list[(i - 1 + list.length) % list.length]?.focus();
-    else if (e.key === 'Home') list[0]?.focus();
-    else if (e.key === 'End') list.at(-1)?.focus();
+    else if (focusNavItem(e.key, list, list.indexOf(el))) void 0;
     else if (e.key === 'ArrowRight' && head) void unfold(head, true);
     else if (e.key === 'ArrowLeft' && (inGroup || head)) void fold((inGroup ?? head)!);
     else return;

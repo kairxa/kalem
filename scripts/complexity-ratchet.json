@@ -10,45 +10,15 @@
     "ts_max_nested_callbacks": 3
   },
   "oxlint": {
-    "src/lib/ai/components/AiPanel.svelte": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/components/binder/RowMenu.svelte": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/components/board/text.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/components/codex/EntryPortrait.svelte": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/components/family/FamilyPanel.svelte": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/components/format/FormatBubble.svelte": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/components/format/SuggestionBar.svelte": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/components/history/labels.ts": {
-      "eslint(eqeqeq)": 1
-    },
     "src/lib/components/margin/MarginNotes.svelte": {
       "eslint(complexity)": 1
     },
     "src/lib/components/names/names.ts": {
       "eslint(complexity)": 1
     },
-    "src/lib/components/ui/Select.svelte": {
-      "eslint(complexity)": 1
-    },
     "src/lib/ipc/index.ts": {
       "eslint(complexity)": 1,
       "eslint(max-lines)": 1
-    },
-    "src/lib/mobile/MobileCommentComposer.svelte": {
-      "eslint(complexity)": 1
     },
     "src/lib/names/family.ts": {
       "eslint(complexity)": 1

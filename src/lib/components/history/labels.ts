@@ -30,7 +30,7 @@ export function restoreWhat(v: Version): string {
 }
 
 export function reasonLabel(v: Version): string | null {
-  if (v.kind == 'apply') return v.title?.trim() || null;
+  if (v.kind === 'apply') return v.title?.trim() || null;
   if (v.kind !== 'checkpoint' || !v.reason) return null;
   return t(`history.reason.${v.reason}` as MessageKey);
 }

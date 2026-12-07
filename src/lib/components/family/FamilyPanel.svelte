@@ -305,24 +305,33 @@
     if (i >= 0) toggleLock(slot, c.parts[i]);
   }
 
+  function navActiveIndex(key: string, current: number, n: number): number | null {
+    if (!n) return null;
+    if (key === 'ArrowDown') return Math.min(n - 1, current + 1);
+    if (key === 'ArrowUp') return Math.max(0, current - 1);
+    if (key === 'Home') return 0;
+    if (key === 'End') return n - 1;
+    return null;
+  }
+
   function onListKey(e: KeyboardEvent, slot: Slot) {
     if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
     const n = slot.candidates.length;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (key === 'ArrowDown' && n) slot.active = Math.min(n - 1, slot.active + 1);
-    else if (key === 'ArrowUp' && n) slot.active = Math.max(0, slot.active - 1);
-    else if (key === 'Home' && n) slot.active = 0;
-    else if (key === 'End' && n) slot.active = n - 1;
-    else if (key === 'Enter' && n) void choose(slot, slot.active);
+    const moved = navActiveIndex(key, slot.active, n);
+    if (moved !== null) {
+      slot.active = moved;
+      e.preventDefault();
+      document.getElementById(`${uid}-c${slot.key}-${slot.active}`)?.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
+    if (key === 'Enter' && n) void choose(slot, slot.active);
     else if (key === 's' && n) void names.toggleStar($state.snapshot(slot.candidates[slot.active]));
     else if (key === 'l') lockByKey(slot, 'given');
     else if (key === 'f') lockByKey(slot, 'family');
     else if (key === 'r') void ask(slot);
     else return;
     e.preventDefault();
-    if (key.startsWith('Arrow') || key === 'Home' || key === 'End') {
-      document.getElementById(`${uid}-c${slot.key}-${slot.active}`)?.scrollIntoView?.({ block: 'nearest' });
-    }
   }
 
   function fromEntry(code: string, list = cultures): GeneratedName | null {

@@ -275,6 +275,26 @@
     }
   }
 
+  function finishNoteSubmit(
+    view: NonNullable<ReturnType<typeof editorView>>,
+    current: NonNullable<typeof req>,
+    id: string,
+    caretPos: number,
+  ): void {
+    view.dispatch({
+      selection: { anchor: caretPos, head: caretPos },
+      effects: setNoteFocus.of(id),
+    });
+    if (view.hasFocus) view.contentDOM.blur();
+    notes.refresh(view);
+    mobile.clearCommentDraft(current);
+    text = '';
+    errorMsg = '';
+    opener = null;
+    mobile.closeCommentComposer();
+    if (!settings.notesInline) mobile.openMargin(id);
+  }
+
   function submit(): void {
     const current = req;
     const view = editorView();
@@ -300,18 +320,7 @@
         setFootnoteText(view, res.label, clean);
         const fn = dialectOf(view.state).footnotes.find((f) => f.id === res.id);
         const refTo = Math.min(view.state.doc.length, fn?.refs[0]?.to ?? to);
-        view.dispatch({
-          selection: { anchor: refTo, head: refTo },
-          effects: setNoteFocus.of(res.id),
-        });
-        if (view.hasFocus) view.contentDOM.blur();
-        notes.refresh(view);
-        mobile.clearCommentDraft(current);
-        text = '';
-        errorMsg = '';
-        opener = null;
-        mobile.closeCommentComposer();
-        if (!settings.notesInline) mobile.openMargin(res.id);
+        finishNoteSubmit(view, current, res.id, refTo);
         return;
       }
       errorMsg = t('mobile.commentFailed');
@@ -323,20 +332,7 @@
       setCommentText(view, res.id, clean);
       const created = dialectOf(view.state).comments.find((c) => c.id === res.id);
       const endPos = Math.min(view.state.doc.length, created?.to ?? to);
-      view.dispatch({
-        selection: { anchor: endPos, head: endPos },
-        effects: setNoteFocus.of(res.id),
-      });
-      if (view.hasFocus) view.contentDOM.blur();
-      notes.refresh(view);
-      mobile.clearCommentDraft(current);
-      text = '';
-      errorMsg = '';
-      opener = null;
-      mobile.closeCommentComposer();
-      if (!settings.notesInline) {
-        mobile.openMargin(res.id);
-      }
+      finishNoteSubmit(view, current, res.id, endPos);
       return;
     }
     errorMsg = t('mobile.commentFailed');
