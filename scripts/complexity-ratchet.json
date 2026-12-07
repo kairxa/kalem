@@ -29,11 +29,6 @@
       "eslint(complexity)": 1,
       "eslint(max-lines)": 1
     },
-    "src/lib/codex/family-layout.ts": {
-      "eslint(complexity)": 2,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 2
-    },
     "src/lib/components/binder/Binder.svelte": {
       "eslint(complexity)": 2
     },
