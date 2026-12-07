@@ -1,32 +1,39 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { longPress } from '../../actions/longPress';
   import { unfold } from '../../actions/motion';
   import { t } from '../../i18n';
   import type { BinderNode, PlotlineDef, PlotStructure } from '../../ipc';
-  import { beatName, beatOf, fieldValueLabel, templateName, type BeatPlace } from '../../plot/beats';
+  import { beatName, templateName, type BeatPlace } from '../../plot/beats';
   import type { Dye } from '../../plot/dyes';
   import { NO_PLOTLINE, rowsOf, type Column, type GridModel } from '../../plot/grid';
   import { spanLabel } from '../../plot/pacing';
   import { binder } from '../../stores/binder.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
-  import { displayValue, listValue } from '../../stores/fields';
+  import { listValue } from '../../stores/fields';
   import { plot } from '../../stores/plot.svelte';
   import { project } from '../../stores/project.svelte';
   import { settings } from '../../stores/settings.svelte';
   import { formatCount, formatNumber, stats } from '../../stores/stats.svelte';
-  import { findTag, sameTag, tagName } from '../../stores/tags';
   import { ui } from '../../stores/ui.svelte';
-  import RowMenu, { type MenuItem } from '../binder/RowMenu.svelte';
+  import type { MenuItem } from '../binder/RowMenu.svelte';
   import { scenesText, totalText } from '../board/text';
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
   import type { SelectOption } from '../ui/select';
-  import { sheetKeys, viewModal } from '../ui/sheet';
   import PlanSwitch from './PlanSwitch.svelte';
-  import { columnLabel, sceneWhen } from './grid/labels';
-  import Inspector from './margin/Inspector.svelte';
-  import Margin from './margin/Margin.svelte';
+  import { columnLabel } from './grid/labels';
+  import PhonePlotCard from './phone/PhonePlotCard.svelte';
+  import PhonePlotSheets from './phone/PhonePlotSheets.svelte';
+  import {
+    buildPhoneCardMenu,
+    buildPhoneCardView,
+    chapterWordCount,
+    onBackEvent,
+    resolveCreateSceneRow,
+    sanitizePhoneRename,
+    sanitizePhoneSceneTitle,
+    scenesForPhoneColumn,
+  } from './phone/phonePlotHelpers';
 
   let {
     model,
@@ -76,9 +83,6 @@
 
   const uid = $props.id();
   let scroller = $state<HTMLElement>();
-  let pacingSheet = $state<HTMLElement | null>(null);
-  let inspectorSheet = $state<HTMLElement | null>(null);
-  let inspectorRef = $state<{ flush: () => Promise<boolean> }>();
   let sheetOpener: HTMLElement | null = null;
   let filterLine = $state<string | null>(null);
   let pacingOpen = $state(false);
@@ -186,59 +190,18 @@
     onselect(id);
   }
 
-  let dismissingInspector = false;
-
-  async function dismissInspector(openAfter?: string): Promise<void> {
-    if (dismissingInspector) return;
-    dismissingInspector = true;
-    try {
-      const ok = inspectorRef ? await inspectorRef.flush() : true;
-      if (!ok) return;
-      onselect(null);
-      if (openAfter) {
-        sheetOpener = null;
-        onopen(openAfter);
-      } else {
-        restoreOpener();
-      }
-    } finally {
-      dismissingInspector = false;
+  function finishDismissInspector(openAfter?: string): void {
+    onselect(null);
+    if (openAfter) {
+      sheetOpener = null;
+      onopen(openAfter);
+    } else {
+      restoreOpener();
     }
   }
 
-  $effect(() => {
-    if (pacingOpen && pacingSheet) {
-      pacingSheet.querySelector<HTMLElement>('[data-testid="plot-phone-sheet-close"]')?.focus({ preventScroll: true });
-    }
-  });
-
-  $effect(() => {
-    if (selected && inspectorSheet) {
-      inspectorSheet.querySelector<HTMLElement>('[data-testid="plot-inspector-close"]')?.focus({ preventScroll: true });
-    }
-  });
-
-  function scenesForColumn(col: Column): BinderNode[] {
-    if (!model) return [];
-    const list = col.scenes.map((id) => model.nodes.get(id)).filter((n): n is BinderNode => !!n);
-    if (filterLine === null) return list;
-    return list.filter((n) => rowsOf(n, known).includes(filterLine!));
-  }
-
-  function chapterCount(col: Column): number {
-    if (!model) return 0;
-    let total = 0;
-    for (const id of col.scenes) {
-      const n = model.nodes.get(id);
-      if (n) total += stats.pick(n.counts);
-    }
-    return total;
-  }
-
-  function plotlineName(id: string): string {
-    if (id === NO_PLOTLINE) return t('plot.noPlotline');
-    return plotlines.find((p) => p.id === id)?.name?.trim() || id;
-  }
+  const scenesForColumn = (col: Column) => scenesForPhoneColumn(model, col, filterLine, known);
+  const chapterCount = (col: Column) => chapterWordCount(model, col, (c) => stats.pick(c));
 
   function onCardTap(node: BinderNode): void {
     if (armedBeat && structure) {
@@ -257,66 +220,23 @@
   }
 
   function cardMenu(node: BinderNode): MenuItem[] {
-    const id = node.id;
-    const row = rowsOf(node, known)[0];
-    const has = new Set(listValue(node.meta.plotlines).map((x) => x.trim()));
-    const items: MenuItem[] = [
-      { id: 'open', label: t('plot.menu.open'), run: () => onopen(id) },
-      { id: 'inspect', label: t('plot.phone.inspect'), run: () => openInspectorSheet(id) },
-      {
-        id: 'rename',
-        label: t('plot.menu.rename'),
-        run: () => {
-          renamingId = id;
-          renameDraft = node.title;
-        },
+    return buildPhoneCardMenu(node, {
+      known,
+      plotlines,
+      structure,
+      order: model?.order,
+      onOpen: onopen,
+      onInspect: openInspectorSheet,
+      onRename: (id, title) => {
+        renamingId = id;
+        renameDraft = title;
       },
-    ];
-    if (plotlines.length) {
-      items.push({
-        kind: 'group',
-        id: 'plotlines',
-        label: t('plot.menu.plotlines'),
-        multi: true,
-        choices: plotlines.map((p) => ({
-          id: p.id,
-          label: p.name?.trim() || p.id,
-          checked: has.has(p.id),
-          run: () => togglePlotline(id, p.id),
-        })),
-      });
-    }
-    if (structure) {
-      const beat = beatOf(node);
-      items.push({
-        kind: 'group',
-        id: 'beat',
-        label: t('plot.menu.beat'),
-        value: beat ? fieldValueLabel(structure, 'beat', beat) : undefined,
-        choices: [
-          ...structure.beats.map((b) => ({
-            id: b.id,
-            label: beatName(b, structure.template),
-            checked: beat === b.id,
-            run: () => void plot.placeBeat(b.id, id, structure),
-          })),
-          {
-            id: 'none',
-            label: t('editor.beatNone'),
-            checked: !beat,
-            run: () => void plot.clearBeat(id, structure),
-          },
-        ],
-      });
-    }
-    if (model?.order === 'manuscript') {
-      items.push(
-        { id: 'earlier', label: t('plot.menu.earlier'), separator: true, run: () => void plot.keyMove({ id, row }, 'earlier') },
-        { id: 'later', label: t('plot.menu.later'), run: () => void plot.keyMove({ id, row }, 'later') },
-      );
-    }
-    items.push({ id: 'trash', label: t('plot.menu.trash'), danger: true, separator: true, run: () => void binder.trash(id) });
-    return items;
+      onTogglePlotline: togglePlotline,
+      onPlaceBeat: (beatId, sceneId, st) => void plot.placeBeat(beatId, sceneId, st),
+      onClearBeat: (sceneId, st) => void plot.clearBeat(sceneId, st),
+      onMoveOrder: (id, row, dir) => void plot.keyMove({ id, row }, dir),
+      onTrash: (id) => void binder.trash(id),
+    });
   }
 
   async function commitRename(id: string, save: boolean): Promise<void> {
@@ -326,7 +246,7 @@
       renameDraft = '';
       return;
     }
-    const next = renameDraft.replace(/\s+/g, ' ').trim();
+    const next = sanitizePhoneRename(renameDraft);
     if (!next) {
       renamingId = null;
       renameDraft = '';
@@ -368,12 +288,11 @@
 
   async function commitScene(colKey: string): Promise<void> {
     if (submittingScene) return;
-    const title = sceneDraft.replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
+    const title = sanitizePhoneSceneTitle(sceneDraft);
     if (!title) return;
     submittingScene = true;
     try {
-      const row = filterLine !== null ? filterLine : (plotlines[0]?.id ?? NO_PLOTLINE);
-      const id = await plot.create(colKey, row, title);
+      const id = await plot.create(colKey, resolveCreateSceneRow(filterLine, plotlines), title);
       if (id && addingIn === colKey) {
         sceneDrafts.delete(colKey);
         addingIn = null;
@@ -404,13 +323,6 @@
     } finally {
       submittingPlotline = false;
     }
-  }
-
-  function onBackEvent(handler: () => void) {
-    return (el: HTMLElement) => {
-      el.addEventListener('kalem-back', handler);
-      return () => el.removeEventListener('kalem-back', handler);
-    };
   }
 
   async function scrollToCard(id: string): Promise<void> {
@@ -695,120 +607,32 @@
           {#if list.length}
             <ul class="p-cards">
               {#each list as node (node.id)}
-                {@const rows = rowsOf(node, known)}
-                {@const prim = rows[0]}
-                {@const dye = dyes.get(prim) ?? 'nezumi'}
-                {@const status = findTag(statuses, node.status)}
-                {@const statusText = status ? tagName(status, 'status') : t('status.none')}
-                {@const count = stats.pick(node.counts)}
-                {@const stub = sameTag(node.status, 'idea') && count === 0}
-                {@const countText = stub ? t('plot.stub') : formatCount(count, stats.unit)}
-                {@const beatId = beatOf(node)}
-                {@const beatDef = beatId && structure ? structure.beats.find((b) => b.id === beatId) : null}
-                {@const synopsis = node.synopsis?.trim() ?? ''}
-                {@const when = sceneWhen(displayValue(node.meta.story_date), displayValue(node.meta.story_sort))}
-                {@const pov = displayValue(node.meta.pov).trim()}
-                {@const isOpen = editorSession.activeId === node.id}
-                <li
-                  class="pc c-{dye}"
-                  class:stub
-                  class:arming={!!armedBeat}
-                  class:is-open={isOpen}
-                  class:lit={highlightId === node.id}
-                  class:menu-open={menuId === node.id}
-                  data-testid="plot-phone-card"
-                  data-id={node.id}
-                  data-beat={beatId ?? undefined}
-                >
-                  {#if isOpen}
-                    <span class="pc-open-tag" data-testid="plot-open-tag">{t('board.openTag')}</span>
-                  {/if}
-                  {#if renamingId === node.id}
-                    <div class="pc-rename-wrap">
-                      <input
-                        class="pc-rename"
-                        data-testid="plot-card-rename"
-                        aria-label={t('binder.renameLabel', { title: node.title })}
-                        maxlength="200"
-                        bind:value={renameDraft}
-                        {@attach onBackEvent(() => void commitRename(node.id, true))}
-                        onkeydown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            void commitRename(node.id, true);
-                          } else if (e.key === 'Escape') {
-                            e.preventDefault();
-                            void commitRename(node.id, false);
-                          }
-                        }}
-                        onblur={() => void commitRename(node.id, true)}
-                        {@attach (el: HTMLInputElement) => {
-                          el.focus();
-                          el.select();
-                        }}
-                      />
-                    </div>
-                  {:else}
-                    <button
-                      type="button"
-                      class="pc-main"
-                      data-testid="plot-phone-card-open"
-                      onclick={() => onCardTap(node)}
-                      use:longPress={{ enabled: renamingId !== node.id && !armedBeat, onPress: () => (menuId = node.id) }}
-                    >
-                      {#if beatDef && structure}
-                        <span class="pc-beat" data-testid="plot-card-beat">
-                          <i aria-hidden="true"></i>
-                          <span>{beatName(beatDef, structure.template)}</span>
-                        </span>
-                      {/if}
-                      <span class="pc-title" data-testid="plot-card-title">{node.title}</span>
-                      <span class="pc-rule" aria-hidden="true"></span>
-                      {#if settings.plotSynopses}
-                        <span class="pc-syn" class:empty={!synopsis} data-testid="plot-card-synopsis">
-                          {synopsis || t('plot.noSynopsis')}
-                        </span>
-                      {/if}
-                      <span class="pc-foot">
-                        <span class="pc-st c-{status?.color ?? 'none'}" class:unset={!status} data-testid="plot-card-status">
-                          <i aria-hidden="true"></i><span>{statusText}</span>
-                        </span>
-                        {#if prim !== NO_PLOTLINE}
-                          <span class="pc-pl c-{dye}">
-                            <i aria-hidden="true"></i><span>{plotlineName(prim)}{rows.length > 1 ? ` +${rows.length - 1}` : ''}</span>
-                          </span>
-                        {/if}
-                        <span class="pc-w" data-testid="plot-card-count">{countText}</span>
-                      </span>
-                      {#if pov || when.text}
-                        <span class="pc-cue">
-                          {#if pov}<b>{pov}</b>{/if}{#if pov && when.text}{' · '}{/if}{#if when.text}<span>{when.text}</span>{/if}
-                        </span>
-                      {/if}
-                    </button>
-                  {/if}
-                  <div class="pc-act">
-                    <button
-                      type="button"
-                      class="pc-more"
-                      data-testid="plot-phone-card-menu"
-                      aria-label={t('plot.menu.label', { name: node.title })}
-                      aria-haspopup="menu"
-                      aria-expanded={menuId === node.id}
-                      onclick={() => (menuId = menuId === node.id ? null : node.id)}
-                    >
-                      <Icon name="more" size={16} />
-                    </button>
-                    {#if menuId === node.id}
-                      <RowMenu
-                        label={t('plot.menu.label', { name: node.title })}
-                        testid="plot-card-menu"
-                        items={cardMenu(node)}
-                        onclose={() => (menuId = null)}
-                      />
-                    {/if}
-                  </div>
-                </li>
+                {@const view = buildPhoneCardView(node, {
+                  known,
+                  plotlines,
+                  dyes,
+                  statuses,
+                  structure,
+                  unit: stats.unit,
+                  pickCount: (c) => stats.pick(c),
+                })}
+                <PhonePlotCard
+                  {node}
+                  {view}
+                  showSynopses={settings.plotSynopses}
+                  armed={!!armedBeat}
+                  isOpen={editorSession.activeId === node.id}
+                  lit={highlightId === node.id}
+                  renaming={renamingId === node.id}
+                  {renameDraft}
+                  menuOpen={menuId === node.id}
+                  menuItems={menuId === node.id ? cardMenu(node) : null}
+                  ontap={() => onCardTap(node)}
+                  onmenuopen={(open) => (menuId = open ? node.id : null)}
+                  onmenuclose={() => (menuId = null)}
+                  onrenamedraft={(value) => (renameDraft = value)}
+                  oncommitrename={(save) => void commitRename(node.id, save)}
+                />
               {/each}
             </ul>
           {:else}
@@ -822,97 +646,38 @@
   {/if}
 </div>
 
-{#if pacingOpen && !selected && model}
-  <div class="p-scrim" role="presentation" onclick={closePacingSheet}></div>
-  <div
-    class="p-sheet"
-    role="dialog"
-    aria-modal="true"
-    aria-label={t('plot.phone.pacing')}
-    tabindex="-1"
-    data-testid="plot-phone-pacing-sheet"
-    bind:this={pacingSheet}
-    {@attach viewModal}
-    onkeydown={(e) => sheetKeys(e, pacingSheet, closePacingSheet)}
-  >
-    <div class="p-sheet-head">
-      <span class="p-sheet-title">{t('plot.phone.pacing')}</span>
-      <button
-        type="button"
-        class="p-sheet-close"
-        data-testid="plot-phone-sheet-close"
-        aria-label={t('mobile.closeSheet')}
-        onclick={closePacingSheet}
-      >
-        <Icon name="close" size={16} />
-      </button>
-    </div>
-    <div class="p-sheet-body">
-      <Margin
-        {model}
-        {structure}
-        {places}
-        {plotlines}
-        {dyes}
-        selected={null}
-        {chapterOf}
-        {starts}
-        armed={plot.armed}
-        litBeat={null}
-        {emptyChapter}
-        onjump={(id) => {
-          pacingOpen = false;
-          sheetOpener = null;
-          void scrollToCard(id);
-        }}
-        onarm={(b) => {
-          pacingOpen = false;
-          sheetOpener = null;
-          onarm(b);
-        }}
-        {onclearbeat}
-        onlightbeat={() => {}}
-        ondragbeat={() => {}}
-        {onopen}
-        onclose={closePacingSheet}
-        onstructure={() => {
-          pacingOpen = false;
-          sheetOpener = null;
-          focusStructure();
-        }}
-      />
-    </div>
-  </div>
-{/if}
-
-{#if selected}
-  <div class="p-scrim" role="presentation" onclick={() => void dismissInspector()}></div>
-  <div
-    class="p-sheet"
-    role="dialog"
-    aria-modal="true"
-    aria-label={t('plot.inspector.heading')}
-    tabindex="-1"
-    data-testid="plot-phone-inspector-sheet"
-    bind:this={inspectorSheet}
-    {@attach viewModal}
-    onkeydown={(e) => sheetKeys(e, inspectorSheet, () => void dismissInspector())}
-  >
-    <div class="p-sheet-body p-ins-body">
-      <Inspector
-        bind:this={inspectorRef}
-        node={selected}
-        chapter={chapterOf(selected.id)}
-        start={starts.get(selected.id) ?? null}
-        {structure}
-        {plotlines}
-        {dyes}
-        onopen={() => void dismissInspector(selected.id)}
-        onclose={() => void dismissInspector()}
-      />
-    </div>
-  </div>
-{/if}
+<PhonePlotSheets
+  {model}
+  {structure}
+  {places}
+  {plotlines}
+  {dyes}
+  {starts}
+  {selected}
+  armed={plot.armed}
+  {emptyChapter}
+  {pacingOpen}
+  {chapterOf}
+  onclosepacing={closePacingSheet}
+  onjump={(id) => {
+    pacingOpen = false;
+    sheetOpener = null;
+    void scrollToCard(id);
+  }}
+  onarm={(b) => {
+    pacingOpen = false;
+    sheetOpener = null;
+    onarm(b);
+  }}
+  {onclearbeat}
+  {onopen}
+  onstructure={() => {
+    pacingOpen = false;
+    sheetOpener = null;
+    focusStructure();
+  }}
+  ondismissinspector={finishDismissInspector}
+/>
 
 <style>
   .p-wrap {
@@ -1308,292 +1073,5 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-  }
-  .pc {
-    position: relative;
-    display: flex;
-    align-items: stretch;
-    background: var(--bg-raise);
-    border: 1px solid var(--line-soft);
-    border-radius: 3px;
-    min-width: 0;
-    box-shadow:
-      inset 0 1px 0 color-mix(in oklch, white 3.5%, transparent),
-      0 1px 1px color-mix(in oklch, var(--shadow) 35%, transparent),
-      0 10px 22px -16px color-mix(in oklch, var(--shadow) 80%, transparent);
-    transition:
-      border-color 0.2s var(--ease),
-      background-color 0.2s var(--ease),
-      transform 0.14s var(--ease);
-  }
-  .pc.stub {
-    border-style: dashed;
-    background: color-mix(in oklab, var(--bg-raise) 55%, var(--bg));
-  }
-  .pc.arming {
-    border-color: color-mix(in oklch, var(--akari) 70%, var(--line));
-  }
-  .pc.is-open,
-  .pc.lit {
-    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
-  }
-  .pc-main:active {
-    background: color-mix(in oklch, var(--bg-hover) 55%, transparent);
-  }
-  :global(html[data-theme-id='utsuwa-light']) .pc {
-    background: color-mix(in oklch, var(--bg) 68%, white);
-    border-color: var(--line);
-    box-shadow:
-      inset 0 1px 0 color-mix(in oklch, white 65%, transparent),
-      0 1px 2px color-mix(in oklch, var(--shadow) 22%, transparent),
-      0 10px 22px -18px color-mix(in oklch, var(--shadow) 42%, transparent);
-  }
-  :global(html[data-theme-id='utsuwa-light']) .pc.is-open,
-  :global(html[data-theme-id='utsuwa-light']) .pc.lit {
-    border-color: color-mix(in oklch, var(--akari) 65%, transparent);
-  }
-  .pc-open-tag {
-    position: absolute;
-    top: -10px;
-    left: 12px;
-    font-size: 11px;
-    color: var(--akari);
-    background: var(--bg);
-    padding: 0 6px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    line-height: 18px;
-    pointer-events: none;
-  }
-  .pc-rule {
-    display: block;
-    width: 100%;
-    height: 2px;
-    margin: 4px 0 3px;
-    border-radius: 1px;
-    background: var(--c, var(--nezumi));
-    opacity: 0.85;
-  }
-  .pc.menu-open {
-    z-index: 6;
-  }
-  .pc-main {
-    flex: 1;
-    min-width: 0;
-    min-height: 44px;
-    padding: 9px 6px 9px 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 3px;
-    text-align: left;
-  }
-  .pc-beat {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--ink-2);
-    max-width: 100%;
-  }
-  .pc-beat i {
-    flex: none;
-    width: 5px;
-    height: 5px;
-    transform: rotate(45deg);
-    background: var(--c, var(--akari));
-  }
-  .pc-beat span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pc-title {
-    font-family: var(--serif);
-    font-size: 16px;
-    line-height: 1.28;
-    color: var(--ink);
-    overflow-wrap: anywhere;
-  }
-  .pc.stub .pc-title {
-    font-style: italic;
-    color: var(--ink-2);
-  }
-  .pc-syn {
-    margin-top: 2px;
-    padding-top: 4px;
-    border-top: 1px dotted var(--line);
-    width: 100%;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 13px;
-    line-height: 1.42;
-    color: var(--ink-2);
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .pc-syn.empty {
-    color: var(--ink-3);
-  }
-  .pc-foot {
-    width: 100%;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 10px;
-    margin-top: 2px;
-    font-size: 12px;
-    color: var(--ink-3);
-    font-variant-numeric: tabular-nums;
-  }
-  .pc-st,
-  .pc-pl {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-  }
-  .pc-st i,
-  .pc-pl i {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--c, var(--nezumi));
-    flex: none;
-  }
-  .pc-st.c-none {
-    --c: var(--nezumi);
-  }
-  .pc-st.unset i {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px var(--nezumi);
-  }
-  .pc-w {
-    margin-left: auto;
-    white-space: nowrap;
-  }
-  .pc-cue {
-    font-size: 11.5px;
-    color: var(--ink-3);
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pc-cue b {
-    font-weight: 400;
-    font-family: var(--serif);
-    font-size: 12.5px;
-    color: color-mix(in oklch, var(--kaki) 82%, var(--ink));
-  }
-  .pc-act {
-    position: relative;
-    flex: none;
-    display: flex;
-    align-items: flex-start;
-  }
-  .pc-more {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    display: grid;
-    place-items: center;
-    color: var(--ink-3);
-  }
-  .pc-rename-wrap {
-    flex: 1;
-    min-width: 0;
-    padding: 6px 6px 6px 10px;
-    display: flex;
-    align-items: center;
-  }
-  .pc-rename {
-    width: 100%;
-    min-height: 40px;
-    padding: 4px 8px;
-    border: 1px solid color-mix(in oklch, var(--akari) 60%, var(--line));
-    border-radius: 4px;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: var(--serif);
-    font-size: 16px;
-  }
-  .p-scrim {
-    position: fixed;
-    inset: 0 0 var(--mobile-spine-h, 56px) 0;
-    z-index: 60;
-    background: color-mix(in oklab, var(--bg) 55%, transparent);
-    animation: p-scrim-in 0.18s var(--ease);
-  }
-  .p-sheet {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: calc(var(--mobile-spine-h, 56px) + var(--kb, 0px));
-    z-index: 61;
-    max-height: min(76dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--kb, 0px) - 20px));
-    display: flex;
-    flex-direction: column;
-    background: var(--bg-drawer);
-    border-top: 1px solid var(--line);
-    border-radius: 14px 14px 0 0;
-    box-shadow: 0 -18px 36px -24px var(--shadow);
-    overflow: hidden;
-    animation: p-sheet-up 0.24s var(--ease);
-  }
-  .p-sheet-head {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 4px 6px 4px 16px;
-    border-bottom: 1px solid var(--line-soft);
-  }
-  .p-sheet-title {
-    font-family: var(--serif);
-    font-size: 17px;
-    color: var(--ink);
-  }
-  .p-sheet-close {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    display: grid;
-    place-items: center;
-    color: var(--ink-2);
-  }
-  .p-sheet-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .p-ins-body {
-    padding: 14px 16px 24px;
-  }
-  .p-sheet-body :global([data-testid='plot-margin']) {
-    border: 0;
-    padding: 12px 16px 24px;
-  }
-  @keyframes p-scrim-in {
-    from { opacity: 0; }
-  }
-  @keyframes p-sheet-up {
-    from { opacity: 0; transform: translateY(24px); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pc,
-    .p-scrim,
-    .p-sheet {
-      animation: none;
-      transition: none;
-    }
   }
 </style>
