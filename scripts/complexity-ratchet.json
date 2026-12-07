@@ -190,11 +190,6 @@
     "src/lib/stores/editorSession.svelte.ts": {
       "eslint(max-lines)": 1
     },
-    "src/lib/stores/history.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-depth)": 8,
-      "eslint(max-lines-per-function)": 1
-    },
     "src/lib/stores/packs.svelte.ts": {
       "eslint(complexity)": 1
     },

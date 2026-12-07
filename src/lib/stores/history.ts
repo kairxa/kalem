@@ -261,6 +261,147 @@ function splitSideSegs(atoms: readonly DiffAtom[], breaks: readonly TextSpan[], 
   return segs;
 }
 
+interface ChangeHunk {
+  delAtoms: DiffAtom[];
+  insAtoms: DiffAtom[];
+  oldStart: number;
+  newStart: number;
+  oldEnd: number;
+  newEnd: number;
+  nextIndex: number;
+}
+
+interface RowBuilder {
+  rows: DiffOp[][];
+  row: DiffOp[];
+  rowHasOld: boolean;
+  rowHasNew: boolean;
+  oldStr: string;
+  newStr: string;
+  oldBreaks: TextSpan[];
+  newBreaks: TextSpan[];
+}
+
+function pushRowOp(b: RowBuilder, kind: DiffOp['kind'], text: string): void {
+  if (!text) return;
+  if (kind !== 'insert') b.rowHasOld = true;
+  if (kind !== 'delete') b.rowHasNew = true;
+  const prev = b.row[b.row.length - 1];
+  if (prev && prev.kind === kind) prev.text += text;
+  else b.row.push({ kind, text });
+}
+
+function flushRow(b: RowBuilder): void {
+  if (b.row.length) b.rows.push(b.row);
+  b.row = [];
+  b.rowHasOld = false;
+  b.rowHasNew = false;
+}
+
+function isMidParagraph(str: string, breaks: readonly TextSpan[], pos: number): boolean {
+  if (breakAt(breaks, pos) >= 0) return false;
+  return pos < str.length && !/^\r?\n$/.test(str.slice(pos));
+}
+
+function pushAtoms(b: RowBuilder, kind: DiffOp['kind'], atoms: readonly DiffAtom[]): void {
+  for (const a of atoms) pushRowOp(b, kind, a.text);
+}
+
+function pushSideSegs(b: RowBuilder, kind: DiffOp['kind'], segs: readonly SideSeg[]): void {
+  for (const seg of segs) {
+    if (seg.text) pushRowOp(b, kind, seg.text);
+    if (seg.breakText) flushRow(b);
+  }
+}
+
+function collectChangeHunk(atoms: readonly DiffAtom[], start: number): ChangeHunk {
+  const first = atoms[start];
+  const delAtoms: DiffAtom[] = [];
+  const insAtoms: DiffAtom[] = [];
+  let oldEnd = first.oldStart;
+  let newEnd = first.newStart;
+  let i = start;
+  while (i < atoms.length && atoms[i].kind !== 'equal') {
+    const a = atoms[i];
+    if (a.kind === 'delete') {
+      delAtoms.push(a);
+      oldEnd = a.oldEnd;
+    } else {
+      insAtoms.push(a);
+      newEnd = a.newEnd;
+    }
+    i++;
+  }
+  return {
+    delAtoms,
+    insAtoms,
+    oldStart: first.oldStart,
+    newStart: first.newStart,
+    oldEnd,
+    newEnd,
+    nextIndex: i,
+  };
+}
+
+function emitManyToMany(b: RowBuilder, delSegs: readonly SideSeg[], insSegs: readonly SideSeg[]): void {
+  pushRowOp(b, 'delete', delSegs[0].text);
+  pushRowOp(b, 'insert', insSegs[0].text);
+  flushRow(b);
+  const delMid = delSegs.slice(1, -1);
+  const insMid = insSegs.slice(1, -1);
+  const midLen = Math.max(delMid.length, insMid.length);
+  for (let k = 0; k < midLen; k++) {
+    if (delMid[k]?.text) pushRowOp(b, 'delete', delMid[k].text);
+    if (insMid[k]?.text) pushRowOp(b, 'insert', insMid[k].text);
+    flushRow(b);
+  }
+  pushRowOp(b, 'delete', delSegs[delSegs.length - 1].text);
+  pushRowOp(b, 'insert', insSegs[insSegs.length - 1].text);
+}
+
+function emitChangeHunk(b: RowBuilder, hunk: ChangeHunk): void {
+  const { delAtoms, insAtoms } = hunk;
+  const delSegs = delAtoms.length ? splitSideSegs(delAtoms, b.oldBreaks, b.oldStr.length, 'old') : [];
+  const insSegs = insAtoms.length ? splitSideSegs(insAtoms, b.newBreaks, b.newStr.length, 'new') : [];
+
+  if (!delAtoms.length) {
+    if (b.rowHasOld && isMidParagraph(b.oldStr, b.oldBreaks, hunk.oldStart)) pushAtoms(b, 'insert', insAtoms);
+    else pushSideSegs(b, 'insert', insSegs);
+    return;
+  }
+  if (!insAtoms.length) {
+    if (b.rowHasNew && isMidParagraph(b.newStr, b.newBreaks, hunk.newStart)) pushAtoms(b, 'delete', delAtoms);
+    else pushSideSegs(b, 'delete', delSegs);
+    return;
+  }
+  if (delSegs.length > 1 && insSegs.length > 1) {
+    emitManyToMany(b, delSegs, insSegs);
+    return;
+  }
+  if (delSegs.length === 1 && insSegs.length > 1) {
+    if (isMidParagraph(b.oldStr, b.oldBreaks, hunk.oldEnd)) {
+      pushAtoms(b, 'delete', delAtoms);
+      pushAtoms(b, 'insert', insAtoms);
+    } else {
+      pushRowOp(b, 'delete', delSegs[0].text);
+      pushSideSegs(b, 'insert', insSegs);
+    }
+    return;
+  }
+  if (insSegs.length === 1 && delSegs.length > 1) {
+    if (isMidParagraph(b.newStr, b.newBreaks, hunk.newEnd)) {
+      pushAtoms(b, 'delete', delAtoms);
+      pushAtoms(b, 'insert', insAtoms);
+    } else {
+      pushRowOp(b, 'insert', insSegs[0].text);
+      pushSideSegs(b, 'delete', delSegs);
+    }
+    return;
+  }
+  pushRowOp(b, 'delete', delSegs[0].text);
+  pushRowOp(b, 'insert', insSegs[0].text);
+}
+
 export function paragraphRows(raw: readonly DiffOp[], opts?: { cleaned?: boolean }): DiffOp[][] {
   const ops = opts?.cleaned ? mergeOps(raw) : cleanDiffOps(raw);
   if (!ops.length) return [];
@@ -275,147 +416,23 @@ export function paragraphRows(raw: readonly DiffOp[], opts?: { cleaned?: boolean
   const oldBreaks = findBreaks(oldStr);
   const newBreaks = findBreaks(newStr);
   const atoms = splitAtoms(ops, oldBreaks, newBreaks);
-
-  const rows: DiffOp[][] = [];
-  let row: DiffOp[] = [];
-  let rowHasOld = false;
-  let rowHasNew = false;
-
-  const pushOp = (kind: DiffOp['kind'], text: string) => {
-    if (!text) return;
-    if (kind !== 'insert') rowHasOld = true;
-    if (kind !== 'delete') rowHasNew = true;
-    const prev = row[row.length - 1];
-    if (prev && prev.kind === kind) prev.text += text;
-    else row.push({ kind, text });
-  };
-
-  const flush = () => {
-    if (row.length) rows.push(row);
-    row = [];
-    rowHasOld = false;
-    rowHasNew = false;
-  };
-
-  const isAtEndOrTrailingNl = (str: string, pos: number) => pos >= str.length || /^\r?\n$/.test(str.slice(pos));
-
-  const oldMidPara = (oldPos: number) => {
-    if (!rowHasOld) return false;
-    if (breakAt(oldBreaks, oldPos) >= 0) return false;
-    return !isAtEndOrTrailingNl(oldStr, oldPos);
-  };
-
-  const newMidPara = (newPos: number) => {
-    if (!rowHasNew) return false;
-    if (breakAt(newBreaks, newPos) >= 0) return false;
-    return !isAtEndOrTrailingNl(newStr, newPos);
-  };
+  const b: RowBuilder = { rows: [], row: [], rowHasOld: false, rowHasNew: false, oldStr, newStr, oldBreaks, newBreaks };
 
   for (let i = 0; i < atoms.length; ) {
     const atom = atoms[i];
     if (atom.kind === 'equal') {
-      if (atom.oldBreak >= 0 && atom.newBreak >= 0) flush();
-      else pushOp('equal', atom.text);
+      if (atom.oldBreak >= 0 && atom.newBreak >= 0) flushRow(b);
+      else pushRowOp(b, 'equal', atom.text);
       i++;
       continue;
     }
-
-    const delAtoms: DiffAtom[] = [];
-    const insAtoms: DiffAtom[] = [];
-    const hunkOldStart = atom.oldStart;
-    const hunkNewStart = atom.newStart;
-    let hunkOldEnd = hunkOldStart;
-    let hunkNewEnd = hunkNewStart;
-    while (i < atoms.length && atoms[i].kind !== 'equal') {
-      const a = atoms[i];
-      if (a.kind === 'delete') {
-        delAtoms.push(a);
-        hunkOldEnd = a.oldEnd;
-      } else {
-        insAtoms.push(a);
-        hunkNewEnd = a.newEnd;
-      }
-      i++;
-    }
-
-    const delSegs = delAtoms.length ? splitSideSegs(delAtoms, oldBreaks, oldStr.length, 'old') : [];
-    const insSegs = insAtoms.length ? splitSideSegs(insAtoms, newBreaks, newStr.length, 'new') : [];
-
-    if (!delAtoms.length) {
-      if (oldMidPara(hunkOldStart)) {
-        for (const a of insAtoms) pushOp('insert', a.text);
-      } else {
-        for (const seg of insSegs) {
-          if (seg.text) pushOp('insert', seg.text);
-          if (seg.breakText) flush();
-        }
-      }
-      continue;
-    }
-
-    if (!insAtoms.length) {
-      if (newMidPara(hunkNewStart)) {
-        for (const a of delAtoms) pushOp('delete', a.text);
-      } else {
-        for (const seg of delSegs) {
-          if (seg.text) pushOp('delete', seg.text);
-          if (seg.breakText) flush();
-        }
-      }
-      continue;
-    }
-
-    if (delSegs.length > 1 && insSegs.length > 1) {
-      pushOp('delete', delSegs[0].text);
-      pushOp('insert', insSegs[0].text);
-      flush();
-      const delMid = delSegs.slice(1, -1);
-      const insMid = insSegs.slice(1, -1);
-      const midLen = Math.max(delMid.length, insMid.length);
-      for (let k = 0; k < midLen; k++) {
-        if (delMid[k]?.text) pushOp('delete', delMid[k].text);
-        if (insMid[k]?.text) pushOp('insert', insMid[k].text);
-        flush();
-      }
-      pushOp('delete', delSegs[delSegs.length - 1].text);
-      pushOp('insert', insSegs[insSegs.length - 1].text);
-      continue;
-    }
-
-    if (delSegs.length === 1 && insSegs.length > 1) {
-      if (oldMidPara(hunkOldEnd) || (!rowHasOld && !isAtEndOrTrailingNl(oldStr, hunkOldEnd) && breakAt(oldBreaks, hunkOldEnd) < 0)) {
-        for (const a of delAtoms) pushOp('delete', a.text);
-        for (const a of insAtoms) pushOp('insert', a.text);
-      } else {
-        pushOp('delete', delSegs[0].text);
-        for (const seg of insSegs) {
-          if (seg.text) pushOp('insert', seg.text);
-          if (seg.breakText) flush();
-        }
-      }
-      continue;
-    }
-
-    if (insSegs.length === 1 && delSegs.length > 1) {
-      if (newMidPara(hunkNewEnd) || (!rowHasNew && !isAtEndOrTrailingNl(newStr, hunkNewEnd) && breakAt(newBreaks, hunkNewEnd) < 0)) {
-        for (const a of delAtoms) pushOp('delete', a.text);
-        for (const a of insAtoms) pushOp('insert', a.text);
-      } else {
-        pushOp('insert', insSegs[0].text);
-        for (const seg of delSegs) {
-          if (seg.text) pushOp('delete', seg.text);
-          if (seg.breakText) flush();
-        }
-      }
-      continue;
-    }
-
-    pushOp('delete', delSegs[0].text);
-    pushOp('insert', insSegs[0].text);
+    const hunk = collectChangeHunk(atoms, i);
+    emitChangeHunk(b, hunk);
+    i = hunk.nextIndex;
   }
 
-  if (row.length) rows.push(row);
-  return rows;
+  if (b.row.length) b.rows.push(b.row);
+  return b.rows;
 }
 
 export function listMove(key: string, i: number, n: number): number | null {
