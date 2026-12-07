@@ -6,7 +6,7 @@
   "bundle": {
     "android": {
       "minSdkVersion": 30,
-      "versionCode": 100008,
+      "versionCode": 100301,
       "debugApplicationIdSuffix": ".debug"
     }
   },
