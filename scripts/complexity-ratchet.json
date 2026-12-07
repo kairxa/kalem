@@ -295,7 +295,6 @@
     "src/lib/components/plot/grid/PlotGrid.svelte": 1478,
     "src/lib/mobile/MobileMarginSheet.svelte": 1282,
     "src/lib/mobile/MobileSpine.svelte": 1519,
-    "src/lib/mobile/mobile.css": 2802,
     "src/views/Codex.svelte": 1230
   }
 }

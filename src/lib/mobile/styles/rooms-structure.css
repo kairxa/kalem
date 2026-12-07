@@ -1,0 +1,558 @@
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='corkboard'] .card {
+  padding-top: 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .card .top {
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-right: 40px;
+  min-height: 36px;
+  align-items: center;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .card:is(:hover, :focus-within, .has-menu) .top {
+  padding-right: 40px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .card .top [data-sortable-handle] {
+  min-height: 36px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .card .top [data-sortable-handle]::after {
+  inset: -4px -5px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .card h3 {
+  margin-top: 2px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .card .more {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .card .more::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='card-new'] {
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .bhead .up {
+  position: relative;
+  min-height: 22px;
+  height: 22px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .bhead .up::after {
+  content: '';
+  position: absolute;
+  inset: -11px -6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='corkboard'] {
+  padding: 18px 0 var(--mobile-pad-bottom);
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone-land'], [data-mobile-form='tablet']) [data-testid='corkboard'] {
+  padding: var(--mobile-pad-top) 0 var(--mobile-pad-bottom);
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'], [data-mobile-form='tablet']) [data-testid='corkboard'] .board-in {
+  padding: 0 var(--mobile-pad-x);
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='corkboard'] .cards {
+  grid-template-columns: repeat(auto-fill, minmax(max(280px, (100% - 20px) / 2), 1fr));
+  gap: 20px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='corkboard'] .bhead {
+  padding-left: 0;
+  margin-bottom: 18px;
+  gap: 10px 16px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] :is([data-testid='corkboard'], [data-testid='outliner']) .bhead h1 {
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='corkboard'] .bhead :is(.keys, .extra),
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='outliner'] .bhead .extra {
+  padding-left: 0;
+  border-left: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='corkboard'] .band {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 18px 0 22px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='corkboard'] .band-l {
+  padding-right: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='corkboard'] .cards {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='corkboard'] .cards {
+  grid-template-columns: repeat(auto-fill, minmax(max(240px, (100% - 16px) / 2), 1fr));
+  gap: 16px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='corkboard'] .card {
+  min-height: 0;
+  padding: 8px 16px 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='corkboard'] :is(.card, .folder) .rule {
+  margin: 0 -16px 10px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='corkboard'] .card h3 {
+  font-size: 19px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='corkboard'] .folder {
+  min-height: 0;
+  padding: 14px 16px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner'] .colbtn,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='board-edit-search'] {
+  position: relative;
+  min-height: 32px;
+  height: 32px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner'] .colbtn::after,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='board-edit-search']::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner'] .sort,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner-columns-menu'] button,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner-columns-menu'] [role^='menuitem'],
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='field-form'] input {
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='outliner'] {
+  padding: var(--mobile-pad-top) 0 var(--mobile-pad-bottom);
+  overflow-x: hidden;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='outliner'] {
+  padding: 20px 0 28px;
+  overflow-x: hidden;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='outliner'] .outliner-in {
+  padding: 0 var(--mobile-pad-x);
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='outliner'] .outliner-in {
+  padding: 0 24px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='outliner-mobile-sort'] {
+  margin: -6px -24px 10px;
+  padding: 0 24px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='outliner-mobile-sort'] {
+  margin: -6px -20px 10px;
+  padding: 0 20px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'], [data-mobile-form='tablet']) [data-testid='outliner'] .bhead {
+  padding-left: 0;
+  margin-bottom: 14px;
+  gap: 8px 16px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'], [data-mobile-form='tablet']) [data-testid='outliner'] .colbtn {
+  min-height: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'], [data-mobile-form='tablet']) [data-testid='outliner'] .colbtn::after {
+  inset: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'], [data-mobile-form='tablet']) :is([data-testid='outliner-columns-menu'], [data-testid='field-form']) {
+  position: fixed;
+  top: auto;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--mobile-spine-h, 56px) + var(--kb, 0px) + 12px);
+  width: auto;
+  max-width: min(360px, calc(100vw - 32px));
+  margin: 0 auto;
+  max-height: calc(100dvh - var(--mobile-spine-h, 56px) - var(--kb, 0px) - 36px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  z-index: 45;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] :is([data-testid='outliner-columns-menu'], [data-testid='field-form']) {
+  left: 88px;
+  bottom: calc(var(--kb, 0px) + 12px);
+  max-height: calc(100dvh - var(--kb, 0px) - 24px);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner-row-drawer'] [data-testid='outliner-editor'] .txt {
+  margin: 0;
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding: 8px 10px;
+  box-sizing: border-box;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner-row-drawer'] [data-testid='outliner-editor'] .txt.syn {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in oklch, var(--akari) 60%, transparent);
+  box-shadow: none;
+  outline-offset: -1px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner-row-drawer'] [data-testid='outliner-editor'] :is(.ctl, .sel-trigger),
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner-row-drawer'] [data-testid='outliner-editor'] .kw .add {
+  min-height: 44px;
+  height: auto;
+  font-size: 14px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner-row-drawer'] [data-testid='outliner-editor'] [data-testid='date-picker-toggle'] {
+  min-width: 44px;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner-row-drawer'] [data-testid='outliner-editor'] .kw .chip {
+  min-height: 36px;
+  padding-right: 4px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='outliner-row-drawer'] [data-testid='outliner-editor'] .kw .x {
+  position: relative;
+  min-width: 44px;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  margin: -4px -4px -4px 2px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='plan-view'] :is(textarea, input) {
+  width: 100%;
+  margin-inline: 0;
+  box-sizing: border-box;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='plan-switch'] button {
+  position: relative;
+  min-height: 32px;
+  height: 32px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='plan-switch'] button::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='plan-view'] :is(.back, .next) {
+  min-height: 44px;
+  padding: 0 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='plan-view'] .rail ol {
+  gap: 4px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .sheet {
+  padding: var(--mobile-pad-top) 0 var(--mobile-pad-bottom);
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .top {
+  width: calc(100% - var(--mobile-pad-x) * 2);
+  margin: 0 auto 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .top {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .row {
+  width: calc(100% - var(--mobile-pad-x) * 2);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .rail {
+  position: static;
+  grid-column: 1;
+  margin-bottom: 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .rail ol {
+  flex-direction: row;
+  overflow-x: auto;
+  gap: 4px;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .st {
+  width: auto;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'], [data-mobile-form='tablet']) [data-testid='plan-view'] .st:not([aria-current='step']) :is(.sname, .count) {
+  display: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'], [data-mobile-form='tablet']) [data-testid='plan-view'] .st:not([aria-current='step']) {
+  grid-template-columns: auto auto;
+  min-width: 44px;
+  justify-content: center;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'], [data-mobile-form='tablet']) [data-testid='plan-view'] .st[aria-current='step']::before {
+  left: 8px;
+  right: 8px;
+  top: auto;
+  bottom: 2px;
+  width: auto;
+  height: 2px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .panel {
+  grid-column: 1;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .panel h2 {
+  font-size: 26px;
+  margin: 6px 0 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .panel .hint {
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .pf.sentence {
+  font-size: 20px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .who {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .row .pf.summary,
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .note .pf.ns {
+  margin-left: 0;
+  margin-right: 0;
+  width: 100%;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] [data-testid='plan-folder'] {
+  padding-left: calc(min(var(--depth, 0), 2) * 14px);
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] [data-testid='plan-chart'] .grid {
+  grid-template-columns: minmax(0, 1fr);
+  margin-left: 0;
+  gap: 4px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] [data-testid='plan-chart'] .nofields {
+  margin-left: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .scene {
+  grid-template-columns: minmax(0, 1fr) minmax(92px, 112px);
+  gap: 4px 8px;
+  padding: 4px 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .scene .lazy {
+  width: 100%;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .scene .pf.st {
+  margin-left: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .marks.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .nav {
+  margin-top: 28px;
+  padding-top: 10px;
+  gap: 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .nav .to {
+  display: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='plot-phone'] {
+  padding: 12px var(--mobile-pad-x) var(--mobile-pad-bottom);
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] :is([data-testid='plot-phone-pacing-sheet'], [data-testid='plot-phone-inspector-sheet']) {
+  left: 72px;
+  bottom: var(--kb, 0px);
+  max-height: calc(100dvh - var(--kb, 0px) - 20px);
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='structure-sheet'] {
+  width: 100%;
+  max-width: 100vw;
+  box-sizing: border-box;
+  padding: 14px 16px 28px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='structure-sheet'] :is(.head, .row) {
+  grid-template-columns: minmax(0, 1fr) 52px 52px 44px;
+  gap: 4px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='structure-sheet'] input {
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='structure-sheet'] .rm {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='plot-guide'] {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 32px);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='plot-grid'] .more {
+  opacity: 1;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='research-view'] .sheet {
+  width: 100%;
+  padding: 18px var(--mobile-pad-x) var(--mobile-pad-bottom);
+  box-sizing: border-box;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='research-view'] .sheet {
+  width: 100%;
+  padding: var(--mobile-pad-top) var(--mobile-pad-x) var(--mobile-pad-bottom);
+  box-sizing: border-box;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='research-view'] .sheet.pdf {
+  padding: 16px 0 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='research-view'] .sheet.pdf .head {
+  width: 100%;
+  padding: 0 var(--mobile-pad-x) 12px;
+  box-sizing: border-box;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='research-view'] .sheet {
+  width: min(100% - 56px, var(--text-w) + var(--margin-gap) + var(--margin-w));
+  padding-bottom: 28px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='research-view'] .sheet.pdf {
+  width: 100%;
+  padding-bottom: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='research-view'] .sheet.pdf .head,
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='research-view'] .pdf .bar {
+  width: min(100% - 56px, 964px);
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='research-view'] h1 {
+  font-size: 26px;
+  margin: 8px 0 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='research-view'] .head {
+  padding-bottom: 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='research-view'] .figure img {
+  max-height: calc(100dvh - var(--mobile-spine-h, 56px) - 180px);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='research-view'] .pdf .bar {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='research-view'] .pdf .bar {
+  width: calc(100% - 32px);
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='research-view'] .pdf .zoom button {
+  position: relative;
+  min-width: 36px;
+  height: 34px;
+  min-height: 34px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='research-view'] .pdf .zoom button::after {
+  content: '';
+  position: absolute;
+  inset: -5px -4px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='research-view'] .pdf .zoom .fit {
+  min-width: 44px;
+  padding: 0 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='research-view'] .pdf .scroller {
+  padding: 6px 16px 28px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='research-view'] .other :is(.btn-action, .btn-cancel) {
+  min-height: 44px;
+  padding: 0 16px;
+}

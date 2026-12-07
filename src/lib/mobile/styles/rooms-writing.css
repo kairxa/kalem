@@ -1,0 +1,626 @@
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='name-reroll'], [data-testid='name-copy'], [data-testid='name-star'], [data-testid='name-more'], [data-testid='name-family'], [data-testid='name-create-entry'], [data-testid='shortlist-copy'], [data-testid='shortlist-family'], [data-testid='shortlist-create-entry'], [data-testid='shortlist-remove']) {
+  opacity: 1;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'] {
+  padding: 4px 12px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto auto;
+  align-content: start;
+  gap: 11px 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'].has-spine {
+  grid-template-columns: minmax(0, 1fr) 40px;
+  grid-template-rows: auto 1fr auto;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'] .slip-body {
+  display: contents;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'] .meta-line {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  padding-right: 84px;
+  min-height: 36px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'] .tools {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-right: -10px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'] :is([data-testid='name-star'], [data-testid='name-more']) {
+  position: relative;
+  min-height: 36px;
+  height: 36px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'] :is([data-testid='name-star'], [data-testid='name-more'])::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'] .display {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  align-self: start;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'].has-spine .display {
+  grid-column: 1;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'] .slip-body > .native {
+  grid-row: 3;
+  grid-column: 1 / -1;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'] .ask {
+  grid-row: 4;
+  grid-column: 1 / -1;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'].has-spine .ask {
+  grid-row: 3;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'] .spine-col {
+  grid-row: 2;
+  grid-column: 2;
+  justify-content: center;
+  margin: 0 -12px -10px 0;
+  padding: 6px 4px;
+  gap: 2px;
+  border-top: 1px solid var(--line-soft);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'].starred .spine-col {
+  box-shadow: inset 1px 0 0 var(--line-soft);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='name-row'], [data-testid='names-shortlist']) .ask-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  border-color: transparent;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='name-row'], [data-testid='names-shortlist']) .ask-btn.primary {
+  padding: 0 12px;
+  border-color: transparent;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='name-row'], [data-testid='names-shortlist']) .ask-btn.primary::before {
+  content: '';
+  position: absolute;
+  inset: 7px 0;
+  border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='name-row'], [data-testid='names-shortlist']) .ask-btn:focus-visible,
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='names-generate'], [data-testid='names-shortlist-jump']):focus-visible {
+  outline: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='name-row'], [data-testid='names-shortlist']) .ask-btn:focus-visible::after,
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='names-generate'], [data-testid='names-shortlist-jump']):focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 7px 0;
+  border-radius: 999px;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+  pointer-events: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row']:has(.ask) .spine-col {
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-row'] .spine-ch {
+  font-size: 13.5px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-shortlist'] .srow {
+  padding: 10px 12px 4px;
+  gap: 4px 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-shortlist'] .who {
+  flex: 1 1 100%;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-shortlist'] .stools {
+  opacity: 1;
+  width: 100%;
+  justify-content: flex-end;
+  margin-right: -8px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 2px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-shortlist'] .tool {
+  color: var(--ink-2);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='shortlist-create-entry'] .plus {
+  right: 9px;
+  bottom: 10px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-create-entry'] .plus {
+  right: 11px;
+  bottom: 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .row {
+  align-items: stretch;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .filters {
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .cultures {
+  margin-left: -7px;
+  row-gap: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] :is(.chip, .opt) {
+  position: relative;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .cultures .chip {
+  padding: 0 7px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .line {
+  gap: 4px 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .sep {
+  margin: 0 2px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .opt,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .opt:has(input:checked) {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .opt > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .opt:has(input:checked) > span {
+  background: var(--bg-raise);
+  border-color: var(--line);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .chip.mix,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .chip.mix[aria-pressed='true'] {
+  border-color: transparent;
+  background: transparent;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .chip.mix::before {
+  content: '';
+  position: absolute;
+  inset: 8px 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .chip.mix[aria-pressed='true']::before {
+  border-color: color-mix(in oklch, var(--kaki) 65%, transparent);
+  background: color-mix(in oklch, var(--kaki) 12%, transparent);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .chip.mix:disabled::before {
+  border-color: transparent;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-part-lock'] {
+  position: relative;
+  min-width: 44px;
+  min-height: auto;
+  padding: 4px 2px;
+  justify-content: flex-start;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='name-part-lock']::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='names-generate'], [data-testid='names-shortlist-jump']) {
+  position: relative;
+  min-height: 44px;
+  min-width: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='names-generate'], [data-testid='names-shortlist-jump'])::before {
+  content: '';
+  position: absolute;
+  inset: 7px 0;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-generate']::before {
+  border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-shortlist-jump']::before {
+  border: 1px solid var(--line);
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='names-view'] .sheet {
+  width: 100%;
+  padding: 18px var(--mobile-pad-x) 32px;
+  box-sizing: border-box;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='names-view'] .sheet {
+  width: 100%;
+  padding: 16px var(--mobile-pad-x) 28px;
+  box-sizing: border-box;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='names-view'] h1 {
+  font-size: 28px;
+  margin: 6px 0 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='names-view'] .cultures {
+  margin-left: -4px;
+  gap: 2px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='names-view'] .line {
+  gap: 4px 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='names-view'] .radios {
+  flex-wrap: wrap;
+  max-width: 100%;
+  row-gap: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='names-view'] .sep {
+  display: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='names-view'] .line-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='names-view'] .list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='name-row'] {
+  padding: 8px 12px 4px;
+  grid-template-rows: auto auto auto auto auto;
+  gap: 6px 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='name-row'].has-spine {
+  grid-template-rows: auto 1fr auto auto;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='name-row'] .meta-line {
+  padding-right: 0;
+  min-height: 22px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='name-row'] .tools {
+  grid-row: 4;
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  justify-content: flex-end;
+  gap: 2px;
+  margin: 2px -8px 0;
+  padding-top: 2px;
+  border-top: 1px solid var(--line-soft);
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='name-row'].has-spine .tools {
+  grid-row: 3;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='name-row'] .ask {
+  grid-row: 5;
+  padding-bottom: 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='name-row'].has-spine .ask {
+  grid-row: 4;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='name-row'] .spine-col {
+  margin-bottom: -2px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='name-row'] :is([data-testid='name-copy'], [data-testid='name-create-entry'], [data-testid='name-star'], [data-testid='name-more']) {
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='name-row'] :is([data-testid='name-star'], [data-testid='name-more'])::after {
+  inset: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'], [data-mobile-form='tablet']) [data-testid='history-view'] {
+  padding: var(--mobile-pad-top) var(--mobile-pad-x) 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] .seg .opt {
+  position: relative;
+  min-height: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] .writing .seg .opt {
+  position: relative;
+  min-height: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] .seg .opt::after,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] .writing .seg .opt::after,
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='history-view'], [data-testid='conflict-view']) button.quiet::after,
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='compare-view'], [data-testid='revision-compare-view']) .gran-opt::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] :is(.take, .restore-btn, .confirm),
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='history-view'], [data-testid='conflict-view']) button.quiet,
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='compare-view'], [data-testid='revision-compare-view']) .sw,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='conflict-view'] .act {
+  position: relative;
+  min-height: 32px;
+  height: 32px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='compare-view'], [data-testid='revision-compare-view']) .switches,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='conflict-view'] .actions,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] .ask-acts {
+  row-gap: 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] :is(.take, .restore-btn, .confirm)::after,
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='compare-view'], [data-testid='revision-compare-view']) .sw::after,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='conflict-view'] .act::after {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='compare-view'], [data-testid='revision-compare-view']) .gran-opt {
+  position: relative;
+  min-height: 32px;
+  height: 32px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='conflict-source-filter'] {
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] .tab {
+  align-items: flex-end;
+  padding-bottom: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='history-view'] .versions {
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  gap: 32px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='history-view'] .list-col {
+  border-right: 1px solid var(--line-soft);
+  padding-right: 18px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='history-view'] .compare-col .hint {
+  margin-top: 16px;
+  text-wrap: balance;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] .hhead {
+  padding-left: 0;
+  gap: 10px 16px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='history-view'] h1 {
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='history-view'] .tools {
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] .take {
+  border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+  color: var(--akari);
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] .tabs {
+  margin: 12px 0 0;
+  gap: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] .tab {
+  white-space: nowrap;
+  flex: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] :is(.versions, .conflicts) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] .versions:not([data-phone-detail='true']) .compare-col,
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] .conflicts:not([data-phone-detail='true']) .view-col,
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] :is(.versions, .conflicts)[data-phone-detail='true'] .list-col {
+  display: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] .list-col {
+  padding: 14px 0 28px;
+  border-right: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] :is(.compare-col, .view-col) {
+  padding: 8px 0 32px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='history-back-list'], [data-testid='conflict-back-list']) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 0 0 8px -8px;
+  padding: 0 10px 0 6px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--akari);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='history-back-list'], [data-testid='conflict-back-list']) .back-chev {
+  transform: rotate(180deg);
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] .vlist .dayh {
+  margin-left: 4px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='history-view'] .vlist .inner {
+  margin-left: 16px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='history-view'] :is(.vlist, .clist) .row.sel::before,
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='history-view'] .chg.sel::before {
+  left: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='history-view'] .vhead {
+  gap: 10px 14px;
+  margin-bottom: 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='history-view'] .vtitle h2.snap,
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='conflict-view'] .chead h2 {
+  font-size: 20px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='compare-view'] .bar {
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='compare-view'] .cols {
+  column-gap: 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='compare-view'] .cols .diff {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='compare-view'] .inline .diff {
+  overflow-wrap: anywhere;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='conflict-view'] .chead {
+  position: static;
+  margin: 0 0 12px;
+  padding: 0 0 12px;
+  gap: 10px 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='conflict-view'] .cols {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='conflict-view'] .cols::before,
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='conflict-view'] .colheads {
+  display: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='conflict-view'] .theirs {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='conflict-view'] .merge {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='history-view'] .writing {
+  padding: 16px 0 28px;
+  gap: 24px;
+}
