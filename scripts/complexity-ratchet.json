@@ -96,14 +96,6 @@
     "src/lib/editor/extensions/footnote.ts": {
       "eslint(complexity)": 1
     },
-    "src/lib/editor/extensions/images.ts": {
-      "eslint(complexity)": 3,
-      "eslint(max-lines)": 1
-    },
-    "src/lib/editor/extensions/live.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
     "src/lib/editor/extensions/marks.ts": {
       "eslint(complexity)": 1
     },

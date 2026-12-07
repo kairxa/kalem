@@ -175,6 +175,122 @@ function childrenNamed(node: SyntaxNode, name: string): SyntaxNode[] {
   return out;
 }
 
+interface LiveCtx {
+  state: EditorState;
+  doc: EditorState['doc'];
+  lineOf: (pos: number) => number;
+  hidden: (from: number, to: number) => boolean;
+  untouched: (node: { from: number; to: number }) => boolean;
+  address: (node: SyntaxNode) => void;
+  push: (range: Range<Decoration>) => void;
+  hide: (from: number, to: number) => void;
+  quoteLines: Set<number>;
+  lines: Range<Decoration>[];
+}
+
+function visitHeaderMark(ctx: LiveCtx, node: SyntaxNode): void {
+  const heading = node.parent!;
+  if (heading.name.startsWith('Setext')) {
+    const line = ctx.doc.lineAt(node.from);
+    if (ctx.hidden(heading.from, heading.to)) ctx.hide(line.from, line.to);
+    return;
+  }
+  if (!ctx.hidden(node.from, node.to)) return;
+  if (node.prevSibling) {
+    let start = node.from;
+    while (start > heading.from && /[ \t]/.test(ctx.doc.sliceString(start - 1, start))) start--;
+    ctx.hide(start, node.to);
+  } else {
+    let end = node.to;
+    while (end < heading.to && /[ \t]/.test(ctx.doc.sliceString(end, end + 1))) end++;
+    ctx.hide(node.from, end);
+  }
+}
+
+function visitLink(ctx: LiveCtx, node: SyntaxNode): void {
+  if (!ctx.untouched(node)) {
+    ctx.address(node);
+    return;
+  }
+  const marks = childrenNamed(node, 'LinkMark');
+  if (marks.length < 2) return;
+  ctx.hide(marks[0].from, marks[0].to);
+  ctx.hide(marks[1].from, node.to);
+}
+
+function visitAutolink(ctx: LiveCtx, node: SyntaxNode): false {
+  const marks = childrenNamed(node, 'LinkMark');
+  if (marks.length === 2 && ctx.untouched(node)) {
+    ctx.hide(marks[0].from, marks[0].to);
+    ctx.hide(marks[1].from, marks[1].to);
+  }
+  return false;
+}
+
+function visitBlockquote(ctx: LiveCtx, node: SyntaxNode, rangeFrom: number, rangeTo: number): void {
+  const first = Math.max(ctx.lineOf(node.from), ctx.lineOf(rangeFrom));
+  const last = Math.min(ctx.lineOf(node.to), ctx.lineOf(rangeTo));
+  for (let n = first; n <= last; n++) {
+    if (ctx.quoteLines.has(n)) continue;
+    ctx.quoteLines.add(n);
+    ctx.lines.push(QUOTE_LINE.range(ctx.doc.line(n).from));
+  }
+}
+
+const SKIP_NODES = new Set(['FencedCode', 'CodeBlock', 'HTMLBlock', 'CommentBlock']);
+
+function visitInlineLive(ctx: LiveCtx, name: string, node: SyntaxNode): boolean | undefined {
+  if (name === 'EmphasisMark' || name === 'StrikethroughMark') {
+    if (ctx.untouched(node.parent ?? node)) ctx.hide(node.from, node.to);
+    return true;
+  }
+  if (name === 'HardBreak') {
+    if (ctx.doc.sliceString(node.from, node.from + 1) === '\\' && ctx.untouched({ from: node.from, to: node.from + 1 })) {
+      ctx.hide(node.from, node.from + 1);
+    }
+    return true;
+  }
+  if (name === 'CodeMark') {
+    if (node.parent?.name === 'InlineCode' && ctx.untouched(node.parent)) ctx.hide(node.from, node.to);
+    return true;
+  }
+  if (name === 'Link') {
+    visitLink(ctx, node);
+    return true;
+  }
+  if (name === 'Autolink') return visitAutolink(ctx, node);
+  if (name === 'Image') {
+    ctx.address(node);
+    return false;
+  }
+  return undefined;
+}
+
+function visitLiveNode(ctx: LiveCtx, name: string, node: SyntaxNode, rangeFrom: number, rangeTo: number): boolean | void {
+  if (SKIP_NODES.has(name)) return false;
+  const inline = visitInlineLive(ctx, name, node);
+  if (inline !== undefined) return inline ? undefined : false;
+  if (name === 'HeaderMark') return visitHeaderMark(ctx, node);
+  if (name === 'Blockquote') return visitBlockquote(ctx, node, rangeFrom, rangeTo);
+  if (name === 'QuoteMark') {
+    if (ctx.hidden(node.from, node.to)) {
+      const space = ctx.doc.sliceString(node.to, node.to + 1) === ' ' ? 1 : 0;
+      ctx.hide(node.from, node.to + space);
+    }
+    return;
+  }
+  if (name === 'ListMark') {
+    if (node.parent?.parent?.name === 'BulletList' && ctx.hidden(node.from, node.to)) {
+      ctx.push(BULLET.range(node.from, node.to));
+    }
+    return;
+  }
+  if (name === 'HorizontalRule') {
+    if (ctx.hidden(node.from, node.to)) ctx.push(sceneBreak().range(node.from, node.to));
+    return false;
+  }
+}
+
 export function buildLive(view: EditorView): DecorationSet {
   const { state } = view;
   const doc = state.doc;
@@ -182,14 +298,6 @@ export function buildLive(view: EditorView): DecorationSet {
   const revealed = state.facet(marksMode) === 'never' ? [] : spans;
   const lineOf = (pos: number) => doc.lineAt(pos).number;
   const never = state.facet(marksMode) === 'never';
-  const hidden = (from: number, to: number) => !touches(revealed, lineOf(from), lineOf(to));
-  const untouched = (node: { from: number; to: number }) => never || !touched(state, node.from, node.to);
-  const address = (node: SyntaxNode) => {
-    if (never) return;
-    const addr = addressOf(state, node);
-    if (!addr || touchedExactly(state, addr.from, addr.to) || lineOf(addr.from) !== lineOf(addr.to)) return;
-    push(Decoration.replace({ widget: new AddressWidget(doc.sliceString(addr.from + 1, addr.to - 1).trim()) }).range(addr.from, addr.to));
-  };
   const out: Range<Decoration>[] = [];
   const seen = new Set<string>();
   const push = (range: Range<Decoration>) => {
@@ -198,108 +306,39 @@ export function buildLive(view: EditorView): DecorationSet {
     seen.add(key);
     out.push(range);
   };
-  const hide = (from: number, to: number) => {
-    if (to > from && lineOf(from) === lineOf(to)) push(HIDE.range(from, to));
+  const ctx: LiveCtx = {
+    state,
+    doc,
+    lineOf,
+    hidden: (from, to) => !touches(revealed, lineOf(from), lineOf(to)),
+    untouched: (node) => never || !touched(state, node.from, node.to),
+    address: (node) => {
+      if (never) return;
+      const addr = addressOf(state, node);
+      if (!addr || touchedExactly(state, addr.from, addr.to) || lineOf(addr.from) !== lineOf(addr.to)) return;
+      push(Decoration.replace({ widget: new AddressWidget(doc.sliceString(addr.from + 1, addr.to - 1).trim()) }).range(addr.from, addr.to));
+    },
+    push,
+    hide: (from, to) => {
+      if (to > from && lineOf(from) === lineOf(to)) push(HIDE.range(from, to));
+    },
+    quoteLines: new Set<number>(),
+    lines: [],
   };
-  const quoteLines = new Set<number>();
-  const lines: Range<Decoration>[] = [];
   const tree = syntaxTree(state);
 
   for (const { from, to } of view.visibleRanges) {
     const [vFirst, vLast] = [lineOf(from), lineOf(to)];
     for (const [a, b] of spans) {
-      for (let n = Math.max(a, vFirst); n <= Math.min(b, vLast); n++) lines.push(ACTIVE_LINE.range(doc.line(n).from));
+      for (let n = Math.max(a, vFirst); n <= Math.min(b, vLast); n++) ctx.lines.push(ACTIVE_LINE.range(doc.line(n).from));
     }
     tree.iterate({
       from,
       to,
-      enter(ref) {
-        const node = ref.node;
-        switch (ref.name) {
-          case 'HeaderMark': {
-            const heading = node.parent!;
-            if (heading.name.startsWith('Setext')) {
-              const line = doc.lineAt(ref.from);
-              if (hidden(heading.from, heading.to)) hide(line.from, line.to);
-            } else if (hidden(ref.from, ref.to)) {
-              if (node.prevSibling) {
-                let start = ref.from;
-                while (start > heading.from && /[ \t]/.test(doc.sliceString(start - 1, start))) start--;
-                hide(start, ref.to);
-              } else {
-                let end = ref.to;
-                while (end < heading.to && /[ \t]/.test(doc.sliceString(end, end + 1))) end++;
-                hide(ref.from, end);
-              }
-            }
-            return;
-          }
-          case 'EmphasisMark':
-          case 'StrikethroughMark':
-            if (untouched(node.parent ?? node)) hide(ref.from, ref.to);
-            return;
-          case 'HardBreak':
-            if (doc.sliceString(ref.from, ref.from + 1) === '\\' && untouched({ from: ref.from, to: ref.from + 1 })) hide(ref.from, ref.from + 1);
-            return;
-          case 'CodeMark':
-            if (node.parent?.name === 'InlineCode' && untouched(node.parent)) hide(ref.from, ref.to);
-            return;
-          case 'Link': {
-            if (!untouched(node)) {
-              address(node);
-              return;
-            }
-            const marks = childrenNamed(node, 'LinkMark');
-            if (marks.length < 2) return;
-            hide(marks[0].from, marks[0].to);
-            hide(marks[1].from, ref.to);
-            return;
-          }
-          case 'Autolink': {
-            const marks = childrenNamed(node, 'LinkMark');
-            if (marks.length === 2 && untouched(node)) {
-              hide(marks[0].from, marks[0].to);
-              hide(marks[1].from, marks[1].to);
-            }
-            return false;
-          }
-          case 'Image':
-            address(node);
-            return false;
-          case 'Blockquote': {
-            const first = Math.max(lineOf(ref.from), lineOf(from));
-            const last = Math.min(lineOf(ref.to), lineOf(to));
-            for (let n = first; n <= last; n++) {
-              if (quoteLines.has(n)) continue;
-              quoteLines.add(n);
-              lines.push(QUOTE_LINE.range(doc.line(n).from));
-            }
-            return;
-          }
-          case 'QuoteMark':
-            if (hidden(ref.from, ref.to)) {
-              const space = doc.sliceString(ref.to, ref.to + 1) === ' ' ? 1 : 0;
-              hide(ref.from, ref.to + space);
-            }
-            return;
-          case 'ListMark':
-            if (node.parent?.parent?.name === 'BulletList' && hidden(ref.from, ref.to)) {
-              push(BULLET.range(ref.from, ref.to));
-            }
-            return;
-          case 'HorizontalRule':
-            if (hidden(ref.from, ref.to)) push(sceneBreak().range(ref.from, ref.to));
-            return false;
-          case 'FencedCode':
-          case 'CodeBlock':
-          case 'HTMLBlock':
-          case 'CommentBlock':
-            return false;
-        }
-      },
+      enter: (ref) => visitLiveNode(ctx, ref.name, ref.node, from, to),
     });
   }
-  return Decoration.set([...lines, ...out], true);
+  return Decoration.set([...ctx.lines, ...out], true);
 }
 
 export const liveStyling = imeSafeDecorations(buildLive, {
