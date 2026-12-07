@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { ipc, KalemError, type ConflictArrival, type ConflictCompare, type ConflictDetail, type ConflictInfo, type ConflictList, type Resolution } from '../ipc';
+import { ipc, KalemError, type ConflictArrival, type ConflictCompare, type ConflictDetail, type ConflictInfo, type ConflictList, type ConflictOutcome, type Resolution } from '../ipc';
 import type { ConflictPresentation } from './conflictPresentation';
 import { binder } from './binder.svelte';
 import { editorSession } from './editorSession.svelte';
@@ -13,6 +13,35 @@ interface MergeSnapshot {
 
 interface SavedMergeDraft extends MergeSnapshot {
   text: string;
+}
+
+type RefusalReason = Extract<ConflictOutcome, { kind: 'refused' }>['reason'];
+
+function refusalNotice(copy: ConflictPresentation, reason: RefusalReason): string {
+  if (reason === 'unsafe_target') return copy.unsafe;
+  if (reason === 'deferred') return copy.firstPending;
+  return copy.failed;
+}
+
+function canChooseResolution(
+  comparison: ConflictCompare,
+  id: string,
+  choice: Resolution,
+  preparedOnly?: true,
+): boolean {
+  if (comparison.detail.info.id !== id) return false;
+  if (comparison.cleanup_pending && JSON.stringify(comparison.pending_resolution) !== JSON.stringify(choice)) {
+    return false;
+  }
+  if (
+    !preparedOnly &&
+    !comparison.cleanup_pending &&
+    choice.kind !== 'mine' &&
+    (comparison.saved_refusal || (choice.kind === 'merged' && comparison.folder))
+  ) {
+    return false;
+  }
+  return true;
 }
 
 class ConflictsStore {
@@ -160,73 +189,88 @@ class ConflictsStore {
     }
   }
 
+  #resetOpenSelection(id: string): void {
+    this.#stashMergeDraft();
+    this.detail = null;
+    this.comparison = null;
+    this.selectedId = id;
+    this.merging = null;
+    this.#mergingAgainst = null;
+    this.error = null;
+    this.notice = '';
+    this.confirmingMine = false;
+  }
+
+  #syncMergeDraftOnOpen(id: string, detail: ConflictDetail, revision: string | undefined, refresh: boolean): void {
+    if (this.merging !== null) {
+      if (!this.#mergingAgainst || !this.#matchesSnapshot(this.#mergingAgainst, detail, revision)) {
+        this.#mergeDrafts.delete(id);
+        this.merging = null;
+        this.#mergingAgainst = null;
+      }
+      return;
+    }
+    if (refresh) return;
+    const draft = this.#validMergeDraft(id, detail, revision);
+    if (draft !== null) {
+      this.merging = draft;
+      this.#mergingAgainst =
+        revision === undefined
+          ? { mine: detail.mine, theirs: detail.theirs }
+          : { mine: detail.mine, theirs: detail.theirs, revision };
+    }
+  }
+
+  async #loadOpenDetail(
+    id: string,
+    instance: string | undefined,
+    token: number,
+    refresh: boolean,
+  ): Promise<boolean> {
+    if (this.guarded && instance !== undefined) {
+      const comparison = await ipc.conflictCompare(instance, id, 'word');
+      if (token !== this.#token || comparison.instance !== this.#instance || this.selectedId !== id) return false;
+      this.comparison = comparison;
+      this.detail = comparison.detail;
+      this.#syncMergeDraftOnOpen(id, comparison.detail, comparison.revision, refresh);
+      return true;
+    }
+    const detail = await ipc.conflictRead(id, 'word', instance);
+    if (token !== this.#token || this.selectedId !== id) return false;
+    this.detail = detail;
+    this.#syncMergeDraftOnOpen(id, detail, undefined, refresh);
+    return true;
+  }
+
+  async #handleOpenError(instance: string | undefined, e: unknown): Promise<void> {
+    if (this.guarded && this.presentation) {
+      if (e instanceof KalemError && e.kind === 'not_found') {
+        await this.load();
+        if (instance === this.#instance) this.notice = this.presentation.gone;
+      } else {
+        this.notice = t('theme.problem.unreadable');
+      }
+      return;
+    }
+    ui.report(e);
+  }
+
   async open(id: string, { refresh = false } = {}): Promise<boolean> {
     if (this.busy && !refresh) return false;
     const info = this.list.find((c) => c.id === id);
     if (!info) return false;
-    if (!refresh) {
-      this.#stashMergeDraft();
-      this.detail = null;
-      this.comparison = null;
-      this.selectedId = id;
-      this.merging = null;
-      this.#mergingAgainst = null;
-      this.error = null;
-      this.notice = '';
-      this.confirmingMine = false;
-    }
+    if (!refresh) this.#resetOpenSelection(id);
     const instance = this.#instance;
     const token = ++this.#token;
     if (info.doc_id && editorSession.isOpen(info.doc_id)) await editorSession.flush(info.doc_id);
     if (token !== this.#token) return false;
     try {
-      if (this.guarded && instance !== undefined) {
-        const comparison = await ipc.conflictCompare(instance, id, 'word');
-        if (token !== this.#token || comparison.instance !== this.#instance || this.selectedId !== id) return false;
-        this.comparison = comparison;
-        this.detail = comparison.detail;
-        if (this.merging !== null) {
-          if (!this.#mergingAgainst || !this.#matchesSnapshot(this.#mergingAgainst, comparison.detail, comparison.revision)) {
-            this.#mergeDrafts.delete(id);
-            this.merging = null;
-            this.#mergingAgainst = null;
-          }
-        } else if (!refresh) {
-          const draft = this.#validMergeDraft(id, comparison.detail, comparison.revision);
-          if (draft !== null) {
-            this.merging = draft;
-            this.#mergingAgainst = { mine: comparison.detail.mine, theirs: comparison.detail.theirs, revision: comparison.revision };
-          }
-        }
-      } else {
-        const detail = await ipc.conflictRead(id, 'word', instance);
-        if (token !== this.#token || this.selectedId !== id) return false;
-        this.detail = detail;
-        if (this.merging !== null) {
-          if (!this.#mergingAgainst || !this.#matchesSnapshot(this.#mergingAgainst, detail)) {
-            this.#mergeDrafts.delete(id);
-            this.merging = null;
-            this.#mergingAgainst = null;
-          }
-        } else if (!refresh) {
-          const draft = this.#validMergeDraft(id, detail);
-          if (draft !== null) {
-            this.merging = draft;
-            this.#mergingAgainst = { mine: detail.mine, theirs: detail.theirs };
-          }
-        }
-      }
-      if (!refresh && instance !== undefined && info.notice_unread)
-        void this.acknowledge(id, instance);
+      if (!(await this.#loadOpenDetail(id, instance, token, refresh))) return false;
+      if (!refresh && instance !== undefined && info.notice_unread) void this.acknowledge(id, instance);
       return true;
     } catch (e) {
       if (token !== this.#token) return false;
-      if (this.guarded && this.presentation) {
-        if (e instanceof KalemError && e.kind === 'not_found') {
-          await this.load();
-          if (instance === this.#instance) this.notice = this.presentation.gone;
-        } else this.notice = t('theme.problem.unreadable');
-      } else ui.report(e);
+      await this.#handleOpenError(instance, e);
       return false;
     }
   }
@@ -312,56 +356,69 @@ class ConflictsStore {
     }
   }
 
+  #runChooseIpc(
+    instance: string,
+    id: string,
+    revision: string,
+    choice: Resolution,
+    preparedOnly?: true,
+  ): Promise<ConflictOutcome | null> {
+    return editorSession.rewriting(async () => {
+      if (this.#instance !== instance || this.selectedId !== id) return null;
+      const reply = await ipc.conflictChoose(instance, id, revision, choice, preparedOnly);
+      const origin = reply.kind === 'refused' ? reply.instance : reply.list.instance;
+      if (origin !== instance || this.#instance !== instance) return null;
+      if (reply.kind !== 'refused') {
+        await editorSession.applyChanges(reply.result.changed);
+        if (this.#instance !== instance) return null;
+        binder.setTree(reply.result.tree);
+      }
+      return reply;
+    });
+  }
+
+  async #applyChooseRefusal(
+    id: string,
+    comparison: ConflictCompare,
+    copy: ConflictPresentation,
+    reason: RefusalReason,
+  ): Promise<void> {
+    const { instance } = comparison;
+    if (reason === 'stale') {
+      this.comparison = null;
+      await this.open(id, { refresh: true });
+      if (instance === this.#instance && this.selectedId === id) {
+        this.confirmingMine = false;
+        this.notice = copy.stale;
+      }
+    } else {
+      if (this.comparison === comparison && (reason === 'unsafe_target' || reason === 'deferred')) {
+        this.confirmingMine = false;
+        this.comparison = { ...comparison, saved_refusal: reason };
+      }
+      if (reason === 'retry') await this.open(id, { refresh: true });
+      if (instance !== this.#instance || this.selectedId !== id) return;
+      this.notice = refusalNotice(copy, reason);
+    }
+    if (instance === this.#instance && this.merging !== null) {
+      this.error = reason === 'invalid' ? t('conflict.invalid') : this.notice;
+    }
+  }
+
   async #choose(id: string, choice: Resolution, preparedOnly?: true): Promise<boolean> {
     const comparison = this.comparison;
     const copy = this.presentation;
-    if (!comparison || !copy || comparison.detail.info.id !== id) return false;
+    if (!comparison || !copy || !canChooseResolution(comparison, id, choice, preparedOnly)) return false;
     const { instance, revision } = comparison;
-    if (comparison.cleanup_pending && JSON.stringify(comparison.pending_resolution) !== JSON.stringify(choice)) {
-      return false;
-    }
-    const refusal = comparison.saved_refusal;
-    const labels = copy.labels(comparison.detail.info, refusal !== null);
-    if (!preparedOnly && !comparison.cleanup_pending && choice.kind !== 'mine' &&
-      (refusal || (choice.kind === 'merged' && comparison.folder))) return false;
+    const labels = copy.labels(comparison.detail.info, comparison.saved_refusal !== null);
     this.busy = true;
     this.error = null;
     this.notice = '';
     try {
-      const outcome = await editorSession.rewriting(async () => {
-        if (this.#instance !== instance || this.selectedId !== id) return null;
-        const reply = await ipc.conflictChoose(instance, id, revision, choice, preparedOnly);
-        const origin = reply.kind === 'refused' ? reply.instance : reply.list.instance;
-        if (origin !== instance || this.#instance !== instance) return null;
-        if (reply.kind !== 'refused') {
-          await editorSession.applyChanges(reply.result.changed);
-          if (this.#instance !== instance) return null;
-          binder.setTree(reply.result.tree);
-        }
-        return reply;
-      });
+      const outcome = await this.#runChooseIpc(instance, id, revision, choice, preparedOnly);
       if (!outcome) return false;
       if (outcome.kind === 'refused') {
-        if (outcome.reason === 'stale') {
-          this.comparison = null;
-          await this.open(id, { refresh: true });
-          if (instance === this.#instance && this.selectedId === id) {
-            this.confirmingMine = false;
-            this.notice = copy.stale;
-          }
-        } else {
-          if (this.comparison === comparison && (outcome.reason === 'unsafe_target' || outcome.reason === 'deferred')) {
-            this.confirmingMine = false;
-            this.comparison = { ...comparison, saved_refusal: outcome.reason };
-          }
-          if (outcome.reason === 'retry') await this.open(id, { refresh: true });
-          if (instance !== this.#instance || this.selectedId !== id) return false;
-          this.notice = outcome.reason === 'unsafe_target' ? copy.unsafe :
-            outcome.reason === 'deferred' ? copy.firstPending : copy.failed;
-        }
-        if (instance === this.#instance && this.merging !== null) {
-          this.error = outcome.reason === 'invalid' ? t('conflict.invalid') : this.notice;
-        }
+        await this.#applyChooseRefusal(id, comparison, copy, outcome.reason);
         return false;
       }
       if (!outcome.result.list_incomplete) this.#replaceScoped(outcome.list);

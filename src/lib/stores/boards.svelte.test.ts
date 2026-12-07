@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearMocks } from '@tauri-apps/api/mocks';
-import { ipc, type BoardData, type BoardNode } from '../ipc';
+import { ipc, type BoardData, type BoardNode, type CodexEntry } from '../ipc';
 import { TestBackend } from '../test/mock-adapter';
-import { boards } from './boards.svelte';
+import { boards, computeLiveKinEdges } from './boards.svelte';
 import { binder } from './binder.svelte';
 import { editorSession } from './editorSession.svelte';
 import { project } from './project.svelte';
@@ -221,5 +221,50 @@ describe('boards: save is serialized', () => {
     fail.resolve();
     expect(await inFlight).toBe(false);
     expect(ui.toasts.filter((x) => x.kind === 'error')).toEqual([]);
+  });
+});
+
+function charEntry(id: string, family: CodexEntry['family'] = []): CodexEntry {
+  return {
+    id,
+    kind: 'character',
+    title: id,
+    aliases: [],
+    summary: '',
+    tint: null,
+    meta: {},
+    path: `codex/${id}.md`,
+    link: true,
+    family,
+    name: null,
+  };
+}
+
+function fileNode(id: string, kalemId: string): BoardNode {
+  return { id, type: 'file', file: `codex/${kalemId}.md`, kalemId, x: 0, y: 0, width: 100, height: 50 } as BoardNode;
+}
+
+describe('computeLiveKinEdges', () => {
+  it('resolves direct, inferred sibling, and both-direction grandparent edges without duplicating direct links', () => {
+    const entries: CodexEntry[] = [
+      charEntry('gp', [{ relation: 'parent', of: 'p' }]),
+      charEntry('p', [{ relation: 'parent', of: 'c1' }, { relation: 'parent', of: 'c2' }]),
+      charEntry('c1', [{ relation: 'spouse', of: 'c2' }]),
+      charEntry('c2'),
+      charEntry('c3', [{ relation: 'child', of: 'p' }]),
+    ];
+
+    const forward = computeLiveKinEdges(
+      [fileNode('n-gp', 'gp'), fileNode('n-c1', 'c1'), fileNode('n-c2', 'c2'), fileNode('n-c3', 'c3')],
+      entries,
+    );
+    expect(forward).toContainEqual({ id: 'kin:n-c1:n-c2', fromNodeId: 'n-c1', toNodeId: 'n-c2', relation: 'spouse' });
+    expect(forward).toContainEqual({ id: 'kin:n-c1:n-c3', fromNodeId: 'n-c1', toNodeId: 'n-c3', relation: 'sibling' });
+    expect(forward).toContainEqual({ id: 'kin:n-c2:n-c3', fromNodeId: 'n-c2', toNodeId: 'n-c3', relation: 'sibling' });
+    expect(forward).toContainEqual({ id: 'kin:n-gp:n-c1', fromNodeId: 'n-gp', toNodeId: 'n-c1', relation: 'grandparent' });
+    expect(forward.filter((e) => (e.fromNodeId === 'n-c1' && e.toNodeId === 'n-c2') || (e.fromNodeId === 'n-c2' && e.toNodeId === 'n-c1'))).toHaveLength(1);
+
+    const reversed = computeLiveKinEdges([fileNode('n-c1', 'c1'), fileNode('n-gp', 'gp')], entries);
+    expect(reversed).toEqual([{ id: 'kin:n-gp:n-c1', fromNodeId: 'n-gp', toNodeId: 'n-c1', relation: 'grandparent' }]);
   });
 });

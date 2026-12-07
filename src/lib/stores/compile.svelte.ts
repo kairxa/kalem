@@ -229,35 +229,19 @@ class CompileStore {
     return scopeCount(binder.tree, scope, scope.kind === 'collection' ? this.collectionIds[scope.id] : null);
   }
 
-  async load(): Promise<void> {
-    const token = ++this.#token;
-    const originSession = project.session;
-    const originRoot = project.info?.root ?? null;
-    if (!this.#isCurrentJob()) {
-      this.running = false;
-      this.error = null;
-      this.progress = null;
-      this.activeJob = null;
-      this.#activeJobOrigin = null;
-    }
-    this.collectionIds = {};
-    let config: CompileConfig;
-    try {
-      config = await ipc.compileConfig();
-    } catch (e) {
-      if (token === this.#token && project.session === originSession && (project.info?.root ?? null) === originRoot) {
-        this.error = compileErrorText(e);
-      }
-      return;
-    }
-    if (token !== this.#token || project.session !== originSession || (project.info?.root ?? null) !== originRoot) return;
-    const active = this.#isCurrentJob() ? this.activeJob : null;
-    if (!active && this.running) {
-      this.running = false;
-      this.progress = null;
-      this.activeJob = null;
-      this.#activeJobOrigin = null;
-    }
+  #clearJobState(clearError = false): void {
+    this.running = false;
+    if (clearError) this.error = null;
+    this.progress = null;
+    this.activeJob = null;
+    this.#activeJobOrigin = null;
+  }
+
+  #sameLoadOrigin(token: number, session: number, root: string | null): boolean {
+    return token === this.#token && project.session === session && (project.info?.root ?? null) === root;
+  }
+
+  #applyLoadedConfig(config: CompileConfig, active: typeof this.activeJob): void {
     this.config = config;
     this.drafts = Object.fromEntries(config.presets.map((p) => [p.format, structuredClone(p)])) as Record<CompileFormat, CompilePreset>;
     this.format = active ? active.format : (config.last ?? 'pdf');
@@ -272,6 +256,27 @@ class CompileStore {
     this.fixScopes();
     void this.loadFonts();
     this.#evalScope();
+  }
+
+  async load(): Promise<void> {
+    const token = ++this.#token;
+    const originSession = project.session;
+    const originRoot = project.info?.root ?? null;
+    if (!this.#isCurrentJob()) this.#clearJobState(true);
+    this.collectionIds = {};
+    let config: CompileConfig;
+    try {
+      config = await ipc.compileConfig();
+    } catch (e) {
+      if (this.#sameLoadOrigin(token, originSession, originRoot)) {
+        this.error = compileErrorText(e);
+      }
+      return;
+    }
+    if (!this.#sameLoadOrigin(token, originSession, originRoot)) return;
+    const active = this.#isCurrentJob() ? this.activeJob : null;
+    if (!active && this.running) this.#clearJobState();
+    this.#applyLoadedConfig(config, active);
   }
 
   fixScopes(): void {
@@ -297,12 +302,7 @@ class CompileStore {
     this.#token++;
     this.drafts = null;
     this.error = null;
-    if (!this.#isCurrentJob()) {
-      this.running = false;
-      this.progress = null;
-      this.activeJob = null;
-      this.#activeJobOrigin = null;
-    }
+    if (!this.#isCurrentJob()) this.#clearJobState();
     this.scopeGone = [];
   }
 
@@ -365,6 +365,63 @@ class CompileStore {
     };
   }
 
+  async #savePendingConfig(next: CompileConfig, isOrigin: () => boolean): Promise<boolean> {
+    if (same(next, this.config)) return true;
+    const saved = await ipc.compileConfigSet(next);
+    if (!isOrigin()) return false;
+    this.config = saved;
+    return true;
+  }
+
+  async #attachProgressListener(isOrigin: () => boolean): Promise<{ unlisten: () => void; start: () => void }> {
+    let asked = false;
+    let job: number | null = null;
+    const unlisten = await onCompileProgress((p) => {
+      if (!asked || !isOrigin()) return;
+      if (job === null) {
+        if (p.stage !== 'reading' || p.done !== 0) return;
+        job = p.job;
+      }
+      if (p.job === job) this.progress = p;
+    });
+    return {
+      unlisten,
+      start: () => {
+        asked = true;
+      },
+    };
+  }
+
+  #announceCompileDone(
+    path: string,
+    result: { path: string; warnings: CompileWarning[] },
+    isOrigin: () => boolean,
+  ): void {
+    const name = path.split(/[\\/]/).pop() ?? path;
+    const text = [t('compile.done', { name }), ...result.warnings.map(warningText)].join(' ');
+    if (isOrigin()) ui.compileOpen = false;
+    ui.toast(text, 'info', {
+      key: 'compile',
+      action: {
+        label: t('compile.showInFolder'),
+        run: () => void ipc.compileReveal(result.path || path).catch((e) => ui.report(e)),
+      },
+    });
+  }
+
+  #reportRunError(e: unknown, format: CompileFormat | undefined, isOrigin: () => boolean): void {
+    console.warn('[kalem] compile', e);
+    const text = compileErrorText(e, format);
+    if (isOrigin() && ui.compileOpen) this.error = text;
+    else ui.toast(text, 'error');
+  }
+
+  #finishRun(jobId: number, sameOrigin: boolean): void {
+    if (this.#activeJobOrigin?.id !== jobId) return;
+    this.#clearJobState();
+    if (sameOrigin) this.fixScopes();
+  }
+
   async run(): Promise<boolean> {
     const next = this.#next();
     const root = project.info?.root;
@@ -384,59 +441,28 @@ class CompileStore {
     try {
       await editorSession.flushAll();
       if (!isOrigin()) return false;
-      if (!same(next, this.config)) {
-        const saved = await ipc.compileConfigSet(next);
-        if (!isOrigin()) return false;
-        this.config = saved;
-      }
+      if (!(await this.#savePendingConfig(next, isOrigin))) return false;
       const path = await save({
         title: t('compile.saveTitle'),
         defaultPath: defaultPath(root, project.info?.title ?? '', format),
         filters: [{ name: t(FORMAT_LABEL[format]), extensions: [format] }],
       });
       if (!path || !isOrigin()) return false;
-      let asked = false;
-      let job: number | null = null;
-      unlisten = await onCompileProgress((p) => {
-        if (!asked || !isOrigin()) return;
-        if (job === null) {
-          if (p.stage !== 'reading' || p.done !== 0) return;
-          job = p.job;
-        }
-        if (p.job === job) this.progress = p;
-      });
+      const listener = await this.#attachProgressListener(isOrigin);
+      unlisten = listener.unlisten;
       if (!isOrigin()) return false;
       this.progress = { job: -1, stage: 'reading', done: 0, total: this.count?.docs ?? 0 };
-      asked = true;
+      listener.start();
       compiling = true;
       const result = await ipc.compile(preset, path);
-      const name = path.split(/[\\/]/).pop() ?? path;
-      const text = [t('compile.done', { name }), ...result.warnings.map(warningText)].join(' ');
-      if (isOrigin()) ui.compileOpen = false;
-      ui.toast(text, 'info', {
-        key: 'compile',
-        action: {
-          label: t('compile.showInFolder'),
-          run: () => void ipc.compileReveal(result.path || path).catch((e) => ui.report(e)),
-        },
-      });
+      this.#announceCompileDone(path, result, isOrigin);
       return true;
     } catch (e) {
-      console.warn('[kalem] compile', e);
-      const text = compileErrorText(e, compiling ? format : undefined);
-      if (isOrigin() && ui.compileOpen) this.error = text;
-      else ui.toast(text, 'error');
+      this.#reportRunError(e, compiling ? format : undefined, isOrigin);
       return false;
     } finally {
       unlisten?.();
-      const sameOrigin = isOrigin();
-      if (this.#activeJobOrigin?.id === jobId) {
-        this.running = false;
-        this.activeJob = null;
-        this.#activeJobOrigin = null;
-        this.progress = null;
-        if (sameOrigin) this.fixScopes();
-      }
+      this.#finishRun(jobId, isOrigin());
     }
   }
 }

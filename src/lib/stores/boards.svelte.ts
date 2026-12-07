@@ -23,10 +23,10 @@ export function resolveBoardEntry(node: BoardNode, entries: readonly CodexEntry[
   return null;
 }
 
-export function computeLiveKinEdges(
+function buildCharacterNodeMap(
   nodes: readonly BoardNode[],
   entries: readonly CodexEntry[],
-): LiveKinOverlayEdge[] {
+): Map<string, BoardNode> {
   const nodeByEntryId = new Map<string, BoardNode>();
   for (const n of nodes) {
     const entry = resolveBoardEntry(n, entries);
@@ -34,30 +34,13 @@ export function computeLiveKinEdges(
       nodeByEntryId.set(entry.id, n);
     }
   }
-  if (nodeByEntryId.size < 2) return [];
-  const rels = resolveEntryRelations(entries);
-  const seen = new Set<string>();
-  const out: LiveKinOverlayEdge[] = [];
-  const pushEdge = (a: BoardNode, b: BoardNode, relation: FamilyRelation) => {
-    if (a.id === b.id) return;
-    const key = a.id < b.id ? `${a.id}\0${b.id}` : `${b.id}\0${a.id}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push({
-      id: `kin:${a.id}:${b.id}`,
-      fromNodeId: a.id,
-      toNodeId: b.id,
-      relation,
-    });
-  };
+  return nodeByEntryId;
+}
 
-  for (const [entryId, node] of nodeByEntryId) {
-    for (const rel of rels.get(entryId) ?? []) {
-      const targetNode = nodeByEntryId.get(rel.otherId);
-      if (targetNode) pushEdge(node, targetNode, rel.relation);
-    }
-  }
-
+function buildParentsMap(
+  entries: readonly CodexEntry[],
+  rels: ReturnType<typeof resolveEntryRelations>,
+): Map<string, Set<string>> {
   const parentsOf = new Map<string, Set<string>>();
   for (const e of entries) {
     if (e.kind !== 'character') continue;
@@ -67,27 +50,71 @@ export function computeLiveKinEdges(
     }
     parentsOf.set(e.id, ps);
   }
+  return parentsOf;
+}
 
+function inferIndirectRelation(
+  aId: string,
+  bId: string,
+  parentsOf: Map<string, Set<string>>,
+): [string, string, FamilyRelation] | null {
+  const aParents = parentsOf.get(aId);
+  const bParents = parentsOf.get(bId);
+  if (aParents && bParents && [...aParents].some((p) => bParents.has(p))) {
+    return [aId, bId, 'sibling'];
+  }
+  if (aParents && [...aParents].some((p) => parentsOf.get(p)?.has(bId))) {
+    return [bId, aId, 'grandparent'];
+  }
+  if (bParents && [...bParents].some((p) => parentsOf.get(p)?.has(aId))) {
+    return [aId, bId, 'grandparent'];
+  }
+  return null;
+}
+
+function addKinEdge(
+  out: LiveKinOverlayEdge[],
+  seen: Set<string>,
+  a: BoardNode,
+  b: BoardNode,
+  relation: FamilyRelation,
+): void {
+  if (a.id === b.id) return;
+  const key = a.id < b.id ? `${a.id}\0${b.id}` : `${b.id}\0${a.id}`;
+  if (seen.has(key)) return;
+  seen.add(key);
+  out.push({
+    id: `kin:${a.id}:${b.id}`,
+    fromNodeId: a.id,
+    toNodeId: b.id,
+    relation,
+  });
+}
+
+export function computeLiveKinEdges(
+  nodes: readonly BoardNode[],
+  entries: readonly CodexEntry[],
+): LiveKinOverlayEdge[] {
+  const nodeByEntryId = buildCharacterNodeMap(nodes, entries);
+  if (nodeByEntryId.size < 2) return [];
+  const rels = resolveEntryRelations(entries);
+  const seen = new Set<string>();
+  const out: LiveKinOverlayEdge[] = [];
+
+  for (const [entryId, node] of nodeByEntryId) {
+    for (const rel of rels.get(entryId) ?? []) {
+      const targetNode = nodeByEntryId.get(rel.otherId);
+      if (targetNode) addKinEdge(out, seen, node, targetNode, rel.relation);
+    }
+  }
+
+  const parentsOf = buildParentsMap(entries, rels);
   const pinnedIds = [...nodeByEntryId.keys()];
   for (let i = 0; i < pinnedIds.length; i++) {
-    const aId = pinnedIds[i];
-    const aParents = parentsOf.get(aId) ?? new Set<string>();
     for (let j = i + 1; j < pinnedIds.length; j++) {
-      const bId = pinnedIds[j];
-      const bParents = parentsOf.get(bId) ?? new Set<string>();
-      const shareParent = [...aParents].some((p) => bParents.has(p));
-      if (shareParent) {
-        pushEdge(nodeByEntryId.get(aId)!, nodeByEntryId.get(bId)!, 'sibling');
-        continue;
-      }
-      const aGrandparents = new Set([...aParents].flatMap((p) => [...(parentsOf.get(p) ?? [])]));
-      if (aGrandparents.has(bId)) {
-        pushEdge(nodeByEntryId.get(bId)!, nodeByEntryId.get(aId)!, 'grandparent');
-        continue;
-      }
-      const bGrandparents = new Set([...bParents].flatMap((p) => [...(parentsOf.get(p) ?? [])]));
-      if (bGrandparents.has(aId)) {
-        pushEdge(nodeByEntryId.get(aId)!, nodeByEntryId.get(bId)!, 'grandparent');
+      const inferred = inferIndirectRelation(pinnedIds[i], pinnedIds[j], parentsOf);
+      if (inferred) {
+        addKinEdge(out, seen, nodeByEntryId.get(inferred[0])!, nodeByEntryId.get(inferred[1])!, inferred[2]);
       }
     }
   }
@@ -263,28 +290,40 @@ class BoardsStore {
     return this.list.find((b) => b.id === id)?.rev ?? (this.current?.info.id === id ? this.current.info.rev : null);
   }
 
+  #isSaveStale(job: SaveJob, epoch: number): boolean {
+    return !this.#live(epoch) || (this.#boardEpoch.get(job.id) ?? 0) !== job.boardEpoch;
+  }
+
+  #applySavedBoard(saved: BoardData): void {
+    this.#upsertInfo(saved.info);
+    const hasPending = [...this.#queued].some((j) => j.id === saved.info.id);
+    if (!hasPending && this.current?.info.id === saved.info.id) {
+      this.current = saved;
+      this.conflict = false;
+    }
+  }
+
+  #handleSaveError(job: SaveJob, e: unknown): void {
+    if (e instanceof KalemError && e.kind === 'conflict') {
+      if (this.current?.info.id === job.id) this.conflict = true;
+      return;
+    }
+    if (this.#revOf(job.id) !== null) ui.report(e);
+  }
+
   async #runSave(job: SaveJob, epoch: number): Promise<boolean> {
-    if (!this.#live(epoch) || (this.#boardEpoch.get(job.id) ?? 0) !== job.boardEpoch) return false;
+    if (this.#isSaveStale(job, epoch)) return false;
     const expectedRev = this.#revOf(job.id);
     if (expectedRev === null) return false;
     this.#beginSave();
     try {
       const saved = await ipc.boardSave(job.id, job.nodes, job.edges, expectedRev);
-      if (!this.#live(epoch) || (this.#boardEpoch.get(job.id) ?? 0) !== job.boardEpoch) return false;
-      this.#upsertInfo(saved.info);
-      const hasPending = [...this.#queued].some((j) => j.id === saved.info.id);
-      if (!hasPending && this.current?.info.id === saved.info.id) {
-        this.current = saved;
-        this.conflict = false;
-      }
+      if (this.#isSaveStale(job, epoch)) return false;
+      this.#applySavedBoard(saved);
       return true;
     } catch (e) {
-      if (!this.#live(epoch) || (this.#boardEpoch.get(job.id) ?? 0) !== job.boardEpoch) return false;
-      if (e instanceof KalemError && e.kind === 'conflict') {
-        if (this.current?.info.id === job.id) this.conflict = true;
-        return false;
-      }
-      if (this.#revOf(job.id) !== null) ui.report(e);
+      if (this.#isSaveStale(job, epoch)) return false;
+      this.#handleSaveError(job, e);
       return false;
     } finally {
       this.#endSave(epoch);

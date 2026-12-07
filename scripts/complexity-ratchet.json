@@ -128,15 +128,6 @@
     "src/lib/report/screenshot.ts": {
       "typescript(no-base-to-string)": 1
     },
-    "src/lib/stores/boards.svelte.ts": {
-      "eslint(complexity)": 2
-    },
-    "src/lib/stores/compile.svelte.ts": {
-      "eslint(complexity)": 2
-    },
-    "src/lib/stores/conflicts.svelte.ts": {
-      "eslint(complexity)": 2
-    },
     "src/lib/stores/editorSession.svelte.ts": {
       "eslint(max-lines)": 1
     },
@@ -223,7 +214,6 @@
     "src-tauri/src/core/project/timeline.rs": 1392,
     "src-tauri/src/core/sync_model.rs": 1020,
     "src-tauri/src/core/volatile_fs.rs": 1243,
-    "src/lib/ai/components/AiSettings.svelte": 1206,
-    "src/views/Codex.svelte": 1230
+    "src/lib/ai/components/AiSettings.svelte": 1206
   }
 }

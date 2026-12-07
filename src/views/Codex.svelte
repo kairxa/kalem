@@ -2,7 +2,17 @@
   import { tick } from 'svelte';
   import { focusSelect } from '../lib/actions/focusSelect';
   import { longPress } from '../lib/actions/longPress';
-  import { customId, entryKey, isBuiltin, type KindKey } from '../lib/codex/kinds';
+  import { isBuiltin, type KindKey } from '../lib/codex/kinds';
+  import {
+    buildEntryMenuItems,
+    buildNewEntryMenuItems,
+    distinctAliases,
+    entrySubtitle,
+    firstMetaFact,
+    kindPatch,
+    matchesQuery,
+    newEntryTitle,
+  } from '../lib/codex/browse';
   import { importPortraitFile } from '../lib/codex/portrait';
   import { isImageFile } from '../lib/editor/insertImage';
   import { t, type MessageKey } from '../lib/i18n';
@@ -39,12 +49,6 @@
       void tick().then(() => tabEls[target.id]?.focus());
     }
   }
-  const NEW: Record<string, MessageKey> = {
-    character: 'codex.newCharacter',
-    place: 'codex.newPlace',
-    item: 'codex.newItem',
-    lore: 'codex.newLore',
-  };
 
   let query = $state('');
   let kindFilter = $state<KindKey | 'all'>('all');
@@ -69,17 +73,6 @@
     kindFilter === 'all' || availableKinds.some((g) => g.kind === kindFilter) ? kindFilter : 'all',
   );
 
-  function matchesQuery(e: CodexEntry, q: string): boolean {
-    if (!q) return true;
-    if (e.title.toLowerCase().includes(q)) return true;
-    if (e.summary && e.summary.toLowerCase().includes(q)) return true;
-    if (e.aliases.some((a) => a.text.toLowerCase().includes(q))) return true;
-    for (const v of Object.values(e.meta)) {
-      if (typeof v === 'string' && v.toLowerCase().includes(q)) return true;
-    }
-    return false;
-  }
-
   const normalizedQuery = $derived(query.trim().toLowerCase());
 
   const groups = $derived.by(() => {
@@ -94,58 +87,20 @@
 
   const totalMatches = $derived(groups.reduce((sum, g) => sum + g.entries.length, 0));
 
-  function entrySubtitle(e: CodexEntry): string {
-    if (e.summary) return e.summary;
-    const role = typeof e.meta.role === 'string' && e.meta.role.trim() ? e.meta.role.trim() : '';
-    const occ = typeof e.meta.occupation === 'string' && e.meta.occupation.trim() ? e.meta.occupation.trim() : '';
-    if (role || occ) return [role, occ].filter(Boolean).join(' · ');
-    const alias = e.aliases.find((a) => !a.disabled)?.text;
-    return alias ?? '';
-  }
-
-  function firstMetaFact(e: CodexEntry): string {
-    for (const k of ['role', 'occupation', 'region', 'owner', 'category', 'era']) {
-      const v = e.meta[k];
-      if (typeof v === 'string' && v.trim()) return v.trim();
-    }
-    return '';
-  }
-
   async function create(kind: KindKey) {
-    const title = isBuiltin(kind) ? t(NEW[kind]) : t('codexKind.newOf', { kind: codex.labelFor(kind) });
-    const id = await codex.create(kind, title, [], null);
+    const id = await codex.create(kind, newEntryTitle(kind, (k) => codex.labelFor(k)), [], null);
     if (!id) return;
     void openEntry(id);
   }
 
   function newItems(): MenuItem[] {
-    return [
-      ...codex.allKeys().map((kind) => ({
-        id: kind,
-        label: codex.labelFor(kind),
-        testid: 'cast-new-kind',
-        data: { kind },
-        run: () => void create(kind),
-      })),
-      {
-        id: 'custom',
-        label: t('codexKind.custom'),
-        testid: 'cast-new-custom',
-        separator: true,
-        run: () => (ui.codexKindSheet = { mode: 'new', opener: newButton ?? null, then: (key) => void create(key) }),
-      },
-      {
-        id: 'template',
-        label: t('codex.newFromTemplate'),
-        testid: 'cast-new-template',
-        run: () => (ui.templatePicker = { for: 'entry' }),
-      },
-    ];
-  }
-
-  function kindPatch(kind: KindKey) {
-    const id = customId(kind);
-    return id === null ? { kind: kind as Exclude<CodexEntry['kind'], 'custom'> } : { kind: 'custom' as const, custom_kind: id };
+    return buildNewEntryMenuItems({
+      keys: codex.allKeys(),
+      labelFor: (kind) => codex.labelFor(kind),
+      onCreate: (kind) => void create(kind),
+      onCustom: () => (ui.codexKindSheet = { mode: 'new', opener: newButton ?? null, then: (key) => void create(key) }),
+      onTemplate: () => (ui.templatePicker = { for: 'entry' }),
+    });
   }
 
   function startRename(e: CodexEntry) {
@@ -173,29 +128,16 @@
   }
 
   function entryMenuItems(e: CodexEntry): MenuItem[] {
-    return [
-      { id: 'open', label: t('codex.open'), run: () => void openEntry(e.id) },
-      { id: 'rename', label: t('codex.rename'), run: () => startRename(e) },
-      {
-        kind: 'group',
-        id: 'kind',
-        label: t('codex.kind'),
-        value: codex.labelFor(entryKey(e)),
-        swatch: 'dot',
-        choices: codex.allKeys().map((kind) => ({
-          id: kind,
-          label: codex.labelFor(kind),
-          checked: kind === entryKey(e),
-          tint: isBuiltin(kind) ? codex.iconFor(kind) : codex.inkFor(kind),
-          data: { kind },
-          run: () => {
-            if (kind !== entryKey(e)) void codex.set(e.id, kindPatch(kind));
-          },
-        })),
-      },
-      { id: 'template', label: t('codex.saveAsTemplate'), run: () => void codex.saveTemplate(e.id, e.title) },
-      { id: 'trash', label: t('codex.trash'), run: () => void codex.trash(e.id), danger: true, separator: true },
-    ];
+    return buildEntryMenuItems(e, {
+      keys: codex.allKeys(),
+      labelFor: (kind) => codex.labelFor(kind),
+      tintFor: (kind) => (isBuiltin(kind) ? codex.iconFor(kind) : codex.inkFor(kind)),
+      onOpen: (id) => void openEntry(id),
+      onRename: startRename,
+      onChangeKind: (id, kind) => void codex.set(id, kindPatch(kind)),
+      onSaveTemplate: (id, title) => void codex.saveTemplate(id, title),
+      onTrash: (id) => void codex.trash(id),
+    });
   }
 
   function onEntryContextMenu(e: MouseEvent, id: string) {
@@ -213,15 +155,6 @@
 
   function onDragLeave(entryId: string) {
     if (dropTarget === entryId) dropTarget = null;
-  }
-
-  function distinctAliases(e: CodexEntry): string {
-    const words = new Set(e.title.toLowerCase().split(/\s+/));
-    return e.aliases
-      .filter((a) => !a.disabled && !a.text.toLowerCase().split(/\s+/).some((w) => words.has(w)))
-      .slice(0, 2)
-      .map((a) => a.text)
-      .join(' · ');
   }
 
   async function onDrop(e: DragEvent, entryId: string) {
