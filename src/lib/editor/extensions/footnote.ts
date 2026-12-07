@@ -78,54 +78,59 @@ export function buildFootnotes(view: EditorView): DecorationSet {
   const idx = () => (index ??= dialectOf(state));
   const tree = syntaxTree(state);
 
+  const addRef = (refFrom: number, refTo: number) => {
+    if (seen.has(refFrom)) return;
+    seen.add(refFrom);
+    const label = state.sliceDoc(refFrom + 2, refTo - 1);
+    const n = idx().numbers.get(label);
+    if (n === undefined) {
+      const defined = idx().defs.some((d) => d.label === label);
+      if (!defined && idx().complete) out.push(Decoration.mark({ class: 'cm-footnote-dangling', attributes: { title: t('editor.footnoteMissing', { label }) } }).range(refFrom, refTo));
+    } else if (!never && touched(state, refFrom, refTo)) {
+      out.push(SOURCE.range(refFrom, refTo));
+    } else {
+      out.push(Decoration.replace({ widget: new RefWidget(label, n, t('editor.footnoteRef', { n })), live: 'widget', footnote: true }).range(refFrom, refTo));
+    }
+  };
+
+  const addDef = (refFrom: number, refTo: number, node: { getChild: (n: string) => { from: number; to: number } | null; getChildren: (n: string) => { from: number; to: number }[] }, rangeFrom: number, rangeTo: number) => {
+    if (!seen.has(refFrom)) {
+      seen.add(refFrom);
+      const label = node.getChild('FootnoteLabel');
+      const marks = node.getChildren('FootnoteMark');
+      if (label && marks.length >= 2) {
+        const name = state.sliceDoc(label.from, label.to);
+        let end = marks[1].to;
+        if (state.sliceDoc(end, end + 1) === ' ') end++;
+        if (shown(refFrom, end)) {
+          out.push(MARK.range(refFrom, end));
+        } else {
+          const n = idx().numbers.get(name);
+          out.push(Decoration.replace({ widget: new NumWidget(name, n ? String(n) : name), live: 'widget', footnote: true, prefix: true }).range(refFrom, end));
+        }
+      }
+    }
+    const first = Math.max(lineOf(refFrom), lineOf(rangeFrom));
+    const last = Math.min(lineOf(refTo), lineOf(rangeTo));
+    for (let n = first; n <= last; n++) {
+      if (lines.has(n)) continue;
+      lines.add(n);
+      out.push(DEF_LINE.range(doc.line(n).from));
+    }
+  };
+
   for (const { from, to } of view.visibleRanges) {
     tree.iterate({
       from,
       to,
       enter(ref) {
         switch (ref.name) {
-          case 'FootnoteReference': {
-            if (seen.has(ref.from)) return false;
-            seen.add(ref.from);
-            const label = state.sliceDoc(ref.from + 2, ref.to - 1);
-            const n = idx().numbers.get(label);
-            if (n === undefined) {
-              const defined = idx().defs.some((d) => d.label === label);
-              if (!defined && idx().complete) out.push(Decoration.mark({ class: 'cm-footnote-dangling', attributes: { title: t('editor.footnoteMissing', { label }) } }).range(ref.from, ref.to));
-            } else if (!never && touched(state, ref.from, ref.to)) {
-              out.push(SOURCE.range(ref.from, ref.to));
-            } else {
-              out.push(Decoration.replace({ widget: new RefWidget(label, n, t('editor.footnoteRef', { n })), live: 'widget', footnote: true }).range(ref.from, ref.to));
-            }
+          case 'FootnoteReference':
+            addRef(ref.from, ref.to);
             return false;
-          }
-          case 'FootnoteDefinition': {
-            if (!seen.has(ref.from)) {
-              seen.add(ref.from);
-              const node = ref.node;
-              const label = node.getChild('FootnoteLabel');
-              const marks = node.getChildren('FootnoteMark');
-              if (label && marks.length >= 2) {
-                const name = state.sliceDoc(label.from, label.to);
-                let end = marks[1].to;
-                if (state.sliceDoc(end, end + 1) === ' ') end++;
-                if (shown(ref.from, end)) {
-                  out.push(MARK.range(ref.from, end));
-                } else {
-                  const n = idx().numbers.get(name);
-                  out.push(Decoration.replace({ widget: new NumWidget(name, n ? String(n) : name), live: 'widget', footnote: true, prefix: true }).range(ref.from, end));
-                }
-              }
-            }
-            const first = Math.max(lineOf(ref.from), lineOf(from));
-            const last = Math.min(lineOf(ref.to), lineOf(to));
-            for (let n = first; n <= last; n++) {
-              if (lines.has(n)) continue;
-              lines.add(n);
-              out.push(DEF_LINE.range(doc.line(n).from));
-            }
+          case 'FootnoteDefinition':
+            addDef(ref.from, ref.to, ref.node, from, to);
             return;
-          }
           case 'FencedCode':
           case 'CodeBlock':
           case 'HTMLBlock':

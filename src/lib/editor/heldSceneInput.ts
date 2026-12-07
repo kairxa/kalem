@@ -102,6 +102,29 @@ export class HeldSceneInput {
     consume(event);
   };
 
+  #recordBeforeInput(event: InputEvent, kind: string): boolean {
+    if (kind === 'insertText' || kind === 'insertReplacementText' || kind === 'insertFromComposition') {
+      if (!event.data) return false;
+      this.#insert(event.data, this.#composing || kind === 'insertFromComposition' ? 'input.type.compose' : 'input.type');
+      this.#composing = false;
+      return true;
+    }
+    if (kind === 'insertFromPaste') {
+      const text = event.dataTransfer?.getData('text/plain') ?? event.data;
+      if (!text) return false;
+      this.#edits.push({ text, userEvent: 'input.paste' });
+      return true;
+    }
+    if (kind === 'insertParagraph' || kind === 'insertLineBreak' || kind === 'deleteContentBackward' || kind === 'deleteContentForward') {
+      this.#edits.push({
+        key: kind === 'deleteContentBackward' ? 'Backspace' : kind === 'deleteContentForward' ? 'Delete' : 'Enter',
+        shift: kind === 'insertLineBreak',
+      });
+      return true;
+    }
+    return false;
+  }
+
   #beforeInput = (event: InputEvent): void => {
     if (!this.#accept(event.target) || !event.cancelable) return;
     const kind = event.inputType;
@@ -114,33 +137,7 @@ export class HeldSceneInput {
       consume(event);
       return;
     }
-    switch (kind) {
-      case 'insertText':
-      case 'insertReplacementText':
-      case 'insertFromComposition':
-        if (!event.data) return;
-        this.#insert(event.data, this.#composing || kind === 'insertFromComposition' ? 'input.type.compose' : 'input.type');
-        this.#composing = false;
-        break;
-      case 'insertFromPaste': {
-        const text = event.dataTransfer?.getData('text/plain') ?? event.data;
-        if (!text) return;
-        this.#edits.push({ text, userEvent: 'input.paste' });
-        break;
-      }
-      case 'insertParagraph':
-      case 'insertLineBreak':
-      case 'deleteContentBackward':
-      case 'deleteContentForward':
-        this.#edits.push({
-          key: kind === 'deleteContentBackward' ? 'Backspace' : kind === 'deleteContentForward' ? 'Delete' : 'Enter',
-          shift: kind === 'insertLineBreak',
-        });
-        break;
-      default:
-        return;
-    }
-    consume(event);
+    if (this.#recordBeforeInput(event, kind)) consume(event);
   };
 
   #paste = (event: ClipboardEvent): void => {

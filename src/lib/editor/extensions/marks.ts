@@ -238,50 +238,43 @@ function commentsAround(state: EditorState, from: number, to: number): { from: n
   return out;
 }
 
-export function visibleDeletion(state: EditorState, from: number, to: number, insert = '', emptied = false): ChangeSpec[] {
-  const first = state.doc.lineAt(from);
-  const pre = prefixEnd(state, first);
-  from = Math.min(to, Math.max(from, pre));
-  const winFrom = first.from;
-  const winTo = state.doc.lineAt(to).to;
-  const pairs = pairsAround(state, winFrom, winTo).filter((p) => p.open.from <= winTo && p.close.to >= winFrom);
-  const gone = new Uint8Array(winTo - winFrom);
-  for (let p = from; p < to; p++) gone[p - winFrom] = 1;
-  const keep = (r: { from: number; to: number }) => {
-    for (let p = Math.max(r.from, winFrom); p < Math.min(r.to, winTo); p++) gone[p - winFrom] = 0;
-  };
-  const drop = (r: { from: number; to: number }) => {
-    for (let p = Math.max(r.from, winFrom); p < Math.min(r.to, winTo); p++) gone[p - winFrom] = 1;
-  };
-  const inside = (r: { from: number; to: number }) => r.from >= from && r.to <= to;
-  for (const pair of pairs) {
-    if (!(inside(pair.open) && inside(pair.close))) {
-      keep(pair.open);
-      keep(pair.close);
-      if (pair.mid) keep(pair.mid);
-    }
+function setMaskRange(gone: Uint8Array, winFrom: number, winTo: number, r: { from: number; to: number }, val: 0 | 1) {
+  for (let p = Math.max(r.from, winFrom); p < Math.min(r.to, winTo); p++) gone[p - winFrom] = val;
+}
+
+function setPairMask(
+  gone: Uint8Array,
+  winFrom: number,
+  winTo: number,
+  pair: ReturnType<typeof pairsAround>[number],
+  val: 0 | 1,
+) {
+  setMaskRange(gone, winFrom, winTo, pair.open, val);
+  setMaskRange(gone, winFrom, winTo, pair.close, val);
+  if (pair.mid) setMaskRange(gone, winFrom, winTo, pair.mid, val);
+}
+
+function dropEmptiedPrefix(gone: Uint8Array, winFrom: number, winTo: number, firstFrom: number, from: number) {
+  for (let p = from; p < winTo; p++) if (!gone[p - winFrom]) return;
+  setMaskRange(gone, winFrom, winTo, { from: firstFrom, to: from }, 1);
+}
+
+function isPairEmptied(
+  pair: ReturnType<typeof pairsAround>[number],
+  gone: Uint8Array,
+  winFrom: number,
+  from: number,
+  insert: string,
+): boolean {
+  if (pair.open.to >= pair.close.from || (insert && pair.open.to <= from && from <= pair.close.from)) return false;
+  for (let p = pair.open.to; p < pair.close.from; p++) {
+    if (pair.mid && p >= pair.mid.from && p < pair.mid.to) continue;
+    if (!gone[p - winFrom]) return false;
   }
-  for (const c of commentsAround(state, winFrom, winTo)) {
-    if (inside(c) && (!c.highlight || (inside(c.highlight.open) && inside(c.highlight.close)))) drop(c);
-    else keep(c);
-  }
-  for (const pair of pairs) {
-    let empty = pair.open.to < pair.close.from && !(insert && pair.open.to <= from && from <= pair.close.from);
-    for (let p = pair.open.to; p < pair.close.from && empty; p++) {
-      if (pair.mid && p >= pair.mid.from && p < pair.mid.to) continue;
-      if (!gone[p - winFrom]) empty = false;
-    }
-    if (empty) {
-      drop(pair.open);
-      drop(pair.close);
-      if (pair.mid) drop(pair.mid);
-    }
-  }
-  if (emptied && !insert && pre > first.from && from === pre) {
-    let empty = true;
-    for (let p = from; p < winTo && empty; p++) if (!gone[p - winFrom]) empty = false;
-    if (empty) drop({ from: first.from, to: from });
-  }
+  return true;
+}
+
+function maskToChanges(gone: Uint8Array, winFrom: number, winTo: number, from: number, insert: string): ChangeSpec[] {
   const changes: { from: number; to: number; insert: string }[] = [];
   for (let p = winFrom; p < winTo; p++) {
     if (!gone[p - winFrom]) continue;
@@ -295,6 +288,30 @@ export function visibleDeletion(state: EditorState, from: number, to: number, in
     else changes.push({ from, to: from, insert });
   }
   return changes.sort((a, b) => a.from - b.from);
+}
+
+export function visibleDeletion(state: EditorState, from: number, to: number, insert = '', emptied = false): ChangeSpec[] {
+  const first = state.doc.lineAt(from);
+  const pre = prefixEnd(state, first);
+  from = Math.min(to, Math.max(from, pre));
+  const winFrom = first.from;
+  const winTo = state.doc.lineAt(to).to;
+  const pairs = pairsAround(state, winFrom, winTo).filter((p) => p.open.from <= winTo && p.close.to >= winFrom);
+  const gone = new Uint8Array(winTo - winFrom);
+  for (let p = from; p < to; p++) gone[p - winFrom] = 1;
+  const inside = (r: { from: number; to: number }) => r.from >= from && r.to <= to;
+  for (const pair of pairs) {
+    if (!(inside(pair.open) && inside(pair.close))) setPairMask(gone, winFrom, winTo, pair, 0);
+  }
+  for (const c of commentsAround(state, winFrom, winTo)) {
+    const dropComment = inside(c) && (!c.highlight || (inside(c.highlight.open) && inside(c.highlight.close)));
+    setMaskRange(gone, winFrom, winTo, c, dropComment ? 1 : 0);
+  }
+  for (const pair of pairs) {
+    if (isPairEmptied(pair, gone, winFrom, from, insert)) setPairMask(gone, winFrom, winTo, pair, 1);
+  }
+  if (emptied && !insert && pre > first.from && from === pre) dropEmptiedPrefix(gone, winFrom, winTo, first.from, from);
+  return maskToChanges(gone, winFrom, winTo, from, insert);
 }
 
 function apply(view: EditorView, changes: ChangeSpec[], userEvent: string, caretAt?: (map: (pos: number) => number) => number): boolean {

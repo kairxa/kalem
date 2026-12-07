@@ -194,6 +194,33 @@ function retitle(set: DecorationSet, state: EditorState): DecorationSet {
   return Decoration.set(ranges);
 }
 
+function applyRevisionDocChange(
+  tr: Transaction,
+  deco: DecorationSet,
+  pending: DecorationSet,
+  current: number | null,
+): { deco: DecorationSet; pending: DecorationSet } {
+  deco = deco.map(tr.changes);
+  pending = pending.map(tr.changes);
+  if (composingAt(tr)) {
+    const add: Range<Decoration>[] = [];
+    tr.changes.iterChangedRanges((_fa, _ta, fb, tb) => {
+      if (tb > fb) add.push(PENDING.range(fb, tb));
+    });
+    if (add.length) pending = pending.update({ add, sort: true });
+    return { deco, pending };
+  }
+  const restored = tr.isUserEvent('undo') || tr.isUserEvent('redo') || tr.isUserEvent('move.drop');
+  if (current !== null && !restored) {
+    const inserted: [number, number][] = [];
+    tr.changes.iterChangedRanges((_fa, _ta, fb, tb) => {
+      if (tb > fb) inserted.push([fb, tb]);
+    });
+    for (const [a, b] of inserted) deco = colour(deco, tr.state, a, b, current);
+  }
+  return { deco, pending };
+}
+
 export const revisionField = StateField.define<RevisionState>({
   create: (state) => ({ deco: Decoration.none, current: state.facet(revisionRound), pending: Decoration.none }),
   update(value, tr) {
@@ -209,27 +236,7 @@ export const revisionField = StateField.define<RevisionState>({
       pending = Decoration.none;
       answered = true;
     }
-    if (tr.docChanged && !answered) {
-      deco = deco.map(tr.changes);
-      if (composingAt(tr)) {
-        pending = pending.map(tr.changes);
-        const add: Range<Decoration>[] = [];
-        tr.changes.iterChangedRanges((_fa, _ta, fb, tb) => {
-          if (tb > fb) add.push(PENDING.range(fb, tb));
-        });
-        if (add.length) pending = pending.update({ add, sort: true });
-      } else {
-        pending = pending.map(tr.changes);
-        const restored = tr.isUserEvent('undo') || tr.isUserEvent('redo') || tr.isUserEvent('move.drop');
-        if (current !== null && !restored) {
-          const inserted: [number, number][] = [];
-          tr.changes.iterChangedRanges((_fa, _ta, fb, tb) => {
-            if (tb > fb) inserted.push([fb, tb]);
-          });
-          for (const [a, b] of inserted) deco = colour(deco, tr.state, a, b, current);
-        }
-      }
-    }
+    if (tr.docChanged && !answered) ({ deco, pending } = applyRevisionDocChange(tr, deco, pending, current));
     const ended = !answered && pending.size > 0 && (tr.effects.some((e) => e.is(imeRebuild)) || (tr.docChanged && !composingAt(tr)));
     if (ended) {
       if (current !== null) for (let it = pending.iter(); it.value; it.next()) deco = colour(deco, tr.state, it.from, it.to, current);

@@ -210,6 +210,19 @@ function blockBelow(state: EditorState, tree: Tree, sep: Separator, held: Set<nu
   return blockName(tree.topNode.childAfter(state.doc.line(sep.last).to));
 }
 
+function addBookIndents(doc: EditorState['doc'], tree: Tree, visibleRanges: EditorView['visibleRanges'], out: Range<Decoration>[]) {
+  const top = tree.topNode;
+  const indented = new Set<number>();
+  for (const { from, to } of visibleRanges) {
+    for (let node = top.childBefore(from) ?? top.firstChild; node && node.from <= to; node = node.nextSibling) {
+      if (node.to < from || blockName(node) !== 'Paragraph' || blockName(node.prevSibling) !== 'Paragraph') continue;
+      if (indented.has(node.from)) continue;
+      indented.add(node.from);
+      out.push(INDENT.range(doc.lineAt(node.from).from));
+    }
+  }
+}
+
 export function buildParagraphs(view: EditorView): DecorationSet {
   const { state } = view;
   const doc = state.doc;
@@ -238,18 +251,7 @@ export function buildParagraphs(view: EditorView): DecorationSet {
     }
   }
 
-  if (book) {
-    const top = tree.topNode;
-    const indented = new Set<number>();
-    for (const { from, to } of view.visibleRanges) {
-      for (let node = top.childBefore(from) ?? top.firstChild; node && node.from <= to; node = node.nextSibling) {
-        if (node.to < from || blockName(node) !== 'Paragraph' || blockName(node.prevSibling) !== 'Paragraph') continue;
-        if (indented.has(node.from)) continue;
-        indented.add(node.from);
-        out.push(INDENT.range(doc.lineAt(node.from).from));
-      }
-    }
-  }
+  if (book) addBookIndents(doc, tree, view.visibleRanges, out);
   return Decoration.set(out, true);
 }
 

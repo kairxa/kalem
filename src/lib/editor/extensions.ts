@@ -19,7 +19,7 @@ export function registerNoteTag(tag: string, def: NoteTag): () => void {
 
 export function noteTag(text: string): { tag: string; def?: NoteTag; rest: string } | null {
   const m = /^@([a-z]{1,16}):/.exec(text);
-  return m && { tag: m[1], def: [...tags].find((t) => t.tag == m[1]), rest: text.slice(m[0].length).trimStart() };
+  return m && { tag: m[1], def: [...tags].find((t) => t.tag === m[1]), rest: text.slice(m[0].length).trimStart() };
 }
 
 export interface Resolve {

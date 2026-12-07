@@ -56,7 +56,7 @@ const hasWord = (state: EditorState): true | { note: string } => {
   return wordAtPos(line.text, sel.from - line.from, sel.to - line.from) ? true : { note: t('thesaurus.noWord') };
 };
 
-export const shown = (k: MessageKey | (() => string)): string => (typeof k == 'function' ? k() : t(k));
+export const shown = (k: MessageKey | (() => string)): string => (typeof k === 'function' ? k() : t(k));
 export const itemLabel = (item: FormatItem): string => shown(item.text ?? item.label!);
 
 export function itemEnabled(item: FormatItem, state: EditorState | null | undefined): { ok: boolean; note?: string } {

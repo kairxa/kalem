@@ -49,6 +49,23 @@ export function setSearchMarks(what: SearchMarks): void {
 const hit = Decoration.mark({ class: 'cm-search-hit' });
 const current = Decoration.mark({ class: 'cm-search-hit cm-search-current' });
 
+function scanLineMatches(
+  lineFrom: number,
+  lineText: string,
+  re: RegExp,
+  hasBudget: () => boolean,
+  add: (from: number, to: number) => void,
+) {
+  re.lastIndex = 0;
+  for (let m = re.exec(lineText); m && hasBudget(); m = re.exec(lineText)) {
+    if (!m[0].length) {
+      re.lastIndex++;
+      continue;
+    }
+    add(lineFrom + m.index, lineFrom + m.index + m[0].length);
+  }
+}
+
 function build(view: EditorView): DecorationSet {
   const { state } = view;
   const hits = state.field(hitsField, false) ?? null;
@@ -67,14 +84,7 @@ function build(view: EditorView): DecorationSet {
     if (query) {
       for (let pos = from; pos <= to && n < MAX_MARKS; ) {
         const line = state.doc.lineAt(pos);
-        query.lastIndex = 0;
-        for (let m = query.exec(line.text); m && n < MAX_MARKS; m = query.exec(line.text)) {
-          if (!m[0].length) {
-            query.lastIndex++;
-            continue;
-          }
-          add(line.from + m.index, line.from + m.index + m[0].length);
-        }
+        scanLineMatches(line.from, line.text, query, () => n < MAX_MARKS, add);
         pos = line.to + 1;
       }
     } else {

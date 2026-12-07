@@ -43,39 +43,6 @@
     "src/lib/components/ui/Select.svelte": {
       "eslint(complexity)": 1
     },
-    "src/lib/editor/comments.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/editor/extensions.ts": {
-      "eslint(eqeqeq)": 1
-    },
-    "src/lib/editor/extensions/critic.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/editor/extensions/footnote.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/editor/extensions/marks.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/editor/extensions/paragraphs.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/editor/extensions/revision.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/editor/extensions/searchMarks.ts": {
-      "eslint(max-depth)": 1
-    },
-    "src/lib/editor/extensions/typingFormat.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/editor/formatItems.ts": {
-      "eslint(eqeqeq)": 1
-    },
-    "src/lib/editor/heldSceneInput.ts": {
-      "eslint(complexity)": 1
-    },
     "src/lib/ipc/index.ts": {
       "eslint(complexity)": 1,
       "eslint(max-lines)": 1

@@ -71,35 +71,22 @@ function widen(state: EditorState, from: number, to: number): { from: number; to
   return { from, to };
 }
 
-export function commentTarget(state: EditorState): CommentTarget {
-  const index = dialectOf(state, 50);
-  const sel = state.selection.main;
-  let from = sel.from;
-  let to = sel.to;
-  while (from < to && isSpace(state.sliceDoc(from, from + 1))) from++;
-  while (to > from && isSpace(state.sliceDoc(to - 1, to))) to--;
-  if (from === to) {
-    const pos = sel.empty ? sel.head : from;
-    const c = index.comments.find((x) => x.from <= pos && pos <= x.to);
-    if (c) return { kind: 'existing', comment: c };
-    const s = index.critic.find((x) => x.from < pos && pos < x.to);
-    if (s?.kind === 'highlight') return { kind: 'add', from: s.from, to: s.to, point: false, highlight: true };
-    if (s) return { kind: 'refused', reason: 'overlap' };
-    if (!blockAt(state, pos, -1) && !blockAt(state, pos, 1)) {
-      const line = state.doc.lineAt(pos);
-      if (/^[ \t]*$/.test(line.text) && !inVerbatimBlock(state, pos)) return { kind: 'add', from: pos, to: pos, point: true, ownLine: true };
-      return { kind: 'refused', reason: 'here' };
-    }
-    const word = wordAt(state, pos);
-    if (!word) return { kind: 'add', from: pos, to: pos, point: true };
-    from = word.from;
-    to = word.to;
+function pointCommentTarget(state: EditorState, index: ReturnType<typeof dialectOf>, pos: number): CommentTarget | { word: { from: number; to: number } } {
+  const c = index.comments.find((x) => x.from <= pos && pos <= x.to);
+  if (c) return { kind: 'existing', comment: c };
+  const s = index.critic.find((x) => x.from < pos && pos < x.to);
+  if (s?.kind === 'highlight') return { kind: 'add', from: s.from, to: s.to, point: false, highlight: true };
+  if (s) return { kind: 'refused', reason: 'overlap' };
+  if (!blockAt(state, pos, -1) && !blockAt(state, pos, 1)) {
+    const line = state.doc.lineAt(pos);
+    if (/^[ \t]*$/.test(line.text) && !inVerbatimBlock(state, pos)) return { kind: 'add', from: pos, to: pos, point: true, ownLine: true };
+    return { kind: 'refused', reason: 'here' };
   }
-  ({ from, to } = widen(state, from, to));
-  const a = blockAt(state, from, 1);
-  const b = blockAt(state, to, -1);
-  if (!a || !b) return { kind: 'refused', reason: a || b ? 'across' : 'here' };
-  if (a.from !== b.from || a.name !== b.name || /\n[ \t]*\r?\n/.test(state.sliceDoc(from, to))) return { kind: 'refused', reason: 'across' };
+  const word = wordAt(state, pos);
+  return word ? { word } : { kind: 'add', from: pos, to: pos, point: true };
+}
+
+function checkCriticOverlap(index: ReturnType<typeof dialectOf>, from: number, to: number): CommentTarget | null {
   for (const s of index.critic) {
     if (s.to <= from || s.from >= to) continue;
     if (s.kind === 'highlight' && s.from <= from && to <= s.to) {
@@ -113,7 +100,28 @@ export function commentTarget(state: EditorState): CommentTarget {
     }
     return { kind: 'refused', reason: 'overlap' };
   }
-  return { kind: 'add', from, to, point: false };
+  return null;
+}
+
+export function commentTarget(state: EditorState): CommentTarget {
+  const index = dialectOf(state, 50);
+  const sel = state.selection.main;
+  let from = sel.from;
+  let to = sel.to;
+  while (from < to && isSpace(state.sliceDoc(from, from + 1))) from++;
+  while (to > from && isSpace(state.sliceDoc(to - 1, to))) to--;
+  if (from === to) {
+    const point = pointCommentTarget(state, index, sel.empty ? sel.head : from);
+    if (!('word' in point)) return point;
+    from = point.word.from;
+    to = point.word.to;
+  }
+  ({ from, to } = widen(state, from, to));
+  const a = blockAt(state, from, 1);
+  const b = blockAt(state, to, -1);
+  if (!a || !b) return { kind: 'refused', reason: a || b ? 'across' : 'here' };
+  if (a.from !== b.from || a.name !== b.name || /\n[ \t]*\r?\n/.test(state.sliceDoc(from, to))) return { kind: 'refused', reason: 'across' };
+  return checkCriticOverlap(index, from, to) ?? { kind: 'add', from, to, point: false };
 }
 
 function blocked(view: EditorView): boolean {

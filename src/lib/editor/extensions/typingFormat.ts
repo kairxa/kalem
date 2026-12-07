@@ -35,6 +35,20 @@ function typeArmed(view: EditorView, pos: number, text: string, p: Pending): voi
   view.dispatch({ changes, selection: EditorSelection.cursor(caret), effects: setPending.of(null), userEvent: 'input.type', scrollIntoView: true });
 }
 
+function stepOutOnSpace(view: EditorView, from: number, text: string): boolean {
+  const run = closeRun(view.state, from);
+  if (!run.length) return false;
+  const end = run[run.length - 1].span.close.to;
+  view.dispatch({
+    changes: { from: end, insert: text },
+    selection: EditorSelection.cursor(end + text.length),
+    effects: setPending.of({ pos: end + text.length, fresh: [], rejoin: { from, to: end, kinds: run.map((s) => s.kind), side: 'close' } }),
+    userEvent: 'input.type',
+    scrollIntoView: true,
+  });
+  return true;
+}
+
 const typingInput = EditorView.inputHandler.of((view, from, to, text) => {
   const { state } = view;
   if (isComposing(view) || state.readOnly || state.selection.ranges.length !== 1 || !text) return false;
@@ -42,20 +56,7 @@ const typingInput = EditorView.inputHandler.of((view, from, to, text) => {
   if (!main.empty || from !== to || from !== main.head) return false;
   const p = state.field(pendingField, false);
   if (p === undefined) return false;
-  if (SPACES.test(text)) {
-    if (p) return false;
-    const run = closeRun(state, from);
-    if (!run.length) return false;
-    const end = run[run.length - 1].span.close.to;
-    view.dispatch({
-      changes: { from: end, insert: text },
-      selection: EditorSelection.cursor(end + text.length),
-      effects: setPending.of({ pos: end + text.length, fresh: [], rejoin: { from, to: end, kinds: run.map((s) => s.kind), side: 'close' } }),
-      userEvent: 'input.type',
-      scrollIntoView: true,
-    });
-    return true;
-  }
+  if (SPACES.test(text)) return !p && stepOutOnSpace(view, from, text);
   if (!p || p.pos !== from || /^\s|\s$/.test(text)) return false;
   if ((text === '"' || text === "'") && smartQuotes.on) text = curlyQuote(state, from, text) ?? text;
   typeArmed(view, from, text, p);

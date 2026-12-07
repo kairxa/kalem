@@ -115,6 +115,31 @@ export function buildCritic(view: EditorView): DecorationSet {
     if (to > from) out.push(deco.range(from, to));
   };
 
+  const decorateSubstitute = (node: SyntaxNode, unit: { from: number; to: number }) => {
+    const old = node.getChild('CriticOld');
+    const arrow = node.getChild('CriticArrow');
+    const neu = node.getChild('CriticNew');
+    if (old) text(textMark('CriticOld'), old.from, old.to);
+    if (neu) text(textMark('CriticNew'), neu.from, neu.to);
+    if (!arrow) return;
+    if (!reveal(unit) && lineOf(arrow.from) === lineOf(arrow.to)) out.push(HIDE_ARROW.range(arrow.from, arrow.to));
+    else mark(arrow.from, arrow.to, unit);
+  };
+
+  const decorateComment = (node: SyntaxNode, openTo: number, closeFrom: number, unit: { from: number; to: number }): boolean => {
+    const c = idx().commentAt.get(node.from);
+    const oneLine = lineOf(node.from) === lineOf(node.to);
+    const shown = reveal(unit);
+    if (oneLine && (c || !shown)) {
+      const point = () => Decoration.replace({ widget: new PointWidget(c!.id, t('editor.comment')), live: 'widget', critic: true, atom: true }).range(node.from, node.to);
+      if (c?.highlight) out.push(shown ? point() : HIDE.range(node.from, node.to));
+      else if (c) out.push(point());
+      return true;
+    }
+    text(COMMENT_TEXT, openTo, closeFrom);
+    return false;
+  };
+
   const span = (node: SyntaxNode) => {
     const marks = node.getChildren('CriticMark');
     if (marks.length < 2) return;
@@ -125,36 +150,17 @@ export function buildCritic(view: EditorView): DecorationSet {
       case 'CriticDelete':
         text(textMark(node.name), open.to, close.from);
         break;
-      case 'CriticSubstitute': {
-        const old = node.getChild('CriticOld');
-        const arrow = node.getChild('CriticArrow');
-        const neu = node.getChild('CriticNew');
-        if (old) text(textMark('CriticOld'), old.from, old.to);
-        if (neu) text(textMark('CriticNew'), neu.from, neu.to);
-        if (arrow) {
-          if (!reveal(unit) && lineOf(arrow.from) === lineOf(arrow.to)) out.push(HIDE_ARROW.range(arrow.from, arrow.to));
-          else mark(arrow.from, arrow.to, unit);
-        }
+      case 'CriticSubstitute':
+        decorateSubstitute(node, unit);
         break;
-      }
       case 'CriticHighlight': {
         const c = idx().commentAt.get(node.from);
         text(c ? highlightFor(c.id) : textMark('CriticHighlight'), open.to, close.from);
         break;
       }
-      case 'CriticComment': {
-        const c = idx().commentAt.get(node.from);
-        const oneLine = lineOf(node.from) === lineOf(node.to);
-        const shown = reveal(unit);
-        if (oneLine && (c || !shown)) {
-          const point = () => Decoration.replace({ widget: new PointWidget(c!.id, t('editor.comment')), live: 'widget', critic: true, atom: true }).range(node.from, node.to);
-          if (c?.highlight) out.push(shown ? point() : HIDE.range(node.from, node.to));
-          else if (c) out.push(point());
-          return;
-        }
-        text(COMMENT_TEXT, open.to, close.from);
+      case 'CriticComment':
+        if (decorateComment(node, open.to, close.from, unit)) return;
         break;
-      }
     }
     mark(open.from, open.to, unit);
     mark(close.from, close.to, unit);
