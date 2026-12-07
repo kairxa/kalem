@@ -76,16 +76,20 @@
   const fresh = (tg: Target) => tg.cal === calKey && tg.session === project.session;
   const showing = (tg: Target) => fresh(tg) && timeline.selected === tg.id;
 
-  $effect(() => {
-    const it = item;
-    const key = it ? JSON.stringify([calKey, it.id, it.when, it.when_end, it.parts, it.end_parts, it.title, it.location, it.notes, it.cast.map((c) => c.name)]) : null;
-    if (key === shownFor) return;
-    shownFor = key;
-    seq.live++;
-    clearTimeout(timer);
+  function itemSnapshotKey(it: TimelineItem | null): string | null {
+    if (!it) return null;
+    return JSON.stringify([calKey, it.id, it.when, it.when_end, it.parts, it.end_parts, it.title, it.location, it.notes, it.cast.map((c) => c.name)]);
+  }
+
+  function precForItem(it: TimelineItem | null): Prec {
+    if (!it || RANK[it.start.precision] >= RANK.day) return 'day';
+    return it.start.precision === 'month' ? 'month' : 'year';
+  }
+
+  function resetDraftsForItem(it: TimelineItem | null): void {
     start = it ? draftOf(it.parts, it.start.minute, it.start.precision) : blank();
     stop = it?.end ? draftOf(it.end_parts, it.end.minute, it.end.precision) : blank();
-    prec = !it || RANK[it.start.precision] >= RANK.day ? 'day' : it.start.precision === 'month' ? 'month' : 'year';
+    prec = precForItem(it);
     whenText = it ? it.when.replace(/^~/, '') : '';
     endText = it?.when_end ?? '';
     titleText = it?.title ?? '';
@@ -95,6 +99,16 @@
     preview = null;
     previewEnd = null;
     liveWhen = null;
+  }
+
+  $effect(() => {
+    const it = item;
+    const key = itemSnapshotKey(it);
+    if (key === shownFor) return;
+    shownFor = key;
+    seq.live++;
+    clearTimeout(timer);
+    resetDraftsForItem(it);
   });
 
   const eras = $derived(snap.era_names);
@@ -120,19 +134,25 @@
     };
   }
 
+  const isPosInt = (n: number) => Number.isInteger(n) && n >= 1;
+
+  function parseDraftMinute(raw: string): number | null | 'invalid' {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const m = /^(\d{1,2})(?::(\d{2}))?$/.exec(trimmed);
+    if (!m || Number(m[2] ?? 0) > 59) return 'invalid';
+    return Number(m[1]) * 60 + Number(m[2] ?? 0);
+  }
+
   function inputOf(d: Draft, p: Prec, circa: boolean): DateInput | string {
     const year = d.year.trim();
     if (!/^-?\d+$/.test(year)) return t('timeline.ledger.needYear');
     const month = p === 'year' ? null : Number(d.month);
-    if (month !== null && !(Number.isInteger(month) && month >= 1)) return t('timeline.ledger.needMonth');
+    if (month !== null && !isPosInt(month)) return t('timeline.ledger.needMonth');
     const day = p === 'day' ? Number(d.day.trim()) : null;
-    if (day !== null && !(Number.isInteger(day) && day >= 1)) return t('timeline.ledger.needDay');
-    let minute: number | null = null;
-    if (p === 'day' && d.time.trim()) {
-      const m = /^(\d{1,2})(?::(\d{2}))?$/.exec(d.time.trim());
-      if (!m || Number(m[2] ?? 0) > 59) return t('timeline.ledger.needTime');
-      minute = Number(m[1]) * 60 + Number(m[2] ?? 0);
-    }
+    if (day !== null && !isPosInt(day)) return t('timeline.ledger.needDay');
+    const minute = p === 'day' ? parseDraftMinute(d.time) : null;
+    if (minute === 'invalid') return t('timeline.ledger.needTime');
     const era = d.era.trim() || (eras.length === 1 ? eras[0] : '');
     return { era: era || null, year: Number(year), month, day, minute, circa };
   }
@@ -331,18 +351,22 @@
     } else if (it.source === 'event') await timeline.updateEvent(it.id, { participants: next });
   }
 
-  async function commitText(kind: 'title' | 'place' | 'notes') {
-    const it = item;
-    if (!it) return;
-    if (it.source === 'scene') {
-      if (kind === 'place' && place.trim() !== (it.location ?? '')) await timeline.setScene(it.id, { location: place.trim() || null });
-      if (kind === 'notes' && notes.trim() !== (it.notes ?? '')) await timeline.setScene(it.id, { synopsis: notes.trim() || null });
-      return;
-    }
-    if (it.source !== 'event') return;
+  async function commitSceneText(it: TimelineItem, kind: 'title' | 'place' | 'notes') {
+    if (kind === 'place' && place.trim() !== (it.location ?? '')) await timeline.setScene(it.id, { location: place.trim() || null });
+    if (kind === 'notes' && notes.trim() !== (it.notes ?? '')) await timeline.setScene(it.id, { synopsis: notes.trim() || null });
+  }
+
+  async function commitEventText(it: TimelineItem, kind: 'title' | 'place' | 'notes') {
     if (kind === 'title' && titleText.trim() && titleText.trim() !== it.title) await timeline.updateEvent(it.id, { title: titleText.trim() });
     if (kind === 'place' && place.trim() !== (it.location ?? '')) await timeline.updateEvent(it.id, { location: place.trim() || null });
     if (kind === 'notes' && notes.trim() !== (it.notes ?? '')) await timeline.updateEvent(it.id, { notes: notes.trim() || null });
+  }
+
+  async function commitText(kind: 'title' | 'place' | 'notes') {
+    const it = item;
+    if (!it) return;
+    if (it.source === 'scene') return commitSceneText(it, kind);
+    if (it.source === 'event') return commitEventText(it, kind);
   }
 
   function enter(e: KeyboardEvent, run: () => Promise<void>) {

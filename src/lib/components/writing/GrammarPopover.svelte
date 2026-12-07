@@ -8,6 +8,8 @@
   import { packs } from '../../stores/packs.svelte';
   import { ui } from '../../stores/ui.svelte';
   import type { GrammarLint } from '../../writing/text';
+  import { formatGrammarMessage } from './grammarMessage';
+  import { computePopoverPlacement } from './popoverPlace';
 
   const uid = $props.id();
   const W = 352;
@@ -58,53 +60,20 @@
 
   const place = $derived.by(() => {
     void viewportTick;
-    if (!anchor) return { left: 0, width: W, top: 'auto', bottom: 'auto', maxH: MAX_H };
-    const isLand = mobile.isCompact && mobile.form === 'phone-land';
-    const leftMargin = isLand ? 80 : 8;
-    const rightMargin = isLand && window.innerWidth >= 640 ? 176 : 8;
-    const topMargin = mobile.isCompact ? 12 : TITLEBAR_H + 12;
-    const botMargin = !mobile.isCompact
-      ? 16
-      : isLand
-        ? mobile.kbOffsetPx + 12
-        : (mobile.form === 'tablet' ? 64 : 56) + mobile.kbOffsetPx + 12;
-    const fullPhoneWidth = mobile.isCompact && !isLand;
-    const width = fullPhoneWidth
-      ? Math.max(220, window.innerWidth - leftMargin - rightMargin)
-      : Math.min(W, Math.max(220, window.innerWidth - leftMargin - rightMargin));
-    const left = fullPhoneWidth
-      ? leftMargin
-      : Math.max(leftMargin, Math.min(anchor.left - 15, window.innerWidth - width - rightMargin));
-    const usableBottom = Math.max(topMargin + 80, window.innerHeight - botMargin);
-    const availTotal = Math.max(80, usableBottom - topMargin);
-    const anchorTop = Math.max(topMargin, Math.min(usableBottom, anchor.top));
-    const anchorBottom = Math.max(topMargin, Math.min(usableBottom, anchor.bottom));
-    const under = Math.max(0, usableBottom - anchorBottom - 8);
-    const over = Math.max(0, anchorTop - topMargin - 8);
-    const cap = Math.min(MAX_H, availTotal);
-    if (isLand && Math.max(under, over) < 160) {
-      const rightStart = Math.max(leftMargin, anchor.right + 12);
-      const rightRoom = window.innerWidth - rightMargin - rightStart;
-      if (rightRoom >= 240) {
-        return { left: rightStart, width: Math.min(W, rightRoom), top: `${topMargin}px`, bottom: 'auto', maxH: availTotal };
-      }
-      const leftRoom = anchor.left - 12 - leftMargin;
-      if (leftRoom >= 240) {
-        const w = Math.min(W, leftRoom);
-        return { left: anchor.left - 12 - w, width: w, top: `${topMargin}px`, bottom: 'auto', maxH: availTotal };
-      }
-    }
-    if (Math.max(under, over) < 120) {
-      return { left, width, top: `${topMargin}px`, bottom: 'auto', maxH: availTotal };
-    }
-    const up = under < cap && over > under;
-    return {
-      left,
-      width,
-      top: up ? 'auto' : `${anchorBottom + 8}px`,
-      bottom: up ? `${window.innerHeight - anchorTop + 8}px` : 'auto',
-      maxH: Math.max(80, Math.min(cap, up ? over : under)),
-    };
+    return computePopoverPlacement({
+      anchor,
+      viewportW: window.innerWidth,
+      viewportH: window.innerHeight,
+      maxW: W,
+      maxH: MAX_H,
+      titlebarH: TITLEBAR_H,
+      isCompact: mobile.isCompact,
+      form: mobile.form,
+      kbOffsetPx: mobile.kbOffsetPx,
+      fullWidthOnCompactPortrait: true,
+      compactMaxH: 'capped',
+      landSideVertical: 'full',
+    });
   });
 
   $effect(() => {
@@ -131,42 +100,7 @@
     const word = view && lint.from >= 0 && lint.to <= view.state.doc.length
       ? view.state.sliceDoc(lint.from, lint.to).trim()
       : '';
-    if (lint.rule === 'SpellCheck' && word) return t('grammar.msgSpelling', { word });
-    if (lint.rule === 'AnA') {
-      const first = (lint.suggestions[0] ?? '').toLowerCase();
-      if (first === 'a') return t('grammar.msgUseA');
-      if (first === 'an') return t('grammar.msgUseAn');
-    }
-    if (lint.rule === 'RepeatedWords' && word) return t('grammar.msgRepeated', { word });
-    if (lint.rule === 'SentenceCapitalization') return t('grammar.msgCapitalize');
-    if (lint.rule === 'Spaces') return t('grammar.msgSpaces');
-    if (lint.rule === 'UnclosedQuotes') return t('grammar.msgUnclosedQuotes');
-    if (lint.rule === 'WrongQuotes') return t('grammar.msgWrongQuotes');
-    if (lint.rule === 'LongSentences') return t('grammar.msgLongSentence');
-    if (lint.rule === 'IdKataBaku' && lint.suggestions[0]) {
-      return t('grammar.msgIdKataBaku', { fix: lint.suggestions[0] });
-    }
-    if (lint.rule === 'IdDiPrefix' && lint.suggestions[0]) {
-      const fix = lint.suggestions[0];
-      return fix.includes(' ')
-        ? t('grammar.msgIdDiSplit', { fix })
-        : t('grammar.msgIdDiJoin', { fix });
-    }
-    if (lint.rule === 'IdPleonasm' && lint.suggestions[0]) {
-      return t('grammar.msgIdPleonasm', { fix: lint.suggestions[0] });
-    }
-    if (lint.rule === 'IdDialoguePunct') {
-      if (lint.suggestions.length === 0) return t('grammar.msgIdDialogueUnclosed');
-      if (lint.suggestions[0]?.includes(',')) return t('grammar.msgIdDialogueComma');
-      return t('grammar.msgIdDialogueSpace');
-    }
-    if (lint.rule === 'IdRepeatedWord' && word) {
-      const firstWord = word.split(/\s+/)[0] || lint.suggestions.at(-1) || word;
-      return t('grammar.msgRepeated', { word: firstWord });
-    }
-    if (lint.rule === 'IdCrutchWord' && word) return t('grammar.msgIdCrutch', { word });
-    if (lint.rule === 'IdEchoWord' && word) return t('grammar.msgIdEcho', { word });
-    return lint.message;
+    return formatGrammarMessage(lint, word);
   }
 
   function close(): void {

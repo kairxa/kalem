@@ -71,18 +71,8 @@
     "src/lib/components/templates/TemplatePicker.svelte": {
       "eslint(max-nested-callbacks)": 2
     },
-    "src/lib/components/timeline/TimelineMargin.svelte": {
-      "eslint(complexity)": 3
-    },
     "src/lib/components/ui/Select.svelte": {
       "eslint(complexity)": 1
-    },
-    "src/lib/components/writing/GrammarPopover.svelte": {
-      "eslint(complexity)": 2
-    },
-    "src/lib/components/writing/ThesaurusPopover.svelte": {
-      "eslint(complexity)": 1,
-      "eslint(max-nested-callbacks)": 2
     },
     "src/lib/editor/comments.ts": {
       "eslint(complexity)": 1

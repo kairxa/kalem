@@ -11,6 +11,7 @@
   import { ui } from '../../stores/ui.svelte';
   import { looksIndonesian, matchCase } from '../../writing/text';
   import Icon from '../ui/Icon.svelte';
+  import { computePopoverPlacement } from './popoverPlace';
 
   const uid = $props.id();
   const W = 448;
@@ -75,58 +76,20 @@
 
   const place = $derived.by(() => {
     void viewportTick;
-    if (!anchor) return { left: 0, width: W, top: 'auto', bottom: 'auto', maxH: MAX_H };
-    const isLand = mobile.isCompact && mobile.form === 'phone-land';
-    const leftMargin = isLand ? 80 : 8;
-    const rightMargin = isLand && window.innerWidth >= 640 ? 176 : 8;
-    const topMargin = mobile.isCompact ? 12 : TITLEBAR_H + 12;
-    const botMargin = !mobile.isCompact
-      ? 16
-      : isLand
-        ? mobile.kbOffsetPx + 12
-        : (mobile.form === 'tablet' ? 64 : 56) + mobile.kbOffsetPx + 12;
-    const width = Math.min(W, Math.max(220, window.innerWidth - leftMargin - rightMargin));
-    const left = Math.max(leftMargin, Math.min(anchor.left - 15, window.innerWidth - width - rightMargin));
-    const usableBottom = Math.max(topMargin + 80, window.innerHeight - botMargin);
-    const availTotal = Math.max(80, usableBottom - topMargin);
-    const anchorTop = Math.max(topMargin, Math.min(usableBottom, anchor.top));
-    const anchorBottom = Math.max(topMargin, Math.min(usableBottom, anchor.bottom));
-    const under = Math.max(0, usableBottom - anchorBottom - 8);
-    const over = Math.max(0, anchorTop - topMargin - 8);
-    const cap = mobile.isCompact ? availTotal : MAX_H;
-    if (isLand && Math.max(under, over) < 160) {
-      const lineGap = 6;
-      const belowTop = anchorBottom + lineGap;
-      const belowRoom = usableBottom - belowTop;
-      const aboveRoom = anchorTop - lineGap - topMargin;
-      const vertical =
-        Math.max(belowRoom, aboveRoom) < 120
-          ? { top: `${topMargin}px`, bottom: 'auto', maxH: availTotal }
-          : belowRoom >= aboveRoom
-            ? { top: `${belowTop}px`, bottom: 'auto', maxH: belowRoom }
-            : { top: 'auto', bottom: `${window.innerHeight - anchorTop + lineGap}px`, maxH: aboveRoom };
-      const rightStart = Math.max(leftMargin, anchor.right + 12);
-      const rightRoom = window.innerWidth - rightMargin - rightStart;
-      if (rightRoom >= 240) {
-        return { left: rightStart, width: Math.min(W, rightRoom), ...vertical };
-      }
-      const leftRoom = anchor.left - 12 - leftMargin;
-      if (leftRoom >= 240) {
-        const w = Math.min(W, leftRoom);
-        return { left: anchor.left - 12 - w, width: w, ...vertical };
-      }
-    }
-    if (Math.max(under, over) < 120) {
-      return { left, width, top: `${topMargin}px`, bottom: 'auto', maxH: availTotal };
-    }
-    const up = under < cap && over > under;
-    return {
-      left,
-      width,
-      top: up ? 'auto' : `${anchorBottom + 8}px`,
-      bottom: up ? `${window.innerHeight - anchorTop + 8}px` : 'auto',
-      maxH: Math.max(80, Math.min(cap, up ? over : under)),
-    };
+    return computePopoverPlacement({
+      anchor,
+      viewportW: window.innerWidth,
+      viewportH: window.innerHeight,
+      maxW: W,
+      maxH: MAX_H,
+      titlebarH: TITLEBAR_H,
+      isCompact: mobile.isCompact,
+      form: mobile.form,
+      kbOffsetPx: mobile.kbOffsetPx,
+      fullWidthOnCompactPortrait: false,
+      compactMaxH: 'avail',
+      landSideVertical: 'smart',
+    });
   });
 
   $effect(() => {
@@ -166,6 +129,30 @@
 
   let lookupLang = $state<'en' | 'id'>('en');
 
+  async function focusAfterTick(shouldFocus: boolean, selector: string): Promise<void> {
+    await tick();
+    if (!shouldFocus) return;
+    const first = box?.querySelector<HTMLElement>(selector);
+    (first ?? box)?.focus();
+  }
+
+  async function runThesaurusLookup(word: string, lang: 'en' | 'id', shouldFocus: boolean, seq: number, clearTimer: () => void): Promise<void> {
+    try {
+      const res = await packs.lookupThesaurus(word, lang);
+      if (seq !== lookupSeq) return;
+      clearTimer();
+      result = res;
+      showLoading = false;
+      void focusAfterTick(shouldFocus, '[data-testid="thesaurus-syn"], [data-testid="thesaurus-open-settings"]');
+    } catch {
+      if (seq !== lookupSeq) return;
+      clearTimer();
+      showLoading = false;
+      failed = true;
+      void focusAfterTick(shouldFocus, '[data-testid="thesaurus-retry"]');
+    }
+  }
+
   $effect(() => {
     const r = req;
     void retrySeq;
@@ -182,32 +169,7 @@
       timer = setTimeout(() => {
         if (seq === lookupSeq && !result && !failed) showLoading = true;
       }, 150);
-      void packs
-        .lookupThesaurus(r.word, lang)
-        .then((res) => {
-          if (seq !== lookupSeq) return;
-          clearTimeout(timer);
-          result = res;
-          showLoading = false;
-          void tick().then(() => {
-            if (!r.focus) return;
-            const first = box?.querySelector<HTMLElement>(
-              '[data-testid="thesaurus-syn"], [data-testid="thesaurus-open-settings"]',
-            );
-            (first ?? box)?.focus();
-          });
-        })
-        .catch(() => {
-          if (seq !== lookupSeq) return;
-          clearTimeout(timer);
-          showLoading = false;
-          failed = true;
-          void tick().then(() => {
-            if (!r.focus) return;
-            const retryBtn = box?.querySelector<HTMLElement>('[data-testid="thesaurus-retry"]');
-            (retryBtn ?? box)?.focus();
-          });
-        });
+      void runThesaurusLookup(r.word, lang, r.focus, seq, () => clearTimeout(timer));
     });
     return () => clearTimeout(timer);
   });
