@@ -48,6 +48,18 @@ function fixture() {
         KALEM_MIN_FREE_GB: '0',
       },
     }),
+    guardEnv: (extra: Record<string, string>, ...args: string[]) => spawnSync('bash', ['scripts/disk-guard.sh', ...args], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        HOME: root,
+        PATH: bin + ':' + process.env.PATH,
+        KALEM_TARGET_DIR: target,
+        KALEM_MAX_TARGET_GB: '1',
+        KALEM_MIN_FREE_GB: '0',
+        ...extra,
+      },
+    }),
   };
 }
 
@@ -227,6 +239,51 @@ describe('disk-guard.sh', () => {
     const result = f.guard();
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('could not measure');
+    expect(existsSync(join(f.target, 'debug/incremental/a/data'))).toBe(true);
+    expect(existsSync(f.log)).toBe(false);
+  });
+
+  it('re-checks free space after trimming and recovers when trim restores headroom', () => {
+    const f = fixture();
+    f.plant('debug/incremental/a/data', 80);
+    f.plant('debug/deps/a.rlib');
+    const inc = join(f.target, 'debug/incremental');
+    f.helper('df', IS_DARWIN
+      ? `free=$([[ -d "${inc}" ]] && echo 20 || echo 30)\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/sdz 999999999 0 $((free * 1048576)) 10% /"`
+      : `free=$([[ -d "${inc}" ]] && echo 20 || echo 30)\necho Avail\necho "\${free}G"`);
+
+    const result = f.guardEnv({ KALEM_MAX_TARGET_GB: '45', KALEM_MIN_FREE_GB: '25' });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('disk-guard: ok\n');
+    expect(existsSync(inc)).toBe(false);
+    expect(existsSync(join(f.target, 'debug/deps/a.rlib'))).toBe(true);
+  });
+
+  it('still fails when free space remains below min_free after trimming and keeps protected outputs', () => {
+    const f = fixture();
+    f.plant('debug/incremental/a/data', 80);
+    f.plant('release-out/setup.exe');
+    f.helper('df', IS_DARWIN
+      ? `echo "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/sdz 999999999 0 ${20 * 1048576} 10% /"`
+      : `echo Avail\necho "20G"`);
+
+    const result = f.guardEnv({ KALEM_MAX_TARGET_GB: '45', KALEM_MIN_FREE_GB: '25' });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('only 20 GB free');
+    expect(existsSync(join(f.target, 'debug/incremental'))).toBe(false);
+    expect(existsSync(join(f.target, 'release-out/setup.exe'))).toBe(true);
+  });
+
+  it('does not wipe an under-cap target cache when only another mount is low', () => {
+    const f = fixture();
+    f.plant('debug/incremental/a/data', 80);
+    f.helper('df', IS_DARWIN
+      ? `path="\${!#}"; free=$([[ "$path" == "/" ]] && echo 20 || echo 80)\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/sdz 999999999 0 $((free * 1048576)) 10% $path"`
+      : `path="\${!#}"; free=$([[ "$path" == "/" ]] && echo 20 || echo 80)\necho Avail\necho "\${free}G"`);
+
+    const result = f.guardEnv({ KALEM_MAX_TARGET_GB: '45', KALEM_MIN_FREE_GB: '25' });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('only 20 GB free on /');
     expect(existsSync(join(f.target, 'debug/incremental/a/data'))).toBe(true);
     expect(existsSync(f.log)).toBe(false);
   });

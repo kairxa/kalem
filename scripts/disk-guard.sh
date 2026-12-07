@@ -2,7 +2,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 min_free=${KALEM_MIN_FREE_GB:-25}
-max_target=${KALEM_MAX_TARGET_GB:-30}
+max_target=${KALEM_MAX_TARGET_GB:-45}
 gb() {
   if [ "$(uname -s)" = Darwin ]; then
     df -k "$1" 2>/dev/null | awk 'NR==2 { printf "%d\n", $4 / 1048576 }'
@@ -11,17 +11,33 @@ gb() {
   fi
 }
 
+check_free() {
+  local mount free bad=0
+  for mount in / /mnt/c; do
+    [ -d "$mount" ] || continue
+    free=$(gb "$mount")
+    if [ -n "$free" ] && [ "$free" -lt "$min_free" ]; then
+      echo "disk-guard: only ${free} GB free on $mount (need ${min_free})" >&2
+      bad=1
+    fi
+  done
+  return "$bad"
+}
+
+target_low_free() {
+  local free
+  free=$(gb "$target")
+  [ -n "$free" ] && [ "$free" -lt "$min_free" ]
+}
+
 ok=1
-for mount in / /mnt/c; do
-  [ -d "$mount" ] || continue
-  free=$(gb "$mount")
-  if [ -n "$free" ] && [ "$free" -lt "$min_free" ]; then
-    echo "disk-guard: only ${free} GB free on $mount (need ${min_free})" >&2
-    ok=0
-  fi
-done
+if ! [ "$min_free" -eq "$min_free" ] 2>/dev/null; then
+  echo "disk-guard: invalid KALEM_MIN_FREE_GB: $min_free" >&2
+  exit 1
+fi
 
 if [[ ${1:-} == --android ]]; then
+  check_free || ok=0
   label=${KALEM_ANDROID_LABEL:-kalem-android}
   root=${KALEM_ANDROID_ROOT:-}
   if [ -z "$root" ]; then
@@ -53,6 +69,7 @@ if [[ ${1:-} == --android ]]; then
 fi
 
 if [[ ${1:-} == --space-only ]]; then
+  check_free || ok=0
   exit "$((1 - ok))"
 fi
 
@@ -82,6 +99,7 @@ measure_target() {
 }
 
 over_cap() { [ "$target_gb" != unknown ] && [ "$target_gb" -gt "$max_target" ]; }
+needs_trim() { over_cap || target_low_free; }
 
 is_profile_dir() {
   local dir=$1
@@ -203,9 +221,13 @@ log_trim() (
 if ! [ "$max_target" -eq "$max_target" ] 2>/dev/null; then
   echo "disk-guard: invalid KALEM_MAX_TARGET_GB: $max_target" >&2
   ok=0
-elif [[ -e "$target" || -L "$target" ]] && measure_target && over_cap; then
+elif [[ -e "$target" || -L "$target" ]] && measure_target && needs_trim; then
   before_gb=$target_gb
-  echo "disk-guard: $target is ${before_gb} GB; cleaning the build cache (it rebuilds; kept: ${KEEP[*]})" >&2
+  if over_cap; then
+    echo "disk-guard: $target is ${before_gb} GB; cleaning the build cache (it rebuilds; kept: ${KEEP[*]})" >&2
+  else
+    echo "disk-guard: low disk space; cleaning the build cache in $target (${before_gb} GB; kept: ${KEEP[*]})" >&2
+  fi
   shopt -s dotglob nullglob
   removed=()
   cache_entries
@@ -218,7 +240,7 @@ elif [[ -e "$target" || -L "$target" ]] && measure_target && over_cap; then
     (( ! attempted )) || measure_target
   fi
 
-  if over_cap; then
+  if needs_trim; then
     cache_entries
     evict_entries
     while IFS= read -r -d '' record; do
@@ -226,11 +248,11 @@ elif [[ -e "$target" || -L "$target" ]] && measure_target && over_cap; then
       entry=${entry#*$'\t'}
       remove_cache lru "$entry" || true
       measure_target
-      over_cap || break
+      needs_trim || break
     done < <(cache_order)
   fi
 
-  if over_cap; then
+  if needs_trim; then
     cache_entries
     for entry in ${entries[@]+"${entries[@]}"}; do
       remove_cache fallback "$entry" || ok=0
@@ -246,6 +268,8 @@ elif [[ -e "$target" || -L "$target" ]] && measure_target && over_cap; then
     ok=0
   fi
 fi
+
+check_free || ok=0
 
 if [ $ok -eq 0 ]; then
   echo "disk-guard: free space before building: cargo clean in src-tauri and crates/*, rm -rf test-results /tmp/kalem-*" >&2
