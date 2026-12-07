@@ -1,10 +1,8 @@
 <script lang="ts">
   import { EditorView } from '@codemirror/view';
   import { tick, untrack } from 'svelte';
-  import { autosize } from '../actions/autosize';
   import { editorView } from '../editor/codemirror';
   import { cleanCommentText, resolveComment, setCommentText } from '../editor/comments';
-  import type { CommentInfo, FootnoteInfo } from '../editor/dialect/state';
   import { setNoteFocus } from '../editor/extensions/noteFocus';
   import { deleteFootnote, setFootnoteText } from '../editor/footnotes';
   import { t, type MessageKey } from '../i18n';
@@ -23,6 +21,14 @@
   import Icon from '../components/ui/Icon.svelte';
   import { mobile, type MobileCommentDraft } from './hooks.svelte';
   import { splitFootnoteAnchor } from './inlineNotes';
+  import {
+    clipQuote,
+    computeAnchorScrollDelta,
+    computeLeaderGeometry,
+    isSideBySideMargin,
+    type MarginLeader,
+  } from './marginLeader';
+  import MobileMarginNotes, { type MarginNoteItem } from './MobileMarginNotes.svelte';
 
   const SAVE_LABEL: Record<string, MessageKey> = {
     saved: 'save.saved',
@@ -39,14 +45,10 @@
   const sceneDrafts = $derived(mobile.getSceneDrafts(activeId));
   const progressPct = $derived(Math.min(100, Math.round((stats.sessionProgress ?? 0) * 100)));
 
-  type NoteItem =
-    | { kind: 'comment'; at: number; id: string; c: CommentInfo }
-    | { kind: 'footnote'; at: number; id: string; f: FootnoteInfo };
-
-  const items = $derived<NoteItem[]>(
+  const items = $derived<MarginNoteItem[]>(
     [
-      ...notes.comments.map((c): NoteItem => ({ kind: 'comment', at: c.anchor, id: c.id, c })),
-      ...notes.footnotes.map((f): NoteItem => ({ kind: 'footnote', at: f.refs[0]?.from ?? 0, id: f.id, f })),
+      ...notes.comments.map((c): MarginNoteItem => ({ kind: 'comment', at: c.anchor, id: c.id, c })),
+      ...notes.footnotes.map((f): MarginNoteItem => ({ kind: 'footnote', at: f.refs[0]?.from ?? 0, id: f.id, f })),
     ].sort((a, b) => a.at - b.at),
   );
 
@@ -58,14 +60,6 @@
     const where = displayValue(doc.meta.location);
     return [pov, when, where].map((v) => v.trim()).filter(Boolean).join(' · ');
   });
-
-  function clipQuote(raw: string, max: number): string {
-    const clean = raw.trim();
-    if (clean.length <= max) return clean;
-    const cut = clean.slice(0, max);
-    const space = cut.lastIndexOf(' ');
-    return `${(space > max * 0.5 ? cut.slice(0, space) : cut).trimEnd()}…`;
-  }
 
   function resolveAddTarget(): { from: number; to: number; quote: string; prefix: string; suffix: string } | null {
     const view = editorView();
@@ -116,11 +110,7 @@
   let dragStartTime = 0;
   let dragging = false;
   let opener: HTMLElement | null = null;
-  let leader = $state<
-    | { orient: 'v'; x: number; y1: number; y2: number; w?: number; kind: 'comment' | 'footnote' }
-    | { orient: 'h'; x1: number; x2: number; y1: number; y2: number; kind: 'comment' | 'footnote' }
-    | null
-  >(null);
+  let leader = $state<MarginLeader | null>(null);
 
   const isPhonePortrait = $derived(mobile.form === 'phone');
   const isLand = $derived(mobile.form === 'phone-land');
@@ -148,7 +138,7 @@
     }
   }
 
-  function quoteFor(item: NoteItem): { lead: string; mark: string; sup?: number } {
+  function quoteFor(item: MarginNoteItem): { lead: string; mark: string; sup?: number } {
     const view = editorView();
     if (!view) return { lead: '', mark: '' };
     if (item.kind === 'comment') {
@@ -168,77 +158,66 @@
       return;
     }
     const view = editorView();
-    if (!view || !view.dom.isConnected) {
-      leader = null;
-      return;
-    }
     const target = items.find((i) => i.id === mobile.marginHighlightId) ?? items[0];
-    if (!target) {
+    if (!view || !view.dom.isConnected || !target) {
       leader = null;
       return;
     }
-    const pos = Math.min(target.at, view.state.doc.length);
-    const coords = view.coordsAtPos(pos);
-    const sheetRect = sheetEl.getBoundingClientRect();
-    const bodyRect = bodyEl.getBoundingClientRect();
-    const proseRect = view.contentDOM.getBoundingClientRect();
-    if (!coords || sheetRect.height <= 0) {
+    const coords = view.coordsAtPos(Math.min(target.at, view.state.doc.length));
+    if (!coords) {
       leader = null;
       return;
     }
-
     const activeCard = sheetEl.querySelector<HTMLElement>(`[data-note-id="${CSS.escape(target.id)}"]`);
-    const cardRect = activeCard?.getBoundingClientRect() ?? null;
-    const cardVisible =
-      !!cardRect &&
-      cardRect.bottom > bodyRect.top + 8 &&
-      cardRect.top < bodyRect.bottom - 8;
+    leader = computeLeaderGeometry({
+      coords,
+      sheetRect: sheetEl.getBoundingClientRect(),
+      bodyRect: bodyEl.getBoundingClientRect(),
+      proseRect: view.contentDOM.getBoundingClientRect(),
+      cardRect: activeCard?.getBoundingClientRect() ?? null,
+      headRect: activeCard?.querySelector<HTMLElement>('.m-nkind')?.getBoundingClientRect() ?? null,
+      viewportHeight: window.innerHeight,
+      isLand,
+      isTablet,
+      kind: target.kind,
+    });
+  }
 
-    const sideBySide = isLand || (isTablet && sheetRect.left > proseRect.right + 8);
-    if (sideBySide) {
-      if (!cardVisible || !cardRect) {
-        leader = null;
-        return;
+  function scrollEditorToAnchor(view: EditorView, rawPos: number): void {
+    if (!sheetEl) return;
+    const pos = Math.min(rawPos, view.state.doc.length);
+    const sheetRect = sheetEl.getBoundingClientRect();
+    const proseRect = view.contentDOM.getBoundingClientRect();
+    const scroller = view.dom.closest<HTMLElement>('.scroller');
+    const coords = view.coordsAtPos(pos);
+
+    if (isSideBySideMargin(isLand, isTablet, sheetRect.left, proseRect.right)) {
+      const scrollerRect = scroller?.getBoundingClientRect();
+      const alreadyVisible =
+        !!coords &&
+        !!scrollerRect &&
+        coords.top >= scrollerRect.top + 8 &&
+        coords.bottom <= scrollerRect.bottom - 20;
+      if (!alreadyVisible) {
+        view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
       }
-      const anchorY = Math.round((coords.top + coords.bottom) / 2);
-      const cardY = Math.round(
-        Math.max(bodyRect.top + 14, Math.min(bodyRect.bottom - 14, cardRect.top + 20)),
-      );
-      const x1 = Math.round(Math.min(sheetRect.left - 12, proseRect.right + 10));
-      const x2 = Math.round(sheetRect.left);
-      if (anchorY < 16 || anchorY > window.innerHeight - 16 || x2 - x1 < 8) {
-        leader = null;
-        return;
-      }
-      leader = { orient: 'h', x1, x2, y1: anchorY, y2: cardY, kind: target.kind };
       return;
     }
 
-    const anchorY = Math.round((coords.top + coords.bottom) / 2);
-    if (anchorY < 16 || coords.bottom >= Math.round(sheetRect.top) - 6) {
-      leader = null;
-      return;
-    }
-    const x = Math.max(10, Math.round(proseRect.left - 12));
-    if (isTablet) {
-      if (!cardVisible || !cardRect) {
-        leader = null;
-        return;
+    if (scroller && coords && sheetRect.top > 80) {
+      const delta = computeAnchorScrollDelta({
+        coords,
+        sheetTop: sheetRect.top,
+        scrollerTop: scroller.getBoundingClientRect().top,
+        kbOpen: mobile.kbOpen,
+        isTablet,
+      });
+      if (delta !== null) {
+        scroller.scrollTop = Math.max(0, scroller.scrollTop + delta);
       }
-      const headRect = activeCard?.querySelector<HTMLElement>('.m-nkind')?.getBoundingClientRect();
-      const rawY = headRect ? (headRect.top + headRect.bottom) / 2 : cardRect.top + 16;
-      const targetY = Math.round(
-        Math.max(bodyRect.top + 10, Math.min(bodyRect.bottom - 10, rawY)),
-      );
-      const elbowW = sheetRect.left > x + 16 ? Math.round(sheetRect.left - x) : undefined;
-      leader = { orient: 'v', x, y1: anchorY, y2: targetY, w: elbowW, kind: target.kind };
-      return;
+    } else {
+      view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin: 56 }) });
     }
-    if (!cardVisible) {
-      leader = null;
-      return;
-    }
-    leader = { orient: 'v', x, y1: anchorY, y2: Math.round(sheetRect.top), kind: target.kind };
   }
 
   function scrollAnchorAndNote(): void {
@@ -246,69 +225,52 @@
     const target = items.find((i) => i.id === mobile.marginHighlightId) ?? items[0];
     if (view && sheetEl && inWrite) {
       const rawPos = target ? target.at : mobile.kbOpen ? view.state.selection.main.head : null;
-      if (rawPos !== null) {
-        const pos = Math.min(rawPos, view.state.doc.length);
-        const sheetRect = sheetEl.getBoundingClientRect();
-        const proseRect = view.contentDOM.getBoundingClientRect();
-        const sideBySide = isLand || (isTablet && sheetRect.left > proseRect.right + 8);
-        if (!sideBySide) {
-          const scroller = view.dom.closest<HTMLElement>('.scroller');
-          const coords = view.coordsAtPos(pos);
-          if (scroller && coords && sheetRect.top > 80) {
-            if (mobile.kbOpen) {
-              const scrollerRect = scroller.getBoundingClientRect();
-              const exposedH = sheetRect.top - scrollerRect.top;
-              const lineH = Math.max(18, coords.bottom - coords.top);
-              const desiredTop =
-                exposedH <= 130
-                  ? scrollerRect.top + 8
-                  : exposedH > lineH + 24
-                    ? scrollerRect.top + Math.min(28, Math.max(12, Math.round((exposedH - lineH) / 2)))
-                    : scrollerRect.top + 10;
-              const delta = coords.top - desiredTop;
-              if (Math.abs(delta) > 4) {
-                scroller.scrollTop = Math.max(0, scroller.scrollTop + delta);
-              }
-            } else {
-              const desiredBottom = isTablet
-                ? Math.min(sheetRect.top - 36, Math.round(sheetRect.top * 0.72))
-                : sheetRect.top - 32;
-              if (coords.bottom > desiredBottom || coords.top < 48) {
-                const delta = coords.bottom - desiredBottom;
-                scroller.scrollTop = Math.max(0, scroller.scrollTop + delta);
-              }
-            }
-          } else {
-            view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin: 56 }) });
-          }
-        } else {
-          const scroller = view.dom.closest<HTMLElement>('.scroller');
-          const coords = view.coordsAtPos(pos);
-          const scrollerRect = scroller?.getBoundingClientRect();
-          const alreadyVisible =
-            !!coords &&
-            !!scrollerRect &&
-            coords.top >= scrollerRect.top + 8 &&
-            coords.bottom <= scrollerRect.bottom - 20;
-          if (!alreadyVisible) {
-            view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
-          }
-        }
-      }
+      if (rawPos !== null) scrollEditorToAnchor(view, rawPos);
     }
     if (target && bodyEl) {
       if (isDocked && mobile.kbOpen) {
-        const notesHead = bodyEl.querySelector<HTMLElement>('.m-notes-head');
-        if (notesHead) notesHead.scrollIntoView({ block: 'start' });
+        bodyEl.querySelector<HTMLElement>('.m-notes-head')?.scrollIntoView({ block: 'start' });
       } else {
-        const card = bodyEl.querySelector<HTMLElement>(`[data-note-id="${CSS.escape(target.id)}"]`);
-        card?.scrollIntoView({ block: 'nearest' });
+        bodyEl.querySelector<HTMLElement>(`[data-note-id="${CSS.escape(target.id)}"]`)?.scrollIntoView({ block: 'nearest' });
       }
     }
     requestAnimationFrame(() => {
       computeLeader();
       syncBodyChrome();
     });
+  }
+
+  function focusMarginOnOpen(): void {
+    if (isDocked && mobile.kbOpen) return;
+    const firstFocus =
+      sheetEl?.querySelector<HTMLElement>('[data-testid="mobile-margin-close"]') ??
+      sheetEl?.querySelector<HTMLElement>('button:not([disabled]), textarea:not([disabled])');
+    (firstFocus ?? sheetEl)?.focus({ preventScroll: true });
+  }
+
+  function observeMarginLayout(onChange: () => void): () => void {
+    let ro: ResizeObserver | null = null;
+    if (sheetEl && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(onChange);
+      ro.observe(sheetEl);
+      if (bodyEl) {
+        ro.observe(bodyEl);
+        for (const child of Array.from(bodyEl.children)) ro.observe(child);
+      }
+    }
+    const scroller = editorView()?.dom.closest('.scroller') ?? null;
+    const observedBody = bodyEl ?? null;
+    scroller?.addEventListener('scroll', onChange, { passive: true });
+    scroller?.addEventListener('transitionend', onChange, { passive: true });
+    observedBody?.addEventListener('scroll', onChange, { passive: true });
+    window.addEventListener('resize', onChange, { passive: true });
+    return () => {
+      ro?.disconnect();
+      scroller?.removeEventListener('scroll', onChange);
+      scroller?.removeEventListener('transitionend', onChange);
+      observedBody?.removeEventListener('scroll', onChange);
+      window.removeEventListener('resize', onChange);
+    };
   }
 
   $effect(() => {
@@ -326,9 +288,7 @@
         }
       });
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      let ro: ResizeObserver | null = null;
-      let scroller: Element | null = null;
-      let observedBody: HTMLElement | null = null;
+      let detachObservers: (() => void) | null = null;
       let settleTimer: ReturnType<typeof setTimeout> | null = null;
       const onScrollOrResize = () =>
         requestAnimationFrame(() => {
@@ -337,27 +297,8 @@
         });
       void tick().then(() => {
         if (cancelled) return;
-        const keepEditorFocus = isDocked && mobile.kbOpen;
-        if (!keepEditorFocus) {
-          const firstFocus =
-            sheetEl?.querySelector<HTMLElement>('[data-testid="mobile-margin-close"]') ??
-            sheetEl?.querySelector<HTMLElement>('button:not([disabled]), textarea:not([disabled])');
-          (firstFocus ?? sheetEl)?.focus({ preventScroll: true });
-        }
-        if (sheetEl && typeof ResizeObserver !== 'undefined') {
-          ro = new ResizeObserver(onScrollOrResize);
-          ro.observe(sheetEl);
-          if (bodyEl) {
-            ro.observe(bodyEl);
-            for (const child of Array.from(bodyEl.children)) ro.observe(child);
-          }
-        }
-        scroller = editorView()?.dom.closest('.scroller') ?? null;
-        observedBody = bodyEl ?? null;
-        scroller?.addEventListener('scroll', onScrollOrResize, { passive: true });
-        scroller?.addEventListener('transitionend', onScrollOrResize, { passive: true });
-        observedBody?.addEventListener('scroll', onScrollOrResize, { passive: true });
-        window.addEventListener('resize', onScrollOrResize, { passive: true });
+        focusMarginOnOpen();
+        detachObservers = observeMarginLayout(onScrollOrResize);
         syncBodyChrome();
         scrollAnchorAndNote();
         settleTimer = setTimeout(onScrollOrResize, 240);
@@ -365,11 +306,7 @@
       return () => {
         cancelled = true;
         if (settleTimer) clearTimeout(settleTimer);
-        ro?.disconnect();
-        scroller?.removeEventListener('scroll', onScrollOrResize);
-        scroller?.removeEventListener('transitionend', onScrollOrResize);
-        observedBody?.removeEventListener('scroll', onScrollOrResize);
-        window.removeEventListener('resize', onScrollOrResize);
+        detachObservers?.();
         if (typeof document !== 'undefined') {
           document.documentElement.style.removeProperty('--mobile-margin-exposed');
         }
@@ -420,11 +357,9 @@
     dragging = false;
     const dy = Math.max(0, e.clientY - dragStartY);
     const dt = Math.max(1, performance.now() - dragStartTime);
+    dragOffset = 0;
     if (dy > 90 || dy / dt > 0.55) {
-      dragOffset = 0;
       mobile.closeMargin();
-    } else {
-      dragOffset = 0;
     }
   }
 
@@ -641,113 +576,20 @@
         {/if}
       </div>
 
-      {#if sceneDrafts.length && inWrite}
-        <div class="m-drafts" data-testid="mobile-margin-drafts">
-          {#each sceneDrafts as draft (draft.draftId)}
-            <div
-              class="m-draft-row"
-              class:comment={draft.kind === 'comment'}
-              data-testid="mobile-margin-draft"
-              data-draft-id={draft.draftId}
-            >
-              <div class="m-draft-info">
-                <span class="m-draft-tag">
-                  <span class="m-draft-kind">{draft.kind === 'footnote' ? t('mobile.footnoteDraft') : t('mobile.commentDraft')}</span>{#if draft.quote}<span class="m-draft-sep" aria-hidden="true">·</span><span class="m-draft-q">“{clipQuote(draft.quote, 28)}”</span>{/if}
-                </span>
-                <span class="m-draft-preview">{draft.text}</span>
-              </div>
-              <button
-                type="button"
-                class="m-draft-btn"
-                data-testid="mobile-resume-draft"
-                onclick={() => resumeDraft(draft)}
-              >
-                {t('mobile.resumeDraft')}
-              </button>
-            </div>
-          {/each}
-        </div>
-      {/if}
-
-      {#if items.length}
-        <div class="m-notes" data-testid="mobile-margin-notes">
-          {#each items as item (item.id)}
-            {@const q = quoteFor(item)}
-            {#if item.kind === 'comment'}
-              <article
-                class="m-note comment"
-                class:hot={mobile.marginHighlightId === item.id}
-                data-note-id={item.id}
-                data-testid="mobile-note-comment"
-              >
-                <div class="m-nhead">
-                  <button type="button" class="m-nkind" onclick={() => jumpTo(item.at, item.id)}>
-                    {t('note.comment')}
-                  </button>
-                  <button
-                    type="button"
-                    class="m-nact"
-                    data-testid="mobile-note-resolve"
-                    onclick={() => resolve(item.id)}
-                  >
-                    <span aria-hidden="true">✓</span>{t('note.resolve')}
-                  </button>
-                </div>
-                {#if q.mark}
-                  <p class="m-nquote"><mark>{q.mark}</mark></p>
-                {/if}
-                <textarea
-                  class="m-ninput"
-                  rows="1"
-                  use:autosize={item.c.text}
-                  value={item.c.text}
-                  aria-label={t('note.commentText')}
-                  placeholder={t('note.commentPlaceholder')}
-                  onfocus={() => (mobile.marginHighlightId = item.id)}
-                  oninput={(e) => updateComment(item.id, e.currentTarget.value)}
-                ></textarea>
-              </article>
-            {:else}
-              <article
-                class="m-note footnote"
-                class:hot={mobile.marginHighlightId === item.id}
-                data-note-id={item.id}
-                data-testid="mobile-note-footnote"
-              >
-                <div class="m-nhead">
-                  <button type="button" class="m-nkind fn" onclick={() => jumpTo(item.at, item.id)}>
-                    {t('note.footnote')} {item.f.number}
-                  </button>
-                  <button
-                    type="button"
-                    class="m-nact"
-                    aria-label={t('note.footnoteDelete', { n: item.f.number })}
-                    data-testid="mobile-note-delete"
-                    onclick={() => removeFootnote(item.f.label)}
-                  >
-                    <Icon name="trash" size={13} />
-                  </button>
-                </div>
-                {#if q.mark}
-                  <p class="m-nquote fn">{q.lead}<mark>{q.mark}{#if q.sup}<sup>{q.sup}</sup>{/if}</mark></p>
-                {/if}
-                <textarea
-                  class="m-ninput"
-                  rows="1"
-                  use:autosize={item.f.text}
-                  value={item.f.text}
-                  aria-label={t('note.footnote')}
-                  placeholder={t('note.footnotePlaceholder')}
-                  onfocus={() => (mobile.marginHighlightId = item.id)}
-                  oninput={(e) => updateFootnote(item.f.label, e.currentTarget.value)}
-                ></textarea>
-              </article>
-            {/if}
-          {/each}
-        </div>
-      {:else if !sceneDrafts.length}
-        <p class="m-empty">{t('mobile.noNotes')}</p>
-      {/if}
+      <MobileMarginNotes
+        {inWrite}
+        {sceneDrafts}
+        {items}
+        highlightId={mobile.marginHighlightId}
+        {quoteFor}
+        onResumeDraft={resumeDraft}
+        onJumpTo={jumpTo}
+        onFocusNote={(id) => (mobile.marginHighlightId = id)}
+        onUpdateComment={updateComment}
+        onResolveComment={resolve}
+        onUpdateFootnote={updateFootnote}
+        onRemoveFootnote={removeFootnote}
+      />
     </div>
 
     {#if isLand && active}
@@ -1055,190 +897,6 @@
     color: var(--ink-3);
     opacity: 1;
     cursor: default;
-  }
-  .m-drafts {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 8px;
-  }
-  .m-draft-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 6px 10px;
-    border: 1px solid var(--line-soft);
-    border-radius: 6px;
-    background: color-mix(in oklch, var(--akari) 8%, transparent);
-  }
-  .m-draft-row.comment {
-    background: color-mix(in oklch, var(--shu) 8%, transparent);
-  }
-  .m-draft-info {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    gap: 2px;
-  }
-  .m-draft-tag {
-    display: flex;
-    align-items: baseline;
-    gap: 5px;
-    min-width: 0;
-    color: var(--akari);
-  }
-  .m-draft-kind {
-    flex: none;
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .m-draft-sep {
-    flex: none;
-    font-size: 11px;
-    color: var(--ink-3);
-  }
-  .m-draft-q {
-    font-family: var(--serif);
-    font-size: 12px;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--ink-2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .m-draft-row.comment .m-draft-tag {
-    color: var(--shu);
-  }
-  .m-draft-preview {
-    font-size: 13px;
-    color: var(--ink-2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .m-draft-btn {
-    position: relative;
-    flex: none;
-    height: 32px;
-    min-height: 32px;
-    padding: 0 12px;
-    border-radius: 999px;
-    border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
-    font-size: 12px;
-    color: var(--ink);
-    white-space: nowrap;
-  }
-  .m-draft-btn::before {
-    content: '';
-    position: absolute;
-    inset: -7px -4px;
-  }
-  .m-draft-row.comment .m-draft-btn {
-    border-color: color-mix(in oklch, var(--shu) 55%, transparent);
-  }
-  .m-notes {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .m-note {
-    position: relative;
-    padding: 6px 0 10px;
-    border-bottom: 1px solid var(--line-soft);
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .m-note:last-child {
-    border-bottom: 0;
-    padding-bottom: 2px;
-  }
-  .m-nhead {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    height: 26px;
-    margin-bottom: 2px;
-  }
-  .m-nkind {
-    position: relative;
-    height: 26px;
-    min-height: 26px;
-    display: inline-flex;
-    align-items: center;
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--shu);
-  }
-  .m-nkind::after {
-    content: '';
-    position: absolute;
-    inset: -9px -4px;
-  }
-  .m-nkind.fn {
-    color: var(--akari);
-  }
-  .m-nact {
-    position: relative;
-    height: 26px;
-    min-height: 26px;
-    min-width: 44px;
-    padding: 0 8px;
-    margin-right: -8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    font-size: 12px;
-    color: var(--ink-2);
-  }
-  .m-nact::after {
-    content: '';
-    position: absolute;
-    inset: -9px -4px;
-  }
-  .m-nquote {
-    margin: 0;
-    font-family: var(--serif);
-    font-size: 14px;
-    line-height: 1.45;
-    color: var(--ink-2);
-  }
-  .m-nquote mark {
-    background: color-mix(in oklch, var(--shu) 18%, transparent);
-    color: inherit;
-    padding: 1px 4px;
-    border-radius: 2px;
-  }
-  .m-nquote.fn mark {
-    background: color-mix(in oklch, var(--akari) 16%, transparent);
-  }
-  .m-ninput {
-    width: 100%;
-    padding: 4px 0;
-    border: 0;
-    border-bottom: 1px solid transparent;
-    border-radius: 0;
-    background: transparent;
-    color: var(--ink);
-    font-family: var(--sans);
-    font-size: 14px;
-    line-height: 1.5;
-    resize: none;
-    outline: none;
-  }
-  .m-ninput:focus {
-    border-bottom-color: var(--akari);
-  }
-  .m-empty {
-    margin: 4px 0;
-    font-size: 13px;
-    color: var(--ink-3);
   }
   .m-land-foot {
     flex: none;

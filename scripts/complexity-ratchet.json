@@ -145,10 +145,6 @@
     "src/lib/mobile/MobileCommentComposer.svelte": {
       "eslint(complexity)": 1
     },
-    "src/lib/mobile/MobileMarginSheet.svelte": {
-      "eslint(complexity)": 3,
-      "eslint(max-depth)": 3
-    },
     "src/lib/mobile/MobileShell.svelte": {
       "eslint(complexity)": 1,
       "eslint(max-lines-per-function)": 1
@@ -272,7 +268,6 @@
     "src/lib/ai/components/AiSettings.svelte": 1206,
     "src/lib/components/plot/PhonePlot.svelte": 1555,
     "src/lib/components/plot/grid/PlotGrid.svelte": 1478,
-    "src/lib/mobile/MobileMarginSheet.svelte": 1282,
     "src/lib/mobile/MobileSpine.svelte": 1519,
     "src/views/Codex.svelte": 1230
   }
