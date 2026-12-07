@@ -891,3 +891,46 @@ test.describe('Android Back with ImportSheet', () => {
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
   });
 });
+
+test.describe('Android phone non-Write view bottom geometry', () => {
+  test.use({ mockConfig: { seed: 'research' } });
+
+  test('non-Write views extend down to the top edge of the bottom spine without double-inset clipping', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openMobileSample(page);
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--safe-bottom', '24px');
+    });
+
+    const assertReachesSpine = async (testid: string) => {
+      const view = page.getByTestId(testid);
+      await expect(view).toBeVisible();
+      const metrics = await page.evaluate((id) => {
+        const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.getBoundingClientRect();
+        const desk = document.querySelector<HTMLElement>('main.desk')!.getBoundingClientRect();
+        const spine = document.querySelector<HTMLElement>('[data-testid="mobile-spine"]')!.getBoundingClientRect();
+        return { viewBottom: el.bottom, deskBottom: desk.bottom, spineTop: spine.top };
+      }, testid);
+      expect(Math.abs(metrics.viewBottom - metrics.spineTop), `${testid} bottom meets mobile-spine top`).toBeLessThanOrEqual(2);
+      expect(Math.abs(metrics.viewBottom - metrics.deskBottom), `${testid} bottom matches main.desk bottom`).toBeLessThanOrEqual(1);
+    };
+
+    for (const [tab, testid] of [
+      ['corkboard', 'corkboard'],
+      ['outliner', 'outliner'],
+      ['plot', 'plot-view'],
+      ['codex', 'codex-view'],
+      ['names', 'names-view'],
+      ['plan', 'plan-view'],
+      ['history', 'history-view'],
+    ] as const) {
+      await openMobileContents(page);
+      await page.getByTestId('mobile-view-row').getByTestId(`view-tab-${tab}`).click();
+      await assertReachesSpine(testid);
+    }
+
+    await openMobileContents(page);
+    await page.getByTestId('research-row').first().click();
+    await assertReachesSpine('research-view');
+  });
+});

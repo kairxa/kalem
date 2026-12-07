@@ -23,7 +23,7 @@ node_exe="$node_dir/node.exe"
 npm_cli='C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js'
 [ -x "$node_exe" ] || { echo "Windows node.exe not found at $node_exe" >&2; exit 1; }
 
-winuser=$(cmd.exe /c 'echo %USERNAME%' 2>/dev/null | tr -d '\r')
+winuser=$(cmd.exe /c 'echo %USERNAME%' < /dev/null 2>/dev/null | tr -d '\r')
 runner=/mnt/c/Users/$winuser/kalem-dev/e2e-runner
 mkdir -p "$runner"
 cp e2e/real/package.json e2e/real/smoke.mjs e2e/real/startup.js "$runner/"
@@ -34,14 +34,14 @@ try: print(json.load(open(sys.argv[1]))["version"])
 except Exception: print("")' "$runner/node_modules/playwright-core/package.json")
 if [ "$have" != "$want" ]; then
   echo "installing playwright-core $want into C:\\Users\\$winuser\\kalem-dev\\e2e-runner"
-  (cd "$runner" && "$node_exe" "$npm_cli" install --no-audit --no-fund --loglevel=error)
+  (cd "$runner" && "$node_exe" "$npm_cli" install --no-audit --no-fund --loglevel=error < /dev/null)
 fi
 echo "runner ready: playwright-core $want"
 [ "$setup_only" = 0 ] || exit 0
 case "$flavour" in plain|ai) ;; *) echo "--flavour must be plain or ai" >&2; exit 2 ;; esac
 [ "$flavour" = plain ] || pass+=("--flavour=ai")
 
-for f in src-tauri/target/flavours/plain/kalem.exe src-tauri/target/flavours/ai/kalem.exe /mnt/c/Users/$(cmd.exe /c 'echo %USERNAME%' 2>/dev/null | tr -d '\r')/kalem-dev/kalem.exe; do
+for f in src-tauri/target/flavours/plain/kalem.exe src-tauri/target/flavours/ai/kalem.exe "/mnt/c/Users/$winuser/kalem-dev/kalem.exe"; do
   if [ -f "$f" ] && grep -aq 'ink.kalem.updatetest' "$f"; then
     echo "$f is an update-test build (ink.kalem.updatetest): rebuild with scripts/build-win.sh" >&2
     exit 1
@@ -49,7 +49,7 @@ for f in src-tauri/target/flavours/plain/kalem.exe src-tauri/target/flavours/ai/
 done
 [ "$launch" = 0 ] || KALEM_CHECKPOINT_IDLE_SECS=${KALEM_CHECKPOINT_IDLE_SECS:-3} scripts/run-win.sh release --flavour "$flavour" --cdp
 
-wintemp=$(wslpath "$(cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')" 2>/dev/null || true)
+wintemp=$(wslpath "$(cmd.exe /c 'echo %TEMP%' < /dev/null 2>/dev/null | tr -d '\r')" 2>/dev/null || true)
 if [ -n "$wintemp" ] && [ -d "$wintemp" ]; then
   find "$wintemp" -maxdepth 1 -type d \( -name 'kalem-smoke-*' -o -name 'kalem-smoke-sync-*' \) -mmin +1440 -print0 2>/dev/null |
     while IFS= read -r -d '' d; do echo "pruning an old smoke project: $d"; rm -rf "$d"; done
@@ -99,7 +99,7 @@ rc=0
 rm -rf "$runner/out" "$repo/test-results/real-smoke"
 steps_log=$(mktemp)
 set +e
-(cd "$runner" && "$node_exe" smoke.mjs "${pass[@]}") 2>&1 | tee "$steps_log"
+(cd "$runner" && "$node_exe" smoke.mjs "${pass[@]}" < /dev/null) 2>&1 | tee "$steps_log"
 rc=${PIPESTATUS[0]}
 set -e
 steps=$(sed -n 's/^STEPS: //p' "$steps_log" | tail -1 | tr -d '\r')

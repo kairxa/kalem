@@ -101,6 +101,47 @@ test.describe('Android tablet layouts', () => {
       const imgOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(imgOverflow).toBeLessThanOrEqual(1);
     });
+
+    test('portrait tablet non-Write views extend down to the top edge of the bottom spine without double-inset clipping', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'tablet', 'portrait tablet project only');
+      await openMobileSample(page);
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty('--safe-bottom', '20px');
+      });
+
+      const assertReachesSpine = async (testid: string) => {
+        const view = page.getByTestId(testid);
+        await expect(view).toBeVisible();
+        const metrics = await page.evaluate((id) => {
+          const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.getBoundingClientRect();
+          const desk = document.querySelector<HTMLElement>('main.desk')!.getBoundingClientRect();
+          const spine = document.querySelector<HTMLElement>('[data-testid="mobile-spine"]')!.getBoundingClientRect();
+          return { viewBottom: el.bottom, deskBottom: desk.bottom, spineTop: spine.top };
+        }, testid);
+        expect(Math.abs(metrics.viewBottom - metrics.spineTop), `${testid} bottom meets mobile-spine top`).toBeLessThanOrEqual(2);
+        expect(Math.abs(metrics.viewBottom - metrics.deskBottom), `${testid} bottom matches main.desk bottom`).toBeLessThanOrEqual(1);
+      };
+
+      for (const [tab, testid] of [
+        ['corkboard', 'corkboard'],
+        ['outliner', 'outliner'],
+        ['plot', 'plot-view'],
+        ['names', 'names-view'],
+        ['plan', 'plan-view'],
+        ['history', 'history-view'],
+      ] as const) {
+        await page.getByTestId(`view-tab-${tab}`).tap();
+        await assertReachesSpine(testid);
+      }
+
+      await openMobileContents(page);
+      await page.getByTestId('codex-browse').tap();
+      await assertReachesSpine('codex-view');
+
+      await openMobileContents(page);
+      await page.getByTestId('research-row').first().tap();
+      await assertReachesSpine('research-view');
+    });
   });
 
   test('portrait tablet touch drag handle reorders scenes in Contents', async ({ page }, testInfo) => {

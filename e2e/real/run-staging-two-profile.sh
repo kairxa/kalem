@@ -12,7 +12,7 @@ for required in "$node_exe" "$build/kalem.exe" "$build/run-staging-a.cmd" "$buil
 done
 scripts/build-staging.sh --verify-windows
 
-local_app_data=$(cmd.exe /d /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
+local_app_data=$(cmd.exe /d /c 'echo %LOCALAPPDATA%' < /dev/null 2>/dev/null | tr -d '\r')
 local_app_data=$(wslpath -u "$local_app_data")
 mkdir -p /tmp/kalem-scratch/7a
 shots=$(mktemp -d /tmp/kalem-scratch/7a/run.XXXXXXXX)
@@ -28,4 +28,4 @@ script=$(wslpath -w "$PWD/e2e/real/staging-two-profile.mjs")
 playwright=$(wslpath -w "$PWD/node_modules/playwright-core/index.mjs")
 echo "Screenshots and report: $shots"
 cd "$workspace"
-"$node_exe" "$script" "$playwright" "$(wslpath -w "$shots")" "$run_id"
+"$node_exe" "$script" "$playwright" "$(wslpath -w "$shots")" "$run_id" < /dev/null

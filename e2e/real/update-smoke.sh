@@ -34,7 +34,7 @@ if [ "$skip_build" = 0 ]; then
   done
 fi
 
-winuser=$(cmd.exe /c 'echo %USERNAME%' 2>/dev/null | tr -d '\r')
+winuser=$(cmd.exe /c 'echo %USERNAME%' < /dev/null 2>/dev/null | tr -d '\r')
 seven=${KALEM_7Z:-"/mnt/c/Program Files/7-Zip/7z.exe"}
 [ -x "$seven" ] || { echo "7-Zip not found at $seven (set KALEM_7Z)" >&2; exit 2; }
 wdir=/mnt/c/Users/$winuser/kalem-dev/update-test
@@ -50,7 +50,7 @@ for f in plain ai; do
   n2=$(name "$f" "$V2")
   x="$d/v2-extract"
   mkdir -p "$x"
-  "$seven" e -y "$(wslpath -w "$base/out/$V2/$n2")" kalem.exe kalem-mcp.exe -o"$(wslpath -w "$x")" >/dev/null
+  "$seven" e -y "$(wslpath -w "$base/out/$V2/$n2")" kalem.exe kalem-mcp.exe -o"$(wslpath -w "$x")" < /dev/null >/dev/null
   cp "$x/kalem.exe" "$d/v2-kalem.exe"
   [ "$f" = ai ] && cp "$x/kalem-mcp.exe" "$d/v2-kalem-mcp.exe"
   rm -rf "$x"
@@ -84,7 +84,7 @@ rc=0
 for f in plain ai; do
   [ "$flavour" = both ] || [ "$flavour" = "$f" ] || continue
   echo "== update smoke: $f"
-  (cd "$runner" && "$node_exe" update-smoke.mjs --dir "$(wslpath -w "$wdir")" --flavour "$f" --out out-update) || rc=1
+  (cd "$runner" && "$node_exe" update-smoke.mjs --dir "$(wslpath -w "$wdir")" --flavour "$f" --out out-update < /dev/null) || rc=1
 done
 mkdir -p "$repo/test-results/real-smoke"
 [ -d "$runner/out-update" ] && cp -r "$runner/out-update/." "$repo/test-results/real-smoke/"

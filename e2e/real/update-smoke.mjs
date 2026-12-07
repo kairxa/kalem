@@ -14,6 +14,8 @@ const DIR = arg('--dir');
 const FLAVOUR = arg('--flavour', 'plain');
 const OUT = arg('--out', join(process.cwd(), 'out-update'));
 const PORT = 9333;
+const FIRST_CHECK_MS = 10_000;
+const BEFORE_FIRST_CHECK_MS = Math.floor(FIRST_CHECK_MS / 2);
 const V1 = '0.0.1-updatetest.1';
 const V2 = '0.0.1-updatetest.2';
 const LOCAL = process.env.LOCALAPPDATA;
@@ -152,13 +154,15 @@ async function main() {
       if (requests().length) throw new Error(`${requests().length} requests after a restart`);
       return '0 requests in 180 s';
     });
-    await step('positive control: auto on, restart: 0 at 55 s, exactly one manifest GET by 70 s (User-Agent kalem-update, no query)', async () => {
+    await step(`positive control: auto on, restart: 0 at ${BEFORE_FIRST_CHECK_MS / 1000} s, exactly one manifest GET by ${(FIRST_CHECK_MS + 10_000) / 1000} s (User-Agent kalem-update, no query)`, async () => {
       await openSettings();
       await page.locator('[data-testid="update-auto"]').check();
       await restartApp();
-      await sleep(Math.max(0, 55_000 - (Date.now() - launchedAt)));
-      if (requests().length) throw new Error(`${requests().length} requests before 55 s`);
-      await poll(async () => requests().length >= 1, { timeout: 20_000, what: 'the automatic check' });
+      const preWait = BEFORE_FIRST_CHECK_MS - (Date.now() - launchedAt);
+      if (preWait > 0) await sleep(preWait);
+      const elapsedMs = Date.now() - launchedAt;
+      if (requests().length) throw new Error(`${requests().length} requests after ${elapsedMs} ms (before ${BEFORE_FIRST_CHECK_MS / 1000} s)`);
+      await poll(async () => requests().length >= 1, { timeout: Math.max(5_000, FIRST_CHECK_MS + 10_000 - elapsedMs), what: 'the automatic check' });
       await sleep(2000);
       const r = requests();
       if (r.length !== 1 || r[0].path !== `/${manifest}` || r[0].query !== '') throw new Error(JSON.stringify(r));

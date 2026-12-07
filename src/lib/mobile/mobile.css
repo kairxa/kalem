@@ -248,63 +248,6 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tabl
   margin: var(--safe-top) var(--safe-right) calc(var(--mobile-spine-h, 64px) + var(--safe-bottom-eff)) var(--safe-left);
 }
 
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] .app.has-project[data-focus='false'] [data-testid='codex-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] .app.has-project[data-focus='false'] [data-testid='names-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] .app.has-project[data-focus='false'] [data-testid='corkboard'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] .app.has-project[data-focus='false'] [data-testid='outliner'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] .app.has-project[data-focus='false'] [data-testid='plot-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] .app.has-project[data-focus='false'] [data-testid='history-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] .app.has-project[data-focus='false'] [data-testid='plan-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] .app.has-project[data-focus='false'] [data-testid='research-view'] {
-  bottom: calc(var(--mobile-spine-h) + var(--safe-bottom-eff));
-}
-
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='trailing'] .app.has-project[data-focus='false'] [data-testid='codex-view'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='trailing'] .app.has-project[data-focus='false'] [data-testid='names-view'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='trailing'] .app.has-project[data-focus='false'] [data-testid='corkboard'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='trailing'] .app.has-project[data-focus='false'] [data-testid='outliner'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='trailing'] .app.has-project[data-focus='false'] [data-testid='plot-view'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='trailing'] .app.has-project[data-focus='false'] [data-testid='history-view'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='trailing'] .app.has-project[data-focus='false'] [data-testid='plan-view'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='trailing'] .app.has-project[data-focus='false'] [data-testid='research-view'] {
-  right: var(--duo-rail-w, var(--safe-right, 84px));
-  bottom: var(--mobile-spine-h);
-}
-
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='leading'] .app.has-project[data-focus='false'] [data-testid='codex-view'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='leading'] .app.has-project[data-focus='false'] [data-testid='names-view'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='leading'] .app.has-project[data-focus='false'] [data-testid='corkboard'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='leading'] .app.has-project[data-focus='false'] [data-testid='outliner'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='leading'] .app.has-project[data-focus='false'] [data-testid='plot-view'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='leading'] .app.has-project[data-focus='false'] [data-testid='history-view'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='leading'] .app.has-project[data-focus='false'] [data-testid='plan-view'],
-html[data-platform='ios'][data-mobile-form='phone'][data-duo-rail='leading'] .app.has-project[data-focus='false'] [data-testid='research-view'] {
-  left: var(--duo-rail-w, var(--safe-left, 84px));
-  bottom: var(--mobile-spine-h);
-}
-
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] .app.has-project[data-focus='false'] [data-testid='codex-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] .app.has-project[data-focus='false'] [data-testid='names-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] .app.has-project[data-focus='false'] [data-testid='corkboard'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] .app.has-project[data-focus='false'] [data-testid='outliner'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] .app.has-project[data-focus='false'] [data-testid='plot-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] .app.has-project[data-focus='false'] [data-testid='history-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] .app.has-project[data-focus='false'] [data-testid='plan-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] .app.has-project[data-focus='false'] [data-testid='research-view'] {
-  bottom: calc(var(--mobile-spine-h, 64px) + var(--safe-bottom-eff));
-}
-
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] [data-testid='codex-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] [data-testid='names-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] [data-testid='corkboard'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] [data-testid='outliner'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] [data-testid='plot-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] [data-testid='history-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] [data-testid='plan-view'],
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] [data-testid='research-view'] {
-  left: 0;
-}
-
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] .app.has-project[data-focus='false'] main.desk {
   margin: var(--safe-top) var(--safe-right) var(--safe-bottom-eff) calc(72px + var(--safe-left));
 }

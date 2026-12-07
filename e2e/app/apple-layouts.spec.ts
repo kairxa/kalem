@@ -555,6 +555,22 @@ test.describe('Apple folding Duo & iPad layouts', () => {
     expect(leading.deskLeft).toBeGreaterThanOrEqual(83);
     expect(leading.deskWidth).toBeGreaterThanOrEqual(381);
     expect(leading.maxCenterDelta).toBeLessThanOrEqual(1.5);
+
+    await page.getByTestId('contents-toggle').click();
+    await page.getByTestId('mobile-view-row').getByTestId('view-tab-names').click();
+    await expect(page.getByTestId('names-view')).toBeVisible();
+    const duoLeadingNames = await page.evaluate(() => {
+      const view = document.querySelector<HTMLElement>('[data-testid="names-view"]')!.getBoundingClientRect();
+      const desk = document.querySelector<HTMLElement>('main.desk')!.getBoundingClientRect();
+      return {
+        leftDelta: Math.abs(view.left - desk.left),
+        rightDelta: Math.abs(view.right - desk.right),
+        bottomDelta: Math.abs(view.bottom - desk.bottom),
+      };
+    });
+    expect(duoLeadingNames.leftDelta).toBeLessThanOrEqual(1);
+    expect(duoLeadingNames.rightDelta).toBeLessThanOrEqual(1);
+    expect(duoLeadingNames.bottomDelta).toBeLessThanOrEqual(1);
   });
 });
 
