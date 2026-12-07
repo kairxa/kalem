@@ -1,28 +1,27 @@
 <script lang="ts">
   import { flushSync, tick, untrack } from 'svelte';
   import { gridDrag, type DragCard, type DragTarget, type DropMode } from '../../../actions/gridDrag';
-  import { captureRects, playFlip } from '../../../actions/motion';
   import { isImeKey } from '../../../editor/ime';
   import { getLocale, t } from '../../../i18n';
-  import type { BinderNode, PlotStructure, TagDef } from '../../../ipc';
-  import { beatName, beatOf, fieldValueLabel } from '../../../plot/beats';
+  import type { BinderNode, PlotStructure } from '../../../ipc';
   import { roman, type Dye } from '../../../plot/dyes';
-  import { NO_PLOTLINE, cellOf, gridNav, resolveFocus, rowsOf, sameFocus, type Column, type Focus, type GridModel, type MoveKey, type NavKey } from '../../../plot/grid';
+  import { NO_PLOTLINE, cellOf, gridNav, resolveFocus, sameFocus, type Column, type Focus, type GridModel, type MoveKey } from '../../../plot/grid';
   import { binder } from '../../../stores/binder.svelte';
-  import { board } from '../../../stores/board.svelte';
   import { editorSession } from '../../../stores/editorSession.svelte';
-  import { displayValue, listValue } from '../../../stores/fields';
   import { plot } from '../../../stores/plot.svelte';
   import { project } from '../../../stores/project.svelte';
   import { formatCount, stats } from '../../../stores/stats.svelte';
-  import { sameTag, tagName } from '../../../stores/tags';
   import { scenesText } from '../../board/text';
   import { ui } from '../../../stores/ui.svelte';
   import type { MenuItem } from '../../binder/RowMenu.svelte';
   import Card, { type CardHandlers, type CardView } from './Card.svelte';
   import ColumnHeader from './ColumnHeader.svelte';
   import RowHeader from './RowHeader.svelte';
-  import { columnLabel, rowLabel, sceneWhen } from './labels';
+  import { addNewPlotRow, confirmRemovePlotline, focusColumnHeaderEl, focusRowDyeLater, focusRowHeaderEl, movePlotColumn, movePlotRow, openColumnBoard, openPlotScene, removePlotColumn, renamePlotColumn, settlePlotMove, toggleScenePlotline } from './gridActions';
+  import { classifyFocusTarget, classifyGridClick, classifyGridDblClick, classifyGridKeyTarget, createBeatDropController, createGridScroller, createTwinHighlighter, focusEl, isGridKeysFree, stopEl } from './gridDom';
+  import { MAX_TITLE, buildCardView, buildStatusLookup, cleanSceneTitle, computeColCounts, computeColumnSizes, computePartRuns, computeShownIndices, computeShownParts, findSceneRow, formatColumnMeta, formatWhere, isContextMenuKey, isPrintableKey, pasteSceneTitle, resolveAltMoveKey, resolveCardPlainKey, resolveColumnKeyAction, resolveNavKey, resolveRowKeyAction, sceneCountInRow, windowAt } from './gridLayout';
+  import { buildCardMenu, buildColumnMenu, buildRowMenu } from './gridMenus';
+  import { columnLabel, rowLabel } from './labels';
 
   let {
     model,
@@ -48,15 +47,8 @@
     ondragpreview: (scene: string | null) => void;
   } = $props();
 
-  const MAX_TITLE = 200;
-  const COL_MAX = 216;
-  const COL_MIN = 210;
-  const PLANNED = 0.84;
-  const BUFFER = 2;
-
   let gridEl = $state<HTMLDivElement>();
   let viewport = $state(0);
-  let scrollEl: HTMLElement | null = null;
   let more = $state(false);
   let bar = $state(0);
   let barH = $state(0);
@@ -81,19 +73,9 @@
   const noSynopsis = $derived(t('plot.noSynopsis'));
   const cellEmptyTpl = $derived(t('plot.cellEmpty'));
   const cellLabelTpl = $derived(t('plot.cellLabel'));
-  const formatWhere = (tpl: string, column: string, plotline: string) =>
-    tpl.replace('{column}', column).replace('{plotline}', plotline);
   const statusNone = $derived(t('status.none'));
   const stubLabel = $derived(t('plot.stub'));
-  const statusLookup = $derived.by(() => {
-    const exact = new Map<string, TagDef>();
-    const norm = new Map<string, TagDef>();
-    for (const d of statuses) {
-      exact.set(d.id, d);
-      norm.set(d.id.toLowerCase().replace(/\s+/g, ''), d);
-    }
-    return { exact, norm };
-  });
+  const statusLookup = $derived(buildStatusLookup(statuses));
   const cardCache = $derived.by(() => {
     void statuses;
     void structure;
@@ -105,160 +87,48 @@
   function viewOf(node: BinderNode): CardView {
     const hit = cardCache.get(node);
     if (hit) return hit;
-    const rawStatus = node.status;
-    let status: TagDef | null = null;
-    if (rawStatus?.trim()) {
-      status =
-        statusLookup.exact.get(rawStatus) ??
-        statusLookup.norm.get(rawStatus.toLowerCase().replace(/\s+/g, '')) ??
-        { id: rawStatus, name: null, color: 'nezumi' };
-    }
-    const statusText = status ? tagName(status, 'status') : statusNone;
-    const count = stats.pick(node.counts);
-    const stub = count === 0 && sameTag(rawStatus, 'idea');
-    const countText = stub ? stubLabel : formatCount(count, stats.unit);
-    const pov = displayValue(node.meta.pov).trim();
-    const when = sceneWhen(displayValue(node.meta.story_date), displayValue(node.meta.story_sort));
-    const synopsis = node.synopsis?.trim() ?? '';
-    const beat = beatOf(node);
-    const beatLabel = structure && beat ? fieldValueLabel(structure, 'beat', beat) : null;
-    const primary = rowsOf(node, known)[0];
-    const v: CardView = {
-      statusColor: status?.color ?? 'none',
-      unset: !status,
-      statusText,
-      stub,
-      countText,
-      pov,
-      whenText: when.text,
-      whenSort: when.sort,
-      synopsis,
-      beat,
-      beatLabel,
-      primary,
-      cardLabel: t('plot.cardLabel', { title: node.title, status: statusText, count: countText }),
-      menuLabel: t('plot.menu.label', { name: node.title }),
-    };
+    const v = buildCardView(node, {
+      statusLookup,
+      statusNone,
+      stubLabel,
+      structure,
+      known,
+      unit: stats.unit,
+      pickCount: (c) => stats.pick(c),
+    });
     cardCache.set(node, v);
     return v;
   }
   const tiers = $derived(model.columns.some((c) => !!c.kicker));
-  const colCounts = $derived.by(() => {
-    const out = new Map<string, number>();
-    for (const c of model.columns) {
-      let sum = 0;
-      for (const id of c.scenes) {
-        const node = model.nodes.get(id);
-        if (node) sum += stats.pick(node.counts);
-      }
-      out.set(c.key, sum);
-    }
-    return out;
-  });
-  const partRuns = $derived.by(() => {
-    const runs: { key: string; start: number; end: number; kicker: string; total: number }[] = [];
-    const runOf = new Int32Array(model.columns.length);
-    model.columns.forEach((c, i) => {
-      let run = runs[runs.length - 1];
-      if (!run || model.columns[i - 1].kicker !== c.kicker) {
-        run = { key: c.key, start: i, end: i, kicker: c.kicker ?? '', total: 0 };
-        runs.push(run);
-      }
-      run.end = i + 1;
-      run.total += colCounts.get(c.key) ?? 0;
-      runOf[i] = runs.length - 1;
-    });
-    return { runs, runOf };
-  });
+  const colCounts = $derived(computeColCounts(model.columns, model.nodes, (c) => stats.pick(c)));
+  const partRuns = $derived(computePartRuns(model.columns, colCounts));
   const partBreak = (ci: number) => ci > 0 && partRuns.runs[partRuns.runOf[ci]]?.start === ci;
-  function colMeta(col: Column): string {
-    const n = col.scenes.length;
-    return n ? `${scenesText(n)} · ${formatCount(colCounts.get(col.key) ?? 0, stats.unit)}` : scenesText(0);
-  }
-  const colMetas = $derived(model.columns.map(colMeta));
+  const colMetas = $derived(model.columns.map((c) => formatColumnMeta(c, colCounts, stats.unit)));
   const primaryOf = (node: BinderNode) => viewOf(node).primary;
   let winW = $state(typeof window === 'undefined' ? 1440 : window.innerWidth);
   const narrow = $derived(winW <= 900);
   const labelW = $derived(narrow ? 144 : 196);
-  const sizes = $derived.by(() => {
-    const cols = model.columns;
-    let planned = 0;
-    for (const c of cols) if (c.kind === 'placeholder') planned++;
-    const units = cols.length - planned + planned * PLANNED;
-    const room = (viewport || 1440) - labelW - (narrow ? 24 : 64);
-    const fit = units > 0 ? Math.floor(room / units) : COL_MAX;
-    const fits = fit >= COL_MIN;
-    const w = fits ? fit : COL_MAX;
-    const p = Math.floor(w * PLANNED);
-    const widths = cols.map((c) => (c.kind === 'placeholder' ? p : w));
-    if (fits && widths.length) widths[widths.length - 1] += Math.max(0, Math.floor(room - widths.reduce((a, b) => a + b, 0)));
-    const edges = new Float64Array(cols.length + 1);
-    edges[0] = labelW;
-    widths.forEach((x, i) => (edges[i + 1] = edges[i] + x));
-    const track = fits || planned ? widths.map((x) => `${x}px`).join(' ') : `repeat(${cols.length}, ${w}px)`;
-    return { edges, template: `${labelW}px ${track}` };
-  });
+  const sizes = $derived(computeColumnSizes(model.columns, viewport, labelW, narrow));
   const template = $derived(sizes.template);
-  function edgeAfter(x: number): number {
-    const e = sizes.edges;
-    let lo = 0;
-    let hi = e.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (e[mid + 1] > x) hi = mid;
-      else lo = mid + 1;
-    }
-    return lo;
-  }
-  function windowAt(left: number, width: number): [number, number] {
-    const n = model.columns.length;
-    const first = Math.max(0, edgeAfter(left + labelW) - BUFFER);
-    return [Math.min(first, n), Math.min(n, edgeAfter(left + width) + 2 + BUFFER)];
-  }
-  function measureMore() {
-    if (!scrollEl) return;
-    const total = sizes.edges[sizes.edges.length - 1] ?? 0;
-    const next = viewport > 0 ? scrollEl.scrollLeft + viewport < total - 1 : scrollEl.scrollLeft + scrollEl.clientWidth < scrollEl.scrollWidth - 1;
-    if (next !== more) more = next;
-  }
-  function measure() {
-    if (!scrollEl) return;
-    const next = scrollEl.scrollLeft + scrollEl.clientWidth < scrollEl.scrollWidth - 1;
-    if (next !== more) more = next;
-    const sb = scrollEl.offsetWidth - scrollEl.clientWidth;
-    if (sb !== bar) bar = sb;
-    const sbh = scrollEl.offsetHeight - scrollEl.clientHeight;
-    if (sbh !== barH) barH = sbh;
-  }
-  const currentWindow = () => windowAt(scrollEl?.scrollLeft ?? 0, viewport || (typeof window === 'undefined' ? 1440 : window.innerWidth));
+  const scroller = createGridScroller({
+    getTotalWidth: () => sizes.edges[sizes.edges.length - 1] ?? 0,
+    getViewport: () => viewport,
+    onViewport: (w) => (viewport = w),
+    onMore: (next) => {
+      if (next !== more) more = next;
+    },
+    onBars: (sb, sbh) => {
+      if (sb !== bar) bar = sb;
+      if (sbh !== barH) barH = sbh;
+    },
+    onScrollFrame: () => updateWindow(),
+  });
+  const currentWindow = () =>
+    windowAt(sizes.edges, model.columns.length, scroller.getScrollLeft(), viewport || (typeof window === 'undefined' ? 1440 : window.innerWidth), labelW);
   let win = $state.raw<[number, number]>(currentWindow());
   function updateWindow() {
     const next = currentWindow();
     if (next[0] !== win[0] || next[1] !== win[1]) win = next;
-  }
-  let scrollingTimer: ReturnType<typeof setTimeout> | undefined;
-  let scrollRaf = 0;
-  let lastScrollLeft = -1;
-  function onScroll() {
-    if (!scrollEl) return;
-    if (scrollingTimer === undefined) scrollEl.classList.add('scrolling');
-    clearTimeout(scrollingTimer);
-    scrollingTimer = setTimeout(() => {
-      scrollingTimer = undefined;
-      scrollEl?.classList.remove('scrolling');
-      measureMore();
-    }, 250);
-    const left = scrollEl.scrollLeft;
-    if (left !== lastScrollLeft) {
-      lastScrollLeft = left;
-      if (!scrollRaf) {
-        scrollRaf = requestAnimationFrame(() => {
-          scrollRaf = 0;
-          updateWindow();
-          measureMore();
-        });
-      }
-    }
   }
   $effect(() => {
     void sizes;
@@ -266,29 +136,23 @@
     untrack(updateWindow);
   });
   const shown = $derived.by(() => {
-    const entries = colEntries;
-    const end = Math.min(win[1], entries.length);
-    const keep = new Set<number>();
-    for (let i = Math.min(win[0], end); i < end; i++) keep.add(i);
-    const pin = (key: string | null | undefined) => {
-      const i = key ? colIndex.get(key) : undefined;
-      if (i !== undefined) keep.add(i);
-    };
-    pin(stop?.column);
-    pin(editing?.column);
-    pin(renamingColumn);
-    if (renamingCard) pin(model.columnOf.get(renamingCard.id));
-    if (menu?.kind === 'column') pin(menu.key);
-    if (menu?.kind === 'card') pin(model.columnOf.get(menu.id));
-    return [...keep].sort((a, b) => a - b).map((ci) => entries[ci]);
+    const pinned = [
+      stop?.column,
+      editing?.column,
+      renamingColumn,
+      renamingCard ? model.columnOf.get(renamingCard.id) : null,
+      menu?.kind === 'column' ? menu.key : menu?.kind === 'card' ? model.columnOf.get(menu.id) : null,
+    ];
+    return computeShownIndices(colEntries.length, win, pinned, colIndex).map((ci) => colEntries[ci]);
   });
 
-  const shownParts = $derived.by(() => {
-    if (!tiers) return [];
-    const seen = new Set<number>();
-    for (const { ci } of shown) seen.add(partRuns.runOf[ci]);
-    return [...seen].sort((a, b) => a - b).map((ri) => partRuns.runs[ri]);
-  });
+  const shownParts = $derived(
+    computeShownParts(
+      tiers,
+      shown.map(({ ci }) => ci),
+      partRuns,
+    ),
+  );
 
   const isStop = (column: string, row: string, id: string | null) => !!stop && stop.column === column && stop.row === row && stop.id === id;
 
@@ -298,32 +162,12 @@
   };
   const inputHere = (column: string, row: string) => !!editing && plot.columnKey(editing.column) === column && editing.row === row;
 
-  function stopEl(f: Focus): HTMLElement | null {
-    const cell = gridEl?.querySelector<HTMLElement>(`[data-grid-cell][data-column="${CSS.escape(f.column)}"][data-plotline="${CSS.escape(f.row)}"]`);
-    if (!cell) return null;
-    if (f.id) return cell.querySelector<HTMLElement>(`[data-grid-card][data-id="${CSS.escape(f.id)}"]`);
-    return cell.querySelector<HTMLElement>('[data-testid="plot-cell-add"]') ?? cell;
-  }
-
-  function focusEl(el: HTMLElement | null) {
-    if (!el || document.activeElement === el) return;
-    el.focus({ preventScroll: true });
-    el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }
-
   async function focusStop(f: Focus | null = stop) {
     if (!f) return;
     if (!sameFocus(plot.focus, f)) plot.focus = f;
     await tick();
-    focusEl(stopEl(resolveFocus(model, f) ?? f));
+    focusEl(stopEl(gridEl, resolveFocus(model, f) ?? f));
   }
-
-  const keysFree = () => {
-    const a = document.activeElement;
-    if (!a || a === document.body) return true;
-    if (a.closest('input, textarea, [role="menu"], [role="dialog"], #contents')) return false;
-    return !!gridEl?.contains(a);
-  };
 
   $effect(() => {
     void ui.plotShowSeq;
@@ -336,80 +180,34 @@
 
   let keysHere = false;
   function onFocusIn(e: FocusEvent) {
-    const el = e.target as HTMLElement;
-    keysHere = el.matches('[data-grid-card], [data-grid-cell], [data-testid="plot-cell-add"]') || !!el.closest('[data-grid-card] [role="menu"]');
-    if (el.matches('[data-grid-card]')) {
-      const cell = el.closest<HTMLElement>('[data-grid-cell]');
-      const id = el.dataset.id;
-      const column = cell?.dataset.column;
-      const row = cell?.dataset.plotline;
-      if (id && column !== undefined && row !== undefined && !sameFocus(plot.focus, { column, row, id })) plot.focus = { column, row, id };
-    } else if (el.matches('[data-testid="plot-cell-add"]') || el.matches('[data-grid-cell][data-empty="true"]')) {
-      const cell = el.closest<HTMLElement>('[data-grid-cell]');
-      const column = cell?.dataset.column;
-      const row = cell?.dataset.plotline;
-      if (column !== undefined && row !== undefined) plot.focus = { column, row, id: null };
-    }
+    const res = classifyFocusTarget(e.target as HTMLElement);
+    keysHere = res.keysHere;
+    if (res.focus && (!res.dedupe || !sameFocus(plot.focus, res.focus))) plot.focus = res.focus;
   }
   function onGridClick(e: MouseEvent) {
-    const target = e.target as HTMLElement | null;
-    if (!target || target.closest('[role="menu"], input')) return;
-    const moreBtn = target.closest<HTMLElement>('[data-card-more]');
-    if (moreBtn) {
-      const card = moreBtn.closest<HTMLElement>('[data-grid-card]');
-      const cell = card?.closest<HTMLElement>('[data-grid-cell]');
-      const id = card?.dataset.id;
-      const column = cell?.dataset.column;
-      const row = cell?.dataset.plotline;
-      if (id && column !== undefined && row !== undefined) {
-        const isOpen = menu?.kind === 'card' && menu.id === id && menu.row === row;
-        cardHandlers.onmenu(!isOpen, column, row, id);
-      }
-      return;
-    }
-    const addBtn = target.closest<HTMLElement>('[data-testid="plot-cell-add"]');
-    if (addBtn) {
-      const cell = addBtn.closest<HTMLElement>('[data-grid-cell]');
-      if (cell?.dataset.column !== undefined && cell.dataset.plotline !== undefined) openInput(cell.dataset.column, cell.dataset.plotline, '');
-      return;
-    }
-    const card = target.closest<HTMLElement>('[data-grid-card]');
-    if (card) {
-      if (!target.closest('[data-no-drag], [data-sortable-handle], input')) {
-        const id = card.dataset.id;
-        if (id) {
-          if (plot.armed && structure && card.dataset.echo !== 'true') onplace(plot.armed, id);
-          else onselect(id);
-        }
-      }
-      return;
-    }
-    const cell = target.closest<HTMLElement>('[data-grid-cell][data-empty="true"]');
-    if (cell?.dataset.column !== undefined && cell.dataset.plotline !== undefined && !inputHere(cell.dataset.column, cell.dataset.plotline)) {
-      openInput(cell.dataset.column, cell.dataset.plotline, '');
+    const hit = classifyGridClick(e.target as HTMLElement | null);
+    if (!hit) return;
+    if (hit.kind === 'card-more') {
+      const isOpen = menu?.kind === 'card' && menu.id === hit.id && menu.row === hit.row;
+      cardHandlers.onmenu(!isOpen, hit.column, hit.row, hit.id);
+    } else if (hit.kind === 'add') {
+      openInput(hit.column, hit.row, '');
+    } else if (hit.kind === 'card') {
+      if (plot.armed && structure && !hit.echo) onplace(plot.armed, hit.id);
+      else onselect(hit.id);
+    } else if (!inputHere(hit.column, hit.row)) {
+      openInput(hit.column, hit.row, '');
     }
   }
   function onGridDblClick(e: MouseEvent) {
-    const target = e.target as HTMLElement | null;
-    if (!target || target.closest('[data-no-drag], input, [role="menu"]')) return;
-    const card = target.closest<HTMLElement>('[data-grid-card]');
-    const cell = card?.closest<HTMLElement>('[data-grid-cell]');
-    if (card?.dataset.id && cell?.dataset.plotline !== undefined) void openScene(card.dataset.id, cell.dataset.plotline);
+    const hit = classifyGridDblClick(e.target as HTMLElement | null);
+    if (hit) void openScene(hit.id, hit.row);
   }
   function onGridKeyDown(e: KeyboardEvent) {
-    const target = e.target as HTMLElement | null;
-    if (!target || target.tagName === 'INPUT' || target.closest('[role="menu"]')) return;
-    if (target.matches('[data-grid-card]')) {
-      const cell = target.closest<HTMLElement>('[data-grid-cell]');
-      if (target.dataset.id && cell?.dataset.plotline !== undefined) onCardKey(e, target.dataset.id, cell.dataset.plotline);
-      return;
-    }
-    if (target.matches('[data-testid="plot-cell-add"]') || target.matches('[data-grid-cell][data-empty="true"]')) {
-      const cell = target.closest<HTMLElement>('[data-grid-cell]');
-      if (cell?.dataset.column !== undefined && cell.dataset.plotline !== undefined && !inputHere(cell.dataset.column, cell.dataset.plotline)) {
-        onSlotKey(e, cell.dataset.column, cell.dataset.plotline);
-      }
-    }
+    const hit = classifyGridKeyTarget(e.target as HTMLElement | null);
+    if (!hit) return;
+    if (hit.kind === 'card') onCardKey(e, hit.id, hit.row);
+    else if (!inputHere(hit.column, hit.row)) onSlotKey(e, hit.column, hit.row);
   }
   function onFocusOut(e: FocusEvent) {
     const to = e.relatedTarget as Element | null;
@@ -425,7 +223,7 @@
       if (!s || !keysHere) return;
       const lost = !a || a === document.body;
       const stale = !!a && !!gridEl?.contains(a) && a.matches('[data-grid-card], [data-grid-cell], [data-testid="plot-cell-add"]') && a.tabIndex !== 0;
-      if (lost || stale) focusEl(stopEl(s));
+      if (lost || stale) focusEl(stopEl(gridEl, s));
     });
   });
 
@@ -436,14 +234,7 @@
     if (!col || !cellOf(model, col, m.row).includes(m.id)) untrack(() => (menu = null));
   });
 
-  async function openScene(id: string, row: string) {
-    plot.focus = { column: model.columnOf.get(id) ?? '', row, id };
-    await binder.select(id, { holdInput: true });
-    if (binder.selectedId !== id) return;
-    ui.view = 'write';
-    await tick();
-    editorSession.focus();
-  }
+  const openScene = (id: string, row: string) => openPlotScene(model, id, row);
 
   async function renameCard(id: string, title: string | null) {
     if (!renamingCard || renamingCard.id !== id) return;
@@ -453,139 +244,39 @@
     await focusStop({ column: model.columnOf.get(id) ?? '', row, id });
   }
 
-  function togglePlotline(id: string, line: string) {
-    void binder.setMeta(id, (node) => {
-      const list = listValue(node.meta.plotlines);
-      const next = list.includes(line) ? list.filter((x) => x !== line) : [...list, line];
-      return { meta: { plotlines: next.length ? next : null } };
+  function cardMenu(node: BinderNode, row: string): MenuItem[] {
+    return buildCardMenu(node, row, plotlines, structure, model.order, {
+      onOpen: (id, r) => void openScene(id, r),
+      onTogglePlotline: toggleScenePlotline,
+      onSetBeat: (id, beat) => void binder.setMeta(id, { meta: { beat } }),
+      onMoveByKey: (id, r, key) => void moveByKey({ id, row: r }, key),
+      onTrash: (id) => void binder.trash(id),
     });
   }
 
-  function cardMenu(node: BinderNode, row: string): MenuItem[] {
-    const id = node.id;
-    const has = new Set(listValue(node.meta.plotlines).map((x) => x.trim()));
-    const items: MenuItem[] = [{ id: 'open', label: t('plot.menu.open'), run: () => void openScene(id, row) }];
-    if (plotlines.length) {
-      items.push({
-        kind: 'group',
-        id: 'plotlines',
-        label: t('plot.menu.plotlines'),
-        multi: true,
-        choices: plotlines.map((p) => ({ id: p.id, label: p.name?.trim() || p.id, checked: has.has(p.id), run: () => togglePlotline(id, p.id) })),
-      });
-    }
-    if (structure) {
-      const beat = beatOf(node);
-      items.push({
-        kind: 'group',
-        id: 'beat',
-        label: t('plot.menu.beat'),
-        value: beat ? fieldValueLabel(structure, 'beat', beat) : undefined,
-        choices: [
-          ...structure.beats.map((b) => ({
-            id: b.id,
-            label: beatName(b, structure.template),
-            checked: beat === b.id,
-            run: () => void binder.setMeta(id, { meta: { beat: b.id } }),
-          })),
-          { id: 'none', label: t('editor.beatNone'), checked: !beat, run: () => void binder.setMeta(id, { meta: { beat: null } }) },
-        ],
-      });
-    }
-    if (model.order === 'manuscript') {
-      items.push(
-        { id: 'earlier', label: t('plot.menu.earlier'), keys: 'Alt+PgUp', ariaKeys: 'Alt+PageUp', separator: true, run: () => void moveByKey({ id, row }, 'earlier') },
-        { id: 'later', label: t('plot.menu.later'), keys: 'Alt+PgDn', ariaKeys: 'Alt+PageDown', run: () => void moveByKey({ id, row }, 'later') },
-      );
-    }
-    items.push({ id: 'trash', label: t('plot.menu.trash'), danger: true, separator: true, run: () => void binder.trash(id) });
-    return items;
-  }
-
-  function confirmRemove(id: string) {
-    const def = plotlines.find((p) => p.id === id);
-    if (!def) return;
-    const name = def.name?.trim() || def.id;
-    ui.confirm = {
-      title: t('plot.removePlotline.title', { name }),
-      items: [],
-      more: 0,
-      note: t('plot.removePlotline.body'),
-      ok: t('plot.removePlotline.ok'),
-      run: () => plot.removePlotline(id),
-      afterRun: () => void focusStop(),
-    };
-  }
-
   function rowMenu(id: string): MenuItem[] {
-    const i = plotlines.findIndex((p) => p.id === id);
-    return [
-      { id: 'rename', label: t('plot.menu.rename'), keys: 'F2', ariaKeys: 'F2', run: () => (renamingRow = id) },
-      { id: 'up', label: t('plot.menu.moveUp'), keys: 'Alt+↑', ariaKeys: 'Alt+ArrowUp', disabled: i <= 0, run: () => void moveRow(id, -1) },
-      { id: 'down', label: t('plot.menu.moveDown'), keys: 'Alt+↓', ariaKeys: 'Alt+ArrowDown', disabled: i < 0 || i >= plotlines.length - 1, run: () => void moveRow(id, 1) },
-      { id: 'remove', label: t('plot.menu.remove'), danger: true, separator: true, run: () => confirmRemove(id) },
-    ];
+    return buildRowMenu(id, plotlines, {
+      onRename: (rowId) => (renamingRow = rowId),
+      onMove: (rowId, dir) => void moveRow(rowId, dir),
+      onRemove: (rowId) => confirmRemovePlotline(rowId, plotlines, () => void focusStop()),
+    });
   }
 
   function columnMenu(col: Column): MenuItem[] {
-    const i = colIndex.get(col.key) ?? -1;
-    if (col.kind === 'placeholder') {
-      const left = model.columns[i - 1];
-      const right = model.columns[i + 1];
-      const id = col.placeholder!.id;
-      return [
-        { id: 'rename', label: t('plot.menu.rename'), keys: 'F2', ariaKeys: 'F2', run: () => (renamingColumn = col.key) },
-        { id: 'left', label: t('plot.menu.moveLeft'), disabled: !left || left.kind === 'loose', run: () => void moveColumn(col, -1) },
-        { id: 'right', label: t('plot.menu.moveRight'), disabled: !right, run: () => void moveColumn(col, 1) },
-        { id: 'remove', label: t('plot.menu.removeColumn'), danger: true, separator: true, run: () => void removeColumn(id) },
-      ];
-    }
-    return [
-      { id: 'rename', label: t('plot.menu.rename'), keys: 'F2', ariaKeys: 'F2', run: () => (renamingColumn = col.key) },
-      { id: 'board', label: t('plot.menu.openBoard'), run: () => openBoard(col.folder!) },
-    ];
+    return buildColumnMenu(col, colIndex.get(col.key) ?? -1, model.columns, {
+      onRename: (key) => (renamingColumn = key),
+      onMove: (c, dir) => void moveColumn(c, dir),
+      onRemove: (id) => void removeColumn(id),
+      onOpenBoard: openColumnBoard,
+    });
   }
 
-  function openBoard(folder: string) {
-    board.open({ kind: 'folder', id: folder });
-    ui.view = 'corkboard';
-    board.showSeq++;
-  }
-
-  const headerEl = (sel: string) => gridEl?.querySelector<HTMLElement>(sel) ?? null;
-
-  async function focusRowHeader(id: string) {
-    await tick();
-    headerEl(`[data-testid="plot-row-header"][data-plotline="${CSS.escape(id)}"]`)?.focus();
-  }
-
-  async function focusColumnHeader(key: string) {
-    await tick();
-    focusEl(headerEl(`[data-testid="plot-column"][data-column="${CSS.escape(key)}"]`));
-  }
-
-  async function moveRow(id: string, dir: -1 | 1) {
-    await plot.movePlotline(id, dir);
-    await focusRowHeader(id);
-  }
-
-  async function moveColumn(col: Column, dir: -1 | 1) {
-    const before = captureRects(gridEl);
-    if (await plot.moveColumn(col.placeholder!.id, dir)) {
-      await tick();
-      playFlip(gridEl, before);
-    }
-    await focusColumnHeader(col.key);
-  }
-
-  async function removeColumn(id: string) {
-    const i = model.columns.findIndex((c) => c.key === `ph:${id}`);
-    await plot.removeColumn(id);
-    await tick();
-    const next = model.columns[Math.min(i, model.columns.length - 1)];
-    if (next) await focusColumnHeader(next.key);
-    else void focusStop();
-  }
+  const getGridEl = () => gridEl;
+  const focusRowHeader = (id: string) => focusRowHeaderEl(gridEl, id);
+  const focusColumnHeader = (key: string) => focusColumnHeaderEl(gridEl, key);
+  const moveRow = (id: string, dir: -1 | 1) => movePlotRow(getGridEl, id, dir);
+  const moveColumn = (col: Column, dir: -1 | 1) => movePlotColumn(getGridEl, col, dir);
+  const removeColumn = (id: string) => removePlotColumn(() => model, getGridEl, id, () => void focusStop());
 
   async function renameRow(id: string, name: string | null) {
     if (renamingRow !== id) return;
@@ -597,58 +288,40 @@
   async function renameColumn(col: Column, title: string | null) {
     if (renamingColumn !== col.key) return;
     renamingColumn = null;
-    const clean = title?.replace(/\s+/g, ' ').trim();
-    if (clean) {
-      if (col.kind === 'placeholder') await plot.renameColumn(col.placeholder!.id, clean);
-      else if (col.folder) await binder.rename(col.folder, clean);
-    }
-    await focusColumnHeader(col.key);
+    await renamePlotColumn(getGridEl, col, title);
   }
 
   function onRowKey(e: KeyboardEvent, id: string) {
     if (isImeKey(e) || !id || renamingRow === id) return;
-    if (e.key === 'F2' && !e.altKey && !e.ctrlKey) {
-      e.preventDefault();
-      renamingRow = id;
-    } else if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-      e.preventDefault();
-      void moveRow(id, e.key === 'ArrowUp' ? -1 : 1);
-    } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
-      e.preventDefault();
-      menu = { kind: 'row', id };
-    }
+    const action = resolveRowKeyAction(e);
+    if (!action) return;
+    e.preventDefault();
+    if (action.kind === 'rename') renamingRow = id;
+    else if (action.kind === 'move') void moveRow(id, action.dir);
+    else menu = { kind: 'row', id };
   }
 
   function onColumnKey(e: KeyboardEvent, col: Column) {
     if (isImeKey(e) || renamingColumn === col.key) return;
-    const named = col.kind === 'chapter' || col.kind === 'placeholder';
-    if (e.key === 'F2' && named && !e.altKey && !e.ctrlKey) {
-      e.preventDefault();
-      renamingColumn = col.key;
-    } else if (col.kind === 'placeholder' && e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-      e.preventDefault();
-      void moveColumn(col, e.key === 'ArrowLeft' ? -1 : 1);
-    } else if (named && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
-      e.preventDefault();
-      menu = { kind: 'column', key: col.key };
-    }
+    const action = resolveColumnKeyAction(e, col.kind);
+    if (!action) return;
+    e.preventDefault();
+    if (action.kind === 'rename') renamingColumn = col.key;
+    else if (action.kind === 'move') void moveColumn(col, action.dir);
+    else menu = { kind: 'column', key: col.key };
   }
 
   export async function reveal(id: string) {
     const column = model.columnOf.get(id);
     const node = model.nodes.get(id);
     if (!column || !node) return;
-    const prim = primaryOf(node);
-    const row = cellOf(model, column, prim).includes(id) ? prim : (model.rows.find((r) => cellOf(model, column, r.id).includes(id))?.id ?? prim);
-    await focusStop({ column, row, id });
+    await focusStop({ column, row: findSceneRow(model, column, id, primaryOf(node)), id });
   }
 
   export function revealColumn(key: string) {
     const i = colIndex.get(key);
-    if (i === undefined || !scrollEl) return;
-    const left = sizes.edges[i] - labelW;
-    const right = sizes.edges[i + 1];
-    if (left < scrollEl.scrollLeft || right > scrollEl.scrollLeft + scrollEl.clientWidth) scrollEl.scrollTo({ left: Math.max(0, left - 8) });
+    if (i === undefined) return;
+    scroller.revealRange(sizes.edges[i] - labelW, sizes.edges[i + 1]);
   }
 
   export function open(id: string) {
@@ -670,38 +343,20 @@
   async function finishNewRow(name: string | null) {
     if (!newRow) return;
     newRow = false;
-    const clean = name?.trim();
-    const id = clean ? await plot.addPlotline(clean) : null;
-    if (id) await focusRowHeader(id);
-    else document.querySelector<HTMLElement>('[data-testid="plot-add-plotline"]')?.focus();
+    await addNewPlotRow(getGridEl, name);
   }
 
-  async function settle(run: () => Promise<boolean>) {
-    const before = captureRects(gridEl);
-    const moved = await run();
-    await tick();
-    if (moved) playFlip(gridEl, before);
-    if (keysFree()) await focusStop(plot.focus);
-  }
-
-  function moveByKey(card: DragCard, key: MoveKey) {
-    return settle(() => plot.keyMove(card, key));
-  }
+  const settle = (run: () => Promise<boolean>) => settlePlotMove(getGridEl, run, () => focusStop(plot.focus));
+  const moveByKey = (card: DragCard, key: MoveKey) => settle(() => plot.keyMove(card, key));
 
   function onDrop(card: DragCard, target: DragTarget, mode: DropMode) {
     plot.focus = { column: model.columnOf.get(card.id) ?? '', row: card.row, id: card.id };
     void settle(() => plot.move(card, target, mode));
   }
 
-  const NAV: Record<string, NavKey> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'home', End: 'end' };
-
   function nav(e: KeyboardEvent, from: Focus): boolean {
-    if (e.altKey || e.metaKey || !(e.key in NAV)) return false;
-    let key = NAV[e.key];
-    if (e.ctrlKey) {
-      if (key !== 'home' && key !== 'end') return false;
-      key = key === 'home' ? 'first' : 'last';
-    }
+    const key = resolveNavKey(e);
+    if (!key) return false;
     e.preventDefault();
     const next = gridNav(model, from, key);
     if (next) void focusStop(next);
@@ -711,14 +366,13 @@
   function onCardKey(e: KeyboardEvent, id: string, row: string) {
     if (isImeKey(e)) return;
     const column = model.columnOf.get(id) ?? '';
-    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+    if (isContextMenuKey(e)) {
       e.preventDefault();
       menu = { kind: 'card', id, row };
       return;
     }
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
-      const key: MoveKey | null =
-        e.key === 'ArrowLeft' ? 'left' : e.key === 'ArrowRight' ? 'right' : e.key === 'ArrowUp' ? (e.shiftKey ? 'add-up' : 'up') : e.key === 'ArrowDown' ? (e.shiftKey ? 'add-down' : 'down') : e.key === 'PageUp' ? 'earlier' : e.key === 'PageDown' ? 'later' : null;
+      const key = resolveAltMoveKey(e);
       if (key) {
         e.preventDefault();
         void moveByKey({ id, row }, key);
@@ -726,22 +380,14 @@
       return;
     }
     if (nav(e, { column, row, id })) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (plot.armed && structure) onplace(plot.armed, id);
-      else if (plot.selected === id) void openScene(id, row);
-      else onselect(id);
-    } else if (e.key === ' ') {
-      e.preventDefault();
-      onselect(plot.selected === id ? null : id);
-    } else if (e.key === 'F2') {
-      e.preventDefault();
-      renamingCard = { id, row };
-    }
+    const plain = resolveCardPlainKey(e, !!plot.armed && !!structure, plot.selected === id);
+    if (!plain) return;
+    e.preventDefault();
+    if (plain.kind === 'place') onplace(plot.armed!, id);
+    else if (plain.kind === 'open') void openScene(id, row);
+    else if (plain.kind === 'select') onselect(plain.nextSelected ? id : null);
+    else renamingCard = { id, row };
   }
-
-  const printable = (e: KeyboardEvent) => !e.ctrlKey && !e.metaKey && !e.altKey && [...e.key].length === 1;
 
   function onSlotKey(e: KeyboardEvent, column: string, row: string) {
     if (isImeKey(e)) return;
@@ -749,7 +395,7 @@
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       openInput(column, row, '');
-    } else if (printable(e)) {
+    } else if (isPrintableKey(e)) {
       e.preventDefault();
       openInput(column, row, e.key);
     }
@@ -761,18 +407,16 @@
     flushSync(() => (editing = { column, row, text }));
   }
 
-  const clean = (s: string) => s.replace(/[\r\n]+/g, ' ').slice(0, MAX_TITLE);
-
   function commit() {
     const e = editing;
     if (!e) return;
     editing = null;
-    const title = clean(e.text).trim();
+    const title = cleanSceneTitle(e.text).trim();
     if (!title) return;
     void (async () => {
       const id = await plot.create(e.column, e.row, title);
       if (!id) return;
-      if (keysFree()) await focusStop(plot.focus);
+      if (isGridKeysFree(gridEl)) await focusStop(plot.focus);
     })();
   }
 
@@ -788,7 +432,7 @@
     if (e.key === 'Enter') {
       e.preventDefault();
       const at = editing;
-      if (!at || !clean(at.text).trim()) return cancelInput();
+      if (!at || !cleanSceneTitle(at.text).trim()) return cancelInput();
       commit();
       void focusStop({ column: at.column, row: at.row, id: null });
     } else if (e.key === 'Escape') {
@@ -804,11 +448,9 @@
     const el = e.currentTarget as HTMLInputElement;
     const start = el.selectionStart ?? el.value.length;
     const end = el.selectionEnd ?? start;
-    const inserted = text.replace(/\r\n|\r|\n/g, ' ');
-    const next = (el.value.slice(0, start) + inserted + el.value.slice(end)).slice(0, MAX_TITLE);
+    const { next, caret } = pasteSceneTitle(el.value, start, end, text);
     editing.text = next;
     el.value = next;
-    const caret = Math.min(next.length, start + inserted.length);
     el.setSelectionRange(caret, caret);
   }
 
@@ -835,58 +477,16 @@
     });
   });
 
-  const BEAT_TYPE = 'text/x-kalem-beat';
-  let dropOver: HTMLElement | null = null;
-  const beatCard = (e: Event) => (e.target as Element | null)?.closest?.<HTMLElement>('[data-grid-card]:not([data-echo])') ?? null;
-  function setDropOver(el: HTMLElement | null) {
-    if (dropOver === el) return;
-    dropOver?.classList.remove('drop-over');
-    dropOver = el;
-    el?.classList.add('drop-over');
-    ondragpreview(el?.dataset.id ?? null);
-  }
-  function onDragOver(e: DragEvent) {
-    if (!e.dataTransfer?.types.includes(BEAT_TYPE)) return;
-    const card = beatCard(e);
-    setDropOver(card);
-    if (!card) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-  }
-  function onDragLeave(e: DragEvent) {
-    const to = e.relatedTarget as Node | null;
-    if (dropOver && (!to || !dropOver.contains(to))) setDropOver(null);
-  }
-  function onBeatDrop(e: DragEvent) {
-    const beat = e.dataTransfer?.getData(BEAT_TYPE);
-    const card = beatCard(e);
-    setDropOver(null);
-    if (!beat || !card?.dataset.id) return;
-    e.preventDefault();
-    onplace(beat, card.dataset.id);
-  }
+  const beatDrop = createBeatDropController(
+    (scene) => ondragpreview(scene),
+    (beat, scene) => onplace(beat, scene),
+  );
   $effect(() => {
-    if (!beatDrag) untrack(() => setDropOver(null));
+    if (!beatDrag) untrack(beatDrop.clear);
   });
 
-  let twins: HTMLElement[] = [];
-  function lightTwins(id: string | null) {
-    for (const el of twins) el.classList.remove('is-lit');
-    twins = [];
-    if (!id || !gridEl) return;
-    const all = [...gridEl.querySelectorAll<HTMLElement>(`[data-grid-card][data-id="${CSS.escape(id)}"]`)];
-    if (all.length < 2) return;
-    twins = all;
-    for (const el of all) el.classList.add('is-lit');
-  }
-  function onOver(e: PointerEvent) {
-    const card = (e.target as Element).closest<HTMLElement>('[data-grid-card]');
-    const id = card?.dataset.id ?? null;
-    if (id !== (twins[0]?.dataset.id ?? null)) lightTwins(id);
-  }
-
+  const twins = createTwinHighlighter(getGridEl);
   const windowBlur = () => !document.hasFocus();
-
 
   const cardHandlers: CardHandlers = {
     onmenu: (o, column, row, id, reason) => {
@@ -896,11 +496,7 @@
     onrename: (id, title) => void renameCard(id, title),
   };
 
-  const sceneCount = (row: string) => {
-    let n = 0;
-    for (const col of model.columns) n += cellOf(model, col.key, row).length;
-    return n;
-  };
+  const sceneCount = (row: string) => sceneCountInRow(model, row);
 </script>
 
 <svelte:window bind:innerWidth={winW} />
@@ -910,25 +506,8 @@
   class="scroll"
   data-testid="plot-scroll"
   data-overflow={more ? 'true' : undefined}
-  onscroll={onScroll}
-  {@attach (el: HTMLElement) => {
-    scrollEl = el;
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) if (entry.target === el) viewport = entry.contentRect.width;
-      if (scrollingTimer === undefined) measure();
-    });
-    ro.observe(el);
-    if (el.firstElementChild) ro.observe(el.firstElementChild);
-    return () => {
-      ro.disconnect();
-      clearTimeout(scrollingTimer);
-      if (scrollRaf) {
-        cancelAnimationFrame(scrollRaf);
-        scrollRaf = 0;
-      }
-      scrollEl = null;
-    };
-  }}
+  onscroll={scroller.onScroll}
+  {@attach scroller.attach}
   use:gridDrag={{ onDrop, onStart: () => (menu = null), disabled: !!editing || !!renamingCard }}>
   <div class="sheet" class:show-syn={synopses} class:arming={!!plot.armed} class:beat-drag={beatDrag} data-grid-sheet>
     <!-- svelte-ignore a11y_interactive_supports_focus (pointer and drag highlights only; keys live on the roving cells and cards) -->
@@ -945,11 +524,11 @@
       onclick={onGridClick}
       ondblclick={onGridDblClick}
       onkeydown={onGridKeyDown}
-      onpointerover={onOver}
-      onpointerleave={() => lightTwins(null)}
-      ondragover={onDragOver}
-      ondragleave={onDragLeave}
-      ondrop={onBeatDrop}
+      onpointerover={twins.onOver}
+      onpointerleave={() => twins.light(null)}
+      ondragover={beatDrop.onDragOver}
+      ondragleave={beatDrop.onDragLeave}
+      ondrop={beatDrop.onDrop}
     >
       {#if !blank}
       <div class="row head" class:tiers role="row" aria-rowindex={1} data-drag-cover="top" style:grid-template-columns={template}>
@@ -977,7 +556,6 @@
             onkey={(e) => onColumnKey(e, col)}
             onmenu={(open, reason) => {
               menu = open ? { kind: 'column', key: col.key } : null;
-              // back to the header, unless the menu's choice took the keys (Rename's box)
               if (!open && reason !== 'scroll')
                 void tick().then(() => {
                   if (renamingColumn !== col.key) void focusColumnHeader(col.key);
@@ -1025,12 +603,12 @@
             onstartrename={() => (renamingRow = row.id)}
             ondyeopen={(open) => {
               dyeOpen = open ? row.id : null;
-              if (!open) void tick().then(() => headerEl(`[data-testid="plot-row-header"][data-plotline="${CSS.escape(row.id)}"] [data-testid="plot-row-dye"]`)?.focus());
+              if (!open) focusRowDyeLater(gridEl, row.id);
             }}
             ondye={(d) => {
               dyeOpen = null;
               void plot.setPlotlineColor(row.id, d);
-              void tick().then(() => headerEl(`[data-testid="plot-row-header"][data-plotline="${CSS.escape(row.id)}"] [data-testid="plot-row-dye"]`)?.focus());
+              focusRowDyeLater(gridEl, row.id);
             }}
           />
           {#each shown as { col, ci } (eachKey(col))}
@@ -1098,7 +676,7 @@
                     maxlength={MAX_TITLE}
                     value={editing!.text}
                     oninput={(e) => {
-                      const v = clean(e.currentTarget.value);
+                      const v = cleanSceneTitle(e.currentTarget.value);
                       if (v !== e.currentTarget.value) e.currentTarget.value = v;
                       if (editing) editing.text = v;
                     }}

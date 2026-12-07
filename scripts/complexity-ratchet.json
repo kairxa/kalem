@@ -65,10 +65,6 @@
     "src/lib/components/names/names.ts": {
       "eslint(complexity)": 1
     },
-    "src/lib/components/plot/grid/PlotGrid.svelte": {
-      "eslint(complexity)": 3,
-      "eslint(max-lines)": 1
-    },
     "src/lib/components/settings/HelpPage.svelte": {
       "eslint(complexity)": 2
     },
@@ -262,7 +258,6 @@
     "src-tauri/src/core/volatile_fs.rs": 1243,
     "src/lib/ai/components/AiSettings.svelte": 1206,
     "src/lib/components/plot/PhonePlot.svelte": 1555,
-    "src/lib/components/plot/grid/PlotGrid.svelte": 1478,
     "src/lib/mobile/MobileSpine.svelte": 1519,
     "src/views/Codex.svelte": 1230
   }
