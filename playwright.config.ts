@@ -7,6 +7,32 @@ const aiBaseURL = `http://127.0.0.1:${AI_PORT}`;
 const OUT = process.env.KALEM_E2E_DIST ?? (PORT === 5174 ? 'dist-e2e' : `dist-e2e-${PORT}`);
 const OUT_AI = process.env.KALEM_E2E_DIST_AI ?? (PORT === 5174 ? 'dist-e2e-ai' : `dist-e2e-ai-${PORT}`);
 const previewOnly = process.env.KALEM_E2E_PREVIEW_ONLY === '1';
+const AI_PROJECTS = new Set(['ai', 'review-ai']);
+const KNOWN_PROJECTS = new Set(['chromium', 'phone', 'tablet', 'tablet-landscape', 'review', 'ai', 'review-ai', 'perf', 'qa']);
+
+function selectedProjects(argv: readonly string[]): string[] | null {
+  const out: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--project') {
+      let grabbed = 0;
+      while (i + 1 < argv.length && !argv[i + 1].startsWith('-')) {
+        out.push(argv[++i].toLowerCase());
+        grabbed++;
+      }
+      if (!grabbed) return null;
+    } else if (arg.startsWith('--project=')) {
+      out.push(arg.slice('--project='.length).toLowerCase());
+    }
+  }
+  if (!out.length) return null;
+  if (out.some((p) => p.includes('*') || !KNOWN_PROJECTS.has(p))) return null;
+  return out;
+}
+
+const activeProjects = selectedProjects(process.argv);
+const wantsPlainServer = !activeProjects || activeProjects.some((p) => !AI_PROJECTS.has(p));
+const wantsAiServer = !activeProjects || activeProjects.some((p) => AI_PROJECTS.has(p));
 
 const TRACE_MODES = new Set([
   'off', 'on', 'retain-on-failure', 'on-first-retry', 'on-all-retries', 'retain-on-first-failure',
@@ -34,8 +60,9 @@ function resolveVideo(): VideoOption {
 }
 
 export function staticMockWebServers(skipBuild = previewOnly): PlaywrightTestConfig['webServer'] {
-  return [
-    {
+  const servers: NonNullable<PlaywrightTestConfig['webServer']> = [];
+  if (wantsPlainServer) {
+    servers.push({
       command: (skipBuild ? '' : `env -u KALEM_AI KALEM_E2E_DIST="${OUT}" bun x vite build --mode mock --config e2e/vite.e2e-build.config.ts && `)
         + `bun x vite preview --port ${PORT} --strictPort --outDir "${OUT}"`,
       url: baseURL,
@@ -43,8 +70,10 @@ export function staticMockWebServers(skipBuild = previewOnly): PlaywrightTestCon
       timeout: 120_000,
       stdout: 'ignore',
       stderr: 'pipe',
-    },
-    {
+    });
+  }
+  if (wantsAiServer) {
+    servers.push({
       command: (skipBuild ? '' : `KALEM_AI=1 KALEM_E2E_DIST_AI="${OUT_AI}" bun x vite build --mode mock --config e2e/vite.e2e-build.config.ts && `)
         + `bun x vite preview --port ${AI_PORT} --strictPort --outDir "${OUT_AI}"`,
       url: aiBaseURL,
@@ -52,29 +81,34 @@ export function staticMockWebServers(skipBuild = previewOnly): PlaywrightTestCon
       timeout: 120_000,
       stdout: 'ignore',
       stderr: 'pipe',
-    },
-  ];
+    });
+  }
+  return servers;
 }
 
 function devMockWebServers(): PlaywrightTestConfig['webServer'] {
-  return [
-    {
+  const servers: NonNullable<PlaywrightTestConfig['webServer']> = [];
+  if (wantsPlainServer) {
+    servers.push({
       command: `env -u KALEM_AI bun x vite --mode mock --config e2e/vite.e2e.config.ts --port ${PORT} --strictPort`,
       url: baseURL,
       reuseExistingServer: false,
       timeout: 60_000,
       stdout: 'ignore',
       stderr: 'pipe',
-    },
-    {
+    });
+  }
+  if (wantsAiServer) {
+    servers.push({
       command: `KALEM_AI=1 bun x vite --mode mock --config e2e/vite.e2e.config.ts --port ${AI_PORT} --strictPort`,
       url: aiBaseURL,
       reuseExistingServer: false,
       timeout: 60_000,
       stdout: 'ignore',
       stderr: 'pipe',
-    },
-  ];
+    });
+  }
+  return servers;
 }
 
 const wantsPerf = process.argv.some((arg, i, argv) =>

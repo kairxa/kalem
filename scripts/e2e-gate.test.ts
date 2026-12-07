@@ -82,6 +82,14 @@ describe('affected specs', () => {
     expect(themes.specs).toContain('app/themes.spec.ts');
     expect(themes.specs).toContain('app/glass.spec.ts');
     expect(themes.specs).not.toContain('app/paragraphs.spec.ts');
+
+    const mobileInventory = [...specs, 'app/apple-layouts.spec.ts', 'phone/mobile.spec.ts', 'tablet/tablet.spec.ts'];
+    const mobile = affectedSpecs(['src/lib/mobile/styles/chrome.css'], mobileInventory);
+    expect(mobile.full).toBe(false);
+    expect(mobile.specs).toContain('phone/mobile.spec.ts');
+    expect(mobile.specs).toContain('tablet/tablet.spec.ts');
+    expect(mobile.specs).toContain('app/apple-layouts.spec.ts');
+    expect(mobile.specs).not.toContain('app/paragraphs.spec.ts');
   });
 
   it('keeps sentinels and meta for non-runtime unit tests, docs, and non-chromium/ai e2e folders', () => {

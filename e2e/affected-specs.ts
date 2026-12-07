@@ -53,6 +53,7 @@ export function affectedSpecs(paths: string[] | null, inventory: readonly string
     } else if (NON_RUNTIME_PATH.test(path)) {
     } else if (MOBILE_PATH.test(path)) {
       inventory.filter((file) => file.startsWith('phone/') || file.startsWith('tablet/')).forEach((file) => picked.add(file));
+      if (all.has('app/apple-layouts.spec.ts')) picked.add('app/apple-layouts.spec.ts');
     } else if (SYNC_PATH.test(path)) {
       addSync();
     } else if (SYNC_HELP_PATH.test(path)) {

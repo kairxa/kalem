@@ -54,7 +54,14 @@ if (!picked.length) {
   process.exit(0);
 }
 const titles = [...new Set(picked.map((t) => t.title))];
-const files = [...new Set(picked.map((t) => `e2e/${t.file}`))];
+const relFiles = [...new Set(picked.map((t) => t.file))];
+const files = relFiles.map((f) => `e2e/${f}`);
+const runProjects = [...new Set(relFiles.flatMap((f) => {
+  if (f.startsWith('phone/')) return ['--project=phone'];
+  if (f.startsWith('tablet/')) return ['--project=tablet', '--project=tablet-landscape'];
+  if (f.startsWith('ai/')) return ['--project=ai'];
+  return ['--project=chromium'];
+}))];
 const repeats = picked.length * REPEATS <= BUDGET ? REPEATS : Math.max(3, Math.floor(BUDGET / picked.length));
 console.log(`burn-in: ${picked.length} new or changed test(s) in ${files.length} file(s) since ${base.slice(0, 10)}, ${repeats} times each at 5 workers${repeats < REPEATS ? ` (fewer than ${REPEATS}: over the ${BUDGET}-run budget)` : ''}`);
 for (const t of picked.slice(0, 40)) console.log(`  ${t.file}:${t.line}  ${t.title}`);
@@ -62,7 +69,7 @@ if (picked.length > 40) console.log(`  … and ${picked.length - 40} more`);
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const run = spawnSync(
   'bun',
-  ['x', 'playwright', 'test', '--config', CONFIG, ...PROJECTS, ...FILTER, '--workers=5', `--repeat-each=${repeats}`, '--update-snapshots=none', '-g', titles.map(escape).join('|'), ...files],
+  ['x', 'playwright', 'test', '--config', CONFIG, ...runProjects, ...FILTER, '--workers=5', `--repeat-each=${repeats}`, '--update-snapshots=none', '-g', titles.map(escape).join('|'), ...files],
   {
     stdio: 'inherit',
     env: { ...process.env, KALEM_E2E_OUT: `${process.env.KALEM_E2E_OUT ?? 'test-results'}/burn-in`, KALEM_E2E_REPORT: `${process.env.KALEM_E2E_REPORT ?? 'playwright-report'}-burn-in` },

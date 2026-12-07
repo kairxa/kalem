@@ -1053,7 +1053,7 @@ inputs_of() {
       # runtime-read files (design-demos, tauri.conf.json, public/, index.html)
       printf '%s\n' e2e src src-tauri/resources src-tauri/tests/fixtures tsconfig.json e2e/tsconfig.json \
         playwright.config.ts playwright.e2e-build.config.ts vite.config.ts e2e/vite.e2e.config.ts svelte.config.js package.json bun.lock "$SELF" ;;
-    "vitest")
+    "vitest"|"timing tests (JS)")
       # src/**/*.test.ts, whose static imports and readFileSyncs reach the src-tauri jsons,
       # public/theme-boot.js and design-demos/3-designer.html; the mock globs the templates;
       # tokens.test.ts checks docs/themes.md, index.test.ts reads guide.rs, mock-import.test.ts the
@@ -1073,13 +1073,11 @@ inputs_of() {
     "names dataset")
       # the checker over the dataset file only (its test runs in `i18n lint`)
       printf '%s\n' scripts/check-names.ts src-tauri/resources/names.v1.json "$SELF" ;;
-    "timing tests")
-      # the ignored cargo tests (both Sync variants in release mode) and the vitest `timing:` files
-      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
-        src/lib/research/opens.ts e2e/fixtures \
-        index.html src public src-tauri/resources src-tauri/tests/fixtures docs/themes.md \
-        src-tauri/src/core/guide.rs src-tauri/src/core/tests/snapshots tools/packs/id-grammar-rules.json \
-        design-demos/3-designer.html vite.config.ts svelte.config.js tsconfig.json bun.lock "$SELF" ':(exclude)src-tauri/gen/android' ;;
+    "timing tests (Rust)")
+      # the ignored cargo timing tests (plain, ai, engine/crypto vectors, sync simulated + release real-disk)
+      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-installer src/lib/ipc/types package.json \
+        src/lib/research/opens.ts src/lib/ipc/sync-args.json src/dev/sync-fixtures.json \
+        src/dev/sync-state-fixtures.json src/dev/sync-transcripts src/dev/sync-strength.json e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' ;;
     "exe + setup exist")
       # the ls of the flavour outputs is inline here (it judges build outputs through files_id,
       # not the tree, but keeps the fail-safe defaults like every narrowed set)
@@ -1145,7 +1143,7 @@ FAST_STEPS=("step inputs self-test" "cargo fmt --check" "sync legibility" "comme
   "cargo clippy" "cargo clippy (Windows)" "cargo clippy (Android)"
   "cargo test (engine)" "cargo test" "cargo test --features ai" "no openssl" "no-AI deps" "sans-IO sync" "sync wasm32" "no-sync deps"
   "updater deps"
-  "ts-rs types clean" "svelte-check" "e2e typecheck" "vitest" "timing tests")
+  "ts-rs types clean" "svelte-check" "e2e typecheck" "vitest" "timing tests (Rust)" "timing tests (JS)")
 # The first seven steps are quick checks. A red one stops the run unless --keep-going.
 COMMIT_ONLY_STEPS=("android gradle" "cargo test (sync)" "epubcheck" "playwright e2e" "playwright burn-in" "web build" "bundle" "no-AI dist")
 BUILD_STEPS=("build-win" "exe + setup exist" "no-AI gate")
@@ -1621,85 +1619,240 @@ resolve_lit() {
 # there): paths split across join arguments, Rust file lists more than 2 lines from
 # CARGO_MANIFEST_DIR, and Rust reads relative to the working directory.
 scan_refs() {
-  local f lit ref manifest
-  # TS/JS test, mock and e2e files: every quoted literal that resolves to a repo path
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    case $f in *.ts|*.js) ;; *) continue ;; esac
-    while IFS= read -r lit; do
-      [ -n "$lit" ] || continue
-      resolve_lit ref "$lit" "$f" || continue
-      case $f in
-        src/*) printf '%s\t%s\t%s\n' "$f" "$ref" "vitest|timing tests" ;;
-        # the scripts a step runs (job 5: check-noai.ts began importing release.ts, and
-        # nothing caught it); their build outputs are judged by files_id, not the tree
-        scripts/check-noai.ts|scripts/check-bundle.ts|scripts/check-names.ts)
-          case $ref in dist|dist/*|dist-ai|dist-ai/*) continue ;; esac
-          case $f in
-            scripts/check-noai.ts) printf '%s\t%s\t%s\n' "$f" "$ref" "no-AI dist" ;;
-            scripts/check-bundle.ts) printf '%s\t%s\t%s\n' "$f" "$ref" "bundle" ;;
-            *) printf '%s\t%s\t%s\n' "$f" "$ref" "names dataset" ;;
-          esac ;;
-        scripts/*) printf '%s\t%s\t%s\n' "$f" "$ref" "i18n lint" ;;
-        e2e/*) printf '%s\t%s\t%s\n' "$f" "$ref" "playwright e2e" ;;
-      esac
-    done < <(sed 's|//.*||' "$f" | grep -oE "'[^']+'|\"[^\"]+\"|\`[^\`]*\`" | sed -E "s/^['\"\`]//; s/['\"\`]$//")
-  done < <(git -c core.quotepath=false ls-files --cached --others --exclude-standard -- ':(glob)src/**/*.test.ts' ':(glob)scripts/**/*.test.ts' ':(glob)e2e/**' 'src/dev' 'src/lib/test' \
-    scripts/check-noai.ts scripts/check-bundle.ts scripts/check-names.ts 2>/dev/null | LC_ALL=C sort -u)
-  # Rust includes: relative to the file that holds them
-  while IFS= read -r line; do
-    f=${line%%:*}; lit=$(sed -nE 's/.*include_(str|bytes)!\("([^"]+)".*/\2/p' <<<"$line" | head -n1)
-    [ -n "${lit:-}" ] || continue
-    case $lit in *'$'*|*'('*|*')'*) continue ;; esac   # concat!/env! handled below
-    resolve_lit ref "$lit" "$f" || continue
-    case $f in
-      crates/xbuild-spike/*) printf '%s\t%s\t%s\n' "$f" "$ref" "xbuild-spike" ;;
-      crates/kalem-sync-engine/*|crates/kalem-sync-crypto/*) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test (engine)|cargo test (sync)|timing tests|cargo clippy" ;;
-      crates/kalem-installer/*) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test|cargo clippy" ;;
-      src-tauri/src/sync/*|src-tauri/src/commands/sync.rs) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test (sync)|timing tests|cargo clippy" ;;
-      *) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test|timing tests|cargo clippy" ;;
-    esac
-  done < <(grep -rnE 'include_(str|bytes)!\("' src-tauri crates --include='*.rs' 2>/dev/null)
-  # Rust CARGO_MANIFEST_DIR joins and concat!(env!(...), "/..."): relative to the crate root
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    case $f in crates/xbuild-spike/*) manifest=crates/xbuild-spike ;; crates/kalem-sync-engine/*) manifest=crates/kalem-sync-engine ;; crates/kalem-sync-crypto/*) manifest=crates/kalem-sync-crypto ;; crates/kalem-installer/*) manifest=crates/kalem-installer ;; *) manifest=src-tauri ;; esac
-    while IFS= read -r lit; do
-      [ -n "$lit" ] || continue
-      lit=${lit#/}
-      case $lit in *'$'*|*'('*|*')'*|*'*'*|*'\'*|target/*|*/target/*) continue ;; esac
-      normpath ref "$manifest/$lit"
-      [ -e "$ref" ] || continue
-      case $f in
-        crates/xbuild-spike/*) printf '%s\t%s\t%s\n' "$f" "$ref" "xbuild-spike" ;;
-        crates/kalem-sync-engine/*|crates/kalem-sync-crypto/*) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test (engine)|cargo test (sync)|timing tests" ;;
-        crates/kalem-installer/*) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test" ;;
-        src-tauri/src/sync/*|src-tauri/src/commands/sync.rs) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test (sync)|timing tests" ;;
-        *) printf '%s\t%s\t%s\n' "$f" "$ref" "cargo test|timing tests" ;;
-      esac
-    done < <(grep -A2 'CARGO_MANIFEST_DIR' "$f" | grep -oE '"[^"]+"' | sed -E 's/^"//; s/"$//' | LC_ALL=C sort -u)
-  done < <(grep -rl 'CARGO_MANIFEST_DIR' src-tauri crates --include='*.rs' 2>/dev/null | LC_ALL=C sort -u)
-  return 0
+  python3 - <<'PY'
+import os, re, subprocess, sys
+
+def normpath(p: str) -> str:
+    parts: list[str] = []
+    for seg in p.split('/'):
+        if seg in ('', '.'):
+            continue
+        if seg == '..':
+            if parts:
+                parts.pop()
+        else:
+            parts.append(seg)
+    return '/'.join(parts)
+
+exists_cache: dict[str, bool] = {}
+def repo_exists(p: str) -> bool:
+    if p not in exists_cache:
+        exists_cache[p] = os.path.exists(p)
+    return exists_cache[p]
+
+def try_resolve(lit: str, from_file: str) -> str | None:
+    d = from_file.rsplit('/', 1)[0] if '/' in from_file else '.'
+    cand = normpath(f'{d}/{lit}')
+    if cand and cand != '..' and not cand.startswith('../') and repo_exists(cand):
+        return cand
+    if lit == '..' or lit.startswith('../'):
+        return None
+    cand = normpath(lit)
+    if cand and repo_exists(cand):
+        return cand
+    return None
+
+def resolve_lit(lit: str, from_file: str) -> str | None:
+    template = '$' in lit
+    if lit.startswith(('./', '../')):
+        base = lit.rsplit('/', 1)[-1]
+        if '.' not in base and '$' not in base:
+            for ext in ('.ts', '.js'):
+                r = try_resolve(lit + ext, from_file)
+                if r:
+                    return r
+    lit = lit.split('${', 1)[0].split('$', 1)[0]
+    lit = lit.lstrip('/')
+    if lit.startswith('./'):
+        lit = lit[2:]
+    if not lit or '://' in lit or ':' in lit or lit.startswith('/'):
+        return None
+    if any(ch in lit for ch in ('$', '*', '\\', '\n')):
+        return None
+    if '/' not in lit and '.' not in lit:
+        return None
+    r = try_resolve(lit, from_file)
+    if r:
+        return r
+    if '?' in lit:
+        r = try_resolve(lit.split('?', 1)[0], from_file)
+        if r:
+            return r
+    if template and '/' in lit:
+        r = try_resolve(lit.rsplit('/', 1)[0], from_file)
+        if r:
+            return r
+    return None
+
+files = sorted(set(subprocess.check_output([
+    'git', '-c', 'core.quotepath=false', 'ls-files', '--cached', '--others', '--exclude-standard', '--',
+    ':(glob)src/**/*.test.ts', ':(glob)scripts/**/*.test.ts', ':(glob)e2e/**', 'src/dev', 'src/lib/test',
+    'scripts/check-noai.ts', 'scripts/check-bundle.ts', 'scripts/check-names.ts',
+], text=True, stderr=subprocess.DEVNULL).splitlines()))
+
+lit_re = re.compile(r"'[^'\n]+'|\"[^\"\n]+\"|`[^`\n]*`")
+out = sys.stdout.write
+for f in files:
+    if not f.endswith(('.ts', '.js')) or not os.path.isfile(f):
+        continue
+    try:
+        text = open(f, encoding='utf-8', errors='replace').read()
+    except OSError:
+        continue
+    for line in text.splitlines():
+        line = line.split('//', 1)[0]
+        for m in lit_re.finditer(line):
+            lit = m.group(0)[1:-1]
+            if not lit:
+                continue
+            ref = resolve_lit(lit, f)
+            if not ref:
+                continue
+            if f.startswith('src/'):
+                out(f'{f}\t{ref}\tvitest|timing tests (JS)\n')
+            elif f in ('scripts/check-noai.ts', 'scripts/check-bundle.ts', 'scripts/check-names.ts'):
+                if ref in ('dist', 'dist-ai') or ref.startswith(('dist/', 'dist-ai/')):
+                    continue
+                if f == 'scripts/check-noai.ts':
+                    out(f'{f}\t{ref}\tno-AI dist\n')
+                elif f == 'scripts/check-bundle.ts':
+                    out(f'{f}\t{ref}\tbundle\n')
+                else:
+                    out(f'{f}\t{ref}\tnames dataset\n')
+            elif f.startswith('scripts/'):
+                out(f'{f}\t{ref}\ti18n lint\n')
+            elif f.startswith('e2e/'):
+                out(f'{f}\t{ref}\tplaywright e2e\n')
+
+inc_re = re.compile(r'include_(?:str|bytes)!\("([^"]+)"')
+quote_re = re.compile(r'"([^"]+)"')
+rs_files: list[str] = []
+for root_dir in ('src-tauri', 'crates'):
+    if not os.path.isdir(root_dir):
+        continue
+    for dp, dns, fns in os.walk(root_dir):
+        dns[:] = [d for d in dns if d != 'target']
+        for fn in fns:
+            if fn.endswith('.rs'):
+                rs_files.append(f'{dp}/{fn}')
+rs_files.sort()
+
+for f in rs_files:
+    try:
+        lines = open(f, encoding='utf-8', errors='replace').read().splitlines()
+    except OSError:
+        continue
+    if f.startswith('crates/xbuild-spike/'):
+        manifest, inc_steps, md_steps = 'crates/xbuild-spike', 'xbuild-spike', 'xbuild-spike'
+    elif f.startswith(('crates/kalem-sync-engine/', 'crates/kalem-sync-crypto/')):
+        manifest = 'crates/kalem-sync-engine' if f.startswith('crates/kalem-sync-engine/') else 'crates/kalem-sync-crypto'
+        inc_steps = 'cargo test (engine)|cargo test (sync)|timing tests (Rust)|cargo clippy'
+        md_steps = 'cargo test (engine)|cargo test (sync)|timing tests (Rust)'
+    elif f.startswith('crates/kalem-installer/'):
+        manifest, inc_steps, md_steps = 'crates/kalem-installer', 'cargo test|timing tests (Rust)|cargo clippy', 'cargo test|timing tests (Rust)'
+    elif f.startswith('src-tauri/src/sync/') or f == 'src-tauri/src/commands/sync.rs':
+        manifest = 'src-tauri'
+        inc_steps = 'cargo test (sync)|timing tests (Rust)|cargo clippy'
+        md_steps = 'cargo test (sync)|timing tests (Rust)'
+    else:
+        manifest = 'src-tauri'
+        inc_steps = 'cargo test|timing tests (Rust)|cargo clippy'
+        md_steps = 'cargo test|timing tests (Rust)'
+
+    md_lits: set[str] = set()
+    for i, line in enumerate(lines):
+        m = inc_re.search(line)
+        if m:
+            lit = m.group(1)
+            if not any(ch in lit for ch in ('$', '(', ')')):
+                ref = resolve_lit(lit, f)
+                if ref:
+                    out(f'{f}\t{ref}\t{inc_steps}\n')
+        if 'CARGO_MANIFEST_DIR' in line:
+            for w in lines[i:i + 3]:
+                for q in quote_re.finditer(w):
+                    md_lits.add(q.group(1))
+    for lit in sorted(md_lits):
+        lit = lit.lstrip('/')
+        if not lit or any(ch in lit for ch in ('$', '(', ')', '*', '\\')) or lit.startswith('target/') or '/target/' in lit:
+            continue
+        ref = normpath(f'{manifest}/{lit}')
+        if ref and repo_exists(ref):
+            out(f'{f}\t{ref}\t{md_steps}\n')
+PY
 }
 # check_refs <refs-file>: every collected row's ref must lie inside its running steps'
 # inputs. Prints each gap as FAIL naming the referenced path and the file that reads it.
-# Cheap (no file scan: covered_by caches each step's set), so the negative control and
-# the restore check re-run it, not the scanner. Skips build outputs and temp dirs.
+# Calls inputs_of for each referenced step so overrides (negative control) apply identically.
 check_refs() {
-  local refs=$1 fails=0 checked=0
-  local from ref steps s
-  local -a sl
-  while IFS=$'\t' read -r from ref steps; do
-    [ -n "$from" ] && [ -n "$ref" ] || continue
-    case $ref in */target/*|target/*|*/node_modules/*|node_modules/*|.git/*) continue ;; esac
-    checked=$((checked + 1))
-    IFS='|' read -ra sl <<<"$steps"
-    for s in "${sl[@]}"; do
-      covered_by "$s" "$ref" || { echo "FAIL scan: $ref is read by $from but outside $s's inputs"; fails=$((fails + 1)); }
-    done
-  done <"$refs"
-  [ "$fails" = 0 ] && echo "ok   scan: $checked path references inside their steps' inputs"
-  return "$fails"
+  local refs=$1 specs_file="${1%/*}/specs" s sp
+  for s in "${ALL_STEPS[@]}"; do
+    while IFS= read -r sp; do
+      [ -n "$sp" ] && printf '%s\t%s\n' "$s" "$sp"
+    done < <(inputs_of "$s")
+  done >"$specs_file"
+  python3 - "$refs" "$specs_file" <<'PY'
+import sys
+from collections import defaultdict
+
+refs_path, specs_path = sys.argv[1], sys.argv[2]
+step_specs: dict[str, list[str]] = defaultdict(list)
+for line in open(specs_path, encoding='utf-8', errors='surrogateescape'):
+    s, sp = line.rstrip('\n').split('\t', 1)
+    step_specs[s].append(sp)
+
+def covered_in(path: str, specs: list[str]) -> bool:
+    pos = False
+    neg = False
+    for sp in specs:
+        if sp == '.':
+            return True
+        if sp.startswith(':(exclude)'):
+            rest = sp[len(':(exclude)'):]
+            if path == rest or path.startswith(rest + '/'):
+                neg = True
+        elif sp.startswith(':!'):
+            continue
+        elif sp == ':(glob)*':
+            if '/' not in path:
+                pos = True
+        elif sp == ':(glob).env*':
+            if path.startswith('.env') and '/' not in path:
+                pos = True
+        elif sp == ':(glob)crates/*':
+            if path.startswith('crates/') and path.count('/') == 1:
+                pos = True
+        elif sp == ':(glob)src-tauri/[tT]auri*':
+            if path.startswith(('src-tauri/tauri', 'src-tauri/Tauri')) and path.count('/') == 1:
+                pos = True
+        elif sp.startswith(':('):
+            continue
+        else:
+            if path == sp or path.startswith(sp + '/'):
+                pos = True
+    return pos and not neg
+
+fails = 0
+checked = 0
+for line in open(refs_path, encoding='utf-8', errors='surrogateescape'):
+    parts = line.rstrip('\n').split('\t')
+    if len(parts) != 3 or not parts[0] or not parts[1]:
+        continue
+    frm, ref, steps = parts
+    if '/target/' in ref or ref.startswith('target/') or '/node_modules/' in ref or ref.startswith('node_modules/') or ref.startswith('.git/'):
+        continue
+    checked += 1
+    for s in steps.split('|'):
+        if not covered_in(ref, step_specs.get(s, [])):
+            print(f"FAIL scan: {ref} is read by {frm} but outside {s}'s inputs")
+            fails += 1
+if fails == 0:
+    print(f"ok   scan: {checked} path references inside their steps' inputs")
+sys.exit(1 if fails else 0)
+PY
+  local rc=$?
+  rm -f "$specs_file"
+  return "$rc"
 }
 selftest_main() {
   local tmp=$1 fails=0
@@ -1747,7 +1900,7 @@ selftest_main() {
   done
   ok "every distinct set lists its files, without the seven root docs (unless '.')"
   for probe in src-tauri/resources/guide/en/01-start-here.md src-tauri/resources/templates/en/character.md; do
-    for s in vitest "timing tests" "playwright e2e" "build-win" "build-linux" "cargo test"; do
+    for s in vitest "timing tests (Rust)" "timing tests (JS)" "playwright e2e" "build-win" "build-linux" "cargo test"; do
       mapfile -t p < <(inputs_of "$s")
       grep -qx "$probe" < <(git -c core.quotepath=false ls-files -- "${p[@]}") ||
         fail "$s" "lost nested $probe (exclude misfire)"
@@ -1756,18 +1909,24 @@ selftest_main() {
   mapfile -t p < <(inputs_of "vitest")
   grep -qx docs/themes.md < <(git -c core.quotepath=false ls-files -- "${p[@]}") ||
     fail "vitest" "lost docs/themes.md"
-  mapfile -t p < <(inputs_of "timing tests")
+  mapfile -t p < <(inputs_of "timing tests (JS)")
   grep -qx docs/themes.md < <(git -c core.quotepath=false ls-files -- "${p[@]}") ||
-    fail "timing tests" "lost docs/themes.md"
+    fail "timing tests (JS)" "lost docs/themes.md"
   [ "$fails" = 0 ] && ok "nested .md and docs/themes.md stay inside their sets"
 
   # the path scanner over the live tree (read-only): the real guard against a missing
   # path. The file scan runs ONCE; the negative control and the restore check re-judge
   # its rows (check_refs: no file scan), so all three prove as much as before.
-  scan_refs >"$tmp/refs"
+  if ! scan_refs >"$tmp/refs"; then
+    fail "scan_refs" "scanner exited non-zero"
+  fi
   scan_out=$(check_refs "$tmp/refs" 2>&1); scan_rc=$?
   printf '%s\n' "$scan_out"
-  [ "$scan_rc" = 0 ] || fails=$((fails + $(grep -c '^FAIL' <<<"$scan_out")))
+  if [ "$scan_rc" != 0 ]; then
+    local nfail
+    nfail=$(grep -c '^FAIL' <<<"$scan_out" || true)
+    fails=$((fails + (nfail > 0 ? nfail : 1)))
+  fi
 
   # the tricky resolutions stay resolved: a resolver regression would skip these
   # silently (no gap to fail on), so the self-test names them: the `?raw` import, the
@@ -2041,7 +2200,7 @@ FILES
 
   t_round src-tauri/src/a.rs "cargo clippy" "no openssl"
   t_round src-tauri/src/a.rs "cargo clippy (Android)" "no openssl"
-  for s in "cargo fmt --check" "cargo clippy (Android)" "cargo test" "timing tests" "build-win" "build-linux"; do
+  for s in "cargo fmt --check" "cargo clippy (Android)" "cargo test" "timing tests (Rust)" "timing tests (JS)" "build-win" "build-linux"; do
     t_round src-tauri/gen/android/app/build.gradle.kts "android gradle" "$s"
   done
   t_round scripts/build-android.sh "no-sync deps" "names dataset"
@@ -2065,10 +2224,11 @@ FILES
   for s in "sync legibility" "cargo fmt --check" "cargo clippy" "cargo clippy (Windows)" \
     "cargo clippy (Android)" "android gradle" "cargo test (engine)" \
     "cargo test (sync)" "no openssl" "no-AI deps" "updater deps" \
-    "sans-IO sync" "sync wasm32" "no-sync deps" "i18n lint" "timing tests" \
+    "sans-IO sync" "sync wasm32" "no-sync deps" "i18n lint" "timing tests (Rust)" \
     "no-AI dist" "no-AI gate" "no-AI gate (Linux)" "build-win" "build-linux" "staging build order"; do
     t_round crates/kalem-sync-crypto/src/lib.rs "$s" "names dataset"
   done
+  t_round crates/kalem-sync-crypto/src/lib.rs "timing tests (Rust)" "timing tests (JS)"
   t_round crates/kalem-sync-crypto/src/lib.rs "cargo test (engine)" "cargo test" "cargo test --features ai" "ts-rs types clean"
   t_round crates/kalem-sync-crypto/Cargo.toml "sans-IO sync" "names dataset"
   t_round scripts/build-win.sh "no-sync deps" "sans-IO sync"
@@ -2091,7 +2251,8 @@ FILES
   t_round src-tauri/src/core/guide.rs "vitest" "svelte-check"
   t_round src-tauri/src/core/tests/snapshots/s.snap "vitest" "names dataset"
   t_round e2e/fixtures/themes/t.json "vitest" "svelte-check"
-  t_round e2e/fixtures/themes/t.json "timing tests" "cargo clippy"
+  t_round e2e/fixtures/themes/t.json "timing tests (JS)" "timing tests (Rust)" "cargo clippy"
+  t_round src/lib/other.ts "timing tests (JS)" "timing tests (Rust)"
   t_round src/lib/research/opens.ts "cargo test" "cargo clippy"
   t_round e2e/fixtures/images/i.png "cargo test" "svelte-check"
   t_round e2e/real/startup.js "i18n lint" "svelte-check"
@@ -2115,7 +2276,7 @@ FILES
   t_round scripts/web-build.ts "build-win" "staging build order" "names dataset"
   t_round scripts/web-build.ts "build-linux" "staging build order" "names dataset"
   t_round docs/themes.md "vitest" "cargo clippy"
-  t_round docs/themes.md "timing tests" "cargo clippy"
+  t_round docs/themes.md "timing tests (JS)" "timing tests (Rust)" "cargo clippy"
   t_round docs/sync.md "update config" "cargo clippy" "playwright e2e" "build-win"
   t_round AGENTS.md "update config" "exe + setup exist" "cargo clippy"
   t_round CLAUDE.md "update config" "exe + setup exist" "cargo clippy"
@@ -2455,6 +2616,7 @@ FILES
   st_same "no-AI gate" "no-AI dist"
   st_same "no-AI gate (Linux)" "no-AI dist"
   st_same "step inputs self-test" "update config"
+  st_same "timing tests (JS)" "vitest"
 
   # the sans-IO greps prove themselves on samples under the self-test's own temp dir
   # (never the repo): every banned pattern hits its one-line sample, a clean sample hits
@@ -3003,7 +3165,7 @@ RUNNER
 
   # every known step maps to a proven set, with non-empty inputs
   reps=("sync legibility" "cargo clippy" "cargo clippy (Android)" "android gradle" "no openssl" "no-AI deps" "cargo test" "cargo test (sync)" "update config" "svelte-check" "e2e typecheck"
-    "vitest" "i18n lint" "names dataset" "timing tests" "exe + setup exist" "epubcheck"
+    "vitest" "i18n lint" "names dataset" "timing tests (Rust)" "exe + setup exist" "epubcheck"
     "playwright e2e" "web build" "bundle" "no-AI dist" "build-win" "build-linux" "xbuild-spike"
     "sans-IO sync" "sync wasm32" "no-sync deps" "staging build order")
   unmapped=0
@@ -3067,7 +3229,18 @@ fi
 
 run=$(date -u +%Y%m%dT%H%M%SZ)-$$
 e2e_bg_pid=""
+fe_bg_pids=()
 cleanup_gate() {
+  local pid
+  for pid in "${fe_bg_pids[@]}"; do
+    [ -n "$pid" ] || continue
+    pkill -TERM -P "$pid" 2>/dev/null || true
+    kill -TERM "$pid" 2>/dev/null || true
+  done
+  for pid in "${fe_bg_pids[@]}"; do
+    [ -n "$pid" ] && wait "$pid" 2>/dev/null || true
+  done
+  fe_bg_pids=()
   if [ -n "${e2e_bg_pid:-}" ]; then
     kill -TERM "$e2e_bg_pid" 2>/dev/null || true
     wait "$e2e_bg_pid" 2>/dev/null || true
@@ -3286,7 +3459,7 @@ step() {
   printf 'RAN (%s)\n' "$reason" >"$log"
   ran[$name]=1
   case "$name" in
-    "playwright e2e"|"playwright burn-in"|"timing tests") io0=$(io_full) || io0="" ;;
+    "playwright e2e"|"playwright burn-in"|"timing tests (Rust)"|"timing tests (JS)") io0=$(io_full) || io0="" ;;
   esac
   printf '== %-28s ' "$name"
   if [ "$verbose" = 1 ]; then
@@ -3305,7 +3478,7 @@ step() {
   if [ -n "${REMOTE_BUILD_ID[$name]:-}" ] && [ -s "$logs/.remote-build-key-${REMOTE_BUILD_ID[$name]}" ] && [ "$tree_changed" = 0 ]; then
     stepkey0[$name]=$(cat "$logs/.remote-build-key-${REMOTE_BUILD_ID[$name]}")
   fi
-  if [ "$rc" = 75 ] && [ "$name" = "timing tests" ] && [ "$release" = 1 ] && [ "$tree_changed" = 0 ]; then
+  if [ "$rc" = 75 ] && [ "$name" = "timing tests (Rust)" ] && [ "$release" = 1 ] && [ "$tree_changed" = 0 ]; then
     [ "$verbose" = 1 ] || { echo "DEFERRED (${dt}s)"; grep '^Real-disk timing tests deferred:' "$log"; }
     if [ "$failed" = 1 ]; then
       skip "$name" "real-disk measurement deferred"
@@ -3333,7 +3506,7 @@ step() {
     [ "$verbose" = 1 ] || tail -n 25 "$log" | sed 's/^/   | /'
   fi
   case "$name" in
-    "playwright e2e"|"playwright burn-in"|"timing tests")
+    "playwright e2e"|"playwright burn-in"|"timing tests (Rust)"|"timing tests (JS)")
       io1=$(io_full) || io1=""
       if [ -n "$io0" ] && [ -n "$io1" ]; then
         stalled=$(awk -v a="$io0" -v b="$io1" 'BEGIN { printf "%.1f", (b - a) / 1000000 }')
@@ -3778,39 +3951,111 @@ types_clean() {
 step "ts-rs types clean" types_clean
 in_types_window=0 types_ref=$(types_id)   # whatever it found, the types on disk are the reference again
 
-# ---- frontend gates ----
-step "svelte-check"        bun run check
-step "e2e typecheck"       bun x tsc -p e2e/tsconfig.json
-step "vitest"              bun run test
+# ---- frontend gates (read-only checks overlapped when non-verbose) ----
+run_frontend_gates() {
+  if [ "$verbose" = 1 ] || [ "$tree_changed" = 1 ] || [ "$quick_red" = 1 ]; then
+    step "svelte-check"        bun run check
+    step "e2e typecheck"       bun x tsc -p e2e/tsconfig.json
+    step "vitest"              bun run test
+    return 0
+  fi
+  local -a fe_names=("svelte-check" "e2e typecheck" "vitest")
+  local -A fe_cmd=(
+    ["svelte-check"]="bun run check"
+    ["e2e typecheck"]="bun x tsc -p e2e/tsconfig.json"
+    ["vitest"]="bun run test"
+  )
+  local -A fe_pid=() fe_log=() fe_reason=() fe_meta=()
+  local n from reason log meta slug need_count=0
+  for n in "${fe_names[@]}"; do
+    if [ "${STEP_NO_REUSE:-}" != 1 ] && from=$(can_reuse "$n"); then
+      continue
+    fi
+    need_count=$((need_count + 1))
+  done
+  if [ "$need_count" -lt 2 ]; then
+    step "svelte-check"        bun run check
+    step "e2e typecheck"       bun x tsc -p e2e/tsconfig.json
+    step "vitest"              bun run test
+    return 0
+  fi
+  for n in "${fe_names[@]}"; do
+    if [ "${STEP_NO_REUSE:-}" != 1 ] && from=$(can_reuse "$n"); then
+      continue
+    fi
+    from=${from:-}
+    if [ "$full" = 1 ]; then reason="--full: every step runs"
+    elif [ -n "$from" ]; then reason="$from"
+    else reason=$(rerun_inputs_why "$n")
+    fi
+    slug=${n//[^a-zA-Z0-9_-]/_}
+    log="$logs/${slug}.log"
+    meta="$logs/.fe-${slug}.meta"
+    fe_log[$n]=$log
+    fe_reason[$n]=$reason
+    fe_meta[$n]=$meta
+    ran[$n]=1
+    printf '   (%s: not reused: %s)\n' "$n" "$reason"
+    printf 'RAN (%s; parallel frontend)\n' "$reason" >"$log"
+    (
+      t_sub=$SECONDS
+      eval "${fe_cmd[$n]}" >>"$log" 2>&1
+      rc_sub=$?
+      printf '%s %s\n' "$rc_sub" "$((SECONDS - t_sub))" >"$meta"
+      exit "$rc_sub"
+    ) 9>&- &
+    fe_pid[$n]=$!
+    fe_bg_pids+=("$!")
+  done
+  for n in "${fe_names[@]}"; do
+    if [ -z "${fe_pid[$n]:-}" ]; then
+      step "$n" bash -c "${fe_cmd[$n]}"
+      continue
+    fi
+    local rc=0 dt=0
+    wait "${fe_pid[$n]}" || rc=$?
+    if [ -f "${fe_meta[$n]}" ]; then
+      read -r rc dt <"${fe_meta[$n]}"
+      rm -f "${fe_meta[$n]}"
+    fi
+    check_tree "$n"
+    names+=("$n") times+=("${dt}s") origins+=("")
+    printf '== %-28s ' "$n"
+    if [ "$rc" = 0 ]; then
+      ledger_add "$n" PASS "$dt" "$(files_id "$n")" "${fe_reason[$n]}"
+      results+=(PASS); echo "PASS (${dt}s; parallel)"
+    else
+      ledger_add "$n" FAIL "$dt" - "${fe_reason[$n]}"
+      results+=(FAIL); failed=1; echo "FAIL (${dt}s; parallel)  log: ${fe_log[$n]}"
+      tail -n 25 "${fe_log[$n]}" | sed 's/^/   | /'
+    fi
+    [ -z "$tree_msg" ] || { echo "$tree_msg"; tree_msg=""; }
+  done
+  fe_bg_pids=()
+}
+run_frontend_gates
 
 # ---- timing tests: the wall-clock budgets, alone (user, 2026-10-26; ARCHITECTURE §14 #24) ----
-# Inside the parallel runs above they failed on load, not on the code (scale's doc_write: 104 ms
-# against 50 in the gate, 12-18 ms alone). Rust marks them #[ignore = "timing: ..."], vitest
-# registers them with timing() from src/lib/testing/timing.ts (skipped unless KALEM_TIMING=1);
-# here they run one at a time, nothing else running, with the same budgets.
-timing_tests() {
-  local files
+# Split into Rust and JS so frontend-only commits reuse Rust timings and Rust-only commits reuse JS timings.
+timing_tests_rust() {
   (cd src-tauri && cargo test --tests -- --ignored --test-threads=1) || return 1
   (cd src-tauri && cargo test --tests --features ai -- --ignored --test-threads=1) || return 1
-  # M11 E1: the engine's ignored tests too (the Argon2 timing), with `vectors`
-  # (E1 crypto-skeptic fix #4: the test target needs the seal helpers to build).
-  # The sim's long runs (#[ignore = "sim: ..."]: the 128-seed sweeps, the 3-hour scenarios) are
-  # ignored for length, not timing, so they're skipped here; the report of E2 commit 5 has their commands.
   (cd src-tauri && cargo test -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors --tests -- --ignored --test-threads=1 --skip sim::) || return 1
-  # Sync E4 commit P (docs/sync-e4.md §0/F1): the sync feature's ignored timing tests too
-  # (the simulated autosave budgets and D1.5's cancel bound). The staging smoke is
-  # #[ignore]d too and stays a hand run, so it is skipped here.
-  (cd src-tauri && cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 core::project::syncapply sync:: --skip staging:: --skip timing_tests::real_disk::) || return 1
+  (cd src-tauri && cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 core::project::syncapply sync:: --skip staging:: --skip timing_tests::real_disk:: --skip sync::tls::tests::live_) || return 1
   if [ "$release" = 1 ]; then
     real_disk_timing || return $?
   fi
+}
+timing_tests_js() {
+  local files
   files=$(grep -rlE "testing/timing" src --include='*.test.ts' | LC_ALL=C sort)
   [ -n "$files" ] || { echo "no vitest file imports testing/timing: check-m1 bug"; return 1; }
   # shellcheck disable=SC2086
   KALEM_TIMING=1 bun x vitest run --no-file-parallelism -t 'timing: ' $files
 }
 remote_session_end
-step "timing tests"        timing_tests
+step "timing tests (Rust)" timing_tests_rust
+step "timing tests (JS)"   timing_tests_js
 
 # ---- slow: e2e, the web build and its checks; the builds when the change needs them, and at release ----
 # M5a #21: the EPUBs cargo test wrote (src-tauri/target/compile-fixtures/) must have 0 errors and 0 fatals.
