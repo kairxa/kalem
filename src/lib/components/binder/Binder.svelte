@@ -130,23 +130,26 @@
     treeEl?.querySelector<HTMLElement>(`[role="treeitem"][data-node-id="${CSS.escape(id)}"]`)?.focus();
   }
 
+  async function chooseOnBoard(id: string, node: NonNullable<ReturnType<typeof binder.find>>['node'], open: boolean) {
+    binder.selectedId = id;
+    if (node.kind === 'folder') return board.open({ kind: 'folder', id });
+    if (!open) return board.reveal(id);
+    await binder.select(id, { holdInput: true });
+    if (editorSession.activeId !== id && binder.selectedId !== id) return;
+    board.focusId = id;
+    ui.view = 'write';
+    await tick();
+    onopen?.(id);
+  }
+
+  const canSwitchToWrite = () => mobile.isCompact || ui.view !== 'history';
+
   async function choose(id: string, open = false) {
     const node = binder.find(id)?.node;
-    if (isBoardView(ui.view) && node) {
-      binder.selectedId = id;
-      if (node.kind === 'folder') return board.open({ kind: 'folder', id });
-      if (!open) return board.reveal(id);
-      await binder.select(id, { holdInput: true });
-      if (editorSession.activeId !== id && binder.selectedId !== id) return;
-      board.focusId = id;
-      ui.view = 'write';
-      await tick();
-      onopen?.(id);
-      return;
-    }
-    await binder.select(id, { holdInput: !!onopen && (mobile.isCompact || ui.view !== 'history') && binder.renamingId !== id });
+    if (isBoardView(ui.view) && node) return chooseOnBoard(id, node, open);
+    await binder.select(id, { holdInput: !!onopen && canSwitchToWrite() && binder.renamingId !== id });
     if (editorSession.activeId !== id && binder.selectedId !== id) return;
-    if (node?.kind === 'doc' && ui.view !== 'write' && (mobile.isCompact || ui.view !== 'history')) {
+    if (node?.kind === 'doc' && ui.view !== 'write' && canSwitchToWrite()) {
       ui.view = 'write';
       await tick();
     }
@@ -198,62 +201,77 @@
     return items;
   }
 
-  async function onRowKey(e: KeyboardEvent, row: Row) {
-    if (isImeKey(e) || e.target !== e.currentTarget) return;
+  function horizontalRowNav(key: 'ArrowRight' | 'ArrowLeft', row: Row, i: number): string | null {
     const id = row.node.id;
-    const i = rows.findIndex((r) => r.node.id === id);
     const folder = row.node.kind === 'folder';
-    let next: string | null = null;
+    if (key === 'ArrowRight') {
+      if (folder && !row.expanded) {
+        binder.toggle(id, true);
+        return null;
+      }
+      return folder && rows[i + 1]?.depth > row.depth ? rows[i + 1].node.id : null;
+    }
+    if (folder && row.expanded) {
+      binder.toggle(id, false);
+      return null;
+    }
+    return row.depth > 0 ? row.parentId : null;
+  }
 
+  function navIdForRowKey(key: string, row: Row, i: number): string | null | undefined {
+    if (key === 'ArrowDown') return rows[i + 1]?.node.id ?? null;
+    if (key === 'ArrowUp') return rows[i - 1]?.node.id ?? null;
+    if (key === 'Home') return rows[0]?.node.id ?? null;
+    if (key === 'End') return rows.at(-1)?.node.id ?? null;
+    if (key === 'ArrowRight' || key === 'ArrowLeft') return horizontalRowNav(key, row, i);
+    return undefined;
+  }
+
+  async function trashRowFromKeyboard(row: Row, i: number): Promise<string | null> {
+    const after = rows.slice(i + 1).find((r) => r.depth <= row.depth);
+    const land = after?.node.id ?? rows[i - 1]?.node.id ?? null;
+    return (await binder.trash(row.node.id)) && land ? land : null;
+  }
+
+  async function moveRowBy(id: string, delta: -1 | 1) {
+    await binder.moveBy(id, delta);
+    await focusRow(id);
+  }
+
+  function handleRowModifierKey(e: KeyboardEvent, id: string): boolean {
     if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
       e.preventDefault();
       menuFor = id;
-      return;
+      return true;
     }
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
-      await binder.moveBy(id, e.key === 'ArrowUp' ? -1 : 1);
-      await focusRow(id);
-      return;
+      void moveRowBy(id, e.key === 'ArrowUp' ? -1 : 1);
+      return true;
     }
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    return e.altKey || e.ctrlKey || e.metaKey;
+  }
 
-    switch (e.key) {
-      case 'ArrowDown':
-        next = rows[i + 1]?.node.id ?? null;
-        break;
-      case 'ArrowUp':
-        next = rows[i - 1]?.node.id ?? null;
-        break;
-      case 'Home':
-        next = rows[0]?.node.id ?? null;
-        break;
-      case 'End':
-        next = rows.at(-1)?.node.id ?? null;
-        break;
-      case 'ArrowRight':
-        if (folder && !row.expanded) binder.toggle(id, true);
-        else if (folder) next = rows[i + 1]?.depth > row.depth ? rows[i + 1].node.id : null;
-        break;
-      case 'ArrowLeft':
-        if (folder && row.expanded) binder.toggle(id, false);
-        else if (row.depth > 0) next = row.parentId;
-        break;
-      case 'Enter':
-        if (folder && !isBoardView(ui.view)) binder.toggle(id);
+  async function onRowKey(e: KeyboardEvent, row: Row) {
+    if (isImeKey(e) || e.target !== e.currentTarget) return;
+    const id = row.node.id;
+    if (handleRowModifierKey(e, id)) return;
+
+    const i = rows.findIndex((r) => r.node.id === id);
+    let next = navIdForRowKey(e.key, row, i);
+    if (next === undefined) {
+      if (e.key === 'Enter') {
+        if (row.node.kind === 'folder' && !isBoardView(ui.view)) binder.toggle(id);
         else await choose(id, true);
-        break;
-      case 'F2':
+        next = null;
+      } else if (e.key === 'F2') {
         binder.startRename(id);
-        break;
-      case 'Delete': {
-        const after = rows.slice(i + 1).find((r) => r.depth <= row.depth);
-        const land = after?.node.id ?? rows[i - 1]?.node.id ?? null;
-        if ((await binder.trash(id)) && land) next = land;
-        break;
-      }
-      default:
+        next = null;
+      } else if (e.key === 'Delete') {
+        next = await trashRowFromKeyboard(row, i);
+      } else {
         return;
+      }
     }
     e.preventDefault();
     if (next) {

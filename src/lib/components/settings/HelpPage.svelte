@@ -80,82 +80,113 @@
     !mobile.active ? null : mobile.isPhone ? 'phone' : mobile.isTabletPortrait ? 'tablet' : 'tablet-land',
   );
 
+  const REVEAL_SECTION: Partial<Record<ShowPlace, 'manuscript' | 'trash' | 'codex' | 'research'>> = {
+    contents: 'manuscript',
+    'contents-new': 'manuscript',
+    trash: 'trash',
+    codex: 'codex',
+    research: 'research',
+  };
+
+  const DIRECT_VIEW: Partial<Record<ShowPlace, typeof ui.view>> = {
+    names: 'names',
+    plot: 'plot',
+    plan: 'plan',
+  };
+
+  const HISTORY_TAB: Partial<Record<ShowPlace, typeof history.tab>> = {
+    history: 'versions',
+    conflicts: 'conflicts',
+  };
+
+  function closeCompactLayers() {
+    if (mobile.isCompact) mobile.closeLayers();
+  }
+
+  async function openWriteScene() {
+    closeCompactLayers();
+    if (ui.view !== 'write') ui.view = 'write';
+    await ensureScene();
+  }
+
+  function openCorkboard() {
+    closeCompactLayers();
+    const tree = binder.tree;
+    if (tree) board.open({ kind: 'folder', id: tree.manuscript.id });
+    board.show('corkboard');
+  }
+
+  const PLACE_ACTIONS: Partial<Record<ShowPlace, () => void | Promise<void>>> = {
+    'save-state': openWriteScene,
+    format: openWriteScene,
+    'status-chip': openWriteScene,
+    corkboard: openCorkboard,
+    snapshot: () => {
+      ui.snapshotOpen = true;
+    },
+    timeline: () => {
+      closeCompactLayers();
+      ui.openTimeline();
+    },
+    compile: () => {
+      if (!mobile.active) ui.compileOpen = true;
+    },
+    focus: closeCompactLayers,
+    'sync-state': closeCompactLayers,
+  };
+
   async function navigate(place: ShowPlace): Promise<void> {
     if (isNotYetPlace(place, compactKind)) {
       mobile.openNotYet(place);
       return;
     }
     if (mobile.active) mobile.closeNotYet();
-    switch (place) {
-      case 'save-state':
-      case 'format':
-      case 'status-chip':
-        if (mobile.isCompact) mobile.closeLayers();
-        if (ui.view !== 'write') ui.view = 'write';
-        await ensureScene();
-        break;
-      case 'contents':
-      case 'contents-new':
-        await revealSection('manuscript');
-        break;
-      case 'trash':
-        await revealSection('trash');
-        break;
-      case 'codex':
-        await revealSection('codex');
-        break;
-      case 'research':
-        await revealSection('research');
-        break;
-      case 'corkboard': {
-        if (mobile.isCompact) mobile.closeLayers();
-        const tree = binder.tree;
-        if (tree) board.open({ kind: 'folder', id: tree.manuscript.id });
-        board.show('corkboard');
-        break;
-      }
-      case 'names':
-        if (mobile.isCompact) mobile.closeLayers();
-        ui.view = 'names';
-        break;
-      case 'history':
-        if (mobile.isCompact) mobile.closeLayers();
-        history.tab = 'versions';
-        ui.view = 'history';
-        break;
-      case 'conflicts':
-        if (mobile.isCompact) mobile.closeLayers();
-        history.tab = 'conflicts';
-        ui.view = 'history';
-        break;
-      case 'snapshot':
-        ui.snapshotOpen = true;
-        break;
-      case 'plot':
-        if (mobile.isCompact) mobile.closeLayers();
-        ui.view = 'plot';
-        break;
-      case 'plan':
-        if (mobile.isCompact) mobile.closeLayers();
-        ui.view = 'plan';
-        break;
-      case 'timeline':
-        if (mobile.isCompact) mobile.closeLayers();
-        ui.openTimeline();
-        break;
-      case 'compile':
-        if (!mobile.active) ui.compileOpen = true;
-        break;
-      case 'focus':
-      case 'sync-state':
-        if (mobile.isCompact) mobile.closeLayers();
-        break;
-      case 'marks-setting':
-      case 'language-packs':
-      case 'targets-setting':
-      case 'sync-settings':
-        break;
+    const section = REVEAL_SECTION[place];
+    if (section) {
+      await revealSection(section);
+      return;
     }
+    const directView = DIRECT_VIEW[place];
+    if (directView) {
+      closeCompactLayers();
+      ui.view = directView;
+      return;
+    }
+    const historyTab = HISTORY_TAB[place];
+    if (historyTab) {
+      closeCompactLayers();
+      history.tab = historyTab;
+      ui.view = 'history';
+      return;
+    }
+    await PLACE_ACTIONS[place]?.();
+  }
+
+  function focusSettingsTab(page: string | undefined) {
+    if (page) document.querySelector<HTMLElement>(`[data-testid="settings-tab-${page}"]`)?.focus();
+  }
+
+  function highlightPlaceTarget(el: HTMLElement, target: ReturnType<typeof showTargetFor>) {
+    if (target.focus && target.focusSelector) {
+      highlight(el, { focus: false });
+      const control = document.querySelector<HTMLElement>(target.focusSelector);
+      if (control && !control.matches(':disabled')) control.focus({ preventScroll: true });
+      else focusSettingsTab(target.settingsPage);
+      return;
+    }
+    if (target.settingsPage && target.focus && el.matches(':disabled')) {
+      highlight(el, { focus: false });
+      focusSettingsTab(target.settingsPage);
+      return;
+    }
+    highlight(el, { focus: target.focus });
+  }
+
+  async function announcePlace(place: ShowPlace): Promise<void> {
+    ui.showMessage = '';
+    await tick();
+    const name = place === 'sync-settings' || place === 'sync-state' ? syncHelp?.topic[lang] : SHOW_PLACE_NAMES[place][lang];
+    if (name) ui.showMessage = t('help.showing', { place: name });
   }
 
   async function showPlace(place: ShowPlace): Promise<void> {
@@ -176,24 +207,11 @@
     await tick();
     const el = await waitForTarget(target.selector);
     if (!el) {
-      if (target.settingsPage) document.querySelector<HTMLElement>(`[data-testid="settings-tab-${target.settingsPage}"]`)?.focus();
+      focusSettingsTab(target.settingsPage);
       return;
     }
-    if (target.focus && target.focusSelector) {
-      highlight(el, { focus: false });
-      const control = document.querySelector<HTMLElement>(target.focusSelector);
-      if (control && !control.matches(':disabled')) control.focus({ preventScroll: true });
-      else document.querySelector<HTMLElement>(`[data-testid="settings-tab-${target.settingsPage}"]`)?.focus();
-    } else if (target.settingsPage && target.focus && el.matches(':disabled')) {
-      highlight(el, { focus: false });
-      document.querySelector<HTMLElement>(`[data-testid="settings-tab-${target.settingsPage}"]`)?.focus();
-    } else {
-      highlight(el, { focus: target.focus });
-    }
-    ui.showMessage = '';
-    await tick();
-    const name = place === 'sync-settings' || place === 'sync-state' ? syncHelp?.topic[lang] : SHOW_PLACE_NAMES[place][lang];
-    if (name) ui.showMessage = t('help.showing', { place: name });
+    highlightPlaceTarget(el, target);
+    await announcePlace(place);
   }
   function openReport() {
     ui.settingsOpen = false;

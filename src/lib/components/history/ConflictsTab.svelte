@@ -96,9 +96,29 @@
 
   let arrivalSeq = 0;
 
+  function isArrivalTargetCurrent(id: string, seq: number): boolean {
+    return (
+      seq === arrivalSeq &&
+      !userScrolled &&
+      conflicts.merging === null &&
+      detail?.info.id === id &&
+      detail?.info.id === conflicts.selectedId
+    );
+  }
+
+  function findArrivalAnchorTop(col: HTMLElement, crTop: number, frBottom: number, ceiling: number, limit: number): number {
+    const cells = [...col.querySelectorAll<HTMLElement>('.cview .cell')];
+    for (let i = 0; i < cells.length; i += 2) {
+      const top = cells[i].getBoundingClientRect().top;
+      if (top > crTop) break;
+      const shift = top - ceiling;
+      if (frBottom - shift <= limit) return top;
+    }
+    return crTop;
+  }
+
   function applyArrivalScroll(id: string, seq: number) {
-    if (seq !== arrivalSeq) return;
-    if (userScrolled || conflicts.merging !== null || detail?.info.id !== id || detail?.info.id !== conflicts.selectedId) return;
+    if (!isArrivalTargetCurrent(id, seq)) return;
     const col = viewEl;
     if (!col || !col.isConnected) return;
     col.scrollTop = 0;
@@ -112,26 +132,14 @@
     const colheads = col.querySelector<HTMLElement>('.colheads');
     const ch = chead ? chead.getBoundingClientRect().height : headH;
     const colheadsH = colheads ? colheads.getBoundingClientRect().height : 0;
-    const stuckColheadsBottom = box.top + Math.max(0, ch - 2) + colheadsH;
-    const ceiling = stuckColheadsBottom + 24;
-    const bottomMargin = toastClearance(box);
-    const limit = box.bottom - bottomMargin;
+    const ceiling = box.top + Math.max(0, ch - 2) + colheadsH + 24;
+    const limit = box.bottom - toastClearance(box);
     const cell = first.closest<HTMLElement>('.cell') ?? first;
     const fr = first.getBoundingClientRect();
     const cr = cell.getBoundingClientRect();
     const currentCeiling = (colheads ? colheads.getBoundingClientRect().bottom : box.top + ch) + 12;
     if (cr.top >= currentCeiling && fr.bottom <= limit) return;
-    const cells = [...col.querySelectorAll<HTMLElement>('.cview .cell')];
-    let anchorTop = cr.top;
-    for (let i = 0; i < cells.length; i += 2) {
-      const top = cells[i].getBoundingClientRect().top;
-      if (top > cr.top) break;
-      const shift = top - ceiling;
-      if (fr.bottom - shift <= limit) {
-        anchorTop = top;
-        break;
-      }
-    }
+    const anchorTop = findArrivalAnchorTop(col, cr.top, fr.bottom, ceiling, limit);
     const nextTop = Math.max(0, Math.round(col.scrollTop + anchorTop - ceiling));
     col.scrollTop = nextTop;
     lastAutoScroll = col.scrollTop;
@@ -276,25 +284,22 @@
     }
   }
 
-  async function resolve(resolution: Resolution, preparedOnly?: true) {
-    const index = visible.findIndex((row) => row.id === conflicts.selectedId);
-    const resolved = await conflicts.resolve(resolution, preparedOnly);
-    await tick();
-    if (!viewEl?.isConnected) return;
-    if (!resolved) {
-      if (copy && (cleanup || recoveryOnly || conflicts.notice === copy.stale)) {
-        confirmingTake = false;
-        conflicts.confirmingMine = false;
-        await tick();
-      }
-      if (copy && document.activeElement === document.body) {
-        (cleanupBtn ?? keepBtn ?? mergeEl ?? viewEl.querySelector<HTMLElement>('h2'))?.focus();
-      }
-      return;
+  async function handleUnresolvedFocus() {
+    if (copy && (cleanup || recoveryOnly || conflicts.notice === copy.stale)) {
+      confirmingTake = false;
+      conflicts.confirmingMine = false;
+      await tick();
     }
+    if (copy && document.activeElement === document.body) {
+      (cleanupBtn ?? keepBtn ?? mergeEl ?? viewEl?.querySelector<HTMLElement>('h2'))?.focus();
+    }
+  }
+
+  async function focusAfterResolve(index: number) {
     const adjacent = copy && visible[Math.min(Math.max(0, index), visible.length - 1)];
-    const next = adjacent ? listEl?.querySelector<HTMLElement>(`[data-conflict-id="${CSS.escape(adjacent.id)}"]`) :
-      listEl?.querySelector<HTMLElement>('[tabindex="0"]');
+    const next = adjacent
+      ? listEl?.querySelector<HTMLElement>(`[data-conflict-id="${CSS.escape(adjacent.id)}"]`)
+      : listEl?.querySelector<HTMLElement>('[tabindex="0"]');
     if (next && adjacent) {
       await conflicts.open(adjacent.id);
       await tick();
@@ -302,6 +307,18 @@
     if (!viewEl?.isConnected) return;
     if (next?.isConnected) next.focus();
     else conflictsTab()?.focus();
+  }
+
+  async function resolve(resolution: Resolution, preparedOnly?: true) {
+    const index = visible.findIndex((row) => row.id === conflicts.selectedId);
+    const resolved = await conflicts.resolve(resolution, preparedOnly);
+    await tick();
+    if (!viewEl?.isConnected) return;
+    if (!resolved) {
+      await handleUnresolvedFocus();
+      return;
+    }
+    await focusAfterResolve(index);
   }
 </script>
 

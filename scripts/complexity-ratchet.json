@@ -29,9 +29,6 @@
       "eslint(complexity)": 1,
       "eslint(max-lines)": 1
     },
-    "src/lib/components/binder/Binder.svelte": {
-      "eslint(complexity)": 2
-    },
     "src/lib/components/binder/RowMenu.svelte": {
       "eslint(complexity)": 1
     },
@@ -50,12 +47,6 @@
     "src/lib/components/format/SuggestionBar.svelte": {
       "eslint(complexity)": 1
     },
-    "src/lib/components/format/open.ts": {
-      "eslint(complexity)": 2
-    },
-    "src/lib/components/history/ConflictsTab.svelte": {
-      "eslint(complexity)": 2
-    },
     "src/lib/components/history/labels.ts": {
       "eslint(eqeqeq)": 1
     },
@@ -64,12 +55,6 @@
     },
     "src/lib/components/names/names.ts": {
       "eslint(complexity)": 1
-    },
-    "src/lib/components/settings/HelpPage.svelte": {
-      "eslint(complexity)": 2
-    },
-    "src/lib/components/templates/TemplatePicker.svelte": {
-      "eslint(max-nested-callbacks)": 2
     },
     "src/lib/components/ui/Select.svelte": {
       "eslint(complexity)": 1
@@ -117,10 +102,6 @@
     },
     "src/lib/mobile/MobileCommentComposer.svelte": {
       "eslint(complexity)": 1
-    },
-    "src/lib/mobile/MobileShell.svelte": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
     },
     "src/lib/names/family.ts": {
       "eslint(complexity)": 1

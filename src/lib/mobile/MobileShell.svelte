@@ -179,29 +179,32 @@
     return null;
   }
 
-  onMount(() => {
-    backCtrl = createBackController();
-    backCtrl.sync(isBackLayerOpen());
-
+  function observeMenus(onChange: () => void): () => void {
     let menuOpen = !!document.querySelector('[role="menu"]');
     const mo = new MutationObserver(() => {
       const next = !!document.querySelector('[role="menu"]');
       if (next !== menuOpen) {
         menuOpen = next;
-        menuTick += 1;
+        onChange();
       }
     });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role'] });
+    return () => mo.disconnect();
+  }
 
-    const offView = onViewUpdate((u) => {
-      if (u.docChanged) {
-        mobile.remapCommentDrafts(editorSession.activeId, (pos, assoc) => u.changes.mapPos(pos, assoc));
-      }
-      const sel = u.state.selection.main;
-      const nonEmpty = !sel.empty && !u.state.readOnly && ui.view === 'write';
-      if (mobile.hasSelection !== nonEmpty) mobile.hasSelection = nonEmpty;
-    });
+  function handleNoteMarkClick(view: NonNullable<ReturnType<typeof editorView>>, noteId: string) {
+    if (!settings.notesInline) {
+      mobile.openMargin(noteId);
+      return;
+    }
+    if (document.activeElement instanceof HTMLElement && document.activeElement.closest('.cm-inline-slip')) {
+      document.activeElement.blur();
+    }
+    toggleInlineSlip(view, noteId);
+    if (view.hasFocus) view.contentDOM.blur();
+  }
 
+  function attachEditorGestures(): () => void {
     let pendingCodex: {
       pointerId: number;
       x: number;
@@ -211,6 +214,19 @@
       moved: boolean;
     } | null = null;
     let lastCodexGesture: { entryId: string; ok: boolean; at: number } | null = null;
+
+    const handleCodexClick = (e: MouseEvent, view: NonNullable<ReturnType<typeof editorView>>, codexMark: HTMLElement) => {
+      const entryId = codexMark.dataset.entryId;
+      if (!entryId) return;
+      const recent = lastCodexGesture && performance.now() - lastCodexGesture.at < 500 ? lastCodexGesture : null;
+      lastCodexGesture = null;
+      if (recent && !recent.ok) return;
+      e.preventDefault();
+      if (view.hasFocus) view.contentDOM.blur();
+      const rect = codexMark.getBoundingClientRect();
+      const range = mentionRange(view, codexMark);
+      mobile.openCodexCard(entryId, rect.left + rect.width / 2, rect.bottom, range?.from, range?.to);
+    };
 
     const onPointerDown = (e: PointerEvent) => {
       if (!mobile.isCompact || ui.focus) return;
@@ -273,29 +289,12 @@
 
       const codexMark = target.closest<HTMLElement>('.cm-codex-mention');
       if (codexMark?.dataset.entryId) {
-        const recent = lastCodexGesture && performance.now() - lastCodexGesture.at < 500 ? lastCodexGesture : null;
-        lastCodexGesture = null;
-        if (recent && !recent.ok) return;
-        e.preventDefault();
-        if (view.hasFocus) view.contentDOM.blur();
-        const rect = codexMark.getBoundingClientRect();
-        const range = mentionRange(view, codexMark);
-        mobile.openCodexCard(codexMark.dataset.entryId, rect.left + rect.width / 2, rect.bottom, range?.from, range?.to);
+        handleCodexClick(e, view, codexMark);
         return;
       }
 
       const noteMark = target.closest<HTMLElement>('.cm-critic-highlight, .cm-critic-point, .cm-footnote-ref');
-      if (noteMark?.dataset.noteId) {
-        if (settings.notesInline) {
-          if (document.activeElement instanceof HTMLElement && document.activeElement.closest('.cm-inline-slip')) {
-            document.activeElement.blur();
-          }
-          toggleInlineSlip(view, noteMark.dataset.noteId);
-          if (view.hasFocus) view.contentDOM.blur();
-        } else {
-          mobile.openMargin(noteMark.dataset.noteId);
-        }
-      }
+      if (noteMark?.dataset.noteId) handleNoteMarkClick(view, noteMark.dataset.noteId);
     };
 
     document.addEventListener('pointerdown', onPointerDown, { capture: true });
@@ -310,8 +309,32 @@
       document.removeEventListener('pointerup', onPointerUp, { capture: true });
       document.removeEventListener('pointercancel', onPointerCancel, { capture: true });
       document.removeEventListener('click', onEditorClick);
+    };
+  }
+
+  onMount(() => {
+    backCtrl = createBackController();
+    backCtrl.sync(isBackLayerOpen());
+
+    const offMenu = observeMenus(() => {
+      menuTick += 1;
+    });
+
+    const offView = onViewUpdate((u) => {
+      if (u.docChanged) {
+        mobile.remapCommentDrafts(editorSession.activeId, (pos, assoc) => u.changes.mapPos(pos, assoc));
+      }
+      const sel = u.state.selection.main;
+      const nonEmpty = !sel.empty && !u.state.readOnly && ui.view === 'write';
+      if (mobile.hasSelection !== nonEmpty) mobile.hasSelection = nonEmpty;
+    });
+
+    const offGestures = attachEditorGestures();
+
+    return () => {
+      offGestures();
       offView();
-      mo.disconnect();
+      offMenu();
       backCtrl?.destroy();
       backCtrl = null;
       setMobileNotesExtension([]);

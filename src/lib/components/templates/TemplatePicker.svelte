@@ -78,6 +78,26 @@
     return document.querySelector('[data-testid="codex-new"]');
   }
 
+  async function loadTemplates(req: NonNullable<typeof request>, token: number) {
+    let all: TemplateInfo[];
+    try {
+      all = await ipc.templatesList();
+    } catch (e) {
+      if (token !== loadToken) return;
+      templates = [];
+      ui.report(e);
+      return;
+    }
+    if (token !== loadToken) return;
+    templates = all;
+    const idx = req.for === 'entry' && req.selected !== undefined ? shown.findIndex((tpl) => tpl.id === req.selected) : -1;
+    active = idx >= 0 ? idx : 0;
+    scheduleFocus(() => {
+      if (token !== loadToken || !sheet) return;
+      (list ?? sheet.querySelector<HTMLElement>('[data-testid="template-picker-close"]') ?? sheet)?.focus();
+    });
+  }
+
   $effect(() => {
     const req = request;
     if (!req || !sheet) return;
@@ -87,23 +107,7 @@
       templates = null;
       active = 0;
       (sheet?.querySelector<HTMLElement>('[data-testid="template-picker-close"]') ?? sheet)?.focus();
-      void ipc.templatesList().then(
-        (all) => {
-          if (token !== loadToken) return;
-          templates = all;
-          const idx = req.for === 'entry' && req.selected !== undefined ? shown.findIndex((tpl) => tpl.id === req.selected) : -1;
-          active = idx >= 0 ? idx : 0;
-          scheduleFocus(() => {
-            if (token !== loadToken || !sheet) return;
-            (list ?? sheet.querySelector<HTMLElement>('[data-testid="template-picker-close"]') ?? sheet)?.focus();
-          });
-        },
-        (e) => {
-          if (token !== loadToken) return;
-          templates = [];
-          ui.report(e);
-        },
-      );
+      void loadTemplates(req, token);
     });
     return () => {
       loadToken++;
