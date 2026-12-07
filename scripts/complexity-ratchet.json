@@ -50,10 +50,6 @@
       "eslint(complexity)": 1,
       "eslint(max-lines)": 1
     },
-    "src/lib/components/codex/PinBoardView.svelte": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines)": 1
-    },
     "src/lib/components/family/FamilyPanel.svelte": {
       "eslint(complexity)": 1
     },
@@ -279,7 +275,6 @@
     "src-tauri/src/core/volatile_fs.rs": 1243,
     "src/lib/ai/components/AiSettings.svelte": 1206,
     "src/lib/components/codex/FamilyTreeView.svelte": 2247,
-    "src/lib/components/codex/PinBoardView.svelte": 2942,
     "src/lib/components/plot/PhonePlot.svelte": 1555,
     "src/lib/components/plot/grid/PlotGrid.svelte": 1478,
     "src/lib/mobile/MobileMarginSheet.svelte": 1282,
