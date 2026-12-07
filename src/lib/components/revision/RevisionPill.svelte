@@ -86,9 +86,9 @@
       label={t('revision.menuLabel')}
       testid="revision-menu"
       items={items()}
-      onclose={() => {
+      onclose={(reason) => {
         menu = false;
-        pill?.focus();
+        if (reason !== 'scroll') pill?.focus();
       }}
     />
   {/if}

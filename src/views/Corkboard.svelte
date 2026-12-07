@@ -296,9 +296,9 @@
                 editingId = null;
                 void focusCard(item.node.id);
               }}
-              onmenu={(open) => {
+              onmenu={(open, reason) => {
                 menuFor = open ? item.node.id : null;
-                if (!open) void focusCard(item.node.id);
+                if (!open && reason !== 'scroll') void focusCard(item.node.id);
               }}
             />
           {:else}

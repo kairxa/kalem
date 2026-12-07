@@ -3,7 +3,7 @@
   import { t } from '../../../i18n';
   import type { Column } from '../../../plot/grid';
   import { isAppShortcut } from '../../../stores/shortcuts';
-  import RowMenu, { type MenuItem } from '../../binder/RowMenu.svelte';
+  import RowMenu, { type MenuCloseReason, type MenuItem } from '../../binder/RowMenu.svelte';
   import Icon from '../../ui/Icon.svelte';
 
   let {
@@ -31,7 +31,7 @@
     renaming?: boolean;
     menu?: MenuItem[] | null;
     onkey: (e: KeyboardEvent) => void;
-    onmenu: (open: boolean) => void;
+    onmenu: (open: boolean, reason?: MenuCloseReason) => void;
     onrename: (title: string | null) => void;
     onlight: (on: boolean) => void;
   } = $props();
@@ -119,7 +119,7 @@
     </button>
   {/if}
   {#if menu}
-    <RowMenu label={t('plot.menu.label', { name: label })} testid="plot-column-actions" items={menu} onclose={() => onmenu(false)} />
+    <RowMenu label={t('plot.menu.label', { name: label })} testid="plot-column-actions" items={menu} onclose={(reason) => onmenu(false, reason)} />
   {/if}
 </div>
 

@@ -58,7 +58,7 @@
 
   function closeMore(reason?: MenuCloseReason) {
     moreOpen = false;
-    if (reason === 'outside') return;
+    if (reason === 'outside' || reason === 'scroll') return;
     queueMicrotask(() => {
       if (!handoffToAsk && !asking && !ui.familyPanel) moreBtn?.focus();
     });

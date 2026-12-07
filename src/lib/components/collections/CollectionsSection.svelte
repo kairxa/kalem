@@ -136,9 +136,9 @@
               label={t('collections.actions', { name: c.name })}
               testid="collection-menu-list"
               items={items(c)}
-              onclose={() => {
+              onclose={(reason) => {
                 menuFor = null;
-                void focusRow(c.id);
+                if (reason !== 'scroll') void focusRow(c.id);
               }}
             />
           {/if}

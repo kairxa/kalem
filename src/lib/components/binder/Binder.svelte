@@ -27,7 +27,7 @@
   import Icon from '../ui/Icon.svelte';
   import IconTile from '../ui/IconTile.svelte';
   import { chunkRows, type ChunkState } from './chunks';
-  import RowMenu, { type MenuItem } from './RowMenu.svelte';
+  import RowMenu, { type MenuCloseReason, type MenuItem } from './RowMenu.svelte';
   import { tagGroup } from './tagMenu';
   import { confirmTrashDelete } from './trashConfirm';
 
@@ -78,9 +78,11 @@
     ];
   }
 
-  function closeTrashMenu(id: string) {
+  function closeTrashMenu(id: string, reason?: MenuCloseReason) {
     trashMenuFor = null;
-    trashList?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"] [data-testid="binder-trash-menu"]`)?.focus();
+    if (reason !== 'scroll') {
+      trashList?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"] [data-testid="binder-trash-menu"]`)?.focus();
+    }
   }
 
   const rows = $derived(binder.rows);
@@ -461,12 +463,14 @@
               <RowMenu
                 label={t('binder.actions', { title: row.node.title })}
                 items={menuItems(row)}
-                onclose={() => {
+                onclose={(reason) => {
                   menuFor = null;
                   // the menu closes before its item runs; "Rename" then keeps the keys in the rename box
-                  void tick().then(() => {
-                    if (binder.renamingId !== id) void focusRow(id);
-                  });
+                  if (reason !== 'scroll') {
+                    void tick().then(() => {
+                      if (binder.renamingId !== id) void focusRow(id);
+                    });
+                  }
                 }}
               />
             {/if}
@@ -537,7 +541,7 @@
         <Icon name="more" size={14} />
       </button>
       {#if trashMenuFor === node.id}
-        <RowMenu label={t('binder.actions', { title: node.title })} items={trashItems(node)} onclose={() => closeTrashMenu(node.id)} />
+        <RowMenu label={t('binder.actions', { title: node.title })} items={trashItems(node)} onclose={(reason) => closeTrashMenu(node.id, reason)} />
       {/if}
     </li>
   {:else}

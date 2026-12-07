@@ -583,6 +583,116 @@ test.describe('keyboard (#11)', () => {
     });
   });
 
+  test.describe('at 1280 × 620 with bottom inspector open and scrolled body', () => {
+    test.use({ viewport: { width: 1280, height: 620 } });
+    test('expanding the 15-beat Save the Cat submenu escapes scrolled ancestors, writes a new beat, and dismisses when scrolled out without yanking scroll back', async ({ page }) => {
+      await plot(page);
+      await tid(page, 'plot-structure').click();
+      await page.locator('[role="option"][data-value="save-the-cat"]').click();
+      expect(await diskText(page, 'Cap Pos.md')).not.toContain('beat: catalyst');
+      const cap = card(page, 'Cap Pos');
+      await cap.click();
+      await expect(cap).toHaveAttribute('aria-current', 'true');
+      await expect(tid(page, 'plot-inspector')).toBeVisible();
+      await cap.focus();
+      const scrollTopBeforeMenu = await page.evaluate(() => {
+        const body = document.querySelector<HTMLElement>('[data-testid="plot-view"] > .body');
+        if (!body) throw new Error('plot-view > .body missing');
+        body.scrollTop = 48;
+        return body.scrollTop;
+      });
+      expect(scrollTopBeforeMenu, 'plot-view > .body is actually scrolled before Shift+F10').toBeGreaterThan(0);
+
+      await page.keyboard.press('Shift+F10');
+      await expect(tid(page, 'plot-card-menu')).toBeVisible();
+      await tid(page, 'plot-card-menu-beat').click();
+      const menuBox = (await tid(page, 'plot-card-menu').boundingBox())!;
+      expect(menuBox.y).toBeGreaterThanOrEqual(0);
+      expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(620);
+      const catalyst = tid(page, 'plot-card-menu-beat-catalyst');
+      await expect(catalyst).toBeVisible();
+      const hitMenu = await catalyst.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const topEl = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!topEl && (topEl === el || el.contains(topEl));
+      });
+      expect(hitMenu, 'catalyst beat item receives direct pointer hits above header').toBe(true);
+      await catalyst.click();
+      await expect.poll(async () => await diskText(page, 'Cap Pos.md')).toContain('beat: catalyst');
+
+      await cap.focus();
+      await page.keyboard.press('Shift+F10');
+      await expect(tid(page, 'plot-card-menu')).toBeVisible();
+      await tid(page, 'plot-card-menu-beat').click();
+      const scrolledOut = await page.evaluate(() => {
+        const body = document.querySelector<HTMLElement>('[data-testid="plot-view"] > .body')!;
+        body.scrollTop = body.scrollHeight;
+        return body.scrollTop;
+      });
+      await expect(tid(page, 'plot-card-menu')).toHaveCount(0);
+      const scrollAfterClose = await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="plot-view"] > .body')!.scrollTop);
+      expect(scrollAfterClose, 'scroll dismissal preserves user scroll position').toBeGreaterThanOrEqual(scrolledOut - 2);
+    });
+  });
+
+  test.describe('at 720 × 480 minimum window height', () => {
+    test.use({ viewport: { width: 720, height: 480 } });
+    test('promoted 15-beat submenu stays within 720×480 bounds and first/last items stay reachable above titlebar', async ({ page }) => {
+      await plot(page);
+      await tid(page, 'plot-structure').click();
+      await page.locator('[role="option"][data-value="save-the-cat"]').click();
+      const cap = card(page, 'Cap Pos');
+      await cap.focus();
+      await page.keyboard.press('Shift+F10');
+      await expect(tid(page, 'plot-card-menu')).toBeVisible();
+      await tid(page, 'plot-card-menu-beat').click();
+      const menu = tid(page, 'plot-card-menu');
+      const box = (await menu.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(720);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(480);
+
+      const firstItem = menu.locator('[role^="menuitem"]').first();
+      const lastItem = menu.locator('[role^="menuitem"]').last();
+      await page.keyboard.press('Home');
+      await expect(firstItem).toBeFocused();
+      const firstHit = await firstItem.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const topEl = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!topEl && (topEl === el || el.contains(topEl));
+      });
+      expect(firstHit, 'first command receives pointer hits above titlebar in 480px window').toBe(true);
+
+      await page.keyboard.press('End');
+      await expect(lastItem).toBeFocused();
+      const lastHit = await lastItem.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const topEl = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!topEl && (topEl === el || el.contains(topEl));
+      });
+      expect(lastHit, 'last command receives pointer hits after scrolling to end in 480px window').toBe(true);
+
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+
+      for (let i = 0; i < 4; i++) await tid(page, 'plot-add-column').click();
+      const firstColMenuBtn = tid(page, 'plot-column-menu').first();
+      await firstColMenuBtn.click();
+      await expect(tid(page, 'plot-column-actions')).toBeVisible();
+      const scrolledLeft = await page.evaluate(() => {
+        const scroller = document.querySelector<HTMLElement>('[data-testid="plot-view"] .scroll');
+        if (!scroller) throw new Error('plot-view .scroll missing');
+        scroller.scrollLeft = scroller.scrollWidth;
+        return scroller.scrollLeft;
+      });
+      expect(scrolledLeft, 'grid actually scrolled horizontally').toBeGreaterThan(200);
+      await expect(tid(page, 'plot-column-actions')).toHaveCount(0);
+      const scrollLeftAfter = await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="plot-view"] .scroll')!.scrollLeft);
+      expect(scrollLeftAfter, 'column menu scroll dismissal preserves horizontal scroll').toBeGreaterThanOrEqual(scrolledLeft - 2);
+    });
+  });
+
   test('Shift+F10 opens the card menu: Plotlines and Beat write the lines #10 and #16 name; Escape returns the focus', async ({ page }) => {
     await plot(page);
     const cap = card(page, 'Cap Pos');

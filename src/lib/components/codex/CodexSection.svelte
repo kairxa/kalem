@@ -207,10 +207,10 @@
           label={t('codex.new')}
           testid="codex-new-menu"
           items={newItems()}
-          onclose={() => {
+          onclose={(reason) => {
             newMenu = false;
             // the item runs after this: a new entry's rename box takes the keys from here
-            newButton?.focus();
+            if (reason !== 'scroll') newButton?.focus();
           }}
         />
       {/if}
@@ -248,12 +248,14 @@
                 label={t('codexKind.menu', { kind: codex.groupFor(group.kind) })}
                 testid="codex-kind-menu"
                 items={kindItems(group.kind)}
-                onclose={() => {
+                onclose={(reason) => {
                   const kind = kindMenuFor;
                   kindMenuFor = null;
-                  void tick().then(() => {
-                    if (!ui.codexKindSheet && kind) listEl?.querySelector<HTMLElement>(`[data-testid="codex-group-menu"][data-kind="${CSS.escape(kind)}"]`)?.focus();
-                  });
+                  if (reason !== 'scroll') {
+                    void tick().then(() => {
+                      if (!ui.codexKindSheet && kind) listEl?.querySelector<HTMLElement>(`[data-testid="codex-group-menu"][data-kind="${CSS.escape(kind)}"]`)?.focus();
+                    });
+                  }
                 }}
               />
             {/if}
@@ -324,12 +326,14 @@
                     label={t('codex.actions', { title: entry.title })}
                     testid="codex-menu"
                     items={rowItems(entry)}
-                    onclose={() => {
+                    onclose={(reason) => {
                       menuFor = null;
                       // "Rename" keeps the keys in the rename box (the item runs after this)
-                      void tick().then(() => {
-                        if (codex.renamingId !== entry.id && codex.find(entry.id)) void focusRow(entry.id);
-                      });
+                      if (reason !== 'scroll') {
+                        void tick().then(() => {
+                          if (codex.renamingId !== entry.id && codex.find(entry.id)) void focusRow(entry.id);
+                        });
+                      }
                     }}
                   />
                 {/if}

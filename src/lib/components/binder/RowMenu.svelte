@@ -39,7 +39,7 @@
     separator?: boolean;
   }
   export type MenuItem = MenuAction | MenuGroup;
-  export type MenuCloseReason = 'outside' | 'escape' | 'tab' | 'select';
+  export type MenuCloseReason = 'outside' | 'escape' | 'tab' | 'select' | 'scroll';
 </script>
 
 <script lang="ts">
@@ -72,67 +72,166 @@
   const focusables = () => Array.from(menu.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]'));
   const dataAttrs = (data?: Record<string, string>) => Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [`data-${k}`, v]));
 
-  let androidAnchor: DOMRect | null = null;
+  let anchorEl: HTMLElement | null = null;
+  let promoted = $state(false);
+  let externalFixed = false;
+
+  const hasLayout = (r: DOMRect) => r.width > 0 || r.height > 0;
 
   function androidSpineInset(): number {
     if (!isMobileOs() || document.documentElement.dataset.mobileForm === 'tablet-land') return 0;
     return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mobile-spine-h')) || 56;
   }
 
-  function positionAndroidMenu(): void {
-    if (!isMobileOs() || !androidAnchor || !menu) return;
+  function promoteToTopLayer(): void {
+    if (promoted || !menu) return;
+    promoted = true;
+    if (typeof menu.showPopover === 'function') {
+      menu.setAttribute('popover', 'manual');
+      try {
+        menu.showPopover();
+      } catch {
+        menu.removeAttribute('popover');
+      }
+    }
+  }
+
+  function anchorHidden(a: DOMRect, lim: { top: number; bottom: number; left: number; right: number }): boolean {
+    return a.bottom <= lim.top || a.top >= lim.bottom || a.right <= lim.left || a.left >= lim.right;
+  }
+
+  function syncViewport(): void {
+    if (externalFixed || !anchorEl) return;
+    if (!anchorEl.isConnected || anchorHidden(anchorEl.getBoundingClientRect(), clipBounds())) {
+      onclose('scroll');
+      return;
+    }
+    keepInBounds();
+  }
+
+  function onExternalScroll(e: Event): void {
+    const target = e.target;
+    if (target instanceof Node && (target === menu || menu.contains(target))) return;
+    if (externalFixed || !anchorEl) return;
+    if (promoted || isMobileOs()) {
+      syncViewport();
+      return;
+    }
+    const lim = clipBounds();
+    if (!anchorEl.isConnected || (anchorHidden(anchorEl.getBoundingClientRect(), lim) && anchorHidden(menu.getBoundingClientRect(), lim))) {
+      onclose('scroll');
+    }
+  }
+
+  function positionFixedMenu(): void {
+    if (!anchorEl || !menu) return;
+    promoteToTopLayer();
     menu.style.maxHeight = '';
-    const r = menu.getBoundingClientRect();
+    menu.style.maxWidth = '';
+    const anchor = anchorEl.getBoundingClientRect();
     const spineH = androidSpineInset();
-    const maxBottom = window.innerHeight - spineH - 8;
     const minTop = 8;
-    const menuH = Math.min(r.height, maxBottom - minTop);
-    let top = androidAnchor.bottom + 4;
+    const maxBottom = Math.max(minTop, window.innerHeight - spineH - 8);
+    const minLeft = 8;
+    const maxRight = Math.max(minLeft, window.innerWidth - 8);
+    const availH = Math.max(0, maxBottom - minTop);
+    const availW = Math.max(0, maxRight - minLeft);
+    menu.style.maxWidth = `${Math.floor(availW)}px`;
+    const r = menu.getBoundingClientRect();
+    const menuW = Math.min(r.width, availW);
+    const menuH = Math.min(r.height, availH);
+    let top = anchor.bottom + 4;
     if (top + menuH > maxBottom) {
-      const above = androidAnchor.top - 4 - menuH;
+      const above = anchor.top - 4 - menuH;
       top = above >= minTop ? above : Math.max(minTop, maxBottom - menuH);
     }
-    const left = Math.max(
-      8,
-      Math.min(window.innerWidth - r.width - 8, align === 'left' ? androidAnchor.left : androidAnchor.right - r.width),
-    );
+    const wantedLeft = align === 'left' ? anchor.left : anchor.right - menuW;
+    const left = Math.max(minLeft, Math.min(maxRight - menuW, wantedLeft));
     menu.style.position = 'fixed';
     menu.style.top = `${Math.round(top)}px`;
     menu.style.left = `${Math.round(left)}px`;
     menu.style.right = 'auto';
     menu.style.bottom = 'auto';
-    menu.style.maxHeight = `${Math.max(120, Math.floor(maxBottom - top))}px`;
-    menu.style.zIndex = '45';
+    menu.style.maxHeight = `${Math.max(0, Math.floor(maxBottom - top))}px`;
+    menu.style.zIndex = '70';
   }
 
-  function bottomLimit(): { top: number; bottom: number } {
+  function keepInBounds(): boolean {
+    if (!menu || !anchorEl || externalFixed) return true;
+    if (isMobileOs() || promoted) {
+      positionFixedMenu();
+      return true;
+    }
+    const r = menu.getBoundingClientRect();
+    if (!hasLayout(r)) return true;
+    const lim = clipBounds();
+    if (r.top < lim.top + 4 || r.bottom > lim.bottom - 4 || r.left < lim.left + 4 || r.right > lim.right - 4) {
+      if (!anchorEl.isConnected || anchorHidden(anchorEl.getBoundingClientRect(), lim)) {
+        onclose('scroll');
+        return false;
+      }
+      positionFixedMenu();
+    }
+    return true;
+  }
+
+  function clipBounds(): { top: number; bottom: number; left: number; right: number } {
     let top = 0;
     let bottom = window.innerHeight;
+    let left = 0;
+    let right = window.innerWidth;
     if (isMobileOs()) {
       bottom = Math.min(bottom, window.innerHeight - androidSpineInset() - 8);
     }
     for (let el = menu.parentElement; el; el = el.parentElement) {
-      const oy = getComputedStyle(el).overflowY;
-      if (oy === 'auto' || oy === 'scroll' || oy === 'hidden') {
+      const s = getComputedStyle(el);
+      const oy = s.overflowY;
+      const ox = s.overflowX;
+      const clipsY = oy === 'auto' || oy === 'scroll' || oy === 'hidden' || oy === 'clip';
+      const clipsX = ox === 'auto' || ox === 'scroll' || ox === 'hidden' || ox === 'clip';
+      if (clipsY || clipsX) {
         const r = el.getBoundingClientRect();
-        top = Math.max(top, r.top);
-        bottom = Math.min(bottom, r.bottom);
-        break;
+        if (clipsY) {
+          top = Math.max(top, r.top);
+          bottom = Math.min(bottom, r.bottom);
+        }
+        if (clipsX) {
+          left = Math.max(left, r.left);
+          right = Math.min(right, r.right);
+        }
       }
     }
-    return { top, bottom };
+    return { top, bottom, left, right };
+  }
+
+  function placeInitial(): void {
+    const r = menu.getBoundingClientRect();
+    if (!hasLayout(r)) return;
+    const parent = menu.offsetParent;
+    anchorEl = parent instanceof HTMLElement ? parent : menu.parentElement;
+    if (!anchorEl) return;
+    externalFixed = getComputedStyle(anchorEl).position === 'fixed';
+    if (externalFixed) return;
+    if (isMobileOs()) {
+      positionFixedMenu();
+      return;
+    }
+    const lim = clipBounds();
+    const anchor = anchorEl.getBoundingClientRect();
+    const fitsX = r.left >= lim.left + 4 && r.right <= lim.right - 4;
+    if (r.bottom > lim.bottom - 4) {
+      if (fitsX && anchor.top - lim.top > lim.bottom - anchor.bottom && anchor.top - lim.top >= r.height + 4) {
+        up = true;
+      } else {
+        positionFixedMenu();
+      }
+    } else if (r.top < lim.top + 4 || !fitsX) {
+      positionFixedMenu();
+    }
   }
 
   onMount(() => {
-    const r = menu.getBoundingClientRect();
-    const lim = bottomLimit();
-    const anchor = menu.offsetParent?.getBoundingClientRect();
-    if (isMobileOs() && anchor) {
-      androidAnchor = anchor;
-      positionAndroidMenu();
-    } else if (r.bottom > lim.bottom - 4 && anchor && anchor.top - lim.top > lim.bottom - anchor.bottom) {
-      up = true;
-    }
+    placeInitial();
     const first = expanded
       ? (menu.querySelector<HTMLButtonElement>(`[data-group="${expanded}"][aria-checked="true"]`) ??
         menu.querySelector<HTMLButtonElement>(`[data-group="${expanded}"]`))
@@ -147,15 +246,24 @@
       const opener = target instanceof Element ? target.closest('[aria-haspopup="menu"][aria-expanded="true"]') : null;
       if (!menu.contains(target) && !opener) onclose('outside');
     };
+    const onResize = () => syncViewport();
     window.addEventListener('pointerdown', outside, true);
-    return () => window.removeEventListener('pointerdown', outside, true);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onExternalScroll, true);
+    return () => {
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onExternalScroll, true);
+      try {
+        if (menu?.matches?.(':popover-open')) menu.hidePopover();
+      } catch {}
+    };
   });
 
   async function unfold(id: string, focusChoice: boolean) {
     expanded = id;
     await tick();
-    positionAndroidMenu();
-    if (!focusChoice) return;
+    if (!keepInBounds() || !focusChoice || !menu) return;
     const choice =
       menu.querySelector<HTMLButtonElement>(`[data-group="${id}"][aria-checked="true"]`) ??
       menu.querySelector<HTMLButtonElement>(`[data-group="${id}"]`);
@@ -165,8 +273,8 @@
   async function fold(id: string) {
     expanded = null;
     await tick();
-    positionAndroidMenu();
-    menu.querySelector<HTMLButtonElement>(`[data-group-head="${id}"]`)?.focus();
+    if (!keepInBounds()) return;
+    menu?.querySelector<HTMLButtonElement>(`[data-group-head="${id}"]`)?.focus();
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -192,6 +300,7 @@
 <div
   class="menu {align}"
   class:up
+  class:promoted
   role="menu" data-chrome="menu"
   tabindex="-1"
   aria-label={label}
@@ -309,6 +418,17 @@
     cursor: default;
     text-transform: none;
     letter-spacing: normal;
+  }
+  .menu.promoted {
+    box-sizing: border-box;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .menu[popover] {
+    margin: 0;
+    inset: auto;
   }
   .menu.up {
     top: auto;

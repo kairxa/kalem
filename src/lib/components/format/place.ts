@@ -71,8 +71,9 @@ export interface MenuAnchor {
 
 export function placeMenu(at: MenuAnchor, size: { width: number; height: number }, viewport: { width: number; height: number }): { left: number; top: number } {
   const left = clamp(at.x, EDGE, Math.max(EDGE, viewport.width - size.width - EDGE));
-  if (at.y + size.height <= viewport.height - EDGE) return { left, top: at.y };
+  const maxTop = Math.max(EDGE, viewport.height - size.height - EDGE);
+  if (at.y + size.height <= viewport.height - EDGE) return { left, top: clamp(at.y, EDGE, maxTop) };
   const flipped = (at.above ?? at.y) - size.height;
-  if (flipped >= EDGE) return { left, top: flipped };
-  return { left, top: Math.max(EDGE, viewport.height - size.height - EDGE) };
+  if (flipped >= EDGE && flipped <= maxTop) return { left, top: flipped };
+  return { left, top: maxTop };
 }

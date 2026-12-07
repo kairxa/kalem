@@ -80,6 +80,7 @@ describe('placeMenu', () => {
     expect(placeMenu({ x: 1400, y: 100 }, size, view).left).toBe(1440 - 240 - EDGE);
     expect(placeMenu({ x: 10, y: 120 }, { width: 240, height: 800 }, view).top).toBe(900 - 800 - EDGE);
     expect(placeMenu({ x: 10, y: 120 }, { width: 240, height: 895 }, view).top).toBe(EDGE);
+    expect(placeMenu({ x: 300, y: 800 }, { width: 240, height: 200 }, { width: 1440, height: 500 }).top).toBe(500 - 200 - EDGE);
   });
 });
 

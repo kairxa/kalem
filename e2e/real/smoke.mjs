@@ -1140,6 +1140,12 @@ async function main() {
       await toggle.waitFor({ timeout: 5000 });
       if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
       const input = page.locator(UI.dateField('revised_on'));
+      if (!(await input.isVisible())) {
+        const addField = page.locator('[data-testid="inspector-add-field"]');
+        await addField.waitFor({ timeout: 5000 });
+        await addField.click();
+        await page.locator('[data-testid="inspector-add-field-choice"][data-key="revised_on"]').click();
+      }
       await input.waitFor({ timeout: 5000 });
       if (await page.locator('input[type="date"]').count()) throw new Error('a native date input is on screen');
       await input.click();
@@ -2426,6 +2432,8 @@ async function main() {
       await page.screenshot({ path: join(OUT, 'smoke-plot-stub.png') });
 
       await page.keyboard.press('Enter');
+      await poll(async () => (await card.getAttribute('aria-current')) === 'true', { timeout: 3000, what: 'the card selected before opening Write' });
+      await page.keyboard.press('Enter');
       await page.locator(UI.editor).first().waitFor({ timeout: 10_000 });
       await page.locator(UI.editor).first().click();
       await page.keyboard.type('She reads it twice.', { delay: 20 });
@@ -2479,7 +2487,12 @@ async function main() {
       await page.locator('[data-testid="plot-card-menu-beat"]').click();
       await page.locator('[data-testid="plot-card-menu-beat-midpoint"]').click();
       await poll(async () => (await readPlotFile('manuscript', 'Chapter 2', 'Mara finds the letter.md')).includes('\n  beat: midpoint\n'), { timeout: 4000, what: 'beat: midpoint in the .md' });
-      await page.locator(UI.plotCard(stubId)).focus();
+      const beatCard = page.locator(UI.plotCard(stubId));
+      await beatCard.focus();
+      if ((await beatCard.getAttribute('aria-current')) !== 'true') {
+        await page.keyboard.press('Enter');
+        await poll(async () => (await beatCard.getAttribute('aria-current')) === 'true', { timeout: 3000, what: 'the card selected before opening Write' });
+      }
       await page.keyboard.press('Enter');
       const chip = page.locator(UI.beatChip);
       await chip.waitFor({ timeout: 8000 });

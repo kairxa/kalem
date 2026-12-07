@@ -889,9 +889,9 @@
 
 
   const cardHandlers: CardHandlers = {
-    onmenu: (o, column, row, id) => {
+    onmenu: (o, column, row, id, reason) => {
       menu = o ? { kind: 'card', id, row } : null;
-      if (!o) void focusStop({ column, row, id });
+      if (!o && reason !== 'scroll') void focusStop({ column, row, id });
     },
     onrename: (id, title) => void renameCard(id, title),
   };
@@ -975,10 +975,10 @@
             renaming={renamingColumn === col.key}
             menu={menu?.kind === 'column' && menu.key === col.key ? columnMenu(col) : null}
             onkey={(e) => onColumnKey(e, col)}
-            onmenu={(open) => {
+            onmenu={(open, reason) => {
               menu = open ? { kind: 'column', key: col.key } : null;
               // back to the header, unless the menu's choice took the keys (Rename's box)
-              if (!open)
+              if (!open && reason !== 'scroll')
                 void tick().then(() => {
                   if (renamingColumn !== col.key) void focusColumnHeader(col.key);
                 });
@@ -1014,9 +1014,9 @@
             dyeOpen={dyeOpen === row.id}
             menu={menu?.kind === 'row' && menu.id === row.id ? rowMenu(row.id) : null}
             onkey={(e) => onRowKey(e, row.id)}
-            onmenu={(open) => {
+            onmenu={(open, reason) => {
               menu = open ? { kind: 'row', id: row.id } : null;
-              if (!open)
+              if (!open && reason !== 'scroll')
                 void tick().then(() => {
                   if (renamingRow !== row.id) void focusRowHeader(row.id);
                 });

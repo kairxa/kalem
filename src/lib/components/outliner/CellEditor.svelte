@@ -207,7 +207,7 @@
       align="left"
       open={col}
       items={[tagGroup(id, col, col === 'status' ? node.status : node.label)]}
-      onclose={() => finish(null)}
+      onclose={(reason) => finish(reason === 'scroll' ? 'blur' : null)}
     />
   {:else if col === 'keywords'}
     <KeywordsInput

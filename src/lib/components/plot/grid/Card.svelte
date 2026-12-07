@@ -15,8 +15,9 @@
     cardLabel: string;
     menuLabel: string;
   }
+  import type { MenuCloseReason } from '../../binder/RowMenu.svelte';
   export interface CardHandlers {
-    onmenu: (open: boolean, column: string, row: string, id: string) => void;
+    onmenu: (open: boolean, column: string, row: string, id: string, reason?: MenuCloseReason) => void;
     onrename: (id: string, title: string | null) => void;
   }
 </script>
@@ -152,7 +153,7 @@
     aria-expanded={!!menu}
   ></button>
   {#if menu}
-    <RowMenu label={view.menuLabel} testid="plot-card-menu" items={menu} onclose={() => handlers.onmenu(false, column, row, node.id)} />
+    <RowMenu label={view.menuLabel} testid="plot-card-menu" items={menu} onclose={(reason) => handlers.onmenu(false, column, row, node.id, reason)} />
   {/if}
 </div>
 

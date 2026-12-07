@@ -81,8 +81,9 @@
         align="left"
         open="beat"
         items={[{ kind: 'group', id: 'beat', label: t('editor.beatMenu'), value: name, swatch: 'dot', choices }]}
-        onclose={() => {
+        onclose={(reason) => {
           menu = false;
+          if (reason === 'scroll') return;
           if (chip?.isConnected) chip.focus();
           else editorSession.focus();
         }}

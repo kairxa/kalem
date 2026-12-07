@@ -13,7 +13,7 @@
   import { isAppShortcut } from '../../stores/shortcuts';
   import { findTag, tagName } from '../../stores/tags';
   import { isMobileOs } from '../../platform';
-  import RowMenu, { type MenuItem } from '../binder/RowMenu.svelte';
+  import RowMenu, { type MenuCloseReason, type MenuItem } from '../binder/RowMenu.svelte';
   import Icon from '../ui/Icon.svelte';
 
   let {
@@ -47,7 +47,7 @@
     onedit: () => void;
     onsave: (synopsis: string | null) => void;
     oncancel: () => void;
-    onmenu: (open: boolean) => void;
+    onmenu: (open: boolean, reason?: MenuCloseReason) => void;
   } = $props();
 
   const EDIT_DELAY_MS = 240;
@@ -230,8 +230,8 @@
       label={t('binder.actions', { title: node.title })}
       testid="card-menu-list"
       items={menu}
-      onclose={() => {
-        onmenu(false);
+      onclose={(reason) => {
+        onmenu(false, reason);
       }}
     />
   {/if}

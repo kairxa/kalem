@@ -151,10 +151,10 @@
           label={t('research.add')}
           testid="research-add-menu"
           items={addItems()}
-          onclose={() => {
+          onclose={(reason) => {
             addMenu = false;
             // the item runs after this: a dialog, a new note's title or the clip sheet takes the keys
-            addButton?.focus();
+            if (reason !== 'scroll') addButton?.focus();
           }}
         />
       {/if}
@@ -223,13 +223,15 @@
               label={t('research.actions', { title: item.title })}
               testid="research-menu"
               items={rowItems(item)}
-              onclose={() => {
+              onclose={(reason) => {
                 menuFor = null;
                 // "Rename" keeps the keys in the rename box (the item runs after this)
-                void tick().then(() => {
-                  const renaming = !!item.id && research.renamingId === item.id;
-                  if (!renaming && research.find(item.path)) void focusRow(item.path);
-                });
+                if (reason !== 'scroll') {
+                  void tick().then(() => {
+                    const renaming = !!item.id && research.renamingId === item.id;
+                    if (!renaming && research.find(item.path)) void focusRow(item.path);
+                  });
+                }
               }}
             />
           {/if}

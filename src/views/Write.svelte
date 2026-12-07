@@ -198,13 +198,11 @@
     };
     const ro = new ResizeObserver(place);
     if (menu) ro.observe(menu);
+    window.addEventListener('resize', place);
     place();
     return {
-      update(next: MenuAnchor) {
-        anchor = next;
-        place();
-      },
-      destroy: () => ro.disconnect(),
+      update(next: MenuAnchor) { anchor = next; place(); },
+      destroy: () => { ro.disconnect(); window.removeEventListener('resize', place); },
     };
   }
 
@@ -422,9 +420,9 @@
                       align="left"
                       open="status"
                       items={[tagGroup(at.node.id, 'status', at.node.status), tagGroup(at.node.id, 'label', at.node.label)]}
-                      onclose={() => {
+                      onclose={(reason) => {
                         statusMenu = false;
-                        chip?.focus();
+                        if (reason !== 'scroll') chip?.focus();
                       }}
                     />
                   {/if}
