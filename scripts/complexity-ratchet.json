@@ -13,24 +13,9 @@
     "src/lib/components/margin/MarginNotes.svelte": {
       "eslint(complexity)": 1
     },
-    "src/lib/components/names/names.ts": {
-      "eslint(complexity)": 1
-    },
     "src/lib/ipc/index.ts": {
       "eslint(complexity)": 1,
       "eslint(max-lines)": 1
-    },
-    "src/lib/names/family.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/report/screenshot.ts": {
-      "typescript(no-base-to-string)": 1
-    },
-    "src/lib/stores/editorSession.svelte.ts": {
-      "eslint(max-lines)": 1
-    },
-    "src/lib/stores/packs.svelte.ts": {
-      "eslint(complexity)": 1
     },
     "src/lib/sync/askJobs.svelte.ts": {
       "eslint(complexity)": 1
@@ -66,21 +51,6 @@
     "src/lib/sync/runtime.svelte.ts": {
       "eslint(max-lines-per-function)": 1,
       "eslint(max-nested-callbacks)": 1
-    },
-    "src/lib/themes/color.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/themes/contrast-rules.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/themes/validate.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/writing/grammarEngine.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/lib/writing/text.ts": {
-      "eslint(complexity)": 1
     }
   },
   "file_lines": {

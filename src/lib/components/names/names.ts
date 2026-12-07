@@ -63,6 +63,24 @@ export function clashAskText(clash: NameClash): string {
     : t('names.clashPartTitle', { part: clash.part, title: clash.entry.title });
 }
 
+function rowColumnCount(rows: readonly HTMLElement[]): number {
+  if (rows.length <= 1) return 1;
+  let cols = 1;
+  const firstTop = rows[0].getBoundingClientRect().top;
+  while (cols < rows.length && Math.abs(rows[cols].getBoundingClientRect().top - firstTop) <= 4) cols++;
+  return cols;
+}
+
+function nextRowIndex(key: string, i: number, cols: number, len: number, onRow: boolean): number | null {
+  if (key === 'ArrowDown') return i + cols;
+  if (key === 'ArrowUp') return i - cols;
+  if (cols > 1 && onRow && key === 'ArrowRight') return i + 1;
+  if (cols > 1 && onRow && key === 'ArrowLeft') return i - 1;
+  if (key === 'Home') return 0;
+  if (key === 'End') return len - 1;
+  return null;
+}
+
 export function rowKeys(e: KeyboardEvent, list: HTMLElement | undefined): void {
   if (!list || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const target = e.target as HTMLElement;
@@ -70,25 +88,8 @@ export function rowKeys(e: KeyboardEvent, list: HTMLElement | undefined): void {
   const here = target.closest<HTMLElement>('[data-row]');
   const i = here ? rows.indexOf(here) : -1;
   if (i < 0) return;
-  let cols = 1;
-  if (rows.length > 1) {
-    const firstTop = rows[0].getBoundingClientRect().top;
-    while (cols < rows.length && Math.abs(rows[cols].getBoundingClientRect().top - firstTop) <= 4) cols++;
-  }
-  const to =
-    e.key === 'ArrowDown'
-      ? i + cols
-      : e.key === 'ArrowUp'
-        ? i - cols
-        : cols > 1 && e.key === 'ArrowRight' && target === here
-          ? i + 1
-          : cols > 1 && e.key === 'ArrowLeft' && target === here
-            ? i - 1
-            : e.key === 'Home'
-              ? 0
-              : e.key === 'End'
-                ? rows.length - 1
-                : null;
+  const cols = rowColumnCount(rows);
+  const to = nextRowIndex(e.key, i, cols, rows.length, target === here);
   if (to === null || !rows[to]) return;
   e.preventDefault();
   const same = target !== here && target.dataset.testid ? rows[to].querySelector<HTMLElement>(`[data-testid="${target.dataset.testid}"]`) : null;

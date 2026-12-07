@@ -131,6 +131,12 @@ export function maskForGrammar(body: string): string {
   return masked.length === body.length ? masked : body;
 }
 
+function isIndonesianWord(raw: string, w: string): boolean {
+  const isCap = raw[0] >= 'A' && raw[0] <= 'Z';
+  if (ID_STOPWORDS.has(w)) return !(isCap && AMBIGUOUS_NAME_WORDS.has(w));
+  return !isCap && w.length >= 5 && w.endsWith('nya') && !EN_STOPWORDS.has(w);
+}
+
 export function looksIndonesian(text: string): boolean {
   const rawWords = text.match(/[A-Za-z']+/g);
   if (!rawWords || rawWords.length < 2) return false;
@@ -138,12 +144,7 @@ export function looksIndonesian(text: string): boolean {
   let enCount = 0;
   for (const raw of rawWords) {
     const w = raw.toLowerCase();
-    const isCap = raw[0] >= 'A' && raw[0] <= 'Z';
-    if (ID_STOPWORDS.has(w)) {
-      if (!(isCap && AMBIGUOUS_NAME_WORDS.has(w))) idCount++;
-    } else if (!isCap && w.length >= 5 && w.endsWith('nya') && !EN_STOPWORDS.has(w)) {
-      idCount++;
-    }
+    if (isIndonesianWord(raw, w)) idCount++;
     if (EN_STOPWORDS.has(w)) enCount++;
   }
   if (idCount >= 2 && enCount === 0) return true;

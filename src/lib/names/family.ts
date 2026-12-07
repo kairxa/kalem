@@ -33,37 +33,54 @@ function orderParts(given: NamePart | null, patronym: NamePart | null, family: N
   return order === 'family-given' ? [...family, ...head] : [...head, ...family];
 }
 
+const makePart = (kind: NamePart['kind'], text: string, culture: string): NamePart => ({ kind, text, native: null, culture });
+const splitWords = (s: string | null | undefined) => (s ?? '').trim().split(/\s+/).filter(Boolean);
+
+function partsFromStructured(n: NonNullable<CodexEntry['name']>, gc: string, fc: string, two: boolean) {
+  let given: NamePart | null = null;
+  let patronym: NamePart | null = null;
+  const g = (n.given ?? n.single ?? '').trim();
+  if (g) given = makePart(n.given ? 'given' : 'single', g, gc);
+  if (n.patronym?.trim()) patronym = makePart('patronym', n.patronym.trim(), gc);
+  const f = splitWords(n.family);
+  const family = (two && f.length === 2 ? f : f.length ? [f.join(' ')] : []).map((x) => makePart('family', x, fc));
+  return { given, patronym, family };
+}
+
+function partsFromTitle(title: string, gc: string, fc: string, order: NameOrder) {
+  const w = splitWords(title);
+  if (w.length >= 2) {
+    return {
+      given: makePart('given', w.slice(0, -1).join(' '), gc),
+      patronym: null,
+      family: [makePart('family', w[w.length - 1], fc)],
+    };
+  }
+  if (w.length === 1) {
+    return {
+      given: makePart(order === 'single' ? 'single' : 'given', w[0], gc),
+      patronym: null,
+      family: [] as NamePart[],
+    };
+  }
+  return { given: null, patronym: null, family: [] as NamePart[] };
+}
+
+function splitCulturePair(code: string): [string, string] {
+  return code.includes('+') ? (code.split('+') as [string, string]) : [code, code];
+}
+
 export function personFromEntry(entry: Pick<CodexEntry, 'title' | 'name'>, culture: string | null, cultures: readonly CultureInfo[]): GeneratedName {
-  const code = culture || entry.name?.culture || 'en';
-  const [gc, fc] = code.includes('+') ? (code.split('+') as [string, string]) : [code, code];
+  const [gc, fc] = splitCulturePair(culture || entry.name?.culture || 'en');
   const info = cultures.find((c) => c.code === fc);
   const order: NameOrder = info?.order ?? 'given-family';
   const two = (info?.families ?? 1) >= 2;
-  const part = (kind: NamePart['kind'], text: string, culture: string): NamePart => ({ kind, text, native: null, culture });
-  const words = (s: string | null | undefined) => (s ?? '').trim().split(/\s+/).filter(Boolean);
-
-  let given: NamePart | null = null;
-  let patronym: NamePart | null = null;
-  let family: NamePart[] = [];
   const n = entry.name;
-  if (n && (n.given || n.family || n.single)) {
-    const g = (n.given ?? n.single ?? '').trim();
-    if (g) given = part(n.given ? 'given' : 'single', g, gc);
-    if (n.patronym?.trim()) patronym = part('patronym', n.patronym.trim(), gc);
-    const f = words(n.family);
-    family = (two && f.length === 2 ? f : f.length ? [f.join(' ')] : []).map((x) => part('family', x, fc));
-  } else {
-    const w = words(entry.title);
-    if (w.length >= 2) {
-      family = [part('family', w[w.length - 1], fc)];
-      given = part('given', w.slice(0, -1).join(' '), gc);
-    } else if (w.length === 1) {
-      given = part(order === 'single' ? 'single' : 'given', w[0], gc);
-    }
-  }
+  const { given, patronym, family } =
+    n && (n.given || n.family || n.single) ? partsFromStructured(n, gc, fc, two) : partsFromTitle(entry.title, gc, fc, order);
   const ord: NameOrder = order === 'single' ? 'given-family' : order;
   const parts = orderParts(given, patronym, family, ord);
-  const natives = (n?.native ?? '').trim().split(/\s+/).filter(Boolean);
+  const natives = splitWords(n?.native);
   if (natives.length === parts.length) parts.forEach((p, i) => (p.native = natives[i]));
   return {
     display: parts.map((p) => p.text).join(' '),

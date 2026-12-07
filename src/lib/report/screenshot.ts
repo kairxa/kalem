@@ -10,7 +10,10 @@ export interface Shot extends ReportScreenshot {
 const toDataUrl = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
     const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
+    r.onload = () => {
+      if (typeof r.result === 'string') resolve(r.result);
+      else reject(new Error('unreadable'));
+    };
     r.onerror = () => reject(r.error ?? new Error('unreadable'));
     r.readAsDataURL(blob);
   });

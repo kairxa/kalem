@@ -45,12 +45,43 @@ function resolve(theme: Pick<Theme, 'base' | 'tokens'>): (name: string) => Paint
   };
 }
 
+type CheckPush = (rule: string, what: string, a: Rgb, b: Rgb, min: number) => void;
+
+function appendHighContrastChecks(theme: Theme, rgb: (n: string) => Rgb, ring: Rgb, check: CheckPush, out: Check[]) {
+  for (const g of GROUNDS) check('HC', `ink on ${g}`, rgb('ink'), rgb(g), 7);
+  for (const g of ['bg', 'bg-drawer']) check('HC', `ink-2 on ${g}`, rgb('ink-2'), rgb(g), 7);
+  for (const n of ['ink-3', 'ink-dim', ...INKS]) for (const g of GROUNDS) check('HC', `${n} on ${g}`, rgb(n), rgb(g), 4.5);
+  const width = parseFloat(theme.tokens['focus-ring-width'] ?? '1px');
+  out.push({ rule: 'HC', what: 'focus-ring-width ≥ 2px', ratio: width, min: 2 });
+  check('HC', 'focus-ring against bg (AA text)', ring, rgb('bg'), 4.5);
+  check('HC', 'line against bg', rgb('line'), rgb('bg'), 3);
+  check('HC', 'line against bg-raise', rgb('line'), rgb('bg-raise'), 3);
+}
+
+function appendGlassChecks(glassTokens: Record<string, string>, rgb: (n: string) => Rgb, check: CheckPush) {
+  const behind: [string, Rgb][] = [
+    ['black', [0, 0, 0]],
+    ['white', [1, 1, 1]],
+    ['bg', rgb('bg')],
+  ];
+  for (const g of ['bg-rail', 'bg-drawer', 'bg-raise']) {
+    const glass = parseColor(glassTokens[g] ?? '');
+    if (!glass) continue;
+    for (const [label, under] of behind) {
+      const ground = over(glass.rgb, glass.alpha, under);
+      for (const n of ['ink', 'ink-2', 'ink-3', 'akari']) check('Glass', `${n} on glass.${g} over ${label}`, rgb(n), ground, 4.5);
+    }
+  }
+}
+
 export function contrastChecks(theme: Theme): Check[] {
   const get = resolve(theme);
   const rgb = (n: string) => get(n).rgb;
   const wash = (n: string, ground: Rgb, alpha = 1) => over(get(n).rgb, get(n).alpha * alpha, ground);
   const out: Check[] = [];
-  const check = (rule: string, what: string, a: Rgb, b: Rgb, min: number) => out.push({ rule, what, ratio: contrast(a, b), min });
+  const check: CheckPush = (rule, what, a, b, min) => {
+    out.push({ rule, what, ratio: contrast(a, b), min });
+  };
 
   for (const ink of ['ink', 'ink-2', 'ink-3']) for (const g of GROUNDS) check('C1', `${ink} on ${g}`, rgb(ink), rgb(g), 4.5);
   for (const g of ['bg', 'bg-drawer']) check('C2', `ink-dim on ${g}`, rgb('ink-dim'), rgb(g), 4.5);
@@ -82,32 +113,8 @@ export function contrastChecks(theme: Theme): Check[] {
     check('C11', `${rev} on ins-bg over bg`, r, wash('ins-bg', rgb('bg')), 3);
   }
 
-  if (theme.id === 'high-contrast') {
-    for (const g of GROUNDS) check('HC', `ink on ${g}`, rgb('ink'), rgb(g), 7);
-    for (const g of ['bg', 'bg-drawer']) check('HC', `ink-2 on ${g}`, rgb('ink-2'), rgb(g), 7);
-    for (const n of ['ink-3', 'ink-dim', ...INKS]) for (const g of GROUNDS) check('HC', `${n} on ${g}`, rgb(n), rgb(g), 4.5);
-    const width = parseFloat(theme.tokens['focus-ring-width'] ?? '1px');
-    out.push({ rule: 'HC', what: 'focus-ring-width ≥ 2px', ratio: width, min: 2 });
-    check('HC', 'focus-ring against bg (AA text)', ring, rgb('bg'), 4.5);
-    check('HC', 'line against bg', rgb('line'), rgb('bg'), 3);
-    check('HC', 'line against bg-raise', rgb('line'), rgb('bg-raise'), 3);
-  }
-
-  if (theme.glass) {
-    const behind: [string, Rgb][] = [
-      ['black', [0, 0, 0]],
-      ['white', [1, 1, 1]],
-      ['bg', rgb('bg')],
-    ];
-    for (const g of ['bg-rail', 'bg-drawer', 'bg-raise']) {
-      const glass = parseColor(theme.glass[g] ?? '');
-      if (!glass) continue;
-      for (const [label, under] of behind) {
-        const ground = over(glass.rgb, glass.alpha, under);
-        for (const n of ['ink', 'ink-2', 'ink-3', 'akari']) check('Glass', `${n} on glass.${g} over ${label}`, rgb(n), ground, 4.5);
-      }
-    }
-  }
+  if (theme.id === 'high-contrast') appendHighContrastChecks(theme, rgb, ring, check, out);
+  if (theme.glass) appendGlassChecks(theme.glass, rgb, check);
   return out;
 }
 

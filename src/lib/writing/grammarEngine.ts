@@ -205,6 +205,35 @@ export class GrammarEngine {
     });
   }
 
+  #sceneIsIndonesian(paragraphs: readonly ReturnType<typeof splitParagraphs>[number][], english: readonly boolean[]): boolean {
+    let idParas = 0;
+    let enParas = 0;
+    for (let i = 0; i < paragraphs.length; i++) {
+      if (paragraphs[i].indonesian) idParas++;
+      else if (english[i]) enParas++;
+    }
+    return idParas > 0 && idParas >= enParas;
+  }
+
+  #lintIndonesianCached(
+    para: ReturnType<typeof splitParagraphs>[number],
+    nextOpensQuote: boolean,
+    idRules: CompiledIdRules,
+  ): GrammarLint[] {
+    const key = `id:${nextOpensQuote ? '1' : '0'}:${para.hash}`;
+    let rel = this.#cache.get(key);
+    if (!rel) {
+      rel = lintIndonesianParagraph(para.text, 0, idRules, {
+        preset: this.#config.preset,
+        customWords: this.#customWords,
+        ignoredRules: this.#ignoredRules,
+        nextParagraphOpensQuote: nextOpensQuote,
+      });
+      this.#store(key, rel);
+    }
+    return rel;
+  }
+
   lintBody(body: string): { lints: GrammarLint[]; skippedIndonesian: number } {
     const masked = maskForGrammar(body);
     const paragraphs = splitParagraphs(masked);
@@ -217,13 +246,7 @@ export class GrammarEngine {
     };
 
     const english = paragraphs.map((para) => !para.indonesian && looksEnglish(para.text));
-    let idParas = 0;
-    let enParas = 0;
-    for (let i = 0; i < paragraphs.length; i++) {
-      if (paragraphs[i].indonesian) idParas++;
-      else if (english[i]) enParas++;
-    }
-    const sceneIsIndonesian = idParas > 0 && idParas >= enParas;
+    const sceneIsIndonesian = this.#sceneIsIndonesian(paragraphs, english);
     const idRules = this.#idRules;
 
     for (let i = 0; i < paragraphs.length; i++) {
@@ -235,22 +258,8 @@ export class GrammarEngine {
         (idRules !== null && sceneIsIndonesian && !english[i]);
 
       if (routeToId) {
-        if (idRules) {
-          const key = `id:${nextOpensQuote ? '1' : '0'}:${para.hash}`;
-          let rel = this.#cache.get(key);
-          if (!rel) {
-            rel = lintIndonesianParagraph(para.text, 0, idRules, {
-              preset: this.#config.preset,
-              customWords: this.#customWords,
-              ignoredRules: this.#ignoredRules,
-              nextParagraphOpensQuote: nextOpensQuote,
-            });
-            this.#store(key, rel);
-          }
-          place(rel, para.offset);
-        } else if (enEnabled) {
-          skippedIndonesian++;
-        }
+        if (idRules) place(this.#lintIndonesianCached(para, nextOpensQuote, idRules), para.offset);
+        else if (enEnabled) skippedIndonesian++;
         continue;
       }
       if (!enEnabled) continue;

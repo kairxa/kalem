@@ -89,86 +89,71 @@ export function fileProblem(code: 'too_large' | 'not_utf8' | 'unreadable'): Them
   return { level: 'error', code };
 }
 
-export function parseTheme(text: string, ctx: ParseContext, deps: ParseDeps = DEPS): ParseResult {
-  const fatal = (code: FatalCode, key?: string): ParseResult => ({ theme: null, problems: [{ level: 'error', code, ...(key ? { key } : {}) }] });
-  if (typeof text !== 'string') return fatal('not_object');
-  if (text.length > THEME_MAX_BYTES || byteLength(text) > THEME_MAX_BYTES) return fatal('too_large');
-  const body = text.startsWith('﻿') ? text.slice(1) : text;
+type WarnFn = (code: WarningCode, key?: string, extra?: Partial<ThemeProblem>) => void;
 
+const hasOwn = (o: Record<string, unknown>, k: string) => Object.hasOwn(o, k);
+
+function parseThemeJson(text: string): { doc: Record<string, unknown> } | { error: FatalCode } {
+  if (typeof text !== 'string') return { error: 'not_object' };
+  if (text.length > THEME_MAX_BYTES || byteLength(text) > THEME_MAX_BYTES) return { error: 'too_large' };
+  const body = text.startsWith('﻿') ? text.slice(1) : text;
   let doc: unknown;
   try {
     doc = JSON.parse(body);
   } catch {
-    return fatal('not_json');
+    return { error: 'not_json' };
   }
-  if (!isObject(doc)) return fatal('not_object');
+  return isObject(doc) ? { doc } : { error: 'not_object' };
+}
 
-  const has = (o: Record<string, unknown>, k: string) => Object.hasOwn(o, k);
-  const id = has(doc, 'id') ? doc.id : undefined;
-  if (typeof id !== 'string' || !THEME_ID.test(id)) return fatal('bad_id', 'id');
-  if (ctx.source === 'community' && RESERVED_THEME_IDS.includes(id)) return fatal('builtin_id', 'id');
-  if (ctx.takenIds?.includes(id)) return fatal('duplicate_id', 'id');
-
-  const problems: ThemeProblem[] = [];
-  const warn = (code: WarningCode, key?: string, extra: Partial<ThemeProblem> = {}) =>
-    problems.push({ level: 'warning', code, ...(key !== undefined ? { key } : {}), ...extra });
-
-  for (const k of Object.keys(doc)) if (!TOP_KEYS.has(k)) warn('unknown_key', k);
-  if (!has(doc, 'kalem_theme') || doc.kalem_theme !== 1) warn('bad_version', 'kalem_theme');
-
-  const rawName = has(doc, 'name') ? doc.name : undefined;
+function parseThemeName(doc: Record<string, unknown>, id: string, warn: WarnFn): { en: string; id: string } {
+  const rawName = hasOwn(doc, 'name') ? doc.name : undefined;
   let en: string | null = null;
   let idn: string | null = null;
   if (isObject(rawName)) {
-    en = has(rawName, 'en') ? cleanText(rawName.en, NAME_MAX) : null;
-    idn = has(rawName, 'id') ? cleanText(rawName.id, NAME_MAX) : null;
+    en = hasOwn(rawName, 'en') ? cleanText(rawName.en, NAME_MAX) : null;
+    idn = hasOwn(rawName, 'id') ? cleanText(rawName.id, NAME_MAX) : null;
   } else {
     en = idn = cleanText(rawName, NAME_MAX);
   }
   if (!en && !idn) warn('bad_name', 'name');
-  const name = { en: en ?? idn ?? id, id: idn ?? en ?? id };
+  return { en: en ?? idn ?? id, id: idn ?? en ?? id };
+}
 
-  const rawBase = has(doc, 'base') ? doc.base : undefined;
-  const base: ThemeBase = rawBase === 'dark' || rawBase === 'light' ? rawBase : 'dark';
-  if (base !== rawBase) warn('bad_base', 'base');
-
-  const author = has(doc, 'author') ? cleanText(doc.author, AUTHOR_MAX) : null;
-
-  const readBlock = (raw: Record<string, unknown>, specs: readonly TokenSpec[], prefix: string): Map<string, string> => {
-    const out = new Map<string, string>();
-    const names = new Set(specs.map((s) => s.name));
-    for (const k of Object.keys(raw)) if (!names.has(k)) warn('unknown_key', prefix + k);
-    for (const s of specs) {
-      const key = prefix + s.name;
-      if (!has(raw, s.name)) {
-        if (s.required) warn('missing', key);
-        continue;
-      }
-      const v = raw[s.name];
-      if (s.kind === 'length') {
-        const len = parseLength(v, s.range!);
-        if (len) out.set(s.name, len);
-        else warn('bad_value', key);
-        continue;
-      }
-      const c = deps.color(v);
-      if (!c) warn('bad_value', key);
-      else if (c.alpha < 1 && !s.alpha) warn('alpha', key);
-      else if (prefix && s.name.startsWith('bg-') && c.alpha < GLASS_MIN_ALPHA) warn('bad_value', key);
-      else out.set(s.name, c.css);
+function readTokenBlock(
+  raw: Record<string, unknown>,
+  specs: readonly TokenSpec[],
+  prefix: string,
+  deps: ParseDeps,
+  warn: WarnFn,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  const names = new Set(specs.map((s) => s.name));
+  for (const k of Object.keys(raw)) if (!names.has(k)) warn('unknown_key', prefix + k);
+  for (const s of specs) {
+    const key = prefix + s.name;
+    if (!hasOwn(raw, s.name)) {
+      if (s.required) warn('missing', key);
+      continue;
     }
-    return out;
-  };
+    const v = raw[s.name];
+    if (s.kind === 'length') {
+      const len = parseLength(v, s.range!);
+      if (len) out.set(s.name, len);
+      else warn('bad_value', key);
+      continue;
+    }
+    const c = deps.color(v);
+    if (!c) warn('bad_value', key);
+    else if (c.alpha < 1 && !s.alpha) warn('alpha', key);
+    else if (prefix && s.name.startsWith('bg-') && c.alpha < GLASS_MIN_ALPHA) warn('bad_value', key);
+    else out.set(s.name, c.css);
+  }
+  return out;
+}
 
-  const rawTokens = has(doc, 'tokens') ? doc.tokens : undefined;
-  if (rawTokens !== undefined && !isObject(rawTokens)) warn('bad_value', 'tokens');
-  const tokens = readBlock(isObject(rawTokens) ? rawTokens : {}, TOKENS, '');
-  const rawGlass = has(doc, 'glass') ? doc.glass : undefined;
-  if (rawGlass !== undefined && rawGlass !== null && !isObject(rawGlass)) warn('bad_value', 'glass');
-  const glass = isObject(rawGlass) ? readBlock(rawGlass, GLASS_TOKENS, 'glass.') : null;
-
-  const value = (n: string) => tokens.get(n) ?? BASE_TOKENS[base][n];
-  const rgb = (n: string): Rgb | null => parseColor(value(n))?.rgb ?? null;
+function checkThemeContrast(tokens: Map<string, string>, base: ThemeBase, warn: WarnFn): void {
+  const rgb = (n: string): Rgb | null => parseColor(tokens.get(n) ?? BASE_TOKENS[base][n])?.rgb ?? null;
   for (const ink of CONTRAST_INKS) {
     for (const ground of CONTRAST_GROUNDS) {
       if (!tokens.has(ink) && !tokens.has(ground)) continue;
@@ -179,6 +164,56 @@ export function parseTheme(text: string, ctx: ParseContext, deps: ParseDeps = DE
       if (ratio < MIN_CONTRAST) warn('low_contrast', ink, { on: ground, ratio: (Math.floor(ratio * 10) / 10).toFixed(1) });
     }
   }
+}
+
+function validateThemeId(doc: Record<string, unknown>, ctx: ParseContext): { id: string } | { error: FatalCode } {
+  const id = hasOwn(doc, 'id') ? doc.id : undefined;
+  if (typeof id !== 'string' || !THEME_ID.test(id)) return { error: 'bad_id' };
+  if (ctx.source === 'community' && RESERVED_THEME_IDS.includes(id)) return { error: 'builtin_id' };
+  if (ctx.takenIds?.includes(id)) return { error: 'duplicate_id' };
+  return { id };
+}
+
+function readThemeBlocks(
+  doc: Record<string, unknown>,
+  deps: ParseDeps,
+  warn: WarnFn,
+): { tokens: Map<string, string>; glass: Map<string, string> | null } {
+  const rawTokens = hasOwn(doc, 'tokens') ? doc.tokens : undefined;
+  if (rawTokens !== undefined && !isObject(rawTokens)) warn('bad_value', 'tokens');
+  const tokens = readTokenBlock(isObject(rawTokens) ? rawTokens : {}, TOKENS, '', deps, warn);
+  const rawGlass = hasOwn(doc, 'glass') ? doc.glass : undefined;
+  if (rawGlass !== undefined && rawGlass !== null && !isObject(rawGlass)) warn('bad_value', 'glass');
+  const glass = isObject(rawGlass) ? readTokenBlock(rawGlass, GLASS_TOKENS, 'glass.', deps, warn) : null;
+  return { tokens, glass };
+}
+
+export function parseTheme(text: string, ctx: ParseContext, deps: ParseDeps = DEPS): ParseResult {
+  const fatal = (code: FatalCode, key?: string): ParseResult => ({ theme: null, problems: [{ level: 'error', code, ...(key ? { key } : {}) }] });
+  const parsed = parseThemeJson(text);
+  if ('error' in parsed) return fatal(parsed.error);
+  const { doc } = parsed;
+
+  const idRes = validateThemeId(doc, ctx);
+  if ('error' in idRes) return fatal(idRes.error, 'id');
+  const { id } = idRes;
+
+  const problems: ThemeProblem[] = [];
+  const warn: WarnFn = (code, key, extra = {}) => {
+    problems.push({ level: 'warning', code, ...(key !== undefined ? { key } : {}), ...extra });
+  };
+
+  for (const k of Object.keys(doc)) if (!TOP_KEYS.has(k)) warn('unknown_key', k);
+  if (!hasOwn(doc, 'kalem_theme') || doc.kalem_theme !== 1) warn('bad_version', 'kalem_theme');
+
+  const name = parseThemeName(doc, id, warn);
+  const rawBase = hasOwn(doc, 'base') ? doc.base : undefined;
+  const base: ThemeBase = rawBase === 'dark' || rawBase === 'light' ? rawBase : 'dark';
+  if (base !== rawBase) warn('bad_base', 'base');
+  const author = hasOwn(doc, 'author') ? cleanText(doc.author, AUTHOR_MAX) : null;
+
+  const { tokens, glass } = readThemeBlocks(doc, deps, warn);
+  checkThemeContrast(tokens, base, warn);
 
   return {
     theme: {

@@ -97,6 +97,33 @@ function parseHex(s: string): Color | null {
   return { css, rgb: [byte(0) / 255, byte(2) / 255, byte(4) / 255], alpha };
 }
 
+function parseRgb(x: Num, y: Num, z: Num, alpha: number): Color | null {
+  if (x.deg || y.deg || z.deg) return null;
+  const ch = [x, y, z].map((c) => (c.pct ? (c.value / 100) * 255 : c.value));
+  if (ch.some((c) => c < 0 || c > 255)) return null;
+  const v = ch.map((c) => Number(fmt(c)));
+  return { css: fnCss('rgb', v.join(' '), alpha), rgb: v.map((c) => c / 255) as Rgb, alpha };
+}
+
+function parseHsl(x: Num, y: Num, z: Num, alpha: number): Color | null {
+  const h = hue(x);
+  if (h === null || y.deg || z.deg) return null;
+  const [sat, light] = [y.value, z.value];
+  if (sat < 0 || sat > 100 || light < 0 || light > 100) return null;
+  const [hh, ss, ll] = [Number(fmt(h)), Number(fmt(sat)), Number(fmt(light))];
+  return { css: fnCss('hsl', `${hh} ${ss}% ${ll}%`, alpha), rgb: hslRgb(hh, ss / 100, ll / 100), alpha };
+}
+
+function parseOklch(x: Num, y: Num, z: Num, alpha: number): Color | null {
+  if (x.deg || y.deg) return null;
+  const L = x.pct ? x.value / 100 : x.value;
+  const C = y.pct ? (y.value / 100) * 0.4 : y.value;
+  const H = hue(z);
+  if (L < 0 || L > 1 || C < 0 || C > 0.5 || H === null) return null;
+  const [l, c, h] = [Number(fmt(L)), Number(fmt(C)), Number(fmt(H))];
+  return { css: fnCss('oklch', `${l} ${c} ${h}`, alpha), rgb: oklchRgb(l, c, h), alpha };
+}
+
 function parseFn(s: string): Color | null {
   const m = FN.exec(s);
   if (!m || !INNER.test(m[2])) return null;
@@ -110,29 +137,9 @@ function parseFn(s: string): Color | null {
   const [x, y, z] = n as Num[];
   const alpha = alphaOf(parts.alpha);
   if (alpha === null) return null;
-
-  if (name.startsWith('rgb')) {
-    if (n.some((c) => c!.deg)) return null;
-    const ch = [x, y, z].map((c) => (c.pct ? (c.value / 100) * 255 : c.value));
-    if (ch.some((c) => c < 0 || c > 255)) return null;
-    const v = ch.map((c) => Number(fmt(c)));
-    return { css: fnCss('rgb', v.join(' '), alpha), rgb: v.map((c) => c / 255) as Rgb, alpha };
-  }
-  if (name.startsWith('hsl')) {
-    const h = hue(x);
-    if (h === null || y.deg || z.deg) return null;
-    const [sat, light] = [y.value, z.value];
-    if (sat < 0 || sat > 100 || light < 0 || light > 100) return null;
-    const [hh, ss, ll] = [Number(fmt(h)), Number(fmt(sat)), Number(fmt(light))];
-    return { css: fnCss('hsl', `${hh} ${ss}% ${ll}%`, alpha), rgb: hslRgb(hh, ss / 100, ll / 100), alpha };
-  }
-  if (x.deg || y.deg) return null;
-  const L = x.pct ? x.value / 100 : x.value;
-  const C = y.pct ? (y.value / 100) * 0.4 : y.value;
-  const H = hue(z);
-  if (L < 0 || L > 1 || C < 0 || C > 0.5 || H === null) return null;
-  const [l, c, h] = [Number(fmt(L)), Number(fmt(C)), Number(fmt(H))];
-  return { css: fnCss('oklch', `${l} ${c} ${h}`, alpha), rgb: oklchRgb(l, c, h), alpha };
+  if (name.startsWith('rgb')) return parseRgb(x, y, z, alpha);
+  if (name.startsWith('hsl')) return parseHsl(x, y, z, alpha);
+  return parseOklch(x, y, z, alpha);
 }
 
 export function parseColor(value: unknown): Color | null {

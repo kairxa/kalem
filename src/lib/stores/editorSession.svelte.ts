@@ -1,74 +1,15 @@
-import { Annotation, ChangeSet, EditorState, Prec, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
-import { isolateHistory } from '@codemirror/commands';
+import { EditorState, Prec, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { ipc, KalemError, type DocChange, type ExternalChange } from '../ipc';
-import { t, type MessageKey } from '../i18n';
-import { applyEditorMode, editorExtensions, emptyState, lineBreakOf, lineSeparatorFor } from '../editor/setup';
-import { clampSelectionPastPrefixes } from '../editor/extensions/marks';
+import { ipc, type DocChange, type ExternalChange } from '../ipc';
+import { applyEditorMode, editorExtensions, emptyState } from '../editor/setup';
 import { HeldSceneInput, replaySceneInput } from '../editor/heldSceneInput';
-import { binder } from './binder.svelte';
-import { stats } from './stats.svelte';
 import { ui } from './ui.svelte';
 import { isMobileOs } from '../platform';
 import { later } from '../timers';
 import type { SyncSaveStamp } from '../ipc/types/SyncSaveStamp';
+import { applySaveFailure, applySessionChanges, applyWrittenDoc, AUTOSAVE_MAX_MS, AUTOSAVE_MS, buildRebaseSpec, buildReplaceBodySpec, computeSelectionOffsets, createDocState, DISCARD_WINDOW_MS, dispatchDocSelection, fromDisk, handleExternalChange, notifyCloseRefused, SAVE_HINT, saveErrorOf, saveRecoveryCopy, SECURE_MS, sleep, toastWriteConflict, UNSAVED_AFTER, type DocEntry, type SyncSessionHost } from './editorSessionHelpers';
 
-export const AUTOSAVE_MS = 1000;
-export const AUTOSAVE_MAX_MS = 2000;
-export const UNSAVED_AFTER = 3;
-const RETRY_MAX_MS = 30_000;
-export const SECURE_MS = 3000;
-export const DISCARD_WINDOW_MS = 10_000;
-
-type SaveState = 'saved' | 'dirty' | 'saving' | 'unsaved';
-export type SaveError = 'locked' | 'disk_full' | 'permission' | 'missing' | 'other';
-
-export interface DocEntry {
-  id: string;
-  title: string;
-  hash: string;
-  dirty: boolean;
-  failures: number;
-  save: SaveState;
-  error: SaveError | null;
-  orphan: boolean;
-}
-
-const fromDisk = Annotation.define<boolean>();
-
-export const SAVE_HINT: Record<SaveError, MessageKey> = {
-  locked: 'save.hint.locked',
-  disk_full: 'save.hint.diskFull',
-  permission: 'save.hint.permission',
-  missing: 'save.hint.missing',
-  other: 'save.hint.other',
-};
-
-export function saveErrorOf(e: unknown): SaveError {
-  if (!(e instanceof KalemError)) return 'other';
-  if (e.kind === 'busy') return 'locked';
-  if (e.kind === 'not_found') return 'missing';
-  if (e.kind !== 'io') return 'other';
-  const m = e.message.toLowerCase();
-  if (/os error (28|39|112)\b|no space|disk full|not enough space/.test(m)) return 'disk_full';
-  if (/os error (1|5|13|30)\b|permission denied|access is denied|read-only/.test(m)) return 'permission';
-  return 'other';
-}
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function minimalChange(a: string, b: string): { from: number; to: number; insert: string }[] {
-  if (a === b) return [];
-  let start = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  let endA = a.length;
-  let endB = b.length;
-  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
-    endA--;
-    endB--;
-  }
-  return [{ from: start, to: endA, insert: b.slice(start, endB) }];
-}
+export { AUTOSAVE_MAX_MS, AUTOSAVE_MS, DISCARD_WINDOW_MS, SAVE_HINT, saveErrorOf, SECURE_MS, UNSAVED_AFTER };
 
 export class EditorSession {
   syncSave = $state.raw<SyncSaveStamp | null>(null);
@@ -164,16 +105,7 @@ export class EditorSession {
   }
 
   #createState(id: string, body: string): EditorState {
-    const state = EditorState.create({
-      doc: body,
-      extensions: [
-        this.#extensions(id),
-        lineSeparatorFor(body),
-        this.#holdEditorInput,
-      ],
-    });
-    const selection = clampSelectionPastPrefixes(state, true);
-    return selection ? state.update({ selection, annotations: Transaction.addToHistory.of(false) }).state : state;
+    return createDocState(body, this.#extensions(id), this.#holdEditorInput);
   }
 
   isOpen(id: string): boolean {
@@ -307,14 +239,8 @@ export class EditorSession {
     const allowDiscard = opts.allowDiscard ?? true;
     const unsafe = await this.secure();
     if (unsafe.length && (!allowDiscard || Date.now() > this.#discardUntil)) {
-      const titles = unsafe.map((id) => `“${this.docs[id]?.title ?? id}”`).join(', ');
-      const message = t('toast.closeRefused', { titles });
-      if (!allowDiscard) {
-        opts.onCloseRefused?.(message);
-        return false;
-      }
-      this.#discardUntil = Date.now() + DISCARD_WINDOW_MS;
-      ui.toast(`${message} ${t('toast.closeRefusedDiscard')}`, 'error', { key: 'close-refused', ms: DISCARD_WINDOW_MS });
+      const until = notifyCloseRefused(unsafe, this.docs, allowDiscard, opts.onCloseRefused);
+      if (until !== null) this.#discardUntil = until;
       return false;
     }
     this.#discardUntil = 0;
@@ -350,15 +276,9 @@ export class EditorSession {
     const entry = this.docs[id];
     const body = this.bodyOf(id);
     if (!entry || body === undefined) return null;
-    try {
-      const path = await ipc.recoverySave(id, entry.title, body);
-      this.#recovered.set(id, body);
-      ui.toast(t('toast.recovered', { title: entry.title, path }), 'warn', { ms: 0 });
-      return path;
-    } catch (e) {
-      console.warn('[kalem] recovery_save failed', id, e);
-      return null;
-    }
+    const path = await saveRecoveryCopy(id, entry.title, body);
+    if (path !== null) this.#recovered.set(id, body);
+    return path;
   }
 
   setTitle(id: string, title: string): void {
@@ -484,34 +404,14 @@ export class EditorSession {
     if (this.docs[id] !== entry) return;
     switch (res.kind) {
       case 'written':
-        if (res.sync_save && (this.syncSave?.instance !== res.sync_save.instance ||
-          res.sync_save.generation > this.syncSave.generation)) this.syncSave = res.sync_save;
-        entry.hash = res.hash;
-        this.#base.set(id, body);
-        entry.failures = 0;
-        binder.setCounts(id, res.counts);
-        stats.refreshSoon();
-        for (const fn of this.#saved) fn(id);
-        if (entry.error) ui.dismissKey(`save:${id}`);
-        entry.error = null;
-        if (this.bodyOf(id) === body) {
-          entry.dirty = false;
-          entry.save = 'saved';
-        } else {
-          entry.save = 'dirty';
-          this.schedule(id);
-        }
+        applyWrittenDoc(entry, id, res, this.syncSave, (s) => (this.syncSave = s), () => this.#base.set(id, body), this.#saved, () => this.bodyOf(id) === body, () => this.schedule(id));
         return;
       case 'busy':
         this.#failed(entry, null);
         return;
       case 'conflict':
         entry.hash = res.theirs_hash;
-        ui.toast(t('toast.conflict'), 'warn', {
-          ms: 0,
-          title: res.saved_to,
-          action: { label: t('toast.conflictCompare'), run: () => ui.openConflict?.(res.saved_to.slice(res.saved_to.lastIndexOf('/') + 1)) },
-        });
+        toastWriteConflict(res.saved_to);
         if (attempt === 0) return this.#write(id, 1);
         this.#failed(entry, null);
         return;
@@ -519,99 +419,35 @@ export class EditorSession {
   }
 
   #failed(entry: DocEntry, error: unknown): void {
-    entry.failures += 1;
-    if (error === null) {
-      entry.error = 'locked';
-      entry.save = entry.failures >= UNSAVED_AFTER ? 'unsaved' : 'dirty';
-      this.schedule(entry.id, AUTOSAVE_MS, true);
-      return;
-    }
-    const kind = saveErrorOf(error);
-    console.warn('[kalem] save failed', entry.id, error);
-    if (entry.error !== kind) {
-      const reason = t(SAVE_HINT[kind]);
-      ui.toast(t('toast.saveFailed', { title: entry.title, reason }), 'error', { key: `save:${entry.id}`, ms: 0 });
-    }
-    entry.error = kind;
-    entry.save = 'unsaved';
-    this.schedule(entry.id, Math.min(AUTOSAVE_MS * 2 ** (entry.failures - 1), RETRY_MAX_MS), true);
+    applySaveFailure(entry, error, (id, ms, retry) => this.schedule(id, ms, retry));
   }
 
-  async external(change: ExternalChange): Promise<void> {
-    if (change.kind === 'tree_changed') return;
-    const entry = this.docs[change.id];
-    if (!entry) return;
-    if (change.kind === 'doc_removed') {
-      if (this.close(change.id)) return;
-      entry.orphan = true;
-      entry.error = 'missing';
-      entry.save = 'unsaved';
-      this.#clearTimer(change.id);
-      ui.dismissKey(`save:${change.id}`);
-      await this.#recover(change.id);
-      return;
-    }
-    if (change.hash === entry.hash) return;
-    if (entry.dirty) {
-      ui.toast(t('toast.externalDirty', { title: entry.title }), 'warn', { key: `disk-dirty:${change.id}`, ms: 0 });
-      return;
-    }
-    let read;
-    try {
-      read = await ipc.docRead(change.id);
-    } catch (e) {
-      if (this.docs[change.id] === entry) ui.report(e);
-      return;
-    }
-    const now = this.docs[change.id];
-    if (!now || now !== entry) return;
-    if (now.dirty) {
-      ui.toast(t('toast.externalDirty', { title: now.title }), 'warn', { key: `disk-dirty:${change.id}`, ms: 0 });
-      return;
-    }
-    this.#replaceBody(change.id, read.body);
-    this.#base.set(change.id, read.body);
-    now.hash = read.hash;
-    now.title = read.meta.title;
+  #syncHost(): SyncSessionHost {
+    return {
+      docOf: (id) => this.docs[id],
+      bodyOf: (id) => this.bodyOf(id),
+      close: (id) => this.close(id),
+      clearTimer: (id) => this.#clearTimer(id),
+      recover: (id) => this.#recover(id),
+      replaceBody: (id, body, undoable) => this.#replaceBody(id, body, undoable),
+      setBase: (id, body) => void this.#base.set(id, body),
+      getBase: (id) => this.#base.get(id),
+      waitInflight: (id) => this.#inflight.get(id),
+      rebase: (id, base, disk) => this.#rebase(id, base, disk),
+      markDirtyNow: (id) => {
+        this.#dirtySince.set(id, Date.now());
+        this.schedule(id);
+      },
+      clearDirtySince: (id) => void this.#dirtySince.delete(id),
+    };
   }
 
-  async applyChanges(changes: readonly DocChange[]): Promise<void> {
-    for (const change of changes) {
-      binder.setCounts(change.id, change.counts);
-      const before = this.docs[change.id];
-      if (!before) continue;
-      let read;
-      try {
-        read = await ipc.docRead(change.id);
-      } catch (e) {
-        if (this.docs[change.id] === before) ui.report(e);
-        continue;
-      }
-      if (this.docs[change.id] !== before) continue;
-      await this.#inflight.get(change.id);
-      const entry = this.docs[change.id];
-      if (!entry || entry !== before) continue;
-      const base = this.#base.get(change.id);
-      const typed = base !== undefined && this.bodyOf(change.id) !== base;
-      this.#base.set(change.id, read.body);
-      entry.hash = read.hash;
-      entry.title = read.meta.title;
-      entry.failures = 0;
-      entry.error = null;
-      if (typed && this.#rebase(change.id, base, read.body)) {
-        entry.dirty = true;
-        entry.save = 'dirty';
-        this.#dirtySince.set(change.id, Date.now());
-        this.schedule(change.id);
-        continue;
-      }
-      this.#clearTimer(change.id);
-      this.#dirtySince.delete(change.id);
-      this.#replaceBody(change.id, read.body, true);
-      entry.dirty = false;
-      entry.save = 'saved';
-    }
-    if (changes.length) stats.refreshSoon();
+  external(change: ExternalChange): Promise<void> {
+    return handleExternalChange(this.#syncHost(), change);
+  }
+
+  applyChanges(changes: readonly DocChange[]): Promise<void> {
+    return applySessionChanges(this.#syncHost(), changes);
   }
 
   rebased(id: string, body: string, hash: string): void {
@@ -625,16 +461,9 @@ export class EditorSession {
 
   #rebase(id: string, base: string, disk: string): boolean {
     const state = this.stateOf(id);
-    if (!state || lineBreakOf(disk) !== state.lineBreak) return false;
-    const a = state.toText(base).toString();
-    const typed = ChangeSet.of(minimalChange(a, state.doc.toString()), a.length);
-    const diskChange = ChangeSet.of(minimalChange(a, state.toText(disk).toString()), a.length);
-    const spec: TransactionSpec = {
-      changes: diskChange.map(typed),
-      annotations: [fromDisk.of(true), Transaction.addToHistory.of(true), isolateHistory.of('full')],
-    };
-    if (id === this.activeId && this.#view) this.#view.dispatch(spec);
-    else this.#states.set(id, state.update(spec).state);
+    const spec = state ? buildRebaseSpec(state, base, disk) : null;
+    if (!spec) return false;
+    this.update(id, spec);
     return true;
   }
 
@@ -676,43 +505,22 @@ export class EditorSession {
 
   #selectRange(id: string, from: number, to: number, origin?: 'search'): void {
     if (this.activeId !== id || !this.#view) return;
-    const raw = this.bodyOf(id) ?? '';
-    const pos = (offset: number) => {
-      const before = raw.slice(0, offset);
-      return Math.min(this.#view!.state.doc.length, offset - (before.match(/\r\n/g)?.length ?? 0));
-    };
-    const anchor = pos(from);
-    const head = pos(to);
-    if (origin === 'search') {
-      this.#searchSelection = { id, from: anchor, to: head };
-      this.#view.dispatch({
-        selection: { anchor, head },
-        effects: EditorView.scrollIntoView(anchor, { y: 'nearest', yMargin: 96 }),
-        annotations: Transaction.userEvent.of('select.search'),
-      });
-    } else {
-      this.#searchSelection = null;
-      this.#view.dispatch({ selection: { anchor, head }, effects: EditorView.scrollIntoView(anchor, { y: 'center' }) });
-    }
+    const { anchor, head } = computeSelectionOffsets(this.bodyOf(id) ?? '', this.#view.state.doc.length, from, to);
+    this.#searchSelection = origin === 'search' ? { id, from: anchor, to: head } : null;
+    dispatchDocSelection(this.#view, anchor, head, origin);
   }
 
   #replaceBody(id: string, body: string, undoable = false): void {
     const state = this.stateOf(id);
     if (!state) return;
-    if (lineBreakOf(body) !== state.lineBreak) {
+    const spec = buildReplaceBodySpec(state, body, undoable);
+    if (spec === 'recreate') {
       const fresh = this.#createState(id, body);
       if (id === this.activeId && this.#view) this.#show(fresh);
       else this.#states.set(id, fresh);
       return;
     }
-    const changes = minimalChange(state.doc.toString(), state.toText(body).toString());
-    if (!changes.length) return;
-    const spec: TransactionSpec = {
-      changes,
-      annotations: [fromDisk.of(true), Transaction.addToHistory.of(undoable), ...(undoable ? [isolateHistory.of('full')] : [])],
-    };
-    if (id === this.activeId && this.#view) this.#view.dispatch(spec);
-    else this.#states.set(id, state.update(spec).state);
+    if (spec) this.update(id, spec);
   }
 
   #stashActive(): void {

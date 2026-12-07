@@ -217,80 +217,91 @@ class PacksStore {
     if (!enOn && !idOn) return;
     const epoch = this.#epoch;
     this.#initPackKey = packKey;
-    this.#initPromise = (async () => {
-      let retry = false;
-      try {
-        this.workerError = null;
-        const [{ GrammarClient }, enRes, idRes] = await Promise.all([
-          import('../writing/grammar'),
-          enOn ? Promise.allSettled([ipc.packWasmBytes('en-grammar')]).then((r) => r[0]) : Promise.resolve(null),
-          idOn ? Promise.allSettled([ipc.packGrammarJson('id-grammar')]).then((r) => r[0]) : Promise.resolve(null),
-        ]);
-        if (epoch !== this.#epoch) return;
-        const wasmBase64 = enRes && enRes.status === 'fulfilled' ? enRes.value : null;
-        const idGrammarJson = idRes && idRes.status === 'fulfilled' ? idRes.value : null;
-        const errors: string[] = [];
-        if (enRes && enRes.status === 'rejected') {
-          errors.push(enRes.reason instanceof Error ? enRes.reason.message : String(enRes.reason));
-        }
-        if (idRes && idRes.status === 'rejected') {
-          errors.push(idRes.reason instanceof Error ? idRes.reason.message : String(idRes.reason));
-        }
-        if (wasmBase64 === null && idGrammarJson === null) {
-          throw new Error(errors.join('; ') || 'Grammar pack failed to load');
-        }
-        if (errors.length > 0) {
-          this.workerError = errors.join('; ');
-        }
-        const cfg = this.#buildConfig();
-        this.#lastConfigKey = JSON.stringify(cfg);
-        const client = new GrammarClient(
-          (res) => {
-            if (this.#client !== client) return;
-            this.#onLints(res.docId, res.seq, res.lints, res.skippedIndonesian);
-          },
-          (msg) => {
-            if (this.#client !== client) return;
-            this.workerError = msg;
-            this.workerReady = false;
-            this.#client = null;
-            this.#loadedPackKey = '';
-            if (!this.#recoveredOnce && this.hasGrammarPack && settings.grammarEnabled) {
-              this.#recoveredOnce = true;
-              this.syncGrammar();
-            } else {
-              this.#failedVersion = packKey;
-            }
-          },
-        );
-        this.#client = client;
-        await client.init(wasmBase64, idGrammarJson, cfg);
-        if (epoch !== this.#epoch || this.#client !== client) {
-          client.terminate();
-          return;
-        }
-        this.#loadedPackKey = packKey;
-        this.#failedVersion = null;
-        this.workerReady = true;
-      } catch (e) {
-        if (epoch !== this.#epoch) return;
-        this.workerError = e instanceof Error ? e.message : String(e);
-        this.workerReady = false;
-        this.#loadedPackKey = '';
-        this.#client?.terminate();
-        this.#client = null;
-        retry = !this.#recoveredOnce && this.hasGrammarPack && settings.grammarEnabled;
-        if (retry) this.#recoveredOnce = true;
-        else this.#failedVersion = packKey;
-      } finally {
-        if (epoch === this.#epoch) {
-          this.#initPromise = null;
-          this.#initPackKey = '';
-        }
-      }
-      if (retry && epoch === this.#epoch) this.syncGrammar();
-    })();
+    this.#initPromise = this.#runWorkerInit(packKey, enOn, idOn, epoch);
     return this.#initPromise;
+  }
+
+  async #loadGrammarAssets(enOn: boolean, idOn: boolean) {
+    const [{ GrammarClient }, enRes, idRes] = await Promise.all([
+      import('../writing/grammar'),
+      enOn ? Promise.allSettled([ipc.packWasmBytes('en-grammar')]).then((r) => r[0]) : Promise.resolve(null),
+      idOn ? Promise.allSettled([ipc.packGrammarJson('id-grammar')]).then((r) => r[0]) : Promise.resolve(null),
+    ]);
+    const wasmBase64 = enRes && enRes.status === 'fulfilled' ? enRes.value : null;
+    const idGrammarJson = idRes && idRes.status === 'fulfilled' ? idRes.value : null;
+    const errors: string[] = [];
+    for (const res of [enRes, idRes]) {
+      if (res && res.status === 'rejected') {
+        errors.push(res.reason instanceof Error ? res.reason.message : String(res.reason));
+      }
+    }
+    return { GrammarClient, wasmBase64, idGrammarJson, errors };
+  }
+
+  #onWorkerCrash(client: GrammarClient, packKey: string, msg: string): void {
+    if (this.#client !== client) return;
+    this.workerError = msg;
+    this.workerReady = false;
+    this.#client = null;
+    this.#loadedPackKey = '';
+    if (!this.#recoveredOnce && this.hasGrammarPack && settings.grammarEnabled) {
+      this.#recoveredOnce = true;
+      this.syncGrammar();
+    } else {
+      this.#failedVersion = packKey;
+    }
+  }
+
+  #handleWorkerInitError(packKey: string, e: unknown): boolean {
+    this.workerError = e instanceof Error ? e.message : String(e);
+    this.workerReady = false;
+    this.#loadedPackKey = '';
+    this.#client?.terminate();
+    this.#client = null;
+    const retry = !this.#recoveredOnce && this.hasGrammarPack && settings.grammarEnabled;
+    if (retry) this.#recoveredOnce = true;
+    else this.#failedVersion = packKey;
+    return retry;
+  }
+
+  async #runWorkerInit(packKey: string, enOn: boolean, idOn: boolean, epoch: number): Promise<void> {
+    let retry = false;
+    try {
+      this.workerError = null;
+      const { GrammarClient, wasmBase64, idGrammarJson, errors } = await this.#loadGrammarAssets(enOn, idOn);
+      if (epoch !== this.#epoch) return;
+      if (wasmBase64 === null && idGrammarJson === null) {
+        throw new Error(errors.join('; ') || 'Grammar pack failed to load');
+      }
+      if (errors.length > 0) this.workerError = errors.join('; ');
+      const cfg = this.#buildConfig();
+      this.#lastConfigKey = JSON.stringify(cfg);
+      const client = new GrammarClient(
+        (res) => {
+          if (this.#client !== client) return;
+          this.#onLints(res.docId, res.seq, res.lints, res.skippedIndonesian);
+        },
+        (msg) => this.#onWorkerCrash(client, packKey, msg),
+      );
+      this.#client = client;
+      await client.init(wasmBase64, idGrammarJson, cfg);
+      if (epoch !== this.#epoch || this.#client !== client) {
+        client.terminate();
+        return;
+      }
+      this.#loadedPackKey = packKey;
+      this.#failedVersion = null;
+      this.workerReady = true;
+    } catch (e) {
+      if (epoch !== this.#epoch) return;
+      retry = this.#handleWorkerInitError(packKey, e);
+    } finally {
+      if (epoch === this.#epoch) {
+        this.#initPromise = null;
+        this.#initPackKey = '';
+      }
+    }
+    if (retry && epoch === this.#epoch) this.syncGrammar();
   }
 
   #shutdownWorker(): void {
