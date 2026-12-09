@@ -300,6 +300,9 @@ class BinderStore {
         synopsis: meta.synopsis,
         keywords: [...meta.keywords],
         meta: { ...meta.meta },
+        doc_type: meta.doc_type ?? null,
+        compile: meta.compile,
+        ...(meta.comic ? { comic: { ...meta.comic } } : { comic: undefined }),
       }));
     }
     collections.refreshSoon();

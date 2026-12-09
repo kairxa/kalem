@@ -34,6 +34,7 @@ mod safety;
 mod scale;
 mod search;
 mod stats;
+mod storyboard;
 mod themes;
 mod timeline;
 mod trash;

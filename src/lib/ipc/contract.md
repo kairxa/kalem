@@ -1646,3 +1646,16 @@ The frontend calls `doc_write` for every dirty doc on: 1 s debounce after the la
 **Restart to update** (M10): `flushDrafts()`, then `editorSession.closeAll({ allowDiscard: false })`, which never discards (a second click within 10 s doesn't either: `update.restartRefused` shows and nothing installs), then the settings store is saved and `update_install` called. The page does not call `project_close` (Rust closes the project). If `update_install` answers with `failure: install`, the page reopens the project it had open. The scheduler: unless the status is `disabled` (then no timer at all), `update_check(false)` 60 s after launch and then hourly; Rust applies the gate.
 
 **Letting go of a buffer** (window close, project close or switch, trash): flush with retries for up to 3 s (even mid-composition), then `recovery_save` whatever still failed. If even that fails, nothing closes and an error toast says so; closing again within 10 s discards. Save errors other than `busy` show one keyed toast per doc with the cause (locked, disk full, permission, missing) and retry with backoff (1 s, 2 s, 4 s … 30 s).
+
+### Storyboard (0.2.0, Issue #18)
+
+| Command | Wrapper | Args | Returns | Notes / errors |
+|---|---|---|---|---|
+| `project_storyboard_set` | `projectStoryboardSet(defaults)` | `defaults: StoryboardDefaults` (`format`, `first_page_side`, `page_target` in `1..=500`) | `StoryboardDefaults` | `no_project`, `invalid`, `io`. Patches `storyboard:` in `kalem.yaml` in place when possible, preserving unknown keys |
+| `storyboard_prev_chapter_end` | `storyboardPrevChapterEnd(docId)` | `docId: string` | `PrevChapterEnd \| null` | `no_project`, `not_found`. Finds the preceding `type: comic` doc in manuscript order and returns `{ title, side, folio }` for the next chapter |
+
+Extensions to existing DTOs and commands:
+- `project_create` accepts optional `template?: "novel" | "comic"` and `lang?: string`; `"comic"` writes `storyboard:` defaults, comic statuses (`outline`, `rough`, `pencils`, `inks`, `lettered`, `done`), and a starter `type: comic` (`compile: false`) chapter.
+- `ProjectInfo` gains optional `storyboard?: StoryboardDefaults`.
+- `BinderNode` gains optional `comic?: ComicDocMeta`; `DocMeta` gains optional `doc_type`, `compile` (default `true`), and optional `comic` resolved via `DocStore::meta_of`.
+- `MetaPatch` gains optional nullable `doc_type` and optional `comic?: ComicMetaPatch` (ignored on folders; `first_folio` clamped to `1..=9999`, `page_target` to `1..=500`). Creating or switching a doc to `type: comic` writes explicit `compile: false` unless `compile` is explicitly provided; switching a doc away from `type: comic` clears `compile` unless `compile` is explicitly provided. Prose Compile excludes `doc_type === "comic"` across all scopes. Storyboard AST `from`/`to` offsets are local-only (UTF-8 bytes in Rust, UTF-16 code units in TS/CM6) and never cross IPC.

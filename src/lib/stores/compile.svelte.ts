@@ -71,7 +71,7 @@ export function scopeCount(tree: BinderTree | null, scope: CompileScope, ids?: r
   const walk = (node: BinderNode, left: boolean) => {
     const out = left || node.compile === false;
     if (node.kind === 'folder') node.children.forEach((c) => walk(c, out));
-    else if (out || node.doc_type === 'vn') count.excluded++;
+    else if (out || node.doc_type === 'vn' || node.doc_type === 'comic') count.excluded++;
     else count.docs++;
   };
   if (scope.kind === 'manuscript') {
@@ -88,7 +88,7 @@ export function scopeCount(tree: BinderTree | null, scope: CompileScope, ids?: r
   const state = new Map<string, boolean>();
   const mark = (node: BinderNode, left: boolean) => {
     const out = left || node.compile === false;
-    if (node.kind === 'doc') state.set(node.id, !out && node.doc_type !== 'vn');
+    if (node.kind === 'doc') state.set(node.id, !out && node.doc_type !== 'vn' && node.doc_type !== 'comic');
     node.children.forEach((c) => mark(c, out));
   };
   tree.manuscript.children.forEach((c) => mark(c, false));

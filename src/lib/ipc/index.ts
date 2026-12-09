@@ -119,6 +119,9 @@ import type { TimelineEvent } from './types/TimelineEvent';
 import type { TimelineScenePatch } from './types/TimelineScenePatch';
 import type { TimelineSnapshot } from './types/TimelineSnapshot';
 import type { TimelineEventPatch } from './types/TimelineEventPatch';
+import type { PrevChapterEnd } from './types/PrevChapterEnd';
+import type { ProjectTemplate } from './types/ProjectTemplate';
+import type { StoryboardDefaults } from './types/StoryboardDefaults';
 import type { CommandName } from './types/commands';
 import type { AiCommandName } from './types/ai-commands';
 import type { SyncCommandName } from './types/sync-commands';
@@ -219,6 +222,7 @@ export type { ClipFailure } from './types/ClipFailure';
 export type { PackFailure } from './types/PackFailure';
 export type { PackInfo } from './types/PackInfo';
 export type { PackId, PacksStatus, ThesaurusResult };
+export type { PrevChapterEnd, ProjectTemplate, StoryboardDefaults };
 export type { RevisionEnded, RevisionMarks, RevisionStatus, ResearchAdded, ResearchCreated, ResearchListing, ResearchRemoved, WebClipResult };
 export type {
   Alias,
@@ -443,7 +447,13 @@ export async function call<T>(cmd: CommandName | AiCommandName | SyncCommandName
 }
 
 export const ipc = {
-  projectCreate: (path: string, title: string) => call<ProjectSnapshot>('project_create', { path, title }),
+  projectCreate: (path: string, title: string, template?: ProjectTemplate | null, lang?: string | null) =>
+    call<ProjectSnapshot>('project_create', {
+      path,
+      title,
+      ...(template ? { template } : {}),
+      ...(lang ? { lang } : {}),
+    }),
   projectOpen: (path: string) => call<ProjectSnapshot>('project_open', { path }),
   projectClose: () => call<void>('project_close'),
   projectFlush: () => call<void>('project_flush'),
@@ -620,6 +630,11 @@ export const ipc = {
   packRuleRestore: (rule: string) => call<PacksStatus>('pack_rule_restore', { rule }),
   thesaurusLookup: (word: string, lang?: 'en' | 'id' | null) =>
     call<ThesaurusResult>('thesaurus_lookup', lang ? { word, lang } : { word }),
+
+  projectStoryboardSet: (defaults: StoryboardDefaults) =>
+    call<StoryboardDefaults>('project_storyboard_set', { defaults }),
+  storyboardPrevChapterEnd: (docId: string) =>
+    call<PrevChapterEnd | null>('storyboard_prev_chapter_end', { docId }),
 } as const;
 
 export function on<T>(name: string, cb: (payload: T) => void): Promise<UnlistenFn> {

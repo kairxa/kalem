@@ -211,8 +211,13 @@ pub fn from_project(p: &Project, fs: &dyn ProjectFs) -> Result<Book> {
     }
     let mut scenes = Vec::with_capacity(nodes.len());
     for n in nodes {
-        let Some(body) = body_of(fs, &root, &n.path) else {
+        let Some(raw_body) = body_of(fs, &root, &n.path) else {
             continue;
+        };
+        let body = if n.doc_type.as_deref() == Some("comic") {
+            crate::core::storyboard::strip_for_ai(&raw_body)
+        } else {
+            raw_body
         };
         let mut m = mentions.remove(&n.id).unwrap_or_default();
         m.sort();

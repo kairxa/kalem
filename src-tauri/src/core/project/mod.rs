@@ -7,6 +7,7 @@ pub mod codex;
 pub mod collections;
 pub mod compile;
 pub mod conflicts;
+mod create;
 pub mod family;
 pub mod fields;
 pub mod format;
@@ -24,6 +25,7 @@ pub mod revision;
 pub(crate) mod settle;
 #[cfg(all(test, unix))]
 mod settle_tests;
+pub mod storyboard;
 #[cfg(feature = "sync")]
 pub mod syncapply;
 pub mod syncroot;
@@ -42,9 +44,11 @@ use std::time::{Duration, SystemTime};
 
 use unicode_normalization::UnicodeNormalization;
 
+#[cfg(feature = "sync")]
+use self::format::KALEM_DIR;
 use self::format::{
-    CONFLICTS_DIR, FOLDER_FILE, FolderFile, Front, GITATTRIBUTES, GITIGNORE, KALEM_DIR, MANUSCRIPT,
-    PROJECT_FILE, ProjectFile, RECOVERY_DIR, TRASH, from_yaml,
+    CONFLICTS_DIR, FOLDER_FILE, FolderFile, Front, PROJECT_FILE, ProjectFile, RECOVERY_DIR,
+    from_yaml,
 };
 use crate::core::fs::{Entry, ProjectFs, StdFs, WatchGuard, io_err, is_busy};
 use crate::core::model::{
@@ -574,7 +578,7 @@ impl Drop for Project {
     }
 }
 
-fn anchor_new_root(fs: &Arc<dyn ProjectFs>, root: &Path) {
+pub(super) fn anchor_new_root(fs: &Arc<dyn ProjectFs>, root: &Path) {
     let mut dir = root;
     while let Some(parent) = dir.parent() {
         if fs.sync_dir(parent).is_err() {
@@ -590,58 +594,8 @@ fn anchor_new_root(fs: &Arc<dyn ProjectFs>, root: &Path) {
 }
 
 impl Project {
-    pub fn create(root: &Path, title: &str) -> Result<Project> {
-        Self::create_with(Arc::new(StdFs), root, title)
-    }
-
     pub fn open(root: &Path) -> Result<Project> {
         Self::open_with(Arc::new(StdFs), root)
-    }
-
-    pub fn create_with(fs: Arc<dyn ProjectFs>, root: &Path, title: &str) -> Result<Project> {
-        let title = title.trim();
-        if title.is_empty() {
-            return Err(Error::Invalid("the title is empty".into()));
-        }
-        let mut disk = Disk::new(fs, root);
-        match disk.stat("")? {
-            Some(e) if !e.is_dir || !disk.list("")?.is_empty() => {
-                return Err(Error::AlreadyExists(root.to_path_buf()));
-            }
-            Some(_) => {}
-            None => {
-                disk.mkdir("")?;
-                anchor_new_root(&disk.fs, root);
-            }
-        }
-        let config = ProjectFile::new(ids::new_id(|_| false), title);
-        let manuscript = FolderFile {
-            front: Front {
-                id: Some(ids::new_id(|s| s == config.id)),
-                title: Some("Manuscript".into()),
-                ..Default::default()
-            },
-            order: Vec::new(),
-        };
-        disk.write(PROJECT_FILE, format::to_yaml(&config).as_bytes())?;
-        disk.mkdir(MANUSCRIPT)?;
-        disk.write(
-            &format!("{MANUSCRIPT}/{FOLDER_FILE}"),
-            &manuscript.to_bytes(),
-        )?;
-        disk.mkdir(TRASH)?;
-        disk.write(".gitignore", GITIGNORE.as_bytes())?;
-        disk.write(".gitattributes", GITATTRIBUTES.as_bytes())?;
-        disk.mkdir(KALEM_DIR)?;
-        disk.onedrive =
-            syncroot::onedrive_root(root, &|k| std::env::var(k).ok(), cfg!(windows)).is_some();
-        Self::open_disk(
-            disk,
-            #[cfg(feature = "sync")]
-            Opaque::new(),
-            #[cfg(feature = "sync")]
-            BTreeMap::new(),
-        )
     }
 
     pub fn open_with(fs: Arc<dyn ProjectFs>, root: &Path) -> Result<Project> {
@@ -675,7 +629,7 @@ impl Project {
         disk
     }
 
-    fn open_disk(
+    pub(super) fn open_disk(
         mut disk: Disk,
         #[cfg(feature = "sync")] seed: Opaque,
         #[cfg(feature = "sync")] idents: BTreeMap<String, String>,
@@ -1071,6 +1025,7 @@ impl Inner {
                 synopsis: plot::text_entry(&self.config, "synopsis"),
                 plot: plot::plot_config(&self.config),
                 codex_kinds: self.custom_kinds(),
+                storyboard: crate::core::storyboard::config::read(&self.config),
             },
             tree: self.store.tree(),
         }
@@ -1345,10 +1300,11 @@ impl Inner {
     fn doc_read(&mut self, id: &str) -> Result<DocRead> {
         self.node_fresh(id)?.doc()?;
         self.refresh(id)?;
+        let meta = self.store.meta_of(id)?;
         let node = self.store.get(id)?;
         let doc = node.doc()?;
         Ok(DocRead {
-            meta: node.meta(),
+            meta,
             body: doc.body.clone(),
             hash: doc.hash.clone(),
         })
@@ -1681,12 +1637,18 @@ impl Inner {
     }
 
     fn doc_set_meta(&mut self, id: &str, patch: &MetaPatch) -> Result<DocMeta> {
-        let path = self.store.get(id)?.path.clone();
+        let node = self.store.get(id)?;
+        let path = node.path.clone();
+        let is_folder = node.kind() == NodeKind::Folder;
         let in_step = self.dates_in_step(id, patch)?;
-        let patch = in_step.as_ref().unwrap_or(patch);
-        self.edit_front(id, &path, |f| f.apply(patch))?;
+        let mut effective = in_step.unwrap_or_else(|| patch.clone());
+        if is_folder {
+            effective.doc_type = None;
+            effective.comic = None;
+        }
+        self.edit_front(id, &path, |f| f.apply(&effective))?;
         self.refresh(id)?;
-        Ok(self.store.get(id)?.meta())
+        self.store.meta_of(id)
     }
 
     fn node_rename(&mut self, id: &str, title: &str) -> Result<()> {

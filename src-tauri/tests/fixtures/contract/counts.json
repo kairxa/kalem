@@ -438,6 +438,12 @@
    "body": "see http://x.com/{--a--} now",
    "words": 3,
    "chars": 26
+  },
+  {
+   "name": "Storyboard: spread-meta HTML comment is excluded from counts",
+   "body": "## Spread\n<!-- spread-meta: {\"lead_label\":\"Doors\",\"trail_label\":\"Train\"} -->\nHello world",
+   "words": 3,
+   "chars": 16
   }
  ]
 }

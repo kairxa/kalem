@@ -8,7 +8,9 @@ use tauri_plugin_store::{Store, StoreExt};
 use super::AppState;
 use crate::core::error::ErrorKind;
 use crate::core::fs::{ProjectFs, StdFs};
-use crate::core::model::{AppCapabilities, OpenProgress, ProjectSnapshot, RecentProject};
+use crate::core::model::{
+    AppCapabilities, OpenProgress, ProjectSnapshot, ProjectTemplate, RecentProject,
+};
 use crate::core::project::format::PROJECT_FILE;
 use crate::core::project::{HistoryConfig, Project};
 use crate::core::watch::CoreEvent;
@@ -31,6 +33,8 @@ pub async fn project_create(
     state: State<'_, AppState>,
     path: String,
     title: String,
+    template: Option<ProjectTemplate>,
+    lang: Option<String>,
 ) -> Result<ProjectSnapshot, IpcError> {
     super::history::refresh_sync_roots();
     #[cfg(target_os = "android")]
@@ -51,7 +55,7 @@ pub async fn project_create(
             .join("projects")
             .join(name)
     };
-    let project = Project::create(Path::new(&path), &title)?;
+    let project = Project::create_options(Path::new(&path), &title, template, lang.as_deref())?;
     replace_open(&app, &state, project).await
 }
 

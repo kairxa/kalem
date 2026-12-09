@@ -59,7 +59,7 @@
     "src-tauri/src/core/packs.rs": 1137,
     "src-tauri/src/core/project/conflicts/resolve.rs": 1014,
     "src-tauri/src/core/project/history.rs": 1183,
-    "src-tauri/src/core/project/mod.rs": 1785,
+    "src-tauri/src/core/project/mod.rs": 1749,
     "src-tauri/src/core/project/syncapply/apply.rs": 1541,
     "src-tauri/src/core/sync_model.rs": 1020,
     "src-tauri/src/core/volatile_fs.rs": 1243,

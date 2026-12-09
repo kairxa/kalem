@@ -1,7 +1,14 @@
 import { GUIDE_CHAPTERS, TOPIC_NAMES } from '../lib/help/index';
 import { stemFromTitle } from '../lib/naming';
 import { openable } from '../lib/research/opens';
+import { layoutStoryboard, parseStoryboard } from '../lib/storyboard/index';
 import { localiseSample, type SampleLang } from './mock-sample-lang';
+import type { ComicDocMeta } from '../lib/ipc/types/ComicDocMeta';
+import type { ComicFormat } from '../lib/ipc/types/ComicFormat';
+import type { PageSide } from '../lib/ipc/types/PageSide';
+import type { PrevChapterEnd } from '../lib/ipc/types/PrevChapterEnd';
+import type { ProjectTemplate } from '../lib/ipc/types/ProjectTemplate';
+import type { StoryboardDefaults } from '../lib/ipc/types/StoryboardDefaults';
 import type { BinderNode } from '../lib/ipc/types/BinderNode';
 import type { CheckpointReason } from '../lib/ipc/types/CheckpointReason';
 import type { Version } from '../lib/ipc/types/Version';
@@ -577,9 +584,10 @@ const MUTATING = new Set([
   'family_create', 'codex_family_link', 'codex_family_unlink',
   'board_create', 'board_save', 'board_rename', 'board_delete',
   'timeline_calendar_set', 'timeline_event_create', 'timeline_event_update', 'timeline_event_delete', 'timeline_event_restore', 'timeline_scene_set', 'timeline_codex_set',
+  'project_storyboard_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1392,7 +1400,12 @@ export class MockBackend {
     const s = (k: string) => a[k] as string;
     switch (cmd) {
       case 'project_create':
-        return this.projectCreate(s('path'), s('title'));
+        return this.projectCreate(
+          s('path'),
+          s('title'),
+          (a.template ?? null) as ProjectTemplate | null,
+          typeof a.lang === 'string' ? a.lang : null,
+        );
       case 'project_open':
         return this.projectOpen(s('path'));
       case 'project_close':
@@ -1605,6 +1618,10 @@ export class MockBackend {
         return this.packs.restoreRule(s('rule'));
       case 'thesaurus_lookup':
         return this.packs.lookupThesaurus(s('word'), typeof a.lang === 'string' ? a.lang : null);
+      case 'project_storyboard_set':
+        return this.projectStoryboardSet(a.defaults as StoryboardDefaults);
+      case 'storyboard_prev_chapter_end':
+        return this.storyboardPrevChapterEnd(s('docId'));
       case 'plotlines_set':
         return this.plotlinesSet(a.plotlines as PlotlineDef[]);
       case 'plot_set':
@@ -2376,14 +2393,83 @@ export class MockBackend {
     this.config = { ...this.config, historyLocation: loc };
   }
 
-  private projectCreate(path: string, title: string): ProjectSnapshot {
+  private projectCreate(
+    path: string,
+    title: string,
+    template: ProjectTemplate | null = null,
+    lang: string | null = null,
+  ): ProjectSnapshot {
     if (!path) throw err('invalid', 'path is empty');
     if (!title?.trim()) throw err('invalid', 'title is empty');
     if (this.projects.has(path)) throw err('already_exists', `folder is not empty: ${path}`);
     const p = this.newProject(path, title.trim());
+    const resolvedLang = lang?.trim() === 'id' ? 'id' : 'en';
+    if (lang) p.info.lang = resolvedLang;
+    if (template === 'comic') {
+      p.info.storyboard = { format: 'manga', first_page_side: 'left', page_target: 16 };
+      p.info.statuses = [
+        { id: 'outline', name: null, color: 'nezumi' },
+        { id: 'rough', name: null, color: 'kaki' },
+        { id: 'pencils', name: null, color: 'ai' },
+        { id: 'inks', name: null, color: 'fuji' },
+        { id: 'lettered', name: null, color: 'kuchiba' },
+        { id: 'done', name: null, color: 'koke' },
+      ];
+      const chTitle = resolvedLang === 'id' ? 'Bab 1' : 'Chapter 1';
+      const body =
+        resolvedLang === 'id'
+          ? '\n## Page — Pembuka\n\n### Panel\n[wide] Adegan pembuka bab.\n\n## Page\n\n### Panel\n\n'
+          : '\n## Page — Opening\n\n### Panel\n[wide] Opening beat of the chapter.\n\n## Page\n\n### Panel\n\n';
+      const ch = this.addNode(p, p.rootId, 'doc', chTitle, null, {
+        status: 'outline',
+        type: 'comic',
+        extra: [['compile', false]],
+        body,
+      });
+      ch.name = resolvedLang === 'id' ? 'bab-1.md' : 'chapter-1.md';
+    }
     this.touchRecent(p);
     this.openProject(p);
     return this.snapshot(p);
+  }
+
+  private projectStoryboardSet(defaults: StoryboardDefaults): StoryboardDefaults {
+    const p = this.need();
+    if (!defaults || defaults.page_target < 1 || defaults.page_target > 500) {
+      throw err('invalid', 'storyboard page_target must be between 1 and 500');
+    }
+    p.info.storyboard = { ...defaults };
+    return { ...defaults };
+  }
+
+  private storyboardPrevChapterEnd(docId: string): PrevChapterEnd | null {
+    const p = this.need();
+    this.node(p, docId);
+    const docs: BinderNode[] = [];
+    const walk = (n: BinderNode) => {
+      if (n.kind === 'doc') docs.push(n);
+      else n.children.forEach(walk);
+    };
+    walk(this.binderNode(p, p.rootId));
+    const idx = docs.findIndex((d) => d.id === docId);
+    if (idx <= 0) return null;
+    let prev: BinderNode | null = null;
+    for (let i = idx - 1; i >= 0; i--) {
+      if (docs[i].doc_type === 'comic') {
+        prev = docs[i];
+        break;
+      }
+    }
+    if (!prev) return null;
+    const node = this.node(p, prev.id);
+    const defaults = p.info.storyboard;
+    const format: ComicFormat = prev.comic?.format ?? defaults?.format ?? 'manga';
+    const firstSide: PageSide =
+      prev.comic?.first_page_side ?? defaults?.first_page_side ?? (format === 'manga' ? 'left' : 'right');
+    const firstFolio = prev.comic?.first_folio ?? 1;
+    const parsed = parseStoryboard(node.body);
+    const laid = layoutStoryboard(parsed, format, firstSide, firstFolio, null);
+    return { title: prev.title, side: laid.next_chapter.side, folio: laid.next_chapter.folio };
   }
 
   stageSyncDownload(root: string, title: string, projectId: string | null): boolean {
@@ -3597,6 +3683,16 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     }
     const n = this.addNode(p, parentId, kind, title.trim(), index ?? null, extra);
     if (meta) this.applyPatch(n, meta);
+    if (kind === 'doc') {
+      const inherited = this.inheritedTypeOf(p, parentId);
+      const explicitDocType = meta !== undefined && meta !== null && 'doc_type' in meta;
+      if (!explicitDocType && inherited === 'comic') {
+        n.type = 'comic';
+      }
+      if (n.type?.trim() === 'comic' && (!meta || !('compile' in meta))) {
+        this.setCompileFlag(n, true);
+      }
+    }
     return { id: n.id, tree: this.tree(p) };
   }
 
@@ -3706,7 +3802,7 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       this.busyReads--;
       throw err('busy', `file is busy (held by another program): ${this.path(p, n)}`);
     }
-    return { meta: this.meta(n), body: n.body, hash: hashBody(n.body) };
+    return { meta: this.metaOf(p, n), body: n.body, hash: hashBody(n.body) };
   }
 
   private docWrite(id: string, body: string, baseHash: string): WriteResult {
@@ -3741,7 +3837,8 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
   }
 
   private docSetMeta(id: string, patch: MetaPatch): DocMeta {
-    const n = this.node(this.need(), id);
+    const p = this.need();
+    const n = this.node(p, id);
     if (n.codex) {
       const extra = new Map(n.codex.extra);
       for (const k of ['label', 'status', 'synopsis', 'target'] as const) {
@@ -3756,8 +3853,15 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       }
       n.codex.extra = [...extra];
     }
-    this.applyPatch(n, patch);
-    return this.meta(n);
+    const effectivePatch: MetaPatch = n.kind === 'folder'
+      ? { ...patch, doc_type: undefined, comic: undefined }
+      : patch;
+    if (n.kind === 'folder') {
+      delete effectivePatch.doc_type;
+      delete effectivePatch.comic;
+    }
+    this.applyPatch(n, effectivePatch);
+    return this.metaOf(p, n);
   }
 
   private applyPatch(n: MockNode, patch: MetaPatch): void {
@@ -3770,7 +3874,69 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       if (v === null || v === undefined) delete n.meta[k];
       else n.meta[k] = clone(v);
     }
+    const wasComic = n.type?.trim() === 'comic';
+    if ('doc_type' in patch) {
+      n.type = patch.doc_type?.trim() || null;
+    }
+    const isComic = n.type?.trim() === 'comic';
     if ('compile' in patch) this.setCompileFlag(n, patch.compile === false);
+    else if (!wasComic && isComic) this.setCompileFlag(n, true);
+    else if (wasComic && !isComic) this.setCompileFlag(n, false);
+    if (patch.comic) {
+      const c = patch.comic;
+      if ('format' in c) this.setExtraKey(n, 'comic_format', c.format ?? null);
+      if ('first_page_side' in c) this.setExtraKey(n, 'first_page_side', c.first_page_side ?? null);
+      if ('first_folio' in c) {
+        this.setExtraKey(
+          n,
+          'first_folio',
+          c.first_folio && c.first_folio >= 1 && c.first_folio <= 9999 ? c.first_folio : null,
+        );
+      }
+      if ('page_target' in c) {
+        this.setExtraKey(
+          n,
+          'page_target',
+          c.page_target && c.page_target >= 1 && c.page_target <= 500 ? c.page_target : null,
+        );
+      }
+    }
+  }
+
+  private setExtraKey(n: MockNode, key: string, value: JsonValue | null): void {
+    const extra = (n.extra ?? []).filter(([k]) => k !== key);
+    if (value !== null) extra.push([key, value]);
+    n.extra = extra.length ? extra : undefined;
+  }
+
+  private comicMetaOf(n: MockNode): ComicDocMeta | undefined {
+    const get = (k: string) => n.extra?.find(([ek]) => ek === k)?.[1];
+    const fmt = get('comic_format');
+    const side = get('first_page_side');
+    const folio = get('first_folio');
+    const target = get('page_target');
+    const out: ComicDocMeta = {};
+    if (fmt === 'manga' || fmt === 'comic' || fmt === 'webtoon') out.format = fmt;
+    if (side === 'left' || side === 'right') out.first_page_side = side;
+    if (typeof folio === 'number' && Number.isInteger(folio) && folio >= 1 && folio <= 9999) out.first_folio = folio;
+    if (typeof target === 'number' && Number.isInteger(target) && target >= 1 && target <= 500) out.page_target = target;
+    return Object.keys(out).length ? out : undefined;
+  }
+
+  private inheritedTypeOf(p: MockProject, folderId: string | null): string | null {
+    const chain: MockNode[] = [];
+    let cur = folderId ? p.nodes.get(folderId) : undefined;
+    while (cur) {
+      chain.push(cur);
+      cur = cur.parent ? p.nodes.get(cur.parent) : undefined;
+    }
+    let inherited: string | null = null;
+    for (let i = chain.length - 1; i >= 0; i--) {
+      if (chain[i].kind === 'folder' && chain[i].default_type?.trim()) {
+        inherited = chain[i].default_type!.trim();
+      }
+    }
+    return inherited;
   }
 
   private setCompileFlag(n: MockNode, off: boolean): void {
@@ -3821,7 +3987,7 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
   private walkRoot(p: MockProject): { root: WalkNode; find: (id: string) => WalkNode | undefined } {
     const byId = new Map<string, WalkNode>();
     const mk = (b: BinderNode): WalkNode => {
-      const w: WalkNode = { id: b.id, folder: b.kind === 'folder', skip: !b.compile, vn: b.doc_type === 'vn', children: b.children.map(mk) };
+      const w: WalkNode = { id: b.id, folder: b.kind === 'folder', skip: !b.compile, vn: b.doc_type === 'vn' || b.doc_type === 'comic', children: b.children.map(mk) };
       byId.set(w.id, w);
       return w;
     };
@@ -4707,6 +4873,7 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     const below = n.kind === 'folder' ? (own(n.default_type) ?? inherited) : inherited;
     const children = n.children.map((c) => this.binderNode(p, c, below));
     const counts = n.kind === 'doc' ? countsOf(n.body) : children.reduce((sum, c) => add(sum, c.counts), { words: 0, chars: 0 });
+    const comic = n.kind === 'doc' ? this.comicMetaOf(n) : undefined;
     return {
       id: n.id,
       kind: n.kind,
@@ -4721,6 +4888,7 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       meta: clone(n.meta),
       doc_type: n.kind === 'doc' ? (own(n.type) ?? inherited) : null,
       compile: !n.extra?.some(([k, v]) => k === 'compile' && v === false),
+      ...(comic ? { comic } : {}),
       children,
     };
   }
@@ -4742,7 +4910,9 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     return parts.join('/');
   }
 
-  private meta(n: MockNode): DocMeta {
+  private metaOf(p: MockProject, n: MockNode): DocMeta {
+    const docType = n.kind === 'doc' ? (n.type?.trim() || this.inheritedTypeOf(p, n.parent)) : null;
+    const comic = n.kind === 'doc' ? this.comicMetaOf(n) : undefined;
     return {
       id: n.id,
       title: n.title,
@@ -4753,6 +4923,9 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       target: n.target,
       meta: clone(n.meta),
       trashed_from: n.trashed_from,
+      ...(docType ? { doc_type: docType } : {}),
+      compile: !n.extra?.some(([k, v]) => k === 'compile' && v === false),
+      ...(comic ? { comic } : {}),
     };
   }
 

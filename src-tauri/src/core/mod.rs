@@ -28,6 +28,7 @@ pub mod search;
 pub mod shown;
 pub mod stats;
 pub mod store;
+pub mod storyboard;
 pub mod sync_model;
 pub mod themes;
 pub mod thesaurus;

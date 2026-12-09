@@ -26,6 +26,7 @@ mod research;
 mod revision;
 mod search;
 mod stats;
+mod storyboard;
 #[cfg(feature = "sync")]
 mod sync;
 mod themes;
@@ -221,6 +222,8 @@ commands![
     packs::pack_rule_ignore,
     packs::pack_rule_restore,
     packs::thesaurus_lookup,
+    storyboard::project_storyboard_set,
+    storyboard::storyboard_prev_chapter_end,
   ],
   ai: [
     ai::ai_overview,

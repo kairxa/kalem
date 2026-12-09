@@ -249,6 +249,37 @@ impl DocStore {
         }
     }
 
+    pub fn inherited_type_of(&self, id: &str) -> Option<&str> {
+        let mut chain = Vec::new();
+        let mut cur = Some(id);
+        while let Some(c) = cur {
+            let node = self.nodes.get(c)?;
+            chain.push(node);
+            cur = node.parent.as_deref();
+        }
+        let mut inherited: Option<&str> = None;
+        for node in chain.into_iter().rev() {
+            if node.kind() == NodeKind::Folder {
+                inherited = text_key(node.front(), "default_type").or(inherited);
+            }
+        }
+        inherited
+    }
+
+    pub fn meta_of(&self, id: &str) -> Result<DocMeta> {
+        let n = self.get(id)?;
+        let mut meta = n.meta();
+        if n.kind() == NodeKind::Doc {
+            let own = text_key(n.front(), "type");
+            let inherited = n.parent.as_deref().and_then(|p| self.inherited_type_of(p));
+            meta.doc_type = own.or(inherited).map(str::to_string);
+        } else {
+            meta.doc_type = None;
+            meta.comic = None;
+        }
+        Ok(meta)
+    }
+
     pub fn tree(&self) -> BinderTree {
         BinderTree {
             manuscript: self.view(&self.manuscript, None),
@@ -290,6 +321,10 @@ impl DocStore {
                 .map(|c| c.counts)
                 .fold(Counts::default(), add),
         };
+        let comic = match n.kind() {
+            NodeKind::Doc => front.comic_meta(),
+            NodeKind::Folder => None,
+        };
         BinderNode {
             id: n.id.clone(),
             kind: n.kind(),
@@ -304,6 +339,7 @@ impl DocStore {
             meta: front.meta.clone(),
             doc_type,
             compile: front.extra.get("compile").and_then(|v| v.as_bool()) != Some(false),
+            comic,
             children,
         }
     }

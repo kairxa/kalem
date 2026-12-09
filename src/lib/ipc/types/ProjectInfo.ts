@@ -3,7 +3,8 @@ import type { CodexKindDef } from "./CodexKindDef";
 import type { FieldDef } from "./FieldDef";
 import type { PlotConfig } from "./PlotConfig";
 import type { PlotlineDef } from "./PlotlineDef";
+import type { StoryboardDefaults } from "./StoryboardDefaults";
 import type { TagDef } from "./TagDef";
 import type { Targets } from "./Targets";
 
-export type ProjectInfo = { id: string, title: string, format: number, root: string, lang: string, targets: Targets, labels: Array<TagDef>, statuses: Array<TagDef>, fields: Array<FieldDef>, plotlines: Array<PlotlineDef>, logline: string | null, synopsis: string | null, plot: PlotConfig, codex_kinds: Array<CodexKindDef>, };
+export type ProjectInfo = { id: string, title: string, format: number, root: string, lang: string, targets: Targets, labels: Array<TagDef>, statuses: Array<TagDef>, fields: Array<FieldDef>, plotlines: Array<PlotlineDef>, logline: string | null, synopsis: string | null, plot: PlotConfig, codex_kinds: Array<CodexKindDef>, storyboard?: StoryboardDefaults, };

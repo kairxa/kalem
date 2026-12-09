@@ -13,8 +13,10 @@ use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value as JsonValue;
 
 use crate::core::model::{
-    CountUnit, DocMeta, FieldDef, FieldType, Ink, MetaPatch, PlotlineDef, TagDef, Targets,
+    ComicDocMeta, CountUnit, DocMeta, FieldDef, FieldType, Ink, MetaPatch, PlotlineDef, TagDef,
+    Targets,
 };
+use crate::core::storyboard::config::{format_name, parse_format, parse_side, side_name};
 
 pub const PROJECT_FILE: &str = "kalem.yaml";
 pub const FOLDER_FILE: &str = "_folder.yaml";
@@ -39,6 +41,7 @@ pub const GITATTRIBUTES: &str = include_str!("gitattributes.txt");
 
 pub const DEFAULT_LABELS: &[&str] = &["scene", "chapter", "interlude"];
 pub const DEFAULT_STATUSES: &[&str] = &["todo", "draft", "revised", "done"];
+pub const COMIC_STATUSES: &[&str] = &["outline", "rough", "pencils", "inks", "lettered", "done"];
 
 pub const RESERVED_FIELDS: &[(&str, FieldType)] = &[
     ("pov", FieldType::CodexRef),
@@ -539,8 +542,10 @@ impl TagEntry {
 
 pub fn status_ink(id: &str) -> Ink {
     match id {
-        "draft" => Ink::Ai,
-        "revised" => Ink::Fuji,
+        "draft" | "pencils" => Ink::Ai,
+        "revised" | "inks" => Ink::Fuji,
+        "rough" => Ink::Kaki,
+        "lettered" => Ink::Kuchiba,
         "done" => Ink::Koke,
         _ => Ink::Nezumi,
     }
@@ -783,6 +788,51 @@ pub struct Front {
 }
 
 impl Front {
+    pub fn doc_type(&self) -> Option<String> {
+        self.extra
+            .get(TYPE_KEY)
+            .and_then(JsonValue::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    }
+
+    pub fn compile_included(&self) -> bool {
+        self.extra.get(COMPILE_KEY).and_then(JsonValue::as_bool) != Some(false)
+    }
+
+    pub fn comic_meta(&self) -> Option<ComicDocMeta> {
+        let format = self
+            .extra
+            .get(COMIC_FORMAT_KEY)
+            .and_then(JsonValue::as_str)
+            .and_then(parse_format);
+        let first_page_side = self
+            .extra
+            .get(FIRST_PAGE_SIDE_KEY)
+            .and_then(JsonValue::as_str)
+            .and_then(parse_side);
+        let first_folio = self
+            .extra
+            .get(FIRST_FOLIO_KEY)
+            .and_then(JsonValue::as_u64)
+            .and_then(|n| u32::try_from(n).ok())
+            .filter(|&n| (1..=crate::core::storyboard::engine::MAX_FIRST_FOLIO).contains(&n));
+        let page_target = self
+            .extra
+            .get(PAGE_TARGET_KEY)
+            .and_then(JsonValue::as_u64)
+            .and_then(|n| u32::try_from(n).ok())
+            .filter(|&n| (1..=500).contains(&n));
+        let meta = ComicDocMeta {
+            format,
+            first_page_side,
+            first_folio,
+            page_target,
+        };
+        (!meta.is_empty()).then_some(meta)
+    }
+
     pub fn to_meta(&self, fallback_title: &str) -> DocMeta {
         DocMeta {
             id: self.id.clone().unwrap_or_default(),
@@ -794,6 +844,9 @@ impl Front {
             target: self.target,
             meta: self.meta.clone(),
             trashed_from: self.trashed_from.clone(),
+            doc_type: self.doc_type(),
+            compile: self.compile_included(),
+            comic: self.comic_meta(),
         }
     }
 
@@ -826,6 +879,19 @@ impl Front {
                 None => self.meta.remove(key),
             };
         }
+        let was_comic = self.doc_type().as_deref() == Some("comic");
+        if let Some(v) = &patch.doc_type {
+            match v.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                Some(t) => {
+                    self.extra
+                        .insert(TYPE_KEY.into(), JsonValue::String(t.to_string()));
+                }
+                None => {
+                    self.extra.remove(TYPE_KEY);
+                }
+            }
+        }
+        let is_comic = self.doc_type().as_deref() == Some("comic");
         match patch.compile {
             Some(Some(false)) => {
                 self.extra
@@ -834,7 +900,48 @@ impl Front {
             Some(_) => {
                 self.extra.remove(COMPILE_KEY);
             }
+            None if !was_comic && is_comic => {
+                self.extra
+                    .insert(COMPILE_KEY.into(), JsonValue::Bool(false));
+            }
+            None if was_comic && !is_comic => {
+                self.extra.remove(COMPILE_KEY);
+            }
             None => {}
+        }
+        if let Some(comic) = &patch.comic {
+            if let Some(f) = comic.format {
+                match f {
+                    Some(v) => self.extra.insert(
+                        COMIC_FORMAT_KEY.into(),
+                        JsonValue::String(format_name(v).into()),
+                    ),
+                    None => self.extra.remove(COMIC_FORMAT_KEY),
+                };
+            }
+            if let Some(s) = comic.first_page_side {
+                match s {
+                    Some(v) => self.extra.insert(
+                        FIRST_PAGE_SIDE_KEY.into(),
+                        JsonValue::String(side_name(v).into()),
+                    ),
+                    None => self.extra.remove(FIRST_PAGE_SIDE_KEY),
+                };
+            }
+            if let Some(n) = comic.first_folio {
+                match n.filter(|&v| {
+                    (1..=crate::core::storyboard::engine::MAX_FIRST_FOLIO).contains(&v)
+                }) {
+                    Some(v) => self.extra.insert(FIRST_FOLIO_KEY.into(), v.into()),
+                    None => self.extra.remove(FIRST_FOLIO_KEY),
+                };
+            }
+            if let Some(n) = comic.page_target {
+                match n.filter(|&v| (1..=500).contains(&v)) {
+                    Some(v) => self.extra.insert(PAGE_TARGET_KEY.into(), v.into()),
+                    None => self.extra.remove(PAGE_TARGET_KEY),
+                };
+            }
         }
     }
 
@@ -844,6 +951,11 @@ impl Front {
 }
 
 pub const COMPILE_KEY: &str = "compile";
+pub const TYPE_KEY: &str = "type";
+pub const COMIC_FORMAT_KEY: &str = "comic_format";
+pub const FIRST_PAGE_SIDE_KEY: &str = "first_page_side";
+pub const FIRST_FOLIO_KEY: &str = "first_folio";
+pub const PAGE_TARGET_KEY: &str = "page_target";
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FolderFile {

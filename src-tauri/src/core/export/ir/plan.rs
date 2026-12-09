@@ -174,7 +174,7 @@ impl Walk {
 }
 
 fn left_out(n: &BinderNode) -> bool {
-    !n.compile || n.doc_type.as_deref() == Some("vn")
+    !n.compile || matches!(n.doc_type.as_deref(), Some("vn" | "comic"))
 }
 
 fn doc_count(n: &BinderNode) -> u32 {

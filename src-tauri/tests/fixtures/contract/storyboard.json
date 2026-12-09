@@ -1,0 +1,597 @@
+{
+  "cases": [
+    {
+      "name": "manga_basic_spread_reveal_and_rough",
+      "format": "manga",
+      "first_page_side": "left",
+      "first_folio": 1,
+      "page_target": 16,
+      "codex_names": [],
+      "body": "## Page — Last train\n\n![rough](../_assets/roughs/ch01-p01-a1b2c3d4e5f6.jpg)\n\n### Panel\n[wide] Empty platform under flickering lamps.\nSFX: ZAAAAA (heavy rain)\nREN: The 11:40 isn’t coming.\n\n## Spread — The 11:40 arrives\n<!-- spread-meta: {\"lead_label\":\"Doors\",\"trail_label\":\"The 11:40\",\"rough_side\":\"leading\"} -->\n\n![rough](../_assets/roughs/ch01-sp02-9f8e7d6c5b4a.jpg)\n![prior rough (leading)](../_assets/roughs/ch01-p02-112233445566.jpg)\n![prior rough (trailing)](../_assets/roughs/ch01-p03-778899aabbcc.jpg)\n\n### Panel\n[reveal] [wide] The train slides past the dark canopy.\nREN (whisper): Neither is she.\n  Not even a single headlight.\nCAPTION: That night changed everything.\n\n## Blank\n",
+      "expect": {
+        "has_bom": false,
+        "newline": "lf",
+        "has_conflict_markers": false,
+        "diagnostics": [],
+        "blocks": [
+          {
+            "kind": "page",
+            "label": "Last train",
+            "rough": "../_assets/roughs/ch01-p01-a1b2c3d4e5f6.jpg",
+            "has_reveal": false,
+            "critic_crosses_boundary": false,
+            "panels": [
+              {
+                "label": null,
+                "has_reveal": false,
+                "lines": [
+                  { "kind": "beat", "cues": ["wide"], "text": "Empty platform under flickering lamps." },
+                  { "kind": "sfx", "cues": [], "delimiter": ":", "text": "ZAAAAA (heavy rain)" },
+                  { "kind": "dialogue", "cues": [], "speaker": "REN", "delimiter": ":", "text": "The 11:40 isn’t coming." }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "spread",
+            "label": "The 11:40 arrives",
+            "spread_meta": { "lead_label": "Doors", "trail_label": "The 11:40", "rough_side": "leading" },
+            "rough": "../_assets/roughs/ch01-sp02-9f8e7d6c5b4a.jpg",
+            "prior_rough_leading": "../_assets/roughs/ch01-p02-112233445566.jpg",
+            "prior_rough_trailing": "../_assets/roughs/ch01-p03-778899aabbcc.jpg",
+            "has_reveal": true,
+            "critic_crosses_boundary": false,
+            "panels": [
+              {
+                "label": null,
+                "has_reveal": true,
+                "lines": [
+                  { "kind": "beat", "cues": ["reveal", "wide"], "text": "The train slides past the dark canopy." },
+                  { "kind": "dialogue", "cues": [], "speaker": "REN", "modifier": "whisper", "delimiter": ":", "text": "Neither is she.\nNot even a single headlight." },
+                  { "kind": "caption", "cues": [], "delimiter": ":", "text": "That night changed everything." }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "blank",
+            "label": null,
+            "has_reveal": false,
+            "critic_crosses_boundary": false,
+            "panels": []
+          }
+        ],
+        "layout": {
+          "lead_side": "right",
+          "trail_side": "left",
+          "page_count": 4,
+          "script_only": false,
+          "straddle_blocks": [],
+          "reveal_passes": 1,
+          "reveal_warns": 0,
+          "next_chapter": { "side": "left", "folio": 5 },
+          "rows": [
+            {
+              "kind": "pair",
+              "turn_after": true,
+              "slots": [
+                { "kind": "ghost", "ghost": "opening_blank", "side": "right" },
+                { "kind": "block", "block_index": 0, "block_kind": "page", "folio_start": 1, "folio_end": 1, "side": "left" }
+              ]
+            },
+            {
+              "kind": "span",
+              "turn_after": true,
+              "slots": [
+                { "kind": "block", "block_index": 1, "block_kind": "spread", "folio_start": 2, "folio_end": 3, "side": "right", "reveal": "pass" }
+              ]
+            },
+            {
+              "kind": "pair",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 2, "block_kind": "blank", "folio_start": 4, "folio_end": 4, "side": "right" }
+              ]
+            }
+          ]
+        },
+        "sheet_lettering": "PAGE 1 — Last train\nPANEL 1\nSFX: ZAAAAA (heavy rain)\nREN: The 11:40 isn’t coming.\n\nPAGES 2–3 — The 11:40 arrives\nPANEL 1\nREN (whisper): Neither is she.\nNot even a single headlight.\nCAPTION: That night changed everything.",
+        "sheet_full": "PAGE 1 — Last train\nPANEL 1\n[wide] Empty platform under flickering lamps.\nSFX: ZAAAAA (heavy rain)\nREN: The 11:40 isn’t coming.\n\nPAGES 2–3 — The 11:40 arrives\nPANEL 1\n[reveal] [wide] The train slides past the dark canopy.\nREN (whisper): Neither is she.\nNot even a single headlight.\nCAPTION: That night changed everything."
+      }
+    },
+    {
+      "name": "straddle_spread_preserves_slots_and_shifts_reveal_to_warn",
+      "format": "manga",
+      "first_page_side": "left",
+      "first_folio": 1,
+      "page_target": null,
+      "codex_names": [],
+      "body": "## Page — One\n## Page — Two\n## Spread — Straddled\n### Panel\n[reveal] Spread reveal on straddle.\n## Page — Four\n### Panel\n[reveal] Reveal pushed to trailing slot.\n",
+      "expect": {
+        "has_bom": false,
+        "newline": "lf",
+        "has_conflict_markers": false,
+        "diagnostics": [],
+        "blocks": [
+          { "kind": "page", "label": "One", "has_reveal": false, "critic_crosses_boundary": false, "panels": [] },
+          { "kind": "page", "label": "Two", "has_reveal": false, "critic_crosses_boundary": false, "panels": [] },
+          {
+            "kind": "spread",
+            "label": "Straddled",
+            "has_reveal": true,
+            "critic_crosses_boundary": false,
+            "panels": [
+              { "label": null, "has_reveal": true, "lines": [{ "kind": "beat", "cues": ["reveal"], "text": "Spread reveal on straddle." }] }
+            ]
+          },
+          {
+            "kind": "page",
+            "label": "Four",
+            "has_reveal": true,
+            "critic_crosses_boundary": false,
+            "panels": [
+              { "label": null, "has_reveal": true, "lines": [{ "kind": "beat", "cues": ["reveal"], "text": "Reveal pushed to trailing slot." }] }
+            ]
+          }
+        ],
+        "layout": {
+          "lead_side": "right",
+          "trail_side": "left",
+          "page_count": 5,
+          "script_only": false,
+          "straddle_blocks": [2],
+          "reveal_passes": 0,
+          "reveal_warns": 2,
+          "next_chapter": { "side": "right", "folio": 6 },
+          "rows": [
+            {
+              "kind": "pair",
+              "turn_after": true,
+              "slots": [
+                { "kind": "ghost", "ghost": "opening_blank", "side": "right" },
+                { "kind": "block", "block_index": 0, "block_kind": "page", "folio_start": 1, "folio_end": 1, "side": "left" }
+              ]
+            },
+            {
+              "kind": "pair",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 1, "block_kind": "page", "folio_start": 2, "folio_end": 2, "side": "right" }
+              ]
+            },
+            {
+              "kind": "diag",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 2, "block_kind": "spread", "folio_start": 3, "folio_end": 4, "side": "left", "reveal": "warn" }
+              ]
+            },
+            {
+              "kind": "pair",
+              "turn_after": false,
+              "slots": [
+                { "kind": "ghost", "ghost": "straddle_end", "side": "right" },
+                { "kind": "block", "block_index": 3, "block_kind": "page", "folio_start": 5, "folio_end": 5, "side": "left", "reveal": "warn" }
+              ]
+            }
+          ]
+        },
+        "sheet_lettering": "",
+        "sheet_full": "PAGES 3–4 — Straddled\nPANEL 1\n[reveal] Spread reveal on straddle.\n\nPAGE 5 — Four\nPANEL 1\n[reveal] Reveal pushed to trailing slot."
+      }
+    },
+    {
+      "name": "comic_ltr_and_webtoon_script_only",
+      "format": "comic",
+      "first_page_side": "right",
+      "first_folio": 3,
+      "page_target": 24,
+      "codex_names": [],
+      "body": "## Page -- Opening\n### Panel\n[reveal] Opening row cannot pass reveal.\n## Page : Second\n### Panel\n[reveal] First turn lands on lead.\n",
+      "expect": {
+        "has_bom": false,
+        "newline": "lf",
+        "has_conflict_markers": false,
+        "diagnostics": [],
+        "blocks": [
+          {
+            "kind": "page",
+            "label": "Opening",
+            "has_reveal": true,
+            "critic_crosses_boundary": false,
+            "panels": [
+              { "label": null, "has_reveal": true, "lines": [{ "kind": "beat", "cues": ["reveal"], "text": "Opening row cannot pass reveal." }] }
+            ]
+          },
+          {
+            "kind": "page",
+            "label": "Second",
+            "has_reveal": true,
+            "critic_crosses_boundary": false,
+            "panels": [
+              { "label": null, "has_reveal": true, "lines": [{ "kind": "beat", "cues": ["reveal"], "text": "First turn lands on lead." }] }
+            ]
+          }
+        ],
+        "layout": {
+          "lead_side": "left",
+          "trail_side": "right",
+          "page_count": 2,
+          "script_only": false,
+          "straddle_blocks": [],
+          "reveal_passes": 1,
+          "reveal_warns": 1,
+          "next_chapter": { "side": "right", "folio": 5 },
+          "rows": [
+            {
+              "kind": "pair",
+              "turn_after": true,
+              "slots": [
+                { "kind": "ghost", "ghost": "opening_blank", "side": "left" },
+                { "kind": "block", "block_index": 0, "block_kind": "page", "folio_start": 3, "folio_end": 3, "side": "right", "reveal": "warn" }
+              ]
+            },
+            {
+              "kind": "pair",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 1, "block_kind": "page", "folio_start": 4, "folio_end": 4, "side": "left", "reveal": "pass" }
+              ]
+            }
+          ]
+        },
+        "sheet_lettering": "",
+        "sheet_full": "PAGE 3 — Opening\nPANEL 1\n[reveal] Opening row cannot pass reveal.\n\nPAGE 4 — Second\nPANEL 1\n[reveal] First turn lands on lead."
+      }
+    },
+    {
+      "name": "webtoon_mode_linear_script_only",
+      "format": "webtoon",
+      "first_page_side": "left",
+      "first_folio": 1,
+      "page_target": null,
+      "codex_names": [],
+      "body": "## Page — Episode 1\n### Panel\nREN: Scroll down.\n",
+      "expect": {
+        "has_bom": false,
+        "newline": "lf",
+        "has_conflict_markers": false,
+        "diagnostics": [],
+        "blocks": [
+          {
+            "kind": "page",
+            "label": "Episode 1",
+            "has_reveal": false,
+            "critic_crosses_boundary": false,
+            "panels": [
+              { "label": null, "has_reveal": false, "lines": [{ "kind": "dialogue", "cues": [], "speaker": "REN", "delimiter": ":", "text": "Scroll down." }] }
+            ]
+          }
+        ],
+        "layout": {
+          "lead_side": "left",
+          "trail_side": "right",
+          "page_count": 1,
+          "script_only": true,
+          "straddle_blocks": [],
+          "reveal_passes": 0,
+          "reveal_warns": 0,
+          "next_chapter": { "side": "left", "folio": 2 },
+          "rows": [
+            {
+              "kind": "linear",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 0, "block_kind": "page", "folio_start": 1, "folio_end": 1, "side": "left" }
+              ]
+            }
+          ]
+        },
+        "sheet_lettering": "PAGE 1 — Episode 1\nPANEL 1\nREN: Scroll down.",
+        "sheet_full": "PAGE 1 — Episode 1\nPANEL 1\nREN: Scroll down."
+      }
+    },
+    {
+      "name": "speaker_unicode_codex_reserved_and_rejections",
+      "format": "manga",
+      "first_page_side": "right",
+      "first_folio": 1,
+      "page_target": null,
+      "codex_names": ["Pak Budi", "長いナレーション説明文"],
+      "body": "## Page - Unicode & Filters ##\n### Panel 2 — Close on hands ##\nАЛЕКС: Привет.\nΔΗΜΗΤΡΗΣ: Γεια.\n駅員：発車します。\n𠮟：おい！\nPak Budi: Masuk.\n長いナレーション説明文：これはコデックス登録名。\n駅　員：全角スペースはト書き扱い。\n「駅」：括弧つきはト書き扱い。\n🔥: Emoji is a beat.\nClose-up: Ren's hands.\nNOTE: Remember lighting.\nCATATAN: Cek latar.\n場所：駅のホーム\n背景：夜の雨\n効果音：ザアア\nhttps://example.com/ref\n11:40: Train arrives.\n[^1]: Footnote stays beat.\nREN\\: Escaped colon stays beat.\n> QUOTE: Blockquote stays beat.\n## Page-turn notes\n",
+      "expect": {
+        "has_bom": false,
+        "newline": "lf",
+        "has_conflict_markers": false,
+        "diagnostics": [],
+        "blocks": [
+          {
+            "kind": "page",
+            "label": "Unicode & Filters",
+            "has_reveal": false,
+            "critic_crosses_boundary": false,
+            "panels": [
+              {
+                "label": "2 — Close on hands",
+                "has_reveal": false,
+                "lines": [
+                  { "kind": "dialogue", "cues": [], "speaker": "АЛЕКС", "delimiter": ":", "text": "Привет." },
+                  { "kind": "dialogue", "cues": [], "speaker": "ΔΗΜΗΤΡΗΣ", "delimiter": ":", "text": "Γεια." },
+                  { "kind": "dialogue", "cues": [], "speaker": "駅員", "delimiter": "：", "text": "発車します。" },
+                  { "kind": "dialogue", "cues": [], "speaker": "𠮟", "delimiter": "：", "text": "おい！" },
+                  { "kind": "dialogue", "cues": [], "speaker": "Pak Budi", "delimiter": ":", "text": "Masuk." },
+                  { "kind": "dialogue", "cues": [], "speaker": "長いナレーション説明文", "delimiter": "：", "text": "これはコデックス登録名。" },
+                  { "kind": "beat", "cues": [], "text": "駅　員：全角スペースはト書き扱い。" },
+                  { "kind": "beat", "cues": [], "text": "「駅」：括弧つきはト書き扱い。" },
+                  { "kind": "beat", "cues": [], "text": "🔥: Emoji is a beat." },
+                  { "kind": "beat", "cues": [], "text": "Close-up: Ren's hands." },
+                  { "kind": "beat", "cues": [], "text": "NOTE: Remember lighting." },
+                  { "kind": "beat", "cues": [], "text": "CATATAN: Cek latar." },
+                  { "kind": "beat", "cues": [], "text": "場所：駅のホーム" },
+                  { "kind": "beat", "cues": [], "text": "背景：夜の雨" },
+                  { "kind": "beat", "cues": [], "text": "効果音：ザアア" },
+                  { "kind": "beat", "cues": [], "text": "https://example.com/ref" },
+                  { "kind": "beat", "cues": [], "text": "11:40: Train arrives." },
+                  { "kind": "beat", "cues": [], "text": "[^1]: Footnote stays beat." },
+                  { "kind": "beat", "cues": [], "text": "REN\\: Escaped colon stays beat." },
+                  { "kind": "beat", "cues": [], "text": "> QUOTE: Blockquote stays beat." },
+                  { "kind": "beat", "cues": [], "text": "## Page-turn notes" }
+                ]
+              }
+            ]
+          }
+        ],
+        "layout": {
+          "lead_side": "right",
+          "trail_side": "left",
+          "page_count": 1,
+          "script_only": false,
+          "straddle_blocks": [],
+          "reveal_passes": 0,
+          "reveal_warns": 0,
+          "next_chapter": { "side": "left", "folio": 2 },
+          "rows": [
+            {
+              "kind": "pair",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 0, "block_kind": "page", "folio_start": 1, "folio_end": 1, "side": "right" }
+              ]
+            }
+          ]
+        },
+        "sheet_lettering": "PAGE 1 — Unicode & Filters\nPANEL 1\nАЛЕКС: Привет.\nΔΗΜΗΤΡΗΣ: Γεια.\n駅員：発車します。\n𠮟：おい！\nPak Budi: Masuk.\n長いナレーション説明文：これはコデックス登録名。",
+        "sheet_full": "PAGE 1 — Unicode & Filters\nPANEL 1\nАЛЕКС: Привет.\nΔΗΜΗΤΡΗΣ: Γεια.\n駅員：発車します。\n𠮟：おい！\nPak Budi: Masuk.\n長いナレーション説明文：これはコデックス登録名。\n駅　員：全角スペースはト書き扱い。\n「駅」：括弧つきはト書き扱い。\n🔥: Emoji is a beat.\nClose-up: Ren's hands.\nNOTE: Remember lighting.\nCATATAN: Cek latar.\n場所：駅のホーム\n背景：夜の雨\n効果音：ザアア\nhttps://example.com/ref\n11:40: Train arrives.\n[^1]: Footnote stays beat.\nREN\\: Escaped colon stays beat.\n> QUOTE: Blockquote stays beat.\n## Page-turn notes"
+      }
+    },
+    {
+      "name": "bom_crlf_continuations_markup_strip_and_fences",
+      "format": "manga",
+      "first_page_side": "right",
+      "first_folio": 1,
+      "page_target": null,
+      "codex_names": [],
+      "body": "\uFEFFPreamble note.\r\n\r\n   ## Page — Rain\r\n### Panel\r\nREN: *Wait!* {--old--}{++now++} {~~bad~>good~~} [link](https://x.com)[^1]<!-- note -->\\\r\nSecond line with **bold** and `code` and snake_case_id.\r\n    Four spaces is not a continuation.\r\n```\r\n## Page — Inside fence\r\n```\r\n",
+      "expect": {
+        "has_bom": true,
+        "newline": "cr_lf",
+        "has_conflict_markers": false,
+        "diagnostics": [],
+        "blocks": [
+          {
+            "kind": "page",
+            "label": "Rain",
+            "has_reveal": false,
+            "critic_crosses_boundary": false,
+            "panels": [
+              {
+                "label": null,
+                "has_reveal": false,
+                "lines": [
+                  { "kind": "dialogue", "cues": [], "speaker": "REN", "delimiter": ":", "text": "*Wait!* {--old--}{++now++} {~~bad~>good~~} [link](https://x.com)[^1]<!-- note -->\nSecond line with **bold** and `code` and snake_case_id." },
+                  { "kind": "beat", "cues": [], "text": "Four spaces is not a continuation." },
+                  { "kind": "masked", "cues": [], "text": "```" },
+                  { "kind": "masked", "cues": [], "text": "## Page — Inside fence" },
+                  { "kind": "masked", "cues": [], "text": "```" }
+                ]
+              }
+            ]
+          }
+        ],
+        "layout": {
+          "lead_side": "right",
+          "trail_side": "left",
+          "page_count": 1,
+          "script_only": false,
+          "straddle_blocks": [],
+          "reveal_passes": 0,
+          "reveal_warns": 0,
+          "next_chapter": { "side": "left", "folio": 2 },
+          "rows": [
+            {
+              "kind": "pair",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 0, "block_kind": "page", "folio_start": 1, "folio_end": 1, "side": "right" }
+              ]
+            }
+          ]
+        },
+        "sheet_lettering": "PAGE 1 — Rain\nPANEL 1\nREN: Wait! now good link\nSecond line with bold and code and snake_case_id.",
+        "sheet_full": "PAGE 1 — Rain\nPANEL 1\nREN: Wait! now good link\nSecond line with bold and code and snake_case_id.\nFour spaces is not a continuation."
+      }
+    },
+    {
+      "name": "critic_crosses_block_and_unterminated_comment",
+      "format": "manga",
+      "first_page_side": "right",
+      "first_folio": 1,
+      "page_target": null,
+      "codex_names": [],
+      "body": "## Page — One\n{--start\n## Page — Masked by critic\nend--}\n## Page — Two\n<!-- unterminated\n## Page — Masked by comment\n",
+      "expect": {
+        "has_bom": false,
+        "newline": "lf",
+        "has_conflict_markers": false,
+        "diagnostics": ["unterminated_comment", "critic_crosses_block"],
+        "blocks": [
+          { "kind": "page", "label": "One", "has_reveal": false, "critic_crosses_boundary": true, "panels": [] },
+          { "kind": "page", "label": "Two", "has_reveal": false, "critic_crosses_boundary": false, "panels": [] }
+        ],
+        "layout": {
+          "lead_side": "right",
+          "trail_side": "left",
+          "page_count": 2,
+          "script_only": false,
+          "straddle_blocks": [],
+          "reveal_passes": 0,
+          "reveal_warns": 0,
+          "next_chapter": { "side": "right", "folio": 3 },
+          "rows": [
+            {
+              "kind": "pair",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 0, "block_kind": "page", "folio_start": 1, "folio_end": 1, "side": "right" },
+                { "kind": "block", "block_index": 1, "block_kind": "page", "folio_start": 2, "folio_end": 2, "side": "left" }
+              ]
+            }
+          ]
+        },
+        "sheet_lettering": "",
+        "sheet_full": ""
+      }
+    },
+    {
+      "name": "git_conflict_markers_detected",
+      "format": "manga",
+      "first_page_side": "right",
+      "first_folio": 1,
+      "page_target": null,
+      "codex_names": [],
+      "body": "## Page — Conflict\n<<<<<<< ours\n### Panel\nREN: Ours.\n=======\n### Panel\nREN: Theirs.\n>>>>>>> theirs\n",
+      "expect": {
+        "has_bom": false,
+        "newline": "lf",
+        "has_conflict_markers": true,
+        "diagnostics": [],
+        "blocks": [
+          {
+            "kind": "page",
+            "label": "Conflict",
+            "has_reveal": false,
+            "critic_crosses_boundary": false,
+            "panels": [
+              {
+                "label": null,
+                "has_reveal": false,
+                "lines": [
+                  { "kind": "dialogue", "cues": [], "speaker": "REN", "delimiter": ":", "text": "Ours." },
+                  { "kind": "beat", "cues": [], "text": "=======" }
+                ]
+              },
+              {
+                "label": null,
+                "has_reveal": false,
+                "lines": [
+                  { "kind": "dialogue", "cues": [], "speaker": "REN", "delimiter": ":", "text": "Theirs." },
+                  { "kind": "beat", "cues": [], "text": ">>>>>>> theirs" }
+                ]
+              }
+            ]
+          }
+        ],
+        "layout": {
+          "lead_side": "right",
+          "trail_side": "left",
+          "page_count": 1,
+          "script_only": false,
+          "straddle_blocks": [],
+          "reveal_passes": 0,
+          "reveal_warns": 0,
+          "next_chapter": { "side": "left", "folio": 2 },
+          "rows": [
+            {
+              "kind": "pair",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 0, "block_kind": "page", "folio_start": 1, "folio_end": 1, "side": "right" }
+              ]
+            }
+          ]
+        },
+        "sheet_lettering": "PAGE 1 — Conflict\nPANEL 1\nREN: Ours.\n\nPANEL 2\nREN: Theirs.",
+        "sheet_full": "PAGE 1 — Conflict\nPANEL 1\nREN: Ours.\n=======\n\nPANEL 2\nREN: Theirs.\n>>>>>>> theirs"
+      }
+    },
+    {
+      "name": "multiline_spans_cued_dialogue_indented_speakers_bad_meta_and_combining_marks",
+      "format": "manga",
+      "first_page_side": "right",
+      "first_folio": 1,
+      "page_target": null,
+      "codex_names": ["Zoë"],
+      "body": "## Spread — Edge Cases\n<!-- spread-meta: {\"lead_label\":123,\"trail_label\":\"A \\u002d\\u002d\\u003e B\",\"rough_side\":\"trailing\",\"extra\":null} -->\n### Panel\nREN: Hello {++there\nfriend++} ok.\n{--old\nwords--}\n<!-- private note\nsecret plan\n-->\n  REN: Indented line 1.\n  AYA: Indented line 2.\nREN: Wait\\\nAYA: What?\n[reveal] ZOë: Gotcha _\u0E01\u0E31_ and \u0E31_word_\u0E31.\nPANEL 1: Not dialogue.\nCLOSE-UP: Hands on hilt.\nINT. STATION: Platform.\nStray `backtick.\n\n<!-- comment after blank -->\n",
+      "expect": {
+        "has_bom": false,
+        "newline": "lf",
+        "has_conflict_markers": false,
+        "diagnostics": [],
+        "blocks": [
+          {
+            "kind": "spread",
+            "label": "Edge Cases",
+            "spread_meta": { "trail_label": "A --> B", "rough_side": "trailing" },
+            "has_reveal": true,
+            "critic_crosses_boundary": false,
+            "panels": [
+              {
+                "label": null,
+                "has_reveal": true,
+                "lines": [
+                  { "kind": "dialogue", "cues": [], "speaker": "REN", "delimiter": ":", "text": "Hello {++there\nfriend++} ok." },
+                  { "kind": "masked", "cues": [], "text": "{--old" },
+                  { "kind": "masked", "cues": [], "text": "words--}" },
+                  { "kind": "masked", "cues": [], "text": "<!-- private note" },
+                  { "kind": "masked", "cues": [], "text": "secret plan" },
+                  { "kind": "masked", "cues": [], "text": "-->" },
+                  { "kind": "dialogue", "cues": [], "speaker": "REN", "delimiter": ":", "text": "Indented line 1." },
+                  { "kind": "dialogue", "cues": [], "speaker": "AYA", "delimiter": ":", "text": "Indented line 2." },
+                  { "kind": "dialogue", "cues": [], "speaker": "REN", "delimiter": ":", "text": "Wait\\" },
+                  { "kind": "dialogue", "cues": [], "speaker": "AYA", "delimiter": ":", "text": "What?" },
+                  { "kind": "dialogue", "cues": ["reveal"], "speaker": "ZOë", "delimiter": ":", "text": "Gotcha _\u0E01\u0E31_ and \u0E31_word_\u0E31." },
+                  { "kind": "beat", "cues": [], "text": "PANEL 1: Not dialogue." },
+                  { "kind": "beat", "cues": [], "text": "CLOSE-UP: Hands on hilt." },
+                  { "kind": "beat", "cues": [], "text": "INT. STATION: Platform." },
+                  { "kind": "beat", "cues": [], "text": "Stray `backtick." },
+                  { "kind": "masked", "cues": [], "text": "<!-- comment after blank -->" }
+                ]
+              }
+            ]
+          }
+        ],
+        "layout": {
+          "lead_side": "right",
+          "trail_side": "left",
+          "page_count": 2,
+          "script_only": false,
+          "straddle_blocks": [],
+          "reveal_passes": 0,
+          "reveal_warns": 1,
+          "next_chapter": { "side": "right", "folio": 3 },
+          "rows": [
+            {
+              "kind": "span",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 0, "block_kind": "spread", "folio_start": 1, "folio_end": 2, "side": "right", "reveal": "warn" }
+              ]
+            }
+          ]
+        },
+        "sheet_lettering": "PAGES 1–2 — Edge Cases\nPANEL 1\nREN: Hello there\nfriend ok.\nREN: Indented line 1.\nAYA: Indented line 2.\nREN: Wait\nAYA: What?\nZOë: Gotcha \u0E01\u0E31 and \u0E31_word_\u0E31.",
+        "sheet_full": "PAGES 1–2 — Edge Cases\nPANEL 1\nREN: Hello there\nfriend ok.\nREN: Indented line 1.\nAYA: Indented line 2.\nREN: Wait\nAYA: What?\nZOë: Gotcha \u0E01\u0E31 and \u0E31_word_\u0E31.\nPANEL 1: Not dialogue.\nCLOSE-UP: Hands on hilt.\nINT. STATION: Platform.\nStray `backtick."
+      }
+    }
+  ]
+}

@@ -140,6 +140,8 @@ export const COMMANDS = [
   "pack_rule_ignore",
   "pack_rule_restore",
   "thesaurus_lookup",
+  "project_storyboard_set",
+  "storyboard_prev_chapter_end",
 ] as const;
 
 export type CommandName = (typeof COMMANDS)[number];

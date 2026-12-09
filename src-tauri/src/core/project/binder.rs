@@ -1,5 +1,5 @@
 use super::codex::is_codex_node;
-use super::format::{FOLDER_FILE, FolderFile, Front};
+use super::format::{COMPILE_KEY, FOLDER_FILE, FolderFile, Front, TYPE_KEY};
 use super::naming::{stem_for_title, unique_name};
 use super::research::is_research_node;
 use super::{Inner, clean_title, frontmatter, ids};
@@ -65,20 +65,52 @@ impl Inner {
         let dir = parent_node.path.clone();
         let mut order = parent_node.children.clone();
         let id = ids::new_id(|s| self.store.nodes.contains_key(s));
+        let inherited_comic =
+            kind == NodeKind::Doc && self.store.inherited_type_of(parent) == Some("comic");
+        let effective_meta: Option<MetaPatch> = if kind == NodeKind::Doc {
+            let mut m = meta.cloned().unwrap_or_default();
+            let own_comic = m
+                .doc_type
+                .as_ref()
+                .and_then(|o| o.as_deref())
+                .map(str::trim)
+                == Some("comic");
+            if m.doc_type.is_none() && inherited_comic {
+                m.doc_type = Some(Some("comic".into()));
+            }
+            if (own_comic
+                || (inherited_comic
+                    && m.doc_type.as_ref().and_then(|o| o.as_deref()) == Some("comic")))
+                && m.compile.is_none()
+            {
+                m.compile = Some(Some(false));
+            }
+            Some(m)
+        } else {
+            meta.cloned()
+        };
         let mut front = Front {
             id: Some(id.clone()),
             title: Some(title.clone()),
             ..Default::default()
         };
-        if let Some(m) = meta {
+        if let Some(m) = effective_meta.as_ref() {
             front.apply(m);
+        }
+        if kind == NodeKind::Doc
+            && front.extra.get(TYPE_KEY).and_then(|v| v.as_str()) == Some("comic")
+            && meta.and_then(|m| m.compile).is_none()
+        {
+            front
+                .extra
+                .insert(COMPILE_KEY.into(), serde_json::Value::Bool(false));
         }
         let siblings = self.disk.names(&dir)?;
         let stem = stem_for_title(&title);
         let (path, data) = match kind {
             NodeKind::Doc => {
                 let file = match template {
-                    Some(t) => self.scene_from_template(t, &id, &title, meta)?,
+                    Some(t) => self.scene_from_template(t, &id, &title, effective_meta.as_ref())?,
                     None => front.to_block(),
                 };
                 let path = join(&dir, &unique_name(&stem, ".md", &siblings));

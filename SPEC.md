@@ -193,6 +193,7 @@ MARA: ...thank you.
 8. **Timeline / plot grid.**
 9. ~~**Visual novel mode:** script blocks, branch graph, Ink export.~~ **Deferred (2026-10-22):** backlog; maybe later as playable visual novels in Kalem Publish, if there is demand.
 10. **Optional AI.**
+11. **Manga & Comic Storyboard (`0.2.0`, Issue #18, `docs/storyboard-plan.md`, ARCHITECTURE §14 #70):** document-level `type: comic` mode (`compile: false` on disk, optional `kalem.yaml` `storyboard:` defaults, Manga/Comic starter project template) with unified `Script | Storyboard | Read` views, facing-spread pagination & `[reveal]` turn timing, normalized pure-Rust JPEG q78 roughs under `_assets/roughs/` (tracked in Git & Synced History), device-local `Refresh roughs`, markup-stripped `Chapter sheet` (`.txt`/clipboard), Typst Artist Script / Rough Storyboard PDF, and Android `Script` + `Read` preview. Finished manga hosting/CBZ distribution stays in Kalem Publish Studio.
 
 ## Open design questions (for the architecture phase)
 - **Editor engine:** CodeMirror 6 or ProseMirror-based (Milkdown/TipTap) for live Markdown. Which behaves best on WebKitGTK?

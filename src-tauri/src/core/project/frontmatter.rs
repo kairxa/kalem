@@ -13,7 +13,19 @@ use std::collections::BTreeMap;
 
 use serde_json::Value as JsonValue;
 
-use super::format::{COMPILE_KEY, Flow, Front, entry_end, from_yaml, to_yaml, top_level_line};
+use super::format::{
+    COMIC_FORMAT_KEY, COMPILE_KEY, FIRST_FOLIO_KEY, FIRST_PAGE_SIDE_KEY, Flow, Front,
+    PAGE_TARGET_KEY, TYPE_KEY, entry_end, from_yaml, to_yaml, top_level_line,
+};
+
+const INLINE_EXTRA_KEYS: &[&str] = &[
+    TYPE_KEY,
+    COMPILE_KEY,
+    COMIC_FORMAT_KEY,
+    FIRST_PAGE_SIDE_KEY,
+    FIRST_FOLIO_KEY,
+    PAGE_TARGET_KEY,
+];
 
 pub fn parse(bytes: &[u8]) -> Result<(Split<'_>, Front), String> {
     let s = split(bytes);
@@ -163,10 +175,12 @@ fn edit_yaml_lines_in(
     order: &[&str],
 ) -> Option<String> {
     let mut rest = new.clone();
-    match old.extra.get(COMPILE_KEY) {
-        Some(v) => rest.extra.insert(COMPILE_KEY.into(), v.clone()),
-        None => rest.extra.remove(COMPILE_KEY),
-    };
+    for &key in INLINE_EXTRA_KEYS {
+        match old.extra.get(key) {
+            Some(v) => rest.extra.insert(key.into(), v.clone()),
+            None => rest.extra.remove(key),
+        };
+    }
     rest.title.clone_from(&old.title);
     rest.label.clone_from(&old.label);
     rest.status.clone_from(&old.status);
@@ -206,23 +220,21 @@ fn edit_yaml_lines_in(
     if old.meta != new.meta {
         set_meta(&mut lines, newline, &old.meta, &new.meta, order)?;
     }
-    let (before, after) = (old.extra.get(COMPILE_KEY), new.extra.get(COMPILE_KEY));
-    if before != after {
-        let line = match after {
-            Some(v) => Some(render(COMPILE_KEY, v)?),
-            None => None,
-        };
-        let keys: Vec<String> = lines
-            .iter()
-            .filter_map(|l| top_level_key(l))
-            .map(str::to_string)
-            .collect();
-        let order: Vec<&str> = keys
-            .iter()
-            .map(String::as_str)
-            .chain([COMPILE_KEY])
-            .collect();
-        set_top_line(&mut lines, newline, COMPILE_KEY, line, &order)?;
+    for &key in INLINE_EXTRA_KEYS {
+        let (before, after) = (old.extra.get(key), new.extra.get(key));
+        if before != after {
+            let line = match after {
+                Some(v) => Some(render(key, v)?),
+                None => None,
+            };
+            let keys: Vec<String> = lines
+                .iter()
+                .filter_map(|l| top_level_key(l))
+                .map(str::to_string)
+                .collect();
+            let extra_order: Vec<&str> = keys.iter().map(String::as_str).chain([key]).collect();
+            set_top_line(&mut lines, newline, key, line, &extra_order)?;
+        }
     }
     Some(lines.concat())
 }
@@ -593,9 +605,19 @@ mod tests {
             None
         );
         assert_eq!(edit_lines(b"Body", |f| f.status = Some("a".into())), None);
+        assert!(
+            edit_lines(f, |f| {
+                f.extra.insert("type".into(), "comic".into());
+                f.extra.insert("comic_format".into(), "manga".into());
+                f.extra.insert("first_page_side".into(), "left".into());
+                f.extra.insert("first_folio".into(), 3.into());
+                f.extra.insert("page_target".into(), 24.into());
+            })
+            .is_some()
+        );
         assert_eq!(
             edit_lines(f, |f| {
-                f.extra.insert("type".into(), "vn".into());
+                f.extra.insert("unknown_extra".into(), "x".into());
             }),
             None
         );
