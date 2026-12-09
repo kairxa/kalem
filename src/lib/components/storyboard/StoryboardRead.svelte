@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../../i18n';
-  import type { SpreadLayout, SpreadRow, SpreadSlot, StoryboardDoc } from '../../storyboard/index';
+  import { isMobileOs } from '../../platform';
+  import type { SpreadLayout, StoryboardDoc } from '../../storyboard/index';
   import { storyboardStore } from '../../storyboard/store.svelte';
 
   let {
@@ -13,18 +14,17 @@
     spreadLayout: SpreadLayout;
   } = $props();
 
+  const android = isMobileOs();
   let rowIdx = $state(0);
-  let showScript = $state(true);
+  let showScript = $state(!android);
+  let drawerOpen = $state(false);
+  let touchStartX = $state<number | null>(null);
+  let touchStartY = $state<number | null>(null);
 
   $effect(() => {
     const max = Math.max(0, spreadLayout.rows.length - 1);
     if (rowIdx > max) rowIdx = max;
   });
-
-  function visualSlots(row: SpreadRow): SpreadSlot[] {
-    if (row.kind !== 'pair' || row.slots.length !== 2) return row.slots;
-    return spreadLayout.lead_side === 'right' ? [row.slots[1], row.slots[0]] : row.slots;
-  }
 
   function step(delta: -1 | 1) {
     const next = rowIdx + delta;
@@ -45,11 +45,40 @@
     }
   }
 
+  function clearTouch() {
+    touchStartX = null;
+    touchStartY = null;
+  }
+
+  function onTouchStart(e: TouchEvent) {
+    if (e.touches.length !== 1) {
+      clearTouch();
+      return;
+    }
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }
+
+  function onTouchEnd(e: TouchEvent) {
+    if (touchStartX === null || touchStartY === null || e.changedTouches.length !== 1) {
+      clearTouch();
+      return;
+    }
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    clearTouch();
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    const rtl = spreadLayout.lead_side === 'right';
+    step(dx > 0 ? (rtl ? 1 : -1) : (rtl ? -1 : 1));
+  }
+
   const visibleIndices = $derived(
     spreadLayout.rows
       .map((_, i) => i)
       .filter((i) => Math.abs(i - rowIdx) <= 1),
   );
+
+  const activeRow = $derived(spreadLayout.rows[rowIdx] ?? null);
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -60,6 +89,9 @@
   aria-label={t('storyboard.modeRead')}
   data-testid="storyboard-read"
   onkeydown={onKeydown}
+  ontouchstart={onTouchStart}
+  ontouchend={onTouchEnd}
+  ontouchcancel={clearTouch}
 >
   {#if spreadLayout.rows.length === 0}
     <p class="read-empty">{t('storyboard.readEmpty')}</p>
@@ -82,17 +114,32 @@
         data-testid="read-next"
         onclick={() => step(1)}
       >{t('storyboard.readNext')}</button>
-      <label class="script-toggle">
-        <input type="checkbox" bind:checked={showScript} />
-        <span>{t('storyboard.readToggleScript')}</span>
-      </label>
+      {#if android}
+        <button
+          type="button"
+          class="nav-btn"
+          aria-expanded={drawerOpen}
+          data-testid="read-dialogue-drawer-btn"
+          onclick={() => (drawerOpen = !drawerOpen)}
+        >{t('storyboard.readDialogueDrawer')}</button>
+      {:else}
+        <label class="script-toggle">
+          <input type="checkbox" bind:checked={showScript} />
+          <span>{t('storyboard.readToggleScript')}</span>
+        </label>
+      {/if}
     </div>
 
     <div class="read-stage">
       {#each visibleIndices as idx (idx)}
         {@const row = spreadLayout.rows[idx]}
-        <div class="read-spread" class:two={row.kind === 'pair'} hidden={idx !== rowIdx}>
-          {#each visualSlots(row) as slot, sIdx (sIdx)}
+        <div
+          class="read-spread"
+          class:two={row.kind === 'pair'}
+          class:rtl={spreadLayout.lead_side === 'right'}
+          hidden={idx !== rowIdx}
+        >
+          {#each row.slots as slot, sIdx (sIdx)}
             {#if slot.kind === 'ghost'}
               <div class="read-page ghost"><span>{t('storyboard.prevGhost')}</span></div>
             {:else}
@@ -119,7 +166,7 @@
                         <span>{t('storyboard.missingRoughHint')}</span>
                       </div>
                     {/if}
-                    {#if showScript || !src}
+                    {#if (!android && showScript) || !src}
                       <div class="read-script">
                         {#each blk.panels as panel, pIdx (pIdx)}
                           <div class="read-panel">
@@ -139,6 +186,28 @@
         </div>
       {/each}
     </div>
+
+    {#if android && drawerOpen && activeRow}
+      <aside class="dialogue-drawer" aria-label={t('storyboard.readDialogueDrawer')} data-testid="read-dialogue-drawer">
+        {#each activeRow.slots as slot, sIdx (sIdx)}
+          {#if slot.kind === 'block'}
+            {@const blk = parsed.blocks[slot.block_index]}
+            {#if blk && blk.kind !== 'blank'}
+              <div class="drawer-block">
+                {#each blk.panels as panel, pIdx (pIdx)}
+                  <div class="drawer-panel">
+                    <span class="rp-head">{t('storyboard.panelHeading', { n: panel.index + 1 })}</span>
+                    {#each panel.lines as ln, lIdx (lIdx)}
+                      <div class="rp-line">{ln.speaker ? `${ln.speaker}: ${ln.text}` : ln.text}</div>
+                    {/each}
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          {/if}
+        {/each}
+      </aside>
+    {/if}
   {/if}
 </div>
 
@@ -206,8 +275,30 @@
     gap: 16px;
     align-items: start;
   }
+  .read-spread[hidden] {
+    display: none;
+  }
   .read-spread.two {
     grid-template-columns: 1fr 1fr;
+  }
+  .read-spread.two.rtl {
+    direction: rtl;
+  }
+  .read-spread.two.rtl > * {
+    direction: ltr;
+  }
+  @media (max-width: 640px) {
+    .read-stage {
+      padding: 10px;
+    }
+    .read-spread.two {
+      grid-template-columns: 1fr;
+      direction: ltr;
+    }
+    .nav-btn {
+      min-height: 40px;
+      padding: 6px 12px;
+    }
   }
   .read-page {
     border: 1px solid var(--line);
@@ -273,5 +364,26 @@
   }
   .rp-line {
     line-height: 1.45;
+  }
+  .dialogue-drawer {
+    border-top: 1px solid var(--line);
+    background: var(--bg-raise);
+    padding: 10px 14px;
+    max-height: 35vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 0.82rem;
+  }
+  .drawer-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .drawer-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 </style>

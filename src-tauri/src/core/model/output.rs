@@ -120,6 +120,7 @@ pub enum CompileWarning {
     FontMissing { font: String },
     ImagesSkipped { count: u32 },
     CommentsSkipped { count: u32 },
+    GlyphsMissing { script: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

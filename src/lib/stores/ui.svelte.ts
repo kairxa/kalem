@@ -115,6 +115,8 @@ class UiStore {
   timelineFocus = $state<string | null>(null);
   timelineSheet = $state(false);
   comicPageBudget = $state<{ pages: number; target: number } | null>(null);
+  comicDialogClose = $state<(() => void) | null>(null);
+  comicReadExit = $state<(() => void) | null>(null);
   viewModalCount = $state(0);
   viewModalLockedCount = $state(0);
   focus = $state(false);

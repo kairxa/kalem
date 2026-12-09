@@ -16,6 +16,8 @@ use super::ir::Book;
 use crate::core::model::{CompileParagraphs, CompilePreset, CompileWarning, PageSize};
 use crate::core::{Error, Result};
 
+pub mod comic;
+
 pub const TEMPLATE: &str = include_str!("template.typ");
 
 const BUNDLED: [&[u8]; 4] = [
@@ -104,15 +106,34 @@ pub fn render(
     fonts: &FontStore,
 ) -> Result<(Vec<u8>, u32, Vec<CompileWarning>)> {
     let (doc, warnings) = layout(book, preset, fonts)?;
+    let (pdf, pages) = export_paged_pdf(&doc, &format!("kalem-{}", book.id))?;
+    Ok((pdf, pages, warnings))
+}
+
+pub(crate) fn compile_template(
+    template: &'static str,
+    data: &JsonValue,
+    fonts: &FontStore,
+    images: &[(String, Bytes)],
+    ident: &str,
+) -> Result<(Vec<u8>, u32)> {
+    let world = BookWorld::new_with_template(fonts, template, data.to_string(), images);
+    let doc = typst::compile::<PagedDocument>(&world)
+        .output
+        .map_err(|e| Error::Invalid(format!("PDF layout failed: {}", messages(&e))))?;
+    export_paged_pdf(&doc, ident)
+}
+
+fn export_paged_pdf(doc: &PagedDocument, ident: &str) -> Result<(Vec<u8>, u32)> {
     let options = typst_pdf::PdfOptions {
-        ident: Smart::Custom(format!("kalem-{}", book.id)),
+        ident: Smart::Custom(ident.to_string()),
         creator: Smart::Custom(Some("Kalem".into())),
         timestamp: None,
         ..Default::default()
     };
-    let pdf = typst_pdf::pdf(&doc, &options)
+    let pdf = typst_pdf::pdf(doc, &options)
         .map_err(|e| Error::Invalid(format!("PDF not written: {}", messages(&e))))?;
-    Ok((pdf, doc.pages().len() as u32, warnings))
+    Ok((pdf, doc.pages().len() as u32))
 }
 
 fn messages(errors: &[SourceDiagnostic]) -> String {
@@ -278,6 +299,15 @@ struct BookWorld<'a> {
 
 impl<'a> BookWorld<'a> {
     fn new(fonts: &'a FontStore, data: String, images: &[(String, Bytes)]) -> Self {
+        Self::new_with_template(fonts, TEMPLATE, data, images)
+    }
+
+    fn new_with_template(
+        fonts: &'a FontStore,
+        template: &'static str,
+        data: String,
+        images: &[(String, Bytes)],
+    ) -> Self {
         let path = |p: &str| {
             RootedPath::new(
                 VirtualRoot::Project,
@@ -288,7 +318,7 @@ impl<'a> BookWorld<'a> {
         BookWorld {
             library: LazyHash::new(Library::default()),
             fonts,
-            main: Source::new(path("/main.typ"), TEMPLATE.to_string()),
+            main: Source::new(path("/main.typ"), template.to_string()),
             data_id: path("/book.json"),
             data: Bytes::from_string(data),
             images: images.iter().map(|(p, b)| (path(p), b.clone())).collect(),

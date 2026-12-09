@@ -48,6 +48,7 @@ class StoryboardStore {
   roughsVersion = $state(0);
   refreshOpen = $state(false);
   sheetOpen = $state(false);
+  pdfOpen = $state(false);
   layoutOpen = $state(false);
   attaching = $state(false);
   #listening = false;
@@ -70,6 +71,7 @@ class StoryboardStore {
     this.roughsVersion++;
     this.refreshOpen = false;
     this.sheetOpen = false;
+    this.pdfOpen = false;
     this.layoutOpen = false;
   }
 

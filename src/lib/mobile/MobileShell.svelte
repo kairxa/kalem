@@ -103,6 +103,8 @@
       mobile.formatMoreOpen,
       mobile.isCompact,
       search.open,
+      ui.comicDialogClose,
+      ui.comicReadExit,
     ];
     backCtrl?.sync(isBackLayerOpen());
   });

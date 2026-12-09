@@ -59,6 +59,7 @@ function hasOpenUiSheet(): boolean {
     ui.importOpen ||
     ui.templatePicker ||
     ui.snapshotOpen ||
+    ui.comicDialogClose ||
     collections.editing ||
     clip.open ||
     revision.compare
@@ -79,6 +80,7 @@ function hasOpenMobileLayer(): boolean {
 
 function hasActiveBackView(): boolean {
   if (BACK_TO_WRITE_VIEWS.has(ui.view) || (ui.view === 'write' && ui.codexReturn)) return true;
+  if (ui.view === 'write' && ui.comicReadExit) return true;
   if (mobile.isCompact && mobile.hasSelection && ui.view === 'write') return true;
   return ui.focus;
 }
@@ -175,6 +177,10 @@ function dismissUiSheet(): boolean {
   }
   if (ui.snapshotOpen) {
     ui.snapshotOpen = false;
+    return true;
+  }
+  if (ui.comicDialogClose) {
+    ui.comicDialogClose();
     return true;
   }
   if (collections.editing) {
@@ -303,6 +309,10 @@ function dismissViewOrSelection(): boolean {
   if (ui.view === 'write' && ui.codexReturn) {
     ui.codexReturn = false;
     ui.view = 'codex';
+    return true;
+  }
+  if (ui.view === 'write' && ui.comicReadExit) {
+    ui.comicReadExit();
     return true;
   }
   if (mobile.isCompact && mobile.hasSelection && ui.view === 'write') {

@@ -222,6 +222,17 @@ impl Project {
     ) -> Result<String> {
         self.shared.storyboard_sheet_save(doc_id, mode, out_path)
     }
+
+    pub fn comic_export_pdf(
+        &self,
+        doc_id: &str,
+        options: &crate::core::model::ComicPdfOptions,
+        out_path: &Path,
+        fonts: &typst_kit::fonts::FontStore,
+    ) -> Result<crate::core::model::ComicPdfResult> {
+        self.shared
+            .comic_export_pdf(doc_id, options, out_path, fonts)
+    }
 }
 
 impl Shared {
@@ -566,62 +577,132 @@ impl Shared {
         mode: storyboard::SheetMode,
         out_path: &Path,
     ) -> Result<String> {
-        let (title, body, project_root, format, first_page_side, first_folio, codex_names) = {
-            let g = self.inner();
-            let node = g.store.get(doc_id)?;
-            let entry = node.doc()?;
-            let meta = g.store.meta_of(doc_id)?;
-            let defaults = config::read(&g.config);
-            let format = meta
-                .comic
-                .as_ref()
-                .and_then(|c| c.format)
-                .or_else(|| defaults.as_ref().map(|d| d.format))
-                .unwrap_or(ComicFormat::Manga);
-            let first_page_side = meta
-                .comic
-                .as_ref()
-                .and_then(|c| c.first_page_side)
-                .or_else(|| defaults.as_ref().map(|d| d.first_page_side))
-                .unwrap_or_else(|| config::default_first_page_side(format));
-            let first_folio = meta.comic.as_ref().and_then(|c| c.first_folio).unwrap_or(1);
-            let mut names = Vec::new();
-            for e in &g.codex.entries {
-                if e.kind == crate::core::model::CodexKind::Character {
-                    names.push(e.title.clone());
-                    for a in &e.aliases {
-                        if !a.disabled {
-                            names.push(a.text.clone());
-                        }
-                    }
-                }
-            }
-            (
-                meta.title,
-                entry.body.clone(),
-                g.disk.root.clone(),
-                format,
-                first_page_side,
-                first_folio,
-                names,
-            )
-        };
+        let ctx = self.storyboard_export_ctx(doc_id)?;
 
-        crate::core::export::check_target(&project_root, out_path, crate::core::fs::canonical)?;
+        crate::core::export::check_target(&ctx.project_root, out_path, crate::core::fs::canonical)?;
         let final_path = crate::core::export::force_extension(out_path, "txt");
-        crate::core::export::check_target(&project_root, &final_path, crate::core::fs::canonical)?;
+        crate::core::export::check_target(
+            &ctx.project_root,
+            &final_path,
+            crate::core::fs::canonical,
+        )?;
 
-        let parsed = storyboard::parse(&body, &codex_names);
-        let laid = storyboard::layout(&parsed, format, first_page_side, first_folio, None);
+        let parsed = storyboard::parse(&ctx.body, &ctx.codex_names);
+        let laid = storyboard::layout(
+            &parsed,
+            ctx.format,
+            ctx.first_page_side,
+            ctx.first_folio,
+            None,
+        );
         let content = storyboard::format_sheet(&parsed, &laid, mode);
-        let text = if title.trim().is_empty() {
+        let text = if ctx.title.trim().is_empty() {
             content
         } else {
-            format!("{title}\n\n{content}")
+            format!("{}\n\n{content}", ctx.title)
         };
         crate::core::export::write_output(&crate::core::fs::StdFs, &final_path, text.as_bytes())?;
         Ok(final_path.to_string_lossy().into_owned())
     }
+
+    pub fn comic_export_pdf(
+        &self,
+        doc_id: &str,
+        options: &crate::core::model::ComicPdfOptions,
+        out_path: &Path,
+        fonts: &typst_kit::fonts::FontStore,
+    ) -> Result<crate::core::model::ComicPdfResult> {
+        let ctx = self.storyboard_export_ctx(doc_id)?;
+        crate::core::export::check_target(&ctx.project_root, out_path, crate::core::fs::canonical)?;
+        let final_path = crate::core::export::force_extension(out_path, "pdf");
+        crate::core::export::check_target(
+            &ctx.project_root,
+            &final_path,
+            crate::core::fs::canonical,
+        )?;
+
+        let pdf_input = crate::core::export::pdf::comic::ComicPdfInput {
+            doc_id,
+            doc_path: &ctx.doc_path,
+            title: &ctx.title,
+            lang: &ctx.lang,
+            project_root: &ctx.project_root,
+            roughs_dir_safe: ctx.roughs_dir_safe,
+            format: ctx.format,
+            first_page_side: ctx.first_page_side,
+            first_folio: ctx.first_folio,
+            body: &ctx.body,
+            codex_names: &ctx.codex_names,
+            options,
+        };
+        let (bytes, pages, warnings) =
+            crate::core::export::pdf::comic::render_comic_pdf(&pdf_input, fonts)?;
+        crate::core::export::write_output(&crate::core::fs::StdFs, &final_path, &bytes)?;
+        Ok(crate::core::model::ComicPdfResult {
+            path: final_path.to_string_lossy().into_owned(),
+            pages,
+            warnings,
+        })
+    }
+
+    fn storyboard_export_ctx(&self, doc_id: &str) -> Result<StoryboardExportCtx> {
+        let g = self.inner();
+        let node = g.store.get(doc_id)?;
+        let entry = node.doc()?;
+        let meta = g.store.meta_of(doc_id)?;
+        let doc_path = node.path.clone();
+        let defaults = config::read(&g.config);
+        let format = meta
+            .comic
+            .as_ref()
+            .and_then(|c| c.format)
+            .or_else(|| defaults.as_ref().map(|d| d.format))
+            .unwrap_or(ComicFormat::Manga);
+        let first_page_side = meta
+            .comic
+            .as_ref()
+            .and_then(|c| c.first_page_side)
+            .or_else(|| defaults.as_ref().map(|d| d.first_page_side))
+            .unwrap_or_else(|| config::default_first_page_side(format));
+        let first_folio = meta.comic.as_ref().and_then(|c| c.first_folio).unwrap_or(1);
+        let mut names = Vec::new();
+        for e in &g.codex.entries {
+            if e.kind == crate::core::model::CodexKind::Character {
+                names.push(e.title.clone());
+                for a in &e.aliases {
+                    if !a.disabled {
+                        names.push(a.text.clone());
+                    }
+                }
+            }
+        }
+        let roughs_dir_safe = !g.disk.is_link(ASSETS_DIR)? && !g.disk.is_link(ROUGHS_DIR)?;
+        Ok(StoryboardExportCtx {
+            title: meta.title,
+            doc_path,
+            lang: g.config.lang.clone(),
+            body: entry.body.clone(),
+            project_root: g.disk.root.clone(),
+            roughs_dir_safe,
+            format,
+            first_page_side,
+            first_folio,
+            codex_names: names,
+        })
+    }
+}
+
+struct StoryboardExportCtx {
+    title: String,
+    doc_path: String,
+    lang: String,
+    body: String,
+    project_root: PathBuf,
+    roughs_dir_safe: bool,
+    format: ComicFormat,
+    first_page_side: PageSide,
+    first_folio: u32,
+    codex_names: Vec<String>,
 }
 
 impl Inner {

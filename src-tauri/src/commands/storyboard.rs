@@ -343,3 +343,26 @@ pub async fn storyboard_sheet_save(
     let shared = state.shared()?;
     blocking(move || shared.storyboard_sheet_save(&doc_id, mode, &PathBuf::from(out_path))).await
 }
+
+#[tauri::command]
+pub async fn comic_export_pdf(
+    state: State<'_, AppState>,
+    doc_id: String,
+    options: crate::core::model::ComicPdfOptions,
+    out_path: String,
+) -> Result<crate::core::model::ComicPdfResult, IpcError> {
+    #[cfg(not(desktop))]
+    {
+        let _ = (state, doc_id, options, out_path);
+        Err(Error::Unavailable("Comic PDF export is only available on desktop").into())
+    }
+    #[cfg(desktop)]
+    {
+        let shared = state.shared()?;
+        blocking(move || {
+            let fonts = crate::core::export::pdf::system_fonts();
+            shared.comic_export_pdf(&doc_id, &options, &PathBuf::from(out_path), fonts)
+        })
+        .await
+    }
+}

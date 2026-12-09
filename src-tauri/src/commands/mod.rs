@@ -236,6 +236,7 @@ commands![
     storyboard::storyboard_unused_roughs,
     storyboard::storyboard_prune_unused_roughs,
     storyboard::storyboard_sheet_save,
+    storyboard::comic_export_pdf,
   ],
   ai: [
     ai::ai_overview,

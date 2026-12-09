@@ -154,6 +154,7 @@ export const COMMANDS = [
   "storyboard_unused_roughs",
   "storyboard_prune_unused_roughs",
   "storyboard_sheet_save",
+  "comic_export_pdf",
 ] as const;
 
 export type CommandName = (typeof COMMANDS)[number];

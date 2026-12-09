@@ -127,6 +127,8 @@ import type { RefreshDecision } from './types/RefreshDecision';
 import type { RefreshScanPlan } from './types/RefreshScanPlan';
 import type { RoughAttachInput } from './types/RoughAttachInput';
 import type { RoughAttached } from './types/RoughAttached';
+import type { ComicPdfOptions } from './types/ComicPdfOptions';
+import type { ComicPdfResult } from './types/ComicPdfResult';
 import type { SheetMode } from './types/SheetMode';
 import type { StoryboardDefaults } from './types/StoryboardDefaults';
 import type { UnusedRoughInfo } from './types/UnusedRoughInfo';
@@ -666,6 +668,8 @@ export const ipc = {
     call<PruneRoughsResult>('storyboard_prune_unused_roughs', { paths, exclude }),
   storyboardSheetSave: (docId: string, mode: SheetMode, outPath: string) =>
     call<string>('storyboard_sheet_save', { docId, mode, outPath }),
+  comicExportPdf: (docId: string, options: ComicPdfOptions, outPath: string) =>
+    call<ComicPdfResult>('comic_export_pdf', { docId, options, outPath }),
 } as const;
 
 export function on<T>(name: string, cb: (payload: T) => void): Promise<UnlistenFn> {

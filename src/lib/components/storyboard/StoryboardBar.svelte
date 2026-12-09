@@ -94,6 +94,13 @@
         data-testid="storyboard-refresh-btn"
         onclick={() => (storyboardStore.refreshOpen = true)}
       >{t('storyboard.refreshRoughs')}</button>
+
+      <button
+        type="button"
+        class="sb-btn"
+        data-testid="storyboard-pdf-btn"
+        onclick={() => (storyboardStore.pdfOpen = true)}
+      >{t('storyboard.exportPdf')}</button>
     {/if}
 
     <button
@@ -118,6 +125,15 @@
     font-family: var(--sans);
     font-size: 0.8rem;
     flex-shrink: 0;
+  }
+  :global(:root[data-platform='android']) .sb-bar {
+    padding: 6px 10px;
+    gap: 8px;
+  }
+  :global(:root[data-platform='android']) .sb-modes button,
+  :global(:root[data-platform='android']) .sb-btn {
+    min-height: 36px;
+    padding: 6px 12px;
   }
   .sb-modes {
     display: inline-flex;

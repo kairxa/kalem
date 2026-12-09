@@ -14,6 +14,8 @@ import type { RefreshDecision } from '../lib/ipc/types/RefreshDecision';
 import type { RefreshScanPlan } from '../lib/ipc/types/RefreshScanPlan';
 import type { RoughAttachInput } from '../lib/ipc/types/RoughAttachInput';
 import type { RoughAttached } from '../lib/ipc/types/RoughAttached';
+import type { ComicPdfOptions } from '../lib/ipc/types/ComicPdfOptions';
+import type { ComicPdfResult } from '../lib/ipc/types/ComicPdfResult';
 import type { SheetMode } from '../lib/ipc/types/SheetMode';
 import type { StoryboardDefaults } from '../lib/ipc/types/StoryboardDefaults';
 import type { UnusedRoughInfo } from '../lib/ipc/types/UnusedRoughInfo';
@@ -595,7 +597,7 @@ const MUTATING = new Set([
   'project_storyboard_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1681,6 +1683,8 @@ export class MockBackend {
         );
       case 'storyboard_sheet_save':
         return this.storyboardSheetSave(s('docId'), a.mode as SheetMode, s('outPath'));
+      case 'comic_export_pdf':
+        return this.comicExportPdf(s('docId'), a.options as ComicPdfOptions, s('outPath'));
       case 'plotlines_set':
         return this.plotlinesSet(a.plotlines as PlotlineDef[]);
       case 'plot_set':
@@ -2843,6 +2847,45 @@ export class MockBackend {
     const text = formatSheet(parsed, laid, mode);
     this.hostFiles.set(finalPath, { b64: encodeBase64(new TextEncoder().encode(text)), large: false });
     return finalPath;
+  }
+
+  private comicExportPdf(docId: string, options: ComicPdfOptions, outPath: string): ComicPdfResult {
+    const p = this.need();
+    const n = this.node(p, docId);
+    if (!isAbsolutePath(outPath)) throw err('invalid', `the path must be absolute: ${outPath}`);
+    if (insideProject(outPath, p.root)) {
+      throw err('invalid', 'exported files cannot go inside protected project folders or config files');
+    }
+    const finalPath = outPath.toLowerCase().endsWith('.pdf') ? outPath : `${outPath}.pdf`;
+    if (insideProject(finalPath, p.root)) {
+      throw err('invalid', 'exported files cannot go inside protected project folders or config files');
+    }
+    const bn = this.binderNode(p, docId);
+    const defaults = p.info.storyboard;
+    const format: ComicFormat = bn.comic?.format ?? defaults?.format ?? 'manga';
+    const firstSide: PageSide =
+      bn.comic?.first_page_side ?? defaults?.first_page_side ?? (format === 'manga' ? 'left' : 'right');
+    const firstFolio = bn.comic?.first_folio ?? 1;
+    const parsed = parseStoryboard(n.body);
+    const laid = layoutStoryboard(parsed, format, firstSide, firstFolio, null);
+    const warnings: CompileWarning[] = [];
+    if (options.mode === 'rough_storyboard') {
+      const assets = this.assetsOf(p);
+      const docPath = this.path(p, n);
+      let skipped = 0;
+      for (const blk of parsed.blocks) {
+        if (!blk.rough) continue;
+        const resolved = resolveAsset(docPath, blk.rough.path);
+        if (!resolved || !assets[resolved]) skipped++;
+      }
+      if (skipped > 0) warnings.push({ kind: 'images_skipped', count: skipped });
+    }
+    const pages = Math.max(1, options.mode === 'rough_storyboard' ? laid.rows.length : laid.page_count);
+    this.hostFiles.set(finalPath, {
+      b64: encodeBase64(new TextEncoder().encode(`%PDF-1.7\n% mock comic pdf ${pages} pages\n`)),
+      large: false,
+    });
+    return { path: finalPath, pages, warnings };
   }
 
   stageSyncDownload(root: string, title: string, projectId: string | null): boolean {

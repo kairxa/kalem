@@ -877,6 +877,7 @@
   "compile.warnFont": "The font “{font}” isn't installed here, so Libertinus Serif was used.",
   "compile.warnImages": "{count} images couldn't be included.",
   "compile.warnComments": "{count} comments inside footnotes were left out.",
+  "compile.warnGlyphsMissing": "Some {script} characters had no matching font on this computer and may appear blank in the PDF.",
   "compile.fontNotInstalled": "{font} (not installed)",
   "compile.fontFallback": "{font} isn't installed, so the PDF will use Libertinus Serif.",
   "compile.progress": "Compile progress",
@@ -2302,5 +2303,15 @@
   "storyboard.revealTag": "[reveal]",
   "storyboard.panelShort": "P{n}",
   "storyboard.panelHeading": "Panel {n}",
-  "storyboard.sizeKb": "{kb} KB"
+  "storyboard.sizeKb": "{kb} KB",
+  "storyboard.exportPdf": "Export PDF",
+  "storyboard.pdfTitle": "Export Comic PDF",
+  "storyboard.pdfMode": "PDF layout",
+  "storyboard.pdfArtistScript": "Artist script",
+  "storyboard.pdfRoughStoryboard": "Rough storyboard",
+  "storyboard.pdfPageSize": "Paper size",
+  "storyboard.pdfSpreadPairs": "Pair facing spreads",
+  "storyboard.pdfExportAction": "Export PDF…",
+  "storyboard.pdfExported": "Exported {pages}-page PDF to {path}",
+  "storyboard.readDialogueDrawer": "Dialogue"
 }

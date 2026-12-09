@@ -106,4 +106,28 @@ describe('Android Back hands sheets their own Escape', () => {
     expect(window.__kalemAndroidBack?.press()).toBe(true);
     expect(ui.importOpen).toBe(false);
   });
+
+  it('Android Back closes Storyboard dialogs before exiting Read mode back to Script', () => {
+    ui.view = 'write';
+    let dialogClosed = false;
+    let readExited = false;
+    ui.comicDialogClose = () => {
+      dialogClosed = true;
+      ui.comicDialogClose = null;
+    };
+    ui.comicReadExit = () => {
+      readExited = true;
+      ui.comicReadExit = null;
+    };
+    expect(isBackLayerOpen()).toBe(true);
+    back.sync(isBackLayerOpen());
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(dialogClosed).toBe(true);
+    expect(readExited).toBe(false);
+
+    expect(isBackLayerOpen()).toBe(true);
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(readExited).toBe(true);
+    expect(isBackLayerOpen()).toBe(false);
+  });
 });

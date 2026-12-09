@@ -1,7 +1,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
-use super::{AssetInfo, Version};
+use super::{AssetInfo, CompileWarning, PageSize, Version};
 
 fn nullable<'de, T, D>(d: D) -> Result<Option<Option<T>>, D::Error>
 where
@@ -175,4 +175,39 @@ pub struct StoryboardScanProgress {
     pub doc_id: String,
     pub done: u32,
     pub total: u32,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ComicPdfMode {
+    #[default]
+    ArtistScript,
+    RoughStoryboard,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ComicPdfOptions {
+    pub mode: ComicPdfMode,
+    pub page: PageSize,
+    pub spread_pairs: bool,
+}
+
+impl Default for ComicPdfOptions {
+    fn default() -> Self {
+        Self {
+            mode: ComicPdfMode::ArtistScript,
+            page: PageSize::A4,
+            spread_pairs: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ComicPdfResult {
+    pub path: String,
+    pub pages: u32,
+    pub warnings: Vec<CompileWarning>,
 }

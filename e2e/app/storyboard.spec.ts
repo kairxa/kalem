@@ -281,4 +281,17 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await page.setViewportSize({ width: 720, height: 480 });
     await expect(page.getByTestId('storyboard-companion')).toBeVisible();
   });
+
+  test('exports Artist Script and Rough Storyboard PDFs and passes axe', async ({ page }) => {
+    await createComicProject(page, 'Pdf Book');
+    await page.getByTestId('storyboard-pdf-btn').click();
+    const dlg = page.getByTestId('comic-pdf-dialog');
+    await expect(dlg).toBeVisible();
+    expect(await axe(page, '[data-testid="comic-pdf-dialog"]')).toEqual([]);
+
+    await mock.dialog(page, '/tmp/ch01-script');
+    await page.getByTestId('comic-pdf-export-btn').click();
+    await expect.poll(() => readMockHostFile(page, '/tmp/ch01-script.pdf')).toContain('%PDF-1.7');
+    await expect(dlg).toHaveCount(0);
+  });
 });

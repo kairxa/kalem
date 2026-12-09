@@ -123,6 +123,8 @@ export function warningText(w: CompileWarning): string {
       return t('compile.warnImages', { count: w.count });
     case 'comments_skipped':
       return t('compile.warnComments', { count: w.count });
+    case 'glyphs_missing':
+      return t('compile.warnGlyphsMissing', { script: w.script });
   }
 }
 

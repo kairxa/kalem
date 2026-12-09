@@ -877,6 +877,7 @@
   "compile.warnFont": "Font “{font}” nggak terpasang di sini, jadi Kalem memakai Libertinus Serif.",
   "compile.warnImages": "{count} gambar tidak bisa disertakan.",
   "compile.warnComments": "{count} komentar di dalam catatan kaki dilewati.",
+  "compile.warnGlyphsMissing": "Beberapa karakter {script} belum punya font yang cocok di perangkat ini dan bisa tampak kosong di PDF.",
   "compile.fontNotInstalled": "{font} (belum terpasang)",
   "compile.fontFallback": "{font} tidak terpasang, sehingga PDF akan menggunakan Libertinus Serif.",
   "compile.progress": "Progres kompilasi",
@@ -2302,5 +2303,15 @@
   "storyboard.revealTag": "[reveal]",
   "storyboard.panelShort": "P{n}",
   "storyboard.panelHeading": "Panel {n}",
-  "storyboard.sizeKb": "{kb} KB"
+  "storyboard.sizeKb": "{kb} KB",
+  "storyboard.exportPdf": "Ekspor PDF",
+  "storyboard.pdfTitle": "Ekspor PDF Komik",
+  "storyboard.pdfMode": "Tata letak PDF",
+  "storyboard.pdfArtistScript": "Naskah ilustrator",
+  "storyboard.pdfRoughStoryboard": "Storyboard sketsa",
+  "storyboard.pdfPageSize": "Ukuran kertas",
+  "storyboard.pdfSpreadPairs": "Pasangkan halaman bentangan",
+  "storyboard.pdfExportAction": "Ekspor PDF…",
+  "storyboard.pdfExported": "PDF {pages} halaman diekspor ke {path}",
+  "storyboard.readDialogueDrawer": "Dialog"
 }

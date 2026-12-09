@@ -12,6 +12,7 @@
   import { layoutStoryboard, parseStoryboard } from '../../storyboard/index';
   import { storyboardStore } from '../../storyboard/store.svelte';
   import ChapterSheetDialog from './ChapterSheetDialog.svelte';
+  import ComicPdfDialog from './ComicPdfDialog.svelte';
   import RefreshRoughsDialog from './RefreshRoughsDialog.svelte';
   import ScriptCompanion from './ScriptCompanion.svelte';
   import StoryboardBar from './StoryboardBar.svelte';
@@ -70,6 +71,28 @@
   $effect(() => {
     ui.comicPageBudget = pageTarget > 0 ? { pages: spreadLayout.page_count, target: pageTarget } : null;
   });
+
+  $effect(() => {
+    let close: (() => void) | null = null;
+    if (storyboardStore.pdfOpen) close = () => { storyboardStore.pdfOpen = false; };
+    else if (storyboardStore.sheetOpen) close = () => { storyboardStore.sheetOpen = false; };
+    else if (storyboardStore.refreshOpen) close = () => { storyboardStore.refreshOpen = false; };
+    else if (storyboardStore.layoutOpen) close = () => { storyboardStore.layoutOpen = false; };
+    ui.comicDialogClose = close;
+    return () => {
+      if (close && ui.comicDialogClose === close) ui.comicDialogClose = null;
+    };
+  });
+
+  $effect(() => {
+    const exit = storyboardStore.mode === 'read'
+      ? () => { storyboardStore.mode = 'script'; }
+      : null;
+    ui.comicReadExit = exit;
+    return () => {
+      if (exit && ui.comicReadExit === exit) ui.comicReadExit = null;
+    };
+  });
 </script>
 
 <StoryboardBar
@@ -108,6 +131,14 @@
     {parsed}
     {spreadLayout}
     onclose={() => (storyboardStore.sheetOpen = false)}
+  />
+{/if}
+
+{#if storyboardStore.pdfOpen}
+  <ComicPdfDialog
+    docId={doc.id}
+    title={doc.title}
+    onclose={() => (storyboardStore.pdfOpen = false)}
   />
 {/if}
 

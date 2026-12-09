@@ -307,7 +307,8 @@ type CompileResult = {
 };
 type CompileWarning = { kind: "font_missing"; font: string }
   | { kind: "images_skipped"; count: number }    // M5b: images that couldn't be included (missing, outside, remote, undecodable)
-  | { kind: "comments_skipped"; count: number }; // M6a, DOCX with comments: keep: comments Word can't anchor (inside a footnote) were left out
+  | { kind: "comments_skipped"; count: number }  // M6a, DOCX with comments: keep: comments Word can't anchor (inside a footnote) were left out
+  | { kind: "glyphs_missing"; script: string };  // 0.2.0 M4: non-Latin script characters lacking font coverage in Comic PDF export
 type CompileStage = "reading" | "writing" | "done";
 type CompileProgress = { job: number; stage: CompileStage; done: number; total: number };   // COMPILE_PROGRESS
 
@@ -1665,6 +1666,7 @@ The frontend calls `doc_write` for every dirty doc on: 1 s debounce after the la
 | `storyboard_unused_roughs` | `storyboardUnusedRoughs(exclude)` | `exclude: string[]` | `UnusedRoughInfo[]` | `no_project`, `invalid`, `io`. Lists unreferenced `_assets/roughs/*.jpg` files excluding open-doc undo pins and active tokens, marking `eligible` when age ≥ 24 h |
 | `storyboard_prune_unused_roughs` | `storyboardPruneUnusedRoughs(paths, exclude)` | `paths: string[]`, `exclude: string[]` | `PruneRoughsResult` | `no_project`, `invalid`, `io`. Serializes on History slot, checkpoints (`BeforeDelete`), verifies blob OIDs before unlink (moving unheld/modified/History-off files to `.kalem/kept/`), and excludes refs, `exclude`, pending tokens, and < 24 h files |
 | `storyboard_sheet_save` | `storyboardSheetSave(docId, mode, outPath)` | `docId: string`, `mode: SheetMode`, `outPath: string` | `string` | `no_project`, `not_found`, `invalid`, `io`. Generates lettering or full script sheet on Rust side, enforces `.txt` extension, validates against extended `export::check_target`, and writes atomically |
+| `comic_export_pdf` | `comicExportPdf(docId, options, outPath)` | `docId: string`, `options: ComicPdfOptions`, `outPath: string` | `ComicPdfResult` | Desktop-only (`unavailable` on mobile); `no_project`, `not_found`, `invalid`, `io`. Renders Artist Script or Rough Storyboard PDF via Typst JSON-only `BookWorld` with synthetic virtual rough IDs, enforces `.pdf`, validates via extended `export::check_target`, writes atomically |
 
 Extensions to existing DTOs and commands:
 - `project_create` accepts optional `template?: "novel" | "comic"` and `lang?: string`; `"comic"` writes `storyboard:` defaults, comic statuses (`outline`, `rough`, `pencils`, `inks`, `lettered`, `done`), and a starter `type: comic` (`compile: false`) chapter.
