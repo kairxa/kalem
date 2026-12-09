@@ -1,8 +1,10 @@
 mod codex;
 mod output;
+mod storyboard;
 
 pub use codex::*;
 pub use output::*;
+pub use storyboard::*;
 
 use std::collections::BTreeMap;
 
@@ -64,103 +66,6 @@ pub struct BinderNode {
     #[ts(optional)]
     pub comic: Option<ComicDocMeta>,
     pub children: Vec<BinderNode>,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum ComicFormat {
-    #[default]
-    Manga,
-    Comic,
-    Webtoon,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum PageSide {
-    #[default]
-    Left,
-    Right,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum ProjectTemplate {
-    #[default]
-    Novel,
-    Comic,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct StoryboardDefaults {
-    pub format: ComicFormat,
-    pub first_page_side: PageSide,
-    pub page_target: u32,
-}
-
-impl Default for StoryboardDefaults {
-    fn default() -> Self {
-        Self {
-            format: ComicFormat::Manga,
-            first_page_side: PageSide::Left,
-            page_target: 16,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct ComicDocMeta {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub format: Option<ComicFormat>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub first_page_side: Option<PageSide>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub first_folio: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub page_target: Option<u32>,
-}
-
-impl ComicDocMeta {
-    pub fn is_empty(&self) -> bool {
-        self.format.is_none()
-            && self.first_page_side.is_none()
-            && self.first_folio.is_none()
-            && self.page_target.is_none()
-    }
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, TS)]
-#[ts(export)]
-pub struct ComicMetaPatch {
-    #[serde(default, deserialize_with = "nullable")]
-    #[ts(optional)]
-    pub format: Option<Option<ComicFormat>>,
-    #[serde(default, deserialize_with = "nullable")]
-    #[ts(optional)]
-    pub first_page_side: Option<Option<PageSide>>,
-    #[serde(default, deserialize_with = "nullable")]
-    #[ts(optional)]
-    pub first_folio: Option<Option<u32>>,
-    #[serde(default, deserialize_with = "nullable")]
-    #[ts(optional)]
-    pub page_target: Option<Option<u32>>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct PrevChapterEnd {
-    pub title: String,
-    pub side: PageSide,
-    pub folio: u32,
 }
 
 fn included() -> bool {

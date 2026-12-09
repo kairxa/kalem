@@ -121,7 +121,14 @@ import type { TimelineSnapshot } from './types/TimelineSnapshot';
 import type { TimelineEventPatch } from './types/TimelineEventPatch';
 import type { PrevChapterEnd } from './types/PrevChapterEnd';
 import type { ProjectTemplate } from './types/ProjectTemplate';
+import type { PruneRoughsResult } from './types/PruneRoughsResult';
+import type { RefreshApplyResult } from './types/RefreshApplyResult';
+import type { RefreshDecision } from './types/RefreshDecision';
+import type { RefreshScanPlan } from './types/RefreshScanPlan';
+import type { RoughAttachInput } from './types/RoughAttachInput';
+import type { RoughAttached } from './types/RoughAttached';
 import type { StoryboardDefaults } from './types/StoryboardDefaults';
+import type { UnusedRoughInfo } from './types/UnusedRoughInfo';
 import type { CommandName } from './types/commands';
 import type { AiCommandName } from './types/ai-commands';
 import type { SyncCommandName } from './types/sync-commands';
@@ -635,6 +642,27 @@ export const ipc = {
     call<StoryboardDefaults>('project_storyboard_set', { defaults }),
   storyboardPrevChapterEnd: (docId: string) =>
     call<PrevChapterEnd | null>('storyboard_prev_chapter_end', { docId }),
+  storyboardRoughsList: () => call<AssetInfo[]>('storyboard_roughs_list'),
+  storyboardAttachRough: (docId: string, input: RoughAttachInput) =>
+    call<RoughAttached>('storyboard_attach_rough', { docId, input }),
+  storyboardLinkedFolderGet: (docId: string) =>
+    call<string | null>('storyboard_linked_folder_get', { docId }),
+  storyboardPickLinkedFolder: (docId: string) =>
+    call<string | null>('storyboard_pick_linked_folder', { docId }),
+  storyboardClearLinkedFolder: (docId: string) =>
+    call<null>('storyboard_clear_linked_folder', { docId }),
+  storyboardScanLinkedFolder: (docId: string) =>
+    call<RefreshScanPlan>('storyboard_scan_linked_folder', { docId }),
+  storyboardScanCancel: (scanId: string) =>
+    call<null>('storyboard_scan_cancel', { scanId }),
+  storyboardApplyRefresh: (docId: string, scanId: string, decisions: RefreshDecision[]) =>
+    call<RefreshApplyResult>('storyboard_apply_refresh', { docId, scanId, decisions }),
+  storyboardCommitRefresh: (token: string) =>
+    call<null>('storyboard_commit_refresh', { token }),
+  storyboardUnusedRoughs: (exclude: string[]) =>
+    call<UnusedRoughInfo[]>('storyboard_unused_roughs', { exclude }),
+  storyboardPruneUnusedRoughs: (paths: string[], exclude: string[]) =>
+    call<PruneRoughsResult>('storyboard_prune_unused_roughs', { paths, exclude }),
 } as const;
 
 export function on<T>(name: string, cb: (payload: T) => void): Promise<UnlistenFn> {

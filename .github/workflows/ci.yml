@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -147,3 +148,52 @@ jobs:
         run: cargo clippy --locked --all-targets -p kalem-installer -- -D warnings
       - name: cargo test (kalem-installer)
         run: cargo test --locked -p kalem-installer
+
+  windows-storyboard:
+    name: Windows storyboard safe I/O & WOF tests
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check storyboard or fs changes
+        id: filter
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            "run=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
+          }
+          if ("${{ github.event_name }}" -eq "pull_request") {
+            $base = "${{ github.event.pull_request.base.sha }}"
+          } else {
+            $base = "${{ github.event.before }}"
+            if (-not $base -or $base -eq "0000000000000000000000000000000000000000") {
+              $base = "HEAD~1"
+            }
+          }
+          $changed = git diff --name-only "$base" HEAD -- `
+            src-tauri/src/core/storyboard `
+            src-tauri/src/core/fs.rs `
+            src-tauri/src/core/project/storyboard `
+            src-tauri/src/core/tests/storyboard_m2.rs
+          if ($changed) {
+            "run=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "run=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+      - name: Configure Rust toolchain
+        if: steps.filter.outputs.run == 'true'
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy
+          rustup default 1.99.1
+      - name: cargo test (core::storyboard & storyboard_m2)
+        if: steps.filter.outputs.run == 'true'
+        working-directory: src-tauri
+        run: |
+          cargo test --locked --lib core::storyboard::
+          cargo test --locked --lib core::tests::storyboard_m2::

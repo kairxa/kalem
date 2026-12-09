@@ -2,7 +2,11 @@ pub mod ast;
 mod classify;
 pub mod config;
 pub mod engine;
+pub mod local_store;
 mod mask;
+pub mod roughs;
+pub mod safe_io;
+pub mod scan;
 pub mod sheet;
 
 pub use ast::{
@@ -14,4 +18,5 @@ pub use engine::{
     ChapterEndNext, GhostKind, RevealStatus, SpreadLayout, SpreadRow, SpreadRowKind, SpreadSlot,
     chapter_end_next, layout,
 };
+pub use scan::{RefreshScanPlan, ScanEntryStatus, ScanEntrySummary};
 pub use sheet::{SheetMode, format_sheet, strip_lettering_markup};

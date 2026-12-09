@@ -208,7 +208,6 @@ pub(super) fn keep_as(disk: &mut Disk, rel: &str, dir: &str, below: &str) -> Res
 pub(super) enum Held {
     All,
     These(HashSet<String>),
-    #[cfg(feature = "sync")]
     Nothing,
 }
 
@@ -236,7 +235,6 @@ impl Keep {
         match &self.held {
             Held::All => true,
             Held::These(held) => held.contains(rel),
-            #[cfg(feature = "sync")]
             Held::Nothing => false,
         }
     }
@@ -354,6 +352,7 @@ impl Shared {
         let refs = g.asset_refs();
         let unused_assets = used
             .into_iter()
+            .filter(|a| !a.starts_with("_assets/roughs/"))
             .filter(|a| refs.get(a).copied().unwrap_or(0) == 0)
             .filter(|a| matches!(g.disk.stat(a), Ok(Some(_))))
             .collect();

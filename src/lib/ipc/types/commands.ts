@@ -142,6 +142,17 @@ export const COMMANDS = [
   "thesaurus_lookup",
   "project_storyboard_set",
   "storyboard_prev_chapter_end",
+  "storyboard_roughs_list",
+  "storyboard_attach_rough",
+  "storyboard_linked_folder_get",
+  "storyboard_pick_linked_folder",
+  "storyboard_clear_linked_folder",
+  "storyboard_scan_linked_folder",
+  "storyboard_scan_cancel",
+  "storyboard_apply_refresh",
+  "storyboard_commit_refresh",
+  "storyboard_unused_roughs",
+  "storyboard_prune_unused_roughs",
 ] as const;
 
 export type CommandName = (typeof COMMANDS)[number];

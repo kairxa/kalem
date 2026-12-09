@@ -8,7 +8,14 @@ import type { ComicFormat } from '../lib/ipc/types/ComicFormat';
 import type { PageSide } from '../lib/ipc/types/PageSide';
 import type { PrevChapterEnd } from '../lib/ipc/types/PrevChapterEnd';
 import type { ProjectTemplate } from '../lib/ipc/types/ProjectTemplate';
+import type { PruneRoughsResult } from '../lib/ipc/types/PruneRoughsResult';
+import type { RefreshApplyResult } from '../lib/ipc/types/RefreshApplyResult';
+import type { RefreshDecision } from '../lib/ipc/types/RefreshDecision';
+import type { RefreshScanPlan } from '../lib/ipc/types/RefreshScanPlan';
+import type { RoughAttachInput } from '../lib/ipc/types/RoughAttachInput';
+import type { RoughAttached } from '../lib/ipc/types/RoughAttached';
 import type { StoryboardDefaults } from '../lib/ipc/types/StoryboardDefaults';
+import type { UnusedRoughInfo } from '../lib/ipc/types/UnusedRoughInfo';
 import type { BinderNode } from '../lib/ipc/types/BinderNode';
 import type { CheckpointReason } from '../lib/ipc/types/CheckpointReason';
 import type { Version } from '../lib/ipc/types/Version';
@@ -587,7 +594,7 @@ const MUTATING = new Set([
   'project_storyboard_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1060,6 +1067,11 @@ export class MockBackend {
   makeConflictTargetUnsafe(): void { this.unsafeConflictTarget = true; }
   private openRelease: ((fail: boolean) => void) | null = null;
   private unheld = new Map<string, string[]>();
+  private storyboardLinkedFolders = new Map<string, string>();
+  private storyboardRefreshRecords = new Map<string, Map<string, { assetPath: string; sourceB64: string; width: number; height: number }>>();
+  private storyboardScans = new Map<string, { docId: string; folder: string; entries: Array<{ fileName: string; path: string; b64: string; width: number; height: number; targetBlockIndex: number | null }> }>();
+  private storyboardPendingTokens = new Map<string, { docId: string; folder: string; records: Map<string, { assetPath: string; sourceB64: string; width: number; height: number }> }>();
+  private storyboardRoughMtimes = new Map<string, number>();
 
   tzOffsetMin = 0;
   now = 0;
@@ -1111,6 +1123,11 @@ export class MockBackend {
     this.busyReads = 0;
     this.failures = [];
     this.dialogResults = [];
+    this.storyboardLinkedFolders.clear();
+    this.storyboardRefreshRecords.clear();
+    this.storyboardScans.clear();
+    this.storyboardPendingTokens.clear();
+    this.storyboardRoughMtimes.clear();
     this.compiled = [];
     this.revealed = [];
     this.compileHolds.clear();
@@ -1622,6 +1639,36 @@ export class MockBackend {
         return this.projectStoryboardSet(a.defaults as StoryboardDefaults);
       case 'storyboard_prev_chapter_end':
         return this.storyboardPrevChapterEnd(s('docId'));
+      case 'storyboard_roughs_list':
+        return this.storyboardRoughsList();
+      case 'storyboard_attach_rough':
+        return this.storyboardAttachRough(s('docId'), a.input as RoughAttachInput);
+      case 'storyboard_linked_folder_get':
+        return this.storyboardLinkedFolders.get(s('docId')) ?? null;
+      case 'storyboard_pick_linked_folder':
+        return this.storyboardPickLinkedFolder(s('docId'));
+      case 'storyboard_clear_linked_folder':
+        this.storyboardLinkedFolders.delete(s('docId'));
+        return null;
+      case 'storyboard_scan_linked_folder':
+        return this.storyboardScanLinkedFolder(s('docId'));
+      case 'storyboard_scan_cancel':
+        return null;
+      case 'storyboard_apply_refresh':
+        return this.storyboardApplyRefresh(
+          s('docId'),
+          s('scanId'),
+          (a.decisions as RefreshDecision[]) ?? [],
+        );
+      case 'storyboard_commit_refresh':
+        return this.storyboardCommitRefresh(s('token'));
+      case 'storyboard_unused_roughs':
+        return this.storyboardUnusedRoughs((a.exclude as string[]) ?? []);
+      case 'storyboard_prune_unused_roughs':
+        return this.storyboardPruneUnusedRoughs(
+          (a.paths as string[]) ?? [],
+          (a.exclude as string[]) ?? [],
+        );
       case 'plotlines_set':
         return this.plotlinesSet(a.plotlines as PlotlineDef[]);
       case 'plot_set':
@@ -2470,6 +2517,274 @@ export class MockBackend {
     const parsed = parseStoryboard(node.body);
     const laid = layoutStoryboard(parsed, format, firstSide, firstFolio, null);
     return { title: prev.title, side: laid.next_chapter.side, folio: laid.next_chapter.folio };
+  }
+
+  private storyboardRoughsList(): AssetInfo[] {
+    const p = this.need();
+    const refs = this.assetRefs(p);
+    return Object.keys(this.assetsOf(p))
+      .filter((path) => path.startsWith(`${ASSETS_DIR}/roughs/`))
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      .map((path) => this.assetInfo(p, path, refs));
+  }
+
+  private relativeRoughPath(docPath: string, assetPath: string): string {
+    const docDir = docPath.split('/').slice(0, -1);
+    const assetParts = assetPath.split('/');
+    const assetDir = assetParts.slice(0, -1);
+    let common = 0;
+    while (common < docDir.length && common < assetDir.length && docDir[common] === assetDir[common]) {
+      common++;
+    }
+    const ups = Array.from({ length: docDir.length - common }, () => '..');
+    return [...ups, ...assetParts.slice(common)].join('/');
+  }
+
+  private storeMockRough(p: MockProject, name: string, bytes: Uint8Array): { path: string; asset: AssetInfo; deduped: boolean } {
+    const plan = planAsset(bytes);
+    if (!plan) throw err('invalid', REFUSALS[refusalOf(bytes) ?? 'format']);
+    const assets = this.assetsOf(p);
+    const existing = Object.keys(assets).find(
+      (k) => k.startsWith(`${ASSETS_DIR}/roughs/`) && hashOfName(k) === plan.hash,
+    );
+    if (existing) {
+      return { path: existing, asset: this.assetInfo(p, existing), deduped: true };
+    }
+    const path = `${ASSETS_DIR}/roughs/${assetFileName(name, plan.hash, 'jpg')}`;
+    assets[path] = {
+      b64: encodeBase64(bytes),
+      mime: 'image/jpeg',
+      width: Math.min(plan.width, 1600),
+      height: Math.min(plan.height, 1600),
+      bytes: bytes.length,
+      ext: 'jpg',
+    };
+    this.storyboardRoughMtimes.set(path, this.clock);
+    return { path, asset: this.assetInfo(p, path), deduped: false };
+  }
+
+  private storyboardAttachRough(docId: string, input: RoughAttachInput): RoughAttached {
+    const p = this.need();
+    const n = this.node(p, docId);
+    const docPath = this.path(p, n);
+    let name: string;
+    let bytes: Uint8Array;
+    if (input.kind === 'bytes') {
+      if (input.data_b64.length > Math.ceil((MAX_ASSET_BYTES * 4) / 3) + 4) {
+        throw err('invalid', REFUSALS.too_big);
+      }
+      const decoded = decodeBase64(input.data_b64);
+      if (!decoded) throw err('invalid', REFUSALS.bad_data);
+      name = input.name;
+      bytes = decoded;
+    } else {
+      if (!isAbsolutePath(input.path)) throw err('invalid', `the path must be absolute: ${input.path}`);
+      const f = this.hostFiles.get(input.path);
+      if (!f) throw err('not_found', `no such file: ${input.path}`);
+      bytes = decodeBase64(f.b64) ?? new Uint8Array();
+      name = input.path.split(/[\\/]/).pop() ?? 'rough';
+    }
+    const stored = this.storeMockRough(p, name, bytes);
+    return {
+      asset: stored.asset,
+      rel_path: this.relativeRoughPath(docPath, stored.path),
+      deduped: stored.deduped,
+    };
+  }
+
+  private storyboardPickLinkedFolder(docId: string): string | null {
+    const p = this.need();
+    this.node(p, docId);
+    const next = this.dialogResults.shift();
+    if (typeof next !== 'string' || !next) return null;
+    if (next === p.root || next.startsWith(`${p.root}/`)) {
+      throw err('invalid', 'linked folder cannot be inside the project folder');
+    }
+    if (this.storyboardLinkedFolders.get(docId) !== next) {
+      this.storyboardLinkedFolders.set(docId, next);
+      this.storyboardRefreshRecords.delete(docId);
+    }
+    return next;
+  }
+
+  private storyboardScanLinkedFolder(docId: string): RefreshScanPlan {
+    const p = this.need();
+    const n = this.node(p, docId);
+    const folder = this.storyboardLinkedFolders.get(docId);
+    if (!folder) throw err('invalid', 'no linked folder configured for this chapter');
+    const bn = this.binderNode(p, docId);
+    const parsed = parseStoryboard(n.body);
+    const defaults = p.info.storyboard;
+    const format: ComicFormat = bn.comic?.format ?? defaults?.format ?? 'manga';
+    const firstSide: PageSide =
+      bn.comic?.first_page_side ?? defaults?.first_page_side ?? (format === 'manga' ? 'left' : 'right');
+    const firstFolio = bn.comic?.first_folio ?? 1;
+    const laid = layoutStoryboard(parsed, format, firstSide, firstFolio, null);
+    const prefix = folder.endsWith('/') ? folder : `${folder}/`;
+    const records = this.storyboardRefreshRecords.get(docId) ?? new Map();
+    const assets = this.assetsOf(p);
+    const files = [...this.hostFiles.entries()]
+      .filter(([fp]) => fp.startsWith(prefix) && !fp.slice(prefix.length).includes('/'))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+    const scanId = `scan-${++this.saveGeneration}`;
+    const entries: RefreshScanPlan['entries'] = [];
+    const heldEntries: Array<{ fileName: string; path: string; b64: string; width: number; height: number; targetBlockIndex: number | null }> = [];
+    for (let i = 0; i < files.length; i++) {
+      const [fp, img] = files[i];
+      const fileName = fp.slice(prefix.length);
+      const bytes = decodeBase64(img.b64) ?? new Uint8Array();
+      const s = sniff(bytes);
+      const width = s?.width ?? 800;
+      const height = s?.height ?? 1100;
+      const rec = records.get(fileName);
+      const anchoredBlock = rec
+        ? parsed.blocks.find((b) => b.rough && b.rough.path.endsWith(rec.assetPath.split('/').pop() ?? ''))
+        : undefined;
+      let status: RefreshScanPlan['entries'][number]['status'] = 'unmatched';
+      let targetBlockIndex: number | null = null;
+      if (rec && anchoredBlock && assets[rec.assetPath] && rec.sourceB64 === img.b64) {
+        status = 'unchanged';
+        targetBlockIndex = anchoredBlock.index;
+      } else {
+        const m = fileName.match(/(\d+)(?!.*\d)/);
+        if (m) {
+          const num = Number.parseInt(m[1], 10);
+          for (const row of laid.rows) {
+            for (const slot of row.slots) {
+              if (slot.kind === 'block' && slot.folio_start === num && slot.folio_end === num) {
+                targetBlockIndex = slot.block_index;
+                status = 'matched';
+              }
+            }
+          }
+        }
+      }
+      const targetBlock = targetBlockIndex !== null ? parsed.blocks[targetBlockIndex] : undefined;
+      entries.push({
+        entry_index: i,
+        file_name: fileName,
+        status,
+        target_block_index: targetBlockIndex,
+        width,
+        height,
+        orientation: 1,
+        oriented_landscape: Boolean(targetBlock && targetBlock.kind === 'page' && width / Math.max(height, 1) > 1.15),
+        reason: null,
+      });
+      heldEntries.push({ fileName, path: fp, b64: img.b64, width, height, targetBlockIndex });
+    }
+    this.storyboardScans.set(scanId, { docId, folder, entries: heldEntries });
+    return { scan_id: scanId, doc_id: docId, folder, truncated: false, entries };
+  }
+
+  private storyboardApplyRefresh(
+    docId: string,
+    scanId: string,
+    decisions: RefreshDecision[],
+  ): RefreshApplyResult {
+    const p = this.need();
+    const n = this.node(p, docId);
+    const docPath = this.path(p, n);
+    const scan = this.storyboardScans.get(scanId);
+    if (!scan || scan.docId !== docId) {
+      throw err('invalid', 'scan result expired; run Refresh roughs again');
+    }
+    const parsed = parseStoryboard(n.body);
+    const replacements: RefreshApplyResult['replacements'] = [];
+    const nextRecords = new Map<string, { assetPath: string; sourceB64: string; width: number; height: number }>();
+    for (const dec of decisions) {
+      const held = scan.entries[dec.entry_index];
+      if (!held) throw err('invalid', 'invalid scan entry index');
+      const live = this.hostFiles.get(held.path);
+      if (!live || live.b64 !== held.b64) {
+        throw err('invalid', `${held.fileName} changed since scan; run Refresh roughs again`);
+      }
+      const block = parsed.blocks[dec.target_block_index];
+      if (!block || block.kind === 'blank') throw err('invalid', 'invalid target page block index');
+      const bytes = decodeBase64(live.b64) ?? new Uint8Array();
+      const stored = this.storeMockRough(p, held.fileName, bytes);
+      const oldAsset = block.rough
+        ? `${ASSETS_DIR}/roughs/${block.rough.path.split('/').pop() ?? ''}`
+        : null;
+      nextRecords.set(held.fileName, {
+        assetPath: stored.path,
+        sourceB64: held.b64,
+        width: held.width,
+        height: held.height,
+      });
+      replacements.push({
+        target_block_index: dec.target_block_index,
+        old_asset_path: oldAsset,
+        new_asset_path: stored.path,
+        rel_path: this.relativeRoughPath(docPath, stored.path),
+        file_name: held.fileName,
+      });
+    }
+    const token = `tok-${++this.saveGeneration}`;
+    this.storyboardPendingTokens.set(token, { docId, folder: scan.folder, records: nextRecords });
+    return { token, replacements };
+  }
+
+  private storyboardCommitRefresh(token: string): null {
+    this.need();
+    const entry = this.storyboardPendingTokens.get(token);
+    if (!entry) throw err('invalid', 'refresh token invalid or expired');
+    this.storyboardPendingTokens.delete(token);
+    const cur = this.storyboardRefreshRecords.get(entry.docId) ?? new Map();
+    for (const [k, v] of entry.records) cur.set(k, v);
+    this.storyboardRefreshRecords.set(entry.docId, cur);
+    return null;
+  }
+
+  private storyboardUnusedRoughs(exclude: string[]): UnusedRoughInfo[] {
+    const p = this.need();
+    const refs = this.assetRefs(p);
+    const excluded = new Set(exclude);
+    const assets = this.assetsOf(p);
+    const out: UnusedRoughInfo[] = [];
+    for (const path of Object.keys(assets).sort()) {
+      if (!path.startsWith(`${ASSETS_DIR}/roughs/`)) continue;
+      if ((refs.get(path) ?? 0) > 0 || excluded.has(path)) continue;
+      const mtime = this.storyboardRoughMtimes.get(path) ?? 0;
+      const ageSecs = Math.max(0, Math.floor((this.clock - mtime) / 1000));
+      out.push({ path, bytes: assets[path].bytes, age_secs: ageSecs, eligible: ageSecs >= 86400 });
+    }
+    return out;
+  }
+
+  private storyboardPruneUnusedRoughs(paths: string[], exclude: string[]): PruneRoughsResult {
+    const p = this.need();
+    const refs = this.assetRefs(p);
+    const excluded = new Set(exclude);
+    const assets = this.assetsOf(p);
+    const deleted: string[] = [];
+    const kept: string[] = [];
+    const skipped: string[] = [];
+    const histOn = this.historyOf(p).enabled;
+    for (const path of paths) {
+      if (!path.startsWith(`${ASSETS_DIR}/roughs/`) || !assets[path]) {
+        skipped.push(path);
+        continue;
+      }
+      if ((refs.get(path) ?? 0) > 0 || excluded.has(path)) {
+        skipped.push(path);
+        continue;
+      }
+      const mtime = this.storyboardRoughMtimes.get(path) ?? 0;
+      const ageSecs = Math.max(0, Math.floor((this.clock - mtime) / 1000));
+      if (ageSecs < 86400) {
+        skipped.push(path);
+        continue;
+      }
+      delete assets[path];
+      if (histOn) {
+        deleted.push(path);
+      } else {
+        kept.push(`.kalem/kept/${path}`);
+      }
+    }
+    return { deleted, kept, skipped, history_on: histOn, checkpoint: null };
   }
 
   stageSyncDownload(root: string, title: string, projectId: string | null): boolean {
@@ -4108,6 +4423,7 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
   assetList(p: MockProject = this.need()): AssetInfo[] {
     const refs = this.assetRefs(p);
     return Object.keys(this.assetsOf(p))
+      .filter((path) => !path.startsWith(`${ASSETS_DIR}/roughs/`))
       .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
       .map((path) => this.assetInfo(p, path, refs));
   }
@@ -4155,7 +4471,9 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     const plan = planAsset(bytes);
     if (!plan) throw err('invalid', REFUSALS[refusalOf(bytes) ?? 'format']);
     const assets = this.assetsOf(p);
-    const same = Object.keys(assets).find((k) => hashOfName(k) === plan.hash);
+    const same = Object.keys(assets).find(
+      (k) => !k.startsWith(`${ASSETS_DIR}/roughs/`) && hashOfName(k) === plan.hash,
+    );
     if (same) return { asset: this.assetInfo(p, same), deduped: true, converted: false, large: false };
     const path = `${ASSETS_DIR}/${assetFileName(name, plan.hash, plan.ext)}`;
     assets[path] = { b64: encodeBase64(bytes), mime: plan.mime, width: plan.width, height: plan.height, bytes: bytes.length, ext: plan.ext };
@@ -4654,7 +4972,9 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     p.trash = p.trash.filter((t) => !gone.has(t));
     const refs = this.assetRefs(p);
     const assets = this.assetsOf(p);
-    const unused_assets = [...used].filter((r) => r in assets && !refs.get(r)).sort();
+    const unused_assets = [...used]
+      .filter((r) => !r.startsWith(`${ASSETS_DIR}/roughs/`) && r in assets && !refs.get(r))
+      .sort();
     return { removed, checkpoint, unused_assets, kept: kept.sort(), tree: this.tree(p) };
   }
 

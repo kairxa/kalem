@@ -35,6 +35,7 @@ mod scale;
 mod search;
 mod stats;
 mod storyboard;
+mod storyboard_m2;
 mod themes;
 mod timeline;
 mod trash;

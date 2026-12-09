@@ -211,7 +211,9 @@ pub async fn project_close(app: AppHandle, state: State<'_, AppState>) -> Result
         if let Some(project) = open.as_ref() {
             project.retire_conflicts();
         }
-        open.take()
+        let taken = open.take();
+        state.bump_open_gen_and_clear_storyboard(taken.as_ref());
+        taken
     };
     if let Some(project) = project {
         close_old(&state, project, None).await;
@@ -349,7 +351,9 @@ async fn replace_open_drained(
         if let Some(old) = guard.as_ref() {
             old.retire_conflicts();
         }
-        guard.replace(project)
+        let taken = guard.replace(project);
+        state.bump_open_gen_and_clear_storyboard(taken.as_ref());
+        taken
     };
     if let Some(old) = old {
         close_old(state, old, drained).await;

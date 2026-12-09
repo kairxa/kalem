@@ -224,6 +224,17 @@ commands![
     packs::thesaurus_lookup,
     storyboard::project_storyboard_set,
     storyboard::storyboard_prev_chapter_end,
+    storyboard::storyboard_roughs_list,
+    storyboard::storyboard_attach_rough,
+    storyboard::storyboard_linked_folder_get,
+    storyboard::storyboard_pick_linked_folder,
+    storyboard::storyboard_clear_linked_folder,
+    storyboard::storyboard_scan_linked_folder,
+    storyboard::storyboard_scan_cancel,
+    storyboard::storyboard_apply_refresh,
+    storyboard::storyboard_commit_refresh,
+    storyboard::storyboard_unused_roughs,
+    storyboard::storyboard_prune_unused_roughs,
   ],
   ai: [
     ai::ai_overview,
@@ -308,9 +319,21 @@ commands![
 ];
 
 #[derive(Default)]
+pub(super) struct StoryboardRuntime {
+    pub(super) open_gen: u64,
+    pub(super) scan_seq: u64,
+    pub(super) scans:
+        std::collections::HashMap<String, (u64, crate::core::storyboard::scan::HeldScan)>,
+    pub(super) active_cancels:
+        std::collections::HashMap<String, Arc<std::sync::atomic::AtomicBool>>,
+}
+
+#[derive(Default)]
 pub struct AppState {
     project: Mutex<Option<Project>>,
     closes: Arc<Closes>,
+    pub(super) storyboard: Arc<Mutex<StoryboardRuntime>>,
+    pub(super) storyboard_store_io: Arc<Mutex<()>>,
     #[cfg(feature = "sync")]
     pub(crate) sync: Arc<crate::sync::worker::Slot>,
     #[cfg(all(test, feature = "sync"))]
@@ -382,9 +405,40 @@ impl AppState {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    pub(super) fn bump_open_gen_and_clear_storyboard(&self, old_project: Option<&Project>) {
+        if let Some(old) = old_project {
+            old.shared().storyboard_clear_tokens();
+        }
+        let mut rt = self.storyboard.lock().unwrap_or_else(|p| p.into_inner());
+        rt.open_gen = rt.open_gen.wrapping_add(1);
+        for flag in rt.active_cancels.values() {
+            flag.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        rt.active_cancels.clear();
+        rt.scans.clear();
+    }
+
+    pub(super) fn shared_with_gen(
+        &self,
+    ) -> Result<(Arc<crate::core::project::Shared>, u64), IpcError> {
+        let guard = self.lock();
+        let shared = guard.as_ref().ok_or(Error::NoProject)?.shared();
+        let open_gen = self
+            .storyboard
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .open_gen;
+        Ok((shared, open_gen))
+    }
+
     pub fn close_project(&self) {
         let ticket = self.closes.begin();
-        let project = self.lock().take();
+        let project = {
+            let mut guard = self.lock();
+            let taken = guard.take();
+            self.bump_open_gen_and_clear_storyboard(taken.as_ref());
+            taken
+        };
         #[cfg(feature = "sync")]
         self.sync.shutdown();
         if let Some(project) = project

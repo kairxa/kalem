@@ -58,7 +58,7 @@
     "src-tauri/src/core/git.rs": 1004,
     "src-tauri/src/core/packs.rs": 1137,
     "src-tauri/src/core/project/conflicts/resolve.rs": 1014,
-    "src-tauri/src/core/project/history.rs": 1183,
+    "src-tauri/src/core/project/history.rs": 1181,
     "src-tauri/src/core/project/mod.rs": 1749,
     "src-tauri/src/core/project/syncapply/apply.rs": 1541,
     "src-tauri/src/core/sync_model.rs": 1020,

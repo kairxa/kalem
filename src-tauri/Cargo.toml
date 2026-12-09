@@ -31,7 +31,7 @@ ai = ["dep:keyring", "dep:ring", "dep:rmcp", "dep:tokio", "windows-sys/Win32_UI_
 # reqwest/rustls are shared with the `ai` flavour and web clips, not new here.
 # Sync E4 commit P (docs/sync-e4.md D1.10): the shared TLS verifier and TCP keepalive,
 # plus the system-browser opener's Shell bits (as under `ai`).
-sync = ["dep:kalem-sync-engine", "dep:keyring", "dep:libc", "dep:tungstenite", "dep:log", "dep:rustls-platform-verifier", "dep:socket2", "dep:gio", "windows-sys/Win32_NetworkManagement_IpHelper", "windows-sys/Win32_Networking_WinSock", "windows-sys/Win32_System_LibraryLoader", "windows-sys/Win32_System_Threading", "windows-sys/Win32_Storage_FileSystem", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging"]
+sync = ["dep:kalem-sync-engine", "dep:keyring", "dep:tungstenite", "dep:log", "dep:rustls-platform-verifier", "dep:socket2", "dep:gio", "windows-sys/Win32_NetworkManagement_IpHelper", "windows-sys/Win32_Networking_WinSock", "windows-sys/Win32_System_LibraryLoader", "windows-sys/Win32_System_Threading", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging"]
 
 # M9a: the read-only MCP server of the AI flavour (src/bin/kalem-mcp.rs), shipped next to kalem.exe.
 [[bin]]
@@ -175,11 +175,10 @@ tauri-plugin-single-instance = "=2.5.4"
 # `updater:*` permission. Its one new crate is minisign-verify (MIT, no dependencies).
 tauri-plugin-updater = { version = "=2.13.3", default-features = false, features = ["rustls-tls"] }
 
-# Sync uses the existing libc pin for per-thread I/O priority on Linux and 64-bit Android
-# (core/fs.rs keeps its own 64-bit cfg) and for the suspend-inclusive CLOCK_BOOTTIME on every
-# Android ABI (sync/worker/doors.rs).
-[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
-libc = { version = "=0.2.191", optional = true }
+# Unix syscalls: O_NOFOLLOW/O_NONBLOCK regular-file opening for Storyboard roughs,
+# plus Sync per-thread I/O priority on Linux/64-bit Android and CLOCK_BOOTTIME on Android.
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
 
 # GIO's desktop connectivity monitor already ships with the Linux webview.
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -188,9 +187,10 @@ gio = { version = "=0.18.4", optional = true }
 # P2: the Glass theme's OS facts on Windows (both already in the graph through
 # window-vibrancy / tauri): the build number (Mica needs 22000) and the "Transparency
 # effects" setting (HKCU …\Themes\Personalize EnableTransparency, read only).
+# Storyboard M2 uses Win32_Storage_FileSystem for handle-based reparse-point checks.
 [target.'cfg(windows)'.dependencies]
 windows-version = "=0.1.7"
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_UI_Input_KeyboardAndMouse"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_UI_Input_KeyboardAndMouse"] }
 
 [dev-dependencies]
 # M10 #9: the updater plugin on Tauri's mock runtime (tests/update_plugin.rs). Builds tauri a second

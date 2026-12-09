@@ -63,7 +63,7 @@ impl Inner {
         Ok(out)
     }
 
-    fn info(&mut self, path: &str, e: &Entry, refs: u32) -> AssetInfo {
+    pub(super) fn info(&mut self, path: &str, e: &Entry, refs: u32) -> AssetInfo {
         let cached = self
             .asset_probes
             .get(path)

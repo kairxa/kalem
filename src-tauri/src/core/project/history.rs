@@ -112,6 +112,7 @@ pub struct Shared {
     alive: Arc<AtomicBool>,
     failed: Mutex<Option<(String, HistoryTrouble)>>,
     held: Mutex<Held>,
+    pub(super) token_lock: Mutex<super::storyboard::prune::PendingRoughTokens>,
     #[cfg(test)]
     pub(crate) hook: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
     // adr:e4-2a-shared-handle
@@ -261,6 +262,7 @@ impl Shared {
             alive,
             failed: Mutex::new(None),
             held: Mutex::new(Held::default()),
+            token_lock: Mutex::new(super::storyboard::prune::PendingRoughTokens::default()),
             #[cfg(test)]
             hook: Mutex::new(None),
             waiters: std::sync::atomic::AtomicUsize::new(0),
@@ -883,7 +885,7 @@ impl Shared {
         Ok(out)
     }
 
-    fn body_at(store: &mut Store, v: Oid, id: &str) -> Result<Option<Vec<u8>>> {
+    pub(super) fn body_at(store: &mut Store, v: Oid, id: &str) -> Result<Option<Vec<u8>>> {
         let tree = store.tree_of(v).map_err(git_err)?;
         let Some(d) = store.doc_in(tree, id, None).map_err(git_err)? else {
             return Ok(None);
@@ -958,11 +960,7 @@ impl Shared {
             let store = slot.on()?;
             let label = store.info(v).map_err(git_err)?.title;
             let changed = match id {
-                Some(id) => {
-                    let body = Self::body_at(store, v, id)?
-                        .ok_or_else(|| Error::NotFound(format!("this scene in {NO_VERSION}")))?;
-                    self.inner().write_body(id, &body)?.into_iter().collect()
-                }
+                Some(id) => self.restore_scene_with_roughs(store, v, id)?,
                 None => self.restore_project(store, v)?,
             };
             (label, changed)

@@ -272,7 +272,7 @@ pub fn prepare(name: &str, bytes: &[u8]) -> Result<Prepared> {
     })
 }
 
-fn refused_kind(bytes: &[u8]) -> Option<Refusal> {
+pub(crate) fn refused_kind(bytes: &[u8]) -> Option<Refusal> {
     if bytes.starts_with(b"%PDF") {
         return Some(Refusal::Pdf);
     }
@@ -310,7 +310,7 @@ pub fn scaled_size(w: u32, h: u32, max: u32) -> (u32, u32) {
     (f(w), f(h))
 }
 
-fn scale_down(img: DynamicImage, max: u32) -> DynamicImage {
+pub(crate) fn scale_down(img: DynamicImage, max: u32) -> DynamicImage {
     let (w, h) = scaled_size(img.width(), img.height(), max);
     if (w, h) == (img.width(), img.height()) {
         return img;

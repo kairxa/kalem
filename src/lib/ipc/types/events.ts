@@ -19,3 +19,4 @@ export const OPEN_PROGRESS = "kalem://open-progress";
 export const SYNC_STATUS = "kalem://sync-status";
 export const PACKS_CHANGED = "kalem://packs-changed";
 export const TIMELINE_CHANGED = "kalem://timeline-changed";
+export const STORYBOARD_SCAN_PROGRESS = "kalem://storyboard-scan-progress";
