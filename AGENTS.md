@@ -10,9 +10,9 @@ Read [SPEC.md](SPEC.md) for requirements and [ARCHITECTURE.md](docs/ARCHITECTURE
 
 ## Branches and releases
 
-Gated work lands on `main`. Merge short-lived branches back within a day or two. Ship unfinished features off. Use a Cargo feature for excluded code (`sync` is off by default), or a runtime flag for unfinished UI. Phone and tablet UI uses `data-platform="android"` until launch. See [mobile.md](docs/mobile.md) and ARCHITECTURE §14 #61.
+Gated work lands on `main`. Merge short-lived feature branches back within a day or two. Ship unfinished features off. Use a Cargo feature for excluded code (`sync` is off by default), or a runtime flag for unfinished UI. Phone and tablet UI uses `data-platform="android"` until launch. See [mobile.md](docs/mobile.md) and ARCHITECTURE §14 #61.
 
-Bump the release version on `main` with `bun scripts/bump-version.ts <version>`, run the release gate on that commit, and have the maintainer publish from tag `v<version>`. The maintainer signs release builds and APKs at a terminal. Keep the updater's `alpha` channel URL, manifests, and download paths stable across alpha, beta, and rc. Follow the [DCO and licence](CONTRIBUTING.md).
+When stabilizing a release line while forward work continues on `main`, cut at most one active `release/<major>.<minor>` branch for that line's fixes, version bumps, and tags, cherry-pick fixes between `main` and the active release branch, and retire it once the next line ships. Bump the release version on the target release branch (or `main` when releasing directly from `main`) with `bun scripts/bump-version.ts <version>`, run the release gate on that commit, and have the maintainer publish from tag `v<version>`. The maintainer signs release builds and APKs at a terminal. Keep the updater's `alpha` channel URL, manifests, and download paths stable across alpha, beta, and rc. Follow the [DCO and licence](CONTRIBUTING.md).
 
 ## Help and the guide
 
