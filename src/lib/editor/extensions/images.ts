@@ -17,6 +17,7 @@ import {
 } from '@codemirror/state';
 import { Decoration, EditorView, type Command, type DecorationSet, type KeyBinding } from '@codemirror/view';
 import { resolveAsset } from '../../assets';
+import { comicMode } from './comicMode';
 import { imeRebuild, imeSafeKeymap } from '../ime';
 import {
   BLANK,
@@ -199,6 +200,7 @@ function needsRebuild(tr: Transaction, quiet = false): boolean {
   const b = tr.state;
   if (!quiet && (tr.docChanged || syntaxTree(a) !== syntaxTree(b))) return true;
   if (a.facet(marksMode) !== b.facet(marksMode)) return true;
+  if (a.facet(comicMode) !== b.facet(comicMode)) return true;
   if (a.field(contextField) !== b.field(contextField) || a.field(selectedField) !== b.field(selectedField)) return true;
   if (tr.effects.some((e) => e.is(imageRefresh))) return true;
   if (tr.selection && b.facet(marksMode) !== 'never') {

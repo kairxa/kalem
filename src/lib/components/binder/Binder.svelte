@@ -5,6 +5,7 @@
   import { focusSelect } from '../../actions/focusSelect';
   import { longPress } from '../../actions/longPress';
   import { isImeKey } from '../../editor/ime';
+  import { isEnabled } from '../../flags';
   import { t } from '../../i18n';
   import { binder } from '../../stores/binder.svelte';
   import { codex } from '../../stores/codex.svelte';
@@ -455,6 +456,9 @@
             {:else}
               <span class="lbl" data-testid="binder-node-title">{row.node.title}</span>
             {/if}
+            {#if isEnabled('storyboard') && row.node.doc_type === 'comic'}
+              <span class="comic-tag" data-testid="binder-comic-badge">{t('storyboard.comicBadge')}</span>
+            {/if}
             {#if row.node.label}
               {@const label = labelOf(row.node.label)!}
               <span class="lmark c-{label.color}" data-testid="binder-label-mark" data-label={label.id} title={tagName(label, 'label')}></span>
@@ -727,6 +731,14 @@
   .chev-sp {
     width: 8px;
     flex: none;
+  }
+  .comic-tag {
+    font-size: 0.65rem;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    color: var(--ink-2);
+    flex-shrink: 0;
   }
   .wcount {
     flex: none;

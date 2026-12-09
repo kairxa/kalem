@@ -158,6 +158,8 @@
     <span class="num" data-testid="card-num">{num}</span>
     {#if node.doc_type === 'vn'}
       <span class="vn" data-testid="card-vn"><Icon name="script" size={12} />{t('board.vn')}</span>
+    {:else if node.doc_type === 'comic'}
+      <span class="vn" data-testid="card-comic"><Icon name="script" size={12} />{t('board.comic')}</span>
     {/if}
     <span class="st" data-testid="card-status"><i aria-hidden="true"></i>{status ? tagName(status, 'status') : t('status.none')}</span>
   </div>

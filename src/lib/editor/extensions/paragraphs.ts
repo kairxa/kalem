@@ -6,6 +6,7 @@ import { Decoration, EditorView, type Command, type DecorationSet, type KeyBindi
 import type { SyntaxNode, Tree } from '@lezer/common';
 import type { ParagraphStyle } from '../../stores/settings.svelte';
 import { imeSafeDecorations } from '../ime';
+import { comicMode } from './comicMode';
 
 const paragraphStyle = Facet.define<ParagraphStyle, ParagraphStyle>({
   combine: (values) => values[0] ?? 'book',
@@ -28,6 +29,14 @@ const insertParagraph: Command = (view) => {
   const tree = syntaxTree(state);
   if (state.selection.ranges.some((r) => inside(tree, r.from, KEEP_ENTER))) return false;
   const br = state.lineBreak;
+  if (state.facet(comicMode)) {
+    const tr = state.changeByRange((r) => ({
+      changes: { from: r.from, to: r.to, insert: br },
+      range: EditorSelection.cursor(r.from + state.toText(br).length),
+    }));
+    view.dispatch(state.update(tr, BREAK_SPEC));
+    return true;
+  }
   const tr = state.changeByRange((r) => {
     const line = state.doc.lineAt(r.from);
     const blank = BLANK.test(line.text);
@@ -42,10 +51,25 @@ const insertParagraph: Command = (view) => {
 
 const CODE = new Set(['FencedCode', 'CodeBlock', 'HTMLBlock', 'CommentBlock']);
 
+const COMIC_CONT_LINE_RE = /^(?:[ \t]{2,3}\S|[^\s#>-][^:\uFF1A\n]{0,40}[:\uFF1A]\s|\s*SFX[:\uFF1A]\s|\s*CAP[:\uFF1A]\s|\s*CAPTION[:\uFF1A]\s|\s*\[[^\]]+\]\s+\S+[:\uFF1A]\s)/;
+
 const insertHardBreak: Command = (view) => {
   const { state } = view;
   const tree = syntaxTree(state);
   if (state.selection.ranges.some((r) => inside(tree, r.from, CODE))) return false;
+  if (state.facet(comicMode)) {
+    const br = state.lineBreak;
+    const tr = state.changeByRange((r) => {
+      const line = state.doc.lineAt(r.from);
+      const insert = COMIC_CONT_LINE_RE.test(line.text) ? `${br}  ` : br;
+      return {
+        changes: { from: r.from, to: r.to, insert },
+        range: EditorSelection.cursor(r.from + state.toText(insert).length),
+      };
+    });
+    view.dispatch(state.update(tr, BREAK_SPEC));
+    return true;
+  }
   const insert = '\\' + state.lineBreak;
   const tr = state.changeByRange((r) => ({
     changes: { from: r.from, to: r.to, insert },

@@ -102,6 +102,7 @@ The [Playwright config](../../../playwright.config.ts) builds fresh static mock 
 bun run e2e e2e/app/flows.spec.ts
 bun run e2e e2e/app/flows.spec.ts -g autosave
 bun run e2e --project=chromium e2e/app/flows.spec.ts -g autosave --repeat-each=5
+KALEM_E2E_DEV_SERVER=1 VITE_KALEM_FLAG_STORYBOARD=1 bun run e2e --project=chromium e2e/app/storyboard.spec.ts
 bun run e2e --project=ai e2e/ai/memory.spec.ts --workers=3
 KALEM_E2E_DEBUG=1 bun run e2e e2e/app/flows.spec.ts -g autosave
 bun e2e/burn-in.ts

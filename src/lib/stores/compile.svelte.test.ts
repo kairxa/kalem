@@ -72,6 +72,7 @@ describe('a run', () => {
     const order: string[] = [];
     vi.spyOn(editorSession, 'flushAll').mockImplementation(async () => {
       order.push('flush');
+      return true;
     });
     await compile.load();
     backend.calls.length = 0;
@@ -310,7 +311,7 @@ describe('a scope that is gone, an empty scope, errors in words (M5a review)', (
     const err = (kind: 'invalid' | 'not_found' | 'io' | 'busy', message: string) => new KalemError('compile', kind, message);
     expect(compileErrorText(err('invalid', 'nothing to compile'))).toBe("Couldn't compile: there's nothing to compile here.");
     expect(compileErrorText(err('invalid', "a compiled file can't go inside the project's manuscript/ folder"))).toBe(
-      "Couldn't compile: a compiled file can't be saved inside the project's manuscript, trash, codex, or templates folder.",
+      "Couldn't compile: an exported file can't be saved inside the project's internal folders (manuscript, trash, codex, templates, _assets, .kalem, research) or overwrite project config files.",
     );
     expect(compileErrorText(err('not_found', 'no folder fnfawyer'))).toBe("Couldn't compile: the part or collection to compile is gone.");
     expect(compileErrorText(err('io', 'disk full'))).toBe("Couldn't compile: the disk is full. Free some space, then compile again.");

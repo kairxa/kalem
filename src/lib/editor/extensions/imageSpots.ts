@@ -1,6 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Text } from '@codemirror/state';
 import type { SyntaxNode, Tree } from '@lezer/common';
+import { comicMode, isRoughImageSpot } from './comicMode';
 
 export const BLANK = /^[ \t]*$/;
 
@@ -57,11 +58,14 @@ export function findImages(state: EditorState): ImageSpot[] {
   const out: ImageSpot[] = [];
   const text = state.doc.toString();
   const tree = syntaxTree(state);
+  const isComic = state.facet(comicMode);
   for (let at = text.indexOf('!['); at >= 0; at = text.indexOf('![', at + 2)) {
     const para = imageParagraphAt(text, tree, at);
     if (!para) continue;
     const spot = spotOf(state, para);
-    if (spot && spot.from === at) out.push(spot);
+    if (!spot || spot.from !== at) continue;
+    if (isComic && isRoughImageSpot(state.doc.sliceString(spot.altFrom, spot.altTo), spot.src)) continue;
+    out.push(spot);
   }
   spotsCache.set(state, out);
   return out;

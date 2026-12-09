@@ -289,17 +289,43 @@ export function walkTree(root: WalkNode, find: (id: string) => WalkNode | undefi
 
 export const isAbsolutePath = (p: string): boolean => p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p);
 
+const BLOCKED_DIRS = [
+  'manuscript',
+  'trash',
+  'codex',
+  'templates',
+  '_assets',
+  '.kalem',
+  '.git',
+  'research',
+];
+
+const BLOCKED_ROOT_FILES = [
+  'kalem.yaml',
+  'collections.yaml',
+  'timeline.yaml',
+  '_folder.yaml',
+  '.gitignore',
+  '.gitattributes',
+];
+
 export function insideProject(path: string, root: string): boolean {
   const norm = (s: string) => {
     const out: string[] = [];
     for (const part of s.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase().split('/')) {
       if (part === '.') continue;
-      if (part === '..' && out.length > 1) out.pop();
-      else out.push(part);
+      if (part === '..') {
+        if (out.length > 1) out.pop();
+        continue;
+      }
+      out.push(part.replace(/[. ]+$/, ''));
     }
     return out.join('/');
   };
   const p = norm(path);
   const r = norm(root);
-  return ['manuscript', 'trash', 'codex', 'templates'].some((d) => p === `${r}/${d}` || p.startsWith(`${r}/${d}/`));
+  if (BLOCKED_DIRS.some((d) => p === `${r}/${d}` || p.startsWith(`${r}/${d}/`))) {
+    return true;
+  }
+  return BLOCKED_ROOT_FILES.some((f) => p === `${r}/${f}`);
 }

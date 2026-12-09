@@ -524,3 +524,164 @@ fn external_comic_frontmatter_edit_emits_tree_changed_and_folder_default_type() 
     let read_after = p.doc_read(&ch.id).unwrap();
     assert_eq!(read_after.meta.comic.and_then(|c| c.page_target), Some(32));
 }
+
+#[test]
+fn extended_check_target_refuses_internal_dirs_config_files_symlinks_and_windows_tricks() {
+    use std::path::Path;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("proj");
+    std::fs::create_dir_all(&root).unwrap();
+
+    for rel in [
+        "_assets/roughs/out.txt",
+        "_assets/out.pdf",
+        ".kalem/out.txt",
+        ".git/out.txt",
+        "research/out.txt",
+        "manuscript/out.txt",
+        "trash/out.txt",
+        "codex/out.txt",
+        "templates/out.txt",
+        "kalem.yaml",
+        "collections.yaml",
+        "timeline.yaml",
+        "_folder.yaml",
+        ".gitignore",
+        ".gitattributes",
+    ] {
+        assert!(
+            export::check_target(&root, &root.join(rel), crate::core::fs::canonical).is_err(),
+            "expected check_target to refuse {rel}"
+        );
+    }
+
+    assert!(
+        export::check_target(
+            &root,
+            &root.join("chapter-1-sheet.txt"),
+            crate::core::fs::canonical
+        )
+        .is_ok()
+    );
+
+    let no_canon = |_: &Path| None;
+    for rel in [
+        "_ASSETS/ROUGHS/out.txt",
+        ".KALEM/out.txt",
+        "Research/sub/out.pdf",
+        "KALEM.YAML",
+        "Timeline.YAML",
+    ] {
+        assert!(
+            export::check_target_for(&root, &root.join(rel), no_canon, true, false).is_err(),
+            "case-insensitive check_target_for must refuse {rel}"
+        );
+    }
+
+    let win_root = Path::new("C:\\Users\\artist\\book");
+    for win_path in [
+        "C:\\Users\\artist\\book\\kalem.yaml.",
+        "C:\\Users\\artist\\book\\kalem.yaml ",
+        "C:\\Users\\artist\\book\\timeline.yaml..",
+        "C:\\Users\\artist\\book\\out.txt:stream",
+        "C:\\Users\\artist\\book\\KALEM~1.YAM",
+        "C:\\Users\\artist\\book\\TIMELI~1.YAM",
+        "C:\\Users\\artist\\book\\MANUSC~1\\out.txt",
+        "C:\\Users\\artist\\book\\_ASSET~1\\roughs\\out.pdf",
+        "C:\\Users\\artist\\book\\KALEM~1\\out.txt",
+        "C:\\Users\\artist\\book\\GIT~1\\config",
+        "C:relative.txt",
+    ] {
+        assert!(
+            export::check_target_for(win_root, Path::new(win_path), no_canon, true, true).is_err(),
+            "Windows check_target_for must refuse {win_path}"
+        );
+    }
+
+    assert!(
+        export::check_target(&root, &root.join("KALEM.YAML"), crate::core::fs::canonical).is_err()
+    );
+    assert!(
+        export::check_target(
+            &root,
+            Path::new(&format!("{}/", root.display())),
+            crate::core::fs::canonical
+        )
+        .is_err()
+    );
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let sym_root = tmp.path().join("sym-proj");
+        symlink(&root, &sym_root).unwrap();
+        assert!(
+            export::check_target(
+                &sym_root,
+                &root.join("_assets/roughs/nonexistent_dir/out.txt"),
+                crate::core::fs::canonical,
+            )
+            .is_err()
+        );
+
+        let assets_roughs = root.join("_assets/roughs");
+        std::fs::create_dir_all(&assets_roughs).unwrap();
+        let outside_dir = tmp.path().join("outside");
+        std::fs::create_dir_all(&outside_dir).unwrap();
+        let link_to_roughs = outside_dir.join("link");
+        symlink(&assets_roughs, &link_to_roughs).unwrap();
+        assert!(
+            export::check_target(
+                &root,
+                &link_to_roughs.join("../out.txt"),
+                crate::core::fs::canonical,
+            )
+            .is_err()
+        );
+
+        let outside_file = outside_dir.join("safe.txt");
+        std::fs::write(&outside_file, b"ok").unwrap();
+        let leaf_link = root.join("_assets/x.txt");
+        symlink(&outside_file, &leaf_link).unwrap();
+        assert!(export::check_target(&root, &leaf_link, crate::core::fs::canonical).is_err());
+    }
+}
+
+#[test]
+fn storyboard_sheet_save_enforces_txt_strips_markup_and_blocks_internal_paths() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("comic-sheet");
+    let mut p = Project::create_options(
+        &root,
+        "Sheet Book",
+        Some(ProjectTemplate::Comic),
+        Some("en"),
+    )
+    .unwrap();
+    let ch_id = p.binder_tree().unwrap().manuscript.children[0].id.clone();
+    let doc = p.doc_read(&ch_id).unwrap();
+    let body =
+        "## Page — Intro\n\n### Panel\n[wide] Rain.\nREN: **Hold** *on*\\  \n  still here.\n";
+    p.doc_write(&ch_id, body, &doc.hash).unwrap();
+
+    assert!(
+        p.storyboard_sheet_save(&ch_id, SheetMode::Lettering, &root.join("_assets/roughs/x"))
+            .is_err()
+    );
+    assert!(
+        p.storyboard_sheet_save(&ch_id, SheetMode::Lettering, &root.join("kalem.yaml"))
+            .is_err()
+    );
+
+    let out_base = tmp.path().join("chapter-01-lettering");
+    let saved = p
+        .storyboard_sheet_save(&ch_id, SheetMode::Lettering, &out_base)
+        .unwrap();
+    assert!(saved.ends_with(".txt"));
+    let txt = std::fs::read_to_string(&saved).unwrap();
+    assert!(txt.contains("REN: Hold on"));
+    assert!(txt.contains("still here."));
+    assert!(!txt.contains("**Hold**"));
+    assert!(!txt.contains("[wide]"));
+}

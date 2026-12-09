@@ -114,6 +114,7 @@ class UiStore {
   plotShowSeq = $state(0);
   timelineFocus = $state<string | null>(null);
   timelineSheet = $state(false);
+  comicPageBudget = $state<{ pages: number; target: number } | null>(null);
   viewModalCount = $state(0);
   viewModalLockedCount = $state(0);
   focus = $state(false);

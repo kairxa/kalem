@@ -108,29 +108,241 @@ pub fn render(
     })
 }
 
-pub fn check_target(
+const BLOCKED_EXPORT_DIRS: &[&str] = &[
+    "manuscript",
+    "trash",
+    "codex",
+    "templates",
+    "_assets",
+    ".kalem",
+    ".git",
+    "research",
+];
+
+const BLOCKED_ROOT_FILES: &[&str] = &[
+    "kalem.yaml",
+    "collections.yaml",
+    "timeline.yaml",
+    "_folder.yaml",
+    ".gitignore",
+    ".gitattributes",
+];
+
+pub fn force_extension(path: &Path, ext: &str) -> PathBuf {
+    let suffix = format!(".{ext}");
+    let s = path.to_string_lossy();
+    let trimmed = s.trim_end_matches(['.', ' ']);
+    if trimmed
+        .to_ascii_lowercase()
+        .ends_with(&suffix.to_ascii_lowercase())
+        && trimmed.len() == s.len()
+    {
+        return path.to_path_buf();
+    }
+    let mut os = path.as_os_str().to_os_string();
+    os.push(suffix);
+    PathBuf::from(os)
+}
+
+fn canonical_deepest(path: &Path, canonical: &impl Fn(&Path) -> Option<PathBuf>) -> PathBuf {
+    let lex = lexical(path);
+    let mut cur = lex.as_path();
+    let mut tail: Vec<&std::ffi::OsStr> = Vec::new();
+    loop {
+        if let Some(found) = canonical(cur) {
+            let mut out = found;
+            for seg in tail.into_iter().rev() {
+                out.push(seg);
+            }
+            return out;
+        }
+        let Some(name) = cur.file_name() else {
+            return lex;
+        };
+        tail.push(name);
+        let Some(parent) = cur.parent() else {
+            return lex;
+        };
+        cur = parent;
+    }
+}
+
+fn norm_segment(seg: &str, case_insensitive: bool, windows: bool) -> String {
+    let base = if windows {
+        seg.trim_end_matches(['.', ' '])
+    } else {
+        seg
+    };
+    if case_insensitive {
+        base.to_ascii_lowercase()
+    } else {
+        base.to_string()
+    }
+}
+
+fn has_ntfs_stream(path: &Path) -> bool {
+    let s = path.to_string_lossy().replace('\\', "/");
+    let rest = s.strip_prefix("//?/").unwrap_or(&s);
+    let after_drive = if rest.len() >= 2
+        && rest.as_bytes()[0].is_ascii_alphabetic()
+        && rest.as_bytes()[1] == b':'
+    {
+        &rest[2..]
+    } else {
+        rest
+    };
+    after_drive.contains(':')
+}
+
+fn is_short_name_collision(seg_lower: &str, blocked: &str) -> bool {
+    let (stem_part, ext_part) = seg_lower.rsplit_once('.').unwrap_or((seg_lower, ""));
+    let Some((prefix, digits)) = stem_part.split_once('~') else {
+        return false;
+    };
+    if prefix.is_empty() || digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return false;
+    }
+    let blocked_lower = blocked.to_ascii_lowercase();
+    let trimmed_dot = blocked_lower.trim_start_matches('.');
+    let (b_stem, b_ext) = trimmed_dot
+        .rsplit_once('.')
+        .map_or((trimmed_dot, ""), |(s, e)| (s, e));
+    let b_stem_clean: String = b_stem.chars().filter(|c| *c != '.' && *c != ' ').collect();
+    let ext_matches = ext_part.is_empty() || b_ext.starts_with(ext_part);
+    b_stem_clean.starts_with(prefix) && ext_matches
+}
+
+fn norm_components(path: &Path, case_insensitive: bool, windows: bool) -> Vec<String> {
+    let s = path.to_string_lossy().replace('\\', "/");
+    let stripped = s.strip_prefix("//?/").unwrap_or(&s);
+    stripped
+        .split('/')
+        .filter(|seg| !seg.is_empty())
+        .map(|seg| norm_segment(seg, case_insensitive, windows))
+        .collect()
+}
+
+fn check_candidate_segs(
+    root: &Path,
+    root_segs: &[String],
+    target_segs: &[String],
+    canonical: &impl Fn(&Path) -> Option<PathBuf>,
+    case_insensitive: bool,
+    windows: bool,
+) -> Result<()> {
+    if target_segs.len() > root_segs.len() && target_segs[..root_segs.len()] == *root_segs {
+        let rel = &target_segs[root_segs.len()..];
+        let first = &rel[0];
+        for inside in BLOCKED_EXPORT_DIRS {
+            let want = norm_segment(inside, case_insensitive, windows);
+            if first == &want || (windows && is_short_name_collision(first, inside)) {
+                return Err(Error::Invalid(format!(
+                    "an exported file can't go inside the project's {inside}/ folder"
+                )));
+            }
+        }
+        if rel.len() == 1 {
+            for cfg_file in BLOCKED_ROOT_FILES {
+                let want = norm_segment(cfg_file, case_insensitive, windows);
+                if first == &want || (windows && is_short_name_collision(first, cfg_file)) {
+                    return Err(Error::Invalid(format!(
+                        "an exported file can't overwrite the project's {cfg_file} file"
+                    )));
+                }
+            }
+        }
+    }
+
+    for inside in BLOCKED_EXPORT_DIRS {
+        let canon_blocked = canonical_deepest(&root.join(inside), canonical);
+        let blocked_segs = norm_components(&canon_blocked, case_insensitive, windows);
+        if target_segs.len() >= blocked_segs.len()
+            && target_segs[..blocked_segs.len()] == blocked_segs[..]
+        {
+            return Err(Error::Invalid(format!(
+                "an exported file can't go inside the project's {inside}/ folder"
+            )));
+        }
+    }
+    Ok(())
+}
+
+pub fn check_target_for(
     root: &Path,
     path: &Path,
     canonical: impl Fn(&Path) -> Option<PathBuf>,
+    case_insensitive: bool,
+    windows: bool,
 ) -> Result<()> {
-    if !path.is_absolute() || path.file_name().is_none() {
+    let raw = path.to_string_lossy();
+    let raw_bytes = raw.as_bytes();
+    let is_win_abs = windows
+        && raw_bytes.len() >= 3
+        && raw_bytes[0].is_ascii_alphabetic()
+        && raw_bytes[1] == b':'
+        && (raw_bytes[2] == b'\\' || raw_bytes[2] == b'/');
+    let is_abs = path.is_absolute() || is_win_abs;
+    let trailing_sep = raw.ends_with('/') || raw.ends_with('\\');
+    if !is_abs || trailing_sep || path.file_name().is_none() {
         return Err(Error::Invalid(format!(
             "not an absolute file path: {}",
             path.display()
         )));
     }
-    let folder = lexical(path.parent().unwrap_or(path));
-    let folder = canonical(&folder).unwrap_or(folder);
-    let root = lexical(root);
-    let root = canonical(&root).unwrap_or(root);
-    for inside in ["manuscript", "trash", "codex", "templates"] {
-        if folder.starts_with(root.join(inside)) {
-            return Err(Error::Invalid(format!(
-                "a compiled file can't go inside the project's {inside}/ folder"
-            )));
+    if path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(Error::Invalid(format!(
+            "invalid export path: {}",
+            path.display()
+        )));
+    }
+    if windows && has_ntfs_stream(path) {
+        return Err(Error::Invalid(format!(
+            "invalid export path: {}",
+            path.display()
+        )));
+    }
+
+    let canon_root = canonical_deepest(root, &canonical);
+    let root_segs = norm_components(&canon_root, case_insensitive, windows);
+
+    let canon_target = canonical_deepest(path, &canonical);
+    let target_segs = norm_components(&canon_target, case_insensitive, windows);
+    check_candidate_segs(
+        root,
+        &root_segs,
+        &target_segs,
+        &canonical,
+        case_insensitive,
+        windows,
+    )?;
+
+    if let (Some(parent), Some(leaf)) = (path.parent(), path.file_name()) {
+        let parent_joined = canonical_deepest(parent, &canonical).join(leaf);
+        let joined_segs = norm_components(&parent_joined, case_insensitive, windows);
+        if joined_segs != target_segs {
+            check_candidate_segs(
+                root,
+                &root_segs,
+                &joined_segs,
+                &canonical,
+                case_insensitive,
+                windows,
+            )?;
         }
     }
+
     Ok(())
+}
+
+pub fn check_target(
+    root: &Path,
+    path: &Path,
+    canonical: impl Fn(&Path) -> Option<PathBuf>,
+) -> Result<()> {
+    check_target_for(root, path, canonical, true, cfg!(target_os = "windows"))
 }
 
 pub(crate) fn lexical(path: &Path) -> PathBuf {

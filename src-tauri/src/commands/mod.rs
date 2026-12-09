@@ -235,6 +235,7 @@ commands![
     storyboard::storyboard_commit_refresh,
     storyboard::storyboard_unused_roughs,
     storyboard::storyboard_prune_unused_roughs,
+    storyboard::storyboard_sheet_save,
   ],
   ai: [
     ai::ai_overview,

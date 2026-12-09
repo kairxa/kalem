@@ -1,7 +1,7 @@
 import { GUIDE_CHAPTERS, TOPIC_NAMES } from '../lib/help/index';
 import { stemFromTitle } from '../lib/naming';
 import { openable } from '../lib/research/opens';
-import { layoutStoryboard, parseStoryboard } from '../lib/storyboard/index';
+import { formatSheet, layoutStoryboard, parseStoryboard } from '../lib/storyboard/index';
 import { localiseSample, type SampleLang } from './mock-sample-lang';
 import type { ComicDocMeta } from '../lib/ipc/types/ComicDocMeta';
 import type { ComicFormat } from '../lib/ipc/types/ComicFormat';
@@ -14,6 +14,7 @@ import type { RefreshDecision } from '../lib/ipc/types/RefreshDecision';
 import type { RefreshScanPlan } from '../lib/ipc/types/RefreshScanPlan';
 import type { RoughAttachInput } from '../lib/ipc/types/RoughAttachInput';
 import type { RoughAttached } from '../lib/ipc/types/RoughAttached';
+import type { SheetMode } from '../lib/ipc/types/SheetMode';
 import type { StoryboardDefaults } from '../lib/ipc/types/StoryboardDefaults';
 import type { UnusedRoughInfo } from '../lib/ipc/types/UnusedRoughInfo';
 import type { BinderNode } from '../lib/ipc/types/BinderNode';
@@ -594,7 +595,7 @@ const MUTATING = new Set([
   'project_storyboard_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1072,6 +1073,14 @@ export class MockBackend {
   private storyboardScans = new Map<string, { docId: string; folder: string; entries: Array<{ fileName: string; path: string; b64: string; width: number; height: number; targetBlockIndex: number | null }> }>();
   private storyboardPendingTokens = new Map<string, { docId: string; folder: string; records: Map<string, { assetPath: string; sourceB64: string; width: number; height: number }> }>();
   private storyboardRoughMtimes = new Map<string, number>();
+  private storyboardRoughArchive = new Map<string, MockAsset>();
+
+  hostFileText(path: string): string | null {
+    const f = this.hostFiles.get(path);
+    if (!f) return null;
+    const bytes = decodeBase64(f.b64);
+    return bytes ? new TextDecoder().decode(bytes) : null;
+  }
 
   tzOffsetMin = 0;
   now = 0;
@@ -1128,6 +1137,7 @@ export class MockBackend {
     this.storyboardScans.clear();
     this.storyboardPendingTokens.clear();
     this.storyboardRoughMtimes.clear();
+    this.storyboardRoughArchive.clear();
     this.compiled = [];
     this.revealed = [];
     this.compileHolds.clear();
@@ -1669,6 +1679,8 @@ export class MockBackend {
           (a.paths as string[]) ?? [],
           (a.exclude as string[]) ?? [],
         );
+      case 'storyboard_sheet_save':
+        return this.storyboardSheetSave(s('docId'), a.mode as SheetMode, s('outPath'));
       case 'plotlines_set':
         return this.plotlinesSet(a.plotlines as PlotlineDef[]);
       case 'plot_set':
@@ -1961,6 +1973,20 @@ export class MockBackend {
         this.fileWrite();
         n.body = body;
       }
+      const docPath = this.path(p, n);
+      const assets = this.assetsOf(p);
+      let restoredRough = false;
+      for (const src of imageSrcs(n.body)) {
+        const resolved = resolveAsset(docPath, src);
+        if (resolved && resolved.startsWith(`${ASSETS_DIR}/roughs/`) && !assets[resolved]) {
+          const archived = this.storyboardRoughArchive.get(resolved);
+          if (archived) {
+            assets[resolved] = { ...archived };
+            restoredRough = true;
+          }
+        }
+      }
+      if (restoredRough) this.emit(ASSETS_CHANGED, this.assetList(p));
     } else {
       this.fileWrite();
       this.applyState(p, st);
@@ -2559,7 +2585,7 @@ export class MockBackend {
       bytes: bytes.length,
       ext: 'jpg',
     };
-    this.storyboardRoughMtimes.set(path, this.clock);
+    this.storyboardRoughMtimes.set(path, this.now);
     return { path, asset: this.assetInfo(p, path), deduped: false };
   }
 
@@ -2747,7 +2773,7 @@ export class MockBackend {
       if (!path.startsWith(`${ASSETS_DIR}/roughs/`)) continue;
       if ((refs.get(path) ?? 0) > 0 || excluded.has(path)) continue;
       const mtime = this.storyboardRoughMtimes.get(path) ?? 0;
-      const ageSecs = Math.max(0, Math.floor((this.clock - mtime) / 1000));
+      const ageSecs = Math.max(0, Math.floor((this.now - mtime) / 1000));
       out.push({ path, bytes: assets[path].bytes, age_secs: ageSecs, eligible: ageSecs >= 86400 });
     }
     return out;
@@ -2772,11 +2798,12 @@ export class MockBackend {
         continue;
       }
       const mtime = this.storyboardRoughMtimes.get(path) ?? 0;
-      const ageSecs = Math.max(0, Math.floor((this.clock - mtime) / 1000));
+      const ageSecs = Math.max(0, Math.floor((this.now - mtime) / 1000));
       if (ageSecs < 86400) {
         skipped.push(path);
         continue;
       }
+      this.storyboardRoughArchive.set(path, { ...assets[path] });
       delete assets[path];
       if (histOn) {
         deleted.push(path);
@@ -2784,7 +2811,38 @@ export class MockBackend {
         kept.push(`.kalem/kept/${path}`);
       }
     }
+    if (deleted.length > 0 || kept.length > 0) {
+      this.emit(ASSETS_CHANGED, this.assetList(p));
+    }
     return { deleted, kept, skipped, history_on: histOn, checkpoint: null };
+  }
+
+  private storyboardSheetSave(docId: string, mode: SheetMode, outPath: string): string {
+    const p = this.need();
+    const n = this.node(p, docId);
+    if (!isAbsolutePath(outPath)) throw err('invalid', `the path must be absolute: ${outPath}`);
+    if (insideProject(outPath, p.root)) {
+      throw err('invalid', 'exported files cannot go inside protected project folders or config files');
+    }
+    const finalPath = outPath.toLowerCase().endsWith('.txt') ? outPath : `${outPath}.txt`;
+    if (insideProject(finalPath, p.root)) {
+      throw err('invalid', 'exported files cannot go inside protected project folders or config files');
+    }
+    const bn = this.binderNode(p, docId);
+    const defaults = p.info.storyboard;
+    const format: ComicFormat = bn.comic?.format ?? defaults?.format ?? 'manga';
+    const firstSide: PageSide =
+      bn.comic?.first_page_side ?? defaults?.first_page_side ?? (format === 'manga' ? 'left' : 'right');
+    const firstFolio = bn.comic?.first_folio ?? 1;
+    const codexNames = this.liveEntries(p)
+      .map((en) => this.entryOf(p, en))
+      .filter((e) => e.kind === 'character')
+      .flatMap((e) => [e.title, ...e.aliases.filter((a) => !a.disabled).map((a) => a.text)]);
+    const parsed = parseStoryboard(n.body, codexNames);
+    const laid = layoutStoryboard(parsed, format, firstSide, firstFolio, null);
+    const text = formatSheet(parsed, laid, mode);
+    this.hostFiles.set(finalPath, { b64: encodeBase64(new TextEncoder().encode(text)), large: false });
+    return finalPath;
   }
 
   stageSyncDownload(root: string, title: string, projectId: string | null): boolean {

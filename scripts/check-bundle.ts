@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
-export const STARTUP_LAST = { name: 'Offline Indonesian Writer’s Pack (#11)', bytes: 1_224_289 } as const;
+export const STARTUP_LAST = { name: 'Storyboard M3 (#18) + post-alpha.6 refactors', bytes: 1_254_234 } as const;
 export const STARTUP_JUMP = 16_384;
 export const PLAIN_STARTUP_BEFORE_M9B = 1_064_846;
 export const AI_STARTUP_SLACK = 4_096;

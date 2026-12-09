@@ -17,7 +17,8 @@ import { search } from './search.svelte';
 import { editorSession } from './editorSession.svelte';
 import { stats } from './stats.svelte';
 import { ui } from './ui.svelte';
-import { t } from '../i18n';
+import type { ProjectTemplate } from '../ipc/types/ProjectTemplate';
+import { getLocale, t } from '../i18n';
 import { later } from '../timers';
 
 const nextFrame = () =>
@@ -69,8 +70,8 @@ class ProjectStore {
     }
   }
 
-  create(path: string, title: string): Promise<boolean> {
-    return this.#load(() => ipc.projectCreate(path, title));
+  create(path: string, title: string, template?: ProjectTemplate | null): Promise<boolean> {
+    return this.#load(() => ipc.projectCreate(path, title, template ?? null, getLocale()));
   }
 
   async openGuide(lang: string): Promise<boolean> {

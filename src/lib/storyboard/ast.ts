@@ -62,7 +62,7 @@ interface PanelBlock {
   has_reveal: boolean;
 }
 
-interface PageBlock {
+export interface PageBlock {
   index: number;
   kind: BlockKind;
   raw_header: string;

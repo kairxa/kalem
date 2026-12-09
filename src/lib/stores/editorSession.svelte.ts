@@ -7,7 +7,8 @@ import { ui } from './ui.svelte';
 import { isMobileOs } from '../platform';
 import { later } from '../timers';
 import type { SyncSaveStamp } from '../ipc/types/SyncSaveStamp';
-import { applySaveFailure, applySessionChanges, applyWrittenDoc, AUTOSAVE_MAX_MS, AUTOSAVE_MS, buildRebaseSpec, buildReplaceBodySpec, computeSelectionOffsets, createDocState, DISCARD_WINDOW_MS, dispatchDocSelection, fromDisk, handleExternalChange, notifyCloseRefused, SAVE_HINT, saveErrorOf, saveRecoveryCopy, SECURE_MS, sleep, toastWriteConflict, UNSAVED_AFTER, type DocEntry, type SyncSessionHost } from './editorSessionHelpers';
+import { applySaveFailure, applySessionChanges, AUTOSAVE_MAX_MS, AUTOSAVE_MS, buildRebaseSpec, buildReplaceBodySpec, computeSelectionOffsets, createDocState, DISCARD_WINDOW_MS, dispatchDocSelection, fromDisk, handleExternalChange, notifyCloseRefused, SAVE_HINT, saveErrorOf, saveRecoveryCopy, SECURE_MS, UNSAVED_AFTER, type DocEntry, type SyncSessionHost } from './editorSessionHelpers';
+import { clearOwnedSearchSelection, collectPinnedRoughs, dropGoneDocs, revalidateLoadedDoc, runAtomicDocEdit, secureDocs, writeDocAttempt } from './editorSessionExtra';
 
 export { AUTOSAVE_MAX_MS, AUTOSAVE_MS, DISCARD_WINDOW_MS, SAVE_HINT, saveErrorOf, SECURE_MS, UNSAVED_AFTER };
 
@@ -15,6 +16,7 @@ export class EditorSession {
   syncSave = $state.raw<SyncSaveStamp | null>(null);
   activeId = $state<string | null>(null);
   docs = $state<Record<string, DocEntry>>({});
+  docRev = $state(0);
   composing = false;
 
   #states = new Map<string, EditorState>();
@@ -39,6 +41,32 @@ export class EditorSession {
     return this.activeId ? (this.docs[this.activeId] ?? null) : null;
   }
 
+  get isPaused(): boolean {
+    return this.#paused > 0;
+  }
+
+  pinnedRoughs(): string[] {
+    return collectPinnedRoughs(this.#states, this.activeId, this.#view);
+  }
+
+  edit(id: string, buildSpec: (state: EditorState) => TransactionSpec | null, isCurrent: () => boolean): Promise<boolean> {
+    return runAtomicDocEdit({
+      isPaused: () => this.isPaused,
+      hasState: (docId) => this.stateOf(docId) !== undefined,
+      installLoaded: (docId, body, title, hash) => {
+        this.#states.set(docId, this.#createState(docId, body));
+        this.#base.set(docId, body);
+        this.docs[docId] = { id: docId, title, hash, dirty: false, failures: 0, save: 'saved', error: null, orphan: false };
+      },
+      stateOf: (docId) => this.stateOf(docId),
+      dispatch: (docId, spec) => {
+        if (docId === this.activeId && this.#view) this.#view.dispatch(spec);
+        else { const st = this.#states.get(docId); if (st) { this.#states.set(docId, st.update(spec).state); this.markDirty(docId); } }
+        this.docRev++;
+      },
+    }, id, buildSpec, isCurrent);
+  }
+
   configure(extensions: (id: string) => Extension): void {
     this.#extensions = extensions;
   }
@@ -54,6 +82,7 @@ export class EditorSession {
     if (!this.#view) return;
     this.#view.setState(state);
     applyEditorMode(this.#view);
+    this.docRev++;
     const id = this.activeId;
     if (id) for (const fn of this.#shown) fn(id);
   }
@@ -74,7 +103,10 @@ export class EditorSession {
       return;
     }
     const state = this.#states.get(id);
-    if (state) this.#states.set(id, state.update(spec).state);
+    if (state) {
+      this.#states.set(id, state.update(spec).state);
+      this.docRev++;
+    }
   }
 
   detach(view: EditorView): void {
@@ -201,21 +233,8 @@ export class EditorSession {
     if (revalidate) await this.#revalidate(id);
   }
 
-  async #revalidate(id: string): Promise<void> {
-    const before = this.docs[id];
-    let read;
-    try {
-      read = await ipc.docRead(id);
-    } catch (e) {
-      console.warn('[kalem] revalidate', id, e);
-      return;
-    }
-    const entry = this.docs[id];
-    if (!entry || entry !== before || entry.dirty || entry.orphan || read.hash === entry.hash) return;
-    this.#replaceBody(id, read.body);
-    this.#base.set(id, read.body);
-    entry.hash = read.hash;
-    entry.title = read.meta.title;
+  #revalidate(id: string): Promise<void> {
+    return revalidateLoadedDoc(id, (k) => this.docs[k], (k, b) => this.#replaceBody(k, b), (k, b) => void this.#base.set(k, b));
   }
 
   close(id: string, { discard = false } = {}): boolean {
@@ -250,19 +269,15 @@ export class EditorSession {
     return true;
   }
 
-  async secure(ids: string[] = Object.keys(this.docs), ms = SECURE_MS): Promise<string[]> {
-    const unsafe = () => ids.filter((id) => !this.#isSafe(id));
-    const deadline = Date.now() + ms;
-    for (let wait = 200; ; wait *= 2) {
-      const todo = unsafe().filter((id) => !this.docs[id].orphan);
-      await Promise.all(todo.map((id) => this.flush(id, { force: true })));
-      const left = deadline - Date.now();
-      if (!unsafe().some((id) => !this.docs[id].orphan) || left <= 0) break;
-      await sleep(Math.min(wait, left));
-    }
-    const still: string[] = [];
-    for (const id of unsafe()) if (!(await this.#recover(id))) still.push(id);
-    return still;
+  secure(ids: string[] = Object.keys(this.docs), ms = SECURE_MS): Promise<string[]> {
+    return secureDocs(
+      ids,
+      ms,
+      (id) => this.#isSafe(id),
+      (id) => !!this.docs[id]?.orphan,
+      (id) => this.flush(id, { force: true }),
+      (id) => this.#recover(id),
+    );
   }
 
   #isSafe(id: string): boolean {
@@ -306,6 +321,7 @@ export class EditorSession {
       this.#searchSelection = null;
     }
     if (id && trs.some((tr) => tr.docChanged && !tr.annotation(fromDisk))) this.markDirty(id);
+    if (trs.some((tr) => tr.docChanged)) this.docRev++;
   }
 
   markDirty(id: string): void {
@@ -352,27 +368,32 @@ export class EditorSession {
     );
   }
 
-  async flush(id: string, { force = false } = {}): Promise<void> {
+  async flush(id: string, { force = false } = {}): Promise<boolean> {
     const running = this.#inflight.get(id);
     if (running) {
       await running;
       return this.flush(id, { force });
     }
     const entry = this.docs[id];
-    if (!entry?.dirty || entry.orphan) return;
+    if (!entry) return true;
+    if (entry.orphan) return false;
+    if (!entry.dirty) return true;
     if (!force && this.#isComposing(id)) {
       if (isMobileOs()) this.#scheduleComposingRetry(id);
-      return;
+      return false;
     }
-    if (!force && this.#paused) return;
+    if (!force && this.#paused) return false;
     this.#clearTimer(id);
     const write = this.#write(id).finally(() => this.#inflight.delete(id));
     this.#inflight.set(id, write);
     await write;
+    const after = this.docs[id];
+    return after === entry && !after.dirty && !after.orphan;
   }
 
-  async flushAll(opts: { force?: boolean } = {}): Promise<void> {
-    await Promise.all(Object.keys(this.docs).map((id) => this.flush(id, opts)));
+  async flushAll(opts: { force?: boolean } = {}): Promise<boolean> {
+    const results = await Promise.all(Object.keys(this.docs).map((id) => this.flush(id, opts)));
+    return results.every(Boolean);
   }
 
   async rewriting<T>(fn: () => Promise<T>): Promise<T> {
@@ -388,34 +409,13 @@ export class EditorSession {
     }
   }
 
-  async #write(id: string, attempt = 0): Promise<void> {
-    const entry = this.docs[id];
-    const body = this.bodyOf(id);
-    if (!entry || body === undefined) return;
-    entry.save = 'saving';
-    this.#dirtySince.delete(id);
-    let res;
-    try {
-      res = await ipc.docWrite(id, body, entry.hash);
-    } catch (e) {
-      if (this.docs[id]) this.#failed(entry, e);
-      return;
-    }
-    if (this.docs[id] !== entry) return;
-    switch (res.kind) {
-      case 'written':
-        applyWrittenDoc(entry, id, res, this.syncSave, (s) => (this.syncSave = s), () => this.#base.set(id, body), this.#saved, () => this.bodyOf(id) === body, () => this.schedule(id));
-        return;
-      case 'busy':
-        this.#failed(entry, null);
-        return;
-      case 'conflict':
-        entry.hash = res.theirs_hash;
-        toastWriteConflict(res.saved_to);
-        if (attempt === 0) return this.#write(id, 1);
-        this.#failed(entry, null);
-        return;
-    }
+  #write(id: string): Promise<void> {
+    return writeDocAttempt({
+      docs: this.docs, bodyOf: (k) => this.bodyOf(k), clearDirtySince: (k) => void this.#dirtySince.delete(k),
+      setBase: (k, b) => void this.#base.set(k, b), getSyncSave: () => this.syncSave,
+      setSyncSave: (s) => void (this.syncSave = s), saved: this.#saved, schedule: (k) => this.schedule(k),
+      failed: (e, err) => this.#failed(e, err),
+    }, id);
   }
 
   #failed(entry: DocEntry, error: unknown): void {
@@ -467,14 +467,8 @@ export class EditorSession {
     return true;
   }
 
-  async dropGone(exists: (id: string) => boolean): Promise<void> {
-    for (const id of Object.keys(this.docs)) {
-      if (exists(id)) continue;
-      const entry = this.docs[id];
-      const base = this.#base.get(id);
-      if (entry.dirty && this.bodyOf(id) !== base) await this.#recover(id);
-      this.close(id, { discard: true });
-    }
+  dropGone(exists: (id: string) => boolean): Promise<void> {
+    return dropGoneDocs(this.docs, this.#base, exists, (id) => this.bodyOf(id), (id) => this.#recover(id), (id) => void this.close(id, { discard: true }));
   }
 
   async select(id: string, from: number, to: number, opts?: { origin?: 'search'; shouldApply?: () => boolean }): Promise<void> {
@@ -493,14 +487,7 @@ export class EditorSession {
   clearSearchSelection(): void {
     const owned = this.#searchSelection;
     this.#searchSelection = null;
-    if (!owned || owned.id !== this.activeId || !this.#view) return;
-    const sel = this.#view.state.selection.main;
-    if (sel.from === owned.from && sel.to === owned.to) {
-      this.#view.dispatch({
-        selection: { anchor: owned.from, head: owned.from },
-        annotations: Transaction.userEvent.of('select.search'),
-      });
-    }
+    clearOwnedSearchSelection(owned, this.activeId, this.#view);
   }
 
   #selectRange(id: string, from: number, to: number, origin?: 'search'): void {

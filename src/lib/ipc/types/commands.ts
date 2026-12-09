@@ -153,6 +153,7 @@ export const COMMANDS = [
   "storyboard_commit_refresh",
   "storyboard_unused_roughs",
   "storyboard_prune_unused_roughs",
+  "storyboard_sheet_save",
 ] as const;
 
 export type CommandName = (typeof COMMANDS)[number];

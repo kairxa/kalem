@@ -20,6 +20,7 @@
   import { isImeKey } from './lib/editor/ime';
   import { imageDocId, setImageHost } from './lib/editor/extensions/images';
   import { applyEditorMode, editorExtensions, editorMode, refreshImageViews } from './lib/editor/setup';
+  import { isEnabled } from './lib/flags';
   import { getLocale, t } from './lib/i18n';
   import { assets } from './lib/stores/assets.svelte';
   import { connectBackend } from './lib/stores/backend';
@@ -173,8 +174,14 @@
     return () => void unmount(card);
   });
 
+  editorMode.isComic = (id) =>
+    untrack(() => Boolean(id && isEnabled('storyboard') && binder.find(id)?.node.doc_type === 'comic'));
+
   const contentsOpen = $derived(!!project.info && settings.contentsOpen);
   const focus = $derived(ui.focus && !!project.info);
+  const activeDocType = $derived(
+    editorSession.activeId ? (binder.find(editorSession.activeId)?.node.doc_type ?? null) : null,
+  );
   let settling = $state(false);
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
   let settingsOpener: HTMLElement | null = null;
@@ -184,6 +191,7 @@
     editorMode.focus = focus;
     editorMode.locale = getLocale();
     void editorSession.activeId;
+    void activeDocType;
     const view = editorView();
     if (view) applyEditorMode(view);
   });
@@ -197,7 +205,7 @@
 
   function onWindowDrag(e: DragEvent) {
     if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return;
-    if ((e.target as Element | null)?.closest?.('[data-research-drop], [data-codex-drop]')) return;
+    if ((e.target as Element | null)?.closest?.('[data-research-drop], [data-codex-drop], [data-storyboard-drop]')) return;
     const inEditor = (e.target as Element | null)?.closest?.('.cm-editor');
     if (e.type === 'drop' || !inEditor) e.preventDefault();
     if (!inEditor && e.type === 'dragover') e.dataTransfer.dropEffect = 'none';

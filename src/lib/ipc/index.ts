@@ -127,6 +127,7 @@ import type { RefreshDecision } from './types/RefreshDecision';
 import type { RefreshScanPlan } from './types/RefreshScanPlan';
 import type { RoughAttachInput } from './types/RoughAttachInput';
 import type { RoughAttached } from './types/RoughAttached';
+import type { SheetMode } from './types/SheetMode';
 import type { StoryboardDefaults } from './types/StoryboardDefaults';
 import type { UnusedRoughInfo } from './types/UnusedRoughInfo';
 import type { CommandName } from './types/commands';
@@ -663,6 +664,8 @@ export const ipc = {
     call<UnusedRoughInfo[]>('storyboard_unused_roughs', { exclude }),
   storyboardPruneUnusedRoughs: (paths: string[], exclude: string[]) =>
     call<PruneRoughsResult>('storyboard_prune_unused_roughs', { paths, exclude }),
+  storyboardSheetSave: (docId: string, mode: SheetMode, outPath: string) =>
+    call<string>('storyboard_sheet_save', { docId, mode, outPath }),
 } as const;
 
 export function on<T>(name: string, cb: (payload: T) => void): Promise<UnlistenFn> {

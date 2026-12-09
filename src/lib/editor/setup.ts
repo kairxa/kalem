@@ -5,7 +5,8 @@ import { Compartment, EditorState, Transaction, type Extension, type StateEffect
 import { drawSelection, EditorView, type KeyBinding } from '@codemirror/view';
 import { getLocale, type Locale } from '../i18n';
 import { focusDim } from './extensions/focus';
-import { imageSyncEffect, images } from './extensions/images';
+import { imageDocId, imageSyncEffect, images } from './extensions/images';
+import { COMIC_MODE_OFF, COMIC_MODE_ON, NO_PARAGRAPHS, pinnedRoughsField } from './extensions/comicMode';
 import { markdownHighlight } from './extensions/highlight';
 import { liveStyling, type MarksMode } from './extensions/live';
 import { deskMargins, focusMargins } from './extensions/margins';
@@ -44,6 +45,8 @@ export const compartments = {
   spell: new Compartment(),
   strings: new Compartment(),
   mobileNotes: new Compartment(),
+  comicMode: new Compartment(),
+  comicExt: new Compartment(),
 };
 
 function revStyle(ink: string, line: string) {
@@ -307,6 +310,8 @@ export const editorMode: {
   revision: (state: EditorState) => Extension;
   grammar: Extension;
   mobileNotes: Extension;
+  isComic: (id: string | null) => boolean;
+  comicExt: Extension;
 } = {
   theme: 'dark',
   focus: false,
@@ -317,25 +322,29 @@ export const editorMode: {
   revision: () => NO_REVISION,
   grammar: NO_GRAMMAR,
   mobileNotes: [],
+  isComic: () => false,
+  comicExt: COMIC_MODE_OFF,
 };
 
 export function applyEditorMode(view: EditorView): void {
-  const theme = editorThemes[editorMode.theme];
-  const focus = editorMode.focus ? focusMode : [];
-  const strings = editorStrings(editorMode.locale);
-  const paragraphs = paragraphsFor[editorMode.paragraphs];
-  const marks = marksFor[editorMode.marks];
+  const isComic = editorMode.isComic(view.state.facet(imageDocId));
+  const pairs: readonly [Compartment, Extension][] = [
+    [compartments.theme, editorThemes[editorMode.theme]],
+    [compartments.focus, editorMode.focus ? focusMode : []],
+    [compartments.strings, editorStrings(editorMode.locale)],
+    [compartments.paragraphs, isComic ? NO_PARAGRAPHS : paragraphsFor[editorMode.paragraphs]],
+    [compartments.comicMode, isComic ? COMIC_MODE_ON : COMIC_MODE_OFF],
+    [compartments.comicExt, isComic ? editorMode.comicExt : COMIC_MODE_OFF],
+    [compartments.marks, marksFor[editorMode.marks]],
+    [compartments.codex, editorMode.codex],
+    [compartments.revision, editorMode.revision(view.state)],
+    [compartments.grammar, editorMode.grammar],
+    [compartments.mobileNotes, editorMode.mobileNotes],
+  ];
   const effects: StateEffect<unknown>[] = [];
-  if (compartments.theme.get(view.state) !== theme) effects.push(compartments.theme.reconfigure(theme));
-  if (compartments.focus.get(view.state) !== focus) effects.push(compartments.focus.reconfigure(focus));
-  if (compartments.strings.get(view.state) !== strings) effects.push(compartments.strings.reconfigure(strings));
-  if (compartments.paragraphs.get(view.state) !== paragraphs) effects.push(compartments.paragraphs.reconfigure(paragraphs));
-  if (compartments.marks.get(view.state) !== marks) effects.push(compartments.marks.reconfigure(marks));
-  if (compartments.codex.get(view.state) !== editorMode.codex) effects.push(compartments.codex.reconfigure(editorMode.codex));
-  const revision = editorMode.revision(view.state);
-  if (compartments.revision.get(view.state) !== revision) effects.push(compartments.revision.reconfigure(revision));
-  if (compartments.grammar.get(view.state) !== editorMode.grammar) effects.push(compartments.grammar.reconfigure(editorMode.grammar));
-  if (compartments.mobileNotes.get(view.state) !== editorMode.mobileNotes) effects.push(compartments.mobileNotes.reconfigure(editorMode.mobileNotes));
+  for (const [comp, next] of pairs) {
+    if (comp.get(view.state) !== next) effects.push(comp.reconfigure(next));
+  }
   const imageSync = imageSyncEffect(view.state);
   if (imageSync) effects.push(imageSync);
   if (effects.length) view.dispatch({ effects });
@@ -396,6 +405,12 @@ export function setFormattingMarks(mode: MarksMode): void {
   for (const view of liveViews) applyEditorMode(view);
 }
 
+export function setComicExtension(ext: Extension): void {
+  if (editorMode.comicExt === ext) return;
+  editorMode.comicExt = ext;
+  for (const view of liveViews) applyEditorMode(view);
+}
+
 export function proseDialect(): Extension {
   return new LanguageSupport(proseLanguage);
 }
@@ -433,6 +448,9 @@ export function editorExtensions(opts: EditorOptions = {}): Extension[] {
     compartments.critic.of(criticLayer),
     compartments.footnote.of(footnoteLayer),
     compartments.mobileNotes.of(editorMode.mobileNotes),
+    compartments.comicMode.of(COMIC_MODE_OFF),
+    compartments.comicExt.of(COMIC_MODE_OFF),
+    pinnedRoughsField,
     compartments.revision.of(NO_REVISION),
     compartments.grammar.of(editorMode.grammar),
     writingTargetField,

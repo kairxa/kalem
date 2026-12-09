@@ -332,3 +332,14 @@ pub async fn storyboard_prune_unused_roughs(
     })
     .await
 }
+
+#[tauri::command]
+pub async fn storyboard_sheet_save(
+    state: State<'_, AppState>,
+    doc_id: String,
+    mode: storyboard::SheetMode,
+    out_path: String,
+) -> Result<String, IpcError> {
+    let shared = state.shared()?;
+    blocking(move || shared.storyboard_sheet_save(&doc_id, mode, &PathBuf::from(out_path))).await
+}

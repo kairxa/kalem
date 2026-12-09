@@ -1,5 +1,7 @@
 <script lang="ts">
   import { open } from '../lib/ipc/dialog';
+  import type { ProjectTemplate } from '../lib/ipc/types/ProjectTemplate';
+  import { isEnabled } from '../lib/flags';
   import { getLocale, t } from '../lib/i18n';
   import { formatDate } from '../lib/i18n/dates';
   import { folderName, joinPath } from '../lib/paths';
@@ -11,6 +13,7 @@
 
   const android = import.meta.env.TAURI_ENV_PLATFORM === 'android';
   let title = $state('');
+  let template = $state<ProjectTemplate>('novel');
 
   async function pickFolder(dialogTitle: string): Promise<string | null> {
     try {
@@ -32,7 +35,7 @@
       if (!parent) return;
       path = joinPath(parent, folder);
     }
-    if (await project.create(path, name)) {
+    if (await project.create(path, name, isEnabled('storyboard') ? template : null)) {
       title = '';
       void update.markNoteSeen();
     }
@@ -87,6 +90,28 @@
       />
       <button type="submit" class="primary" data-testid="welcome-create" disabled={project.busy}>{t('welcome.create')}</button>
     </div>
+    {#if isEnabled('storyboard')}
+      <div class="tpl-row" role="radiogroup" aria-label={t('welcome.templateLabel')}>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={template === 'novel'}
+          class="tpl-btn"
+          class:active={template === 'novel'}
+          data-testid="welcome-template-novel"
+          onclick={() => (template = 'novel')}
+        >{t('welcome.templateNovel')}</button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={template === 'comic'}
+          class="tpl-btn"
+          class:active={template === 'comic'}
+          data-testid="welcome-template-comic"
+          onclick={() => (template = 'comic')}
+        >{t('welcome.templateComic')}</button>
+      </div>
+    {/if}
   </form>
 
   {#if !android}
@@ -222,6 +247,26 @@
   }
   .primary:hover {
     background: color-mix(in oklch, var(--akari) 24%, transparent);
+  }
+  .tpl-row {
+    display: inline-flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .tpl-btn {
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--bg-raise);
+    color: var(--ink-2);
+    padding: 4px 10px;
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .tpl-btn.active {
+    border-color: var(--akari);
+    color: var(--ink);
+    font-weight: 600;
   }
   .secondaries {
     display: flex;

@@ -19,6 +19,7 @@
   import ContextStack from '../lib/components/plot/ContextStack.svelte';
   import MarginHeader from '../lib/components/revision/MarginHeader.svelte';
   import FocusProgress from '../lib/components/targets/FocusProgress.svelte';
+  import StoryboardHost from '../lib/components/storyboard/StoryboardHost.svelte';
   import TargetMeter from '../lib/components/targets/TargetMeter.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
   import { onMount, tick, untrack } from 'svelte';
@@ -367,6 +368,7 @@
   data-desk={desk}
   bind:this={sectionEl}
 >
+  <StoryboardHost {doc} />
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (mouse convenience only) -->
   <div class="scroller" onclick={focusEditor} onscroll={onScrollerScroll}>
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

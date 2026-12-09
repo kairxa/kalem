@@ -21,7 +21,13 @@ export function confirmItem(node: BinderNode): ConfirmItem {
     const n = docsBelow(node);
     return { id: node.id, kind: 'folder', title: node.title, icon: 'folder', tint: 'trash', detail: n === 1 ? t('confirm.folderWith1') : t('confirm.folderWith', { count: n }) };
   }
-  return { id: node.id, kind: 'doc', title: node.title, icon: node.doc_type === 'vn' ? 'script' : 'doc', tint: 'trash' };
+  return {
+    id: node.id,
+    kind: 'doc',
+    title: node.title,
+    icon: node.doc_type === 'vn' || node.doc_type === 'comic' ? 'script' : 'doc',
+    tint: 'trash',
+  };
 }
 
 export async function confirmTrashDelete(id: string | null): Promise<void> {

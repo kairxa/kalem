@@ -6,7 +6,7 @@ type GhostKind = 'opening_blank' | 'straddle_end';
 type RevealStatus = 'pass' | 'warn';
 type SpreadRowKind = 'pair' | 'span' | 'diag' | 'linear';
 
-type SpreadSlot =
+export type SpreadSlot =
   | { kind: 'ghost'; ghost: GhostKind; side: PageSide }
   | {
       kind: 'block';
@@ -18,7 +18,7 @@ type SpreadSlot =
       reveal?: RevealStatus;
     };
 
-interface SpreadRow {
+export interface SpreadRow {
   index: number;
   kind: SpreadRowKind;
   slots: SpreadSlot[];

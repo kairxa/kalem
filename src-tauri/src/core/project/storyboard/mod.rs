@@ -213,6 +213,15 @@ impl Project {
         self.shared
             .storyboard_commit_refresh(token, open_gen, store_dir)
     }
+
+    pub fn storyboard_sheet_save(
+        &self,
+        doc_id: &str,
+        mode: storyboard::SheetMode,
+        out_path: &Path,
+    ) -> Result<String> {
+        self.shared.storyboard_sheet_save(doc_id, mode, out_path)
+    }
 }
 
 impl Shared {
@@ -549,6 +558,69 @@ impl Shared {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .clear_all();
+    }
+
+    pub fn storyboard_sheet_save(
+        &self,
+        doc_id: &str,
+        mode: storyboard::SheetMode,
+        out_path: &Path,
+    ) -> Result<String> {
+        let (title, body, project_root, format, first_page_side, first_folio, codex_names) = {
+            let g = self.inner();
+            let node = g.store.get(doc_id)?;
+            let entry = node.doc()?;
+            let meta = g.store.meta_of(doc_id)?;
+            let defaults = config::read(&g.config);
+            let format = meta
+                .comic
+                .as_ref()
+                .and_then(|c| c.format)
+                .or_else(|| defaults.as_ref().map(|d| d.format))
+                .unwrap_or(ComicFormat::Manga);
+            let first_page_side = meta
+                .comic
+                .as_ref()
+                .and_then(|c| c.first_page_side)
+                .or_else(|| defaults.as_ref().map(|d| d.first_page_side))
+                .unwrap_or_else(|| config::default_first_page_side(format));
+            let first_folio = meta.comic.as_ref().and_then(|c| c.first_folio).unwrap_or(1);
+            let mut names = Vec::new();
+            for e in &g.codex.entries {
+                if e.kind == crate::core::model::CodexKind::Character {
+                    names.push(e.title.clone());
+                    for a in &e.aliases {
+                        if !a.disabled {
+                            names.push(a.text.clone());
+                        }
+                    }
+                }
+            }
+            (
+                meta.title,
+                entry.body.clone(),
+                g.disk.root.clone(),
+                format,
+                first_page_side,
+                first_folio,
+                names,
+            )
+        };
+
+        crate::core::export::check_target(&project_root, out_path, crate::core::fs::canonical)?;
+        let final_path = crate::core::export::force_extension(out_path, "txt");
+        crate::core::export::check_target(&project_root, &final_path, crate::core::fs::canonical)?;
+
+        let parsed = storyboard::parse(&body, &codex_names);
+        let laid = storyboard::layout(&parsed, format, first_page_side, first_folio, None);
+        let content = storyboard::format_sheet(&parsed, &laid, mode);
+        let text = if title.trim().is_empty() {
+            content
+        } else {
+            format!("{title}\n\n{content}")
+        };
+        crate::core::export::write_output(&crate::core::fs::StdFs, &final_path, text.as_bytes())?;
+        Ok(final_path.to_string_lossy().into_owned())
     }
 }
 
