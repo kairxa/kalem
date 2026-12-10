@@ -266,8 +266,7 @@
 
   async function editScript(): Promise<void> {
     if (await requestClose()) {
-      storyboardStore.selectedBlock = effectiveTarget.blockIndex;
-      storyboardStore.mode = 'script';
+      await storyboardStore.jumpToScript(effectiveTarget.docId, effectiveTarget.blockIndex);
     }
   }
 

@@ -60,9 +60,6 @@ export const ICONS = {
   undo: 'M3.6 6.4h6.2a3.2 3.2 0 0 1 0 6.4H7.2M3.6 6.4L6.2 3.8M3.6 6.4L6.2 9',
   redo: 'M12.4 6.4H6.2a3.2 3.2 0 0 0 0 6.4h2.6M12.4 6.4L9.8 3.8M12.4 6.4L9.8 9',
   minus: 'M3.5 8h9',
-  guides: 'M2.6 2.6h10.8v10.8H2.6zM5.4 5.4h5.2v5.2H5.4z',
-  dimPaper: 'M10.8 10.4A4.8 4.8 0 0 1 5.6 3a5.2 5.2 0 1 0 7.4 7.4z',
-  fitView: 'M2.8 5.6V2.8h2.8M10.4 2.8h2.8v2.8M13.2 10.4v2.8h-2.8M5.6 13.2H2.8v-2.8',
 } as const;
 
 export type IconName = keyof typeof ICONS;

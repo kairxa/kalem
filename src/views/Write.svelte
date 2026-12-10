@@ -19,6 +19,7 @@
   import ContextStack from '../lib/components/plot/ContextStack.svelte';
   import MarginHeader from '../lib/components/revision/MarginHeader.svelte';
   import FocusProgress from '../lib/components/targets/FocusProgress.svelte';
+  import ComicMarginHost from '../lib/components/storyboard/ComicMarginHost.svelte';
   import StoryboardHost from '../lib/components/storyboard/StoryboardHost.svelte';
   import TargetMeter from '../lib/components/targets/TargetMeter.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
@@ -89,6 +90,7 @@
   const entry = $derived(activeId && !at ? codex.find(activeId) : null);
   const note = $derived(activeId && !at && !entry ? research.note(activeId) : null);
   const desk = $derived(entry ? 'entry' : note ? 'research' : 'scene');
+  const comicPageTab = $derived(doc?.doc_type === 'comic' && ui.comicMarginTab === 'page');
   const fetched = $derived(note?.fetched ? (formatIsoDate(note.fetched.slice(0, 10)) ?? note.fetched) : null);
 
   $effect(() => {
@@ -151,6 +153,7 @@
         titleRange = [reveal.start, reveal.end];
         editingTitle = true;
       } else {
+        if (doc?.doc_type === 'comic') { ui.comicMarginTab = 'notes'; await tick(); }
         const el = document.querySelector<HTMLTextAreaElement>('[data-testid="inspector-synopsis"]');
         el?.focus();
         el?.setSelectionRange(reveal.start, reveal.end);
@@ -463,7 +466,7 @@
               </h1>
             {/if}
             {#if doc}
-              <Colophon node={doc} onedit={(key) => void inspector?.focusField(key)} />
+              <Colophon node={doc} onedit={(key) => { ui.comicMarginTab = 'notes'; void tick().then(() => inspector?.focusField(key)); }} />
             {:else if entry && !fieldsRoom && mobile.active}
               <div class="phone-folio-lead" data-testid="phone-folio-lead">
                 <div class="phone-folio-plate">
@@ -525,12 +528,11 @@
           {/key}
         {/if}
       </div>
-      <aside class="margin" aria-label={t('editor.margin')} data-testid="margin">
-        {#if activeId && desk === 'scene'}
-          <MarginHeader scene={!!doc} />
-        {/if}
+      <aside class="margin" aria-label={t('editor.margin')} data-testid="margin" data-comic-page={comicPageTab ? '1' : undefined}>
+        {#if activeId && desk === 'scene'}<MarginHeader scene={!!doc} comic={doc?.doc_type === 'comic'} />{/if}
         {#if doc}
-          <MarginNotes active={visible && !ui.focus} above={() => headEl ?? null}>
+          <ComicMarginHost {doc} />
+          <MarginNotes active={visible && !ui.focus && !comicPageTab} above={() => headEl ?? null}>
             {#key doc.id}
               <MarginNote
                 id="synopsis"
@@ -591,11 +593,7 @@
       </p>
     {/if}
   {/if}
-  {#if activeId && desk === 'scene'}
-    <div class="meter-slot">
-      <TargetMeter />
-    </div>
-  {/if}
+  {#if activeId && desk === 'scene' && !(comicPageTab && wideDesk.matches && !tight && !makeRoom && !mobile.isCompact)}<div class="meter-slot"><TargetMeter /></div>{/if}
   <CodexCreate />
   {#if !mobile.isCompact}
     <FormatBubble />

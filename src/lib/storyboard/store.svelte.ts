@@ -2,42 +2,44 @@ import { convertFileSrc } from '@tauri-apps/api/core';
 import { resolveAsset } from '../assets';
 import { t } from '../i18n';
 import { ipc, onAssetsChanged, onSketchSaved, type AssetInfo, type SketchDoc } from '../ipc';
-import type { ComicDocMeta } from '../ipc/types/ComicDocMeta';
 import type { ComicFormat } from '../ipc/types/ComicFormat';
 import type { ComicMetaPatch } from '../ipc/types/ComicMetaPatch';
 import type { RefreshDecision } from '../ipc/types/RefreshDecision';
 import type { RefreshScanPlan } from '../ipc/types/RefreshScanPlan';
 import type { UnusedRoughInfo } from '../ipc/types/UnusedRoughInfo';
-import { binder } from '../stores/binder.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
 import { project } from '../stores/project.svelte';
 import { ui } from '../stores/ui.svelte';
-import { parseStoryboard, type BlockKind } from './index';
-import {
-  blockMutationBlocked,
-  buildRefreshTransaction,
-  buildSetRoughSpec,
-  refreshAlreadyApplied,
-} from './mutations';
+import { parseStoryboard, type BlockKind, type SpreadLayout, type StoryboardDoc } from './index';
+import { blockMutationBlocked, buildSetRoughSpec } from './mutations';
 import { isSketchPath, isValidSketchRelPath } from './sketch';
 import { sketchToSvgDataUri } from './sketchRender';
 import {
+  aspectRatioCss,
   fileToBase64,
   remapReorderIndex,
   reportRoughError,
   toRelativeRoughLink,
   type HeldInspectorDraft,
-  type InspectorRefusedState,
   type SketchPrompt,
   type SketchTarget,
   type StoryboardViewMode,
 } from './storeHelpers';
+import {
+  applyAndCommitRefreshOp,
+  blockIndexAtCaret,
+  listUnusedRoughsOp,
+  pruneUnusedRoughsOp,
+  scanLinkedFolderOp,
+  scrollScriptToBlock,
+  updateLayoutOp,
+} from './storeOps';
 
 export {
+  aspectRatioCss,
   remapReorderIndex,
   toRelativeRoughLink,
   type HeldInspectorDraft,
-  type InspectorRefusedState,
   type SketchPrompt,
   type SketchTarget,
   type StoryboardViewMode,
@@ -45,7 +47,14 @@ export {
 
 class StoryboardStore {
   mode = $state<StoryboardViewMode>('script');
+  previewReturnMode = $state<'script' | 'storyboard'>('script');
   selectedBlock = $state<number | null>(0);
+  activeDocId = $state<string | null>(null);
+  activeDocPath = $state<string>('');
+  activeFormat = $state<ComicFormat>('manga');
+  parsed = $state.raw<StoryboardDoc | null>(null);
+  spreadLayout = $state.raw<SpreadLayout | null>(null);
+  menuClose = $state.raw<(() => void) | null>(null);
   roughs = $state.raw<AssetInfo[]>([]);
   roughsVersion = $state(0);
   sketchVersions = $state.raw<Map<string, string>>(new Map());
@@ -57,6 +66,7 @@ class StoryboardStore {
   layoutOpen = $state(false);
   attaching = $state(false);
   heldDraftVersion = $state(0);
+  #boardEnteredBlock: number | null = null;
   #listening = false;
   #unlisten: (() => void) | null = null;
   #unlistenSketch: (() => void) | null = null;
@@ -67,6 +77,107 @@ class StoryboardStore {
   #sketchCacheEpoch = 0;
   #heldDrafts = new Map<string, HeldInspectorDraft>();
   #heldSession = -1;
+
+  syncDoc(
+    docId: string,
+    docPath: string,
+    format: ComicFormat,
+    parsed: StoryboardDoc,
+    spreadLayout: SpreadLayout,
+  ): void {
+    const docChanged = this.activeDocId !== docId;
+    this.activeDocId = docId;
+    this.activeDocPath = docPath;
+    this.activeFormat = format;
+    this.parsed = parsed;
+    this.spreadLayout = spreadLayout;
+    if (format === 'webtoon') {
+      if (this.mode !== 'script') this.mode = 'script';
+      if (this.previewReturnMode !== 'script') this.previewReturnMode = 'script';
+    }
+    if (docChanged) {
+      this.selectedBlock = parsed.blocks.length ? 0 : null;
+    } else if (
+      this.selectedBlock !== null &&
+      (this.selectedBlock < 0 || this.selectedBlock >= parsed.blocks.length)
+    ) {
+      this.selectedBlock = parsed.blocks.length ? Math.min(this.selectedBlock, parsed.blocks.length - 1) : null;
+    }
+  }
+
+  clearDoc(): void {
+    this.activeDocId = null;
+    this.activeDocPath = '';
+    this.parsed = null;
+    this.spreadLayout = null;
+  }
+
+  setMode(next: StoryboardViewMode): void {
+    this.menuClose?.();
+    this.layoutOpen = false;
+    if (this.activeFormat === 'webtoon' && next !== 'script') {
+      this.mode = 'script';
+      this.previewReturnMode = 'script';
+      return;
+    }
+    if (next === 'read') {
+      this.enterPreview();
+      return;
+    }
+    if (next === 'storyboard') {
+      if (this.mode !== 'storyboard') {
+        this.#boardEnteredBlock = this.selectedBlock;
+      }
+      this.mode = 'storyboard';
+      return;
+    }
+    const wasBoard = this.mode === 'storyboard';
+    this.mode = 'script';
+    if (
+      wasBoard &&
+      this.activeDocId &&
+      this.selectedBlock !== null &&
+      this.selectedBlock !== this.#boardEnteredBlock
+    ) {
+      void this.jumpToScript(this.activeDocId, this.selectedBlock);
+    }
+  }
+
+  enterPreview(): void {
+    if (this.activeFormat === 'webtoon') return;
+    this.menuClose?.();
+    this.layoutOpen = false;
+    if (this.mode !== 'read') {
+      this.previewReturnMode = this.mode;
+    }
+    this.mode = 'read';
+  }
+
+  exitPreview(): void {
+    this.menuClose?.();
+    this.mode = this.activeFormat === 'webtoon' ? 'script' : this.previewReturnMode;
+  }
+
+  syncBlockFromCaret(docId: string, pos: number): void {
+    if (this.activeDocId !== docId || this.mode !== 'script') return;
+    const found = blockIndexAtCaret(this.parsed, pos);
+    if (found !== null && this.selectedBlock !== found) {
+      this.selectedBlock = found;
+    }
+  }
+
+  async jumpToScript(docId: string, blockIndex: number, posOverride?: number): Promise<void> {
+    this.menuClose?.();
+    this.layoutOpen = false;
+    this.selectedBlock = blockIndex;
+    this.mode = 'script';
+    await scrollScriptToBlock(
+      docId,
+      blockIndex,
+      this.activeDocId === docId ? this.parsed : null,
+      posOverride,
+    );
+  }
 
   #ensureHeldSession(): void {
     if (project.session !== this.#heldSession) {
@@ -92,21 +203,6 @@ class StoryboardStore {
   deleteHeldDraft(docId: string, blockIndex: number, blockKind: BlockKind): void {
     this.#ensureHeldSession();
     this.#heldDrafts.delete(this.#heldKey(docId, blockIndex, blockKind));
-  }
-
-  updateHeldDraftLabel(
-    docId: string,
-    blockIndex: number,
-    blockKind: BlockKind,
-    expectedLabel: string | null,
-    nextLabel: string | null,
-  ): void {
-    this.#ensureHeldSession();
-    const key = this.#heldKey(docId, blockIndex, blockKind);
-    const cur = this.#heldDrafts.get(key);
-    if (cur && cur.baseLabel === expectedLabel) {
-      this.#heldDrafts.set(key, { ...cur, baseLabel: nextLabel });
-    }
   }
 
   remapHeldDrafts(docId: string, mapIndex: (idx: number) => number | null): void {
@@ -140,7 +236,15 @@ class StoryboardStore {
 
   reset(): void {
     this.mode = 'script';
+    this.previewReturnMode = 'script';
     this.selectedBlock = 0;
+    this.activeDocId = null;
+    this.activeDocPath = '';
+    this.activeFormat = 'manga';
+    this.parsed = null;
+    this.spreadLayout = null;
+    this.menuClose = null;
+    this.#boardEnteredBlock = null;
     this.roughs = [];
     this.roughsVersion++;
     this.sketchTarget = null;
@@ -395,123 +499,28 @@ class StoryboardStore {
     );
   }
 
-  async updateLayout(docId: string, patch: ComicMetaPatch): Promise<boolean> {
-    const node = binder.find(docId)?.node;
-    if (!node) return false;
-    const prev: ComicDocMeta = { ...(node.comic ?? {}) };
-    const ok = await binder.setMeta(docId, { comic: patch });
-    if (!ok) return false;
-    ui.toast(t('storyboard.layoutUpdated'), 'info', {
-      action: {
-        label: t('storyboard.undoLayout'),
-        run: () => {
-          void binder.setMeta(docId, {
-            comic: {
-              format: prev.format ?? null,
-              first_page_side: prev.first_page_side ?? null,
-              first_folio: prev.first_folio ?? null,
-              page_target: prev.page_target ?? null,
-            },
-          });
-        },
-      },
-    });
-    return true;
+  updateLayout(docId: string, patch: ComicMetaPatch): Promise<boolean> {
+    return updateLayoutOp(docId, patch);
   }
 
-  async scanLinkedFolder(docId: string): Promise<RefreshScanPlan | null> {
-    if (editorSession.isPaused) {
-      ui.toast(t('storyboard.busyPaused'), 'info');
-      return null;
-    }
-    const flushed = await editorSession.flush(docId, { force: true });
-    if (!flushed || editorSession.isPaused) {
-      ui.toast(t('storyboard.busyPaused'), 'error');
-      return null;
-    }
-    return ipc.storyboardScanLinkedFolder(docId);
+  scanLinkedFolder(docId: string): Promise<RefreshScanPlan | null> {
+    return scanLinkedFolderOp(docId);
   }
 
-  async applyAndCommitRefresh(
+  applyAndCommitRefresh(
     docId: string,
     scanId: string,
     decisions: RefreshDecision[],
   ): Promise<boolean> {
-    const expectedSession = project.session;
-    const docPath = binder.find(docId)?.node.path;
-    if (!docPath) return false;
-    if (editorSession.isPaused) {
-      ui.toast(t('storyboard.busyPaused'), 'info');
-      return false;
-    }
-    const res = await ipc.storyboardApplyRefresh(docId, scanId, decisions);
-    const applied = await editorSession.edit(
-      docId,
-      (state) => buildRefreshTransaction(state, docPath, res.replacements),
-      () => project.session === expectedSession,
-    );
-    const liveBody = editorSession.bodyOf(docId) ?? '';
-    const readyToSave = applied || refreshAlreadyApplied(liveBody, docPath, res.replacements);
-    if (!readyToSave || editorSession.isPaused) {
-      ui.toast(t('storyboard.refreshFailedSave'), 'error');
-      return false;
-    }
-    const saved = await editorSession.flush(docId, { force: true });
-    const entry = editorSession.docs[docId];
-    const postBody = editorSession.bodyOf(docId) ?? '';
-    const verified =
-      saved &&
-      !editorSession.isPaused &&
-      project.session === expectedSession &&
-      Boolean(entry && !entry.dirty && !entry.orphan && entry.save === 'saved') &&
-      refreshAlreadyApplied(postBody, docPath, res.replacements);
-    if (!verified) {
-      ui.toast(t('storyboard.refreshFailedSave'), 'error');
-      return false;
-    }
-    await ipc.storyboardCommitRefresh(res.token);
-    await this.refreshRoughs();
-    ui.toast(t('storyboard.refreshDone', { count: res.replacements.length }), 'info');
-    return true;
+    return applyAndCommitRefreshOp(docId, scanId, decisions, () => this.refreshRoughs());
   }
 
-  async #ensureAllSavedForPrune(): Promise<boolean> {
-    if (editorSession.isPaused) {
-      ui.toast(t('storyboard.busyPaused'), 'info');
-      return false;
-    }
-    const ok = await editorSession.flushAll({ force: true });
-    const dirty = Object.values(editorSession.docs).find((d) => d.dirty || d.orphan);
-    if (!ok || editorSession.isPaused || dirty) {
-      ui.toast(
-        dirty ? t('storyboard.pruneUnsavedRefusal', { title: dirty.title }) : t('storyboard.busyPaused'),
-        'error',
-      );
-      return false;
-    }
-    return true;
+  listUnusedRoughs(): Promise<UnusedRoughInfo[] | null> {
+    return listUnusedRoughsOp();
   }
 
-  async listUnusedRoughs(): Promise<UnusedRoughInfo[] | null> {
-    if (!(await this.#ensureAllSavedForPrune())) return null;
-    const exclude = editorSession.pinnedRoughs();
-    return ipc.storyboardUnusedRoughs(exclude);
-  }
-
-  async pruneUnusedRoughs(paths: string[]): Promise<boolean> {
-    if (!(await this.#ensureAllSavedForPrune())) return false;
-    const exclude = editorSession.pinnedRoughs();
-    const excludeSet = new Set(exclude);
-    const safePaths = paths.filter((p) => !excludeSet.has(p));
-    if (!safePaths.length) return false;
-    const res = await ipc.storyboardPruneUnusedRoughs(safePaths, exclude);
-    await this.refreshRoughs();
-    if (res.history_on && res.deleted.length > 0) {
-      ui.toast(t('storyboard.pruneDoneDeleted', { count: res.deleted.length }), 'info');
-    } else if (res.kept.length > 0) {
-      ui.toast(t('storyboard.pruneDoneKept', { count: res.kept.length }), 'info');
-    }
-    return true;
+  pruneUnusedRoughs(paths: string[]): Promise<boolean> {
+    return pruneUnusedRoughsOp(paths, () => this.refreshRoughs());
   }
 }
 

@@ -24,7 +24,7 @@ const NON_BLOCK_HEADING_RE = /^ {0,3}##\s+/;
 const FOOTNOTE_DEF_RE = /^ {0,3}\[\^[^\]\s]+\]:/;
 
 export type MutationBlockReason = 'conflict' | 'unterminated' | 'critic';
-export type BodyTextIssue = 'block_header' | 'unclosed_block';
+type BodyTextIssue = 'block_header' | 'unclosed_block';
 export type UpdateBlockOutcome = 'applied' | 'noop' | 'stale' | 'invalid' | 'blocked';
 
 export function hasUnterminatedComment(parsed: StoryboardDoc): boolean {
@@ -67,7 +67,7 @@ function hasUnclosedConstruct(text: string): boolean {
   return sentinel !== undefined && sentinel.from < mask.masked.length && mask.masked[sentinel.from] === 1;
 }
 
-export function bodyTextIssue(text: string): BodyTextIssue | null {
+function bodyTextIssue(text: string): BodyTextIssue | null {
   const normalized = text.replace(/\r\n|\r/g, '\n');
   if (containsUnmaskedBlockHeader(normalized)) return 'block_header';
   if (hasUnclosedConstruct(normalized)) return 'unclosed_block';

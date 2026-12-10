@@ -8,6 +8,15 @@ import {
   serializeStoryboard,
   stripLetteringMarkup,
 } from './index';
+import {
+  adjacentBlockByArrow,
+  findPairMergeLead,
+  trailingOpenSide,
+} from './boardNav';
+import { stashLabelDraft } from './inspectorDraft';
+import { blockIndexAtCaret, rawOffsetToCmPos } from './storeOps';
+import { remapReorderIndex, storyboardStore } from './store.svelte';
+import { project } from '../stores/project.svelte';
 import type { ComicFormat } from '../ipc/types/ComicFormat';
 import type { PageSide } from '../ipc/types/PageSide';
 import { scopeCount } from '../stores/compile.svelte';
@@ -228,5 +237,70 @@ describe('storyboard contract vectors', () => {
       docs: 1,
       excluded: 1,
     });
+  });
+
+  it('preserves held Page label drafts across card switch and reorder remapping', () => {
+    storyboardStore.reset();
+    const snap = { session: project.session, docId: 'd1', blockIndex: 1, blockKind: 'page' as const };
+    stashLabelDraft(snap, 'Draft title', 'Old title');
+    expect(storyboardStore.getHeldDraft('d1', 1, 'page')).toEqual({
+      docId: 'd1',
+      blockIndex: 1,
+      blockKind: 'page',
+      baseLabel: 'Old title',
+      labelDraft: 'Draft title',
+    });
+
+    storyboardStore.remapHeldDrafts('d1', (i) => remapReorderIndex(i, 1, 2));
+    expect(storyboardStore.getHeldDraft('d1', 1, 'page')).toBeUndefined();
+    expect(storyboardStore.getHeldDraft('d1', 2, 'page')?.labelDraft).toBe('Draft title');
+
+    stashLabelDraft({ ...snap, blockIndex: 2 }, 'Old title', 'Old title');
+    expect(storyboardStore.getHeldDraft('d1', 2, 'page')).toBeUndefined();
+    storyboardStore.reset();
+  });
+
+  it('computes open-book trailing slot, facing-pair merge lead, and RTL arrow navigation', () => {
+    const doc = parseStoryboard(
+      '## Page — P1\n### Panel\nA\n\n## Page — P2\n### Panel\nB\n\n## Page — P3\n### Panel\nC\n',
+    );
+    const manga = layoutStoryboard(doc, 'manga', 'left', 1, 16);
+    expect(findPairMergeLead(manga, 0)).toBeNull();
+    expect(findPairMergeLead(manga, 1)).toBe(1);
+    expect(findPairMergeLead(manga, 2)).toBe(1);
+    expect(trailingOpenSide(manga)).toEqual({ inLastRow: false, side: 'right' });
+    expect(adjacentBlockByArrow(manga, 0, 'ArrowLeft', 3)).toBe(1);
+    expect(adjacentBlockByArrow(manga, 1, 'ArrowRight', 3)).toBe(0);
+
+    const twoPages = parseStoryboard('## Page — P1\n### Panel\nA\n\n## Page — P2\n### Panel\nB\n');
+    const openRight = layoutStoryboard(twoPages, 'manga', 'left', 1, 16);
+    expect(trailingOpenSide(openRight)).toEqual({ inLastRow: true, side: 'left' });
+
+    const straddleDoc = parseStoryboard(
+      '## Page — P1\n### Panel\nA\n\n## Page — P2\n### Panel\nB\n\n## Spread — S\n### Panel\nC\n',
+    );
+    const straddle = layoutStoryboard(straddleDoc, 'manga', 'left', 1, 16);
+    expect(trailingOpenSide(straddle)).toEqual({
+      inLastRow: false,
+      side: straddle.next_chapter.side,
+    });
+  });
+
+  it('converts CRLF raw offsets to CodeMirror LF offsets accurately across multi-page chapters', () => {
+    const crlf =
+      '## Page — One\r\n\r\n### Panel\r\nFirst line.\r\n\r\n' +
+      '## Page — Two\r\n\r\n### Panel\r\nSecond line.\r\n\r\n' +
+      '## Page — Three\r\n\r\n### Panel\r\nThird line.\r\n';
+    const parsed = parseStoryboard(crlf);
+    expect(parsed.newline).toBe('cr_lf');
+    const lf = crlf.replace(/\r\n/g, '\n');
+
+    for (let i = 0; i < parsed.blocks.length; i++) {
+      const cmPos = rawOffsetToCmPos(crlf, parsed.blocks[i].from);
+      expect(lf.slice(cmPos, cmPos + 7)).toBe('## Page');
+      expect(blockIndexAtCaret(parsed, parsed.blocks[i].from + 4)).toBe(i);
+    }
+    const p2PanelPos = rawOffsetToCmPos(crlf, parsed.blocks[2].panels[0].from);
+    expect(lf.slice(p2PanelPos, p2PanelPos + 9)).toBe('### Panel');
   });
 });

@@ -4,13 +4,8 @@ import { editorSession } from '../stores/editorSession.svelte';
 import { project } from '../stores/project.svelte';
 import { ui } from '../stores/ui.svelte';
 import type { BlockKind, StoryboardDoc } from './index';
-import {
-  blockMutationBlocked,
-  bodyTextIssue,
-  buildUpdateBlockSpec,
-  type UpdateBlockOutcome,
-} from './mutations';
-import { storyboardStore, type InspectorRefusedState } from './store.svelte';
+import { blockMutationBlocked, buildUpdateBlockSpec, type UpdateBlockOutcome } from './mutations';
+import { storyboardStore } from './store.svelte';
 
 export function runInspectorEdit(
   docId: string,
@@ -48,104 +43,44 @@ export interface PendingLabelSnap extends TargetSnap {
   labelDraft: string;
 }
 
-export interface PendingBodySnap extends TargetSnap {
-  baseLabel: string | null;
-  bodyDraft: string;
-  bodyBase: string;
-}
-
-export type BodyPrecheckResult =
-  | { action: 'save' }
-  | { action: 'sync_live' }
-  | { action: 'clear' }
-  | { action: 'refuse'; reason: InspectorRefusedState };
-
-export function evaluateBodyPrecheck(args: {
-  bodyRefused: InspectorRefusedState | null;
-  draft: string;
-  expectedBase: string;
-  expectedBaseLabel: string | null;
-  live: string;
-  liveLabel: string | null;
-}): BodyPrecheckResult {
-  if (!args.bodyRefused && args.draft.trimEnd() === args.expectedBase.trimEnd()) {
-    return args.live !== args.expectedBase || args.liveLabel !== args.expectedBaseLabel
-      ? { action: 'sync_live' }
-      : { action: 'clear' };
-  }
-  const issue = bodyTextIssue(args.draft);
-  if (issue) return { action: 'refuse', reason: issue };
-  if (args.live !== args.expectedBase || args.liveLabel !== args.expectedBaseLabel) {
-    return { action: 'refuse', reason: 'changed' };
-  }
-  if (args.draft.trimEnd() === args.live.trimEnd()) return { action: 'clear' };
-  return { action: 'save' };
-}
-
-export function outcomeToRefused(outcome: UpdateBlockOutcome | null): InspectorRefusedState {
-  if (outcome === 'stale') return 'changed';
-  if (outcome === 'invalid') return 'unclosed_block';
-  return 'blocked';
-}
-
-export function stashInspectorDraft(
+export function stashLabelDraft(
   snap: TargetSnap | null,
-  draft: string,
-  base: string,
+  labelDraft: string,
   baseLabel: string | null,
-  refused: InspectorRefusedState,
 ): void {
-  if (!snap || snap.blockKind === 'blank') return;
-  if (project.session !== snap.session) return;
+  if (!snap || project.session !== snap.session) return;
+  const trimmed = labelDraft.trim() || null;
+  if (trimmed === baseLabel) {
+    storyboardStore.deleteHeldDraft(snap.docId, snap.blockIndex, snap.blockKind);
+    return;
+  }
   storyboardStore.setHeldDraft({
     docId: snap.docId,
     blockIndex: snap.blockIndex,
     blockKind: snap.blockKind,
     baseLabel,
-    draft,
-    base,
-    refused,
+    labelDraft,
   });
 }
 
-function flushPendingLabel(snap: PendingLabelSnap): string | null | undefined {
-  const nextLabel = snap.labelDraft.trim() || null;
-  if (nextLabel === snap.blockLabel) return undefined;
-  let flushedLabel: string | null | undefined;
-  void editorSession.edit(
-    snap.docId,
-    (state) =>
-      buildUpdateBlockSpec(state, snap.blockIndex, {
-        label: snap.labelDraft,
-        expectedLabel: snap.blockLabel,
-        onOutcome: (o, _savedBody, savedLabel) => {
-          if (o === 'applied') {
-            const canonicalLabel = savedLabel !== undefined ? savedLabel : nextLabel;
-            flushedLabel = canonicalLabel;
-            storyboardStore.updateHeldDraftLabel(
-              snap.docId,
-              snap.blockIndex,
-              snap.blockKind,
-              snap.blockLabel,
-              canonicalLabel,
-            );
-          }
-        },
-      }),
-    () => project.session === snap.session,
-  );
-  return flushedLabel;
+export function loadSyncedLabel(
+  docId: string,
+  blockIndex: number | null,
+  blockKind: BlockKind | null,
+  liveLabel: string | null,
+): { draft: string; base: string | null } {
+  if (blockIndex === null || blockKind === null) return { draft: '', base: null };
+  const held = storyboardStore.getHeldDraft(docId, blockIndex, blockKind);
+  if (held && held.baseLabel === liveLabel) {
+    return { draft: held.labelDraft, base: held.baseLabel };
+  }
+  if (held) storyboardStore.deleteHeldDraft(docId, blockIndex, blockKind);
+  return { draft: liveLabel ?? '', base: liveLabel };
 }
 
-function flushPendingBody(snap: PendingBodySnap, flushedLabel: string | null | undefined): void {
-  if (snap.blockKind === 'blank') return;
-  const effectiveLabel = flushedLabel !== undefined ? flushedLabel : snap.baseLabel;
-  const issue = bodyTextIssue(snap.bodyDraft);
-  if (issue) {
-    stashInspectorDraft(snap, snap.bodyDraft, snap.bodyBase, effectiveLabel, issue);
-    return;
-  }
-  if (snap.bodyDraft.trimEnd() === snap.bodyBase.trimEnd()) {
+export function flushPendingLabelDraft(snap: PendingLabelSnap): void {
+  const nextLabel = snap.labelDraft.trim() || null;
+  if (nextLabel === snap.blockLabel) {
     if (project.session === snap.session) {
       storyboardStore.deleteHeldDraft(snap.docId, snap.blockIndex, snap.blockKind);
     }
@@ -157,9 +92,8 @@ function flushPendingBody(snap: PendingBodySnap, flushedLabel: string | null | u
       snap.docId,
       (state) =>
         buildUpdateBlockSpec(state, snap.blockIndex, {
-          bodyText: snap.bodyDraft,
-          expectedBodyText: snap.bodyBase,
-          expectedLabel: effectiveLabel,
+          label: snap.labelDraft,
+          expectedLabel: snap.blockLabel,
           onOutcome: (o) => {
             outcome = o;
             if (o === 'applied' || o === 'noop') {
@@ -171,42 +105,7 @@ function flushPendingBody(snap: PendingBodySnap, flushedLabel: string | null | u
     )
     .then((ok) => {
       if (!ok && outcome !== 'noop') {
-        stashInspectorDraft(
-          snap,
-          snap.bodyDraft,
-          snap.bodyBase,
-          effectiveLabel,
-          outcomeToRefused(outcome),
-        );
+        stashLabelDraft(snap, snap.labelDraft, snap.blockLabel);
       }
     });
-}
-
-export function flushInspectorOnDestroy(args: {
-  pendingLabel: PendingLabelSnap | null;
-  pendingBody: PendingBodySnap | null;
-  lastSnap: TargetSnap | null;
-  bodyDraft: string;
-  bodyBase: string;
-  bodyBaseLabel: string | null;
-  bodyRefused: InspectorRefusedState | null;
-}): void {
-  const flushedLabel = args.pendingLabel ? flushPendingLabel(args.pendingLabel) : undefined;
-  if (args.pendingBody) {
-    flushPendingBody(args.pendingBody, flushedLabel);
-    return;
-  }
-  if (
-    args.lastSnap &&
-    (args.bodyRefused !== null || args.bodyDraft.trimEnd() !== args.bodyBase.trimEnd())
-  ) {
-    const effectiveLabel = flushedLabel !== undefined ? flushedLabel : args.bodyBaseLabel;
-    stashInspectorDraft(
-      args.lastSnap,
-      args.bodyDraft,
-      args.bodyBase,
-      effectiveLabel,
-      args.bodyRefused ?? 'changed',
-    );
-  }
 }

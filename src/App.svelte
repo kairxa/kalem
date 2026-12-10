@@ -341,11 +341,21 @@
   }
 
   function handleEscapeShortcut(e: KeyboardEvent) {
+    if (!e.defaultPrevented && ui.view === 'write' && ui.comicDialogClose) {
+      e.preventDefault();
+      ui.comicDialogClose();
+      return;
+    }
     if (ui.settingsOpen && !nonSettingsModal()) {
       if (!e.defaultPrevented) {
         e.preventDefault();
         void closeSettings();
       }
+      return;
+    }
+    if (!e.defaultPrevented && !nonSettingsModal() && ui.view === 'write' && ui.comicReadExit) {
+      e.preventDefault();
+      ui.comicReadExit();
       return;
     }
     if (ui.focus && !e.defaultPrevented) {

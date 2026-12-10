@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { t } from '../../i18n';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import { isMobileOs } from '../../platform';
   import type { SpreadLayout, StoryboardDoc } from '../../storyboard/index';
-  import { storyboardStore } from '../../storyboard/store.svelte';
+  import { aspectRatioCss, storyboardStore } from '../../storyboard/store.svelte';
+  import Icon from '../ui/Icon.svelte';
   import SketchThumb from './SketchThumb.svelte';
 
   let {
@@ -21,11 +23,32 @@
   } = $props();
 
   const android = isMobileOs();
+  let readEl = $state<HTMLDivElement>();
   let rowIdx = $state(0);
   let showScript = $state(!android);
   let drawerOpen = $state(false);
   let touchStartX = $state<number | null>(null);
   let touchStartY = $state<number | null>(null);
+
+  onMount(() => {
+    const sel = storyboardStore.selectedBlock;
+    if (sel !== null) {
+      const idx = spreadLayout.rows.findIndex((r) =>
+        r.slots.some((s) => s.kind === 'block' && s.block_index === sel),
+      );
+      if (idx >= 0) rowIdx = idx;
+    }
+    readEl?.focus({ preventScroll: true });
+  });
+
+  $effect(() => {
+    if (!drawerOpen) return;
+    const close = () => { drawerOpen = false; };
+    storyboardStore.menuClose = close;
+    return () => {
+      if (storyboardStore.menuClose === close) storyboardStore.menuClose = null;
+    };
+  });
 
   $effect(() => {
     const max = Math.max(0, spreadLayout.rows.length - 1);
@@ -92,49 +115,70 @@
   class="sb-read"
   tabindex="0"
   role="region"
-  aria-label={t('storyboard.modeRead')}
+  aria-label={t('storyboard.modePreview')}
   data-testid="storyboard-read"
+  bind:this={readEl}
   onkeydown={onKeydown}
   ontouchstart={onTouchStart}
   ontouchend={onTouchEnd}
   ontouchcancel={clearTouch}
 >
-  {#if spreadLayout.rows.length === 0}
-    <p class="read-empty">{t('storyboard.readEmpty')}</p>
-  {:else}
-    <div class="read-nav">
+  <div class="read-nav">
+    <div class="read-nav-left">
       <button
         type="button"
-        class="nav-btn"
-        disabled={rowIdx === 0}
-        data-testid="read-prev"
-        onclick={() => step(-1)}
-      >{t('storyboard.readPrev')}</button>
-      <span class="read-counter" data-testid="read-counter">
-        {rowIdx + 1} / {spreadLayout.rows.length}
-      </span>
-      <button
-        type="button"
-        class="nav-btn"
-        disabled={rowIdx >= spreadLayout.rows.length - 1}
-        data-testid="read-next"
-        onclick={() => step(1)}
-      >{t('storyboard.readNext')}</button>
-      {#if android}
+        class="nav-btn close-btn"
+        data-testid="read-close"
+        title={`${t('storyboard.close')} (Esc)`}
+        onclick={() => storyboardStore.exitPreview()}
+      ><Icon name="chev" size={13} class="flip-x" /><span>{t('storyboard.close')}</span></button>
+    </div>
+
+    {#if spreadLayout.rows.length > 0}
+      <div class="read-nav-mid">
         <button
           type="button"
           class="nav-btn"
-          aria-expanded={drawerOpen}
-          data-testid="read-dialogue-drawer-btn"
-          onclick={() => (drawerOpen = !drawerOpen)}
-        >{t('storyboard.readDialogueDrawer')}</button>
-      {:else}
-        <label class="script-toggle">
-          <input type="checkbox" bind:checked={showScript} />
-          <span>{t('storyboard.readToggleScript')}</span>
-        </label>
+          disabled={rowIdx === 0}
+          data-testid="read-prev"
+          onclick={() => step(-1)}
+        >{t('storyboard.readPrev')}</button>
+        <span class="read-counter" data-testid="read-counter">
+          {rowIdx + 1} / {spreadLayout.rows.length}
+        </span>
+        <button
+          type="button"
+          class="nav-btn"
+          disabled={rowIdx >= spreadLayout.rows.length - 1}
+          data-testid="read-next"
+          onclick={() => step(1)}
+        >{t('storyboard.readNext')}</button>
+      </div>
+    {/if}
+
+    <div class="read-nav-right">
+      {#if spreadLayout.rows.length > 0}
+        {#if android}
+          <button
+            type="button"
+            class="nav-btn"
+            aria-expanded={drawerOpen}
+            data-testid="read-dialogue-drawer-btn"
+            onclick={() => (drawerOpen = !drawerOpen)}
+          >{t('storyboard.readDialogueDrawer')}</button>
+        {:else}
+          <label class="script-toggle">
+            <input type="checkbox" bind:checked={showScript} />
+            <span>{t('storyboard.readToggleScript')}</span>
+          </label>
+        {/if}
       {/if}
     </div>
+  </div>
+
+  {#if spreadLayout.rows.length === 0}
+    <p class="read-empty">{t('storyboard.readEmpty')}</p>
+  {:else}
 
     <div class="read-stage">
       {#each visibleIndices as idx (idx)}
@@ -147,7 +191,9 @@
         >
           {#each row.slots as slot, sIdx (sIdx)}
             {#if slot.kind === 'ghost'}
-              <div class="read-page ghost"><span>{t('storyboard.prevGhost')}</span></div>
+              <div class="read-page ghost" class:straddle={slot.ghost === 'straddle_end'}>
+                <span>{slot.ghost === 'straddle_end' ? t('storyboard.straddleGhost') : t('storyboard.prevGhost')}</span>
+              </div>
             {:else}
               {@const blk = parsed.blocks[slot.block_index]}
               {#if blk}
@@ -186,7 +232,14 @@
                     <div class="read-blank">{t('storyboard.blankPage')}</div>
                   {:else}
                     {#if isSketch && hasFile && blk.rough}
-                      <SketchThumb {docPath} rawPath={blk.rough.path} alt={heading} maxHeight="62vh" testid={`read-sketch-thumb-${blk.index}`} />
+                      <SketchThumb
+                        {docPath}
+                        rawPath={blk.rough.path}
+                        alt={heading}
+                        aspect={aspectRatioCss(format, blk.kind === 'spread')}
+                        maxHeight="62vh"
+                        testid={`read-sketch-thumb-${blk.index}`}
+                      />
                     {:else if src}
                       <img class="read-img" src={src} alt={heading} />
                     {:else if missing}
@@ -256,14 +309,27 @@
     color: var(--ink-3);
   }
   .read-nav {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: center;
     gap: 12px;
-    padding: 10px 16px;
+    padding: 8px 16px;
     border-bottom: 1px solid var(--line);
     background: var(--bg-raise);
     font-size: 0.82rem;
+  }
+  .read-nav-left,
+  .read-nav-mid,
+  .read-nav-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .read-nav-mid {
+    justify-content: center;
+  }
+  .read-nav-right {
+    justify-content: flex-end;
   }
   .nav-btn {
     border: 1px solid var(--line);
@@ -273,6 +339,10 @@
     padding: 4px 10px;
     cursor: pointer;
     font: inherit;
+  }
+  .nav-btn:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .nav-btn:disabled {
     opacity: 0.4;
@@ -345,6 +415,18 @@
     align-items: center;
     justify-content: center;
     color: var(--ink-3);
+  }
+  .read-page.ghost.straddle {
+    border-color: color-mix(in oklch, var(--shu) 45%, var(--line));
+    color: var(--shu);
+  }
+  .close-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  :global(.flip-x) {
+    transform: rotate(180deg);
   }
   .read-page-head {
     display: flex;

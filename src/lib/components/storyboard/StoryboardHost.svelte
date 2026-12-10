@@ -2,7 +2,6 @@
   import type { Component } from 'svelte';
   import type { BinderNode } from '../../ipc';
   import { project } from '../../stores/project.svelte';
-  import { ui } from '../../stores/ui.svelte';
 
   type WorkbenchProps = { doc: BinderNode };
   type StoreHandle = { mode: 'script' | 'storyboard' | 'read'; reset: () => void };
@@ -26,10 +25,7 @@
   });
 
   $effect(() => {
-    if (!activeDoc) {
-      ui.comicPageBudget = null;
-      return;
-    }
+    if (!activeDoc) return;
     if (Workbench && store) return;
     let alive = true;
     void (async () => {

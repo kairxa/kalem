@@ -843,30 +843,30 @@
   "topic": 8,
   "en": {
    "q": "How do I write and pace a manga or comic chapter?",
-   "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. Write pages with ## Page and spreads with ## Spread, add panels with ### Panel, and mark page-turn payoffs with [reveal]. Switch between Script, Storyboard, and Read to inspect every two-page spread.",
-   "where": "Welcome: Manga / Comic; Margin › Details: Document type; Storyboard bar: Script · Storyboard · Read",
+   "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. Write pages with ## Page and spreads with ## Spread, add panels with ### Panel, and mark page-turn payoffs with [reveal]. While writing in Script, the Margin's Page tab shows the current page's rough and a Chapter rhythm grid (switch to Notes anytime for comments and Codex cards). Switch to Pages to pace facing spreads like an open book, or click Preview to flip through spreads full screen.",
+   "where": "Welcome: Manga / Comic; Margin: Page · Notes; Chapter bar: Script · Pages · Preview",
    "keys": "",
    "android": {
-    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. Write pages with ## Page and spreads with ## Spread in Script mode, then tap Read to swipe through spreads and open the Dialogue drawer. The Storyboard grid stays on your computer.",
-    "where": "Welcome: Manga / Comic; Storyboard bar: Script · Read"
+    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. Write pages with ## Page and spreads with ## Spread in Script mode, then tap Preview to swipe through spreads and open the Dialogue drawer. The Pages spread board stays on your computer.",
+    "where": "Welcome: Manga / Comic; Chapter bar: Script · Preview"
    },
    "androidTopBar": {
-    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. Write pages with ## Page and spreads with ## Spread in Script mode, then tap Read to swipe through spreads and open the Dialogue drawer. The Storyboard grid stays on your computer.",
-    "where": "Welcome: Manga / Comic; Storyboard bar: Script · Read"
+    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. Write pages with ## Page and spreads with ## Spread in Script mode, then tap Preview to swipe through spreads and open the Dialogue drawer. The Pages spread board stays on your computer.",
+    "where": "Welcome: Manga / Comic; Chapter bar: Script · Preview"
    }
   },
   "id": {
    "q": "Bagaimana cara menulis dan mengatur ritme bab manga atau komik?",
-   "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Tulis halaman dengan ## Page dan bentangan dengan ## Spread, tambah panel dengan ### Panel, lalu tandai kejutan balik halaman dengan [reveal]. Pindah antara Naskah, Storyboard, dan Baca untuk memeriksa setiap bentangan dua halaman.",
-   "where": "Beranda: Manga / Komik; Margin › Detail: Jenis dokumen; Bilah Storyboard: Naskah · Storyboard · Baca",
+   "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Tulis halaman dengan ## Page dan bentangan dengan ## Spread, tambah panel dengan ### Panel, lalu tandai kejutan balik halaman dengan [reveal]. Saat menulis di Naskah, tab Halaman di Margin menampilkan sketsa halaman aktif dan kisi Ritme bab (pindah ke Catatan kapan saja untuk komentar dan kartu Kodeks). Pindah ke Halaman untuk menata bentangan seperti buku terbuka, atau klik Pratinjau untuk membalik halaman layar penuh.",
+   "where": "Beranda: Manga / Komik; Margin: Halaman · Catatan; Bilah bab: Naskah · Halaman · Pratinjau",
    "keys": "",
    "android": {
-    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, lalu ketuk Baca untuk mengusap bentangan dan membuka laci Dialog. Papan Storyboard penuh tetap ada di komputermu.",
-    "where": "Beranda: Manga / Komik; Bilah Storyboard: Naskah · Baca"
+    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, lalu ketuk Pratinjau untuk mengusap bentangan dan membuka laci Dialog. Papan Halaman penuh tetap ada di komputermu.",
+    "where": "Beranda: Manga / Komik; Bilah bab: Naskah · Pratinjau"
    },
    "androidTopBar": {
-    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, lalu ketuk Baca untuk mengusap bentangan dan membuka laci Dialog. Papan Storyboard penuh tetap ada di komputermu.",
-    "where": "Beranda: Manga / Komik; Bilah Storyboard: Naskah · Baca"
+    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, lalu ketuk Pratinjau untuk mengusap bentangan dan membuka laci Dialog. Papan Halaman penuh tetap ada di komputermu.",
+    "where": "Beranda: Manga / Komik; Bilah bab: Naskah · Pratinjau"
    }
   }
  },
@@ -875,30 +875,30 @@
   "topic": 8,
   "en": {
    "q": "How do I sketch or attach rough drawings and refresh a drawing folder?",
-   "a": "Click Sketch on any page card, in the selected page panel, or in Read mode to draw roughs directly with Pen (P), Eraser (E), Panel Box (B), Gutter Knife (K — cuts panels horizontally, vertically, or diagonally with magnetic 45° snap and Shift lock), Draft and Lines layers (L, with eye icons and Draft opacity), Guides (G), and Dim paper (D) under View. Press 1–4 for ink colors, [ / ] for pen size, + / - / 0 to zoom, or ? for all shortcuts. You can also drop or pick PNG, JPEG, or WebP roughs onto any page card or trace over an attached rough as an Underlay; Kalem saves sketches and optimized JPEGs under _assets/roughs. Sketch-only edits appear under Whole project in History. Open Refresh roughs to scan a linked drawing folder, Check unused roughs to prune old files, or export PNGs from Sketch's menu.",
-   "where": "Page card / Selected panel / Read: Sketch; Storyboard bar: Refresh roughs",
+   "a": "Click Sketch in the Margin's Page tab, on any page card in Pages, in the selected page panel, or in Preview to draw roughs directly with Pen (P), Eraser (E), Panel Box (B), Gutter Knife (K — cuts panels horizontally, vertically, or diagonally with magnetic 45° snap and Shift lock), Draft and Lines layers (L, with eye icons and Draft opacity), Guides (G), and Dim paper (D) under View. Press 1–4 for ink colors, [ / ] for pen size, + / - / 0 to zoom, or ? for all shortcuts. You can also drop or pick PNG, JPEG, or WebP roughs onto any page card or trace over an attached rough as an Underlay; Kalem saves sketches and optimized JPEGs under _assets/roughs. Sketch-only edits appear under Whole project in History. Open Refresh roughs from the ⋯ menu to scan a linked drawing folder, Check unused roughs to prune old files, or export PNGs from Export or Sketch's menu.",
+   "where": "Margin Page / Pages / Preview: Sketch; Chapter bar ⋯: Refresh roughs",
    "keys": "P / E / B / K, 1–4, [ / ], L, G, D, ?",
    "android": {
-    "a": "Tap Sketch on any page or spread in Read mode to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Draft and Lines layers with opacity presets, Panel Box, straight or diagonal Gutter Knife, Guides, and Dim paper). Sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting PNG folders, and pruning unused roughs stay on your computer.",
-    "where": "Storyboard bar: Read › Sketch (external roughs and Refresh stay on your computer)"
+    "a": "Tap Sketch on any page or spread in Preview (or the collapsible companion strip in Script) to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Draft and Lines layers with opacity presets, Panel Box, straight or diagonal Gutter Knife, Guides, and Dim paper). Sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting PNG folders, and pruning unused roughs stay on your computer.",
+    "where": "Chapter bar: Preview › Sketch (external roughs and Refresh stay on your computer)"
    },
    "androidTopBar": {
-    "a": "Tap Sketch on any page or spread in Read mode to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Draft and Lines layers with opacity presets, Panel Box, straight or diagonal Gutter Knife, Guides, and Dim paper). Sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting PNG folders, and pruning unused roughs stay on your computer.",
-    "where": "Storyboard bar: Read › Sketch (external roughs and Refresh stay on your computer)"
+    "a": "Tap Sketch on any page or spread in Preview (or the collapsible companion strip in Script) to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Draft and Lines layers with opacity presets, Panel Box, straight or diagonal Gutter Knife, Guides, and Dim paper). Sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting PNG folders, and pruning unused roughs stay on your computer.",
+    "where": "Chapter bar: Preview › Sketch (external roughs and Refresh stay on your computer)"
    }
   },
   "id": {
    "q": "Bagaimana cara menggambar atau melampirkan sketsa kasar dan menyegarkan folder gambar?",
-   "a": "Klik Sketsa di kartu halaman, panel halaman terpilih, atau mode Baca untuk menggambar sketsa kasar langsung dengan Pena (P), Penghapus (E), Kotak Panel (B), Pisau Parit (K — membelah panel lurus atau miring dengan kunci magnetik 45° dan tahan Shift), lapisan Draf dan Garis (L, lengkap dengan ikon mata dan opasitas Draf), Panduan (G), serta Redupkan kertas (D) di Tampilan. Tekan 1–4 untuk warna tinta, [ / ] untuk ukuran pena, + / - / 0 untuk perbesaran, atau ? untuk semua pintasan. Kamu juga bisa menjatuhkan atau memilih gambar PNG, JPEG, atau WebP ke kartu halaman atau menjiplak di atas gambar terlampir sebagai Referensi; Kalem menyimpan sketsa dan JPEG ringan di _assets/roughs. Perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Buka Segarkan sketsa untuk memindai folder tertaut, Periksa sketsa tak terpakai untuk membersihkan file lama, atau ekspor PNG dari menu Sketsa.",
-   "where": "Kartu halaman / Panel terpilih / Baca: Sketsa; Bilah Storyboard: Segarkan sketsa",
+   "a": "Klik Sketsa di tab Halaman pada Margin, di kartu halaman pada mode Halaman, di panel halaman terpilih, atau di Pratinjau untuk menggambar sketsa kasar langsung dengan Pena (P), Penghapus (E), Kotak Panel (B), Pisau Parit (K — membelah panel lurus atau miring dengan kunci magnetik 45° dan tahan Shift), lapisan Draf dan Garis (L, lengkap dengan ikon mata dan opasitas Draf), Panduan (G), serta Redupkan kertas (D) di Tampilan. Tekan 1–4 untuk warna tinta, [ / ] untuk ukuran pena, + / - / 0 untuk perbesaran, atau ? untuk semua pintasan. Kamu juga bisa menjatuhkan atau memilih gambar PNG, JPEG, atau WebP ke kartu halaman atau menjiplak di atas gambar terlampir sebagai Referensi; Kalem menyimpan sketsa dan JPEG ringan di _assets/roughs. Perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Buka Segarkan sketsa dari menu ⋯ untuk memindai folder tertaut, Periksa sketsa tak terpakai untuk membersihkan file lama, atau ekspor PNG dari Ekspor atau menu Sketsa.",
+   "where": "Margin Halaman / Halaman / Pratinjau: Sketsa; Bilah bab ⋯: Segarkan sketsa",
    "keys": "P / E / B / K, 1–4, [ / ], L, G, D, ?",
    "android": {
-    "a": "Ketuk Sketsa di halaman atau bentangan pada mode Baca untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Draf dan Garis dengan pilihan opasitas, Kotak Panel, Pisau Parit lurus atau miring, Panduan, serta Redupkan kertas). Perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, mengekspor folder PNG, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
-    "where": "Bilah Storyboard: Baca › Sketsa (sketsa luar dan Segarkan tetap ada di komputermu)"
+    "a": "Ketuk Sketsa di halaman atau bentangan pada Pratinjau (atau bilah pendamping di Naskah) untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Draf dan Garis dengan pilihan opasitas, Kotak Panel, Pisau Parit lurus atau miring, Panduan, serta Redupkan kertas). Perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, mengekspor folder PNG, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
+    "where": "Bilah bab: Pratinjau › Sketsa (sketsa luar dan Segarkan tetap ada di komputermu)"
    },
    "androidTopBar": {
-    "a": "Ketuk Sketsa di halaman atau bentangan pada mode Baca untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Draf dan Garis dengan pilihan opasitas, Kotak Panel, Pisau Parit lurus atau miring, Panduan, serta Redupkan kertas). Perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, mengekspor folder PNG, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
-    "where": "Bilah Storyboard: Baca › Sketsa (sketsa luar dan Segarkan tetap ada di komputermu)"
+    "a": "Ketuk Sketsa di halaman atau bentangan pada Pratinjau (atau bilah pendamping di Naskah) untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Draf dan Garis dengan pilihan opasitas, Kotak Panel, Pisau Parit lurus atau miring, Panduan, serta Redupkan kertas). Perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, mengekspor folder PNG, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
+    "where": "Bilah bab: Pratinjau › Sketsa (sketsa luar dan Segarkan tetap ada di komputermu)"
    }
   }
  },
@@ -907,30 +907,30 @@
   "topic": 11,
   "en": {
    "q": "How do I copy or save a comic chapter sheet?",
-   "a": "Open Chapter sheet from the Storyboard bar, choose Lettering only or Full script, and click Copy chapter, Copy page, or Save .txt… to save outside the project folder. Every page keeps its folio number, panel headings, and dialogue lines in reading order.",
-   "where": "Storyboard bar: Chapter sheet",
+   "a": "Open Chapter sheet from the Export menu in the chapter bar, choose Lettering only or Full script, and click Copy chapter, Copy page, or Save .txt… to save outside the project folder. Every page keeps its folio number, panel headings, and dialogue lines in reading order.",
+   "where": "Chapter bar: Export › Chapter sheet",
    "keys": "",
    "android": {
-    "a": "Tap Chapter sheet from the Storyboard bar, choose Lettering only or Full script, and tap Copy chapter or Copy page. Saving a .txt file stays on your computer.",
-    "where": "Storyboard bar: Chapter sheet (saving .txt stays on your computer)"
+    "a": "Tap Chapter sheet from the chapter bar, choose Lettering only or Full script, and tap Copy chapter or Copy page. Saving a .txt file stays on your computer.",
+    "where": "Chapter bar: Chapter sheet (saving .txt stays on your computer)"
    },
    "androidTopBar": {
-    "a": "Tap Chapter sheet from the Storyboard bar, choose Lettering only or Full script, and tap Copy chapter or Copy page. Saving a .txt file stays on your computer.",
-    "where": "Storyboard bar: Chapter sheet (saving .txt stays on your computer)"
+    "a": "Tap Chapter sheet from the chapter bar, choose Lettering only or Full script, and tap Copy chapter or Copy page. Saving a .txt file stays on your computer.",
+    "where": "Chapter bar: Chapter sheet (saving .txt stays on your computer)"
    }
   },
   "id": {
    "q": "Bagaimana cara menyalin atau menyimpan lembar bab komik?",
-   "a": "Buka Lembar bab dari bilah Storyboard, pilih Teks balon saja atau Naskah lengkap, lalu klik Salin bab, Salin halaman, atau Simpan .txt… untuk menyimpan di luar folder proyek. Setiap halaman menjaga nomor halaman, judul panel, dan baris dialog sesuai urutan baca.",
-   "where": "Bilah Storyboard: Lembar bab",
+   "a": "Buka Lembar bab dari menu Ekspor di bilah bab, pilih Teks balon saja atau Naskah lengkap, lalu klik Salin bab, Salin halaman, atau Simpan .txt… untuk menyimpan di luar folder proyek. Setiap halaman menjaga nomor halaman, judul panel, dan baris dialog sesuai urutan baca.",
+   "where": "Bilah bab: Ekspor › Lembar bab",
    "keys": "",
    "android": {
-    "a": "Ketuk Lembar bab dari bilah Storyboard, pilih Teks balon saja atau Naskah lengkap, lalu ketuk Salin bab atau Salin halaman. Menyimpan file .txt tetap ada di komputermu.",
-    "where": "Bilah Storyboard: Lembar bab (menyimpan .txt tetap ada di komputermu)"
+    "a": "Ketuk Lembar bab dari bilah bab, pilih Teks balon saja atau Naskah lengkap, lalu ketuk Salin bab atau Salin halaman. Menyimpan file .txt tetap ada di komputermu.",
+    "where": "Bilah bab: Lembar bab (menyimpan .txt tetap ada di komputermu)"
    },
    "androidTopBar": {
-    "a": "Ketuk Lembar bab dari bilah Storyboard, pilih Teks balon saja atau Naskah lengkap, lalu ketuk Salin bab atau Salin halaman. Menyimpan file .txt tetap ada di komputermu.",
-    "where": "Bilah Storyboard: Lembar bab (menyimpan .txt tetap ada di komputermu)"
+    "a": "Ketuk Lembar bab dari bilah bab, pilih Teks balon saja atau Naskah lengkap, lalu ketuk Salin bab atau Salin halaman. Menyimpan file .txt tetap ada di komputermu.",
+    "where": "Bilah bab: Lembar bab (menyimpan .txt tetap ada di komputermu)"
    }
   }
  },
@@ -939,30 +939,30 @@
   "topic": 11,
   "en": {
    "q": "How do I export a comic chapter to PDF?",
-   "a": "Choose Export PDF from the Storyboard bar. Pick Artist script for clean page-by-page panels and dialogue, or Rough storyboard to print your pages and roughs in A4 or Letter with optional Pair facing spreads.",
-   "where": "Storyboard bar: Export PDF",
+   "a": "Choose Export › Export PDF… from the chapter bar. Pick Artist script for clean page-by-page panels and dialogue, or Rough storyboard to print your pages and roughs in A4 or Letter with optional Pair facing spreads.",
+   "where": "Chapter bar: Export › Export PDF…",
    "keys": "",
    "android": {
-    "a": "Export PDF isn't on Android yet. Open the project on your computer and choose Export PDF from the Storyboard bar.",
-    "where": "Open on your computer: Storyboard bar › Export PDF"
+    "a": "Export PDF isn't on Android yet. Open the project on your computer and choose Export › Export PDF… from the chapter bar.",
+    "where": "Open on your computer: Chapter bar › Export › Export PDF…"
    },
    "androidTopBar": {
-    "a": "Export PDF isn't on Android yet. Open the project on your computer and choose Export PDF from the Storyboard bar.",
-    "where": "Open on your computer: Storyboard bar › Export PDF"
+    "a": "Export PDF isn't on Android yet. Open the project on your computer and choose Export › Export PDF… from the chapter bar.",
+    "where": "Open on your computer: Chapter bar › Export › Export PDF…"
    }
   },
   "id": {
    "q": "Bagaimana cara ekspor bab komik ke PDF?",
-   "a": "Pilih Ekspor PDF dari bilah Storyboard. Pilih Naskah ilustrator untuk panel dan dialog per halaman yang rapi, atau Storyboard sketsa untuk mencetak halaman dan sketsamu dalam ukuran A4 atau Letter dengan pilihan Pasangkan halaman bentangan.",
-   "where": "Bilah Storyboard: Ekspor PDF",
+   "a": "Pilih Ekspor › Ekspor PDF… dari bilah bab. Pilih Naskah ilustrator untuk panel dan dialog per halaman yang rapi, atau Storyboard sketsa untuk mencetak halaman dan sketsamu dalam ukuran A4 atau Letter dengan pilihan Pasangkan halaman bentangan.",
+   "where": "Bilah bab: Ekspor › Ekspor PDF…",
    "keys": "",
    "android": {
-    "a": "Ekspor PDF belum ada di Android. Buka proyeknya di komputermu lalu pilih Ekspor PDF dari bilah Storyboard.",
-    "where": "Buka di komputermu: Bilah Storyboard › Ekspor PDF"
+    "a": "Ekspor PDF belum ada di Android. Buka proyeknya di komputermu lalu pilih Ekspor › Ekspor PDF… dari bilah bab.",
+    "where": "Buka di komputermu: Bilah bab › Ekspor › Ekspor PDF…"
    },
    "androidTopBar": {
-    "a": "Ekspor PDF belum ada di Android. Buka proyeknya di komputermu lalu pilih Ekspor PDF dari bilah Storyboard.",
-    "where": "Buka di komputermu: Bilah Storyboard › Ekspor PDF"
+    "a": "Ekspor PDF belum ada di Android. Buka proyeknya di komputermu lalu pilih Ekspor › Ekspor PDF… dari bilah bab.",
+    "where": "Buka di komputermu: Bilah bab › Ekspor › Ekspor PDF…"
    }
   }
  }

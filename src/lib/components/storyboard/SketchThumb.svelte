@@ -8,23 +8,33 @@
     rawPath,
     alt,
     maxHeight = '240px',
+    aspect = '1000 / 1414',
+    fill = false,
     testid = 'sketch-thumb',
   }: {
     docPath: string;
     rawPath: string;
     alt: string;
     maxHeight?: string;
+    aspect?: string;
+    fill?: boolean;
     testid?: string;
   } = $props();
 
   const previewUri = $derived(storyboardStore.sketchPreviewUri(docPath, rawPath));
 </script>
 
-<div class="sketch-thumb-wrap" data-testid={testid}>
+<div class="sketch-thumb-wrap" class:is-fill={fill} data-testid={testid}>
   {#if previewUri}
-    <img class="sketch-thumb-img" style:max-height={maxHeight} src={previewUri} {alt} />
+    <img class="sketch-thumb-img" style:max-height={fill ? undefined : maxHeight} src={previewUri} {alt} />
   {:else}
-    <div class="sketch-thumb-paper" style:max-height={maxHeight} style:background={SKETCH_PAPER} aria-label={alt}></div>
+    <div
+      class="sketch-thumb-paper"
+      style:max-height={fill ? undefined : maxHeight}
+      style:aspect-ratio={aspect}
+      style:background={SKETCH_PAPER}
+      aria-label={alt}
+    ></div>
   {/if}
   <span class="sketch-pen-badge" title={t('storyboard.sketchBadge')} data-testid="sketch-thumb-pen" aria-hidden="true">
     <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
@@ -50,6 +60,10 @@
     border-radius: 4px;
     overflow: hidden;
   }
+  .sketch-thumb-wrap.is-fill {
+    background: transparent;
+    border-radius: 0;
+  }
   .sketch-thumb-img {
     max-width: 100%;
     object-fit: contain;
@@ -57,9 +71,15 @@
     border-radius: 2px;
     box-shadow: 0 1px 2px color-mix(in oklch, var(--shadow) 14%, transparent);
   }
+  .sketch-thumb-wrap.is-fill .sketch-thumb-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
   .sketch-thumb-paper {
     width: 100%;
-    aspect-ratio: 1000 / 1414;
+    height: 100%;
     border-radius: 2px;
   }
   .sketch-pen-badge {

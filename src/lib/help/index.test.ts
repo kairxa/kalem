@@ -29,7 +29,7 @@ describe('searchHelp', () => {
 
   it('ignores punctuation, so the placeholder\'s questions match ("How do I bold text?")', () => {
     expect(slugs(searchHelp(entries, 'How do I bold text?', 'en'))).toEqual(['make-text-bold', 'make-heading']);
-    expect(slugs(searchHelp(entries, 'how can I export my book', 'en'))).toEqual(['export-to-word', 'storyboard-comic-pdf']);
+    expect(slugs(searchHelp(entries, 'how can I export my book', 'en'))).toEqual(['export-to-word', 'storyboard-chapter-sheet', 'storyboard-comic-pdf']);
   });
 
   it('ignores the filler words: a query of only those is every entry', () => {

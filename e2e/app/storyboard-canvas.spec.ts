@@ -197,16 +197,18 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     expect(saved!.strokes[0].pts[saved!.strokes[0].pts.length - 1][2]).toBeGreaterThan(100);
 
     await expect(page.getByTestId('card-sketch-thumb-0')).toBeVisible();
-    await expect(page.getByTestId('inspector-sketch-thumb')).toBeVisible();
 
     await page.getByTestId('storyboard-mode-read').click();
     await expect(page.getByTestId('read-sketch-thumb-0')).toBeVisible();
 
+    await page.getByTestId('read-close').click();
     await page.getByTestId('storyboard-mode-script').click();
+    await expect(page.getByTestId('margin-sketch-thumb')).toBeVisible();
     await expect(page.getByTestId('comic-rough-chip')).toBeVisible();
     const firstChipVer = await page.getByTestId('comic-rough-chip').getAttribute('data-sketch-version');
     expect(firstChipVer).toBeTruthy();
 
+    await page.getByTestId('storyboard-export-btn').click();
     await page.getByTestId('storyboard-pdf-btn').click();
     await expect(page.getByTestId('comic-pdf-dialog')).toBeVisible();
     await page.getByTestId('comic-pdf-mode').click();
@@ -248,6 +250,10 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     body = await mock.body(page, 'Chapter 1');
     expect(body).not.toContain('![rough underlay](');
 
+    await page.getByTestId('storyboard-add-page-ghost').click();
+    await expect(page.getByTestId('storyboard-card-2')).toBeVisible();
+
+    await page.getByTestId('storyboard-card-1').click();
     await page.getByTestId('card-sketch-1').click();
     await drawViewBoxStroke(page, [
       { vx: 300, vy: 500 },
@@ -255,17 +261,25 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     ]);
     await page.getByTestId('sketch-done').click();
 
-    await page.getByTestId('storyboard-card-0').click();
+    await page.getByTestId('storyboard-card-2').click();
+    await page.getByTestId('card-sketch-2').click();
+    await drawViewBoxStroke(page, [
+      { vx: 200, vy: 400 },
+      { vx: 450, vy: 450 },
+    ]);
+    await page.getByTestId('sketch-done').click();
+
+    await page.getByTestId('storyboard-card-2').click();
     await page.getByTestId('inspector-merge-spread').click();
     await expect.poll(async () => (await mock.body(page, 'Chapter 1')) ?? '').toContain('## Spread');
     const pathsAfterMerge = await findSketchRelPaths(page, 'Chapter 1');
-    expect(pathsAfterMerge.length).toBeGreaterThanOrEqual(3);
-    const mergedDoc = await readMockSketch(page, pathsAfterMerge[0]);
+    expect(pathsAfterMerge.length).toBeGreaterThanOrEqual(4);
+    const mergedDoc = await readMockSketch(page, pathsAfterMerge[1]);
     expect(mergedDoc?.kind).toBe('spread');
     expect(mergedDoc?.vb[0]).toBe(2000);
     expect(mergedDoc?.strokes.length).toBe(2);
 
-    await page.getByTestId('card-sketch-0').click();
+    await page.getByTestId('card-sketch-1').click();
     await expect(page.getByTestId('sketch-sheet')).toBeVisible();
     const spreadAspect = await readPaperAspectParity(page);
     expect(spreadAspect.vbRatio).toBeCloseTo(2000 / 1414, 3);

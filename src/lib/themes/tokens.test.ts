@@ -97,7 +97,7 @@ const NOT_THEME_VARS = new Set([
   ...['c', 'cx', 'p', 'd', 'at', 'depth', 'head-top', 'head-right', 'side-w', 'sheet-action-gap'],
   ...['gutter', 'chart-w', 'ruler-bg'],
   ...['glow-at', 'glow-tint', 'glow-stop', 'grain'],
-  ...['row-c', 'prim-c', 'tip-c', 'thread-y', 'gutter', 'sb', 'sbh', 'plot-margin-w', 'ft-label-scale'],
+  ...['row-c', 'prim-c', 'tip-c', 'thread-y', 'gutter', 'sb', 'sbh', 'plot-margin-w', 'ft-label-scale', 'sb-card-w', 'sb-spine-w'],
 ]);
 
 function sources(dir: string): string[] {

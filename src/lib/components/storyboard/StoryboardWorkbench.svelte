@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onDestroy, onMount, type Component } from 'svelte';
+  import { editorView } from '../../editor/codemirror';
   import { setComicExtension } from '../../editor/setup';
   import { comicEditorExtension } from '../../editor/extensions/comic';
+  import { onViewUpdate } from '../../editor/viewUpdates';
   import { t } from '../../i18n';
   import type { BinderNode } from '../../ipc';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
@@ -31,14 +33,34 @@
   let { doc }: { doc: BinderNode } = $props();
   let SketchSheetComp = $state.raw<SketchSheetComponent | null>(null);
   let sketchBackHandler = $state.raw<(() => void) | null>(null);
+  let caretTimer: ReturnType<typeof setTimeout> | null = null;
 
   onMount(() => {
     setComicExtension(comicEditorExtension);
     void storyboardStore.ensureListening();
+    const off = onViewUpdate((u) => {
+      if (u.view !== editorView() || (!u.selectionSet && !u.docChanged)) return;
+      if (storyboardStore.mode !== 'script') return;
+      const head = u.state.selection.main.head;
+      const rawPos = u.state.sliceDoc(0, head).length;
+      const curId = doc.id;
+      if (caretTimer) clearTimeout(caretTimer);
+      caretTimer = setTimeout(() => {
+        caretTimer = null;
+        storyboardStore.syncBlockFromCaret(curId, rawPos);
+      }, 120);
+    });
+    return () => {
+      off();
+      if (caretTimer) {
+        clearTimeout(caretTimer);
+        caretTimer = null;
+      }
+    };
   });
 
   onDestroy(() => {
-    ui.comicPageBudget = null;
+    storyboardStore.clearDoc();
   });
 
   const defaults = $derived(project.info?.storyboard);
@@ -80,7 +102,13 @@
   });
 
   $effect(() => {
-    ui.comicPageBudget = pageTarget > 0 ? { pages: spreadLayout.page_count, target: pageTarget } : null;
+    storyboardStore.syncDoc(doc.id, doc.path, format, parsed, spreadLayout);
+  });
+
+  $effect(() => {
+    if (ui.focus && storyboardStore.mode !== 'script') {
+      storyboardStore.setMode('script');
+    }
   });
 
   $effect(() => {
@@ -96,6 +124,8 @@
     let close: (() => void) | null = null;
     if (storyboardStore.sketchTarget !== null) {
       close = sketchBackHandler ?? (() => { storyboardStore.closeSketch(); });
+    } else if (storyboardStore.menuClose !== null) {
+      close = storyboardStore.menuClose;
     } else if (storyboardStore.sketchPrompt !== null) {
       close = () => { storyboardStore.sketchPrompt = null; };
     } else if (storyboardStore.pdfOpen) {
@@ -115,7 +145,7 @@
 
   $effect(() => {
     const exit = storyboardStore.mode === 'read'
-      ? () => { storyboardStore.mode = 'script'; }
+      ? () => { storyboardStore.exitPreview(); }
       : null;
     ui.comicReadExit = exit;
     return () => {
@@ -124,17 +154,21 @@
   });
 </script>
 
-<StoryboardBar
-  docId={doc.id}
-  {format}
-  {firstSide}
-  {firstFolio}
-  {pageTarget}
-  totalPages={spreadLayout.page_count}
-/>
+{#if storyboardStore.mode !== 'read' && !ui.focus}
+  <StoryboardBar
+    docId={doc.id}
+    {format}
+    {firstSide}
+    {firstFolio}
+    {pageTarget}
+    totalPages={spreadLayout.page_count}
+  />
+{/if}
 
 {#if storyboardStore.mode === 'script'}
-  <ScriptCompanion docId={doc.id} docPath={doc.path} block={selectedBlock} folioLabel={selectedFolio} />
+  {#if !ui.focus}
+    <ScriptCompanion docId={doc.id} docPath={doc.path} {format} block={selectedBlock} folioLabel={selectedFolio} />
+  {/if}
 {:else}
   <div class="sb-surface" data-testid="storyboard-surface">
     {#if storyboardStore.mode === 'storyboard'}
@@ -247,7 +281,8 @@
     flex: 1 1 auto;
     min-height: 0;
   }
-  :global(.write[data-comic-full] > .scroller) {
+  :global(.write[data-comic-full] > .scroller),
+  :global(.write[data-comic-full] > .meter-slot) {
     display: none;
   }
   .sb-surface {

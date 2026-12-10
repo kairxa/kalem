@@ -1,17 +1,17 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { t } from '../../i18n';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
+  import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
-  import type { PageBlock, StoryboardDoc } from '../../storyboard/index';
+  import { findPairMergeLead } from '../../storyboard/boardNav';
+  import { parseStoryboard, type PageBlock, type SpreadLayout, type StoryboardDoc } from '../../storyboard/index';
   import {
-    evaluateBodyPrecheck,
-    flushInspectorOnDestroy,
-    outcomeToRefused,
+    flushPendingLabelDraft,
+    loadSyncedLabel,
     runInspectorEdit,
-    stashInspectorDraft,
-    type PendingBodySnap,
+    stashLabelDraft,
     type PendingLabelSnap,
     type TargetSnap,
   } from '../../storyboard/inspectorDraft';
@@ -31,199 +31,136 @@
     extractBlockBodyText,
     type UpdateBlockOutcome,
   } from '../../storyboard/mutations';
-  import {
-    remapReorderIndex,
-    storyboardStore,
-    type InspectorRefusedState,
-  } from '../../storyboard/store.svelte';
-  import SketchThumb from './SketchThumb.svelte';
+  import { remapReorderIndex, storyboardStore } from '../../storyboard/store.svelte';
+  import Icon from '../ui/Icon.svelte';
 
   let {
     docId,
     docPath,
     format,
-    body,
     parsed,
+    spreadLayout,
     block,
     folioLabel,
     onselect,
+    onfixblank,
+    onfixmove,
+    onclose,
   }: {
     docId: string;
     docPath: string;
     format: ComicFormat;
-    body: string;
     parsed: StoryboardDoc;
+    spreadLayout: SpreadLayout;
     block: PageBlock | null;
     folioLabel: string;
     onselect: (idx: number | null) => void;
+    onfixblank: (idx: number) => void;
+    onfixmove: (idx: number) => void;
+    onclose?: () => void;
   } = $props();
 
   let labelDraft = $state('');
-  let bodyDraft = $state('');
-  let bodyBase = '';
-  let bodyBaseLabel: string | null = null;
+  let labelBase = $state<string | null>(null);
   let labelFocused = $state(false);
-  let bodyFocused = $state(false);
-  let bodySaving = $state(false);
-  let bodyRefused = $state<InspectorRefusedState | null>(null);
+  let moreOpen = $state(false);
+  let moreWrapEl = $state<HTMLDivElement>();
   let lastTargetKey = '';
   let lastSnap: TargetSnap | null = null;
   let lastRemapVersion = storyboardStore.heldDraftVersion;
-  let syncVersion = $state(0);
-  let saveGen = 0;
   let labelTimer: ReturnType<typeof setTimeout> | null = null;
-  let bodyTimer: ReturnType<typeof setTimeout> | null = null;
   let pendingLabel: PendingLabelSnap | null = null;
-  let pendingBody: PendingBodySnap | null = null;
-  let dragging = $state(false);
 
-  onDestroy(() => {
-    const labelSnap = labelTimer ? pendingLabel : null;
-    const bodySnap = bodyTimer ? pendingBody : null;
-    clearPendingTimers();
-    flushInspectorOnDestroy({
-      pendingLabel: labelSnap,
-      pendingBody: bodySnap,
-      lastSnap,
-      bodyDraft,
-      bodyBase,
-      bodyBaseLabel,
-      bodyRefused,
-    });
-  });
-
-  function clearPendingTimers() {
+  function clearLabelTimer(): void {
     if (labelTimer) {
       clearTimeout(labelTimer);
       labelTimer = null;
     }
-    if (bodyTimer) {
-      clearTimeout(bodyTimer);
-      bodyTimer = null;
-    }
     pendingLabel = null;
-    pendingBody = null;
   }
 
-  function resetDraftState(clearCurrent = true) {
-    clearPendingTimers();
-    saveGen += 1;
-    if (clearCurrent && lastSnap) {
-      storyboardStore.deleteHeldDraft(lastSnap.docId, lastSnap.blockIndex, lastSnap.blockKind);
-    }
-    bodyRefused = null;
-    bodySaving = false;
-    lastTargetKey = '';
-    lastSnap = null;
-    lastRemapVersion = storyboardStore.heldDraftVersion;
-    syncVersion += 1;
-  }
+  onMount(() => {
+    const onDown = (e: PointerEvent) => {
+      if (!moreOpen) return;
+      if (moreWrapEl && e.target instanceof Node && moreWrapEl.contains(e.target)) return;
+      moreOpen = false;
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  });
 
-  function loadTargetDraft(
-    curBlock: PageBlock | null,
-    liveBody: string,
-    liveLabel: string | null,
-  ) {
-    clearPendingTimers();
-    saveGen += 1;
-    bodySaving = false;
-    const held =
-      curBlock && curBlock.kind !== 'blank'
-        ? storyboardStore.getHeldDraft(docId, curBlock.index, curBlock.kind)
-        : undefined;
-    if (held && curBlock && curBlock.kind !== 'blank') {
-      bodyDraft = held.draft;
-      bodyBase = held.base;
-      bodyBaseLabel = held.baseLabel;
-      bodyRefused = liveBody !== held.base || liveLabel !== held.baseLabel ? 'changed' : held.refused;
-      return;
+  onDestroy(() => {
+    const snap = labelTimer ? pendingLabel : null;
+    clearLabelTimer();
+    if (snap) {
+      flushPendingLabelDraft(snap);
+    } else if (lastSnap) {
+      stashLabelDraft(lastSnap, labelDraft, labelBase);
     }
-    bodyRefused = null;
-    bodyDraft = liveBody;
-    bodyBase = liveBody;
-    bodyBaseLabel = liveLabel;
-  }
+  });
 
-  function syncInPlaceDraft(
-    curBlock: PageBlock | null,
-    liveBody: string,
-    liveLabel: string | null,
-  ) {
-    if (!bodyFocused && !bodySaving && !bodyRefused) {
-      bodyDraft = liveBody;
-      bodyBase = liveBody;
-      bodyBaseLabel = liveLabel;
-      return;
-    }
-    const hasUnsaved = bodyRefused !== null || bodyDraft.trimEnd() !== bodyBase.trimEnd();
-    if (!curBlock || curBlock.kind === 'blank' || !hasUnsaved || liveLabel === bodyBaseLabel) {
-      return;
-    }
-    const existing = lastSnap
-      ? storyboardStore.getHeldDraft(lastSnap.docId, lastSnap.blockIndex, lastSnap.blockKind)
-      : undefined;
-    bodyRefused = 'changed';
-    stashInspectorDraft(
-      lastSnap,
-      bodyDraft,
-      bodyBase,
-      bodyBaseLabel,
-      existing?.refused ?? 'changed',
+  $effect(() => {
+    if (!moreOpen) return;
+    const prev = untrack(() => storyboardStore.menuClose);
+    const close = () => { moreOpen = false; };
+    storyboardStore.menuClose = close;
+    return () => {
+      if (storyboardStore.menuClose === close) storyboardStore.menuClose = prev;
+    };
+  });
+
+  function stashOnSwitch(prevSnap: TargetSnap | null): void {
+    if (!prevSnap) return;
+    const prevPending = labelTimer ? pendingLabel : null;
+    clearLabelTimer();
+    stashLabelDraft(
+      prevSnap,
+      prevPending ? prevPending.labelDraft : labelDraft,
+      prevPending ? prevPending.blockLabel : labelBase,
     );
+    moreOpen = false;
   }
 
-  function handleTargetSync(
+  function applyLabelSync(
     switched: boolean,
     remapped: boolean,
-    prevSnap: TargetSnap | null,
-    curBlock: PageBlock | null,
-    liveBody: string,
+    idx: number | null,
+    kind: PageBlock['kind'] | null,
     liveLabel: string | null,
-  ) {
-    if (switched || remapped || !labelFocused) labelDraft = liveLabel ?? '';
-    if (!switched && !remapped) {
-      syncInPlaceDraft(curBlock, liveBody, liveLabel);
-      return;
+  ): void {
+    if (switched || remapped) {
+      const synced = loadSyncedLabel(docId, idx, kind, liveLabel);
+      labelDraft = synced.draft;
+      labelBase = synced.base;
+    } else if (!labelFocused && !labelTimer) {
+      labelDraft = liveLabel ?? '';
+      labelBase = liveLabel;
     }
-    const hasUnsaved = bodyRefused !== null || bodyDraft.trimEnd() !== bodyBase.trimEnd();
-    if (switched && !remapped && prevSnap && hasUnsaved) {
-      stashInspectorDraft(prevSnap, bodyDraft, bodyBase, bodyBaseLabel, bodyRefused ?? 'changed');
-    }
-    loadTargetDraft(curBlock, liveBody, liveLabel);
   }
 
   $effect(() => {
-    void syncVersion;
     const remapVer = storyboardStore.heldDraftVersion;
     const remapped = remapVer !== lastRemapVersion;
     lastRemapVersion = remapVer;
-    const targetKey = `${docId}:${block?.index ?? -1}:${block?.kind ?? ''}`;
-    const prevSnap = lastSnap;
+    const idx = block?.index ?? null;
+    const kind = block?.kind ?? null;
+    const targetKey = `${docId}:${idx ?? -1}:${kind ?? ''}`;
     const switched = targetKey !== lastTargetKey;
-    lastTargetKey = targetKey;
-    lastSnap = block
-      ? { session: project.session, docId, blockIndex: block.index, blockKind: block.kind }
-      : null;
-    const liveBody = block ? extractBlockBodyText(body, block, '\n') : '';
     const liveLabel = block?.label ?? null;
-    handleTargetSync(switched, remapped, prevSnap, block, liveBody, liveLabel);
+
+    if (switched && !remapped) stashOnSwitch(lastSnap);
+    else if (remapped) clearLabelTimer();
+
+    lastTargetKey = targetKey;
+    lastSnap = idx !== null && kind !== null ? { session: project.session, docId, blockIndex: idx, blockKind: kind } : null;
+
+    applyLabelSync(switched, remapped, idx, kind, liveLabel);
   });
 
   const blockedReason = $derived(block ? blockMutationBlocked(parsed, [block.index]) : null);
-
   const roughIsSketch = $derived(Boolean(block?.rough && storyboardStore.isSketchPath(block.rough.path)));
-  const roughHasFile = $derived(Boolean(block?.rough && storyboardStore.hasRough(docPath, block.rough.path)));
-  const roughSrc = $derived(
-    block?.rough ? storyboardStore.roughImageSrc(docPath, block.rough.path) : null,
-  );
-  const roughMissing = $derived(Boolean(block?.rough && !roughHasFile));
-  const canMerge = $derived(
-    Boolean(
-      block &&
-        block.kind === 'page' &&
-        parsed.blocks[block.index + 1]?.kind === 'page',
-    ),
-  );
+  const mergeLeadIndex = $derived(block ? findPairMergeLead(spreadLayout, block.index) : null);
+  const isStraddle = $derived(Boolean(block && spreadLayout.straddle_blocks.includes(block.index)));
 
   function runEdit(
     fn: (state: import('@codemirror/state').EditorState) => import('@codemirror/state').TransactionSpec | null,
@@ -232,18 +169,18 @@
     return runInspectorEdit(docId, parsed, targetIndices ?? (block ? [block.index] : []), fn);
   }
 
-  function scheduleLabelSave() {
+  function scheduleLabelSave(): void {
     if (labelTimer) clearTimeout(labelTimer);
-    pendingLabel = block
-      ? {
-          session: project.session,
-          docId,
-          blockIndex: block.index,
-          blockKind: block.kind,
-          blockLabel: block.label ?? null,
-          labelDraft,
-        }
-      : null;
+    if (!block) return;
+    pendingLabel = {
+      session: project.session,
+      docId,
+      blockIndex: block.index,
+      blockKind: block.kind,
+      blockLabel: labelBase,
+      labelDraft,
+    };
+    stashLabelDraft(lastSnap, labelDraft, labelBase);
     labelTimer = setTimeout(() => {
       labelTimer = null;
       pendingLabel = null;
@@ -251,36 +188,17 @@
     }, 250);
   }
 
-  function scheduleBodySave() {
-    if (bodyTimer) clearTimeout(bodyTimer);
-    pendingBody =
-      block && block.kind !== 'blank'
-        ? {
-            session: project.session,
-            docId,
-            blockIndex: block.index,
-            blockKind: block.kind,
-            baseLabel: bodyBaseLabel,
-            bodyDraft,
-            bodyBase,
-          }
-        : null;
-    bodyTimer = setTimeout(() => {
-      bodyTimer = null;
-      pendingBody = null;
-      void saveBody();
-    }, 250);
-  }
-
-  function saveLabel() {
+  function saveLabel(): void {
     pendingLabel = null;
     if (!block) return;
-    const expectedLabel = block.label ?? null;
+    const expectedLabel = labelBase;
     const nextLabel = labelDraft.trim() || null;
-    if (nextLabel === expectedLabel) return;
-    const snapDocId = docId;
     const snapIdx = block.index;
     const snapKind = block.kind;
+    if (nextLabel === expectedLabel) {
+      storyboardStore.deleteHeldDraft(docId, snapIdx, snapKind);
+      return;
+    }
     let outcome: UpdateBlockOutcome | null = null;
     void runEdit((state) =>
       buildUpdateBlockSpec(state, snapIdx, {
@@ -288,24 +206,11 @@
         expectedLabel,
         onOutcome: (o, _savedBody, savedLabel) => {
           outcome = o;
-          if (o === 'applied') {
-            const canonicalLabel = savedLabel !== undefined ? savedLabel : nextLabel;
-            if (
-              lastSnap &&
-              lastSnap.docId === snapDocId &&
-              lastSnap.blockIndex === snapIdx &&
-              lastSnap.blockKind === snapKind &&
-              bodyBaseLabel === expectedLabel
-            ) {
-              bodyBaseLabel = canonicalLabel;
+          if (o === 'applied' || o === 'noop') {
+            storyboardStore.deleteHeldDraft(docId, snapIdx, snapKind);
+            if (lastSnap && lastSnap.blockIndex === snapIdx && lastSnap.blockKind === snapKind) {
+              labelBase = savedLabel !== undefined ? savedLabel : nextLabel;
             }
-            storyboardStore.updateHeldDraftLabel(
-              snapDocId,
-              snapIdx,
-              snapKind,
-              expectedLabel,
-              canonicalLabel,
-            );
           }
         },
       }),
@@ -316,204 +221,111 @@
     });
   }
 
-  function toggleReveal() {
+  function toggleReveal(): void {
     if (!block) return;
     void runEdit((state) =>
       buildUpdateBlockSpec(state, block.index, { hasReveal: !block.has_reveal }),
     );
   }
 
-  async function saveBody() {
-    pendingBody = null;
+  async function addPanelAndJump(): Promise<void> {
     if (!block || block.kind === 'blank') return;
-    const snap: TargetSnap = {
-      session: project.session,
-      docId,
-      blockIndex: block.index,
-      blockKind: block.kind,
-    };
-    const live = extractBlockBodyText(body, block, '\n');
-    const liveLabel = block.label ?? null;
-    const draft = bodyDraft;
-    const expectedBase = bodyBase;
-    const expectedBaseLabel = bodyBaseLabel;
-    const check = evaluateBodyPrecheck({ bodyRefused, draft, expectedBase, expectedBaseLabel, live, liveLabel });
-    if (check.action === 'sync_live') {
-      storyboardStore.deleteHeldDraft(snap.docId, snap.blockIndex, snap.blockKind);
-      bodyDraft = live;
-      bodyBase = live;
-      bodyBaseLabel = liveLabel;
-      return;
-    }
-    if (check.action === 'clear') {
-      storyboardStore.deleteHeldDraft(snap.docId, snap.blockIndex, snap.blockKind);
-      bodyRefused = null;
-      return;
-    }
-    if (check.action === 'refuse') {
-      bodyRefused = check.reason;
-      stashInspectorDraft(snap, draft, expectedBase, expectedBaseLabel, check.reason);
-      return;
-    }
-    const gen = ++saveGen;
-    let outcome: UpdateBlockOutcome | null = null;
-    let savedBody: string | undefined;
-    bodySaving = true;
-    try {
-      const ok = await runEdit((state) =>
-        buildUpdateBlockSpec(state, snap.blockIndex, {
-          bodyText: draft,
-          expectedBodyText: expectedBase,
-          expectedLabel: expectedBaseLabel,
-          onOutcome: (o, nextBody) => {
-            outcome = o;
-            savedBody = nextBody;
-            if (o === 'applied' || o === 'noop') {
-              storyboardStore.deleteHeldDraft(snap.docId, snap.blockIndex, snap.blockKind);
-              if (gen === saveGen) {
-                bodyRefused = null;
-                bodyBase = nextBody ?? draft.trimEnd();
-                bodyBaseLabel = liveLabel;
-              }
-            }
-          },
-        }),
-      );
-      if (gen !== saveGen) return;
-      if (ok || outcome === 'noop') {
-        storyboardStore.deleteHeldDraft(snap.docId, snap.blockIndex, snap.blockKind);
-        bodyRefused = null;
-        bodyBase = savedBody ?? draft.trimEnd();
-        bodyBaseLabel = liveLabel;
-      } else {
-        const refused = outcomeToRefused(outcome);
-        bodyRefused = refused;
-        stashInspectorDraft(snap, draft, expectedBase, expectedBaseLabel, refused);
-      }
-    } finally {
-      if (gen === saveGen) bodySaving = false;
+    const idx = block.index;
+    const ok = await runEdit((state) => {
+      const src = state.sliceDoc();
+      const cur = parseStoryboard(src).blocks[idx];
+      if (!cur || cur.kind === 'blank') return null;
+      const existing = extractBlockBodyText(src, cur, '\n');
+      const nextBody = existing.trim().length ? `${existing.trimEnd()}\n\n### Panel\n` : '### Panel\n';
+      return buildUpdateBlockSpec(state, idx, {
+        bodyText: nextBody,
+        expectedBodyText: existing,
+      });
+    }, [idx]);
+    if (ok) {
+      const freshBody = editorSession.bodyOf(docId) ?? '';
+      const latest = parseStoryboard(freshBody).blocks[idx];
+      const lastPanel = latest?.panels[latest.panels.length - 1];
+      await storyboardStore.jumpToScript(docId, idx, lastPanel ? lastPanel.to : latest?.to);
     }
   }
 
-  function reloadBodyDraft() {
-    if (bodyTimer) {
-      clearTimeout(bodyTimer);
-      bodyTimer = null;
-    }
-    pendingBody = null;
-    saveGen += 1;
-    if (lastSnap) {
-      storyboardStore.deleteHeldDraft(lastSnap.docId, lastSnap.blockIndex, lastSnap.blockKind);
-    }
-    const live = block ? extractBlockBodyText(body, block, '\n') : '';
-    bodyDraft = live;
-    bodyBase = live;
-    bodyBaseLabel = block?.label ?? null;
-    bodyRefused = null;
-    bodySaving = false;
-  }
-
-  function addPanel() {
-    if (!block) return;
-    const next = bodyDraft.trim().length ? `${bodyDraft.trimEnd()}\n\n### Panel\n` : '### Panel\n';
-    bodyDraft = next;
-    void saveBody();
-  }
-
-  async function pickRough() {
-    if (block) await pickRoughForBlock(docId, block.index);
-  }
-
-  function onDrop(e: DragEvent) {
-    e.preventDefault();
-    dragging = false;
-    if (!block || block.kind === 'blank') return;
-    const files = e.dataTransfer?.files;
-    if (files?.length) void storyboardStore.attachRoughFiles(docId, block.index, files);
-  }
-
-  async function runPreservingShift(
+  async function runWithRemap(
     edit: () => Promise<boolean>,
     remap: (i: number) => number | null,
     nextIdx: number,
-  ) {
-    const snap = lastSnap;
-    const hadDraft = bodyRefused !== null || bodyDraft.trimEnd() !== bodyBase.trimEnd();
-    const draft = bodyDraft;
-    const base = bodyBase;
-    const baseLabel = bodyBaseLabel;
-    const refused = bodyRefused ?? 'changed';
+  ): Promise<void> {
+    if (lastSnap) stashLabelDraft(lastSnap, labelDraft, labelBase);
+    clearLabelTimer();
     if (await edit()) {
-      if (snap && hadDraft) stashInspectorDraft(snap, draft, base, baseLabel, refused);
       storyboardStore.remapHeldDrafts(docId, remap);
-      resetDraftState(false);
       onselect(nextIdx);
     }
   }
 
-  async function moveBlock(delta: -1 | 1) {
+  async function moveBlock(delta: -1 | 1): Promise<void> {
     if (!block) return;
     const from = block.index;
     const target = from + delta;
     if (target < 0 || target >= parsed.blocks.length) return;
-    await runPreservingShift(
+    await runWithRemap(
       () => runEdit((state) => buildReorderBlockSpec(state, from, target), [from, target]),
       (i) => remapReorderIndex(i, from, target),
       target,
     );
   }
 
-  async function insertBlankBefore() {
+  async function insertPageAfter(): Promise<void> {
     if (!block) return;
+    moreOpen = false;
     const idx = block.index;
-    await runPreservingShift(
+    await runWithRemap(
+      () => runEdit((state) => buildAddBlockSpec(state, 'page', idx, false)),
+      (i) => (i > idx ? i + 1 : i),
+      idx + 1,
+    );
+  }
+
+  async function insertBlankBefore(): Promise<void> {
+    if (!block) return;
+    moreOpen = false;
+    const idx = block.index;
+    await runWithRemap(
       () => runEdit((state) => buildAddBlockSpec(state, 'blank', idx, true)),
       (i) => (i >= idx ? i + 1 : i),
       idx + 1,
     );
   }
 
-  async function executeMergeSpread(idx: number, a: PageBlock, b: PageBlock) {
-    await runMergeSpreadAction(docId, docPath, format, idx, a, b, runEdit, (nextIdx) => {
-      resetDraftState(false);
+  async function executeMergeSpread(leadIdx: number, a: PageBlock, b: PageBlock): Promise<void> {
+    await runMergeSpreadAction(docId, docPath, format, leadIdx, a, b, runEdit, (nextIdx) => {
       onselect(nextIdx);
     });
   }
 
-  async function mergeSpread() {
-    if (!block) return;
-    const idx = block.index;
-    const nextBlock = parsed.blocks[idx + 1];
-    if (!nextBlock) return;
-    if (bodyRefused !== null || Boolean(storyboardStore.getHeldDraft(docId, idx + 1, nextBlock.kind))) {
-      ui.toast(t('storyboard.errBodySaveBlocked'), 'warn');
+  async function mergeSpread(): Promise<void> {
+    if (mergeLeadIndex === null) return;
+    const a = parsed.blocks[mergeLeadIndex];
+    const b = parsed.blocks[mergeLeadIndex + 1];
+    if (!a || !b) return;
+    if (hasPreservedPriorConflict(a, b)) {
+      promptMergePriorConflict(() => void executeMergeSpread(mergeLeadIndex, a, b));
       return;
     }
-    if (hasPreservedPriorConflict(block, nextBlock)) {
-      const a = block;
-      const b = nextBlock;
-      promptMergePriorConflict(() => void executeMergeSpread(idx, a, b));
-      return;
-    }
-    await executeMergeSpread(idx, block, nextBlock);
+    await executeMergeSpread(mergeLeadIndex, a, b);
   }
 
-  async function splitSpread() {
-    if (!block) return;
-    if (bodyRefused !== null) {
-      ui.toast(t('storyboard.errBodySaveBlocked'), 'warn');
-      return;
-    }
+  async function splitSpread(): Promise<void> {
+    if (!block || block.kind !== 'spread') return;
     await runSplitSpreadAction(docId, docPath, block, runEdit, (nextIdx) => {
-      resetDraftState(false);
       onselect(nextIdx);
     });
   }
 
-  async function deletePage() {
+  async function deletePage(): Promise<void> {
     if (!block) return;
+    moreOpen = false;
     await runDeletePageAction(docId, parsed.blocks.length, block.index, runEdit, (nextIdx) => {
-      resetDraftState(false);
       onselect(nextIdx);
     });
   }
@@ -533,6 +345,7 @@
           type="button"
           class="icon-btn"
           aria-label={t('storyboard.moveUp')}
+          title={t('storyboard.moveUp')}
           disabled={block.index === 0}
           data-testid="inspector-move-up"
           onclick={() => void moveBlock(-1)}
@@ -541,10 +354,21 @@
           type="button"
           class="icon-btn"
           aria-label={t('storyboard.moveDown')}
+          title={t('storyboard.moveDown')}
           disabled={block.index >= parsed.blocks.length - 1}
           data-testid="inspector-move-down"
           onclick={() => void moveBlock(1)}
         >↓</button>
+        {#if onclose}
+          <button
+            type="button"
+            class="icon-btn narrow-close"
+            aria-label={t('storyboard.close')}
+            title={t('storyboard.close')}
+            data-testid="inspector-drawer-close"
+            onclick={onclose}
+          >×</button>
+        {/if}
       </div>
     </div>
 
@@ -567,8 +391,24 @@
       />
     </div>
 
+    {#if isStraddle}
+      <div class="straddle-box">
+        <span>{t('storyboard.straddleWarn')}</span>
+        <div class="straddle-btns">
+          <button type="button" class="btn primary" onclick={() => onfixblank(block.index)}>
+            {t('storyboard.fixInsertBlank')}
+          </button>
+          {#if block.index > 0}
+            <button type="button" class="btn" onclick={() => onfixmove(block.index)}>
+              {t('storyboard.fixMovePrevAfter')}
+            </button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+
     {#if block.kind !== 'blank'}
-      <label class="check-row">
+      <label class="check-row" title={t('storyboard.revealTooltip')}>
         <input
           type="checkbox"
           checked={block.has_reveal}
@@ -578,154 +418,136 @@
         <span>{t('storyboard.revealToggle')}</span>
       </label>
 
-      <div
-        class="rough-zone"
-        class:is-drag={dragging}
-        data-storyboard-drop
-        data-testid="inspector-rough-drop"
-        role="region"
-        aria-label={t('storyboard.attachRough')}
-        ondragover={(e) => { e.preventDefault(); dragging = true; }}
-        ondragleave={() => (dragging = false)}
-        ondrop={onDrop}
-      >
-        {#if roughIsSketch && roughHasFile && block.rough}
-          <SketchThumb {docPath} rawPath={block.rough.path} alt={folioLabel} maxHeight="220px" testid="inspector-sketch-thumb" />
-        {:else if roughSrc}
-          <img class="rough-preview" src={roughSrc} alt={folioLabel} />
-        {:else if roughMissing}
-          <div class="missing-box" data-testid="inspector-rough-missing">
-            <strong>{t('storyboard.missingRough')}</strong>
-            <span>{t('storyboard.missingRoughHint')}</span>
-          </div>
-        {:else}
-          <div class="drop-hint">{t('storyboard.dropRoughHint')}</div>
-        {/if}
-
-        <div class="rough-btns">
-          <button
-            type="button"
-            class="btn"
-            data-testid="inspector-sketch-btn"
-            onclick={() =>
-              storyboardStore.requestSketchForBlock(
-                docId,
-                docPath,
-                block.index,
-                format,
-                block.rough?.path ?? null,
-              )
-            }
-          >{roughIsSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</button>
-          <button type="button" class="btn" data-testid="inspector-attach-rough" onclick={() => void pickRough()}>
-            {block.rough ? t('storyboard.replaceRough') : t('storyboard.attachRough')}
-          </button>
-          {#if block.rough}
-            <button
-              type="button"
-              class="btn"
-              data-testid="inspector-remove-rough"
-              onclick={() => void storyboardStore.removeRough(docId, block.index)}
-            >{t('storyboard.removeRough')}</button>
-          {/if}
-        </div>
+      <div class="rough-actions">
+        <button
+          type="button"
+          class="btn primary"
+          data-testid="inspector-sketch-btn"
+          onclick={() =>
+            storyboardStore.requestSketchForBlock(
+              docId,
+              docPath,
+              block.index,
+              format,
+              block.rough?.path ?? null,
+            )
+          }
+        ><Icon name="pen" size={13} /><span>{roughIsSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</span></button>
+        <button
+          type="button"
+          class="btn"
+          data-testid="inspector-attach-rough"
+          onclick={() => void pickRoughForBlock(docId, block.index)}
+        >{block.rough ? t('storyboard.replaceRough') : t('storyboard.attachRough')}</button>
       </div>
 
-      <div class="field">
+      <div class="panels-sec">
         <div class="panels-head">
-          <label for="sb-panels-body">{t('storyboard.panels')}</label>
+          <span class="panels-label">{t('storyboard.panelsCount', { count: block.panels.length })}</span>
           <button
             type="button"
             class="mini-btn"
             data-testid="inspector-add-panel"
             disabled={blockedReason !== null}
-            onclick={addPanel}
-          >
-            {t('storyboard.addPanel')}
-          </button>
+            onclick={() => void addPanelAndJump()}
+          >{t('storyboard.addPanel')}</button>
         </div>
-        <textarea
-          id="sb-panels-body"
-          rows="8"
-          data-testid="inspector-panels-body"
-          placeholder={t('storyboard.panelPlaceholder')}
-          readonly={blockedReason !== null}
-          bind:value={bodyDraft}
-          onfocus={() => (bodyFocused = true)}
-          oninput={scheduleBodySave}
-          onblur={() => {
-            bodyFocused = false;
-            if (bodyTimer) { clearTimeout(bodyTimer); bodyTimer = null; }
-            void saveBody();
-          }}
-        ></textarea>
-        {#if blockedReason}
-          <p class="body-err" role="alert" data-testid="inspector-body-blocked">
-            {blockedReason === 'conflict'
-              ? t('storyboard.conflictNotice')
-              : blockedReason === 'unterminated'
-                ? t('storyboard.unterminatedCommentNotice')
-                : t('storyboard.criticBoundaryNotice')}
-          </p>
-        {:else if bodyRefused}
-          <div class="body-err" role="alert" data-testid="inspector-body-error">
-            <span>
-              {bodyRefused === 'block_header'
-                ? t('storyboard.errBodyBlockHeader')
-                : bodyRefused === 'unclosed_block'
-                  ? t('storyboard.errBodyUnclosed')
-                  : bodyRefused === 'changed'
-                    ? t('storyboard.errBodyChanged')
-                    : t('storyboard.errBodySaveBlocked')}
-            </span>
-            {#if bodyRefused === 'changed'}
+
+        {#if block.panels.length > 0}
+          <div class="panels-list" data-testid="inspector-panels-list">
+            {#each block.panels as panel, pIdx (pIdx)}
+              {@const first = panel.lines[0]}
               <button
                 type="button"
-                class="mini-btn"
-                data-testid="inspector-body-reload"
-                onclick={reloadBodyDraft}
-              >{t('storyboard.reloadDraft')}</button>
-            {/if}
+                class="panel-row"
+                data-testid={`inspector-panel-${panel.index}`}
+                onclick={() => void storyboardStore.jumpToScript(docId, block.index, panel.from)}
+              >
+                <span class="panel-num">{t('storyboard.panelShort', { n: panel.index + 1 })}</span>
+                <span class="panel-txt">
+                  {#if first?.speaker}<strong>{first.speaker}:</strong> {/if}{first?.text || t('storyboard.panelEmpty')}
+                </span>
+              </button>
+            {/each}
           </div>
         {/if}
+
+        <button
+          type="button"
+          class="edit-script-btn"
+          data-testid="inspector-edit-script"
+          onclick={() => void storyboardStore.jumpToScript(docId, block.index)}
+        ><span>{t('storyboard.editInScript')}</span><Icon name="arrow" size={13} /></button>
       </div>
     {/if}
 
-    <div class="struct-actions">
-      <button type="button" class="btn" data-testid="inspector-blank-before" onclick={() => void insertBlankBefore()}>
-        {t('storyboard.blankBefore')}
-      </button>
-      {#if canMerge}
-        <button type="button" class="btn" data-testid="inspector-merge-spread" onclick={() => void mergeSpread()}>
+    <div class="struct-foot">
+      {#if mergeLeadIndex !== null}
+        <button type="button" class="btn flex-1" data-testid="inspector-merge-spread" onclick={() => void mergeSpread()}>
           {t('storyboard.mergeSpread')}
         </button>
-      {/if}
-      {#if block.kind === 'spread'}
-        <button type="button" class="btn" data-testid="inspector-split-spread" onclick={() => void splitSpread()}>
+      {:else if block.kind === 'spread'}
+        <button type="button" class="btn flex-1" data-testid="inspector-split-spread" onclick={() => void splitSpread()}>
           {t('storyboard.splitSpread')}
         </button>
+      {:else}
+        <span class="flex-1"></span>
       {/if}
-      <button type="button" class="btn danger" data-testid="inspector-delete-page" onclick={() => void deletePage()}>
-        {t('storyboard.deletePage')}
-      </button>
+
+      <div class="more-wrap" bind:this={moreWrapEl}>
+        <button
+          type="button"
+          class="btn icon-only"
+          aria-label={t('storyboard.moreActions')}
+          title={t('storyboard.moreActions')}
+          aria-haspopup="menu"
+          aria-expanded={moreOpen}
+          data-testid="inspector-more-btn"
+          onclick={() => (moreOpen = !moreOpen)}
+        ><Icon name="more" size={14} /></button>
+        {#if moreOpen}
+          <div class="insp-menu" role="menu" data-testid="inspector-more-menu">
+            <button type="button" role="menuitem" data-testid="inspector-insert-after" onclick={() => void insertPageAfter()}>
+              {t('storyboard.insertPageAfter')}
+            </button>
+            <button type="button" role="menuitem" data-testid="inspector-blank-before" onclick={() => void insertBlankBefore()}>
+              {t('storyboard.blankBefore')}
+            </button>
+            {#if block.rough}
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="inspector-remove-rough"
+                onclick={() => {
+                  moreOpen = false;
+                  void storyboardStore.removeRough(docId, block.index);
+                }}
+              >{t('storyboard.removeRough')}</button>
+            {/if}
+            <button type="button" role="menuitem" class="danger" data-testid="inspector-delete-page" onclick={() => void deletePage()}>
+              {t('storyboard.deletePage')}
+            </button>
+          </div>
+        {/if}
+      </div>
     </div>
   {/if}
 </aside>
 
 <style>
   .sb-insp {
-    width: 300px;
+    width: 236px;
     flex-shrink: 0;
     border-left: 1px solid var(--line);
     background: var(--bg-raise);
     color: var(--ink);
-    padding: 14px;
+    padding: 14px 12px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 12px;
     font-family: var(--sans);
-    font-size: 0.82rem;
+    font-size: 0.8rem;
   }
   .empty-msg {
     color: var(--ink-3);
@@ -738,14 +560,14 @@
     gap: 8px;
   }
   .insp-kicker {
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--ink-3);
   }
   .insp-title {
     margin: 2px 0 0;
-    font-size: 1rem;
+    font-size: 0.96rem;
   }
   .move-btns {
     display: flex;
@@ -756,12 +578,23 @@
     border-radius: 5px;
     background: var(--bg);
     color: var(--ink);
-    padding: 3px 8px;
+    padding: 3px 7px;
     cursor: pointer;
+    font: inherit;
   }
   .icon-btn:disabled {
     opacity: 0.4;
     cursor: default;
+  }
+  .narrow-close {
+    display: none;
+  }
+  @container sb-wrap (max-width: 719px) {
+    .narrow-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
   }
   .field {
     display: flex;
@@ -770,10 +603,9 @@
   }
   .field label {
     color: var(--ink-2);
-    font-size: 0.75rem;
+    font-size: 0.74rem;
   }
-  .field input,
-  .field textarea {
+  .field input {
     border: 1px solid var(--line);
     border-radius: 5px;
     background: var(--bg);
@@ -781,96 +613,200 @@
     padding: 6px 8px;
     font: inherit;
   }
-  .field textarea {
-    font-family: ui-monospace, monospace;
-    font-size: 0.78rem;
-    line-height: 1.45;
-    resize: vertical;
+  .straddle-box {
+    border: 1px solid var(--shu);
+    border-radius: 6px;
+    padding: 8px;
+    color: var(--shu);
+    font-size: 0.74rem;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .straddle-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
   .check-row {
     display: flex;
     align-items: center;
     gap: 8px;
     cursor: pointer;
+    font-size: 0.78rem;
   }
-  .rough-zone {
-    border: 1px dashed var(--line);
-    border-radius: 6px;
-    padding: 8px;
+  .rough-actions {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    background: var(--bg);
-  }
-  .rough-zone.is-drag {
-    border-color: var(--akari);
-  }
-  .rough-preview {
-    width: 100%;
-    max-height: 220px;
-    object-fit: contain;
-    border-radius: 4px;
-    background: var(--bg-drawer);
-  }
-  .missing-box {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 8px;
-    border: 1px solid var(--shu);
-    border-radius: 4px;
-    color: var(--shu);
-    font-size: 0.76rem;
-  }
-  .drop-hint {
-    color: var(--ink-3);
-    text-align: center;
-    padding: 16px 8px;
-    font-size: 0.76rem;
-  }
-  .rough-btns {
-    display: flex;
     gap: 6px;
-    flex-wrap: wrap;
+  }
+  .panels-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
   }
   .panels-head {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    gap: 6px;
   }
-  .mini-btn,
+  .panels-label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .mini-btn {
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--ink-2);
+    padding: 2px 7px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.72rem;
+  }
+  .mini-btn:hover:not(:disabled) {
+    border-color: var(--akari);
+    color: var(--ink);
+  }
+  .panels-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .panel-row {
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--ink);
+    padding: 5px 7px;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.74rem;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .panel-row:hover {
+    border-color: var(--akari);
+  }
+  .panel-num {
+    font-family: ui-monospace, monospace;
+    font-size: 0.68rem;
+    color: var(--ink-3);
+    flex-shrink: 0;
+  }
+  .panel-txt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink-2);
+  }
+  .panel-txt strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .edit-script-btn {
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink-2);
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 0.76rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .edit-script-btn:hover {
+    border-color: var(--akari);
+    color: var(--ink);
+  }
+  .struct-foot {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .flex-1 {
+    flex: 1 1 auto;
+  }
   .btn {
     border: 1px solid var(--line);
     border-radius: 5px;
     background: var(--bg);
     color: var(--ink);
-    padding: 5px 9px;
-    cursor: pointer;
+    padding: 6px 9px;
     font: inherit;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
   }
-  .btn:hover,
-  .mini-btn:hover {
+  .btn.primary {
+    background: color-mix(in oklch, var(--akari) 16%, var(--bg));
+    border-color: color-mix(in oklch, var(--akari) 52%, transparent);
+    font-weight: 500;
+  }
+  .btn:hover:not(:disabled) {
     border-color: var(--akari);
   }
-  .btn.danger {
-    color: var(--shu);
+  .icon-only {
+    padding: 6px 8px;
   }
-  .body-err {
-    margin: 4px 0 0;
-    color: var(--shu);
+  .more-wrap {
+    position: relative;
+  }
+  .insp-menu {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 4px);
+    z-index: 30;
+    min-width: 168px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--bg-raise);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-shadow: 0 10px 24px color-mix(in oklch, var(--shadow) 34%, transparent);
+  }
+  .insp-menu button {
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink);
+    text-align: left;
+    padding: 6px 9px;
+    font: inherit;
     font-size: 0.76rem;
-    line-height: 1.35;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    cursor: pointer;
   }
-  .struct-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding-top: 8px;
-    border-top: 1px solid var(--line);
+  .insp-menu button:hover {
+    background: var(--bg);
+  }
+  .insp-menu button.danger {
+    color: var(--shu);
+  }
+  .icon-btn:focus-visible,
+  .field input:focus-visible,
+  .mini-btn:focus-visible,
+  .panel-row:focus-visible,
+  .edit-script-btn:focus-visible,
+  .btn:focus-visible,
+  .insp-menu button:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
 </style>

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
-export const STARTUP_LAST = { name: 'Storyboard M3 (#18) + post-alpha.6 refactors', bytes: 1_254_234 } as const;
+export const STARTUP_LAST = { name: 'Storyboard Canvas + Open-Book Pages & Margin Hybrid', bytes: 1_274_880 } as const;
 export const STARTUP_JUMP = 16_384;
 export const PLAIN_STARTUP_BEFORE_M9B = 1_064_846;
 export const AI_STARTUP_SLACK = 4_096;
@@ -20,6 +20,7 @@ export const MOBILE_SHELL_MARKER = 'data-testid="mobile-spine"';
 export const TIMELINE_MARKER = 'data-testid="timeline-view"';
 export const STORYBOARD_MARKER = 'data-testid="storyboard-board"';
 export const SKETCH_MARKER = 'data-testid="sketch-sheet"';
+export const COMIC_MARGIN_MARKER = 'data-testid="comic-margin-panel"';
 export const LAZY_VIEWS = [
   ['Research view', RESEARCH_MARKER],
   ['Plot view', PLOT_MARKER],
@@ -33,6 +34,7 @@ export const LAZY_VIEWS = [
   ['Timeline view', TIMELINE_MARKER],
   ['Storyboard view', STORYBOARD_MARKER],
   ['Sketch sheet', SKETCH_MARKER],
+  ['Comic margin panel', COMIC_MARGIN_MARKER],
 ] as const;
 
 function walk(dir: string): string[] {
@@ -207,6 +209,7 @@ const LAZY: Record<string, string> = {
   'assets/Timeline-hij456.js': `const t = '<main ${TIMELINE_MARKER}>';`,
   'assets/StoryboardBoard-klm789.js': `const t = '<div ${STORYBOARD_MARKER}>';`,
   'assets/SketchSheet-nop012.js': `const t = '<div ${SKETCH_MARKER}>';`,
+  'assets/ComicMarginPanel-qrs345.js': `const t = '<div ${COMIC_MARGIN_MARKER}>';`,
 };
 const SHARED = 'assets/i18n-shared1.js';
 

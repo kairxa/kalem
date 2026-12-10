@@ -5,7 +5,6 @@
   import { project } from '../../stores/project.svelte';
   import { settings } from '../../stores/settings.svelte';
   import { formatCount, stats } from '../../stores/stats.svelte';
-  import { ui } from '../../stores/ui.svelte';
 
   const scene = $derived(editorSession.activeId ? (binder.find(editorSession.activeId)?.node ?? null) : null);
   const progress = $derived(stats.sessionProgress);
@@ -14,9 +13,7 @@
 {#if settings.showTargets && project.info}
   <div class="meter" data-testid="target-meter" role="group" aria-label={t('targets.meter')}>
     <div class="r">
-      {#if scene?.doc_type === 'comic' && ui.comicPageBudget}
-        <b data-testid="meter-comic-pages">{t('storyboard.pageCount', { done: ui.comicPageBudget.pages, target: ui.comicPageBudget.target })}</b>
-      {:else if scene}
+      {#if scene && scene.doc_type !== 'comic'}
         <b data-testid="meter-scene-count">{formatCount(stats.pick(scene.counts), stats.unit)}</b>
       {/if}
       <span data-testid="meter-session">{stats.sessionText}</span>

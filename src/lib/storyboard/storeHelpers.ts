@@ -2,7 +2,6 @@ import { t } from '../i18n';
 import type { ComicFormat } from '../ipc/types/ComicFormat';
 import { ui } from '../stores/ui.svelte';
 import type { BlockKind } from './index';
-import type { BodyTextIssue } from './mutations';
 
 export interface SketchTarget {
   docId: string;
@@ -23,16 +22,18 @@ export interface SketchPrompt {
 }
 
 export type StoryboardViewMode = 'script' | 'storyboard' | 'read';
-export type InspectorRefusedState = BodyTextIssue | 'changed' | 'blocked';
 
 export interface HeldInspectorDraft {
   docId: string;
   blockIndex: number;
   blockKind: BlockKind;
   baseLabel: string | null;
-  draft: string;
-  base: string;
-  refused: InspectorRefusedState;
+  labelDraft: string;
+}
+
+export function aspectRatioCss(format: ComicFormat, isSpread: boolean): string {
+  const h = format === 'comic' ? 1500 : 1414;
+  return `${isSpread ? 2000 : 1000} / ${h}`;
 }
 
 export function toRelativeRoughLink(docPath: string, assetRelPath: string): string {
