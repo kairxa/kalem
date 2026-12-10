@@ -1,7 +1,6 @@
 <script lang="ts">
   import { open } from '../lib/ipc/dialog';
   import type { ProjectTemplate } from '../lib/ipc/types/ProjectTemplate';
-  import { isEnabled } from '../lib/flags';
   import { getLocale, t } from '../lib/i18n';
   import { formatDate } from '../lib/i18n/dates';
   import { folderName, joinPath } from '../lib/paths';
@@ -35,7 +34,7 @@
       if (!parent) return;
       path = joinPath(parent, folder);
     }
-    if (await project.create(path, name, isEnabled('storyboard') ? template : null)) {
+    if (await project.create(path, name, template)) {
       title = '';
       void update.markNoteSeen();
     }
@@ -90,28 +89,26 @@
       />
       <button type="submit" class="primary" data-testid="welcome-create" disabled={project.busy}>{t('welcome.create')}</button>
     </div>
-    {#if isEnabled('storyboard')}
-      <div class="tpl-row" role="radiogroup" aria-label={t('welcome.templateLabel')}>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={template === 'novel'}
-          class="tpl-btn"
-          class:active={template === 'novel'}
-          data-testid="welcome-template-novel"
-          onclick={() => (template = 'novel')}
-        >{t('welcome.templateNovel')}</button>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={template === 'comic'}
-          class="tpl-btn"
-          class:active={template === 'comic'}
-          data-testid="welcome-template-comic"
-          onclick={() => (template = 'comic')}
-        >{t('welcome.templateComic')}</button>
-      </div>
-    {/if}
+    <div class="tpl-row" role="radiogroup" aria-label={t('welcome.templateLabel')}>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={template === 'novel'}
+        class="tpl-btn"
+        class:active={template === 'novel'}
+        data-testid="welcome-template-novel"
+        onclick={() => (template = 'novel')}
+      >{t('welcome.templateNovel')}</button>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={template === 'comic'}
+        class="tpl-btn"
+        class:active={template === 'comic'}
+        data-testid="welcome-template-comic"
+        onclick={() => (template = 'comic')}
+      >{t('welcome.templateComic')}</button>
+    </div>
   </form>
 
   {#if !android}

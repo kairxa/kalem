@@ -33,6 +33,7 @@ const GOOD = {
   'assets/SyncSettings-l.js': '<section data-testid="settings-sync">',
   'assets/MobileShell-m.js': '<nav data-testid="mobile-spine">',
   'assets/Timeline-n.js': '<main data-testid="timeline-view">',
+  'assets/StoryboardBoard-o.js': '<div data-testid="storyboard-board">',
   'assets/pdf.worker.min-d.mjs': 'x',
   'pdfjs/standard_fonts/LiberationSans-Regular.ttf': 'f',
 };

@@ -7,10 +7,12 @@
   import { ui } from '../../stores/ui.svelte';
   import type { PageBlock, SpreadLayout, SpreadRow, SpreadSlot, StoryboardDoc } from '../../storyboard/index';
   import {
+    blockMutationBlocked,
     buildAddBlockSpec,
     buildReorderBlockSpec,
+    hasUnterminatedComment,
   } from '../../storyboard/mutations';
-  import { storyboardStore } from '../../storyboard/store.svelte';
+  import { remapReorderIndex, storyboardStore } from '../../storyboard/store.svelte';
   import StoryboardInspector from './StoryboardInspector.svelte';
 
   let {
@@ -52,10 +54,25 @@
     return '';
   }
 
-  function runEdit(fn: (state: import('@codemirror/state').EditorState) => import('@codemirror/state').TransactionSpec | null) {
+  const hasUnterminated = $derived(hasUnterminatedComment(parsed));
+  const hasCriticCrossing = $derived(parsed.blocks.some((b) => b.critic_crosses_boundary));
+
+  function runEdit(
+    fn: (state: import('@codemirror/state').EditorState) => import('@codemirror/state').TransactionSpec | null,
+    targetIndices: number[] = [],
+  ) {
     if (storyboardStore.attaching) return Promise.resolve(false);
-    if (parsed.has_conflict_markers) {
+    const blocked = blockMutationBlocked(parsed, targetIndices);
+    if (blocked === 'conflict') {
       ui.toast(t('storyboard.conflictNotice'), 'warn');
+      return Promise.resolve(false);
+    }
+    if (blocked === 'unterminated') {
+      ui.toast(t('storyboard.unterminatedCommentNotice'), 'warn');
+      return Promise.resolve(false);
+    }
+    if (blocked === 'critic') {
+      ui.toast(t('storyboard.criticBoundaryNotice'), 'warn');
       return Promise.resolve(false);
     }
     const expected = project.session;
@@ -64,27 +81,33 @@
 
   async function addPage() {
     const idx = selectedBlock?.index ?? null;
-    if (await runEdit((state) => buildAddBlockSpec(state, 'page', idx, false))) {
-      storyboardStore.selectedBlock = idx === null ? parsed.blocks.length : idx + 1;
+    const insertAt = idx === null ? parsed.blocks.length : idx + 1;
+    if (await runEdit((state) => buildAddBlockSpec(state, 'page', idx, false), idx === null ? [] : [idx])) {
+      storyboardStore.remapHeldDrafts(docId, (i) => (i >= insertAt ? i + 1 : i));
+      storyboardStore.selectedBlock = insertAt;
     }
   }
 
   async function addBlank(before = false) {
     const idx = selectedBlock?.index ?? null;
-    if (await runEdit((state) => buildAddBlockSpec(state, 'blank', idx, before))) {
-      storyboardStore.selectedBlock = idx === null ? parsed.blocks.length : before ? idx : idx + 1;
+    const insertAt = idx === null ? parsed.blocks.length : before ? idx : idx + 1;
+    if (await runEdit((state) => buildAddBlockSpec(state, 'blank', idx, before), idx === null ? [] : [idx])) {
+      storyboardStore.remapHeldDrafts(docId, (i) => (i >= insertAt ? i + 1 : i));
+      storyboardStore.selectedBlock = insertAt;
     }
   }
 
   async function fixInsertBlankBefore(blockIndex: number) {
-    if (await runEdit((state) => buildAddBlockSpec(state, 'blank', blockIndex, true))) {
+    if (await runEdit((state) => buildAddBlockSpec(state, 'blank', blockIndex, true), [blockIndex])) {
+      storyboardStore.remapHeldDrafts(docId, (i) => (i >= blockIndex ? i + 1 : i));
       storyboardStore.selectedBlock = blockIndex + 1;
     }
   }
 
   async function fixMovePrevAfter(blockIndex: number) {
     if (blockIndex <= 0) return;
-    if (await runEdit((state) => buildReorderBlockSpec(state, blockIndex - 1, blockIndex))) {
+    if (await runEdit((state) => buildReorderBlockSpec(state, blockIndex - 1, blockIndex), [blockIndex - 1, blockIndex])) {
+      storyboardStore.remapHeldDrafts(docId, (i) => remapReorderIndex(i, blockIndex - 1, blockIndex));
       storyboardStore.selectedBlock = blockIndex - 1;
     }
   }
@@ -148,14 +171,18 @@
     fileHoverBlock = null;
     dropTarget = null;
     if (e.dataTransfer?.files?.length) {
+      if (parsed.blocks[blockIndex]?.kind === 'blank') return;
       void storyboardStore.attachRoughFiles(docId, blockIndex, e.dataTransfer.files);
       return;
     }
     if (dragFrom !== null && dragFrom !== blockIndex) {
       const from = dragFrom;
       dragFrom = null;
-      void runEdit((state) => buildReorderBlockSpec(state, from, blockIndex)).then((ok) => {
-        if (ok) storyboardStore.selectedBlock = blockIndex;
+      void runEdit((state) => buildReorderBlockSpec(state, from, blockIndex), [from, blockIndex]).then((ok) => {
+        if (ok) {
+          storyboardStore.remapHeldDrafts(docId, (i) => remapReorderIndex(i, from, blockIndex));
+          storyboardStore.selectedBlock = blockIndex;
+        }
       });
     }
   }
@@ -182,9 +209,14 @@
 
     {#if parsed.has_conflict_markers}
       <div class="notice warn" data-testid="storyboard-conflict-notice">{t('storyboard.conflictNotice')}</div>
+    {:else if hasUnterminated}
+      <div class="notice warn" data-testid="storyboard-unterminated-notice">{t('storyboard.unterminatedCommentNotice')}</div>
     {:else if spreadLayout.script_only}
       <div class="notice" data-testid="storyboard-webtoon-notice">{t('storyboard.webtoonNotice')}</div>
     {:else}
+      {#if hasCriticCrossing}
+        <div class="notice warn" data-testid="storyboard-critic-notice">{t('storyboard.criticBoundaryNotice')}</div>
+      {/if}
       <div class="spread-list">
         {#each spreadLayout.rows as row, rowIdx (rowIdx)}
           <div

@@ -39,8 +39,8 @@ test('searching "bold" leaves the formatting topic; nonsense shows the empty lin
   const search = page.getByTestId('help-search');
   const entries = page.getByTestId('help-entry');
   const count = page.getByTestId('help-count');
-  await expect(entries).toHaveCount(33);
-  await expect(count).toHaveText('33 answers.');
+  await expect(entries).toHaveCount(37);
+  await expect(count).toHaveText('37 answers.');
   await search.fill('bold');
   await expect(entries).toHaveCount(3);
   await expect(boldEntry(page)).toBeVisible();
@@ -48,12 +48,12 @@ test('searching "bold" leaves the formatting topic; nonsense shows the empty lin
   await search.fill('How do I bold text?');
   await expect(entries).toHaveCount(2);
   await search.fill('how do i');
-  await expect(entries).toHaveCount(33);
+  await expect(entries).toHaveCount(37);
   await search.fill('xyzzy-plugh');
   await expect(entries).toHaveCount(0);
   await expect(page.getByTestId('help-empty')).toContainText('No answers for that. Try other words.');
   await search.fill('');
-  await expect(entries).toHaveCount(33);
+  await expect(entries).toHaveCount(37);
 });
 
 test('Tab from the search reaches the entries, Shift+Tab comes back', async ({ page }) => {
@@ -76,7 +76,7 @@ test('Esc in the search clears the query first, then closes the sheet', async ({
   await expect(page.getByTestId('help-entry')).toHaveCount(3);
   await search.press('Escape');
   await expect(search).toHaveValue('');
-  await expect(page.getByTestId('help-entry')).toHaveCount(33);
+  await expect(page.getByTestId('help-entry')).toHaveCount(37);
   await expect(u.settingsSheet).toBeVisible();
   await search.press('Escape');
   await expect(u.settingsSheet).toBeHidden();

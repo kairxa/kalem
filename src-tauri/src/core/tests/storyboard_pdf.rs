@@ -280,4 +280,34 @@ fn comic_pdf_skips_bmp_polyglot_symlinked_roughs_and_verifies_spread_order_and_o
     );
     assert!(imgs_unsafe.is_empty());
     assert_eq!(skipped_unsafe, 2);
+
+    let cont_body = "## Page — Dialogue\n\n### Panel\n[wide] Rain pours.\nREN (whisper): Neither is she.\n  Not even a single headlight.\nCAPTION: Midnight.\nSFX: ZAAAAA\n";
+    let cont_parsed = storyboard::parse(cont_body, &[]);
+    let cont_laid = storyboard::layout(&cont_parsed, ComicFormat::Manga, PageSide::Right, 1, None);
+    let cont_input = ComicPdfInput {
+        body: cont_body,
+        ..rtl_input
+    };
+    let mut imgs_c = Vec::new();
+    let mut skipped_c = 0;
+    let cont_rows = build_rows_json(
+        &cont_input,
+        &cont_parsed,
+        &cont_laid,
+        &mut imgs_c,
+        &mut skipped_c,
+    );
+    let lines = cont_rows[0]["slots"][0]["panels"][0]["lines"]
+        .as_array()
+        .unwrap();
+    assert_eq!(lines[0]["text"], "[wide] Rain pours.");
+    assert_eq!(lines[1]["prefix"], "REN (whisper): ");
+    assert_eq!(
+        lines[1]["text"],
+        "Neither is she.\nNot even a single headlight."
+    );
+    assert_eq!(lines[2]["prefix"], "CAPTION: ");
+    assert_eq!(lines[2]["text"], "Midnight.");
+    assert_eq!(lines[3]["prefix"], "SFX: ");
+    assert_eq!(lines[3]["text"], "ZAAAAA");
 }

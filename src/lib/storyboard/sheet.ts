@@ -215,7 +215,7 @@ export function stripLetteringMarkup(input: string): string {
     .join('\n');
 }
 
-function formatLineForSheet(line: ScriptLine, mode: SheetMode): string | null {
+export function formatLineForSheet(line: ScriptLine, mode: SheetMode): string | null {
   if (line.kind === 'blank' || line.kind === 'masked') return null;
   if (line.kind === 'beat') {
     if (mode !== 'full') return null;

@@ -859,6 +859,10 @@ fn windows_wof_compact_reads_and_junction_rejects() {
     };
     let read_back = file.read_all_bounded().unwrap();
     assert_eq!(read_back, payload);
+    assert!(
+        !crate::core::storyboard::safe_io::is_unsafe_link_or_junction(&file_path).unwrap(),
+        "WOF compressed regular file must not be classified as an unsafe link"
+    );
 
     let target_dir = tmp.path().join("jtarget");
     let junction = tmp.path().join("jlink");
@@ -870,6 +874,10 @@ fn windows_wof_compact_reads_and_junction_rejects() {
         .status()
         .unwrap();
     assert!(mk.success());
+    assert!(
+        crate::core::storyboard::safe_io::is_unsafe_link_or_junction(&junction).unwrap(),
+        "NTFS directory junction must be rejected as an unsafe link"
+    );
     assert!(matches!(
         open_regular_no_follow(&junction, MAX_INPUT).unwrap(),
         OpenRegularOutcome::NotRegular

@@ -266,7 +266,7 @@
       </p>
       {#if unusedList !== null}
         {#if unusedList.length === 0}
-          <p class="muted">{t('storyboard.unusedEmpty')}</p>
+          <p class="muted" data-testid="prune-unused-empty">{t('storyboard.unusedEmpty')}</p>
         {:else}
           <div class="unused-list" data-testid="prune-unused-list">
             {#each unusedList as u (u.path)}

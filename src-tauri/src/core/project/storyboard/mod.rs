@@ -11,7 +11,7 @@ use super::format::{
     COMIC_STATUSES, COMPILE_KEY, Front, MANUSCRIPT, PROJECT_FILE, ProjectFile, TYPE_KEY, TagEntry,
     project_from_yaml,
 };
-use super::{Inner, Project, Shared, ids, parse_config};
+use super::{Inner, MetaPatch, Project, Shared, ids, parse_config};
 use crate::core::assets::{self, ASSETS_DIR, MAX_INPUT, Refusal};
 use crate::core::fs::TMP_SUFFIX;
 use crate::core::model::{
@@ -513,6 +513,11 @@ impl Shared {
                 new_asset_path: asset_path,
                 rel_path,
                 file_name: item.file_name.clone(),
+                expected_block_count: parsed.blocks.len() as u32,
+                expected_label: parsed
+                    .blocks
+                    .get(item.target_block_index as usize)
+                    .and_then(|b| b.label.clone()),
             });
         }
 
@@ -676,7 +681,7 @@ impl Shared {
                 }
             }
         }
-        let roughs_dir_safe = !g.disk.is_link(ASSETS_DIR)? && !g.disk.is_link(ROUGHS_DIR)?;
+        let roughs_dir_safe = ensure_roughs_dir_not_link(&g.disk).is_ok();
         Ok(StoryboardExportCtx {
             title: meta.title,
             doc_path,
@@ -706,6 +711,28 @@ struct StoryboardExportCtx {
 }
 
 impl Inner {
+    pub(super) fn normalize_doc_type_patch(
+        &self,
+        id: &str,
+        is_folder: bool,
+        effective: &mut MetaPatch,
+    ) -> Result<()> {
+        if is_folder {
+            effective.doc_type = None;
+            effective.comic = None;
+        } else if matches!(effective.doc_type, Some(None)) {
+            let parent = self.store.get(id)?.parent.clone();
+            if parent
+                .as_deref()
+                .and_then(|p| self.store.inherited_type_of(p))
+                .is_some()
+            {
+                effective.doc_type = Some(Some("prose".into()));
+            }
+        }
+        Ok(())
+    }
+
     fn storyboard_roughs_list(&mut self) -> Result<Vec<AssetInfo>> {
         ensure_roughs_dir_not_link(&self.disk)?;
         if !self.disk.stat(ROUGHS_DIR)?.is_some_and(|e| e.is_dir) {

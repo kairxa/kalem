@@ -7,7 +7,7 @@ import { AI_ENDPOINT, manifestName, PLAIN_ENDPOINT } from './release';
 
 const PLAIN_EXE_CEILING = 75_000_000;
 const PLAIN_SETUP_CEILING = 25_000_000;
-const LAST_MILESTONE = { name: 'Issue #8 (ThinLTO release profile: lto=thin, cgu=16, opt-level=z)', exe: 54_931_456, setup: 16_855_391 } as const;
+const LAST_MILESTONE = { name: '0.2.0 Storyboard (#18: image decoders, rough pipeline, Typst comic PDF)', exe: 56_417_280, setup: 17_197_255 } as const;
 const EXE_JUMP = 1_048_576;
 const AI_GAP_MIN = 1_000_000;
 interface SizeLimits { exeCeiling: number; setupCeiling: number; last: { name: string; exe: number; setup: number }; jump: number; aiGapMin: number }

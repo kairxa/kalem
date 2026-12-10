@@ -139,6 +139,8 @@ pub struct RefreshReplacement {
     pub new_asset_path: String,
     pub rel_path: String,
     pub file_name: String,
+    pub expected_block_count: u32,
+    pub expected_label: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

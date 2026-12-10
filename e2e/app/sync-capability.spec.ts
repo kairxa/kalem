@@ -69,7 +69,7 @@ for (const lang of ['en', 'id'] as const) {
       await expect(page.getByTestId('settings-sync')).toHaveCount(0);
       expect(await syncChunkLoaded(page)).toBe(false);
       await page.getByTestId('settings-tab-help').click();
-      await expect(page.getByTestId('help-entry')).toHaveCount(33);
+      await expect(page.getByTestId('help-entry')).toHaveCount(37);
       await expect(page.locator('[data-testid="help-entry"][data-slug^="sync-"]')).toHaveCount(0);
       await expect(page.getByTestId('sync-banner')).toHaveCount(0);
       expect(await ipcCalls(page, 'sync_status')).toHaveLength(0);

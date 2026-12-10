@@ -287,11 +287,12 @@ fn spread_meta_escapes_comment_breakers_and_round_trips() {
 
 #[test]
 fn strip_for_ai_omits_spread_meta_and_rough_lines() {
-    let body = "## Spread\n<!-- spread-meta: {\"lead_label\":\"A\"} -->\n\n![rough](../_assets/roughs/a.jpg)\n![prior rough (leading)](../_assets/roughs/b.jpg)\n![ref](../_assets/ref.png)\n### Panel\nREN: Hi.\n";
+    let body = "## Spread\n<!-- spread-meta: {\"lead_label\":\"A\"} -->\n<!-->\n<!--->\n\n![rough](../_assets/roughs/a.jpg)\n![prior rough (leading)](../_assets/roughs/b.jpg)\n![ref](../_assets/ref.png)\n### Panel\nREN: Hi.\n";
     let clean = strip_for_ai(body);
     assert!(!clean.contains("spread-meta"));
     assert!(!clean.contains("![rough]"));
     assert!(!clean.contains("![prior rough"));
+    assert!(clean.contains("<!-->\n<!--->"));
     assert!(clean.contains("![ref](../_assets/ref.png)"));
     assert!(clean.contains("REN: Hi."));
 }

@@ -331,6 +331,62 @@ fn home_dir_path() -> Option<PathBuf> {
         .and_then(|p| std::fs::canonicalize(p).ok())
 }
 
+#[cfg(windows)]
+pub fn is_unsafe_link_or_junction(path: &Path) -> io::Result<bool> {
+    use std::fs::OpenOptions;
+    use std::mem::zeroed;
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    use std::os::windows::io::AsRawHandle;
+
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS,
+        FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FileAttributeTagInfo,
+        GetFileInformationByHandleEx,
+    };
+
+    let meta = match std::fs::symlink_metadata(path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e),
+    };
+    if meta.file_type().is_symlink() {
+        return Ok(true);
+    }
+    if (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) == 0 {
+        return Ok(false);
+    }
+    let Ok(handle) = OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
+        .open(path)
+    else {
+        return Ok(true);
+    };
+    let mut tag_info: FILE_ATTRIBUTE_TAG_INFO = unsafe { zeroed() };
+    // SAFETY: handle is valid and tag_info matches FileAttributeTagInfo.
+    let ok = unsafe {
+        GetFileInformationByHandleEx(
+            handle.as_raw_handle(),
+            FileAttributeTagInfo,
+            (&mut tag_info as *mut FILE_ATTRIBUTE_TAG_INFO).cast(),
+            std::mem::size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
+        )
+    };
+    if ok == 0 {
+        return Ok(true);
+    }
+    Ok(!is_allowed_reparse_tag(tag_info.ReparseTag))
+}
+
+#[cfg(not(windows))]
+pub fn is_unsafe_link_or_junction(path: &Path) -> io::Result<bool> {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) => Ok(meta.file_type().is_symlink()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
 pub fn validate_linked_folder(folder: &Path, project_root: &Path) -> Result<PathBuf> {
     if !folder.is_absolute() {
         return Err(Error::Invalid(
@@ -339,9 +395,10 @@ pub fn validate_linked_folder(folder: &Path, project_root: &Path) -> Result<Path
     }
     let sym = std::fs::symlink_metadata(folder)
         .map_err(|_| Error::NotFound(format!("linked folder not found: {}", folder.display())))?;
-    if sym.file_type().is_symlink() || !sym.is_dir() {
+    let unsafe_link = is_unsafe_link_or_junction(folder).unwrap_or(true);
+    if unsafe_link || !sym.is_dir() {
         return Err(Error::Invalid(
-            "linked folder must be a real directory (not a symlink)".into(),
+            "linked folder must be a real directory (not a symlink or junction)".into(),
         ));
     }
     let canon = std::fs::canonicalize(folder)

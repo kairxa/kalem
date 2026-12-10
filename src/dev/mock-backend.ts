@@ -2749,6 +2749,8 @@ export class MockBackend {
         new_asset_path: stored.path,
         rel_path: this.relativeRoughPath(docPath, stored.path),
         file_name: held.fileName,
+        expected_block_count: parsed.blocks.length,
+        expected_label: block.label ?? null,
       });
     }
     const token = `tok-${++this.saveGeneration}`;
@@ -4271,10 +4273,13 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     }
     const effectivePatch: MetaPatch = n.kind === 'folder'
       ? { ...patch, doc_type: undefined, comic: undefined }
-      : patch;
+      : { ...patch };
     if (n.kind === 'folder') {
       delete effectivePatch.doc_type;
       delete effectivePatch.comic;
+    } else if ('doc_type' in effectivePatch && effectivePatch.doc_type === null) {
+      const inherited = this.inheritedTypeOf(p, n.parent);
+      if (inherited) effectivePatch.doc_type = 'prose';
     }
     this.applyPatch(n, effectivePatch);
     return this.metaOf(p, n);

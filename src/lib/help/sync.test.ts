@@ -44,7 +44,7 @@ describe('mergeSyncEntries', () => {
 
 describe('the default build holds no Sync Help (D4.2)', () => {
   it('no sync- slug or show, no topic 13', () => {
-    expect(base).toHaveLength(33);
+    expect(base).toHaveLength(37);
     expect(base.some((e) => e.topic === 12 && e.show === 'conflicts')).toBe(true);
     for (const e of base) {
       expect(e.slug.startsWith('sync-'), e.slug).toBe(false);
@@ -64,8 +64,8 @@ describe('the Sync Help and guide data', () => {
 
   it('adds fourteen entries, including both destinations, and replaces three in place', () => {
     const merged = mergeSyncEntries(base, syncEntries);
-    expect(merged).toHaveLength(47);
-    expect(new Set(merged.map((e) => e.slug)).size).toBe(47);
+    expect(merged).toHaveLength(51);
+    expect(new Set(merged.map((e) => e.slug)).size).toBe(51);
     expect(merged.slice(0, base.length).map((e) => e.slug)).toEqual(base.map((e) => e.slug));
     expect(syncEntries.filter((e) => e.topic !== 13).map((e) => e.slug)).toEqual([
       'do-i-need-to-save', 'edit-at-same-time', 'open-drive-project',

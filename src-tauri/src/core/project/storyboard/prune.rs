@@ -106,11 +106,29 @@ impl PendingRoughTokens {
 }
 
 pub(super) fn ensure_roughs_dir_not_link(disk: &Disk) -> Result<()> {
-    if disk.is_link(ASSETS_DIR)? {
+    if disk.is_link(ASSETS_DIR)?
+        || crate::core::storyboard::safe_io::is_unsafe_link_or_junction(&disk.root.join(ASSETS_DIR))
+            .unwrap_or(true)
+    {
         return Err(Error::Invalid(format!("{ASSETS_DIR} cannot be a symlink")));
     }
-    if disk.is_link(ROUGHS_DIR)? {
+    if disk.is_link(ROUGHS_DIR)?
+        || crate::core::storyboard::safe_io::is_unsafe_link_or_junction(&disk.root.join(ROUGHS_DIR))
+            .unwrap_or(true)
+    {
         return Err(Error::Invalid(format!("{ROUGHS_DIR} cannot be a symlink")));
+    }
+    if let Ok(root_c) = std::fs::canonicalize(&disk.root) {
+        for sub in [ASSETS_DIR, ROUGHS_DIR] {
+            let candidate = disk.root.join(sub);
+            if let Ok(sub_c) = std::fs::canonicalize(&candidate)
+                && !sub_c.starts_with(&root_c)
+            {
+                return Err(Error::Invalid(format!(
+                    "{sub} resolves outside the project folder"
+                )));
+            }
+        }
     }
     Ok(())
 }
@@ -119,7 +137,10 @@ pub(super) fn ensure_rough_leaf_not_link(disk: &Disk, rel: &str) -> Result<()> {
     if !is_valid_rough_rel_path(rel) {
         return Err(Error::Invalid(format!("invalid rough path: {rel}")));
     }
-    if disk.is_link(rel)? {
+    if disk.is_link(rel)?
+        || crate::core::storyboard::safe_io::is_unsafe_link_or_junction(&disk.root.join(rel))
+            .unwrap_or(true)
+    {
         return Err(Error::Invalid(format!(
             "rough file cannot be a symlink: {rel}"
         )));
@@ -343,7 +364,10 @@ impl Shared {
                 skipped.push(rel);
                 continue;
             }
-            ensure_rough_leaf_not_link(&g.disk, &rel)?;
+            if ensure_rough_leaf_not_link(&g.disk, &rel).is_err() {
+                skipped.push(rel);
+                continue;
+            }
             let leaf = rel.strip_prefix("_assets/roughs/").unwrap_or("");
             if !live_names.contains(leaf) || protected.contains(&rough_ref_key(&rel)) {
                 skipped.push(rel);
@@ -435,7 +459,7 @@ impl Shared {
         let mut g = self.inner();
         ensure_roughs_dir_not_link(&g.disk)?;
         for (path, oid) in blobs {
-            if !safe_path(&g.disk, &path)? || g.disk.is_link(&path)? {
+            if !safe_path(&g.disk, &path)? || ensure_rough_leaf_not_link(&g.disk, &path).is_err() {
                 log(&format!("{path} not restored: path runs through a link"));
                 continue;
             }

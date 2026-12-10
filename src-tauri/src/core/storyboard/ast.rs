@@ -511,11 +511,10 @@ pub fn strip_for_ai(body: &str) -> String {
     for chunk in body.split_inclusive('\n') {
         let trimmed = chunk.trim_end_matches(['\r', '\n']);
         let t = trim_ascii_ws(trimmed);
-        if t.starts_with("<!--") && t.ends_with("-->") {
-            let inner = trim_ascii_ws(&t[4..t.len() - 3]);
-            if inner.starts_with("spread-meta:") {
-                continue;
-            }
+        if let Some(inner) = t.strip_prefix("<!--").and_then(|s| s.strip_suffix("-->"))
+            && trim_ascii_ws(inner).starts_with("spread-meta:")
+        {
+            continue;
         }
         if let Some(img) = parse_standalone_image(trimmed, 0, trimmed.len())
             && (img.alt == "rough" || img.alt.starts_with("prior rough"))

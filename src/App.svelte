@@ -20,7 +20,6 @@
   import { isImeKey } from './lib/editor/ime';
   import { imageDocId, setImageHost } from './lib/editor/extensions/images';
   import { applyEditorMode, editorExtensions, editorMode, refreshImageViews } from './lib/editor/setup';
-  import { isEnabled } from './lib/flags';
   import { getLocale, t } from './lib/i18n';
   import { assets } from './lib/stores/assets.svelte';
   import { connectBackend } from './lib/stores/backend';
@@ -175,7 +174,7 @@
   });
 
   editorMode.isComic = (id) =>
-    untrack(() => Boolean(id && isEnabled('storyboard') && binder.find(id)?.node.doc_type === 'comic'));
+    untrack(() => Boolean(id && binder.find(id)?.node.doc_type === 'comic'));
 
   const contentsOpen = $derived(!!project.info && settings.contentsOpen);
   const focus = $derived(ui.focus && !!project.info);

@@ -837,5 +837,133 @@
     "where": "Riwayat › Konflik"
    }
   }
+ },
+ {
+  "slug": "comic-storyboard",
+  "topic": 8,
+  "en": {
+   "q": "How do I write and pace a manga or comic chapter?",
+   "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. Write pages with ## Page and spreads with ## Spread, add panels with ### Panel, and mark page-turn payoffs with [reveal]. Switch between Script, Storyboard, and Read to inspect every two-page spread.",
+   "where": "Welcome: Manga / Comic; Margin › Details: Document type; Storyboard bar: Script · Storyboard · Read",
+   "keys": "",
+   "android": {
+    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. Write pages with ## Page and spreads with ## Spread in Script mode, then tap Read to swipe through spreads and open the Dialogue drawer. The Storyboard grid stays on your computer.",
+    "where": "Welcome: Manga / Comic; Storyboard bar: Script · Read"
+   },
+   "androidTopBar": {
+    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. Write pages with ## Page and spreads with ## Spread in Script mode, then tap Read to swipe through spreads and open the Dialogue drawer. The Storyboard grid stays on your computer.",
+    "where": "Welcome: Manga / Comic; Storyboard bar: Script · Read"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menulis dan mengatur ritme bab manga atau komik?",
+   "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Tulis halaman dengan ## Page dan bentangan dengan ## Spread, tambah panel dengan ### Panel, lalu tandai kejutan balik halaman dengan [reveal]. Pindah antara Naskah, Storyboard, dan Baca untuk memeriksa setiap bentangan dua halaman.",
+   "where": "Beranda: Manga / Komik; Margin › Detail: Jenis dokumen; Bilah Storyboard: Naskah · Storyboard · Baca",
+   "keys": "",
+   "android": {
+    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, lalu ketuk Baca untuk mengusap bentangan dan membuka laci Dialog. Papan Storyboard penuh tetap ada di komputermu.",
+    "where": "Beranda: Manga / Komik; Bilah Storyboard: Naskah · Baca"
+   },
+   "androidTopBar": {
+    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, lalu ketuk Baca untuk mengusap bentangan dan membuka laci Dialog. Papan Storyboard penuh tetap ada di komputermu.",
+    "where": "Beranda: Manga / Komik; Bilah Storyboard: Naskah · Baca"
+   }
+  }
+ },
+ {
+  "slug": "storyboard-roughs",
+  "topic": 8,
+  "en": {
+   "q": "How do I attach rough drawings or refresh a drawing folder?",
+   "a": "Drop or pick PNG, JPEG, or WebP roughs onto any page card or the Rough companion pane; Kalem optimizes each rough into _assets/roughs so your project stays light. Open Refresh roughs, click Choose folder… and Scan folder to review new or changed drawings before importing, or use Check unused roughs to prune old roughs.",
+   "where": "Storyboard bar: Refresh roughs (Choose folder…, Scan folder, Check unused roughs)",
+   "keys": "",
+   "android": {
+    "a": "Roughs attached on your computer appear inside Read mode on Android. Attaching roughs, scanning a linked folder in Refresh roughs, and pruning unused roughs stay on your computer.",
+    "where": "Storyboard bar: Read (attach and refresh roughs on your computer)"
+   },
+   "androidTopBar": {
+    "a": "Roughs attached on your computer appear inside Read mode on Android. Attaching roughs, scanning a linked folder in Refresh roughs, and pruning unused roughs stay on your computer.",
+    "where": "Storyboard bar: Read (attach and refresh roughs on your computer)"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara melampirkan sketsa kasar atau menyegarkan folder gambar?",
+   "a": "Letakkan atau pilih gambar PNG, JPEG, atau WebP ke kartu halaman atau panel Pendamping sketsa; Kalem mengoptimalkan setiap sketsa ke _assets/roughs agar proyekmu tetap ringan. Buka Segarkan sketsa, klik Pilih folder… dan Pindai folder untuk meninjau sketsa baru atau berubah sebelum mengimpor, atau gunakan Periksa sketsa tak terpakai untuk membersihkan sketsa lama.",
+   "where": "Bilah Storyboard: Segarkan sketsa (Pilih folder…, Pindai folder, Periksa sketsa tak terpakai)",
+   "keys": "",
+   "android": {
+    "a": "Sketsa yang dilampirkan di komputermu tampil di mode Baca di Android. Melampirkan sketsa, memindai folder tertaut di Segarkan sketsa, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
+    "where": "Bilah Storyboard: Baca (lampirkan dan segarkan sketsa di komputermu)"
+   },
+   "androidTopBar": {
+    "a": "Sketsa yang dilampirkan di komputermu tampil di mode Baca di Android. Melampirkan sketsa, memindai folder tertaut di Segarkan sketsa, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
+    "where": "Bilah Storyboard: Baca (lampirkan dan segarkan sketsa di komputermu)"
+   }
+  }
+ },
+ {
+  "slug": "storyboard-chapter-sheet",
+  "topic": 11,
+  "en": {
+   "q": "How do I copy or save a comic chapter sheet?",
+   "a": "Open Chapter sheet from the Storyboard bar, choose Lettering only or Full script, and click Copy chapter, Copy page, or Save .txt… to save outside the project folder. Every page keeps its folio number, panel headings, and dialogue lines in reading order.",
+   "where": "Storyboard bar: Chapter sheet",
+   "keys": "",
+   "android": {
+    "a": "Tap Chapter sheet from the Storyboard bar, choose Lettering only or Full script, and tap Copy chapter or Copy page. Saving a .txt file stays on your computer.",
+    "where": "Storyboard bar: Chapter sheet (saving .txt stays on your computer)"
+   },
+   "androidTopBar": {
+    "a": "Tap Chapter sheet from the Storyboard bar, choose Lettering only or Full script, and tap Copy chapter or Copy page. Saving a .txt file stays on your computer.",
+    "where": "Storyboard bar: Chapter sheet (saving .txt stays on your computer)"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menyalin atau menyimpan lembar bab komik?",
+   "a": "Buka Lembar bab dari bilah Storyboard, pilih Teks balon saja atau Naskah lengkap, lalu klik Salin bab, Salin halaman, atau Simpan .txt… untuk menyimpan di luar folder proyek. Setiap halaman menjaga nomor halaman, judul panel, dan baris dialog sesuai urutan baca.",
+   "where": "Bilah Storyboard: Lembar bab",
+   "keys": "",
+   "android": {
+    "a": "Ketuk Lembar bab dari bilah Storyboard, pilih Teks balon saja atau Naskah lengkap, lalu ketuk Salin bab atau Salin halaman. Menyimpan file .txt tetap ada di komputermu.",
+    "where": "Bilah Storyboard: Lembar bab (menyimpan .txt tetap ada di komputermu)"
+   },
+   "androidTopBar": {
+    "a": "Ketuk Lembar bab dari bilah Storyboard, pilih Teks balon saja atau Naskah lengkap, lalu ketuk Salin bab atau Salin halaman. Menyimpan file .txt tetap ada di komputermu.",
+    "where": "Bilah Storyboard: Lembar bab (menyimpan .txt tetap ada di komputermu)"
+   }
+  }
+ },
+ {
+  "slug": "storyboard-comic-pdf",
+  "topic": 11,
+  "en": {
+   "q": "How do I export a comic chapter to PDF?",
+   "a": "Choose Export PDF from the Storyboard bar. Pick Artist script for clean page-by-page panels and dialogue, or Rough storyboard to print your pages and roughs in A4 or Letter with optional Pair facing spreads.",
+   "where": "Storyboard bar: Export PDF",
+   "keys": "",
+   "android": {
+    "a": "Export PDF isn't on Android yet. Open the project on your computer and choose Export PDF from the Storyboard bar.",
+    "where": "Open on your computer: Storyboard bar › Export PDF"
+   },
+   "androidTopBar": {
+    "a": "Export PDF isn't on Android yet. Open the project on your computer and choose Export PDF from the Storyboard bar.",
+    "where": "Open on your computer: Storyboard bar › Export PDF"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara ekspor bab komik ke PDF?",
+   "a": "Pilih Ekspor PDF dari bilah Storyboard. Pilih Naskah ilustrator untuk panel dan dialog per halaman yang rapi, atau Storyboard sketsa untuk mencetak halaman dan sketsamu dalam ukuran A4 atau Letter dengan pilihan Pasangkan halaman bentangan.",
+   "where": "Bilah Storyboard: Ekspor PDF",
+   "keys": "",
+   "android": {
+    "a": "Ekspor PDF belum ada di Android. Buka proyeknya di komputermu lalu pilih Ekspor PDF dari bilah Storyboard.",
+    "where": "Buka di komputermu: Bilah Storyboard › Ekspor PDF"
+   },
+   "androidTopBar": {
+    "a": "Ekspor PDF belum ada di Android. Buka proyeknya di komputermu lalu pilih Ekspor PDF dari bilah Storyboard.",
+    "where": "Buka di komputermu: Bilah Storyboard › Ekspor PDF"
+   }
+  }
  }
 ]

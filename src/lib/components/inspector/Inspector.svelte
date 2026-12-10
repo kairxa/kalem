@@ -3,7 +3,6 @@
   import { autosize } from '../../actions/autosize';
   import { unfold, UNFOLD_MS } from '../../actions/motion';
   import { isImeKey } from '../../editor/ime';
-  import { isEnabled } from '../../flags';
   import { t } from '../../i18n';
   import type { BinderNode } from '../../ipc';
   import { isMobileOs } from '../../platform';
@@ -151,23 +150,6 @@
   {#if open}
     <div class="details" id="{uid}-details" role="region" aria-label={t('margin.details')} data-testid="margin-details" transition:unfold>
       <div class="details-in">
-        {#if isEnabled('storyboard')}
-          <section class="part">
-            <div class="nh" id="{uid}-doctype">{t('inspector.docType')}</div>
-            <Select
-              labelledby="{uid}-doctype"
-              testid="inspector-doc-type"
-              value={node.doc_type === 'comic' ? 'comic' : 'prose'}
-              options={[
-                { value: 'prose', label: t('inspector.docTypeProse') },
-                { value: 'comic', label: t('inspector.docTypeComic') },
-              ]}
-              onchange={(next) => {
-                void binder.setMeta(id, { doc_type: next === 'comic' ? 'comic' : null });
-              }}
-            />
-          </section>
-        {/if}
         <section class="part">
           <div class="nh" id="{uid}-kw">{t('meta.keywords')}</div>
           <KeywordsInput
@@ -221,6 +203,28 @@
                 </div>
               {/if}
             </div>
+          {/if}
+        </section>
+
+        <section class="part">
+          <div class="nh" id="{uid}-doctype">{t('inspector.docType')}</div>
+          {#if node.doc_type && node.doc_type !== 'comic' && node.doc_type !== 'prose'}
+            <div class="ro" data-testid="inspector-doc-type-readonly">
+              <span class="val">{node.doc_type}</span>
+            </div>
+          {:else}
+            <Select
+              labelledby="{uid}-doctype"
+              testid="inspector-doc-type"
+              value={node.doc_type === 'comic' ? 'comic' : 'prose'}
+              options={[
+                { value: 'prose', label: t('inspector.docTypeProse') },
+                { value: 'comic', label: t('inspector.docTypeComic') },
+              ]}
+              onchange={(next) => {
+                void binder.setMeta(id, { doc_type: next === 'comic' ? 'comic' : null });
+              }}
+            />
           {/if}
         </section>
       </div>

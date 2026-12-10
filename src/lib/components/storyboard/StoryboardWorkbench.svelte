@@ -109,7 +109,9 @@
 {:else}
   <div class="sb-surface" data-testid="storyboard-surface">
     {#if storyboardStore.mode === 'storyboard'}
-      <StoryboardBoard docId={doc.id} docPath={doc.path} {body} {parsed} {spreadLayout} />
+      {#key doc.id}
+        <StoryboardBoard docId={doc.id} docPath={doc.path} {body} {parsed} {spreadLayout} />
+      {/key}
     {:else}
       <StoryboardRead docPath={doc.path} {parsed} {spreadLayout} />
     {/if}

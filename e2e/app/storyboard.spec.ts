@@ -6,8 +6,6 @@ import { MOCK_IMAGES } from '../helpers/images';
 import { ipcMark, mock, timers, waitForIpc } from '../helpers/ipc';
 import { openSample, openScene, ui } from '../helpers/ui';
 
-test.skip(!process.env.VITE_KALEM_FLAG_STORYBOARD, 'storyboard flag off');
-
 async function createComicProject(page: Page, title = 'Night Ink') {
   await page.goto('/');
   const u = ui(page);
@@ -52,8 +50,12 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await openSample(page);
     await openScene(page, 'Kai Returns');
     await expect(page.getByTestId('storyboard-bar')).toHaveCount(0);
-
     await page.getByTestId('margin-details-toggle').click();
+    await expect(page.getByTestId('inspector-doc-type-readonly')).toHaveText('vn');
+    await expect(page.getByTestId('inspector-doc-type')).toHaveCount(0);
+
+    await openScene(page, 'Platform at Dusk');
+    await expect(page.getByTestId('storyboard-bar')).toHaveCount(0);
     const sel = page.getByTestId('inspector-doc-type');
     await sel.click();
     await page.getByRole('option', { name: /Comic/i }).click();
@@ -121,9 +123,63 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await page.getByTestId('inspector-split-spread').click();
     await expect(page.getByTestId('storyboard-card-4')).toBeVisible();
 
+    const panelsBody = page.getByTestId('inspector-panels-body');
+    const draftWithHeader = '### Panel\nDraft before.\n\n## Page — Blocked\nDraft after.';
+    await panelsBody.fill(draftWithHeader);
+    await panelsBody.blur();
+    await expect(page.getByTestId('inspector-body-error')).toBeVisible();
+    await expect(panelsBody).toHaveValue(draftWithHeader);
+    await page.getByTestId('storyboard-card-0').click();
+    await expect(page.getByTestId('inspector-body-error')).toHaveCount(0);
+    await page.getByTestId('storyboard-card-3').click();
+    await expect(page.getByTestId('inspector-body-error')).toBeVisible();
+    await expect(panelsBody).toHaveValue(draftWithHeader);
+    await page.getByTestId('inspector-move-down').click();
+    await expect(page.getByTestId('inspector-body-error')).toBeVisible();
+    await expect(panelsBody).toHaveValue(draftWithHeader);
+    await page.getByTestId('inspector-move-up').click();
+    await expect(page.getByTestId('inspector-body-error')).toBeVisible();
+    await expect(panelsBody).toHaveValue(draftWithHeader);
+    await page.getByTestId('inspector-blank-before').click();
+    await expect(page.getByTestId('inspector-body-error')).toBeVisible();
+    await expect(panelsBody).toHaveValue(draftWithHeader);
+    await page.getByTestId('storyboard-card-3').click();
+    await page.getByTestId('inspector-delete-page').click();
+    await page.getByTestId('storyboard-card-3').click();
+    await expect(page.getByTestId('inspector-body-error')).toBeVisible();
+    await expect(panelsBody).toHaveValue(draftWithHeader);
+    await page.getByTestId('inspector-merge-spread').click();
+    await expect(page.getByTestId('storyboard-card-4')).toBeVisible();
+    await expect(panelsBody).toHaveValue(draftWithHeader);
+    await page.getByTestId('storyboard-mode-script').click();
+    await page.getByTestId('storyboard-mode-board').click();
+    await expect(page.getByTestId('inspector-body-error')).toBeVisible();
+    await expect(panelsBody).toHaveValue(draftWithHeader);
+    await panelsBody.fill('### Panel\nDraft fixed.\nSecond line.');
+    await page.waitForTimeout(350);
+    await panelsBody.blur();
+    await expect(page.getByTestId('inspector-body-error')).toHaveCount(0);
+    await page.getByTestId('storyboard-card-0').click();
+    await page.getByTestId('storyboard-card-3').click();
+    await expect(page.getByTestId('inspector-body-error')).toHaveCount(0);
+    await expect(panelsBody).toHaveValue('### Panel\nDraft fixed.\nSecond line.');
+
+    await expect.poll(() => mock.body(page, 'Chapter 1')).toContain('Draft fixed.');
     const savedBody = (await mock.body(page, 'Chapter 1')) ?? '';
     expect(savedBody).toContain('\r\n');
     expect(savedBody.replace(/\r\n/g, '')).not.toContain('\n');
+
+    await panelsBody.fill(draftWithHeader);
+    await panelsBody.blur();
+    await expect(page.getByTestId('inspector-body-error')).toBeVisible();
+    await mock.externalEdit(page, docId, savedBody.replace('Draft fixed.', 'External update.'));
+    await panelsBody.fill('### Panel\nStale attempt.');
+    await panelsBody.blur();
+    await expect(page.getByTestId('inspector-body-reload')).toBeVisible();
+    await expect.poll(() => mock.body(page, 'Chapter 1')).toContain('External update.');
+    await page.getByTestId('inspector-body-reload').click();
+    await expect(page.getByTestId('inspector-body-error')).toHaveCount(0);
+    await expect(panelsBody).toHaveValue(/External update\./);
   });
 
   test('pinnedRoughsField protects open-doc Undo and background Sync rebase; prune -> History restore brings rough back', async ({ page }) => {
@@ -156,6 +212,7 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await advanceMockClock(page, 90_000_000);
     await page.getByTestId('storyboard-refresh-btn').click();
     await page.getByTestId('prune-check-btn').click();
+    await expect(page.getByTestId('prune-unused-empty')).toBeVisible();
     await expect(page.getByTestId('prune-unused-list')).toHaveCount(0);
     await page.getByTestId('refresh-roughs-dialog').getByRole('button', { name: 'Close' }).click();
 
@@ -167,12 +224,13 @@ test.describe('Storyboard M3 desktop workbench', () => {
     const newSceneBtn = ui(page).newScene;
     await newSceneBtn.click();
     await mock.externalEdit(page, docId, '## Page\n\n### Panel\nReplaced externally.\n');
-    const unusedAfterBgRebase = await page.evaluate(async () => {
-      const mod = await import('/src/lib/stores/editorSession.svelte.ts');
-      const pinned = mod.editorSession.pinnedRoughs();
-      return window.__kalemMock!.app.ipc.storyboardUnusedRoughs(pinned);
-    });
-    expect(unusedAfterBgRebase.map((u) => u.path)).not.toContain(roughPath);
+    await openScene(page, 'Chapter 1');
+    await expect(page.getByTestId('comic-rough-chip')).toHaveCount(0);
+    await page.getByTestId('storyboard-refresh-btn').click();
+    await page.getByTestId('prune-check-btn').click();
+    await expect(page.getByTestId('prune-unused-empty')).toBeVisible();
+    await expect(page.getByTestId('prune-unused-list')).toHaveCount(0);
+    await page.getByTestId('refresh-roughs-dialog').getByRole('button', { name: 'Close' }).click();
 
     const historyVersion = await page.evaluate(async (id) => {
       const versions = await window.__kalemMock!.app.ipc.historyList(id);

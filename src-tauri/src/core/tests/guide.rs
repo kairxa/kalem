@@ -93,6 +93,18 @@ fn check_tree(lang: &str, title: &str, chapters: [&str; 4], scenes: [&str; 12]) 
             .strip_prefix("# ")
             .unwrap(),
     );
+    let storyboard_scene = match lang {
+        "id" => include_str!("../../../resources/guide/id/15-storyboard.md"),
+        _ => include_str!("../../../resources/guide/en/15-storyboard.md"),
+    };
+    expected.push(
+        storyboard_scene
+            .lines()
+            .next()
+            .unwrap()
+            .strip_prefix("# ")
+            .unwrap(),
+    );
     assert_eq!(in_order, expected);
 }
 
@@ -125,7 +137,7 @@ fn every_guide_scene_has_a_body_and_no_title_line_in_it() {
                 n += 1;
             }
         }
-        assert_eq!(n, 13 + usize::from(cfg!(feature = "sync")), "{lang}");
+        assert_eq!(n, 14 + usize::from(cfg!(feature = "sync")), "{lang}");
     }
 }
 

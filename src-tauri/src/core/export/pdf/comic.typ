@@ -33,8 +33,8 @@
       for ln in panel.lines {
         v(2pt)
         if ln.kind == "dialogue" or ln.kind == "caption" or ln.kind == "sfx" {
-          if ln.speaker != none {
-            text(weight: "bold", ln.speaker + ": ")
+          if ln.prefix != none {
+            text(weight: "bold", ln.prefix)
           }
           text(ln.text)
         } else {

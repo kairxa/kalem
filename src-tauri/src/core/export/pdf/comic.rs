@@ -255,19 +255,50 @@ fn line_json(ln: &storyboard::ScriptLine) -> JsonValue {
         ScriptLineKind::Blank => "blank",
         ScriptLineKind::Masked => "masked",
     };
-    let mut text = storyboard::strip_lettering_markup(&ln.text);
-    for (cont, _) in &ln.continuation_raws {
-        let trimmed = storyboard::strip_lettering_markup(cont.trim());
-        if !trimmed.is_empty() {
-            if !text.is_empty() {
-                text.push(' ');
-            }
-            text.push_str(&trimmed);
+    let clean = storyboard::strip_lettering_markup(&ln.text);
+    let (prefix, text) = match ln.kind {
+        ScriptLineKind::Dialogue => {
+            let speaker = ln.speaker.as_deref().unwrap_or("");
+            let sep = if ln.delimiter.as_deref() == Some("：") {
+                "："
+            } else {
+                ": "
+            };
+            let pfx = if speaker.is_empty() {
+                None
+            } else {
+                match &ln.modifier {
+                    Some(m) => Some(format!("{speaker} ({m}){sep}")),
+                    None => Some(format!("{speaker}{sep}")),
+                }
+            };
+            (pfx, clean)
         }
-    }
+        ScriptLineKind::Caption => (Some("CAPTION: ".to_string()), clean),
+        ScriptLineKind::Sfx => (Some("SFX: ".to_string()), clean),
+        ScriptLineKind::Beat => {
+            let mut rendered = String::new();
+            for cue in &ln.cues {
+                if !rendered.is_empty() {
+                    rendered.push(' ');
+                }
+                rendered.push('[');
+                rendered.push_str(cue);
+                rendered.push(']');
+            }
+            if !clean.is_empty() {
+                if !rendered.is_empty() {
+                    rendered.push(' ');
+                }
+                rendered.push_str(&clean);
+            }
+            (None, rendered)
+        }
+        ScriptLineKind::Blank | ScriptLineKind::Masked => (None, clean),
+    };
     json!({
         "kind": kind,
-        "speaker": ln.speaker,
+        "prefix": prefix,
         "text": text,
     })
 }

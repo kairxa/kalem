@@ -2,11 +2,21 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../i18n';
   import { open } from '../../ipc/dialog';
-  import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
   import type { PageBlock, StoryboardDoc } from '../../storyboard/index';
   import {
+    evaluateBodyPrecheck,
+    flushInspectorOnDestroy,
+    outcomeToRefused,
+    runInspectorEdit,
+    stashInspectorDraft,
+    type PendingBodySnap,
+    type PendingLabelSnap,
+    type TargetSnap,
+  } from '../../storyboard/inspectorDraft';
+  import {
+    blockMutationBlocked,
     buildAddBlockSpec,
     buildDeleteBlockSpec,
     buildMergeSpreadSpec,
@@ -14,8 +24,13 @@
     buildSplitSpreadSpec,
     buildUpdateBlockSpec,
     extractBlockBodyText,
+    type UpdateBlockOutcome,
   } from '../../storyboard/mutations';
-  import { storyboardStore } from '../../storyboard/store.svelte';
+  import {
+    remapReorderIndex,
+    storyboardStore,
+    type InspectorRefusedState,
+  } from '../../storyboard/store.svelte';
 
   let {
     docId,
@@ -37,26 +52,156 @@
 
   let labelDraft = $state('');
   let bodyDraft = $state('');
+  let bodyBase = '';
+  let bodyBaseLabel: string | null = null;
   let labelFocused = $state(false);
   let bodyFocused = $state(false);
-  let lastBlockIdx = -1;
+  let bodySaving = $state(false);
+  let bodyRefused = $state<InspectorRefusedState | null>(null);
+  let lastTargetKey = '';
+  let lastSnap: TargetSnap | null = null;
+  let lastRemapVersion = storyboardStore.heldDraftVersion;
+  let syncVersion = $state(0);
+  let saveGen = 0;
   let labelTimer: ReturnType<typeof setTimeout> | null = null;
   let bodyTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingLabel: PendingLabelSnap | null = null;
+  let pendingBody: PendingBodySnap | null = null;
   let dragging = $state(false);
-  const nl = $derived(parsed.newline === 'cr_lf' ? '\r\n' : '\n');
 
   onDestroy(() => {
-    if (labelTimer) clearTimeout(labelTimer);
-    if (bodyTimer) clearTimeout(bodyTimer);
+    const labelSnap = labelTimer ? pendingLabel : null;
+    const bodySnap = bodyTimer ? pendingBody : null;
+    clearPendingTimers();
+    flushInspectorOnDestroy({
+      pendingLabel: labelSnap,
+      pendingBody: bodySnap,
+      lastSnap,
+      bodyDraft,
+      bodyBase,
+      bodyBaseLabel,
+      bodyRefused,
+    });
   });
 
+  function clearPendingTimers() {
+    if (labelTimer) {
+      clearTimeout(labelTimer);
+      labelTimer = null;
+    }
+    if (bodyTimer) {
+      clearTimeout(bodyTimer);
+      bodyTimer = null;
+    }
+    pendingLabel = null;
+    pendingBody = null;
+  }
+
+  function resetDraftState(clearCurrent = true) {
+    clearPendingTimers();
+    saveGen += 1;
+    if (clearCurrent && lastSnap) {
+      storyboardStore.deleteHeldDraft(lastSnap.docId, lastSnap.blockIndex, lastSnap.blockKind);
+    }
+    bodyRefused = null;
+    bodySaving = false;
+    lastTargetKey = '';
+    lastSnap = null;
+    lastRemapVersion = storyboardStore.heldDraftVersion;
+    syncVersion += 1;
+  }
+
+  function loadTargetDraft(
+    curBlock: PageBlock | null,
+    liveBody: string,
+    liveLabel: string | null,
+  ) {
+    clearPendingTimers();
+    saveGen += 1;
+    bodySaving = false;
+    const held =
+      curBlock && curBlock.kind !== 'blank'
+        ? storyboardStore.getHeldDraft(docId, curBlock.index, curBlock.kind)
+        : undefined;
+    if (held && curBlock && curBlock.kind !== 'blank') {
+      bodyDraft = held.draft;
+      bodyBase = held.base;
+      bodyBaseLabel = held.baseLabel;
+      bodyRefused = liveBody !== held.base || liveLabel !== held.baseLabel ? 'changed' : held.refused;
+      return;
+    }
+    bodyRefused = null;
+    bodyDraft = liveBody;
+    bodyBase = liveBody;
+    bodyBaseLabel = liveLabel;
+  }
+
+  function syncInPlaceDraft(
+    curBlock: PageBlock | null,
+    liveBody: string,
+    liveLabel: string | null,
+  ) {
+    if (!bodyFocused && !bodySaving && !bodyRefused) {
+      bodyDraft = liveBody;
+      bodyBase = liveBody;
+      bodyBaseLabel = liveLabel;
+      return;
+    }
+    const hasUnsaved = bodyRefused !== null || bodyDraft.trimEnd() !== bodyBase.trimEnd();
+    if (!curBlock || curBlock.kind === 'blank' || !hasUnsaved || liveLabel === bodyBaseLabel) {
+      return;
+    }
+    const existing = lastSnap
+      ? storyboardStore.getHeldDraft(lastSnap.docId, lastSnap.blockIndex, lastSnap.blockKind)
+      : undefined;
+    bodyRefused = 'changed';
+    stashInspectorDraft(
+      lastSnap,
+      bodyDraft,
+      bodyBase,
+      bodyBaseLabel,
+      existing?.refused ?? 'changed',
+    );
+  }
+
+  function handleTargetSync(
+    switched: boolean,
+    remapped: boolean,
+    prevSnap: TargetSnap | null,
+    curBlock: PageBlock | null,
+    liveBody: string,
+    liveLabel: string | null,
+  ) {
+    if (switched || remapped || !labelFocused) labelDraft = liveLabel ?? '';
+    if (!switched && !remapped) {
+      syncInPlaceDraft(curBlock, liveBody, liveLabel);
+      return;
+    }
+    const hasUnsaved = bodyRefused !== null || bodyDraft.trimEnd() !== bodyBase.trimEnd();
+    if (switched && !remapped && prevSnap && hasUnsaved) {
+      stashInspectorDraft(prevSnap, bodyDraft, bodyBase, bodyBaseLabel, bodyRefused ?? 'changed');
+    }
+    loadTargetDraft(curBlock, liveBody, liveLabel);
+  }
+
   $effect(() => {
-    const idx = block?.index ?? -1;
-    const switched = idx !== lastBlockIdx;
-    lastBlockIdx = idx;
-    if (switched || !labelFocused) labelDraft = block?.label ?? '';
-    if (switched || !bodyFocused) bodyDraft = block ? extractBlockBodyText(body, block, nl) : '';
+    void syncVersion;
+    const remapVer = storyboardStore.heldDraftVersion;
+    const remapped = remapVer !== lastRemapVersion;
+    lastRemapVersion = remapVer;
+    const targetKey = `${docId}:${block?.index ?? -1}:${block?.kind ?? ''}`;
+    const prevSnap = lastSnap;
+    const switched = targetKey !== lastTargetKey;
+    lastTargetKey = targetKey;
+    lastSnap = block
+      ? { session: project.session, docId, blockIndex: block.index, blockKind: block.kind }
+      : null;
+    const liveBody = block ? extractBlockBodyText(body, block, '\n') : '';
+    const liveLabel = block?.label ?? null;
+    handleTargetSync(switched, remapped, prevSnap, block, liveBody, liveLabel);
   });
+
+  const blockedReason = $derived(block ? blockMutationBlocked(parsed, [block.index]) : null);
 
   const roughSrc = $derived(
     block?.rough ? storyboardStore.roughSrc(docPath, block.rough.path) : null,
@@ -72,36 +217,95 @@
     ),
   );
 
-  function runEdit(fn: (state: import('@codemirror/state').EditorState) => import('@codemirror/state').TransactionSpec | null) {
-    if (storyboardStore.attaching) return Promise.resolve(false);
-    if (parsed.has_conflict_markers) {
-      ui.toast(t('storyboard.conflictNotice'), 'warn');
-      return Promise.resolve(false);
-    }
-    const expected = project.session;
-    return editorSession.edit(docId, fn, () => project.session === expected);
+  function runEdit(
+    fn: (state: import('@codemirror/state').EditorState) => import('@codemirror/state').TransactionSpec | null,
+    targetIndices?: number[],
+  ) {
+    return runInspectorEdit(docId, parsed, targetIndices ?? (block ? [block.index] : []), fn);
   }
 
   function scheduleLabelSave() {
     if (labelTimer) clearTimeout(labelTimer);
+    pendingLabel = block
+      ? {
+          session: project.session,
+          docId,
+          blockIndex: block.index,
+          blockKind: block.kind,
+          blockLabel: block.label ?? null,
+          labelDraft,
+        }
+      : null;
     labelTimer = setTimeout(() => {
       labelTimer = null;
+      pendingLabel = null;
       saveLabel();
     }, 250);
   }
 
   function scheduleBodySave() {
     if (bodyTimer) clearTimeout(bodyTimer);
+    pendingBody =
+      block && block.kind !== 'blank'
+        ? {
+            session: project.session,
+            docId,
+            blockIndex: block.index,
+            blockKind: block.kind,
+            baseLabel: bodyBaseLabel,
+            bodyDraft,
+            bodyBase,
+          }
+        : null;
     bodyTimer = setTimeout(() => {
       bodyTimer = null;
-      saveBody();
+      pendingBody = null;
+      void saveBody();
     }, 250);
   }
 
   function saveLabel() {
+    pendingLabel = null;
     if (!block) return;
-    if ((labelDraft.trim() || null) === (block.label ?? null)) return;
-    void runEdit((state) => buildUpdateBlockSpec(state, block.index, { label: labelDraft }));
+    const expectedLabel = block.label ?? null;
+    const nextLabel = labelDraft.trim() || null;
+    if (nextLabel === expectedLabel) return;
+    const snapDocId = docId;
+    const snapIdx = block.index;
+    const snapKind = block.kind;
+    let outcome: UpdateBlockOutcome | null = null;
+    void runEdit((state) =>
+      buildUpdateBlockSpec(state, snapIdx, {
+        label: labelDraft,
+        expectedLabel,
+        onOutcome: (o, _savedBody, savedLabel) => {
+          outcome = o;
+          if (o === 'applied') {
+            const canonicalLabel = savedLabel !== undefined ? savedLabel : nextLabel;
+            if (
+              lastSnap &&
+              lastSnap.docId === snapDocId &&
+              lastSnap.blockIndex === snapIdx &&
+              lastSnap.blockKind === snapKind &&
+              bodyBaseLabel === expectedLabel
+            ) {
+              bodyBaseLabel = canonicalLabel;
+            }
+            storyboardStore.updateHeldDraftLabel(
+              snapDocId,
+              snapIdx,
+              snapKind,
+              expectedLabel,
+              canonicalLabel,
+            );
+          }
+        },
+      }),
+    ).then((ok) => {
+      if (!ok && outcome === 'invalid') {
+        ui.toast(t('storyboard.errBodyUnclosed'), 'warn');
+      }
+    });
   }
 
   function toggleReveal() {
@@ -111,18 +315,101 @@
     );
   }
 
-  function saveBody() {
-    if (!block) return;
-    const prev = extractBlockBodyText(body, block, nl);
-    if (bodyDraft.trimEnd() === prev.trimEnd()) return;
-    void runEdit((state) => buildUpdateBlockSpec(state, block.index, { bodyText: bodyDraft }));
+  async function saveBody() {
+    pendingBody = null;
+    if (!block || block.kind === 'blank') return;
+    const snap: TargetSnap = {
+      session: project.session,
+      docId,
+      blockIndex: block.index,
+      blockKind: block.kind,
+    };
+    const live = extractBlockBodyText(body, block, '\n');
+    const liveLabel = block.label ?? null;
+    const draft = bodyDraft;
+    const expectedBase = bodyBase;
+    const expectedBaseLabel = bodyBaseLabel;
+    const check = evaluateBodyPrecheck({ bodyRefused, draft, expectedBase, expectedBaseLabel, live, liveLabel });
+    if (check.action === 'sync_live') {
+      storyboardStore.deleteHeldDraft(snap.docId, snap.blockIndex, snap.blockKind);
+      bodyDraft = live;
+      bodyBase = live;
+      bodyBaseLabel = liveLabel;
+      return;
+    }
+    if (check.action === 'clear') {
+      storyboardStore.deleteHeldDraft(snap.docId, snap.blockIndex, snap.blockKind);
+      bodyRefused = null;
+      return;
+    }
+    if (check.action === 'refuse') {
+      bodyRefused = check.reason;
+      stashInspectorDraft(snap, draft, expectedBase, expectedBaseLabel, check.reason);
+      return;
+    }
+    const gen = ++saveGen;
+    let outcome: UpdateBlockOutcome | null = null;
+    let savedBody: string | undefined;
+    bodySaving = true;
+    try {
+      const ok = await runEdit((state) =>
+        buildUpdateBlockSpec(state, snap.blockIndex, {
+          bodyText: draft,
+          expectedBodyText: expectedBase,
+          expectedLabel: expectedBaseLabel,
+          onOutcome: (o, nextBody) => {
+            outcome = o;
+            savedBody = nextBody;
+            if (o === 'applied' || o === 'noop') {
+              storyboardStore.deleteHeldDraft(snap.docId, snap.blockIndex, snap.blockKind);
+              if (gen === saveGen) {
+                bodyRefused = null;
+                bodyBase = nextBody ?? draft.trimEnd();
+                bodyBaseLabel = liveLabel;
+              }
+            }
+          },
+        }),
+      );
+      if (gen !== saveGen) return;
+      if (ok || outcome === 'noop') {
+        storyboardStore.deleteHeldDraft(snap.docId, snap.blockIndex, snap.blockKind);
+        bodyRefused = null;
+        bodyBase = savedBody ?? draft.trimEnd();
+        bodyBaseLabel = liveLabel;
+      } else {
+        const refused = outcomeToRefused(outcome);
+        bodyRefused = refused;
+        stashInspectorDraft(snap, draft, expectedBase, expectedBaseLabel, refused);
+      }
+    } finally {
+      if (gen === saveGen) bodySaving = false;
+    }
+  }
+
+  function reloadBodyDraft() {
+    if (bodyTimer) {
+      clearTimeout(bodyTimer);
+      bodyTimer = null;
+    }
+    pendingBody = null;
+    saveGen += 1;
+    if (lastSnap) {
+      storyboardStore.deleteHeldDraft(lastSnap.docId, lastSnap.blockIndex, lastSnap.blockKind);
+    }
+    const live = block ? extractBlockBodyText(body, block, '\n') : '';
+    bodyDraft = live;
+    bodyBase = live;
+    bodyBaseLabel = block?.label ?? null;
+    bodyRefused = null;
+    bodySaving = false;
   }
 
   function addPanel() {
     if (!block) return;
-    const next = bodyDraft.trim().length ? `${bodyDraft.trimEnd()}${nl}${nl}### Panel${nl}` : `### Panel${nl}`;
+    const next = bodyDraft.trim().length ? `${bodyDraft.trimEnd()}\n\n### Panel\n` : '### Panel\n';
     bodyDraft = next;
-    void runEdit((state) => buildUpdateBlockSpec(state, block.index, { bodyText: next }));
+    void saveBody();
   }
 
   async function pickRough() {
@@ -144,41 +431,89 @@
     if (files?.length) void storyboardStore.attachRoughFiles(docId, block.index, files);
   }
 
+  async function runPreservingShift(
+    edit: () => Promise<boolean>,
+    remap: (i: number) => number | null,
+    nextIdx: number,
+  ) {
+    const snap = lastSnap;
+    const hadDraft = bodyRefused !== null || bodyDraft.trimEnd() !== bodyBase.trimEnd();
+    const draft = bodyDraft;
+    const base = bodyBase;
+    const baseLabel = bodyBaseLabel;
+    const refused = bodyRefused ?? 'changed';
+    if (await edit()) {
+      if (snap && hadDraft) stashInspectorDraft(snap, draft, base, baseLabel, refused);
+      storyboardStore.remapHeldDrafts(docId, remap);
+      resetDraftState(false);
+      onselect(nextIdx);
+    }
+  }
+
   async function moveBlock(delta: -1 | 1) {
     if (!block) return;
-    const target = block.index + delta;
+    const from = block.index;
+    const target = from + delta;
     if (target < 0 || target >= parsed.blocks.length) return;
-    if (await runEdit((state) => buildReorderBlockSpec(state, block.index, target))) {
-      onselect(target);
-    }
+    await runPreservingShift(
+      () => runEdit((state) => buildReorderBlockSpec(state, from, target), [from, target]),
+      (i) => remapReorderIndex(i, from, target),
+      target,
+    );
   }
 
   async function insertBlankBefore() {
     if (!block) return;
-    if (await runEdit((state) => buildAddBlockSpec(state, 'blank', block.index, true))) {
-      onselect(block.index + 1);
-    }
+    const idx = block.index;
+    await runPreservingShift(
+      () => runEdit((state) => buildAddBlockSpec(state, 'blank', idx, true)),
+      (i) => (i >= idx ? i + 1 : i),
+      idx + 1,
+    );
   }
 
   async function mergeSpread() {
     if (!block) return;
-    if (await runEdit((state) => buildMergeSpreadSpec(state, block.index))) {
-      onselect(block.index);
+    const idx = block.index;
+    const nextBlock = parsed.blocks[idx + 1];
+    if (
+      bodyRefused !== null ||
+      (nextBlock && Boolean(storyboardStore.getHeldDraft(docId, idx + 1, nextBlock.kind)))
+    ) {
+      ui.toast(t('storyboard.errBodySaveBlocked'), 'warn');
+      return;
+    }
+    if (await runEdit((state) => buildMergeSpreadSpec(state, idx), [idx, idx + 1])) {
+      storyboardStore.remapHeldDrafts(docId, (i) =>
+        i === idx || i === idx + 1 ? null : i > idx + 1 ? i - 1 : i,
+      );
+      resetDraftState(false);
+      onselect(idx);
     }
   }
 
   async function splitSpread() {
     if (!block) return;
-    if (await runEdit((state) => buildSplitSpreadSpec(state, block.index))) {
-      onselect(block.index);
+    if (bodyRefused !== null) {
+      ui.toast(t('storyboard.errBodySaveBlocked'), 'warn');
+      return;
+    }
+    const idx = block.index;
+    if (await runEdit((state) => buildSplitSpreadSpec(state, idx))) {
+      storyboardStore.remapHeldDrafts(docId, (i) => (i === idx ? null : i > idx ? i + 1 : i));
+      resetDraftState(false);
+      onselect(idx);
     }
   }
 
   async function deletePage() {
     if (!block) return;
     const idx = block.index;
+    const nextIdx = parsed.blocks.length <= 1 ? null : Math.max(0, Math.min(idx, parsed.blocks.length - 2));
     if (await runEdit((state) => buildDeleteBlockSpec(state, idx))) {
-      onselect(Math.max(0, Math.min(idx, parsed.blocks.length - 2)));
+      storyboardStore.remapHeldDrafts(docId, (i) => (i === idx ? null : i > idx ? i - 1 : i));
+      resetDraftState(false);
+      onselect(nextIdx);
     }
   }
 </script>
@@ -282,7 +617,13 @@
       <div class="field">
         <div class="panels-head">
           <label for="sb-panels-body">{t('storyboard.panels')}</label>
-          <button type="button" class="mini-btn" data-testid="inspector-add-panel" onclick={addPanel}>
+          <button
+            type="button"
+            class="mini-btn"
+            data-testid="inspector-add-panel"
+            disabled={blockedReason !== null}
+            onclick={addPanel}
+          >
             {t('storyboard.addPanel')}
           </button>
         </div>
@@ -291,15 +632,45 @@
           rows="8"
           data-testid="inspector-panels-body"
           placeholder={t('storyboard.panelPlaceholder')}
+          readonly={blockedReason !== null}
           bind:value={bodyDraft}
           onfocus={() => (bodyFocused = true)}
           oninput={scheduleBodySave}
           onblur={() => {
             bodyFocused = false;
             if (bodyTimer) { clearTimeout(bodyTimer); bodyTimer = null; }
-            saveBody();
+            void saveBody();
           }}
         ></textarea>
+        {#if blockedReason}
+          <p class="body-err" role="alert" data-testid="inspector-body-blocked">
+            {blockedReason === 'conflict'
+              ? t('storyboard.conflictNotice')
+              : blockedReason === 'unterminated'
+                ? t('storyboard.unterminatedCommentNotice')
+                : t('storyboard.criticBoundaryNotice')}
+          </p>
+        {:else if bodyRefused}
+          <div class="body-err" role="alert" data-testid="inspector-body-error">
+            <span>
+              {bodyRefused === 'block_header'
+                ? t('storyboard.errBodyBlockHeader')
+                : bodyRefused === 'unclosed_block'
+                  ? t('storyboard.errBodyUnclosed')
+                  : bodyRefused === 'changed'
+                    ? t('storyboard.errBodyChanged')
+                    : t('storyboard.errBodySaveBlocked')}
+            </span>
+            {#if bodyRefused === 'changed'}
+              <button
+                type="button"
+                class="mini-btn"
+                data-testid="inspector-body-reload"
+                onclick={reloadBodyDraft}
+              >{t('storyboard.reloadDraft')}</button>
+            {/if}
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -467,6 +838,16 @@
   }
   .btn.danger {
     color: var(--shu);
+  }
+  .body-err {
+    margin: 4px 0 0;
+    color: var(--shu);
+    font-size: 0.76rem;
+    line-height: 1.35;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
   }
   .struct-actions {
     display: flex;

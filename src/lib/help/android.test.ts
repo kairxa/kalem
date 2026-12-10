@@ -44,6 +44,12 @@ describe('Android Help overrides', () => {
     expect(searchHelp(base, 'Notes under the line', 'en', undefined, 'android').map((e) => e.slug)).toContain('leave-note');
     expect(searchHelp(base, 'Catatan di bawah baris', 'id', undefined, 'android').map((e) => e.slug)).toContain('leave-note');
     expect(searchHelp(base, 'Return to the desk', 'en', undefined, 'android').map((e) => e.slug)).toContain('write-without-distractions');
+    for (const slug of ['comic-storyboard', 'storyboard-roughs', 'storyboard-chapter-sheet', 'storyboard-comic-pdf']) {
+      const entry = base.find((e) => e.slug === slug)!;
+      for (const lang of LOCALE_CODES) {
+        expect(helpTextFor(entry, lang, 'android', true), `${slug} ${lang} tablet`).toEqual(helpTextFor(entry, lang, 'android', false));
+      }
+    }
   });
 
   it('resolves compact Show me targets for phone and tablet portrait without altering desktop', () => {

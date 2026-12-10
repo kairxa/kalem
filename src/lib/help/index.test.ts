@@ -29,7 +29,7 @@ describe('searchHelp', () => {
 
   it('ignores punctuation, so the placeholder\'s questions match ("How do I bold text?")', () => {
     expect(slugs(searchHelp(entries, 'How do I bold text?', 'en'))).toEqual(['make-text-bold', 'make-heading']);
-    expect(slugs(searchHelp(entries, 'how can I export my book', 'en'))).toEqual(['export-to-word']);
+    expect(slugs(searchHelp(entries, 'how can I export my book', 'en'))).toEqual(['export-to-word', 'storyboard-comic-pdf']);
   });
 
   it('ignores the filler words: a query of only those is every entry', () => {
@@ -69,9 +69,9 @@ describe('searchHelp', () => {
 });
 
 describe('the bundled entries', () => {
-  it('are 33, with unique slugs and topics 1–12', () => {
-    expect(entries).toHaveLength(33);
-    expect(new Set(entries.map((e) => e.slug)).size).toBe(33);
+  it('are 37, with unique slugs and topics 1–12', () => {
+    expect(entries).toHaveLength(37);
+    expect(new Set(entries.map((e) => e.slug)).size).toBe(37);
     for (const e of entries) expect(e.topic).toBeGreaterThanOrEqual(1);
     for (const e of entries) expect(e.topic).toBeLessThanOrEqual(12);
   });
@@ -88,7 +88,7 @@ describe('the bundled entries', () => {
   it('topic names are the guide scenes’ `# ` first lines, in order', () => {
     for (const lang of LOCALE_CODES) {
       const files = readdirSync(join(root, `src-tauri/resources/guide/${lang}`))
-        .filter((f) => !f.endsWith('.sync.md') && !f.endsWith('.android.md') && !f.startsWith('13-') && !f.startsWith('14-'))
+        .filter((f) => !f.endsWith('.sync.md') && !f.endsWith('.android.md') && !f.startsWith('13-') && !f.startsWith('14-') && !f.startsWith('15-'))
         .sort();
       expect(files).toHaveLength(12);
       expect(files.map((f) => readFileSync(join(root, `src-tauri/resources/guide/${lang}`, f), 'utf8').split('\n')[0].replace(/^# /, ''))).toEqual([

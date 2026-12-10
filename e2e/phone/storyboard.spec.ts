@@ -5,8 +5,6 @@ import { mock } from '../helpers/ipc';
 import { openMobileScene } from '../helpers/mobile';
 import { ui } from '../helpers/ui';
 
-test.skip(!process.env.VITE_KALEM_FLAG_STORYBOARD, 'storyboard flag off');
-
 type MobileWindow = Window & {
   __kalemAndroidBack?: {
     press: () => boolean;

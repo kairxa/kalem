@@ -71,7 +71,7 @@ class ProjectStore {
   }
 
   create(path: string, title: string, template?: ProjectTemplate | null): Promise<boolean> {
-    return this.#load(() => ipc.projectCreate(path, title, template ?? null, getLocale()));
+    return this.#load(() => ipc.projectCreate(path, title, template ?? null, template === 'comic' ? getLocale() : null));
   }
 
   async openGuide(lang: string): Promise<boolean> {

@@ -11,9 +11,34 @@ import { binder } from '../stores/binder.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
 import { project } from '../stores/project.svelte';
 import { ui } from '../stores/ui.svelte';
-import { buildRefreshTransaction, buildSetRoughSpec, refreshAlreadyApplied } from './mutations';
+import { parseStoryboard, type BlockKind } from './index';
+import {
+  blockMutationBlocked,
+  buildRefreshTransaction,
+  buildSetRoughSpec,
+  refreshAlreadyApplied,
+  type BodyTextIssue,
+} from './mutations';
 
 export type StoryboardViewMode = 'script' | 'storyboard' | 'read';
+export type InspectorRefusedState = BodyTextIssue | 'changed' | 'blocked';
+
+export interface HeldInspectorDraft {
+  docId: string;
+  blockIndex: number;
+  blockKind: BlockKind;
+  baseLabel: string | null;
+  draft: string;
+  base: string;
+  refused: InspectorRefusedState;
+}
+
+export function remapReorderIndex(index: number, from: number, to: number): number {
+  if (index === from) return to;
+  if (from < to && index > from && index <= to) return index - 1;
+  if (to < from && index >= to && index < from) return index + 1;
+  return index;
+}
 
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -51,9 +76,70 @@ class StoryboardStore {
   pdfOpen = $state(false);
   layoutOpen = $state(false);
   attaching = $state(false);
+  heldDraftVersion = $state(0);
   #listening = false;
   #unlisten: (() => void) | null = null;
   #roughPaths = $derived(new Set(this.roughs.map((r) => r.path)));
+  #heldDrafts = new Map<string, HeldInspectorDraft>();
+  #heldSession = -1;
+
+  #ensureHeldSession(): void {
+    if (project.session !== this.#heldSession) {
+      this.#heldDrafts.clear();
+      this.#heldSession = project.session;
+    }
+  }
+
+  #heldKey(docId: string, blockIndex: number, blockKind: BlockKind): string {
+    return `${docId}:${blockIndex}:${blockKind}`;
+  }
+
+  getHeldDraft(docId: string, blockIndex: number, blockKind: BlockKind): HeldInspectorDraft | undefined {
+    this.#ensureHeldSession();
+    return this.#heldDrafts.get(this.#heldKey(docId, blockIndex, blockKind));
+  }
+
+  setHeldDraft(entry: HeldInspectorDraft): void {
+    this.#ensureHeldSession();
+    this.#heldDrafts.set(this.#heldKey(entry.docId, entry.blockIndex, entry.blockKind), entry);
+  }
+
+  deleteHeldDraft(docId: string, blockIndex: number, blockKind: BlockKind): void {
+    this.#ensureHeldSession();
+    this.#heldDrafts.delete(this.#heldKey(docId, blockIndex, blockKind));
+  }
+
+  updateHeldDraftLabel(
+    docId: string,
+    blockIndex: number,
+    blockKind: BlockKind,
+    expectedLabel: string | null,
+    nextLabel: string | null,
+  ): void {
+    this.#ensureHeldSession();
+    const key = this.#heldKey(docId, blockIndex, blockKind);
+    const cur = this.#heldDrafts.get(key);
+    if (cur && cur.baseLabel === expectedLabel) {
+      this.#heldDrafts.set(key, { ...cur, baseLabel: nextLabel });
+    }
+  }
+
+  remapHeldDrafts(docId: string, mapIndex: (idx: number) => number | null): void {
+    this.#ensureHeldSession();
+    const moved: HeldInspectorDraft[] = [];
+    for (const [key, entry] of this.#heldDrafts) {
+      if (entry.docId !== docId) continue;
+      this.#heldDrafts.delete(key);
+      const nextIdx = mapIndex(entry.blockIndex);
+      if (nextIdx !== null && nextIdx >= 0) {
+        moved.push({ ...entry, blockIndex: nextIdx });
+      }
+    }
+    for (const entry of moved) {
+      this.#heldDrafts.set(this.#heldKey(entry.docId, entry.blockIndex, entry.blockKind), entry);
+    }
+    this.heldDraftVersion += 1;
+  }
 
   async ensureListening(): Promise<void> {
     if (this.#listening) return;
@@ -73,6 +159,9 @@ class StoryboardStore {
     this.sheetOpen = false;
     this.pdfOpen = false;
     this.layoutOpen = false;
+    this.#heldDrafts.clear();
+    this.#heldSession = -1;
+    this.heldDraftVersion += 1;
   }
 
   dispose(): void {
@@ -103,8 +192,30 @@ class StoryboardStore {
     return url.startsWith('data:') ? url : `${url}?v=${this.roughsVersion}`;
   }
 
+  #checkAttachAllowed(docId: string, blockIndex: number): boolean {
+    const body = editorSession.stateOf(docId)?.sliceDoc();
+    if (body === undefined) return true;
+    const parsed = parseStoryboard(body);
+    const blk = parsed.blocks[blockIndex];
+    if (!blk || blk.kind === 'blank') return false;
+    const blocked = blockMutationBlocked(parsed, [blockIndex]);
+    if (blocked === 'conflict') {
+      ui.toast(t('storyboard.conflictNotice'), 'warn');
+      return false;
+    }
+    if (blocked === 'unterminated') {
+      ui.toast(t('storyboard.unterminatedCommentNotice'), 'warn');
+      return false;
+    }
+    if (blocked === 'critic') {
+      ui.toast(t('storyboard.criticBoundaryNotice'), 'warn');
+      return false;
+    }
+    return true;
+  }
+
   async attachRoughFromPath(docId: string, blockIndex: number, path: string): Promise<boolean> {
-    if (this.attaching) return false;
+    if (this.attaching || !this.#checkAttachAllowed(docId, blockIndex)) return false;
     this.attaching = true;
     const expectedSession = project.session;
     try {
@@ -126,7 +237,7 @@ class StoryboardStore {
 
   async attachRoughFiles(docId: string, blockIndex: number, files: FileList | File[]): Promise<boolean> {
     const list = Array.from(files);
-    if (!list.length || this.attaching) return false;
+    if (!list.length || this.attaching || !this.#checkAttachAllowed(docId, blockIndex)) return false;
     this.attaching = true;
     const expectedSession = project.session;
     let applied = false;

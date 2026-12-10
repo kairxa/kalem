@@ -5,7 +5,6 @@
   import { focusSelect } from '../../actions/focusSelect';
   import { longPress } from '../../actions/longPress';
   import { isImeKey } from '../../editor/ime';
-  import { isEnabled } from '../../flags';
   import { t } from '../../i18n';
   import { binder } from '../../stores/binder.svelte';
   import { codex } from '../../stores/codex.svelte';
@@ -456,7 +455,7 @@
             {:else}
               <span class="lbl" data-testid="binder-node-title">{row.node.title}</span>
             {/if}
-            {#if isEnabled('storyboard') && row.node.doc_type === 'comic'}
+            {#if row.node.doc_type === 'comic'}
               <span class="comic-tag" data-testid="binder-comic-badge">{t('storyboard.comicBadge')}</span>
             {/if}
             {#if row.node.label}

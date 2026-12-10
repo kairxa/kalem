@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { Component } from 'svelte';
-  import { isEnabled } from '../../flags';
   import type { BinderNode } from '../../ipc';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -15,7 +14,7 @@
   let store = $state<StoreHandle | null>(null);
   let lastSession = -1;
 
-  const activeDoc = $derived(isEnabled('storyboard') && doc?.doc_type === 'comic' ? doc : null);
+  const activeDoc = $derived(doc?.doc_type === 'comic' ? doc : null);
   const fullMode = $derived(Boolean(activeDoc && store && store.mode !== 'script'));
 
   $effect(() => {

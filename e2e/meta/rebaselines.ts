@@ -2946,11 +2946,25 @@ const BETA1_WAVE4_DESIGN: RebaselineRecord = {
   },
 };
 
+const STORYBOARD_020: RebaselineRecord = {
+  id: 'STORYBOARD_020',
+  entries: {
+    ...app(
+      ['welcome.png', 'welcome-alpha-note.png', 'welcome-alpha-note-id.png', 'import-sheet.png', 'import-progress.png'],
+      '0.2.0 Storyboard (#18): Welcome shows the Novel / Manga-Comic template radiogroup (visible in Welcome and behind translucent Import sheets)',
+    ),
+    ...app(
+      ['inspector.png', 'margin-details.png', 'margin-notes-details.png', 'date-picker.png'],
+      '0.2.0 Storyboard (#18): Margin Details gains the Document type (Prose / Comic) Select field at the bottom of Details',
+    ),
+  },
+};
+
 export const REBASELINES: RebaselineRecord[] = [
   P2, M6A, M6B, M7A, M7B, M9B, RENAME, M10, ID_CASUAL, DOT, FONT, REVIEW, GRAIN, RETENTION, AI_TILE,
-  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS, BETA1_WAVE1_ALIGN, BETA1_WAVE3_MARKS_COPY, BETA1_WAVE4_DESIGN,
+  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS, BETA1_WAVE1_ALIGN, BETA1_WAVE3_MARKS_COPY, BETA1_WAVE4_DESIGN, STORYBOARD_020,
 ];
 
-export const CURRENT_REBASELINE_IDS = ['BETA1_WAVE4_DESIGN'];
+export const CURRENT_REBASELINE_IDS = ['STORYBOARD_020'];
 
-export const CURRENT_CHANGE_LABEL = 'Beta.1 Wave 4: 3-reviewer visual design polish (all >= 9.5/10)';
+export const CURRENT_CHANGE_LABEL = '0.2.0 Storyboard (#18): Welcome template toggle and Margin Document type picker';

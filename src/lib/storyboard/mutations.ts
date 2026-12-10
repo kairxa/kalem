@@ -1,6 +1,7 @@
-import type { EditorState, TransactionSpec } from '@codemirror/state';
+import { Text, type EditorState, type TransactionSpec } from '@codemirror/state';
 import { resolveAsset } from '../assets';
 import type { RefreshReplacement } from '../ipc/types/RefreshReplacement';
+import { parseBlockHeader, parsePanelHeader } from './classify';
 import {
   parseStoryboard,
   serializeSpreadMeta,
@@ -9,17 +10,72 @@ import {
   type StoryboardDoc,
 } from './index';
 import { buildMask, splitLines } from './mask';
+import {
+  blockHeadingLine,
+  formatRoughDest,
+  hasStructuralRegression,
+  rebuildBlockRaw,
+  resolveSplitRoughs,
+  stripHeadingAndRoughLines,
+} from './mutationsBlock';
 
-const NON_BLOCK_HEADING_RE = /^##\s+/;
-const FOOTNOTE_DEF_RE = /^\[\^[^\]\s]+\]:/;
+const NON_BLOCK_HEADING_RE = /^ {0,3}##\s+/;
+const FOOTNOTE_DEF_RE = /^ {0,3}\[\^[^\]\s]+\]:/;
+
+export type MutationBlockReason = 'conflict' | 'unterminated' | 'critic';
+export type BodyTextIssue = 'block_header' | 'unclosed_block';
+export type UpdateBlockOutcome = 'applied' | 'noop' | 'stale' | 'invalid' | 'blocked';
+
+export function hasUnterminatedComment(parsed: StoryboardDoc): boolean {
+  return parsed.diagnostics.some((d) => d.kind === 'unterminated_comment');
+}
+
+export function blockMutationBlocked(
+  parsed: StoryboardDoc,
+  targetIndices: readonly number[] = [],
+): MutationBlockReason | null {
+  if (parsed.has_conflict_markers) return 'conflict';
+  if (hasUnterminatedComment(parsed)) return 'unterminated';
+  for (const idx of targetIndices) {
+    if (parsed.blocks[idx]?.critic_crosses_boundary) return 'critic';
+  }
+  return null;
+}
 
 function nlOf(doc: StoryboardDoc): string {
   return doc.newline === 'cr_lf' ? '\r\n' : '\n';
 }
 
+function containsUnmaskedBlockHeader(text: string): boolean {
+  const lines = splitLines(text, 0);
+  const mask = buildMask(text, lines, 0);
+  for (const ln of lines) {
+    if (ln.from < mask.masked.length && mask.masked[ln.from] === 1) continue;
+    if (parseBlockHeader(ln.text) !== null) return true;
+  }
+  return false;
+}
+
+function hasUnclosedConstruct(text: string): boolean {
+  if (!text) return false;
+  const sep = text.endsWith('\n') ? '' : '\n';
+  const probe = `${text}${sep}## Page — __kalem_probe__\n`;
+  const lines = splitLines(probe, 0);
+  const mask = buildMask(probe, lines, 0);
+  const sentinel = lines[lines.length - 1];
+  return sentinel !== undefined && sentinel.from < mask.masked.length && mask.masked[sentinel.from] === 1;
+}
+
+export function bodyTextIssue(text: string): BodyTextIssue | null {
+  const normalized = text.replace(/\r\n|\r/g, '\n');
+  if (containsUnmaskedBlockHeader(normalized)) return 'block_header';
+  if (hasUnclosedConstruct(normalized)) return 'unclosed_block';
+  return null;
+}
+
 function replaceDocDiff(state: EditorState, nextText: string): TransactionSpec | null {
   const cur = state.doc.toString();
-  const next = state.toText(nextText).toString();
+  const next = nextText.replace(/\r\n|\r/g, '\n');
   if (cur === next) return null;
   let start = 0;
   while (start < cur.length && start < next.length && cur[start] === next[start]) start++;
@@ -29,25 +85,35 @@ function replaceDocDiff(state: EditorState, nextText: string): TransactionSpec |
     endA--;
     endB--;
   }
-  return { changes: [{ from: start, to: endA, insert: next.slice(start, endB) }] };
+  return { changes: [{ from: start, to: endA, insert: Text.of(next.slice(start, endB).split('\n')) }] };
+}
+
+function splitChapterEndTail(lastRaw: string): { editable: string; suffix: string } {
+  const lines = splitLines(lastRaw, 0);
+  const mask = buildMask(lastRaw, lines, 0);
+  let lastPanelIdx = 0;
+  for (let i = 1; i < lines.length; i++) {
+    const ln = lines[i];
+    if (ln.from < mask.masked.length && mask.masked[ln.from] === 1) continue;
+    if (parsePanelHeader(ln.text) !== null) lastPanelIdx = i;
+  }
+  for (let i = lastPanelIdx + 1; i < lines.length; i++) {
+    const ln = lines[i];
+    if (ln.from < mask.masked.length && mask.masked[ln.from] === 1) continue;
+    if (NON_BLOCK_HEADING_RE.test(ln.text) || FOOTNOTE_DEF_RE.test(ln.text)) {
+      return { editable: lastRaw.slice(0, ln.from), suffix: lastRaw.slice(ln.from) };
+    }
+  }
+  return { editable: lastRaw, suffix: '' };
 }
 
 function splitFixedTail(src: string, blocks: PageBlock[]): { rawBlocks: string[]; tail: string } {
   const rawBlocks = blocks.map((b) => src.slice(b.from, b.to));
   if (!rawBlocks.length) return { rawBlocks, tail: '' };
   const last = rawBlocks[rawBlocks.length - 1];
-  const lines = splitLines(last, 0);
-  const mask = buildMask(last, lines, 0);
-  for (let i = 1; i < lines.length; i++) {
-    const ln = lines[i];
-    if (ln.from < mask.masked.length && mask.masked[ln.from] === 1) continue;
-    const trimmed = ln.text.trim();
-    if (NON_BLOCK_HEADING_RE.test(trimmed) || FOOTNOTE_DEF_RE.test(trimmed)) {
-      rawBlocks[rawBlocks.length - 1] = last.slice(0, ln.from);
-      return { rawBlocks, tail: last.slice(ln.from) };
-    }
-  }
-  return { rawBlocks, tail: '' };
+  const { editable, suffix } = splitChapterEndTail(last);
+  rawBlocks[rawBlocks.length - 1] = editable;
+  return { rawBlocks, tail: suffix };
 }
 
 function appendSeparated(out: string, piece: string, nl: string): string {
@@ -90,7 +156,7 @@ export function buildAddBlockSpec(
 ): TransactionSpec | null {
   const src = state.sliceDoc();
   const parsed = parseStoryboard(src);
-  if (parsed.has_conflict_markers) return null;
+  if (blockMutationBlocked(parsed, targetIndex === null ? [] : [targetIndex])) return null;
   const nl = nlOf(parsed);
   const raw = makeRawBlock(kind, nl);
   const insertAt = targetIndex === null
@@ -106,8 +172,8 @@ export function buildAddBlockSpec(
 export function buildDeleteBlockSpec(state: EditorState, blockIndex: number): TransactionSpec | null {
   const src = state.sliceDoc();
   const parsed = parseStoryboard(src);
-  if (parsed.has_conflict_markers) return null;
   if (blockIndex < 0 || blockIndex >= parsed.blocks.length) return null;
+  if (blockMutationBlocked(parsed, [blockIndex])) return null;
   const { rawBlocks, tail } = splitFixedTail(src, parsed.blocks);
   rawBlocks.splice(blockIndex, 1);
   return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, tail));
@@ -120,110 +186,22 @@ export function buildReorderBlockSpec(
 ): TransactionSpec | null {
   const src = state.sliceDoc();
   const parsed = parseStoryboard(src);
-  if (parsed.has_conflict_markers) return null;
   const len = parsed.blocks.length;
   if (fromIndex < 0 || fromIndex >= len || toIndex < 0 || toIndex >= len || fromIndex === toIndex) {
     return null;
   }
+  if (blockMutationBlocked(parsed, [fromIndex, toIndex])) return null;
   const { rawBlocks, tail } = splitFixedTail(src, parsed.blocks);
   const [moved] = rawBlocks.splice(fromIndex, 1);
   rawBlocks.splice(toIndex, 0, moved);
   return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, tail));
 }
 
-function blockHeadingLine(kind: BlockKind, label: string | null): string {
-  const kindWord = kind === 'spread' ? 'Spread' : kind === 'blank' ? 'Blank' : 'Page';
-  const suffix = label?.trim() ? ` — ${label.trim()}` : '';
-  return `## ${kindWord}${suffix}`;
-}
-
-function stripHeadingAndRoughLines(raw: string): { metaLines: string[]; restLines: string[]; trailingBlank: boolean } {
-  const trimmedRaw = raw.replace(/(?:\r?\n)+$/, '');
-  const trailingBlank = /(?:\r?\n){2,}$/.test(raw);
-  const lines = trimmedRaw.split(/\r?\n/);
-  const metaLines: string[] = [];
-  const restLines: string[] = [];
-  let inHeader = true;
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i];
-    const trimmed = line.trim();
-    if (inHeader && /^<!--\s*spread-meta\b/.test(trimmed)) {
-      metaLines.push(line);
-      continue;
-    }
-    if (inHeader && /^!\[(rough|prior rough \((leading|trailing)\))\]\([^)]+\)\s*$/i.test(trimmed)) {
-      continue;
-    }
-    if (inHeader && trimmed === '') {
-      continue;
-    }
-    inHeader = false;
-    restLines.push(line);
-  }
-  return { metaLines, restLines, trailingBlank };
-}
-
-interface RebuildOpts {
-  kind?: BlockKind;
-  label?: string | null;
-  hasReveal?: boolean;
-  roughPath?: string | null;
-  priorLeading?: string | null;
-  priorTrailing?: string | null;
-  metaOverride?: string[] | null;
-  bodyOverride?: string;
-}
-
-function appendRoughLines(out: string[], block: PageBlock, opts: RebuildOpts): void {
-  const rough = opts.roughPath !== undefined ? opts.roughPath : (block.rough?.path ?? null);
-  const lead = opts.priorLeading !== undefined ? opts.priorLeading : (block.prior_rough_leading?.path ?? null);
-  const trail = opts.priorTrailing !== undefined ? opts.priorTrailing : (block.prior_rough_trailing?.path ?? null);
-  if (rough) out.push(`![rough](${rough})`);
-  if (lead) out.push(`![prior rough (leading)](${lead})`);
-  if (trail) out.push(`![prior rough (trailing)](${trail})`);
-}
-
-function applyRevealCue(body: string, nl: string, hasReveal: boolean): string {
-  const lines = body ? body.split(/\r?\n/) : [];
-  if (!hasReveal) {
-    return lines.map((l) => l.replace(/\[reveal\]\s*/gi, '')).join(nl);
-  }
-  if (lines.some((l) => /\[reveal\]/i.test(l))) return lines.join(nl);
-  const panelIdx = lines.findIndex((l) => /^###\s+Panel\b/i.test(l.trim()));
-  if (panelIdx >= 0) {
-    const nextIdx = panelIdx + 1;
-    if (nextIdx < lines.length && lines[nextIdx].trim()) {
-      lines[nextIdx] = `[reveal] ${lines[nextIdx]}`;
-    } else {
-      lines.splice(nextIdx, 0, '[reveal]');
-    }
-    return lines.join(nl);
-  }
-  return ['### Panel', '[reveal]', ...lines].join(nl);
-}
-
-function rebuildBlockRaw(raw: string, block: PageBlock, nl: string, opts: RebuildOpts = {}): string {
-  const { metaLines, restLines, trailingBlank } = stripHeadingAndRoughLines(raw);
-  const kind = opts.kind ?? block.kind;
-  const label = opts.label !== undefined ? opts.label : block.label;
-  const effectiveMeta = opts.metaOverride !== undefined ? (opts.metaOverride ?? []) : metaLines;
-  const out: string[] = [blockHeadingLine(kind, label), ...effectiveMeta];
-  appendRoughLines(out, block, opts);
-  let body = opts.bodyOverride !== undefined ? opts.bodyOverride : restLines.join(nl).trimEnd();
-  if (opts.hasReveal !== undefined && opts.hasReveal !== block.has_reveal && kind !== 'blank') {
-    body = applyRevealCue(body, nl, opts.hasReveal);
-  }
-  if (body.trim().length > 0) {
-    out.push('', body);
-  }
-  return out.join(nl) + (trailingBlank ? nl + nl : nl);
-}
-
 export function buildMergeSpreadSpec(state: EditorState, firstIndex: number): TransactionSpec | null {
   const src = state.sliceDoc();
   const parsed = parseStoryboard(src);
-  if (parsed.has_conflict_markers) return null;
   if (firstIndex < 0 || firstIndex + 1 >= parsed.blocks.length) return null;
+  if (blockMutationBlocked(parsed, [firstIndex, firstIndex + 1])) return null;
   const a = parsed.blocks[firstIndex];
   const b = parsed.blocks[firstIndex + 1];
   if (a.kind !== 'page' || b.kind !== 'page') return null;
@@ -256,27 +234,29 @@ export function buildMergeSpreadSpec(state: EditorState, firstIndex: number): Tr
 export function buildSplitSpreadSpec(state: EditorState, blockIndex: number): TransactionSpec | null {
   const src = state.sliceDoc();
   const parsed = parseStoryboard(src);
-  if (parsed.has_conflict_markers) return null;
   const block = parsed.blocks[blockIndex];
   if (!block || block.kind !== 'spread') return null;
+  if (blockMutationBlocked(parsed, [blockIndex])) return null;
   const nl = nlOf(parsed);
   const { rawBlocks, tail } = splitFixedTail(src, parsed.blocks);
   const raw = rawBlocks[blockIndex];
   const { restLines } = stripHeadingAndRoughLines(raw);
   const leadLabel = block.spread_meta?.lead_label ?? block.label ?? null;
   const trailLabel = block.spread_meta?.trail_label ?? null;
+  const { p1Rough, p1PreservedSpreadRough, p2Rough } = resolveSplitRoughs(block);
+
   const p1Raw = rebuildBlockRaw(raw, block, nl, {
     kind: 'page',
     label: leadLabel,
     metaOverride: [],
-    roughPath: block.prior_rough_leading?.path ?? block.rough?.path ?? null,
-    priorLeading: null,
+    roughPath: p1Rough,
+    priorLeading: p1PreservedSpreadRough,
     priorTrailing: null,
     bodyOverride: restLines.join(nl).trim(),
   });
   const p2Lines: string[] = [blockHeadingLine('page', trailLabel)];
-  if (block.prior_rough_trailing?.path) {
-    p2Lines.push(`![rough](${block.prior_rough_trailing.path})`);
+  if (p2Rough) {
+    p2Lines.push(`![rough](${formatRoughDest(p2Rough)})`);
   }
   p2Lines.push('', '### Panel');
   const p2Raw = p2Lines.join(nl) + nl;
@@ -291,50 +271,87 @@ export function buildSetRoughSpec(
 ): TransactionSpec | null {
   const src = state.sliceDoc();
   const parsed = parseStoryboard(src);
-  if (parsed.has_conflict_markers) return null;
   const block = parsed.blocks[blockIndex];
   if (!block || block.kind === 'blank') return null;
+  if (blockMutationBlocked(parsed, [blockIndex])) return null;
   const nl = nlOf(parsed);
-  const { rawBlocks, tail } = splitFixedTail(src, parsed.blocks);
+  const rawBlocks = parsed.blocks.map((b) => src.slice(b.from, b.to));
   rawBlocks[blockIndex] = rebuildBlockRaw(rawBlocks[blockIndex], block, nl, { roughPath: relPath });
-  return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, tail));
+  return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, ''));
+}
+
+interface UpdateBlockPatch {
+  label?: string | null;
+  expectedLabel?: string | null;
+  hasReveal?: boolean;
+  bodyText?: string;
+  expectedBodyText?: string;
+  onOutcome?: (outcome: UpdateBlockOutcome, savedBody?: string, savedLabel?: string | null) => void;
+}
+
+function validateUpdatePreconditions(
+  src: string,
+  parsed: StoryboardDoc,
+  blockIndex: number,
+  patch: UpdateBlockPatch,
+): { block: PageBlock; liveLf: string | undefined } | UpdateBlockOutcome {
+  const block = parsed.blocks[blockIndex];
+  if (!block) return 'stale';
+  if (blockMutationBlocked(parsed, [blockIndex])) return 'blocked';
+  if (patch.expectedLabel !== undefined && (block.label ?? null) !== patch.expectedLabel) {
+    return 'stale';
+  }
+  const liveLf =
+    patch.bodyText !== undefined || patch.expectedBodyText !== undefined
+      ? extractBlockBodyText(src, block, '\n')
+      : undefined;
+  if (patch.expectedBodyText !== undefined && liveLf !== patch.expectedBodyText) {
+    return 'stale';
+  }
+  if (patch.bodyText !== undefined && bodyTextIssue(patch.bodyText) !== null) return 'invalid';
+  return { block, liveLf };
 }
 
 export function buildUpdateBlockSpec(
   state: EditorState,
   blockIndex: number,
-  patch: { label?: string | null; hasReveal?: boolean; bodyText?: string },
+  patch: UpdateBlockPatch,
 ): TransactionSpec | null {
+  const report = (o: UpdateBlockOutcome, savedBody?: string, savedLabel?: string | null) => {
+    patch.onOutcome?.(o, savedBody, savedLabel);
+    return null;
+  };
   const src = state.sliceDoc();
   const parsed = parseStoryboard(src);
-  if (parsed.has_conflict_markers) return null;
-  const block = parsed.blocks[blockIndex];
-  if (!block) return null;
+  const check = validateUpdatePreconditions(src, parsed, blockIndex, patch);
+  if (typeof check === 'string') return report(check);
+  const { block, liveLf } = check;
   const nl = nlOf(parsed);
-  const { rawBlocks, tail } = splitFixedTail(src, parsed.blocks);
+  const rawBlocks = parsed.blocks.map((b) => src.slice(b.from, b.to));
   rawBlocks[blockIndex] = rebuildBlockRaw(rawBlocks[blockIndex], block, nl, {
     label: patch.label !== undefined ? (patch.label?.trim() || null) : undefined,
     hasReveal: patch.hasReveal,
     bodyOverride: patch.bodyText,
   });
-  return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, tail));
+  const nextText = rebuildDoc(parsed, rawBlocks, '');
+  const nextDoc = parseStoryboard(nextText);
+  if (hasStructuralRegression(parsed, nextDoc)) {
+    return report('invalid');
+  }
+  const savedBody =
+    patch.bodyText !== undefined
+      ? extractBlockBodyText(nextText, nextDoc.blocks[blockIndex], '\n')
+      : undefined;
+  const savedLabel = nextDoc.blocks[blockIndex]?.label ?? null;
+  const spec = replaceDocDiff(state, nextText);
+  if (!spec) return report('noop', liveLf, block.label ?? null);
+  patch.onOutcome?.('applied', savedBody, savedLabel);
+  return spec;
 }
 
 export function extractBlockBodyText(src: string, block: PageBlock, nl: string): string {
   const slice = src.slice(block.from, block.to);
-  const lines = splitLines(slice, 0);
-  const mask = buildMask(slice, lines, 0);
-  let cut = slice.length;
-  for (let i = 1; i < lines.length; i++) {
-    const ln = lines[i];
-    if (ln.from < mask.masked.length && mask.masked[ln.from] === 1) continue;
-    const trimmed = ln.text.trim();
-    if (NON_BLOCK_HEADING_RE.test(trimmed) || FOOTNOTE_DEF_RE.test(trimmed)) {
-      cut = ln.from;
-      break;
-    }
-  }
-  return stripHeadingAndRoughLines(slice.slice(0, cut)).restLines.join(nl).trimEnd();
+  return stripHeadingAndRoughLines(slice).restLines.join(nl).trimEnd();
 }
 
 export function refreshAlreadyApplied(
@@ -344,10 +361,12 @@ export function refreshAlreadyApplied(
 ): boolean {
   if (!replacements.length) return false;
   const parsed = parseStoryboard(body);
-  if (parsed.has_conflict_markers) return false;
+  if (blockMutationBlocked(parsed)) return false;
   for (const rep of replacements) {
+    if (parsed.blocks.length !== rep.expected_block_count) return false;
     const block = parsed.blocks[rep.target_block_index];
     if (!block || block.kind === 'blank' || !block.rough) return false;
+    if ((block.label ?? null) !== (rep.expected_label ?? null)) return false;
     const liveAsset = resolveAsset(docPath, block.rough.path);
     if (liveAsset !== rep.new_asset_path) return false;
   }
@@ -361,13 +380,15 @@ export function buildRefreshTransaction(
 ): TransactionSpec | null {
   const src = state.sliceDoc();
   const parsed = parseStoryboard(src);
-  if (parsed.has_conflict_markers || !replacements.length) return null;
+  if (!replacements.length || blockMutationBlocked(parsed)) return null;
   const nl = nlOf(parsed);
-  const { rawBlocks, tail } = splitFixedTail(src, parsed.blocks);
+  const rawBlocks = parsed.blocks.map((b) => src.slice(b.from, b.to));
   let applied = 0;
   for (const rep of replacements) {
+    if (parsed.blocks.length !== rep.expected_block_count) continue;
     const block = parsed.blocks[rep.target_block_index];
-    if (!block || block.kind === 'blank') continue;
+    if (!block || block.kind === 'blank' || block.critic_crosses_boundary) continue;
+    if ((block.label ?? null) !== (rep.expected_label ?? null)) continue;
     const liveAsset = block.rough ? resolveAsset(docPath, block.rough.path) : null;
     if (rep.old_asset_path !== null && liveAsset !== rep.old_asset_path) continue;
     if (rep.old_asset_path === null && liveAsset !== null) continue;
@@ -377,5 +398,5 @@ export function buildRefreshTransaction(
     applied++;
   }
   if (!applied) return null;
-  return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, tail));
+  return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, ''));
 }

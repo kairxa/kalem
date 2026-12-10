@@ -7,9 +7,9 @@ use crate::core::project::Project;
 use crate::core::project::format::{KALEM_DIR, PROJECT_FILE};
 use crate::core::{Error, Result};
 
-const BASE_GUIDE_VERSION: u32 = 13;
+const BASE_GUIDE_VERSION: u32 = 14;
 pub const GUIDE_VERSION: u32 = BASE_GUIDE_VERSION + if cfg!(feature = "sync") { 14 } else { 0 };
-const ANDROID_GUIDE_VERSION: u32 = 10;
+const ANDROID_GUIDE_VERSION: u32 = 11;
 
 fn guide_stamp(android: bool, version: u32, android_version: u32) -> String {
     if android {
@@ -171,6 +171,16 @@ const EN: &[(&str, &str)] = &[
         "14-timeline.md",
         include_str!("../../resources/guide/en/14-timeline.md"),
     ),
+    #[cfg(not(target_os = "android"))]
+    (
+        "15-storyboard.md",
+        include_str!("../../resources/guide/en/15-storyboard.md"),
+    ),
+    #[cfg(target_os = "android")]
+    (
+        "15-storyboard.android.md",
+        include_str!("../../resources/guide/en/15-storyboard.android.md"),
+    ),
 ];
 
 const ID: &[(&str, &str)] = &[
@@ -312,6 +322,16 @@ const ID: &[(&str, &str)] = &[
     (
         "14-timeline.md",
         include_str!("../../resources/guide/id/14-timeline.md"),
+    ),
+    #[cfg(not(target_os = "android"))]
+    (
+        "15-storyboard.md",
+        include_str!("../../resources/guide/id/15-storyboard.md"),
+    ),
+    #[cfg(target_os = "android")]
+    (
+        "15-storyboard.android.md",
+        include_str!("../../resources/guide/id/15-storyboard.android.md"),
     ),
 ];
 
@@ -509,13 +529,14 @@ mod tests {
 
     #[test]
     #[cfg(not(feature = "sync"))]
-    fn the_default_guide_is_thirteen_base_scenes_at_base_stamp() {
+    fn the_default_guide_is_fourteen_base_scenes_at_base_stamp() {
         const { assert!(GUIDE_VERSION == BASE_GUIDE_VERSION) };
         for scenes in [EN, ID] {
-            assert_eq!(scenes.len(), 13);
+            assert_eq!(scenes.len(), 14);
             assert_eq!(scenes[6].0, "07-history.md");
             assert_eq!(scenes[11].0, "12-your-files.md");
             assert_eq!(scenes[12].0, "14-timeline.md");
+            assert_eq!(scenes[13].0, "15-storyboard.md");
             assert!(
                 scenes
                     .iter()
@@ -529,11 +550,12 @@ mod tests {
     fn the_sync_guide_uses_the_siblings_and_scene_13() {
         const { assert!(GUIDE_VERSION > BASE_GUIDE_VERSION) };
         for scenes in [EN, ID] {
-            assert_eq!(scenes.len(), 14);
+            assert_eq!(scenes.len(), 15);
             assert_eq!(scenes[6].0, "07-history.sync.md");
             assert_eq!(scenes[11].0, "12-your-files.sync.md");
             assert_eq!(scenes[12].0, "13-sync.md");
             assert_eq!(scenes[13].0, "14-timeline.md");
+            assert_eq!(scenes[14].0, "15-storyboard.md");
         }
     }
 
@@ -641,6 +663,7 @@ mod tests {
             ("11-compile.md", "11-compile.android.md"),
             ("12-your-files.md", "12-your-files.android.md"),
             ("12-your-files.sync.md", "12-your-files.sync.android.md"),
+            ("15-storyboard.md", "15-storyboard.android.md"),
         ];
         for lang in ["en", "id"] {
             for (desktop_file, android_file) in variants {

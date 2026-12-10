@@ -7,8 +7,8 @@
   import { editorSession } from '../../stores/editorSession.svelte';
   import { ui } from '../../stores/ui.svelte';
   import {
+    formatLineForSheet,
     formatSheet,
-    stripLetteringMarkup,
     type SpreadLayout,
     type StoryboardDoc,
   } from '../../storyboard/index';
@@ -47,11 +47,8 @@
     const lines: string[] = [];
     for (const p of blk.panels) {
       for (const ln of p.lines) {
-        if (mode === 'lettering' && ln.kind !== 'dialogue' && ln.kind !== 'caption' && ln.kind !== 'sfx') {
-          continue;
-        }
-        const clean = stripLetteringMarkup(ln.text);
-        lines.push(ln.speaker ? `${ln.speaker}: ${clean}` : clean);
+        const formatted = formatLineForSheet(ln, mode);
+        if (formatted !== null) lines.push(formatted);
       }
     }
     return lines.join('\n');
@@ -140,9 +137,8 @@
                 </div>
                 {#each blk.panels as panel, pIdx (pIdx)}
                   {#each panel.lines as ln, lIdx (lIdx)}
-                    {#if mode === 'full' || ln.kind === 'dialogue' || ln.kind === 'caption' || ln.kind === 'sfx'}
-                      {@const clean = stripLetteringMarkup(ln.text)}
-                      {@const out = ln.speaker ? `${ln.speaker}: ${clean}` : clean}
+                    {@const out = formatLineForSheet(ln, mode)}
+                    {#if out !== null}
                       <button
                         type="button"
                         class="bubble-row"

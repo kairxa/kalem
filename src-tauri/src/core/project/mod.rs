@@ -1642,10 +1642,7 @@ impl Inner {
         let is_folder = node.kind() == NodeKind::Folder;
         let in_step = self.dates_in_step(id, patch)?;
         let mut effective = in_step.unwrap_or_else(|| patch.clone());
-        if is_folder {
-            effective.doc_type = None;
-            effective.comic = None;
-        }
+        self.normalize_doc_type_patch(id, is_folder, &mut effective)?;
         self.edit_front(id, &path, |f| f.apply(&effective))?;
         self.refresh(id)?;
         self.store.meta_of(id)

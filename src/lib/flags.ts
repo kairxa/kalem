@@ -12,11 +12,6 @@ const FLAGS = {
     purpose: 'Proves the registry works; no behaviour reads it.',
     removeBy: 'kept as the registry contract fixture for flag unit tests.',
   },
-  storyboard: {
-    default: false,
-    purpose: 'Manga & Comic Storyboard UI (M3–M4 staging; removed in M5 before 0.2.0 ships).',
-    removeBy: '0.2.0 M5.',
-  },
 } as const satisfies Record<string, FlagDef>;
 
 export type FlagName = keyof typeof FLAGS;
