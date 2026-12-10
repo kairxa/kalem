@@ -18,6 +18,7 @@ export interface SketchShortcutHandlers {
   redo: () => void;
   setSpaceDown: (down: boolean) => void;
   onEscape: () => void;
+  focusSheet?: () => void;
 }
 
 const TOOL_KEYS: Record<string, SketchToolKind> = {
@@ -76,9 +77,35 @@ function handleSingleKeyShortcut(key: string, handlers: SketchShortcutHandlers):
   return true;
 }
 
-export function handleSketchKeydown(e: KeyboardEvent, handlers: SketchShortcutHandlers): void {
+function handleEditableKey(e: KeyboardEvent, handlers: SketchShortcutHandlers): void {
+  if (e.key.toLowerCase() !== 'escape') return;
+  e.preventDefault();
   e.stopPropagation();
-  const mod = e.metaKey || e.ctrlKey;
+  (e.target as HTMLElement).blur();
+  handlers.focusSheet?.();
+}
+
+function handleModKey(e: KeyboardEvent, key: string, handlers: SketchShortcutHandlers): boolean {
+  if (key === 'z') {
+    e.preventDefault();
+    if (e.shiftKey) handlers.redo();
+    else handlers.undo();
+    return true;
+  }
+  if (key === 'y') {
+    e.preventDefault();
+    handlers.redo();
+    return true;
+  }
+  return false;
+}
+
+export function handleSketchKeydown(e: KeyboardEvent, handlers: SketchShortcutHandlers): void {
+  if (isEditableTarget(e.target)) {
+    handleEditableKey(e, handlers);
+    return;
+  }
+  e.stopPropagation();
   const key = e.key.toLowerCase();
   if (e.code === 'Space') {
     const tag = (e.target as HTMLElement | null)?.tagName;
@@ -93,19 +120,8 @@ export function handleSketchKeydown(e: KeyboardEvent, handlers: SketchShortcutHa
     handlers.onEscape();
     return;
   }
-  if (mod && key === 'z') {
-    e.preventDefault();
-    if (e.shiftKey) handlers.redo();
-    else handlers.undo();
-    return;
-  }
-  if (mod && key === 'y') {
-    e.preventDefault();
-    handlers.redo();
-    return;
-  }
-  if (mod || e.altKey || isEditableTarget(e.target)) return;
-  if (handleSingleKeyShortcut(key, handlers)) {
-    e.preventDefault();
-  }
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && handleModKey(e, key, handlers)) return;
+  if (mod || e.altKey) return;
+  if (handleSingleKeyShortcut(key, handlers)) e.preventDefault();
 }

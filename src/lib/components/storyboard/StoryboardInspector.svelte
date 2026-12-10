@@ -6,7 +6,7 @@
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
   import { findPairMergeLead } from '../../storyboard/boardNav';
-  import { parseStoryboard, type PageBlock, type SpreadLayout, type StoryboardDoc } from '../../storyboard/index';
+  import type { PageBlock, SpreadLayout, StoryboardDoc } from '../../storyboard/index';
   import {
     flushPendingLabelDraft,
     loadSyncedLabel,
@@ -24,15 +24,15 @@
     runSplitSpreadAction,
   } from '../../storyboard/inspectorSpread';
   import {
-    blockMutationBlocked,
     buildAddBlockSpec,
     buildReorderBlockSpec,
     buildUpdateBlockSpec,
-    extractBlockBodyText,
     type UpdateBlockOutcome,
   } from '../../storyboard/mutations';
+  import { panelDrafts } from '../../storyboard/panelDrafts.svelte';
   import { remapReorderIndex, storyboardStore } from '../../storyboard/store.svelte';
   import Icon from '../ui/Icon.svelte';
+  import PanelNotesEditor from './PanelNotesEditor.svelte';
 
   let {
     docId,
@@ -157,7 +157,6 @@
     applyLabelSync(switched, remapped, idx, kind, liveLabel);
   });
 
-  const blockedReason = $derived(block ? blockMutationBlocked(parsed, [block.index]) : null);
   const roughIsSketch = $derived(Boolean(block?.rough && storyboardStore.isSketchPath(block.rough.path)));
   const mergeLeadIndex = $derived(block ? findPairMergeLead(spreadLayout, block.index) : null);
   const isStraddle = $derived(Boolean(block && spreadLayout.straddle_blocks.includes(block.index)));
@@ -221,33 +220,45 @@
     });
   }
 
-  function toggleReveal(): void {
+  async function toggleReveal(): Promise<void> {
     if (!block) return;
-    void runEdit((state) =>
+    await panelDrafts.flushDoc(docId);
+    const ok = await runEdit((state) =>
       buildUpdateBlockSpec(state, block.index, { hasReveal: !block.has_reveal }),
+    );
+    if (ok) panelDrafts.bumpForceSync();
+  }
+
+  async function selectPage(idx: number): Promise<void> {
+    await panelDrafts.flushDoc(docId);
+    onselect(idx);
+  }
+
+  async function openSketch(): Promise<void> {
+    if (!block || block.kind === 'blank') return;
+    await panelDrafts.flushDoc(docId);
+    storyboardStore.requestSketchForBlock(
+      docId,
+      docPath,
+      block.index,
+      format,
+      block.rough?.path ?? null,
     );
   }
 
-  async function addPanelAndJump(): Promise<void> {
-    if (!block || block.kind === 'blank') return;
-    const idx = block.index;
-    const ok = await runEdit((state) => {
-      const src = state.sliceDoc();
-      const cur = parseStoryboard(src).blocks[idx];
-      if (!cur || cur.kind === 'blank') return null;
-      const existing = extractBlockBodyText(src, cur, '\n');
-      const nextBody = existing.trim().length ? `${existing.trimEnd()}\n\n### Panel\n` : '### Panel\n';
-      return buildUpdateBlockSpec(state, idx, {
-        bodyText: nextBody,
-        expectedBodyText: existing,
-      });
-    }, [idx]);
-    if (ok) {
-      const freshBody = editorSession.bodyOf(docId) ?? '';
-      const latest = parseStoryboard(freshBody).blocks[idx];
-      const lastPanel = latest?.panels[latest.panels.length - 1];
-      await storyboardStore.jumpToScript(docId, idx, lastPanel ? lastPanel.to : latest?.to);
-    }
+  async function openChapterNotes(): Promise<void> {
+    await panelDrafts.flushDoc(docId);
+    ui.revealComicScript(docId, 'notes');
+    await tick();
+    const syn = document.querySelector<HTMLElement>('[data-testid="inspector-synopsis"]');
+    if (syn) syn.focus();
+    else editorSession.focus();
+  }
+
+  async function openFullScript(): Promise<void> {
+    await panelDrafts.flushDoc(docId);
+    if (block) await storyboardStore.jumpToScript(docId, block.index);
+    else storyboardStore.setMode('script');
   }
 
   async function runWithRemap(
@@ -257,6 +268,7 @@
   ): Promise<void> {
     if (lastSnap) stashLabelDraft(lastSnap, labelDraft, labelBase);
     clearLabelTimer();
+    await panelDrafts.flushDoc(docId);
     if (await edit()) {
       storyboardStore.remapHeldDrafts(docId, remap);
       onselect(nextIdx);
@@ -298,6 +310,7 @@
   }
 
   async function executeMergeSpread(leadIdx: number, a: PageBlock, b: PageBlock): Promise<void> {
+    await panelDrafts.flushDoc(docId);
     await runMergeSpreadAction(docId, docPath, format, leadIdx, a, b, runEdit, (nextIdx) => {
       onselect(nextIdx);
     });
@@ -317,6 +330,7 @@
 
   async function splitSpread(): Promise<void> {
     if (!block || block.kind !== 'spread') return;
+    await panelDrafts.flushDoc(docId);
     await runSplitSpreadAction(docId, docPath, block, runEdit, (nextIdx) => {
       onselect(nextIdx);
     });
@@ -325,6 +339,7 @@
   async function deletePage(): Promise<void> {
     if (!block) return;
     moreOpen = false;
+    await panelDrafts.flushDoc(docId);
     await runDeletePageAction(docId, parsed.blocks.length, block.index, runEdit, (nextIdx) => {
       onselect(nextIdx);
     });
@@ -363,7 +378,7 @@
             title={t('storyboard.prevPage')}
             disabled={block.index === 0}
             data-testid="inspector-prev-page"
-            onclick={() => onselect(block.index - 1)}
+            onclick={() => void selectPage(block.index - 1)}
           >‹</button>
           <button
             type="button"
@@ -372,7 +387,7 @@
             title={t('storyboard.nextPage')}
             disabled={block.index >= parsed.blocks.length - 1}
             data-testid="inspector-next-page"
-            onclick={() => onselect(block.index + 1)}
+            onclick={() => void selectPage(block.index + 1)}
           >›</button>
           {#if onclose}
             <button
@@ -393,22 +408,14 @@
             type="button"
             class="btn primary"
             data-testid="inspector-sketch-btn"
-            onclick={() =>
-              storyboardStore.requestSketchForBlock(
-                docId,
-                docPath,
-                block.index,
-                format,
-                block.rough?.path ?? null,
-              )
-            }
+            onclick={() => void openSketch()}
           ><Icon name="pen" size={13} /><span>{roughIsSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</span></button>
           <label class="check-row" title={t('storyboard.revealTooltip')}>
             <input
               type="checkbox"
               checked={block.has_reveal}
               data-testid="inspector-reveal-toggle"
-              onchange={toggleReveal}
+              onchange={() => void toggleReveal()}
             />
             <span>{t('storyboard.revealToggle')}</span>
           </label>
@@ -524,38 +531,13 @@
         </div>
       {/if}
 
-      {#if block.kind !== 'blank'}
-        <div class="panels-sec">
-          <div class="panels-head">
-            <span class="panels-label">{t('storyboard.panelsCount', { count: block.panels.length })}</span>
-            <button
-              type="button"
-              class="mini-btn"
-              data-testid="inspector-add-panel"
-              disabled={blockedReason !== null}
-              onclick={() => void addPanelAndJump()}
-            >{t('storyboard.addPanel')}</button>
-          </div>
-
-          {#if block.panels.length > 0}
-            <div class="panels-list" data-testid="inspector-panels-list">
-              {#each block.panels as panel, pIdx (pIdx)}
-                {@const first = panel.lines[0]}
-                <button
-                  type="button"
-                  class="panel-row"
-                  data-testid={`inspector-panel-${panel.index}`}
-                  onclick={() => void storyboardStore.jumpToScript(docId, block.index, panel.from)}
-                >
-                  <span class="panel-num">{t('storyboard.panelShort', { n: panel.index + 1 })}</span>
-                  <span class="panel-txt">
-                    {#if first?.speaker}<strong>{first.speaker}:</strong> {/if}{first?.text || t('storyboard.panelEmpty')}
-                  </span>
-                </button>
-              {/each}
-            </div>
-          {/if}
-        </div>
+      {#if block.kind !== 'blank' && storyboardStore.sketchTarget === null}
+        <PanelNotesEditor
+          {docId}
+          {parsed}
+          {block}
+          onopenscript={() => void openFullScript()}
+        />
       {/if}
     </div>
   {/if}
@@ -565,19 +547,13 @@
       type="button"
       class="foot-link"
       data-testid="studio-chapter-notes"
-      onclick={async () => {
-        ui.revealComicScript(docId, 'notes');
-        await tick();
-        const syn = document.querySelector<HTMLElement>('[data-testid="inspector-synopsis"]');
-        if (syn) syn.focus();
-        else editorSession.focus();
-      }}
+      onclick={() => void openChapterNotes()}
     ><span>{t('storyboard.chapterNotes')}</span><span aria-hidden="true">→</span></button>
     <button
       type="button"
       class="foot-link"
       data-testid="studio-full-script"
-      onclick={() => (block ? void storyboardStore.jumpToScript(docId, block.index) : storyboardStore.setMode('script'))}
+      onclick={() => void openFullScript()}
     ><span>{t('storyboard.sheetFull')}</span><span aria-hidden="true">→</span></button>
   </footer>
 </aside>
@@ -724,76 +700,6 @@
     font-size: 0.78rem;
     color: var(--ink-2);
   }
-  .panels-sec {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .panels-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .panels-label {
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-3);
-  }
-  .mini-btn {
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    background: var(--bg);
-    color: var(--ink-2);
-    padding: 3px 8px;
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.74rem;
-  }
-  .mini-btn:hover:not(:disabled) {
-    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
-    color: var(--ink);
-  }
-  .panels-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .panel-row {
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    background: var(--bg);
-    color: var(--ink);
-    padding: 7px 9px;
-    text-align: left;
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.78rem;
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
-  .panel-row:hover {
-    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
-  }
-  .panel-num {
-    font-family: ui-monospace, monospace;
-    font-size: 0.7rem;
-    color: var(--ink-3);
-    flex-shrink: 0;
-  }
-  .panel-txt {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--ink-2);
-  }
-  .panel-txt strong {
-    color: var(--ink);
-    font-weight: 600;
-  }
   .studio-foot {
     padding: 8px 16px;
     border-top: 1px solid var(--line);
@@ -886,8 +792,6 @@
   }
   .icon-btn:focus-visible,
   .label-input:focus-visible,
-  .mini-btn:focus-visible,
-  .panel-row:focus-visible,
   .foot-link:focus-visible,
   .btn:focus-visible,
   .insp-menu button:focus-visible {

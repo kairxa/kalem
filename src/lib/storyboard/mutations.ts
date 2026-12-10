@@ -1,4 +1,4 @@
-import { Text, type EditorState, type TransactionSpec } from '@codemirror/state';
+import { Text, Transaction, type EditorState, type TransactionSpec } from '@codemirror/state';
 import { resolveAsset } from '../assets';
 import type { RefreshReplacement } from '../ipc/types/RefreshReplacement';
 import { parseBlockHeader, parsePanelHeader } from './classify';
@@ -57,6 +57,16 @@ function containsUnmaskedBlockHeader(text: string): boolean {
   return false;
 }
 
+export function containsUnmaskedPanelHeader(text: string): boolean {
+  const lines = splitLines(text, 0);
+  const mask = buildMask(text, lines, 0);
+  for (const ln of lines) {
+    if (ln.from < mask.masked.length && mask.masked[ln.from] === 1) continue;
+    if (parsePanelHeader(ln.text) !== null) return true;
+  }
+  return false;
+}
+
 function hasUnclosedConstruct(text: string): boolean {
   if (!text) return false;
   const sep = text.endsWith('\n') ? '' : '\n';
@@ -67,7 +77,7 @@ function hasUnclosedConstruct(text: string): boolean {
   return sentinel !== undefined && sentinel.from < mask.masked.length && mask.masked[sentinel.from] === 1;
 }
 
-function bodyTextIssue(text: string): BodyTextIssue | null {
+export function bodyTextIssue(text: string): BodyTextIssue | null {
   const normalized = text.replace(/\r\n|\r/g, '\n');
   if (containsUnmaskedBlockHeader(normalized)) return 'block_header';
   if (hasUnclosedConstruct(normalized)) return 'unclosed_block';
@@ -89,7 +99,7 @@ function replaceDocDiff(state: EditorState, nextText: string): TransactionSpec |
   return { changes: [{ from: start, to: endA, insert: Text.of(next.slice(start, endB).split('\n')) }] };
 }
 
-function splitChapterEndTail(lastRaw: string): { editable: string; suffix: string } {
+export function splitChapterEndTail(lastRaw: string): { editable: string; suffix: string } {
   const lines = splitLines(lastRaw, 0);
   const mask = buildMask(lastRaw, lines, 0);
   let lastPanelIdx = 0;
@@ -306,6 +316,7 @@ export function buildSplitSpreadSpec(
 export interface SetRoughOpts {
   expectedRough?: string | null;
   underlayPath?: string | null;
+  addToHistory?: boolean;
 }
 
 export function buildSetRoughSpec(
@@ -334,7 +345,11 @@ export function buildSetRoughSpec(
     roughPath: relPath,
     underlayPath: nextUnderlay,
   });
-  return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, ''));
+  const spec = replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, ''));
+  if (!spec) return null;
+  return opts?.addToHistory === false
+    ? { ...spec, annotations: Transaction.addToHistory.of(false) }
+    : spec;
 }
 
 interface UpdateBlockPatch {
@@ -343,6 +358,8 @@ interface UpdateBlockPatch {
   hasReveal?: boolean;
   bodyText?: string;
   expectedBodyText?: string;
+  expectedPanelCount?: number;
+  userEvent?: string;
   onOutcome?: (outcome: UpdateBlockOutcome, savedBody?: string, savedLabel?: string | null) => void;
 }
 
@@ -358,9 +375,10 @@ function validateUpdatePreconditions(
   if (patch.expectedLabel !== undefined && (block.label ?? null) !== patch.expectedLabel) {
     return 'stale';
   }
+  const isLast = blockIndex === parsed.blocks.length - 1;
   const liveLf =
     patch.bodyText !== undefined || patch.expectedBodyText !== undefined
-      ? extractBlockBodyText(src, block, '\n')
+      ? extractBlockBodyText(src, block, '\n', isLast)
       : undefined;
   if (patch.expectedBodyText !== undefined && liveLf !== patch.expectedBodyText) {
     return 'stale';
@@ -384,30 +402,38 @@ export function buildUpdateBlockSpec(
   if (typeof check === 'string') return report(check);
   const { block, liveLf } = check;
   const nl = nlOf(parsed);
-  const rawBlocks = parsed.blocks.map((b) => src.slice(b.from, b.to));
+  const { rawBlocks, tail } = splitFixedTail(src, parsed.blocks);
   rawBlocks[blockIndex] = rebuildBlockRaw(rawBlocks[blockIndex], block, nl, {
     label: patch.label !== undefined ? (patch.label?.trim() || null) : undefined,
     hasReveal: patch.hasReveal,
     bodyOverride: patch.bodyText,
   });
-  const nextText = rebuildDoc(parsed, rawBlocks, '');
+  const nextText = rebuildDoc(parsed, rawBlocks, tail);
   const nextDoc = parseStoryboard(nextText);
-  if (hasStructuralRegression(parsed, nextDoc)) {
+  const nextBlock = nextDoc.blocks[blockIndex];
+  if (
+    hasStructuralRegression(parsed, nextDoc) ||
+    (patch.expectedPanelCount !== undefined && nextBlock?.panels.length !== patch.expectedPanelCount)
+  ) {
     return report('invalid');
   }
+  const isLast = blockIndex === nextDoc.blocks.length - 1;
   const savedBody =
     patch.bodyText !== undefined
-      ? extractBlockBodyText(nextText, nextDoc.blocks[blockIndex], '\n')
+      ? extractBlockBodyText(nextText, nextBlock, '\n', isLast)
       : undefined;
-  const savedLabel = nextDoc.blocks[blockIndex]?.label ?? null;
+  const savedLabel = nextBlock?.label ?? null;
   const spec = replaceDocDiff(state, nextText);
   if (!spec) return report('noop', liveLf, block.label ?? null);
   patch.onOutcome?.('applied', savedBody, savedLabel);
-  return spec;
+  return patch.userEvent
+    ? { ...spec, annotations: Transaction.userEvent.of(patch.userEvent) }
+    : spec;
 }
 
-export function extractBlockBodyText(src: string, block: PageBlock, nl: string): string {
-  const slice = src.slice(block.from, block.to);
+export function extractBlockBodyText(src: string, block: PageBlock, nl: string, isLastBlock = false): string {
+  const raw = src.slice(block.from, block.to);
+  const slice = isLastBlock ? splitChapterEndTail(raw).editable : raw;
   return stripHeadingAndRoughLines(slice).restLines.join(nl).trimEnd();
 }
 

@@ -147,7 +147,7 @@ test.describe('Storyboard M3 desktop workbench', () => {
       '## Page — Intro\r\n\r\n### Panel\r\nWide shot.\r\n\r\n' +
       '## Page — Setup\r\n\r\n### Panel\r\nClose up.\r\n\r\n' +
       '## Spread — Reveal\r\n\r\n### Panel\r\n[reveal] Big impact.\r\n\r\n' +
-      '## Page — After\r\n\r\n### Panel\r\nREN: Quiet.\r\n';
+      '## Page — After\r\n\r\n### Panel\r\nREN: Quiet.\r\n\r\n## Notes\r\n\r\nAuthor chapter note.\r\n\r\n[^1]: End footnote.\r\n';
     await mock.externalEdit(page, docId, crlfDoc);
 
     await expect(page.getByTestId('storyboard-board')).toBeVisible();
@@ -184,8 +184,49 @@ test.describe('Storyboard M3 desktop workbench', () => {
     expect(savedBody).toContain('\r\n');
     expect(savedBody.replace(/\r\n/g, '')).not.toContain('\n');
 
-    await expect(page.getByTestId('inspector-panels-list')).toBeVisible();
-    await page.getByTestId('inspector-panel-0').click();
+    await expect(page.getByTestId('panel-notes-editor')).toBeVisible();
+    await expect(page.getByTestId('panel-page-notes')).toHaveCount(0);
+    const p0 = page.getByTestId('panel-textarea-0');
+    await p0.click();
+    await p0.fill('');
+    await p0.pressSequentially('Wide shot of the ');
+    await page.waitForTimeout(420);
+    await p0.pressSequentially('rain.');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(420);
+    await p0.pressSequentially('REN: Quietly watching.');
+    await expect(p0).toHaveValue('Wide shot of the rain.\nREN: Quietly watching.');
+    await p0.blur();
+    await expect.poll(() => mock.body(page, 'Chapter 1')).toContain('Wide shot of the rain.\r\nREN: Quietly watching.');
+
+    await p0.click();
+    await page.keyboard.press('ControlOrMeta+Enter');
+    const p1 = page.getByTestId('panel-textarea-1');
+    await expect(p1).toBeFocused();
+    await p1.fill('SFX: KATA-KATA');
+    await p1.blur();
+    await expect.poll(() => mock.body(page, 'Chapter 1')).toContain('SFX: KATA-KATA');
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+
+    await page.getByTestId('panel-delete-1').click();
+    await expect(page.getByTestId('panel-card-1')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId('panel-card-1')).toBeVisible();
+    await expect(page.getByTestId('panel-textarea-1')).toHaveValue('SFX: KATA-KATA');
+
+    await page.getByTestId('storyboard-card-5').click();
+    const lastP0 = page.getByTestId('panel-textarea-0');
+    await lastP0.fill('Finale beat.');
+    await lastP0.blur();
+    await page.getByTestId('inspector-add-panel').click();
+    await expect.poll(() => mock.body(page, 'Chapter 1')).toContain('Finale beat.');
+    const tailBody = (await mock.body(page, 'Chapter 1')) ?? '';
+    expect(tailBody).toContain('## Notes\r\n\r\nAuthor chapter note.');
+    expect(tailBody).toContain('[^1]: End footnote.');
+    expect(tailBody.replace(/\r\n/g, '')).not.toContain('\n');
+    await page.getByTestId('storyboard-card-3').click();
+
+    await page.getByTestId('studio-full-script').click();
     await expect(page.getByTestId('storyboard-board')).toHaveCount(0);
     await expect(page.getByTestId('comic-margin-panel')).toBeVisible();
     await expect(page.getByTestId('margin-chapter-rhythm')).toBeVisible();

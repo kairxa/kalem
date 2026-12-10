@@ -4,6 +4,7 @@ import { ipc, KalemError, type CombineMode, type SketchConflictCopy, type Sketch
 import type { SketchLayerId } from '../ipc/types/SketchLayerId';
 import { isSyncPending, type SketchFlushOptions } from '../stores/sketchFlush';
 import { later } from '../timers';
+import type { PageBlock } from './index';
 import { aspectForFormat, cloneSketchDoc, createEmptySketchDoc, isValidSketchRelPath, normalizeTombstones } from './sketch';
 import { SketchHistory, type SketchCommand } from './sketchFrames';
 import * as ops from './sketchSessionOps';
@@ -52,12 +53,10 @@ export class SketchSession {
   #discardUntil = 0;
   #history = new SketchHistory();
 
-  get isSyncWaiting(): boolean {
-    return isSyncPending();
-  }
-
-  get hasBlockingConflict(): boolean {
-    return this.liveConflict;
+  get isSyncWaiting(): boolean { return isSyncPending(); }
+  get hasBlockingConflict(): boolean { return this.liveConflict; }
+  refreshBlockFingerprint(block: PageBlock | null): void {
+    if (block && block.kind !== 'blank') this.#meta.blockFingerprint = fingerprintBlock(block);
   }
 
   #clearUiState(): void {
@@ -470,6 +469,7 @@ export class SketchSession {
   }
 
   async #runFlush(opts: SketchFlushOptions): Promise<boolean> {
+    await ops.flushPanelDrafts(this.#meta.docId);
     if (this.status !== 'ready' || !this.doc) return true;
     this.#cancelTimer();
     if (!this.dirty && !this.#inflight) return this.#settleCleanFlush();
@@ -530,9 +530,7 @@ export class SketchSession {
   async resolveLive(mode: CombineMode): Promise<boolean> {
     return this.doc
       ? this.#runResolution((relPath, isActive) =>
-          this.doc
-            ? ops.resolveLiveSketchIpc(relPath, this.doc, this.liveConflictDiskHash, mode, isActive)
-            : Promise.resolve(null),
+          this.doc ? ops.resolveLiveSketchIpc(relPath, this.doc, this.liveConflictDiskHash, mode, isActive) : Promise.resolve(null),
         )
       : false;
   }

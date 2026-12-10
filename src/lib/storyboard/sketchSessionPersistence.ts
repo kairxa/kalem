@@ -239,6 +239,7 @@ async function linkForUnmount(
       buildSetRoughSpec(state, snap.blockIndex, pending.link, {
         expectedRough: snap.expectedRoughRaw,
         underlayPath: snap.underlayRaw,
+        addToHistory: false,
       }),
     () => project.session === snap.sessionId,
   );

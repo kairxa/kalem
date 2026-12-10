@@ -7,14 +7,17 @@
   import type { SketchLayerId } from '../../ipc/types/SketchLayerId';
   import type { SketchSize } from '../../ipc/types/SketchSize';
   import { isMobileOs } from '../../platform';
+  import { editorSession } from '../../stores/editorSession.svelte';
   import { ui } from '../../stores/ui.svelte';
-  import type { PageBlock, SpreadLayout, StoryboardDoc } from '../../storyboard/index';
+  import { parseStoryboard, type PageBlock, type SpreadLayout, type StoryboardDoc } from '../../storyboard/index';
+  import { panelDrafts } from '../../storyboard/panelDrafts.svelte';
   import { SKETCH_PALETTE } from '../../storyboard/sketch';
   import type { SketchCommand } from '../../storyboard/sketchFrames';
   import { fingerprintBlock, SketchSession } from '../../storyboard/sketchSession.svelte';
   import { handleSketchKeydown, stepSketchSize } from '../../storyboard/sketchShortcuts';
   import { storyboardStore, toRelativeRoughLink, type SketchTarget } from '../../storyboard/store.svelte';
   import Icon, { type IconName } from '../ui/Icon.svelte';
+  import PanelNotesEditor from './PanelNotesEditor.svelte';
   import SketchCanvas, { type SketchTool } from './SketchCanvas.svelte';
   import SketchHelpPopover from './SketchHelpPopover.svelte';
   import SketchPhoneLayerSheet from './SketchPhoneLayerSheet.svelte';
@@ -227,9 +230,16 @@
     session.commitCommand(cmd);
   }
 
+  function refreshFingerprintAfterPanelEdit(): void {
+    const freshBody = editorSession.bodyOf(effectiveTarget.docId) ?? '';
+    const latest = parseStoryboard(freshBody).blocks[effectiveTarget.blockIndex] ?? null;
+    session.refreshBlockFingerprint(latest);
+  }
+
   async function requestClose(): Promise<boolean> {
     if (closingPromise) return closingPromise;
     closingPromise = (async () => {
+      await panelDrafts.flushDoc(effectiveTarget.docId);
       const ok = await session.flush({ closing: true, allowDiscard: true });
       if (!ok || session.hasBlockingConflict) {
         return false;
@@ -252,6 +262,7 @@
   async function navigateBlock(nextIndex: number | null): Promise<void> {
     if (nextIndex === null) return;
     closePopovers();
+    await panelDrafts.flushDoc(effectiveTarget.docId);
     const ok = await session.flush({ closing: false });
     if (!ok || session.hasBlockingConflict) return;
     storyboardStore.selectedBlock = nextIndex;
@@ -310,6 +321,7 @@
       redo: () => session.redo(),
       setSpaceDown: (down) => (spaceDown = down),
       onEscape: () => unwindOrClose(),
+      focusSheet: () => sheetEl?.focus({ preventScroll: true }),
     });
   }
 
@@ -430,15 +442,15 @@
         type="button"
         class="sk-ghost"
         class:active={scriptOpen}
-        aria-label={t('storyboard.modeScript')}
-        title={t('storyboard.modeScript')}
+        aria-label={t('storyboard.panels')}
+        title={t('storyboard.panels')}
         aria-expanded={scriptOpen}
         data-testid="sketch-script-toggle"
         onclick={() => {
           closePopovers();
           scriptOpen = !scriptOpen;
         }}
-      ><Icon name="script" size={14} /><span class="desktop-label">{t('storyboard.modeScript')}</span></button>
+      ><Icon name="script" size={14} /><span class="desktop-label">{t('storyboard.panelsCount', { count: currentBlock?.panels.length ?? 0 })}</span></button>
 
       <div class="sk-pop-wrap desktop-only">
         <button
@@ -745,8 +757,8 @@
       {/if}
     </main>
 
-    {#if scriptOpen && currentBlock}
-      <aside class="sk-script" aria-label={t('storyboard.modeScript')} data-testid="sketch-script-panel">
+    {#if scriptOpen && currentBlock && currentBlock.kind !== 'blank'}
+      <aside class="sk-script" aria-label={t('storyboard.panels')} data-testid="sketch-script-panel">
         <div class="sk-script-head">
           <strong>{folioHeading}</strong>
           <button
@@ -754,17 +766,17 @@
             class="sk-btn"
             data-testid="sketch-edit-script"
             onclick={() => void editScript()}
-          >{t('storyboard.sketchEditScript')}</button>
+          ><span>{t('storyboard.sheetFull')}</span><span aria-hidden="true">→</span></button>
         </div>
         <div class="sk-script-body">
-          {#each currentBlock.panels as panel, pIdx (pIdx)}
-            <div class="sk-panel">
-              <div class="sk-panel-head">{t('storyboard.panelHeading', { n: panel.index + 1 })}</div>
-              {#each panel.lines as ln, lIdx (lIdx)}
-                <div class="sk-panel-line">{ln.speaker ? `${ln.speaker}: ${ln.text}` : ln.text}</div>
-              {/each}
-            </div>
-          {/each}
+          <PanelNotesEditor
+            docId={effectiveTarget.docId}
+            {parsed}
+            block={currentBlock}
+            compact
+            oncommit={refreshFingerprintAfterPanelEdit}
+            onopenscript={() => void editScript()}
+          />
         </div>
       </aside>
     {/if}
@@ -1129,7 +1141,7 @@
     gap: 8px;
   }
   .sk-script {
-    width: 300px;
+    width: 340px;
     flex-shrink: 0;
     border-left: 1px solid var(--line);
     background: var(--bg-rail);
@@ -1149,24 +1161,6 @@
     flex: 1 1 auto;
     overflow-y: auto;
     padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .sk-panel {
-    padding: 7px 9px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--bg);
-    font-size: 0.8rem;
-  }
-  .sk-panel-head {
-    font-size: 0.72rem;
-    color: var(--ink-3);
-    margin-bottom: 4px;
-  }
-  .sk-panel-line {
-    line-height: 1.45;
   }
   .dot {
     border-radius: 999px;

@@ -510,6 +510,39 @@ describe('storyboard AST, underlay transition table, split/merge, and CM6 plugin
     handleSketchKeydown(ev, handlers);
     expect(events.length).toBe(before);
 
+    let focusedSheet = 0;
+    let blurred = 0;
+    const ta = document.createElement('textarea');
+    ta.blur = () => { blurred++; };
+    const handlersWithSheet = { ...handlers, focusSheet: () => { focusedSheet++; } };
+    for (const init of [
+      { key: 'z', ctrlKey: true },
+      { key: 'y', ctrlKey: true },
+      { key: 'Enter', ctrlKey: true },
+      { key: ' ', code: 'Space' },
+      { key: 'p' },
+    ]) {
+      const e = new KeyboardEvent('keydown', { ...init, cancelable: true });
+      let stopped = false;
+      e.stopPropagation = () => { stopped = true; };
+      Object.defineProperty(e, 'target', { value: ta });
+      handleSketchKeydown(e, handlersWithSheet);
+      expect(e.defaultPrevented).toBe(false);
+      expect(stopped).toBe(false);
+    }
+    expect(events.length).toBe(before);
+
+    const escEv = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    let escStopped = false;
+    escEv.stopPropagation = () => { escStopped = true; };
+    Object.defineProperty(escEv, 'target', { value: ta });
+    handleSketchKeydown(escEv, handlersWithSheet);
+    expect(escEv.defaultPrevented).toBe(true);
+    expect(escStopped).toBe(true);
+    expect(blurred).toBe(1);
+    expect(focusedSheet).toBe(1);
+    expect(events.length).toBe(before);
+
     const concaveDoc = createEmptySketchDoc('page', 'manga_b5', 'sk-112233445566');
     concaveDoc.frames.push({
       id: 'f-0194f1a2b300000000000701',

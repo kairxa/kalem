@@ -6,6 +6,7 @@ import { project } from '../stores/project.svelte';
 import type { SketchFlushOptions } from '../stores/sketchFlush';
 import { ui } from '../stores/ui.svelte';
 import { buildSetRoughSpec } from './mutations';
+import { panelDrafts } from './panelDrafts.svelte';
 import { aspectForFormat, cloneSketchDoc, createEmptySketchDoc } from './sketch';
 import {
   ensurePendingCreated,
@@ -101,6 +102,10 @@ export function syncLoadedPreview(relPath: string, res: SketchReadResult): void 
   storyboardStore.updateSketchPreview(relPath, res.rev_hash, res.sketch);
 }
 
+export async function flushPanelDrafts(docId: string): Promise<void> {
+  if (docId) await panelDrafts.flushDoc(docId);
+}
+
 export interface SessionLinkContext {
   docId: string;
   docPath: string;
@@ -147,6 +152,7 @@ export async function linkSketchForPersist(
       buildSetRoughSpec(state, ctx.blockIndex, pending.link, {
         expectedRough: ctx.expectedRoughRaw,
         underlayPath: ctx.underlayRaw,
+        addToHistory: false,
       }),
     () => project.session === ctx.sessionId,
   );
@@ -188,6 +194,7 @@ export async function clearUnderlayInMarkdown(
       buildSetRoughSpec(state, blockIndex, link, {
         expectedRough: expectedRoughRaw,
         underlayPath: null,
+        addToHistory: false,
       }),
     () => project.session === sessionId,
   );
@@ -203,7 +210,11 @@ export async function removeMissingLinkInMarkdown(
 ): Promise<boolean> {
   const ok = await editorSession.edit(
     docId,
-    (state) => buildSetRoughSpec(state, blockIndex, null, { expectedRough: expectedRoughRaw }),
+    (state) =>
+      buildSetRoughSpec(state, blockIndex, null, {
+        expectedRough: expectedRoughRaw,
+        addToHistory: false,
+      }),
     () => project.session === sessionId,
   );
   if (ok) {

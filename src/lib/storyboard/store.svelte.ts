@@ -14,6 +14,7 @@ import { ui } from '../stores/ui.svelte';
 import { defaultComicMode } from './defaultMode';
 import { parseStoryboard, type BlockKind, type SpreadLayout, type StoryboardDoc } from './index';
 import { blockMutationBlocked, buildSetRoughSpec } from './mutations';
+import { panelDrafts } from './panelDrafts.svelte';
 import { isSketchPath, isValidSketchRelPath } from './sketch';
 import { sketchToSvgDataUri } from './sketchRender';
 import {
@@ -232,6 +233,7 @@ class StoryboardStore {
 
   remapHeldDrafts(docId: string, mapIndex: (idx: number) => number | null): void {
     this.#held.remap(project.session, docId, mapIndex);
+    panelDrafts.remapBlocks(docId, mapIndex);
     this.heldDraftVersion += 1;
   }
 
@@ -273,6 +275,7 @@ class StoryboardStore {
     this.pdfOpen = false;
     this.layoutOpen = false;
     this.#held.clear();
+    panelDrafts.reset();
     this.heldDraftVersion += 1;
   }
 

@@ -175,14 +175,37 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
       { vx: 910, vy: 520 },
     ]);
 
+    await page.getByTestId('sketch-script-toggle').click();
+    await expect(page.getByTestId('sketch-script-panel')).toBeVisible();
+    const skPanel0 = page.getByTestId('sketch-script-panel').getByTestId('panel-textarea-0');
+    await skPanel0.fill('Opening beat from Sketch drawer.');
+    await skPanel0.blur();
+    await expect.poll(() => mock.body(page, 'Chapter 1')).toContain('Opening beat from Sketch drawer.');
+    await skPanel0.click();
+    await skPanel0.fill('Temporary typo.\n');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(skPanel0).toHaveValue('Opening beat from Sketch drawer.');
+    await skPanel0.fill('### Panel\nInvalid split');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(skPanel0).toHaveValue('Opening beat from Sketch drawer.');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('sketch-sheet')).toBeVisible();
+    await expect(skPanel0).not.toBeFocused();
+
     expect(await axe(page)).toEqual([]);
 
     await mock.dialog(page, '/tmp/kalem-export-parent');
     await page.getByTestId('sketch-more-btn').click();
     await page.getByTestId('sketch-export-pngs').click();
 
-    await page.getByTestId('sketch-done').click();
+    await skPanel0.click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('sketch-sheet')).toBeVisible();
+    await expect(skPanel0).not.toBeFocused();
+    await page.keyboard.press('Escape');
     await expect(page.getByTestId('sketch-sheet')).toHaveCount(0);
+    await expect(page.getByTestId('panel-page-notes')).toHaveCount(0);
+    await expect(page.getByTestId('panel-textarea-0')).toHaveValue('Opening beat from Sketch drawer.');
 
     expect(await page.locator('[data-testid^="storyboard-card-"]').count()).toBe(initialCards);
 

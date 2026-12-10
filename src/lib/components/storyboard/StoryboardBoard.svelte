@@ -19,6 +19,7 @@
     buildReorderBlockSpec,
     hasUnterminatedComment,
   } from '../../storyboard/mutations';
+  import { panelDrafts } from '../../storyboard/panelDrafts.svelte';
   import { aspectRatioCss, remapReorderIndex, storyboardStore } from '../../storyboard/store.svelte';
   import Icon from '../ui/Icon.svelte';
   import SketchThumb from './SketchThumb.svelte';
@@ -105,24 +106,25 @@
     return '';
   }
 
-  function runEdit(
+  async function runEdit(
     fn: (state: import('@codemirror/state').EditorState) => import('@codemirror/state').TransactionSpec | null,
     targetIndices: number[] = [],
   ) {
-    if (storyboardStore.attaching) return Promise.resolve(false);
+    if (storyboardStore.attaching) return false;
     const blocked = blockMutationBlocked(parsed, targetIndices);
     if (blocked === 'conflict') {
       ui.toast(t('storyboard.conflictNotice'), 'warn');
-      return Promise.resolve(false);
+      return false;
     }
     if (blocked === 'unterminated') {
       ui.toast(t('storyboard.unterminatedCommentNotice'), 'warn');
-      return Promise.resolve(false);
+      return false;
     }
     if (blocked === 'critic') {
       ui.toast(t('storyboard.criticBoundaryNotice'), 'warn');
-      return Promise.resolve(false);
+      return false;
     }
+    await panelDrafts.flushDoc(docId);
     const expected = project.session;
     return editorSession.edit(docId, fn, () => project.session === expected);
   }
@@ -164,8 +166,9 @@
     }
   }
 
-  function openSketchFor(blk: PageBlock) {
+  async function openSketchFor(blk: PageBlock) {
     if (blk.kind === 'blank') return;
+    await panelDrafts.flushDoc(docId);
     storyboardStore.requestSketchForBlock(docId, docPath, blk.index, format, blk.rough?.path ?? null);
   }
 
@@ -192,7 +195,7 @@
     } else if (action.kind === 'add_page') void addBlockAfter('page', cur?.index ?? null, false);
     else if (action.kind === 'add_blank') void addBlockAfter('blank', cur?.index ?? null, action.before);
     else if (action.kind === 'preview') storyboardStore.enterPreview();
-    else if (action.kind === 'sketch' && cur) openSketchFor(cur);
+    else if (action.kind === 'sketch' && cur) void openSketchFor(cur);
   }
 
   function onBoardKeydown(e: KeyboardEvent) {
@@ -377,8 +380,11 @@
                     <button
                       type="button"
                       class="card-select"
-                      onclick={() => (storyboardStore.selectedBlock = blk.index)}
-                      ondblclick={() => openSketchFor(blk)}
+                      onclick={() => {
+                        void panelDrafts.flushDoc(docId);
+                        storyboardStore.selectedBlock = blk.index;
+                      }}
+                      ondblclick={() => void openSketchFor(blk)}
                     >
                       <div class="b5-head">
                         <span class="folio">{heading}</span>
