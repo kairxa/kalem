@@ -1,6 +1,6 @@
 # Kalem's Markdown dialect
 
-The files are CommonMark + GFM (strikethrough, autolinks; tables off in Compile, pipes stay text). On top of that Kalem reads and writes **CriticMarkup** and **footnotes** (M6a). VN script blocks join in M8. This file is normative: the editor's Lezer extensions (`src/lib/editor/dialect/`), the Rust scanner (`core::critic`, plus comrak for footnotes), and the mock all follow it, and the shared corpus `src-tauri/tests/fixtures/dialect/corpus.json` pins every rule below (ARCHITECTURE §5, §12 M6a #1–#2). Change a rule only together with the corpus and both parsers.
+The files are CommonMark + GFM (strikethrough, autolinks; tables off in Compile, pipes stay text). On top of that Kalem reads and writes **CriticMarkup** and **footnotes** (M6a). This file is normative: the editor's Lezer extensions (`src/lib/editor/dialect/`), the Rust scanner (`core::critic`, plus comrak for footnotes), and the mock all follow it, and the shared corpus `src-tauri/tests/fixtures/dialect/corpus.json` pins every rule below (ARCHITECTURE §5, §12 M6a #1–#2). Change a rule only together with the corpus and both parsers.
 
 ## CriticMarkup
 

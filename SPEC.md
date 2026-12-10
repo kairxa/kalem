@@ -18,7 +18,7 @@ Scrivener has no Linux build, looks dated, and has too many features. Kalem keep
 
 ## Writing
 - Mainly fiction and novels, in English and Indonesian. Japanese-language prose (IME, furigana, vertical text) is not a day-one goal.
-- Visual novel scripts in the same project as prose, sharing the same Codex.
+- ~~Visual novel scripts in the same project as prose, sharing the same Codex.~~ *(Retired — see item 9 below; prose and manga/comic storyboards are the active formats.)*
 
 ## Feature list
 
@@ -54,24 +54,11 @@ Scrivener has no Linux build, looks dated, and has too many features. Kalem keep
 
 ### Output (compile)
 - **Novel:** DOCX (manuscript format), PDF, EPUB, Markdown/HTML.
-- **Visual novel:** Ink.
+- **Manga / Comic:** layered PSD, transparent rough overlay PNG, lettering/balloons sheet, Typst Artist Script & Rough Storyboard PDF.
+- ~~**Visual novel:** Ink.~~ *(Retired.)*
 
-### Visual novel mode
-- Script blocks in light Markdown, plus a branch graph view, compiled to Ink:
-
-```
-## Rooftop
-
-[bg: rooftop_night]
-MARA (sad): You came back.
-KAI: I never left.
-
-> Hug her -> rooftop_hug
-> Stay silent -> rooftop_silence
-
-{if trust > 2}
-MARA: ...thank you.
-```
+### ~~Visual novel mode~~ *(Retired — not built)*
+- ~~Script blocks in light Markdown, plus a branch graph view, compiled to Ink.~~ *(See Build order #9 below.)*
 
 ### AI (optional, off by default)
 - For example: scene to synopsis, continuity check against the Codex.
@@ -191,10 +178,10 @@ MARA: ...thank you.
 6. **Compile:** Markdown/HTML, DOCX, EPUB, PDF.
 7. **Research folder,** comments and footnotes, revision mode.
 8. **Timeline / plot grid.**
-9. ~~**Visual novel mode:** script blocks, branch graph, Ink export.~~ **Deferred (2026-10-22):** backlog; maybe later as playable visual novels in Kalem Publish, if there is demand.
+9. ~~**Visual novel mode:** script blocks, branch graph, Ink export.~~ **Retired (deferred 2026-10-22; dropped from roadmap 2026-12-11):** out of scope for the writing app.
 10. **Optional AI.**
 11. **Manga & Comic Storyboard (`0.2.0`, Issue #18, `docs/storyboard-plan.md`, ARCHITECTURE §14 #70):** document-level `type: comic` mode (`compile: false` on disk, optional `kalem.yaml` `storyboard:` defaults, Manga/Comic starter project template) with unified `Script | Storyboard | Read` views, facing-spread pagination & `[reveal]` turn timing, normalized pure-Rust JPEG q78 roughs under `_assets/roughs/` (tracked in Git & Synced History), device-local `Refresh roughs`, markup-stripped `Chapter sheet` (`.txt`/clipboard), Typst Artist Script / Rough Storyboard PDF, and Android `Script` + `Read` preview. Finished manga hosting/CBZ distribution stays in Kalem Publish Studio.
-12. **Storyboard Minimal Stroke Canvas ("Name Pad", `0.2.x`, `docs/storyboard-canvas-plan.md`, ARCHITECTURE §14 #71):** bounded rough *name* stroke pad (4-ink pen, stroke eraser, panel box & gutter knife, 2 fixed layers `rough`/`ink`, optional locked `.jpg` underlay via `![rough underlay](...)`) stored as canonical strict line-per-item JSON under `_assets/roughs/sk-<12hex>.ksketch.json`, with pure-Rust SVG rendering for Typst Comic PDF, pure-Rust 1600px PNG folder export on desktop (`tiny-skia = "=0.12.0"`), optimistic `expected_hash` saves with `SKETCH_SAVED`, recovery backups, and deterministic stroke-level conflict combine.
+12. **Storyboard Minimal Stroke Canvas ("Name Pad", `0.2.x`, `docs/storyboard-canvas-plan.md`, ARCHITECTURE §14 #71) & Drawing-App Export (Issue #23, ARCHITECTURE §14 #72):** bounded rough *name* stroke pad (4-ink pen, stroke eraser, panel box & diagonal gutter knife, 2 fixed layers `rough`/`ink`, optional locked `.jpg` underlay via `![rough underlay](...)`) stored as canonical strict line-per-item JSON under `_assets/roughs/sk-<12hex>.ksketch.json`, with pure-Rust SVG rendering for Typst Comic PDF, pure-Rust 300 DPI layered `.psd` and transparent rough overlay `.png` export (desktop chapter/page + Android single-page Share), `Balloons` lettering sheet, optimistic `expected_hash` saves with `SKETCH_SAVED`, recovery backups, and deterministic stroke-level conflict combine.
 
 ## Open design questions (for the architecture phase)
 - **Editor engine:** CodeMirror 6 or ProseMirror-based (Milkdown/TipTap) for live Markdown. Which behaves best on WebKitGTK?
@@ -202,6 +189,6 @@ MARA: ...thank you.
 - **Comments and revision marks in plain Markdown:** CriticMarkup? Sidecar files?
 - **Export pipeline:** bundle Pandoc, or native Rust? Typst for PDF?
 - **Git:** git2 (libgit2) or gitoxide. Snapshot granularity and auto-commit policy.
-- **Ink compile:** inklecate binary or ink JS/Rust port. How to validate branches.
+- ~~**Ink compile:** inklecate binary or ink JS/Rust port. How to validate branches.~~ *(Retired with visual novel mode.)*
 - **Codex auto-linking:** name and alias matching without slowing the editor.
 - **Name generator data:** a bundled list of Japanese names with romaji, kanji, and gender, under a usable licence (e.g. from the ENAMDICT/JMnedict family). Pure random picks or weighted by popularity?

@@ -1,6 +1,6 @@
 # Kalem
 
-A writing app for novelists: plan, write, and keep every draft as plain files you own, in English and Indonesian. Windows comes first, with a Linux .deb (Ubuntu 24.04+, Debian 13+); macOS is planned (Tauri supports all three). Mobile builds (Android, iOS) are feasible with the same Tauri 2 code base; they're in the backlog.
+A writing app for novelists and comic creators: plan, write, storyboard, and keep every draft as plain files you own, in English and Indonesian. Runs on Windows, Linux (`.deb` for Ubuntu 24.04+, Debian 13+), macOS, and Android phones and tablets; iOS is in the backlog.
 
 Your project is a plain folder of Markdown files, so you can sync it with Dropbox, Syncthing, or a git remote. There is no server or account. Markdown stays the file format, but you never have to type it: formatting, comments, and footnotes are added from the toolbar, menus, and shortcuts.
 
@@ -8,19 +8,21 @@ Built with Tauri 2 (Rust) and Svelte 5, with a CodeMirror 6 editor. The look is 
 
 ## What it does
 
-- **Binder and editor:** chapters and scenes, drag-and-drop reordering, Markdown with live styling, autosave, labels and status, word targets, focus mode.
-- **Planning:** corkboard, outliner, keywords and custom metadata, collections (hand-picked and saved searches), templates.
-- **Codex:** characters, places, and items. Their names are linked in the text automatically, and an entry's card shows in the margin. Also a multicultural name generator.
+- **Binder and editor:** chapters and scenes, drag-and-drop reordering, Markdown with live styling (or marks completely hidden), autosave, labels and status, word targets, focus mode, revision rounds.
+- **Planning & plotting:** corkboard, outliner, Plot grid with story beats and seven-step Snowflake Plan, multi-calendar Timeline, keywords and custom metadata, collections (hand-picked and saved searches), templates.
+- **Codex & research:** characters, places, items, lore, and your own custom kinds. Names are linked in the text automatically with margin cards. Includes a multicultural name & family generator, plus a Research folder with a built-in PDF reader and web clipper.
+- **Manga & comic storyboard:** side-by-side Comic Studio (desktop and landscape Android tablets), facing-spread pacing, live editable panel cards, built-in Name Pad rough sketch canvas, Typst Comic PDFs, lettering/balloons sheets, and 300 DPI layered PSD / rough overlay PNG export for drawing apps.
 - **History:** automatic checkpoints, snapshots, compare and restore, writing stats, project-wide search and replace, and sync-conflict merging. It is backed by git, but the UI never uses git words.
 - **Pictures** in scenes (insert, paste, or drop) with captions.
 - **Comments, footnotes, and suggestions** added from the text and shown in the margin; Word comments and tracked changes in DOCX.
-- **Compile** to Markdown, HTML, DOCX, EPUB (passes epubcheck), and PDF (Typst, with hyphenation).
+- **Compile** to Markdown, HTML, DOCX, EPUB (passes epubcheck), and PDF (Typst, with English and Indonesian hyphenation).
 - **Import** from Scrivener 3 (`.scriv`) and from a folder of Markdown files.
+- **Optional offline packs:** English dictionary/thesaurus & grammar and Indonesian thesaurus & EYD V packs, downloaded only if you want them.
 - **Themes:** Utsuwa Dark and Light, Paper, High contrast, and Glass (Mica on Windows 11), plus theme files you add yourself.
 
 ## Status
 
-Personal project, in active development and not released yet. What's built, in progress, planned, and left out: [`FEATURES.md`](FEATURES.md).
+Open-source beta in active development. Optional Sync, Publish, and AI integrations stay off by default behind build flags. What's built, planned, and left out: [`FEATURES.md`](FEATURES.md).
 
 ## Docs
 

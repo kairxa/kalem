@@ -14,7 +14,7 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 - A project is a plain folder: one Markdown file per scene, metadata in YAML frontmatter, and each folder's order in its `_folder.yaml`. Other tools can read it.
 - File names are set once from the title (any script) and renamed only by an explicit action.
 - Autosave. External edits and Dropbox, Syncthing, and OneDrive conflict copies are detected.
-- Windows exe and installer, cross-built from WSL. Linux runs in development; macOS is planned.
+- Windows exe and installer (cross-built from WSL), Linux `.deb`, macOS, and Android phone & tablet builds.
 - UI in English and Indonesian, with every string translatable.
 
 ### Binder and editor
@@ -177,22 +177,31 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 - **Your words stay yours:** placing, accepting, and rejecting AI text never counts in your writing stats. History marks versions that came from AI, and Compile warns about AI suggestions you haven't reviewed.
 - **The no-AI flavour** shows AI notes in a shared project as ordinary comments, and stays free of AI code (the gate checks it).
 
+### Timeline
+- Chronological view alongside Plot and Outliner, supporting Gregorian, Japanese eras, Hijri, Chinese, Hebrew, Buddhist, Persian, and custom story calendars.
+
+### Optional offline writer's packs
+- Optional offline downloads stored outside the base installer: English dictionary/thesaurus (Open English WordNet) and sandboxed WASM grammar checker, plus Indonesian thesaurus and EYD V prose checker.
+
+### Manga & comic storyboard (`0.2.x`)
+- Document-level `type: comic` mode (excluded from prose Compile) with a Manga/Comic starter project template, side-by-side desktop and landscape Android tablet Comic Studio, facing-spread pagination, `[reveal]` page-turn timing, live editable panel cards, and phone Script/Read/Sketch support.
+- Built-in **Name Pad** rough stroke canvas (vector `.ksketch.json` sketches, 4-ink pen, stroke eraser, diagonal gutter knife, panel boxes, locked underlay roughs, deterministic stroke-level conflict combine).
+- **Drawing-app transfer & production export:** pure-Rust 300 DPI layered `.psd` and transparent rough overlay `.png` export (with blue-pencil draft option, smart non-overwriting chapter re-export, and Android single-page Share sheet), markup-stripped Chapter Sheet (`Lettering | Balloons | Full`), `Refresh roughs` folder sync, and Typst Artist Script / Rough Storyboard PDFs.
+
 ### Updates (M10: both editions)
 - **A signed updater:** Kalem checks for a new version about once a day (only after its first-launch note, and never while it's off in Settings › Updates), downloads it in the background, and installs it in one click after saving your work, then opens your project again. Check now checks any time. Each update is a full ~17 MB setup, signed and checked before it installs; the AI edition only ever takes the AI setup, and the plain one the plain setup. A setup that fails its check is never installed, and Kalem says so once.
-- **Alpha builds say so:** an "Alpha" pill by the name, a one-time note on the Welcome screen, and the version and channel in Settings › About.
-- Update files live on kalem.ink (Cloudflare R2) while the code repository is private. The updater's signing key is separate from Windows code signing. Nothing is published yet: the first upload waits for the release.
+- **Pre-release builds say so:** a channel pill by the name, a one-time note on the Welcome screen, and the version and channel in Settings › About.
+- Update files are served from kalem.ink (Cloudflare R2) with a dedicated minisign signing key separate from Windows code signing.
 
 ## Planned
 
-### After M10: parked until we pick it up again
-- **M11, Kalem Sync (minimal):** one writer, several devices, end-to-end encrypted. Bring your own storage (WebDAV, S3-compatible) for free, or use the hosted service, the only paid part. File names are encrypted too; clashes open in the conflict view. With Android phones and tablets (`docs/mobile.md`; planned, pending the first APK).
-- **M12, the site:** a landing page and the itch.io page.
-- **M13:** Sync polish.
-- **M14:** Kalem Publish.
+### Optional hosted services (built behind off-by-default feature flags, pending launch)
+- **Kalem Sync (`--features sync`):** one writer, several devices, end-to-end encrypted (file contents and file names encrypted client-side; clashes open in the conflict view; hosted encrypted History). Client and Android parity are implemented behind the off-by-default `sync` Cargo feature pending service launch.
+- **Kalem Publish (`--features publish`):** one-click prose publishing and incremental weekly chapter drops to `*.kalem.page`, with comic hosting/themes/custom domains/BYOM in Publish Studio (`studio.kalem.ink`). Client and UI are implemented behind the off-by-default `publish` Cargo feature pending federation launch.
+- **Site & release polish:** landing page, store listings, and signed public releases.
 
 ## Backlog
 
-- **Visual novel mode (was M8):** script blocks in light Markdown, a branch graph, export to Ink, and the Codex shared with prose. It may come back as playable visual novels in Kalem Publish.
 - **Pictures:**
   - roles (full page, colour plates before chapter 1, cover);
   - pictures inside a paragraph;
@@ -302,3 +311,4 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 - Scapple integration.
 - Live co-editing (Google Docs style), wikis, and workspaces.
 - A "suggest while typing" mode.
+- **Visual novel engine / Ink scripting (old M8):** retired from the app roadmap (a full playable VN runtime is a separate product; defensive `type: vn` compile exclusions remain only for backward compatibility with older project files).
