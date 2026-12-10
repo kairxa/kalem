@@ -315,6 +315,7 @@ fn capabilities(_identifier: &str) -> AppCapabilities {
         sync: crate::sync::identity_available(_identifier),
         #[cfg(not(feature = "sync"))]
         sync: false,
+        publish: cfg!(feature = "publish"),
         #[cfg(feature = "sync")]
         preview: crate::sync::preview(_identifier),
         #[cfg(not(feature = "sync"))]

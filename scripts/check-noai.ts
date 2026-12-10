@@ -31,7 +31,7 @@ const TESTID = 'data-testid="ai-';
 const json = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>;
 function appStrings(root: string): Set<string> {
   return new Set(
-    ['src/lib/i18n', 'src/lib/sync/i18n']
+    ['src/lib/i18n', 'src/lib/sync/i18n', 'src/lib/publish/i18n']
       .filter((dir) => dir === 'src/lib/i18n' || existsSync(join(root, dir)))
       .flatMap((dir) => localeJson(root, dir).flatMap((t) => Object.values(t))),
   );

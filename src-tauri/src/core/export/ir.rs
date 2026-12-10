@@ -458,6 +458,27 @@ impl Cx {
     }
 }
 
+#[cfg(feature = "publish")]
+pub(crate) fn parse_chapter_scenes(
+    scenes: &[(&str, Option<&str>, &str)],
+) -> (Vec<Scene>, Vec<Note>) {
+    let mut cx = Cx {
+        chapter_level: 2,
+        numbers: HashMap::new(),
+        notes: Vec::new(),
+        images: 0,
+        dropped: Vec::new(),
+        suggestions: CompileSuggestions::Accept,
+        comments: CompileComments::Drop,
+        comment_base: 0,
+    };
+    let parsed_scenes = scenes
+        .iter()
+        .map(|(id, path, body)| cx.scene(id, *path, body))
+        .collect();
+    (parsed_scenes, cx.notes)
+}
+
 fn neutralise_open_comments(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut fence: Option<char> = None;

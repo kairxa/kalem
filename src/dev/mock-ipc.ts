@@ -44,6 +44,7 @@ import {
 import { MOCK_RESOURCES } from './mock-resources';
 import { SAMPLE_LANGS, type SampleLang } from './mock-sample-lang';
 import { createSyncMock, type MockNotice, takesNoticeId, type SyncPushOverrides } from './mock-sync';
+import { MockPublish, type PublishMockControls } from './mock-publish';
 import { createAiMock } from '$kalem-ai-mock';
 import type { CodexEntry } from '../lib/ipc/types/CodexEntry';
 import type { CompilePreset } from '../lib/ipc/types/CompilePreset';
@@ -122,6 +123,7 @@ interface KalemMock {
     pending(name: TimerName): number;
     held(): TimerName[];
   };
+  publish: PublishMockControls;
   sync: {
     push(name: string, overrides?: SyncPushOverrides): void;
     changeCoverBeforeAnswer: ReturnType<typeof createSyncMock>['changeCoverBeforeAnswer'];
@@ -280,6 +282,17 @@ const makeSyncMock = (cfg: MockConfig) =>
   });
 let syncMock = makeSyncMock(config);
 backend.syncOpenBinding = (root, projectId) => syncMock.bindingAtOpen(root, projectId);
+const makePublishMock = (cfg: MockConfig) =>
+  new MockPublish(
+    {
+      openProjectTitle: () => backend.open?.info.title ?? null,
+      openProjectDocs: () => backend.publishDocs(),
+      emit: (event, payload) => sendEvent(event, payload),
+    },
+    cfg.publish,
+    Boolean(cfg.capabilities?.publish),
+  );
+let publishMock = makePublishMock(config);
 let confirmAnswer = true;
 
 const STATE_KEY = 'kalem-mock-state';
@@ -509,6 +522,7 @@ mockIPC(
     if (MockBackend.isCommand(cmd)) return backend.handle(cmd, args);
     if (aiMock?.isCommand(cmd)) return aiMock.handle(cmd, args);
     if (syncMock.isCommand(cmd)) return syncMock.handle(cmd, args);
+    if (publishMock.isCommand(cmd)) return publishMock.handle(cmd, args);
     return Promise.reject(`command ${cmd} not found`);
   },
   { shouldMockEvents: true },
@@ -581,6 +595,18 @@ window.__kalemMock = {
     sent: () => structuredClone(backend.report.sent),
   },
   timers: timerHolds,
+  publish: {
+    setSignedIn: (on) => publishMock.controls().setSignedIn(on),
+    setSyncSignedIn: (on) => publishMock.controls().setSyncSignedIn(on),
+    setTakenSlugs: (slugs) => publishMock.controls().setTakenSlugs(slugs),
+    setNextRunClash: (clashes) => publishMock.controls().setNextRunClash(clashes),
+    setSiteState: (state) => publishMock.controls().setSiteState(state),
+    setStudioNodeCount: (n, crosses) => publishMock.controls().setStudioNodeCount(n, crosses),
+    markEdited: (docId) => publishMock.controls().markEdited(docId),
+    studioOpened: () => publishMock.controls().studioOpened(),
+    openedLiveUrls: () => publishMock.controls().openedLiveUrls(),
+    calls: () => publishMock.controls().calls(),
+  },
   ...(aiMock ? { ai: aiMock.controls } : {}),
   sync: {
     push: (name, overrides) => syncMock.push(name, overrides),
@@ -623,6 +649,7 @@ window.__kalemMock = {
     sessionStorage.removeItem(FIRST_SYNC_KEY);
     backend.reset(cfg ?? config);
     syncMock = makeSyncMock(cfg ?? config);
+    publishMock = makePublishMock(cfg ?? config);
     initStores();
   },
   reopen: {

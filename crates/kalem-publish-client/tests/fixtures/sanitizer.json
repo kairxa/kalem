@@ -1,0 +1,139 @@
+{
+  "version": "0.1",
+  "valid": [
+    {
+      "name": "basic_prose_with_emphasis_and_footnote",
+      "html": "<h1 id=\"k-h-ch1\">Chapter One</h1><p class=\"kp-lead\">The rain fell quietly.<sup id=\"k-fn-ref1\"><a href=\"#fn-1\">1</a></sup></p><hr><section class=\"kp-footnotes\"><p id=\"fn-1\">Translated from <em>Bahasa Indonesia</em>.</p></section>",
+      "hasImages": false,
+      "assetHashes": []
+    },
+    {
+      "name": "external_link_with_mandatory_rel_and_internal_link",
+      "html": "<p>Support on <a href=\"https://trakteer.id/author\" rel=\"nofollow ugc noopener\">Trakteer</a> or read <a href=\"/c/ch_02\">next chapter</a>.</p>",
+      "hasImages": false,
+      "assetHashes": []
+    },
+    {
+      "name": "valid_illustration_with_asset_hash",
+      "html": "<figure class=\"kp-figure\"><img src=\"/_assets/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\" alt=\"Moon over Jakarta\" width=\"1200\" height=\"800\" loading=\"lazy\"><figcaption>Act I Cover</figcaption></figure>",
+      "hasImages": true,
+      "assetHashes": [
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      ]
+    },
+    {
+      "name": "ruby_and_table_prose",
+      "html": "<p><ruby>漢<rt>かん</rt></ruby></p><table><thead><tr><th>Arc</th><th>Status</th></tr></thead><tbody><tr><td>I</td><td>Done</td></tr></tbody></table>",
+      "hasImages": false,
+      "assetHashes": []
+    },
+    {
+      "name": "valid_mailto_mailbox_link",
+      "html": "<p>Contact <a href=\"mailto:author@example.com\">the author</a>.</p>",
+      "hasImages": false,
+      "assetHashes": []
+    }
+  ],
+  "rejected": [
+    {
+      "name": "script_tag",
+      "html": "<p>Hi</p><script>alert(1)</script>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "svg_onload_xss",
+      "html": "<svg onload=\"alert(1)\"></svg>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "event_handler_on_allowed_tag",
+      "html": "<p onclick=\"alert(1)\">Click</p>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "inline_style_attribute",
+      "html": "<p style=\"position:fixed;inset:0;background:white\">Fake modal</p>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "javascript_href",
+      "html": "<a href=\"javascript:alert(1)\">Bad</a>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "external_https_missing_rel",
+      "html": "<a href=\"https://spam.example.com\">Casino</a>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "external_https_wrong_rel",
+      "html": "<a href=\"https://spam.example.com\" rel=\"noopener\">Partial</a>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "chrome_class_namespace_spoof",
+      "html": "<div class=\"k-footer\">Fake chrome</div>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "dom_clobbering_arbitrary_id",
+      "html": "<a id=\"location\" href=\"https://evil.example\" rel=\"nofollow ugc noopener\">x</a>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "img_external_url_hotlink_leak",
+      "html": "<img src=\"https://tracker.example/pixel.png\" alt=\"x\">",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "img_missing_alt",
+      "html": "<img src=\"/_assets/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\">",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "html_comment_disallowed",
+      "html": "<p>Draft</p><!-- editor secret note -->",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "non_canonical_unclosed_tag",
+      "html": "<p>Unclosed paragraph",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "non_canonical_self_closing_void_slash",
+      "html": "<p>Line<br/></p>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "iframe_embed",
+      "html": "<iframe src=\"https://evil.example\"></iframe>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "https_missing_double_slash",
+      "html": "<a href=\"https:evil.example\" rel=\"nofollow ugc noopener\">x</a>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "https_with_userinfo_credentials",
+      "html": "<a href=\"https://user:pass@evil.example/path\" rel=\"nofollow ugc noopener\">x</a>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "mailto_with_header_query_injection",
+      "html": "<a href=\"mailto:author@example.com?subject=Hi&amp;bcc=evil@example.com\">mail</a>",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "img_invalid_width_dimension",
+      "html": "<img src=\"/_assets/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\" alt=\"x\" width=\"99999\">",
+      "expectedError": "disallowed_html"
+    },
+    {
+      "name": "img_invalid_loading_attr",
+      "html": "<img src=\"/_assets/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\" alt=\"x\" loading=\"eager\">",
+      "expectedError": "disallowed_html"
+    }
+  ]
+}

@@ -1,31 +1,20 @@
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use kalem_sync_engine::crypto::encoding::{from_b64url, to_b64url};
-use kalem_sync_engine::crypto::secret::Zeroizing;
+use zeroize::Zeroizing;
 
-use crate::core::{Error, Result};
-
-pub const SHIPPED_IDENTIFIER: &str = "ink.kalem";
-
-pub(super) const STAGING_IDENTIFIER: &str = "ink.kalem.staging";
+#[cfg(target_os = "android")]
+pub use crate::net::secret_store::AndroidKeyStore;
+#[cfg(not(target_os = "android"))]
+pub use crate::net::secret_store::KeyringStore;
+#[cfg(test)]
+pub use crate::net::secret_store::MemorySecrets;
+pub(super) use crate::net::secret_store::STAGING_IDENTIFIER;
+pub use crate::net::secret_store::{SHIPPED_IDENTIFIER, SecretStore};
 
 #[must_use]
 pub fn service_for(identifier: &str, profile: Option<&str>) -> String {
-    let base = if identifier == SHIPPED_IDENTIFIER {
-        "kalem-sync".to_string()
-    } else {
-        let tail = identifier
-            .rsplit('.')
-            .next()
-            .filter(|t| !t.is_empty() && *t != "kalem")
-            .unwrap_or("other");
-        format!("kalem-sync-{tail}")
-    };
-    match profile {
-        Some(p) => format!("{base}-{p}"),
-        None => base,
-    }
+    crate::net::secret_store::service_for("kalem-sync", identifier, profile, None)
 }
 
 #[must_use]
@@ -124,160 +113,6 @@ pub fn kit_day_of(store: &dyn SecretStore, account_id: &str) -> Option<String> {
     .then(|| (*day).clone())
 }
 
-pub trait SecretStore: Send + Sync {
-    fn service(&self) -> &str;
-    fn get(&self, user: &str) -> Result<Option<Zeroizing<String>>>;
-    fn set(&self, user: &str, secret: &str) -> Result<()>;
-    fn delete(&self, user: &str) -> Result<()>;
-}
-
-fn keychain_err(what: &str, e: impl std::fmt::Display) -> Error {
-    Error::Io {
-        path: "keychain".into(),
-        source: std::io::Error::other(format!("the system keychain {what} failed: {e}")),
-    }
-}
-
-pub struct MemorySecrets {
-    service: String,
-    map: Mutex<HashMap<String, Zeroizing<String>>>,
-}
-
-impl MemorySecrets {
-    #[must_use]
-    pub fn new(service: &str) -> Self {
-        MemorySecrets {
-            service: service.to_string(),
-            map: Mutex::new(HashMap::new()),
-        }
-    }
-
-    #[must_use]
-    pub fn all(&self) -> Vec<(String, String)> {
-        let mut v: Vec<_> = self
-            .lock()
-            .iter()
-            .map(|(k, v)| (k.clone(), (**v).clone()))
-            .collect();
-        v.sort();
-        v
-    }
-
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Zeroizing<String>>> {
-        self.map.lock().unwrap_or_else(|p| p.into_inner())
-    }
-}
-
-impl SecretStore for MemorySecrets {
-    fn service(&self) -> &str {
-        &self.service
-    }
-    fn get(&self, user: &str) -> Result<Option<Zeroizing<String>>> {
-        Ok(self.lock().get(user).cloned())
-    }
-    fn set(&self, user: &str, secret: &str) -> Result<()> {
-        self.lock()
-            .insert(user.to_string(), Zeroizing::new(secret.to_string()));
-        Ok(())
-    }
-    fn delete(&self, user: &str) -> Result<()> {
-        self.lock().remove(user);
-        Ok(())
-    }
-}
-
-pub struct KeyringStore {
-    service: String,
-}
-
-impl KeyringStore {
-    #[must_use]
-    pub fn new(service: &str) -> Self {
-        KeyringStore {
-            service: service.to_string(),
-        }
-    }
-
-    fn entry(&self, user: &str) -> Result<keyring::Entry> {
-        #[cfg(kalem_staging)]
-        let user = &format!("/staging/{user}");
-        keyring::Entry::new(&self.service, user).map_err(|e| keychain_err("open", e))
-    }
-}
-
-impl SecretStore for KeyringStore {
-    fn service(&self) -> &str {
-        &self.service
-    }
-    fn get(&self, user: &str) -> Result<Option<Zeroizing<String>>> {
-        match self.entry(user)?.get_password() {
-            Ok(s) => Ok(Some(Zeroizing::new(s))),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(keychain_err("read", e)),
-        }
-    }
-    fn set(&self, user: &str, secret: &str) -> Result<()> {
-        self.entry(user)?
-            .set_password(secret)
-            .map_err(|e| keychain_err("write", e))
-    }
-    fn delete(&self, user: &str) -> Result<()> {
-        match self.entry(user)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(keychain_err("delete", e)),
-        }
-    }
-}
-
-#[cfg(target_os = "android")]
-pub struct AndroidKeyStore {
-    service: String,
-}
-
-#[cfg(target_os = "android")]
-impl AndroidKeyStore {
-    #[must_use]
-    pub fn new(service: &str) -> Self {
-        Self {
-            service: service.to_owned(),
-        }
-    }
-
-    fn scoped_user<'a>(&self, user: &'a str) -> std::borrow::Cow<'a, str> {
-        #[cfg(kalem_staging)]
-        {
-            std::borrow::Cow::Owned(format!("/staging/{user}"))
-        }
-        #[cfg(not(kalem_staging))]
-        {
-            std::borrow::Cow::Borrowed(user)
-        }
-    }
-}
-
-#[cfg(target_os = "android")]
-impl SecretStore for AndroidKeyStore {
-    fn service(&self) -> &str {
-        &self.service
-    }
-
-    fn get(&self, user: &str) -> Result<Option<Zeroizing<String>>> {
-        let user = self.scoped_user(user);
-        crate::mobile::keystore_get(&self.service, &user).map_err(|e| keychain_err("read", e))
-    }
-
-    fn set(&self, user: &str, secret: &str) -> Result<()> {
-        let user = self.scoped_user(user);
-        crate::mobile::keystore_set(&self.service, &user, secret)
-            .map_err(|e| keychain_err("write", e))
-    }
-
-    fn delete(&self, user: &str) -> Result<()> {
-        let user = self.scoped_user(user);
-        crate::mobile::keystore_delete(&self.service, &user).map_err(|e| keychain_err("delete", e))
-    }
-}
-
 #[must_use]
 pub fn production_store(service: &str) -> Arc<dyn SecretStore> {
     #[cfg(target_os = "android")]
@@ -292,7 +127,11 @@ pub fn production_store(service: &str) -> Arc<dyn SecretStore> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
+    use crate::core::Result;
+    use crate::net::secret_store::keychain_err;
 
     #[test]
     fn services_mirror_the_ai_shape_under_kalem_sync() {

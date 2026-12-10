@@ -24,6 +24,7 @@ pub enum NodeKind {
 #[ts(export)]
 pub struct AppCapabilities {
     pub sync: bool,
+    pub publish: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub preview: Option<SyncPreview>,

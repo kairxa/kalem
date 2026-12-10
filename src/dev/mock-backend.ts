@@ -50,6 +50,7 @@ import type { SearchScope } from '../lib/ipc/types/SearchScope';
 import type { StatsSeries } from '../lib/ipc/types/StatsSeries';
 import type { TimerName } from '../lib/timers';
 import type { SyncMockSeed } from './mock-sync';
+import type { MockPublishDoc, MockPublishSeed } from './mock-publish';
 import type { SystemFont } from '../lib/ipc/types/SystemFont';
 import type { BinderTree } from '../lib/ipc/types/BinderTree';
 import type { Collection } from '../lib/ipc/types/Collection';
@@ -480,6 +481,7 @@ export interface MockConfig {
   timers?: { run?: TimerName[]; hold?: TimerName[] };
   capabilities?: Partial<import('../lib/ipc').AppCapabilities>;
   sync?: SyncMockSeed;
+  publish?: MockPublishSeed;
   packs?: MockPacksConfig;
 }
 
@@ -1304,6 +1306,17 @@ export class MockBackend {
     };
   }
 
+  publishDocs(): MockPublishDoc[] {
+    if (!this.open) return [];
+    return this.manuscriptDocs(this.open).map((n) => ({
+      id: n.id,
+      title: n.title,
+      body: n.body,
+      docType: (n.type ?? null) as MockPublishDoc['docType'],
+      compile: n.meta.compile !== false,
+    }));
+  }
+
   private nextId(): string {
     return nextIdFrom(this.idState);
   }
@@ -1464,7 +1477,7 @@ export class MockBackend {
         this.reopen = { last: a.opened ? this.reopen.last : null, trying: null };
         return null;
       case 'app_capabilities':
-        return { sync: false, ...this.config.capabilities };
+        return { sync: false, publish: false, ...this.config.capabilities };
       case 'binder_tree':
         return this.tree(this.need());
       case 'node_create':
@@ -3568,6 +3581,10 @@ export class MockBackend {
     if (this.config.capabilities?.sync) {
       const { default: syncHelp } = await import('../lib/help/entries-sync.json');
       scenes = [...scenes, syncHelp.topic[key]];
+    }
+    if (this.config.capabilities?.publish) {
+      const { default: publishHelp } = await import('../lib/help/entries-publish.json');
+      scenes = [...scenes, publishHelp.topic[key]];
     }
     scenes = [...scenes, GUIDE_TIMELINE_SCENE[key]];
     let p = this.projects.get(path);

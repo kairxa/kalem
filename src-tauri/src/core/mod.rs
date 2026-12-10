@@ -20,6 +20,7 @@ pub mod model;
 pub mod names;
 pub mod packs;
 pub mod project;
+pub mod publish_model;
 pub mod recent;
 pub mod report;
 pub mod research;

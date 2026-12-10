@@ -2,17 +2,16 @@ use std::sync::OnceLock;
 
 use jni::JNIEnv;
 use jni::JavaVM;
-#[cfg(feature = "sync")]
+#[cfg(any(feature = "sync", feature = "publish"))]
 use jni::objects::JString;
 use jni::objects::{GlobalRef, JClass, JObject, JValue};
 use jni::sys::jboolean;
-#[cfg(feature = "sync")]
-use kalem_sync_engine::crypto::secret::Zeroizing;
+#[cfg(any(feature = "sync", feature = "publish"))]
+use zeroize::Zeroizing;
 
 static BRIDGE_CLASS: OnceLock<GlobalRef> = OnceLock::new();
-#[cfg(feature = "sync")]
+#[cfg(any(feature = "sync", feature = "publish"))]
 static KEYSTORE_CLASS: OnceLock<GlobalRef> = OnceLock::new();
-
 fn clear_exception(env: &mut JNIEnv<'_>) {
     if env.exception_check().unwrap_or(false) {
         let _ = env.exception_clear();
@@ -106,7 +105,7 @@ fn resolve_bridge_class(
     resolve_cached_class(&BRIDGE_CLASS, env, context, "ink.kalem.KalemBridge")
 }
 
-#[cfg(feature = "sync")]
+#[cfg(any(feature = "sync", feature = "publish"))]
 fn resolve_keystore_class(
     env: &mut JNIEnv<'_>,
     context: &JObject<'_>,
@@ -149,7 +148,7 @@ pub(crate) fn share_file(path: &str, mime: &str, title: &str) -> Result<(), Stri
     })
 }
 
-#[cfg(feature = "sync")]
+#[cfg(any(feature = "sync", feature = "publish"))]
 fn read_jstring(env: &mut JNIEnv<'_>, obj: JObject<'_>) -> Result<String, String> {
     if obj.is_null() {
         return Err("null_reply".into());
@@ -160,7 +159,7 @@ fn read_jstring(env: &mut JNIEnv<'_>, obj: JObject<'_>) -> Result<String, String
         .map_err(|_| "utf8_decode_failed".into())
 }
 
-#[cfg(feature = "sync")]
+#[cfg(any(feature = "sync", feature = "publish"))]
 pub(crate) fn open_in_browser(url: &str) -> Result<(), String> {
     with_android_context(|env, context| {
         let bridge = resolve_bridge_class(env, context)?;
@@ -200,7 +199,7 @@ pub(crate) fn start_network_monitor() -> bool {
     .unwrap_or(false)
 }
 
-#[cfg(feature = "sync")]
+#[cfg(any(feature = "sync", feature = "publish"))]
 pub(crate) fn keystore_get(service: &str, user: &str) -> Result<Option<Zeroizing<String>>, String> {
     let reply = with_android_context(|env, context| {
         let keystore = resolve_keystore_class(env, context)?;
@@ -229,7 +228,7 @@ pub(crate) fn keystore_get(service: &str, user: &str) -> Result<Option<Zeroizing
     parse_get_reply(&reply)
 }
 
-#[cfg(feature = "sync")]
+#[cfg(any(feature = "sync", feature = "publish"))]
 pub(crate) fn keystore_set(service: &str, user: &str, secret: &str) -> Result<(), String> {
     let reply = with_android_context(|env, context| {
         let keystore = resolve_keystore_class(env, context)?;
@@ -262,7 +261,7 @@ pub(crate) fn keystore_set(service: &str, user: &str, secret: &str) -> Result<()
     parse_unit_reply(&reply)
 }
 
-#[cfg(feature = "sync")]
+#[cfg(any(feature = "sync", feature = "publish"))]
 pub(crate) fn keystore_delete(service: &str, user: &str) -> Result<(), String> {
     let reply = with_android_context(|env, context| {
         let keystore = resolve_keystore_class(env, context)?;
@@ -291,7 +290,7 @@ pub(crate) fn keystore_delete(service: &str, user: &str) -> Result<(), String> {
     parse_unit_reply(&reply)
 }
 
-#[cfg(feature = "sync")]
+#[cfg(any(feature = "sync", feature = "publish"))]
 fn parse_get_reply(reply: &str) -> Result<Option<Zeroizing<String>>, String> {
     if reply == "N" {
         Ok(None)
@@ -304,7 +303,7 @@ fn parse_get_reply(reply: &str) -> Result<Option<Zeroizing<String>>, String> {
     }
 }
 
-#[cfg(feature = "sync")]
+#[cfg(any(feature = "sync", feature = "publish"))]
 fn parse_unit_reply(reply: &str) -> Result<(), String> {
     if reply == "OK" {
         Ok(())

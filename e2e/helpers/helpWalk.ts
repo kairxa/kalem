@@ -8,7 +8,7 @@ import { expect } from '../fixtures';
 import { GUIDE_TIMELINE_SCENE } from '../../src/dev/mock-backend';
 import { GUIDE_CHAPTERS, helpTextFor, TOPIC_NAMES, type HelpEntry } from '../../src/lib/help';
 import { isNotYetPlace, SHOW_PLACE_NAMES, showTargetFor, type CompactKind } from '../../src/lib/help/show';
-import { mergeSyncEntries, type SyncHelp } from '../../src/lib/help/sync';
+import { mergeSyncEntries, type PublishHelp, type SyncHelp } from '../../src/lib/help/sync';
 import { axe } from './axe';
 import { t } from './i18n';
 import { mock } from './ipc';
@@ -17,6 +17,7 @@ import { ui } from './ui';
 const helpDir = join(dirname(fileURLToPath(import.meta.url)), '../../src/lib/help');
 const helpEntries = JSON.parse(readFileSync(join(helpDir, 'entries.json'), 'utf8')) as HelpEntry[];
 const syncHelpData = JSON.parse(readFileSync(join(helpDir, 'entries-sync.json'), 'utf8')) as SyncHelp;
+const publishHelpData = JSON.parse(readFileSync(join(helpDir, 'entries-publish.json'), 'utf8')) as PublishHelp;
 const l4HelpSlugs = ['sync-history', 'sync-storage', 'sync-history-paused', 'sync-status'];
 
 export async function recordRings(page: Page): Promise<void> {
@@ -128,7 +129,12 @@ export async function walkHelpShowPlaces(
       const tree = await mock.tree(page);
       await expect(page.getByTestId('corkboard'), `${entry.slug}: the manuscript scope`).toHaveAttribute('data-scope', `folder:${tree.manuscript.id}`);
     }
-    const name = place === 'sync-settings' || place === 'sync-state' ? syncHelpData.topic : SHOW_PLACE_NAMES[place];
+    const name =
+      place === 'sync-settings' || place === 'sync-state'
+        ? syncHelpData.topic
+        : place === 'publish-sheet' || place === 'settings-publish'
+          ? publishHelpData.topic
+          : SHOW_PLACE_NAMES[place];
     await expect(page.getByTestId('show-announce'), `${entry.slug}: the jump is announced`).toHaveText(t(lang, 'help.showing', { place: name[lang] }));
     if (opts.closeAfterStep) {
       await opts.closeAfterStep();

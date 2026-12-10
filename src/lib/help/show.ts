@@ -21,14 +21,16 @@ export type ShowPlace =
   | 'research'
   | 'compile'
   | 'sync-settings'
-  | 'sync-state';
+  | 'sync-state'
+  | 'publish-sheet'
+  | 'settings-publish';
 
 export interface ShowTarget {
   selector: string;
   needsProject: boolean;
   needsScene: boolean;
   focus: boolean;
-  settingsPage?: 'general' | 'sync';
+  settingsPage?: 'general' | 'sync' | 'publish';
   focusSelector?: string;
 }
 
@@ -70,9 +72,11 @@ export const SHOW_PLACES: Record<ShowPlace, ShowTarget> = {
   compile: { selector: '[data-testid="compile-format"] input[data-format="docx"]', needsProject: true, needsScene: false, focus: true },
   'sync-settings': { selector: '#sync-settings-heading', needsProject: false, needsScene: false, focus: true, settingsPage: 'sync' },
   'sync-state': { selector: '[data-testid=sync-state]', needsProject: true, needsScene: false, focus: true },
+  'publish-sheet': { selector: '[data-testid="publish-sheet"]', needsProject: true, needsScene: false, focus: true },
+  'settings-publish': { selector: '[data-testid="settings-publish"]', needsProject: false, needsScene: false, focus: true, settingsPage: 'publish' },
 };
 
-export const SHOW_PLACE_NAMES: Record<Exclude<ShowPlace, 'sync-settings' | 'sync-state'>, { en: string; id: string }> = {
+export const SHOW_PLACE_NAMES: Record<Exclude<ShowPlace, 'sync-settings' | 'sync-state' | 'publish-sheet' | 'settings-publish'>, { en: string; id: string }> = {
   'save-state': { en: 'Save state', id: 'Status simpan' },
   contents: { en: 'Contents', id: 'Daftar Isi' },
   'contents-new': { en: 'New scene', id: 'Adegan baru' },

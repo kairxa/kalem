@@ -32,6 +32,7 @@ ai = ["dep:keyring", "dep:ring", "dep:rmcp", "dep:tokio", "windows-sys/Win32_UI_
 # Sync E4 commit P (docs/sync-e4.md D1.10): the shared TLS verifier and TCP keepalive,
 # plus the system-browser opener's Shell bits (as under `ai`).
 sync = ["dep:kalem-sync-engine", "dep:keyring", "dep:tungstenite", "dep:log", "dep:rustls-platform-verifier", "dep:socket2", "dep:gio", "windows-sys/Win32_NetworkManagement_IpHelper", "windows-sys/Win32_Networking_WinSock", "windows-sys/Win32_System_LibraryLoader", "windows-sys/Win32_System_Threading", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging"]
+publish = ["dep:kalem-publish-client", "dep:keyring", "dep:rustls-platform-verifier", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging"]
 
 # M9a: the read-only MCP server of the AI flavour (src/bin/kalem-mcp.rs), shipped next to kalem.exe.
 [[bin]]
@@ -144,6 +145,7 @@ tokio = { version = "=1.54.0", features = ["rt", "macros", "io-std", "time"], op
 # getrandom, miniz_oxide, sha2, serde_json, serde; blake3 and
 # unicode-normalization shared).
 kalem-sync-engine = { path = "../crates/kalem-sync-engine", optional = true }
+kalem-publish-client = { path = "../crates/kalem-publish-client", optional = true }
 # `live.rs` (E3): the WebSocket client, rustls-only. No default features (no native-tls);
 # `handshake` builds the client request; `rustls-tls-webpki-roots` is rustls without a
 # crypto provider of its own (tungstenite's rustls dep is `default-features = false`), so

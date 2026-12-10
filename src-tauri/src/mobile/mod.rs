@@ -3,9 +3,9 @@ use std::ffi::{CString, c_char, c_int};
 mod jni_bridge;
 pub(crate) use jni_bridge::share_file;
 #[cfg(feature = "sync")]
-pub(crate) use jni_bridge::{
-    keystore_delete, keystore_get, keystore_set, open_in_browser, start_network_monitor,
-};
+pub(crate) use jni_bridge::start_network_monitor;
+#[cfg(any(feature = "sync", feature = "publish"))]
+pub(crate) use jni_bridge::{keystore_delete, keystore_get, keystore_set, open_in_browser};
 
 #[link(name = "log")]
 unsafe extern "C" {

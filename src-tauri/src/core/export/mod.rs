@@ -7,6 +7,10 @@ pub mod hyphen_id;
 pub mod ir;
 pub mod md;
 pub mod pdf;
+#[cfg(feature = "publish")]
+pub mod publish_assets;
+#[cfg(feature = "publish")]
+pub mod publish_html;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

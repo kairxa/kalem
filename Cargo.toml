@@ -6,7 +6,7 @@
 # `crates/xbuild-spike` stays standalone, with its own lockfile and target.
 [workspace]
 resolver = "3"
-members = ["src-tauri", "crates/kalem-sync-engine", "crates/kalem-sync-crypto", "crates/kalem-installer"]
+members = ["src-tauri", "crates/kalem-sync-engine", "crates/kalem-sync-crypto", "crates/kalem-publish-client", "crates/kalem-installer"]
 exclude = ["crates/xbuild-spike", "tools/packs/harper-wasm"]
 
 # Profiles (moved here from src-tauri/Cargo.toml at E0: cargo reads them only from
@@ -30,6 +30,9 @@ debug = false
 opt-level = 2
 
 [profile.dev.package.kalem-sync-crypto]
+opt-level = 2
+
+[profile.dev.package.kalem-publish-client]
 opt-level = 2
 
 # Issue #8: ThinLTO with 16 codegen-units parallelizes release linking across CPU cores

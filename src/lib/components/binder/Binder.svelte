@@ -17,6 +17,7 @@
   import type { Row } from '../../stores/tree';
   import type { BinderNode } from '../../ipc';
   import { ui } from '../../stores/ui.svelte';
+  import { publishHooks } from '../../publish/hooks';
   import { mobile } from '../../mobile/hooks.svelte';
   import { settings } from '../../stores/settings.svelte';
   import { isMobileOs } from '../../platform';
@@ -197,6 +198,7 @@
       items.push({ id: 'save-template', label: t('binder.saveTemplate'), run: () => void binder.saveTemplate(id) });
     }
     if ((row.node.kind === 'folder' || !settings.fileNamesFollowTitles) && !fileMatchesTitle(row.node)) items.push({ id: 'rename-file', label: t('binder.renameFile'), run: () => void binder.renameFile(id) });
+    items.push(...publishHooks.binderMenuItems(row.node));
     items.push({ id: 'trash', label: t('binder.moveToTrash'), run: () => void binder.trash(id), danger: true, separator: true });
     return items;
   }
@@ -457,6 +459,16 @@
             {/if}
             {#if row.node.doc_type === 'comic'}
               <span class="comic-tag" data-testid="binder-comic-badge">{t('storyboard.comicBadge')}</span>
+            {/if}
+            {#if publishHooks.isLinked}
+              {@const pubCue = publishHooks.nodeCue(id)}
+              {#if pubCue}
+                <span class="pub-cue pub-cue-{pubCue}" data-testid="binder-publish-cue" data-cue={pubCue} aria-hidden="true">
+                  {#if pubCue === 'studio'}
+                    <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h5v5"/><path d="M9 3L3 9"/></svg>
+                  {/if}
+                </span>
+              {/if}
             {/if}
             {#if row.node.label}
               {@const label = labelOf(row.node.label)!}
@@ -760,6 +772,28 @@
     height: 6px;
     border-radius: 2px;
     background: var(--c);
+  }
+  .pub-cue {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    color: var(--akari);
+  }
+  .pub-cue-live {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--akari);
+  }
+  .pub-cue-edited {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--akari);
+  }
+  .pub-cue-studio {
+    width: 11px;
+    height: 11px;
   }
   .total {
     margin-left: auto;

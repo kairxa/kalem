@@ -507,6 +507,8 @@ const STAGING_CHECK = 'staging values stay in their source files';
 
 function stagingSource(root: string, files: string[]): Row {
   const allowed = (file: string) => file.startsWith('src-tauri/src/sync/') ||
+    file === 'src-tauri/src/net/secret_store.rs' ||
+    file === 'src-tauri/src/publish/mod.rs' ||
     file === 'src-tauri/build.rs' || file === 'scripts/build-staging.sh';
   const walk = (dir: string): string[] => {
     if (!existsSync(join(root, dir))) return [];

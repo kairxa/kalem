@@ -7,6 +7,11 @@ export interface SyncHelp {
   entries: HelpEntry[];
 }
 
+export interface PublishHelp {
+  topic: Record<Locale, string>;
+  entries: HelpEntry[];
+}
+
 export function mergeSyncEntries(base: HelpEntry[], sync: HelpEntry[]): HelpEntry[] {
   if (!sync.length) return base;
   const over = new Map(sync.map((e) => [e.slug, e]));

@@ -88,7 +88,7 @@ describe('the bundled entries', () => {
   it('topic names are the guide scenes’ `# ` first lines, in order', () => {
     for (const lang of LOCALE_CODES) {
       const files = readdirSync(join(root, `src-tauri/resources/guide/${lang}`))
-        .filter((f) => !f.endsWith('.sync.md') && !f.endsWith('.android.md') && !f.startsWith('13-') && !f.startsWith('14-') && !f.startsWith('15-'))
+        .filter((f) => !f.endsWith('.sync.md') && !f.endsWith('.android.md') && !f.startsWith('13-') && !f.startsWith('14-') && !f.startsWith('15-') && !f.startsWith('16-'))
         .sort();
       expect(files).toHaveLength(12);
       expect(files.map((f) => readFileSync(join(root, `src-tauri/resources/guide/${lang}`, f), 'utf8').split('\n')[0].replace(/^# /, ''))).toEqual([

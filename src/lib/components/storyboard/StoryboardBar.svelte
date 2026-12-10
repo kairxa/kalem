@@ -7,6 +7,7 @@
   import { isMobileOs } from '../../platform';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { flushStoryboardDrafts } from '../../stores/sketchFlush';
+  import { publishHooks } from '../../publish/hooks';
   import { drawingExport } from '../../storyboard/drawingExport.svelte';
   import { storyboardStore, type StoryboardViewMode } from '../../storyboard/store.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -212,6 +213,10 @@
               data-testid="storyboard-sheet-btn"
               onclick={() => void openChapterSheet()}
             >{t('storyboard.chapterSheet')}</button>
+            {#if publishHooks.storyboardMenuItem}
+              {@const StudioItem = publishHooks.storyboardMenuItem}
+              <StudioItem onclose={closeMenus} />
+            {/if}
           </div>
         {/if}
       </div>

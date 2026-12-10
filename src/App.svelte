@@ -11,6 +11,7 @@
   import SnapshotSheet from './lib/components/history/SnapshotSheet.svelte';
   import SearchPanel from './lib/components/search/SearchPanel.svelte';
   import { capabilities } from './lib/sync/capabilities.svelte';
+  import { publishHooks } from './lib/publish/hooks';
   import { mobile } from './lib/mobile/hooks.svelte';
   import Titlebar from './lib/components/titlebar/Titlebar.svelte';
   import ConfirmSheet from './lib/components/ui/ConfirmSheet.svelte';
@@ -72,6 +73,8 @@
 
   let compileShown = $state(false);
   let compileOpener = $state.raw<HTMLElement | null>(null);
+  let publishShown = $state(false);
+  let publishOpener = $state.raw<HTMLElement | null>(null);
   let reportShown = $state(false);
   let settingsShown = $state(false);
   let smartShown = $state(false);
@@ -98,6 +101,10 @@
   const loadCompile = lazy(
     () => import('./lib/components/compile/CompileSheet.svelte'),
     (e) => failSheet(() => { compileShown = false; ui.compileOpen = false; compileOpener = null; }, compileOpener, e),
+  );
+  const loadPublish = lazy(
+    () => import('./lib/publish/components/PublishSheet.svelte'),
+    (e) => failSheet(() => { publishShown = false; ui.publishOpen = false; publishOpener = null; }, publishOpener, e),
   );
   const loadReport = lazy(
     () => import('./lib/components/report/ReportSheet.svelte'),
@@ -136,6 +143,10 @@
 
   $effect.pre(() => {
     if (ui.compileOpen) compileShown = true;
+    if (ui.publishOpen) {
+      if (!publishShown) publishOpener = activeOpener();
+      publishShown = true;
+    } else publishOpener = null;
     if (ui.reportOpen) reportShown = true;
     if (ui.settingsOpen) settingsShown = true;
     if (collections.editing) {
@@ -214,8 +225,13 @@
     if (!project.info && ui.focus) ui.setFocus(false);
   });
 
+  $effect(() => {
+    void project.info?.id;
+    publishHooks.refresh();
+  });
+
   const nonSettingsModal = () =>
-    ui.snapshotOpen || !!collections.editing || !!ui.templatePicker || ui.compileOpen || !!ui.confirm || ui.importOpen || clip.open || !!revision.compare || !!ui.familyPanel || ui.reportOpen || !!ui.codexKindSheet || ui.hasViewModal;
+    ui.snapshotOpen || !!collections.editing || !!ui.templatePicker || ui.compileOpen || ui.publishOpen || !!ui.confirm || ui.importOpen || clip.open || !!revision.compare || !!ui.familyPanel || ui.reportOpen || !!ui.codexKindSheet || ui.hasViewModal;
   const modal = () => ui.settingsOpen || nonSettingsModal();
 
   async function showView(view: TabView) {
@@ -625,6 +641,11 @@
 {#if compileShown}
   {#await loadCompile() then mod}
     <mod.default open={ui.compileOpen} opener={compileOpener} onclose={() => { ui.compileOpen = false; compileOpener = null; }} />
+  {:catch}{/await}
+{/if}
+{#if publishShown}
+  {#await loadPublish() then mod}
+    <mod.default open={ui.publishOpen} opener={publishOpener} onclose={() => { ui.publishOpen = false; publishOpener = null; }} />
   {:catch}{/await}
 {/if}
 {#if smartShown}

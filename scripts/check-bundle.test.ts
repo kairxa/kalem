@@ -36,6 +36,9 @@ const GOOD = {
   'assets/StoryboardBoard-o.js': '<div data-testid="storyboard-board">',
   'assets/SketchSheet-p.js': '<div data-testid="sketch-sheet">',
   'assets/ComicMarginPanel-q.js': '<div data-testid="comic-margin-panel">',
+  'assets/PublishSheet-r.js': '<div data-testid="publish-sheet">',
+  'assets/PublishSettings-s.js': '<section data-testid="settings-publish">',
+  'assets/PublishCompileCard-t.js': '<section data-testid="publish-compile-card">',
   'assets/pdf.worker.min-d.mjs': 'x',
   'pdfjs/standard_fonts/LiberationSans-Regular.ttf': 'f',
 };

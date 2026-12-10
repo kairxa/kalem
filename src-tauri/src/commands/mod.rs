@@ -21,6 +21,8 @@ mod names;
 mod packs;
 mod plot;
 mod project;
+#[cfg(feature = "publish")]
+mod publish;
 pub(crate) mod report;
 mod research;
 mod revision;
@@ -45,7 +47,8 @@ macro_rules! commands {
     (
         core: [$($module:ident :: $name:ident),* $(,)?],
         ai: [$($aimodule:ident :: $ainame:ident),* $(,)?],
-        sync: [$($syncmodule:ident :: $syncname:ident),* $(,)?] $(,)?
+        sync: [$($syncmodule:ident :: $syncname:ident),* $(,)?],
+        publish: [$($pubmodule:ident :: $pubname:ident),* $(,)?] $(,)?
     ) => {
         #[cfg_attr(not(test), allow(dead_code))]
         pub const COMMANDS: &[&str] = &[$(stringify!($name)),*];
@@ -57,26 +60,39 @@ macro_rules! commands {
         #[cfg_attr(not(test), allow(dead_code))]
         pub const SYNC_COMMANDS: &[&str] = &[$(stringify!($syncname)),*];
 
-        #[cfg(all(not(feature = "ai"), not(feature = "sync")))]
-        pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-            tauri::generate_handler![$($module::$name),*]
+        #[cfg_attr(not(test), allow(dead_code))]
+        pub const PUBLISH_COMMANDS: &[&str] = &[$(stringify!($pubname)),*];
+
+        fn as_handler<F: Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static>(f: F) -> F {
+            f
         }
 
-        #[cfg(all(feature = "ai", not(feature = "sync")))]
         pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-            tauri::generate_handler![$($module::$name,)* $($aimodule::$ainame),*]
-        }
+            let core_handler = as_handler(tauri::generate_handler![$($module::$name),*]);
+            #[cfg(feature = "ai")]
+            let ai_handler = as_handler(tauri::generate_handler![$($aimodule::$ainame),*]);
+            #[cfg(feature = "sync")]
+            let sync_handler = as_handler(tauri::generate_handler![$($syncmodule::$syncname),*]);
+            #[cfg(feature = "publish")]
+            let publish_handler = as_handler(tauri::generate_handler![$($pubmodule::$pubname),*]);
 
-        #[cfg(all(not(feature = "ai"), feature = "sync"))]
-        pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-            tauri::generate_handler![$($module::$name,)* $($syncmodule::$syncname),*]
-        }
-
-        #[cfg(all(feature = "ai", feature = "sync"))]
-        pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-            tauri::generate_handler![
-                $($module::$name,)* $($aimodule::$ainame,)* $($syncmodule::$syncname),*
-            ]
+            move |invoke: tauri::ipc::Invoke| {
+                let cmd = invoke.message.command();
+                #[cfg(feature = "ai")]
+                if AI_COMMANDS.contains(&cmd) {
+                    return ai_handler(invoke);
+                }
+                #[cfg(feature = "sync")]
+                if SYNC_COMMANDS.contains(&cmd) {
+                    return sync_handler(invoke);
+                }
+                #[cfg(feature = "publish")]
+                if PUBLISH_COMMANDS.contains(&cmd) {
+                    return publish_handler(invoke);
+                }
+                let _ = cmd;
+                core_handler(invoke)
+            }
         }
     };
 }
@@ -328,6 +344,24 @@ commands![
     sync::sync_most_synced,
     sync::sync_report_context,
   ],
+  publish: [
+    publish::publish_status,
+    publish::publish_account,
+    publish::publish_sign_in_sync,
+    publish::publish_sign_in_browser,
+    publish::publish_sign_out,
+    publish::publish_create_site,
+    publish::publish_update_metadata,
+    publish::publish_plan,
+    publish::publish_run,
+    publish::publish_rollback,
+    publish::publish_unpublish,
+    publish::publish_delete_site,
+    publish::publish_unlink_site,
+    publish::publish_refresh_snapshot,
+    publish::publish_studio_handoff,
+    publish::publish_open_live_url,
+  ],
 ];
 
 #[derive(Default)]
@@ -561,6 +595,38 @@ mod tests {
             "] as const;\n\nexport type SyncCommandName = (typeof SYNC_COMMANDS)[number];\n",
         );
         crate::core::write_generated_ts("sync-commands.ts", &ts);
+    }
+
+    #[test]
+    fn export_publish_commands_ts() {
+        #[allow(unused_mut)]
+        let mut others: Vec<&str> = COMMANDS.to_vec();
+        #[cfg(feature = "ai")]
+        others.extend(AI_COMMANDS);
+        others.extend(SYNC_COMMANDS);
+        assert!(!PUBLISH_COMMANDS.is_empty());
+        assert!(PUBLISH_COMMANDS.iter().all(|c| c.starts_with("publish_")));
+        assert!(
+            others.iter().all(|c| !c.starts_with("publish_")),
+            "a non-publish command is named publish_"
+        );
+        let mut all = others;
+        all.extend(PUBLISH_COMMANDS);
+        let n = all.len();
+        all.sort();
+        all.dedup();
+        assert_eq!(all.len(), n, "publish command names clash with the others");
+        let mut ts = String::from(
+            "// Generated by `cargo test` from src-tauri/src/commands/mod.rs. Do not edit.\n\n",
+        );
+        ts.push_str("export const PUBLISH_COMMANDS = [\n");
+        for name in PUBLISH_COMMANDS {
+            ts.push_str(&format!("  \"{name}\",\n"));
+        }
+        ts.push_str(
+            "] as const;\n\nexport type PublishCommandName = (typeof PUBLISH_COMMANDS)[number];\n",
+        );
+        crate::core::write_generated_ts("publish-commands.ts", &ts);
     }
 
     #[test]

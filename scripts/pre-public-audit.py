@@ -29,6 +29,7 @@ FORBIDDEN_FILENAMES = (
 SECRET_PATTERNS = (
     ("private-key-header", re.compile(r"BEGIN [A-Z0-9 ]*PRIVATE KEY")),
     ("kalem-sync-token", re.compile(r"\bks1_[A-Za-z0-9_-]{64}\b")),
+    ("kalem-publish-token", re.compile(r"(?<![A-Za-z0-9_-])kp1_[A-Za-z0-9_-]{64}(?![A-Za-z0-9_-])")),
     ("paddle-api-key", re.compile(r"\bpdl_(?:live|sdbx)_[A-Za-z0-9]{20,}\b")),
     ("anthropic-key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}\b")),
     ("openai-key", re.compile(r"\bsk-proj-[A-Za-z0-9_-]{20,}\b")),
@@ -51,6 +52,7 @@ LOCAL_PATH_SCAN_PREFIXES = (
     "src-tauri/src/",
     "crates/kalem-sync-engine/src/",
     "crates/kalem-sync-crypto/src/",
+    "crates/kalem-publish-client/src/",
     "e2e/",
 )
 
@@ -188,10 +190,15 @@ def run_self_test() -> int:
 
     secret_hits = scan_text(
         "src/leak.ts",
-        "const k = '-----BEGIN " + "PRIVATE KEY-----';\nconst p = 'pdl_" + "live_1234567890abcdefghij';\n",
+        "const k = '-----BEGIN " + "PRIVATE KEY-----';\n"
+        + "const p = 'pdl_" + "live_1234567890abcdefghij';\n"
+        + "const pub1 = 'kp1_" + "a" * 63 + "_';\n"
+        + "const pub2 = 'kp1_" + "b" * 63 + "-';\n"
+        + "const ok = 'xkp1_" + "c" * 64 + "';\n"
+        + "const ok2 = 'kp1_" + "d" * 65 + "';\n",
         check_local_paths=False,
     )
-    assert len(secret_hits) == 2, secret_hits
+    assert len(secret_hits) == 4, secret_hits
 
     print("ok  pre-public audit self-test")
     return 0

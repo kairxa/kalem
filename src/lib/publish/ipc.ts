@@ -1,0 +1,38 @@
+import { call, on } from '../ipc/index';
+import { PUBLISH_PROGRESS, PUBLISH_STATE } from '../ipc/types/events';
+import type { PublishAccountView } from '../ipc/types/PublishAccountView';
+import type { PublishBookMeta } from '../ipc/types/PublishBookMeta';
+import type { PublishCreateSiteInput } from '../ipc/types/PublishCreateSiteInput';
+import type { PublishPlanSummary } from '../ipc/types/PublishPlanSummary';
+import type { PublishProgressEvent } from '../ipc/types/PublishProgressEvent';
+import type { PublishRollbackOutcome } from '../ipc/types/PublishRollbackOutcome';
+import type { PublishRunInput } from '../ipc/types/PublishRunInput';
+import type { PublishRunOutcome } from '../ipc/types/PublishRunOutcome';
+import type { PublishStatusSnapshot } from '../ipc/types/PublishStatusSnapshot';
+import type { PublishStudioHandoffResult } from '../ipc/types/PublishStudioHandoffResult';
+import type { PublishUpdateMetaInput } from '../ipc/types/PublishUpdateMetaInput';
+
+const PUBLISH_PROGRESS_EVENT = PUBLISH_PROGRESS;
+const PUBLISH_STATE_EVENT = PUBLISH_STATE;
+
+export const publishIpc = {
+  status: () => call<PublishStatusSnapshot>('publish_status'),
+  account: () => call<PublishAccountView | null>('publish_account'),
+  signInSync: () => call<PublishStatusSnapshot>('publish_sign_in_sync'),
+  signInBrowser: () => call<PublishStatusSnapshot>('publish_sign_in_browser'),
+  signOut: () => call<PublishStatusSnapshot>('publish_sign_out'),
+  createSite: (input: PublishCreateSiteInput) => call<PublishRunOutcome>('publish_create_site', { input }),
+  updateMetadata: (patch: PublishUpdateMetaInput) => call<PublishBookMeta>('publish_update_metadata', { patch }),
+  plan: () => call<PublishPlanSummary>('publish_plan'),
+  run: (input: PublishRunInput) => call<PublishRunOutcome>('publish_run', { input }),
+  rollback: (confirmWholeSite?: boolean) =>
+    call<PublishRollbackOutcome>('publish_rollback', { confirmWholeSite: confirmWholeSite ?? false }),
+  unpublish: () => call<PublishStatusSnapshot>('publish_unpublish'),
+  deleteSite: () => call<PublishStatusSnapshot>('publish_delete_site'),
+  unlinkSite: () => call<PublishStatusSnapshot>('publish_unlink_site'),
+  refreshSnapshot: () => call<PublishStatusSnapshot>('publish_refresh_snapshot'),
+  studioHandoff: () => call<PublishStudioHandoffResult>('publish_studio_handoff'),
+  openLiveUrl: (url?: string) => call<void>('publish_open_live_url', { url: url ?? null }),
+  onProgress: (handler: (ev: PublishProgressEvent) => void) => on<PublishProgressEvent>(PUBLISH_PROGRESS_EVENT, handler),
+  onState: (handler: (ev: PublishStatusSnapshot) => void) => on<PublishStatusSnapshot>(PUBLISH_STATE_EVENT, handler),
+};

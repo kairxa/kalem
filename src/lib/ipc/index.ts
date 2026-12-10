@@ -150,6 +150,7 @@ import type { SpreadSeed } from './types/SpreadSeed';
 import type { CommandName } from './types/commands';
 import type { AiCommandName } from './types/ai-commands';
 import type { SyncCommandName } from './types/sync-commands';
+import type { PublishCommandName } from './types/publish-commands';
 import {
   ASSETS_CHANGED,
   CODEX_CHANGED,
@@ -475,7 +476,7 @@ function noteError(cmd: string, kind: string): void {
   if (recentErrors.length > RECENT_ERRORS_MAX) recentErrors.splice(0, recentErrors.length - RECENT_ERRORS_MAX);
 }
 
-export async function call<T>(cmd: CommandName | AiCommandName | SyncCommandName, args?: Record<string, unknown>): Promise<T> {
+export async function call<T>(cmd: CommandName | AiCommandName | SyncCommandName | PublishCommandName, args?: Record<string, unknown>): Promise<T> {
   const t0 = performance.now();
   try {
     const result = await invoke<T>(cmd, args);

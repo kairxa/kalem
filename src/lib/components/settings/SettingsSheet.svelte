@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { SyncHelp } from '../../help/sync';
+  import type { PublishHelp, SyncHelp } from '../../help/sync';
   import { t, type MessageKey } from '../../i18n';
   import { LOCALES, LOCALE_CODES } from '../../i18n/locales';
   import type { CountUnit, SessionMode } from '../../ipc';
@@ -16,6 +16,7 @@
   import UpdatesSection from './UpdatesSection.svelte';
   import { aiHooks } from '$kalem-ai';
   import { syncHooks } from '../../sync/hooks';
+  import { publishHooks } from '../../publish/hooks';
   import ThemePicker from './ThemePicker.svelte';
   import WritingSettings from './WritingSettings.svelte';
   import { trapSheetTab } from '../ui/sheet';
@@ -52,6 +53,7 @@
     ['general', t('settings.pageGeneral')],
     ...(aiHooks.settingsLabel ? ([['ai', aiHooks.settingsLabel]] as [SettingsPage, string][]) : []),
     ['sync', syncHooks.settingsLabel ?? t('settings.pageSync')],
+    ...(publishHooks.settingsLabel ? ([['publish', publishHooks.settingsLabel]] as [SettingsPage, string][]) : []),
     ['help', t('settings.pageHelp')],
     ['about', t('settings.pageAbout')],
   ]);
@@ -60,9 +62,11 @@
   const targets = $derived(project.info?.targets ?? null);
   const aiSection = $derived(open && page === 'ai' ? aiHooks.settingsSection() : null);
   const syncSection = $derived(open && page === 'sync' ? syncHooks.settingsSection() : null);
+  const publishSection = $derived(open && page === 'publish' ? publishHooks.settingsSection() : null);
   const helpSection = $derived(open && page === 'help' ? Promise.all([
     import('./HelpPage.svelte'),
     syncHooks.settingsLabel ? import('../../help/entries-sync.json').then((m) => m.default as SyncHelp) : null,
+    publishHooks.settingsLabel ? import('../../help/entries-publish.json').then((m) => m.default as PublishHelp) : null,
   ]) : null);
   const edition = $derived(open ? aiHooks.editionLabel() : null);
   const packsSection = $derived(open && page === 'general' ? import('./LanguagePacks.svelte') : null);
@@ -153,6 +157,10 @@
   });
   $effect(() => {
     const p = syncSection;
+    if (p) void p.then(undefined, (e: unknown) => ui.report(e));
+  });
+  $effect(() => {
+    const p = publishSection;
     if (p) void p.then(undefined, (e: unknown) => ui.report(e));
   });
   $effect(() => {
@@ -330,10 +338,18 @@
             <p class="hint sync-more">{t('settings.syncSoonMore')} <span class="url">{KALEM_URL}</span></p>
           </section>
         {/if}
+      {:else if page === 'publish'}
+        {#if publishSection}
+          {#await publishSection then PublishSection}
+            <PublishSection />
+          {:catch}
+            <p class="load-error" role="alert" data-testid="settings-publish-error">{t('settings.aiLoadError')}</p>
+          {/await}
+        {/if}
       {:else if page === 'help'}
         {#if helpSection}
-          {#await helpSection then [{ default: HelpPage }, syncHelp]}
-            <HelpPage {onclose} {syncHelp} />
+          {#await helpSection then [{ default: HelpPage }, syncHelp, publishHelp]}
+            <HelpPage {onclose} {syncHelp} {publishHelp} />
           {:catch}
             <p class="load-error" role="alert" data-testid="settings-help-error">{t('help.loadError')}</p>
           {/await}

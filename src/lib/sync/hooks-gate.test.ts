@@ -67,7 +67,7 @@ afterEach(() => {
 
 describe('the runtime import gate', () => {
   it('without the bit: the runtime module is never evaluated', async () => {
-    vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: false });
+    vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: false, publish: false });
     await syncHooks.start();
     expect(syncHooks.settingsSection()).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -85,7 +85,7 @@ describe('the runtime import gate', () => {
   });
 
   it('with the bit: the runtime module loads once and starts', async () => {
-    vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: true });
+    vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: true, publish: false });
     await syncHooks.start();
     await vi.waitFor(() => expect(seen.starts).toBe(1), { timeout: 4000 });
     expect(seen.evaluations).toBe(1);

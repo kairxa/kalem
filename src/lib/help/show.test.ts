@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import publishHelpJson from './entries-publish.json';
 import syncHelpJson from './entries-sync.json';
 import entriesJson from './entries.json';
 import type { HelpEntry } from './index';
 import { isShowPlace, SHOW_PLACE_NAMES, SHOW_PLACES } from './show';
 
-const entries = [...entriesJson, ...syncHelpJson.entries] as HelpEntry[];
+const entries = [...entriesJson, ...syncHelpJson.entries, ...publishHelpJson.entries] as HelpEntry[];
 
 describe('SHOW_PLACES', () => {
   it('every show key used in the Help data exists', () => {
@@ -30,7 +31,7 @@ describe('SHOW_PLACES', () => {
       expect(typeof t.needsProject, `${place} needsProject`).toBe('boolean');
       expect(typeof t.needsScene, `${place} needsScene`).toBe('boolean');
       expect(typeof t.focus, `${place} focus`).toBe('boolean');
-      if (t.settingsPage) expect(['general', 'sync']).toContain(t.settingsPage);
+      if (t.settingsPage) expect(['general', 'sync', 'publish']).toContain(t.settingsPage);
       if (t.focusSelector !== undefined) expect(t.focusSelector, `${place} focusSelector`).toMatch(/\S/);
     }
   });
@@ -39,7 +40,9 @@ describe('SHOW_PLACES', () => {
     for (const place of Object.keys(SHOW_PLACES)) {
       const name = place === 'sync-settings' || place === 'sync-state'
         ? syncHelpJson.topic
-        : SHOW_PLACE_NAMES[place as keyof typeof SHOW_PLACE_NAMES];
+        : place === 'publish-sheet' || place === 'settings-publish'
+          ? publishHelpJson.topic
+          : SHOW_PLACE_NAMES[place as keyof typeof SHOW_PLACE_NAMES];
       expect(name.en, `${place} en`).toMatch(/\S/);
       expect(name.id, `${place} id`).toMatch(/\S/);
     }

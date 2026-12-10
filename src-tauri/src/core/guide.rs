@@ -12,15 +12,28 @@ pub const GUIDE_VERSION: u32 = BASE_GUIDE_VERSION + if cfg!(feature = "sync") { 
 const ANDROID_GUIDE_VERSION: u32 = 17;
 
 fn guide_stamp(android: bool, version: u32, android_version: u32) -> String {
-    if android {
-        format!("android-{}\n", version + android_version)
+    let suffix = if cfg!(feature = "publish") {
+        "+publish"
     } else {
-        format!("{version}\n")
+        ""
+    };
+    if android {
+        format!("android-{}{suffix}\n", version + android_version)
+    } else {
+        format!("{version}{suffix}\n")
     }
 }
 
 fn stamp_is_current(raw: &str, android: bool, version: u32, android_version: u32) -> bool {
     let trimmed = raw.trim();
+    let trimmed = if cfg!(feature = "publish") {
+        match trimmed.strip_suffix("+publish") {
+            Some(rest) => rest,
+            None => return false,
+        }
+    } else {
+        trimmed
+    };
     if android {
         trimmed
             .strip_prefix("android-")
@@ -181,6 +194,11 @@ const EN: &[(&str, &str)] = &[
         "15-storyboard.android.md",
         include_str!("../../resources/guide/en/15-storyboard.android.md"),
     ),
+    #[cfg(feature = "publish")]
+    (
+        "16-publish.md",
+        include_str!("../../resources/guide/en/16-publish.md"),
+    ),
 ];
 
 const ID: &[(&str, &str)] = &[
@@ -332,6 +350,11 @@ const ID: &[(&str, &str)] = &[
     (
         "15-storyboard.android.md",
         include_str!("../../resources/guide/id/15-storyboard.android.md"),
+    ),
+    #[cfg(feature = "publish")]
+    (
+        "16-publish.md",
+        include_str!("../../resources/guide/id/16-publish.md"),
     ),
 ];
 
@@ -528,7 +551,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(feature = "sync"))]
+    #[cfg(not(any(feature = "sync", feature = "publish")))]
     fn the_default_guide_is_fourteen_base_scenes_at_base_stamp() {
         const { assert!(GUIDE_VERSION == BASE_GUIDE_VERSION) };
         for scenes in [EN, ID] {
@@ -546,7 +569,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "sync")]
+    #[cfg(all(feature = "sync", not(feature = "publish")))]
     fn the_sync_guide_uses_the_siblings_and_scene_13() {
         const { assert!(GUIDE_VERSION > BASE_GUIDE_VERSION) };
         for scenes in [EN, ID] {
@@ -556,6 +579,30 @@ mod tests {
             assert_eq!(scenes[12].0, "13-sync.md");
             assert_eq!(scenes[13].0, "14-timeline.md");
             assert_eq!(scenes[14].0, "15-storyboard.md");
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "publish")]
+    fn the_publish_guide_adds_scene_16_and_feature_stamp() {
+        let desktop_stamp = guide_stamp(false, GUIDE_VERSION, ANDROID_GUIDE_VERSION);
+        assert_eq!(desktop_stamp, format!("{GUIDE_VERSION}+publish\n"));
+        assert!(stamp_is_current(
+            &desktop_stamp,
+            false,
+            GUIDE_VERSION,
+            ANDROID_GUIDE_VERSION
+        ));
+        assert!(!stamp_is_current(
+            &format!("{GUIDE_VERSION}\n"),
+            false,
+            GUIDE_VERSION,
+            ANDROID_GUIDE_VERSION
+        ));
+        for scenes in [EN, ID] {
+            let expected = if cfg!(feature = "sync") { 16 } else { 15 };
+            assert_eq!(scenes.len(), expected);
+            assert_eq!(scenes.last().unwrap().0, "16-publish.md");
         }
     }
 
@@ -586,7 +633,14 @@ mod tests {
             let backup = root.with_file_name(format!("{lang}.old-1"));
             let stamp = std::fs::read_to_string(stamp_path(&root)).unwrap();
 
-            assert_eq!(stamp, format!("{GUIDE_VERSION}\n"));
+            assert_eq!(
+                stamp,
+                guide_stamp(
+                    cfg!(target_os = "android"),
+                    GUIDE_VERSION,
+                    ANDROID_GUIDE_VERSION
+                )
+            );
             assert_eq!(tree.manuscript.children.len(), 4);
             for (chapter, expected) in tree.manuscript.children.iter().zip([
                 &scenes[..3],
@@ -608,15 +662,23 @@ mod tests {
 
     #[test]
     fn android_guide_stamp_never_rebuilds_desktop_copies() {
+        let suffix = if cfg!(feature = "publish") {
+            "+publish"
+        } else {
+            ""
+        };
         let desktop_stamp = guide_stamp(false, GUIDE_VERSION, ANDROID_GUIDE_VERSION);
-        assert_eq!(desktop_stamp, format!("{GUIDE_VERSION}\n"));
+        assert_eq!(desktop_stamp, format!("{GUIDE_VERSION}{suffix}\n"));
         assert!(stamp_is_current(&desktop_stamp, false, GUIDE_VERSION, 99));
         assert!(!stamp_is_current(&desktop_stamp, true, GUIDE_VERSION, 1));
 
         let android_stamp = guide_stamp(true, GUIDE_VERSION, ANDROID_GUIDE_VERSION);
         assert_eq!(
             android_stamp,
-            format!("android-{}\n", GUIDE_VERSION + ANDROID_GUIDE_VERSION)
+            format!(
+                "android-{}{suffix}\n",
+                GUIDE_VERSION + ANDROID_GUIDE_VERSION
+            )
         );
         assert!(stamp_is_current(
             &android_stamp,

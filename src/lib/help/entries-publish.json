@@ -1,0 +1,93 @@
+{
+  "topic": {
+    "en": "Publish",
+    "id": "Terbitkan"
+  },
+  "entries": [
+    {
+      "slug": "publish-vs-sync",
+      "topic": 14,
+      "show": "settings-publish",
+      "en": {
+        "q": "How is Kalem Publish different from Kalem Sync?",
+        "a": "Kalem Sync is private, end-to-end encrypted backup and multi-device sync for your whole book project. Kalem Publish is public web hosting at kalem.page for only the compiled prose chapters and cleaned images you choose to share. Your Codex, Research, Trash, comments, and uncompiled drafts stay private on your device.",
+        "where": "Settings › Publish",
+        "keys": ""
+      },
+      "id": {
+        "q": "Apa bedanya Kalem Publish dengan Kalem Sync?",
+        "a": "Kalem Sync adalah cadangan pribadi terenkripsi ujung-ke-ujung dan sinkronisasi lintas perangkat untuk seluruh proyek bukumu. Kalem Publish adalah hosting web publik di kalem.page hanya untuk bab prosa terkompilasi dan gambar bersih yang kamu pilih untuk dibagikan. Kodeks, Riset, Sampah, komentar, dan draf yang tidak dikompilasi tetap pribadi di perangkatmu.",
+        "where": "Pengaturan › Publish",
+        "keys": ""
+      }
+    },
+    {
+      "slug": "publish-first-site",
+      "topic": 14,
+      "show": "publish-sheet",
+      "en": {
+        "q": "How do I publish my book online for the first time?",
+        "a": "Open Compile and choose Publish online… in the Online at kalem.page card. Sign in with your Kalem account or browser, pick a site address, enter your author name and language, choose which chapters to include, and launch. Your site address and book metadata are saved in kalem.yaml.",
+        "where": "Compile › Online at kalem.page",
+        "keys": ""
+      },
+      "id": {
+        "q": "Bagaimana cara menerbitkan bukuku daring untuk pertama kali?",
+        "a": "Buka Kompilasi lalu pilih Terbitkan daring… di kartu Daring di kalem.page. Masuk dengan akun Kalem atau peramban, pilih alamat situs, masukkan nama penulis dan bahasa, pilih bab yang disertakan, lalu luncurkan. Alamat situs dan metadata buku disimpan di kalem.yaml.",
+        "where": "Kompilasi › Daring di kalem.page",
+        "keys": ""
+      }
+    },
+    {
+      "slug": "publish-weekly-drops",
+      "topic": 14,
+      "show": "publish-sheet",
+      "en": {
+        "q": "How do weekly chapter drops, Edited since live, and Undo work?",
+        "a": "Once your book is linked, use the Publish button in the titlebar. Your next ready chapter is highlighted under NEXT UP. Chapters you edited after publishing appear under EDITED SINCE LIVE and stay unchecked until you tick them. After publishing, you can revert the last release with Undo release.",
+        "where": "Titlebar › Publish",
+        "keys": ""
+      },
+      "id": {
+        "q": "Bagaimana cara kerja rilis bab mingguan, Diedit sejak tayang, dan Urungkan?",
+        "a": "Setelah buku terhubung, gunakan tombol Terbitkan di bilah judul. Bab siap terbit berikutnya disorot di BERIKUTNYA. Bab yang kamu edit setelah terbit muncul di DIEDIT SEJAK TAYANG dan tidak dicentang kecuali kamu memilihnya. Setelah terbit, kamu bisa mengembalikan rilis terakhir dengan Urungkan rilis.",
+        "where": "Bilah judul › Terbitkan",
+        "keys": ""
+      }
+    },
+    {
+      "slug": "publish-take-offline",
+      "topic": 14,
+      "show": "publish-sheet",
+      "en": {
+        "q": "How do I take a chapter or my whole site offline?",
+        "a": "In the Publish sheet, expand Live & unchanged to take an individual chapter offline, or open the site actions menu to take the whole site offline or delete it permanently. Taking chapters or sites offline never deletes your local files in Kalem.",
+        "where": "Publish › Site actions",
+        "keys": ""
+      },
+      "id": {
+        "q": "Bagaimana cara menarik satu bab atau seluruh situs menjadi luring?",
+        "a": "Di lembar Terbitkan, buka Tayang & tidak berubah untuk menarik satu bab dari situs, atau buka menu tindakan situs untuk menjadikan seluruh situs luring atau menghapusnya permanen. Menarik bab atau situs tidak pernah menghapus berkas lokalmu di Kalem.",
+        "where": "Terbitkan › Tindakan situs",
+        "keys": ""
+      }
+    },
+    {
+      "slug": "publish-studio-comics",
+      "topic": 14,
+      "show": "settings-publish",
+      "en": {
+        "q": "What is managed in Publish Studio?",
+        "a": "Publish Studio handles themes, custom domains, reader gating and DRM, homepage CMS sections, and manga or comic chapter uploads. You can open Publish Studio directly from the Publish sheet, Settings › Publish, or a comic chapter's Export menu.",
+        "where": "Settings › Publish › Publish Studio",
+        "keys": ""
+      },
+      "id": {
+        "q": "Apa saja yang dikelola di Publish Studio?",
+        "a": "Publish Studio mengelola tema, domain khusus, pembatasan pembaca dan DRM, bagian CMS beranda, serta unggahan bab manga atau komik. Kamu bisa membuka Publish Studio langsung dari lembar Terbitkan, Pengaturan › Publish, atau menu Ekspor bab komik.",
+        "where": "Pengaturan › Publish › Publish Studio",
+        "keys": ""
+      }
+    }
+  ]
+}

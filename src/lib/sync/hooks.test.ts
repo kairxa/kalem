@@ -15,7 +15,7 @@ afterEach(() => {
 
 describe('capabilities', () => {
   it('asks once and remembers the bit', async () => {
-    const ask = vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: true });
+    const ask = vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: true, publish: false });
     expect(capabilities.sync).toBe(false);
     await syncHooks.start();
     expect(capabilities.sync).toBe(true);
@@ -37,7 +37,7 @@ describe('syncHooks', () => {
   });
 
   it('with the bit: the Sync label and the lazy section', async () => {
-    vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: true });
+    vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: true, publish: false });
     await syncHooks.start();
     expect(syncHooks.settingsLabel).toBe('Sync');
     const section = syncHooks.settingsSection();
@@ -46,13 +46,13 @@ describe('syncHooks', () => {
   });
 
   it('with the bit: the runtime loads and sets the pill', async () => {
-    vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: true });
+    vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: true, publish: false });
     await syncHooks.start();
     await vi.waitFor(() => expect(capabilities.pill).not.toBeNull());
   });
 
   it('without the bit: the runtime never loads (the pill stays null)', async () => {
-    vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: false });
+    vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: false, publish: false });
     await syncHooks.start();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(capabilities.pill).toBeNull();

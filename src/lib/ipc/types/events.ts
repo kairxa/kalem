@@ -21,3 +21,5 @@ export const PACKS_CHANGED = "kalem://packs-changed";
 export const TIMELINE_CHANGED = "kalem://timeline-changed";
 export const STORYBOARD_SCAN_PROGRESS = "kalem://storyboard-scan-progress";
 export const SKETCH_SAVED = "kalem://sketch-saved";
+export const PUBLISH_PROGRESS = "kalem://publish-progress";
+export const PUBLISH_STATE = "kalem://publish-state";

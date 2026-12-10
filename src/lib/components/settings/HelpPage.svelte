@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { helpTextFor, searchHelp, TOPIC_NAMES, type HelpEntry } from '../../help';
   import entriesJson from '../../help/entries.json';
-  import { mergeSyncEntries, type SyncHelp } from '../../help/sync';
+  import { mergeSyncEntries, type PublishHelp, type SyncHelp } from '../../help/sync';
   import { highlight, waitForGone, waitForTarget } from '../../help/highlight';
   import { isNotYetPlace, SHOW_PLACE_NAMES, SHOW_PLACES, showTargetFor, type CompactKind, type ShowPlace } from '../../help/show';
   import { getLocale, t } from '../../i18n';
@@ -19,13 +19,25 @@
   import { revealSection } from '../binder/reveal';
   import Icon from '../ui/Icon.svelte';
 
-  let { onclose, syncHelp }: { onclose: () => void; syncHelp: SyncHelp | null } = $props();
+  let { onclose, syncHelp, publishHelp = null }: { onclose: () => void; syncHelp: SyncHelp | null; publishHelp?: PublishHelp | null } = $props();
 
   const uid = $props.id();
   const baseEntries = entriesJson as HelpEntry[];
-  const entries = $derived(syncHelp ? mergeSyncEntries(baseEntries, syncHelp.entries) : baseEntries);
   const lang = $derived(getLocale());
-  const topics = $derived(syncHelp ? [...TOPIC_NAMES[lang], syncHelp.topic[lang]] : TOPIC_NAMES[lang]);
+  const topics = $derived([
+    ...TOPIC_NAMES[lang],
+    ...(syncHelp ? [syncHelp.topic[lang]] : []),
+    ...(publishHelp ? [publishHelp.topic[lang]] : []),
+  ]);
+  const entries = $derived.by(() => {
+    const withSync = syncHelp ? mergeSyncEntries(baseEntries, syncHelp.entries) : baseEntries;
+    if (!publishHelp) return withSync;
+    const publishTopic = TOPIC_NAMES[lang].length + (syncHelp ? 1 : 0) + 1;
+    return mergeSyncEntries(
+      withSync,
+      publishHelp.entries.map((e) => ({ ...e, topic: publishTopic })),
+    );
+  });
   const topBar = $derived(!mobile.isCompact);
   const found = $derived(searchHelp(entries, ui.helpQuery, lang, topics, undefined, topBar));
   const groups = $derived.by(() => {
@@ -131,6 +143,9 @@
     compile: () => {
       if (!mobile.active) ui.compileOpen = true;
     },
+    'publish-sheet': () => {
+      if (!mobile.active) ui.publishOpen = true;
+    },
     focus: closeCompactLayers,
     'sync-state': closeCompactLayers,
   };
@@ -185,7 +200,12 @@
   async function announcePlace(place: ShowPlace): Promise<void> {
     ui.showMessage = '';
     await tick();
-    const name = place === 'sync-settings' || place === 'sync-state' ? syncHelp?.topic[lang] : SHOW_PLACE_NAMES[place][lang];
+    const name =
+      place === 'sync-settings' || place === 'sync-state'
+        ? syncHelp?.topic[lang]
+        : place === 'publish-sheet' || place === 'settings-publish'
+          ? publishHelp?.topic[lang]
+          : SHOW_PLACE_NAMES[place][lang];
     if (name) ui.showMessage = t('help.showing', { place: name });
   }
 

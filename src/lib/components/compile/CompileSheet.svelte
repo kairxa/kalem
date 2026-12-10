@@ -6,6 +6,8 @@
   import { binder } from '../../stores/binder.svelte';
   import { collections } from '../../stores/collections.svelte';
   import { BUNDLED_FONT, compile, countText, folderOptions, FORMAT_LABEL, FORMATS, scopeOf, scopeValue, USES } from '../../stores/compile.svelte';
+  import { ui } from '../../stores/ui.svelte';
+  import { publishHooks } from '../../publish/hooks';
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
   import type { SelectOption } from '../ui/select';
@@ -346,6 +348,10 @@
         {/if}
       </div>
       </fieldset>
+    {/if}
+    {#if publishHooks.compileDiscoveryCard}
+      {@const PublishCard = publishHooks.compileDiscoveryCard}
+      <PublishCard onopen={() => (ui.compileOpen = false)} />
     {/if}
         </div>
       </div>

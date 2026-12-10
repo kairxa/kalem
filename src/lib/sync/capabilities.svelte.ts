@@ -1,6 +1,6 @@
 import type { Component } from 'svelte';
 
-import { ipc } from '../ipc';
+import { fetchAppCapabilities, resetAppCapabilitiesCache } from '../ipc/capabilities';
 import type { SyncPreview } from '../ipc/types/SyncPreview';
 import { localeState } from '../i18n/locale.svelte';
 
@@ -18,7 +18,7 @@ class Capabilities {
     if (this.#asked) return;
     this.#asked = true;
     try {
-      const { sync, preview } = await ipc.appCapabilities();
+      const { sync, preview } = await fetchAppCapabilities();
       this.sync = sync;
       this.preview = preview;
     } catch {
@@ -28,6 +28,7 @@ class Capabilities {
 
   reset(): void {
     this.#asked = false;
+    resetAppCapabilitiesCache();
     this.sync = false;
     this.preview = undefined;
     this.pill = null;

@@ -21,6 +21,9 @@ export const TIMELINE_MARKER = 'data-testid="timeline-view"';
 export const STORYBOARD_MARKER = 'data-testid="storyboard-board"';
 export const SKETCH_MARKER = 'data-testid="sketch-sheet"';
 export const COMIC_MARGIN_MARKER = 'data-testid="comic-margin-panel"';
+export const PUBLISH_SHEET_MARKER = 'data-testid="publish-sheet"';
+export const PUBLISH_SETTINGS_MARKER = 'data-testid="settings-publish"';
+export const PUBLISH_COMPILE_CARD_MARKER = 'data-testid="publish-compile-card"';
 export const LAZY_VIEWS = [
   ['Research view', RESEARCH_MARKER],
   ['Plot view', PLOT_MARKER],
@@ -35,6 +38,9 @@ export const LAZY_VIEWS = [
   ['Storyboard view', STORYBOARD_MARKER],
   ['Sketch sheet', SKETCH_MARKER],
   ['Comic margin panel', COMIC_MARGIN_MARKER],
+  ['Publish sheet', PUBLISH_SHEET_MARKER],
+  ['Publish settings', PUBLISH_SETTINGS_MARKER],
+  ['Publish compile card', PUBLISH_COMPILE_CARD_MARKER],
 ] as const;
 
 function walk(dir: string): string[] {
@@ -210,6 +216,9 @@ const LAZY: Record<string, string> = {
   'assets/StoryboardBoard-klm789.js': `const t = '<div ${STORYBOARD_MARKER}>';`,
   'assets/SketchSheet-nop012.js': `const t = '<div ${SKETCH_MARKER}>';`,
   'assets/ComicMarginPanel-qrs345.js': `const t = '<div ${COMIC_MARGIN_MARKER}>';`,
+  'assets/PublishSheet-tuv678.js': `const t = '<div ${PUBLISH_SHEET_MARKER}>';`,
+  'assets/PublishSettings-wxy901.js': `const t = '<section ${PUBLISH_SETTINGS_MARKER}>';`,
+  'assets/PublishCompileCard-zab234.js': `const t = '<section ${PUBLISH_COMPILE_CARD_MARKER}>';`,
 };
 const SHARED = 'assets/i18n-shared1.js';
 

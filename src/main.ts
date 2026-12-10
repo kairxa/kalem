@@ -12,6 +12,7 @@ import { settings } from './lib/stores/settings.svelte';
 import { isMobileOs, markPlatform, needsAndroidWebViewUpdate, os, setShortcutRewrite, usesMacShortcuts } from './lib/platform';
 import { aiHooks } from '$kalem-ai';
 import { syncHooks } from './lib/sync/hooks';
+import { publishHooks } from './lib/publish/hooks';
 
 async function start() {
   if (import.meta.env.MODE === 'mock') {
@@ -23,6 +24,7 @@ async function start() {
   }
   await settings.init();
   await syncHooks.start();
+  await publishHooks.start();
   document.documentElement.dataset.flavour = aiHooks.flavour;
   markPlatform();
   if (isMobileOs()) {

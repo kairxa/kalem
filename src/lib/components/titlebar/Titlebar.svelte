@@ -12,6 +12,7 @@
   import { revision } from '../../stores/revision.svelte';
   import { ui, type SettingsPage, type TabView } from '../../stores/ui.svelte';
   import { capabilities } from '../../sync/capabilities.svelte';
+  import { publishHooks } from '../../publish/hooks';
   import RowMenu from '../binder/RowMenu.svelte';
   import RevisionPill from '../revision/RevisionPill.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -68,6 +69,7 @@
       !!collections.editing ||
       !!ui.templatePicker ||
       ui.compileOpen ||
+      ui.publishOpen ||
       !!ui.confirm ||
       ui.importOpen ||
       clip.open ||
@@ -240,6 +242,10 @@
         </span>
       {/if}
       {#if project.info && !ui.focus && !isMobileOs()}
+        {#if publishHooks.titlebarButton}
+          {@const PublishBtn = publishHooks.titlebarButton}
+          <PublishBtn inert={otherModal} tabindex={ui.settingsOpen ? -1 : undefined} />
+        {/if}
         <button
           class="tb-btn compile"
           data-testid="compile-open"

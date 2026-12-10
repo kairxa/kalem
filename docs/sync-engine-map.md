@@ -527,7 +527,7 @@ in `sync/hosted/remote.rs`, which `VaultRemote::exec_at` in
 `sync/worker/doors.rs` calls, the flows in `sync/hosted/auth.rs`,
 `sync/hosted/account_calls.rs`, and `sync/hosted/vaults.rs`,
 `log_failure`), `sync/snapshot.rs`, `sync/live.rs`, `sync/live/socket.rs` (live socket I/O),
-`sync/keys.rs`, `sync/open.rs`, and `commands/sync.rs`
+`sync/keys.rs` (wrapping `net/secret_store.rs`), `sync/open.rs` (wrapping `net/browser.rs`), and `commands/sync.rs`
 (`SYNC_COMMANDS`, the `ask` helper that wraps `Lane::call` in
 `tauri::async_runtime::spawn_blocking`).
 
@@ -545,7 +545,7 @@ More app modules:
   History head through enable.
 - `sync/connectivity.rs`: OS connectivity changes feed the worker's
   offline state and the reconnect retry (Windows and Linux).
-- `sync/tls.rs`: the TLS setup shared by the HTTP door and the live
+- `sync/tls.rs`: the TLS setup (wrapping `net/tls.rs`) shared by the HTTP door and the live
   socket.
 - `sync/passphrase.rs`: the passphrase word list (E4 2c, D4.4).
 - `sync/staging_file.rs`: the staging header file (`cfg(any(test,

@@ -6,7 +6,7 @@ import type { IconName } from '../components/ui/icons';
 import type { ContentsSection } from './spine';
 import type { GrammarLint } from '../writing/text';
 
-export type SettingsPage = 'general' | 'ai' | 'sync' | 'help' | 'about';
+export type SettingsPage = 'general' | 'ai' | 'sync' | 'publish' | 'help' | 'about';
 type View = 'welcome' | 'write' | 'corkboard' | 'outliner' | 'history' | 'codex' | 'names' | 'research' | 'plot' | 'plan' | 'timeline';
 export type TabView = 'write' | 'corkboard' | 'outliner' | 'history' | 'plot';
 export const TAB_VIEWS: readonly TabView[] = ['write', 'corkboard', 'outliner', 'history', 'plot'];
@@ -191,6 +191,7 @@ class UiStore {
   thesaurusPopover = $state.raw<ThesaurusPopoverRequest | null>(null);
   grammarPopover = $state.raw<GrammarPopoverRequest | null>(null);
   compileOpen = $state(false);
+  publishOpen = $state(false);
   confirm = $state.raw<ConfirmRequest | null>(null);
   importOpen = $state(false);
   reportOpen = $state(false);

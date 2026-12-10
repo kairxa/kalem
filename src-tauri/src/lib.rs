@@ -8,6 +8,13 @@ pub mod mcp;
 #[cfg(desktop)]
 pub mod update_source;
 
+#[cfg(any(feature = "sync", feature = "publish"))]
+mod net;
+#[cfg(feature = "publish")]
+#[used]
+static PUBLISH_CLIENT_LINK: &[u8] = kalem_publish_client::KALEM_PUBLISH_CLIENT_MARKER;
+#[cfg(feature = "publish")]
+mod publish;
 #[cfg(feature = "sync")]
 #[used]
 static SYNC_ENGINE_LINK: &[u8] = kalem_sync_engine::KALEM_SYNC_ENGINE_MARKER;

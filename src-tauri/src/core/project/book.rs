@@ -15,6 +15,54 @@ impl Project {
         g.book_set(patch)?;
         Ok(g.snapshot().project)
     }
+
+    #[cfg(feature = "publish")]
+    pub fn publish_project_file(&mut self) -> Result<super::format::ProjectFile> {
+        let g = self.lock();
+        let raw = g.disk.read(PROJECT_FILE)?;
+        parse_config(&g.disk, &raw)
+    }
+
+    #[cfg(feature = "publish")]
+    pub fn publish_project_snapshot(
+        &self,
+    ) -> Result<crate::core::export::publish_html::PublishProjectSnapshot> {
+        let g = self.lock();
+        let raw = g.disk.read(PROJECT_FILE)?;
+        let project_file = parse_config(&g.disk, &raw)?;
+        let tree = g.store.tree();
+        let plan =
+            crate::core::export::publish_html::PublishPlan::from_manuscript(&tree.manuscript);
+        let mut scene_docs = std::collections::HashMap::new();
+        for ch in &plan.chapters {
+            for sid in &ch.scene_ids {
+                if let Ok(node) = g.store.get(sid)
+                    && let Ok(doc) = node.doc()
+                {
+                    scene_docs.insert(sid.clone(), (node.path.clone(), doc.body.clone()));
+                }
+            }
+        }
+        Ok(crate::core::export::publish_html::PublishProjectSnapshot {
+            root: g.disk.root.clone(),
+            project_file,
+            plan,
+            scene_docs,
+        })
+    }
+
+    #[cfg(feature = "publish")]
+    pub fn publish_update_project_file(
+        &mut self,
+        mutate: impl FnOnce(&mut super::format::ProjectFile),
+    ) -> Result<()> {
+        let mut g = self.lock();
+        let raw = g.disk.read(PROJECT_FILE)?;
+        let mut config = parse_config(&g.disk, &raw)?;
+        mutate(&mut config);
+        let bytes = to_yaml(&config).into_bytes();
+        g.write_config(&raw, Some(bytes), config, |a, b| a == b)
+    }
 }
 
 fn scalar_line(value: &str) -> String {

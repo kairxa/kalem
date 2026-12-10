@@ -19,7 +19,7 @@ describe('mock sync reset', () => {
     const mock = window.__kalemMock!;
     await expect(call('sync_status')).rejects.toThrow(/not found/);
     mock.reset({ capabilities: { sync: true } });
-    expect(await call<{ sync: boolean }>('app_capabilities')).toEqual({ sync: true });
+    expect(await call<{ sync: boolean; publish: boolean }>('app_capabilities')).toEqual({ sync: true, publish: false });
     expect((await call<SyncSnapshot>('sync_status')).account).toBeNull();
     await call('sync_signup_start');
     await call('sync_signup_finish', {
