@@ -115,8 +115,11 @@ class UiStore {
   timelineFocus = $state<string | null>(null);
   timelineSheet = $state(false);
   comicMarginTab = $state<'page' | 'notes'>('page');
+  comicScriptIntent = $state<string | null>(null);
   comicDialogClose = $state<(() => void) | null>(null);
   comicReadExit = $state<(() => void) | null>(null);
+  comicExitToScript: ((docId: string, opts?: { marginTab?: 'page' | 'notes' }) => 'exited' | 'already-script' | null) | null = null;
+  comicFocusBoard: (() => boolean) | null = null;
   viewModalCount = $state(0);
   viewModalLockedCount = $state(0);
   focus = $state(false);
@@ -131,6 +134,17 @@ class UiStore {
 
   get hasLockedViewModal(): boolean {
     return this.viewModalLockedCount > 0;
+  }
+
+  revealComicScript(docId: string, marginTab?: 'page' | 'notes'): 'exited' | 'already-script' | 'pending' {
+    const res = this.comicExitToScript?.(docId, { marginTab }) ?? null;
+    if (res !== null) {
+      if (this.comicScriptIntent === docId) this.comicScriptIntent = null;
+      return res;
+    }
+    this.comicScriptIntent = docId;
+    if (marginTab) this.comicMarginTab = marginTab;
+    return 'pending';
   }
 
   acquireViewModal(): () => void {
@@ -294,6 +308,7 @@ class UiStore {
     this.familyPanel = null;
     this.codexKindSheet = null;
     this.fieldReveal = null;
+    this.comicScriptIntent = null;
     this.contentsSection = 'manuscript';
     this.contentsPin = null;
   }

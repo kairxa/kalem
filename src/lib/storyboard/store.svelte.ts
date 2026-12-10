@@ -7,9 +7,11 @@ import type { ComicMetaPatch } from '../ipc/types/ComicMetaPatch';
 import type { RefreshDecision } from '../ipc/types/RefreshDecision';
 import type { RefreshScanPlan } from '../ipc/types/RefreshScanPlan';
 import type { UnusedRoughInfo } from '../ipc/types/UnusedRoughInfo';
+import { isMobileOs } from '../platform';
 import { editorSession } from '../stores/editorSession.svelte';
 import { project } from '../stores/project.svelte';
 import { ui } from '../stores/ui.svelte';
+import { defaultComicMode } from './defaultMode';
 import { parseStoryboard, type BlockKind, type SpreadLayout, type StoryboardDoc } from './index';
 import { blockMutationBlocked, buildSetRoughSpec } from './mutations';
 import { isSketchPath, isValidSketchRelPath } from './sketch';
@@ -17,6 +19,7 @@ import { sketchToSvgDataUri } from './sketchRender';
 import {
   aspectRatioCss,
   fileToBase64,
+  HeldDraftBag,
   remapReorderIndex,
   reportRoughError,
   toRelativeRoughLink,
@@ -48,6 +51,8 @@ export {
 class StoryboardStore {
   mode = $state<StoryboardViewMode>('script');
   previewReturnMode = $state<'script' | 'storyboard'>('script');
+  focusReturnMode = $state<'script' | 'storyboard' | null>(null);
+  #focusReturnDocId: string | null = null;
   selectedBlock = $state<number | null>(0);
   activeDocId = $state<string | null>(null);
   activeDocPath = $state<string>('');
@@ -75,8 +80,7 @@ class StoryboardStore {
   #sketchInflight = new Set<string>();
   #sketchListeners = new Set<(relPath: string) => void>();
   #sketchCacheEpoch = 0;
-  #heldDrafts = new Map<string, HeldInspectorDraft>();
-  #heldSession = -1;
+  #held = new HeldDraftBag();
 
   syncDoc(
     docId: string,
@@ -96,6 +100,12 @@ class StoryboardStore {
       if (this.previewReturnMode !== 'script') this.previewReturnMode = 'script';
     }
     if (docChanged) {
+      const forcedScript = ui.comicScriptIntent === docId;
+      ui.comicScriptIntent = null;
+      this.mode = defaultComicMode(format, ui.focus, isMobileOs(), forcedScript);
+      this.previewReturnMode = this.mode;
+      this.focusReturnMode = null;
+      this.#focusReturnDocId = null;
       this.selectedBlock = parsed.blocks.length ? 0 : null;
     } else if (
       this.selectedBlock !== null &&
@@ -143,6 +153,35 @@ class StoryboardStore {
     }
   }
 
+  exitToScriptSilent(): boolean {
+    this.menuClose?.();
+    this.layoutOpen = false;
+    if (this.mode === 'script') return false;
+    this.mode = 'script';
+    return true;
+  }
+
+  enterFocus(docId: string): void {
+    if (this.focusReturnMode === null) {
+      this.focusReturnMode = this.mode === 'read' ? this.previewReturnMode : this.mode;
+      this.#focusReturnDocId = docId;
+    }
+    this.menuClose?.();
+    this.layoutOpen = false;
+    this.mode = 'script';
+  }
+
+  exitFocus(docId: string): void {
+    const saved = this.#focusReturnDocId === docId ? this.focusReturnMode : null;
+    this.focusReturnMode = null;
+    this.#focusReturnDocId = null;
+    if (saved !== null) {
+      this.mode = this.activeFormat === 'webtoon' || isMobileOs() ? 'script' : saved;
+    } else {
+      this.mode = defaultComicMode(this.activeFormat, false, isMobileOs(), false);
+    }
+  }
+
   enterPreview(): void {
     if (this.activeFormat === 'webtoon') return;
     this.menuClose?.();
@@ -179,46 +218,20 @@ class StoryboardStore {
     );
   }
 
-  #ensureHeldSession(): void {
-    if (project.session !== this.#heldSession) {
-      this.#heldDrafts.clear();
-      this.#heldSession = project.session;
-    }
-  }
-
-  #heldKey(docId: string, blockIndex: number, blockKind: BlockKind): string {
-    return `${docId}:${blockIndex}:${blockKind}`;
-  }
-
   getHeldDraft(docId: string, blockIndex: number, blockKind: BlockKind): HeldInspectorDraft | undefined {
-    this.#ensureHeldSession();
-    return this.#heldDrafts.get(this.#heldKey(docId, blockIndex, blockKind));
+    return this.#held.get(project.session, docId, blockIndex, blockKind);
   }
 
   setHeldDraft(entry: HeldInspectorDraft): void {
-    this.#ensureHeldSession();
-    this.#heldDrafts.set(this.#heldKey(entry.docId, entry.blockIndex, entry.blockKind), entry);
+    this.#held.set(project.session, entry);
   }
 
   deleteHeldDraft(docId: string, blockIndex: number, blockKind: BlockKind): void {
-    this.#ensureHeldSession();
-    this.#heldDrafts.delete(this.#heldKey(docId, blockIndex, blockKind));
+    this.#held.delete(project.session, docId, blockIndex, blockKind);
   }
 
   remapHeldDrafts(docId: string, mapIndex: (idx: number) => number | null): void {
-    this.#ensureHeldSession();
-    const moved: HeldInspectorDraft[] = [];
-    for (const [key, entry] of this.#heldDrafts) {
-      if (entry.docId !== docId) continue;
-      this.#heldDrafts.delete(key);
-      const nextIdx = mapIndex(entry.blockIndex);
-      if (nextIdx !== null && nextIdx >= 0) {
-        moved.push({ ...entry, blockIndex: nextIdx });
-      }
-    }
-    for (const entry of moved) {
-      this.#heldDrafts.set(this.#heldKey(entry.docId, entry.blockIndex, entry.blockKind), entry);
-    }
+    this.#held.remap(project.session, docId, mapIndex);
     this.heldDraftVersion += 1;
   }
 
@@ -237,6 +250,8 @@ class StoryboardStore {
   reset(): void {
     this.mode = 'script';
     this.previewReturnMode = 'script';
+    this.focusReturnMode = null;
+    this.#focusReturnDocId = null;
     this.selectedBlock = 0;
     this.activeDocId = null;
     this.activeDocPath = '';
@@ -257,8 +272,7 @@ class StoryboardStore {
     this.sheetOpen = false;
     this.pdfOpen = false;
     this.layoutOpen = false;
-    this.#heldDrafts.clear();
-    this.#heldSession = -1;
+    this.#held.clear();
     this.heldDraftVersion += 1;
   }
 

@@ -105,24 +105,14 @@
 <div class="sb-bar" role="toolbar" aria-label={t('storyboard.modePages')} data-testid="storyboard-bar" bind:this={barEl}>
   <div class="sb-left">
     {#if !android && format !== 'webtoon'}
-      <div class="sb-modes" role="tablist" aria-label={t('storyboard.modePages')}>
+      {#if storyboardStore.mode === 'script'}
         <button
           type="button"
-          role="tab"
-          aria-selected={storyboardStore.mode === 'script'}
-          class:active={storyboardStore.mode === 'script'}
-          data-testid="storyboard-mode-script"
-          onclick={() => setMode('script')}
-        >{t('storyboard.modeScript')}</button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={storyboardStore.mode === 'storyboard'}
-          class:active={storyboardStore.mode === 'storyboard'}
+          class="sb-btn sb-back-btn"
           data-testid="storyboard-mode-board"
           onclick={() => setMode('storyboard')}
-        >{t('storyboard.modePages')}</button>
-      </div>
+        ><span aria-hidden="true">←</span><span>{t('storyboard.modePages')}</span></button>
+      {/if}
     {:else}
       <span class="sb-quiet-mode" data-testid="storyboard-mode-script">{t('storyboard.modeScript')}</span>
     {/if}
@@ -241,6 +231,14 @@
         ><Icon name="more" size={14} /></button>
         {#if moreOpen}
           <div class="sb-menu" role="menu" data-testid="storyboard-more-menu">
+            {#if format !== 'webtoon' && storyboardStore.mode !== 'script'}
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="storyboard-mode-script"
+                onclick={() => setMode('script')}
+              >{t('storyboard.fullChapterScript')}</button>
+            {/if}
             <button
               type="button"
               role="menuitem"
@@ -292,28 +290,8 @@
     gap: 12px;
     min-width: 0;
   }
-  .sb-modes {
-    display: inline-flex;
-    gap: 2px;
-    padding: 2px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--bg);
-    flex-shrink: 0;
-  }
-  .sb-modes button {
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--ink-2);
-    padding: 4px 10px;
-    cursor: pointer;
-    font: inherit;
-  }
-  .sb-modes button.active {
-    background: var(--akari);
-    color: var(--bg);
-    font-weight: 600;
+  .sb-back-btn {
+    font-weight: 500;
   }
   .sb-quiet-mode {
     font-weight: 600;
@@ -402,7 +380,6 @@
     opacity: 0.45;
     cursor: default;
   }
-  .sb-modes button:focus-visible,
   .sb-btn:focus-visible,
   .sb-menu button:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);

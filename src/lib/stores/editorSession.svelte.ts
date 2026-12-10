@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { EditorState, Prec, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { ipc, type DocChange, type ExternalChange } from '../ipc';
@@ -117,7 +118,9 @@ export class EditorSession {
   }
 
   focus(): void {
-    if (this.activeId) this.#view?.focus();
+    if (!this.activeId) return;
+    if (ui.comicFocusBoard?.()) return;
+    this.#view?.focus();
   }
 
   stateOf(id: string): EditorState | undefined {
@@ -472,6 +475,7 @@ export class EditorSession {
   }
 
   async select(id: string, from: number, to: number, opts?: { origin?: 'search'; shouldApply?: () => boolean }): Promise<void> {
+    const res = ui.revealComicScript(id);
     let selected = false;
     const select = () => {
       if (opts?.shouldApply && !opts.shouldApply()) return;
@@ -479,7 +483,16 @@ export class EditorSession {
       selected = true;
     };
     await this.#requestOpen(id, true, select, opts?.shouldApply);
-    if (opts?.shouldApply && !opts.shouldApply()) return;
+    if (opts?.shouldApply && !opts.shouldApply()) {
+      if (ui.comicScriptIntent === id) ui.comicScriptIntent = null;
+      return;
+    }
+    const after = ui.comicExitToScript?.(id) ?? null;
+    if (res === 'exited' || after === 'exited' || ui.comicScriptIntent === id) {
+      await tick();
+      this.#view?.requestMeasure();
+    }
+    if (after !== null && ui.comicScriptIntent === id) ui.comicScriptIntent = null;
     if (!selected) select();
     if (this.activeId === id) this.#view?.focus();
   }

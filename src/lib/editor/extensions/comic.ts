@@ -1,14 +1,13 @@
-import { RangeSetBuilder, StateEffect, type Extension } from '@codemirror/state';
+import { RangeSetBuilder, StateEffect, type EditorState, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { t } from '../../i18n';
 import { binder } from '../../stores/binder.svelte';
 import { storyboardStore } from '../../storyboard/store.svelte';
-import { comicMode } from './comicMode';
+import { comicMode, ROUGH_DIRECTIVE_RE } from './comicMode';
 import { imageDocId } from './images';
 
 const PAGE_HEADING_RE = /^##\s+(Page|Spread|Blank)(?:\s+\[reveal\])?(?:\s*(?:—|--|-)\s*.*)?$/i;
 const PANEL_HEADING_RE = /^###\s+Panel(?:\s+\d+)?(?:\s*(?:—|--|-)\s*.*)?$/i;
-const ROUGH_DIRECTIVE_RE = /^!\[(rough|rough underlay|prior rough \((?:leading|trailing)\))\]\(([^)\n]+)\)\s*$/;
 const SPEAKER_LINE_RE = /^(?:\[[^\]]+\]\s+)?([A-Z0-9][A-Z0-9 .'\-]{0,28}(?:\s*\([^)]+\))?)\s*[:\uFF1A]\s+/;
 
 const sketchRefresh = StateEffect.define<void>();
@@ -21,6 +20,7 @@ class RoughChipWidget extends WidgetType {
     readonly sketchVersion: string,
     readonly isUnderlay: boolean,
     readonly isSketch: boolean,
+    readonly replaced: boolean,
   ) {
     super();
   }
@@ -32,7 +32,8 @@ class RoughChipWidget extends WidgetType {
       this.missing === other.missing &&
       this.sketchVersion === other.sketchVersion &&
       this.isUnderlay === other.isUnderlay &&
-      this.isSketch === other.isSketch
+      this.isSketch === other.isSketch &&
+      this.replaced === other.replaced
     );
   }
 
@@ -43,6 +44,7 @@ class RoughChipWidget extends WidgetType {
       : this.isUnderlay
         ? 'cm-comic-rough-chip is-underlay'
         : 'cm-comic-rough-chip';
+    if (this.replaced) wrap.classList.add('is-replaced');
     wrap.setAttribute(
       'data-testid',
       this.missing
@@ -72,6 +74,19 @@ class RoughChipWidget extends WidgetType {
   ignoreEvent(): boolean {
     return false;
   }
+}
+
+function roughRevealKey(state: EditorState): string {
+  if (!state.facet(comicMode)) return '';
+  const hit: number[] = [];
+  for (const r of state.selection.ranges) {
+    const first = state.doc.lineAt(r.from).number;
+    const last = state.doc.lineAt(r.to).number;
+    for (let n = first; n <= last; n++) {
+      if (ROUGH_DIRECTIVE_RE.test(state.doc.line(n).text.trim())) hit.push(n);
+    }
+  }
+  return hit.join(',');
 }
 
 function buildComicDecorations(view: EditorView): DecorationSet {
@@ -104,26 +119,46 @@ function buildComicDecorations(view: EditorView): DecorationSet {
         : storyboardStore.roughImageSrc(docPath, rawPath);
       const sketchVer = isSketch ? storyboardStore.sketchVersionOf(docPath, rawPath) : '';
       const fileLabel = rawPath.split('/').pop() ?? rawPath;
-      builder.add(
-        line.from,
-        line.from,
-        Decoration.line({ class: 'cm-comic-rough-line' }),
-      );
-      builder.add(
-        line.to,
-        line.to,
-        Decoration.widget({
-          widget: new RoughChipWidget(
-            fileLabel,
-            src,
-            !hasFile,
-            sketchVer,
-            alt === 'rough underlay',
-            isSketch,
-          ),
-          side: 1,
-        }),
-      );
+      const onCaret = state.selection.ranges.some((r) => r.from <= line.to && r.to >= line.from);
+      if (!onCaret) {
+        builder.add(
+          line.from,
+          line.to,
+          Decoration.replace({
+            widget: new RoughChipWidget(
+              fileLabel,
+              src,
+              !hasFile,
+              sketchVer,
+              alt === 'rough underlay',
+              isSketch,
+              true,
+            ),
+          }),
+        );
+      } else {
+        builder.add(
+          line.from,
+          line.from,
+          Decoration.line({ class: 'cm-comic-rough-line' }),
+        );
+        builder.add(
+          line.to,
+          line.to,
+          Decoration.widget({
+            widget: new RoughChipWidget(
+              fileLabel,
+              src,
+              !hasFile,
+              sketchVer,
+              alt === 'rough underlay',
+              isSketch,
+              false,
+            ),
+            side: 1,
+          }),
+        );
+      }
       continue;
     }
     const speakerMatch = SPEAKER_LINE_RE.exec(trimmed);
@@ -158,7 +193,17 @@ const comicPlugin = ViewPlugin.fromClass(
     update(update: ViewUpdate): void {
       const ver = storyboardStore.roughsVersion;
       const refreshed = update.transactions.some((tr) => tr.effects.some((e) => e.is(sketchRefresh)));
-      if (update.docChanged || update.viewportChanged || refreshed || ver !== this.#roughsVer) {
+      const selectionChanged =
+        update.selectionSet && roughRevealKey(update.startState) !== roughRevealKey(update.state);
+      const comicChanged = update.startState.facet(comicMode) !== update.state.facet(comicMode);
+      if (
+        update.docChanged ||
+        update.viewportChanged ||
+        refreshed ||
+        ver !== this.#roughsVer ||
+        selectionChanged ||
+        comicChanged
+      ) {
         this.#roughsVer = ver;
         this.decorations = buildComicDecorations(update.view);
       }
@@ -208,6 +253,9 @@ const comicTheme = EditorView.baseTheme({
     fontFamily: 'var(--sans)',
     fontSize: '0.78rem',
     verticalAlign: 'middle',
+  },
+  '.cm-comic-rough-chip.is-replaced': {
+    marginLeft: '0',
   },
   '.cm-comic-rough-chip.is-underlay': {
     borderStyle: 'dashed',

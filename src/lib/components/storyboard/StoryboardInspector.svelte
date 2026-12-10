@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { t } from '../../i18n';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import { editorSession } from '../../stores/editorSession.svelte';
@@ -335,290 +335,378 @@
   {#if !block}
     <p class="empty-msg">{t('storyboard.selectPrompt')}</p>
   {:else}
-    <div class="insp-head">
-      <div>
-        <div class="insp-kicker">{t('storyboard.selected')}</div>
-        <h2 class="insp-title">{folioLabel}</h2>
-      </div>
-      <div class="move-btns">
-        <button
-          type="button"
-          class="icon-btn"
-          aria-label={t('storyboard.moveUp')}
-          title={t('storyboard.moveUp')}
-          disabled={block.index === 0}
-          data-testid="inspector-move-up"
-          onclick={() => void moveBlock(-1)}
-        >↑</button>
-        <button
-          type="button"
-          class="icon-btn"
-          aria-label={t('storyboard.moveDown')}
-          title={t('storyboard.moveDown')}
-          disabled={block.index >= parsed.blocks.length - 1}
-          data-testid="inspector-move-down"
-          onclick={() => void moveBlock(1)}
-        >↓</button>
-        {#if onclose}
+    <div class="insp-top">
+      <div class="insp-row1">
+        <span class="folio-pill">{folioLabel}</span>
+        <input
+          id="sb-page-label"
+          class="label-input"
+          type="text"
+          aria-label={t('storyboard.pageLabel')}
+          data-testid="inspector-page-label"
+          placeholder={t('storyboard.pageLabelPlaceholder')}
+          bind:value={labelDraft}
+          onfocus={() => (labelFocused = true)}
+          oninput={scheduleLabelSave}
+          onblur={() => {
+            labelFocused = false;
+            if (labelTimer) { clearTimeout(labelTimer); labelTimer = null; }
+            saveLabel();
+          }}
+          onkeydown={(e) => e.key === 'Enter' && saveLabel()}
+        />
+        <div class="step-btns">
           <button
             type="button"
-            class="icon-btn narrow-close"
-            aria-label={t('storyboard.close')}
-            title={t('storyboard.close')}
-            data-testid="inspector-drawer-close"
-            onclick={onclose}
-          >×</button>
-        {/if}
-      </div>
-    </div>
-
-    <div class="field">
-      <label for="sb-page-label">{t('storyboard.pageLabel')}</label>
-      <input
-        id="sb-page-label"
-        type="text"
-        data-testid="inspector-page-label"
-        placeholder={t('storyboard.pageLabelPlaceholder')}
-        bind:value={labelDraft}
-        onfocus={() => (labelFocused = true)}
-        oninput={scheduleLabelSave}
-        onblur={() => {
-          labelFocused = false;
-          if (labelTimer) { clearTimeout(labelTimer); labelTimer = null; }
-          saveLabel();
-        }}
-        onkeydown={(e) => e.key === 'Enter' && saveLabel()}
-      />
-    </div>
-
-    {#if isStraddle}
-      <div class="straddle-box">
-        <span>{t('storyboard.straddleWarn')}</span>
-        <div class="straddle-btns">
-          <button type="button" class="btn primary" onclick={() => onfixblank(block.index)}>
-            {t('storyboard.fixInsertBlank')}
-          </button>
-          {#if block.index > 0}
-            <button type="button" class="btn" onclick={() => onfixmove(block.index)}>
-              {t('storyboard.fixMovePrevAfter')}
-            </button>
+            class="icon-btn"
+            aria-label={t('storyboard.prevPage')}
+            title={t('storyboard.prevPage')}
+            disabled={block.index === 0}
+            data-testid="inspector-prev-page"
+            onclick={() => onselect(block.index - 1)}
+          >‹</button>
+          <button
+            type="button"
+            class="icon-btn"
+            aria-label={t('storyboard.nextPage')}
+            title={t('storyboard.nextPage')}
+            disabled={block.index >= parsed.blocks.length - 1}
+            data-testid="inspector-next-page"
+            onclick={() => onselect(block.index + 1)}
+          >›</button>
+          {#if onclose}
+            <button
+              type="button"
+              class="icon-btn narrow-close"
+              aria-label={t('storyboard.close')}
+              title={t('storyboard.close')}
+              data-testid="inspector-drawer-close"
+              onclick={onclose}
+            >×</button>
           {/if}
         </div>
       </div>
-    {/if}
 
-    {#if block.kind !== 'blank'}
-      <label class="check-row" title={t('storyboard.revealTooltip')}>
-        <input
-          type="checkbox"
-          checked={block.has_reveal}
-          data-testid="inspector-reveal-toggle"
-          onchange={toggleReveal}
-        />
-        <span>{t('storyboard.revealToggle')}</span>
-      </label>
-
-      <div class="rough-actions">
-        <button
-          type="button"
-          class="btn primary"
-          data-testid="inspector-sketch-btn"
-          onclick={() =>
-            storyboardStore.requestSketchForBlock(
-              docId,
-              docPath,
-              block.index,
-              format,
-              block.rough?.path ?? null,
-            )
-          }
-        ><Icon name="pen" size={13} /><span>{roughIsSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</span></button>
-        <button
-          type="button"
-          class="btn"
-          data-testid="inspector-attach-rough"
-          onclick={() => void pickRoughForBlock(docId, block.index)}
-        >{block.rough ? t('storyboard.replaceRough') : t('storyboard.attachRough')}</button>
-      </div>
-
-      <div class="panels-sec">
-        <div class="panels-head">
-          <span class="panels-label">{t('storyboard.panelsCount', { count: block.panels.length })}</span>
+      <div class="insp-row2">
+        {#if block.kind !== 'blank'}
           <button
             type="button"
-            class="mini-btn"
-            data-testid="inspector-add-panel"
-            disabled={blockedReason !== null}
-            onclick={() => void addPanelAndJump()}
-          >{t('storyboard.addPanel')}</button>
-        </div>
-
-        {#if block.panels.length > 0}
-          <div class="panels-list" data-testid="inspector-panels-list">
-            {#each block.panels as panel, pIdx (pIdx)}
-              {@const first = panel.lines[0]}
-              <button
-                type="button"
-                class="panel-row"
-                data-testid={`inspector-panel-${panel.index}`}
-                onclick={() => void storyboardStore.jumpToScript(docId, block.index, panel.from)}
-              >
-                <span class="panel-num">{t('storyboard.panelShort', { n: panel.index + 1 })}</span>
-                <span class="panel-txt">
-                  {#if first?.speaker}<strong>{first.speaker}:</strong> {/if}{first?.text || t('storyboard.panelEmpty')}
-                </span>
-              </button>
-            {/each}
-          </div>
+            class="btn primary"
+            data-testid="inspector-sketch-btn"
+            onclick={() =>
+              storyboardStore.requestSketchForBlock(
+                docId,
+                docPath,
+                block.index,
+                format,
+                block.rough?.path ?? null,
+              )
+            }
+          ><Icon name="pen" size={13} /><span>{roughIsSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</span></button>
+          <label class="check-row" title={t('storyboard.revealTooltip')}>
+            <input
+              type="checkbox"
+              checked={block.has_reveal}
+              data-testid="inspector-reveal-toggle"
+              onchange={toggleReveal}
+            />
+            <span>{t('storyboard.revealToggle')}</span>
+          </label>
+        {:else}
+          <span class="blank-tag">{t('storyboard.blankPage')}</span>
         {/if}
 
-        <button
-          type="button"
-          class="edit-script-btn"
-          data-testid="inspector-edit-script"
-          onclick={() => void storyboardStore.jumpToScript(docId, block.index)}
-        ><span>{t('storyboard.editInScript')}</span><Icon name="arrow" size={13} /></button>
-      </div>
-    {/if}
-
-    <div class="struct-foot">
-      {#if mergeLeadIndex !== null}
-        <button type="button" class="btn flex-1" data-testid="inspector-merge-spread" onclick={() => void mergeSpread()}>
-          {t('storyboard.mergeSpread')}
-        </button>
-      {:else if block.kind === 'spread'}
-        <button type="button" class="btn flex-1" data-testid="inspector-split-spread" onclick={() => void splitSpread()}>
-          {t('storyboard.splitSpread')}
-        </button>
-      {:else}
-        <span class="flex-1"></span>
-      {/if}
-
-      <div class="more-wrap" bind:this={moreWrapEl}>
-        <button
-          type="button"
-          class="btn icon-only"
-          aria-label={t('storyboard.moreActions')}
-          title={t('storyboard.moreActions')}
-          aria-haspopup="menu"
-          aria-expanded={moreOpen}
-          data-testid="inspector-more-btn"
-          onclick={() => (moreOpen = !moreOpen)}
-        ><Icon name="more" size={14} /></button>
-        {#if moreOpen}
-          <div class="insp-menu" role="menu" data-testid="inspector-more-menu">
-            <button type="button" role="menuitem" data-testid="inspector-insert-after" onclick={() => void insertPageAfter()}>
-              {t('storyboard.insertPageAfter')}
-            </button>
-            <button type="button" role="menuitem" data-testid="inspector-blank-before" onclick={() => void insertBlankBefore()}>
-              {t('storyboard.blankBefore')}
-            </button>
-            {#if block.rough}
+        <div class="more-wrap" bind:this={moreWrapEl}>
+          <button
+            type="button"
+            class="btn icon-only"
+            aria-label={t('storyboard.moreActions')}
+            title={t('storyboard.moreActions')}
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
+            data-testid="inspector-more-btn"
+            onclick={() => (moreOpen = !moreOpen)}
+          ><Icon name="more" size={14} /></button>
+          {#if moreOpen}
+            <div class="insp-menu" role="menu" data-testid="inspector-more-menu">
+              {#if block.kind !== 'blank'}
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="inspector-attach-rough"
+                  onclick={() => {
+                    moreOpen = false;
+                    void pickRoughForBlock(docId, block.index);
+                  }}
+                >{block.rough ? t('storyboard.replaceRough') : t('storyboard.attachRough')}</button>
+              {/if}
+              {#if block.rough}
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="inspector-remove-rough"
+                  onclick={() => {
+                    moreOpen = false;
+                    void storyboardStore.removeRough(docId, block.index);
+                  }}
+                >{t('storyboard.removeRough')}</button>
+              {/if}
+              {#if mergeLeadIndex !== null}
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="inspector-merge-spread"
+                  onclick={() => {
+                    moreOpen = false;
+                    void mergeSpread();
+                  }}
+                >{t('storyboard.mergeSpread')}</button>
+              {:else if block.kind === 'spread'}
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="inspector-split-spread"
+                  onclick={() => {
+                    moreOpen = false;
+                    void splitSpread();
+                  }}
+                >{t('storyboard.splitSpread')}</button>
+              {/if}
               <button
                 type="button"
                 role="menuitem"
-                data-testid="inspector-remove-rough"
+                disabled={block.index === 0}
+                data-testid="inspector-move-up"
                 onclick={() => {
                   moreOpen = false;
-                  void storyboardStore.removeRough(docId, block.index);
+                  void moveBlock(-1);
                 }}
-              >{t('storyboard.removeRough')}</button>
-            {/if}
-            <button type="button" role="menuitem" class="danger" data-testid="inspector-delete-page" onclick={() => void deletePage()}>
-              {t('storyboard.deletePage')}
-            </button>
-          </div>
-        {/if}
+              >{t('storyboard.moveUp')}</button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={block.index >= parsed.blocks.length - 1}
+                data-testid="inspector-move-down"
+                onclick={() => {
+                  moreOpen = false;
+                  void moveBlock(1);
+                }}
+              >{t('storyboard.moveDown')}</button>
+              <button type="button" role="menuitem" data-testid="inspector-insert-after" onclick={() => void insertPageAfter()}>
+                {t('storyboard.insertPageAfter')}
+              </button>
+              <button type="button" role="menuitem" data-testid="inspector-blank-before" onclick={() => void insertBlankBefore()}>
+                {t('storyboard.blankBefore')}
+              </button>
+              <button type="button" role="menuitem" class="danger" data-testid="inspector-delete-page" onclick={() => void deletePage()}>
+                {t('storyboard.deletePage')}
+              </button>
+            </div>
+          {/if}
+        </div>
       </div>
     </div>
+
+    <div class="insp-body">
+      {#if isStraddle}
+        <div class="straddle-box">
+          <span>{t('storyboard.straddleWarn')}</span>
+          <div class="straddle-btns">
+            <button type="button" class="btn primary" onclick={() => onfixblank(block.index)}>
+              {t('storyboard.fixInsertBlank')}
+            </button>
+            {#if block.index > 0}
+              <button type="button" class="btn" onclick={() => onfixmove(block.index)}>
+                {t('storyboard.fixMovePrevAfter')}
+              </button>
+            {/if}
+          </div>
+        </div>
+      {/if}
+
+      {#if block.kind !== 'blank'}
+        <div class="panels-sec">
+          <div class="panels-head">
+            <span class="panels-label">{t('storyboard.panelsCount', { count: block.panels.length })}</span>
+            <button
+              type="button"
+              class="mini-btn"
+              data-testid="inspector-add-panel"
+              disabled={blockedReason !== null}
+              onclick={() => void addPanelAndJump()}
+            >{t('storyboard.addPanel')}</button>
+          </div>
+
+          {#if block.panels.length > 0}
+            <div class="panels-list" data-testid="inspector-panels-list">
+              {#each block.panels as panel, pIdx (pIdx)}
+                {@const first = panel.lines[0]}
+                <button
+                  type="button"
+                  class="panel-row"
+                  data-testid={`inspector-panel-${panel.index}`}
+                  onclick={() => void storyboardStore.jumpToScript(docId, block.index, panel.from)}
+                >
+                  <span class="panel-num">{t('storyboard.panelShort', { n: panel.index + 1 })}</span>
+                  <span class="panel-txt">
+                    {#if first?.speaker}<strong>{first.speaker}:</strong> {/if}{first?.text || t('storyboard.panelEmpty')}
+                  </span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
+    </div>
   {/if}
+
+  <footer class="studio-foot">
+    <button
+      type="button"
+      class="foot-link"
+      data-testid="studio-chapter-notes"
+      onclick={async () => {
+        ui.revealComicScript(docId, 'notes');
+        await tick();
+        const syn = document.querySelector<HTMLElement>('[data-testid="inspector-synopsis"]');
+        if (syn) syn.focus();
+        else editorSession.focus();
+      }}
+    ><span>{t('storyboard.chapterNotes')}</span><span aria-hidden="true">→</span></button>
+    <button
+      type="button"
+      class="foot-link"
+      data-testid="studio-full-script"
+      onclick={() => (block ? void storyboardStore.jumpToScript(docId, block.index) : storyboardStore.setMode('script'))}
+    ><span>{t('storyboard.sheetFull')}</span><span aria-hidden="true">→</span></button>
+  </footer>
 </aside>
 
 <style>
   .sb-insp {
-    width: 236px;
-    flex-shrink: 0;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
     border-left: 1px solid var(--line);
     background: var(--bg-raise);
     color: var(--ink);
-    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+  }
+  .empty-msg {
+    flex: 1 1 auto;
+    color: var(--ink-3);
+    margin: 0;
+    padding: 16px;
+  }
+  .insp-top {
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .insp-row1 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .folio-pill {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 3px 8px;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .label-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 1px solid transparent;
+    border-bottom-color: var(--line);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--ink);
+    padding: 4px 6px;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+  .label-input:hover {
+    border-color: var(--line);
+    background: var(--bg);
+  }
+  .label-input:focus {
+    outline: none;
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+    background: var(--bg);
+  }
+  .step-btns {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .insp-row2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .blank-tag {
+    color: var(--ink-3);
+    font-size: 0.78rem;
+  }
+  .insp-body {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
+    padding: 14px 16px;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    font-family: var(--sans);
-    font-size: 0.8rem;
-  }
-  .empty-msg {
-    color: var(--ink-3);
-    margin: 0;
-  }
-  .insp-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 8px;
-  }
-  .insp-kicker {
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--ink-3);
-  }
-  .insp-title {
-    margin: 2px 0 0;
-    font-size: 0.96rem;
-  }
-  .move-btns {
-    display: flex;
-    gap: 4px;
   }
   .icon-btn {
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: 4px;
     background: var(--bg);
-    color: var(--ink);
-    padding: 3px 7px;
+    color: var(--ink-2);
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
     font: inherit;
   }
+  .icon-btn:hover:not(:disabled) {
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+    color: var(--ink);
+  }
   .icon-btn:disabled {
-    opacity: 0.4;
+    opacity: 0.38;
     cursor: default;
   }
   .narrow-close {
     display: none;
   }
-  @container sb-wrap (max-width: 719px) {
+  @container sb-wrap (max-width: 919px) {
     .narrow-close {
       display: inline-flex;
-      align-items: center;
-      justify-content: center;
     }
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .field label {
-    color: var(--ink-2);
-    font-size: 0.74rem;
-  }
-  .field input {
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--bg);
-    color: var(--ink);
-    padding: 6px 8px;
-    font: inherit;
   }
   .straddle-box {
     border: 1px solid var(--shu);
-    border-radius: 6px;
-    padding: 8px;
+    border-radius: 4px;
+    padding: 8px 10px;
     color: var(--shu);
-    font-size: 0.74rem;
+    font-size: 0.76rem;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -629,23 +717,17 @@
     gap: 4px;
   }
   .check-row {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     cursor: pointer;
     font-size: 0.78rem;
-  }
-  .rough-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    color: var(--ink-2);
   }
   .panels-sec {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    border-top: 1px solid var(--line);
-    padding-top: 10px;
+    gap: 8px;
   }
   .panels-head {
     display: flex;
@@ -654,49 +736,51 @@
     gap: 6px;
   }
   .panels-label {
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     font-weight: 600;
-    color: var(--ink-2);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-3);
   }
   .mini-btn {
     border: 1px solid var(--line);
     border-radius: 4px;
     background: var(--bg);
     color: var(--ink-2);
-    padding: 2px 7px;
+    padding: 3px 8px;
     cursor: pointer;
     font: inherit;
-    font-size: 0.72rem;
+    font-size: 0.74rem;
   }
   .mini-btn:hover:not(:disabled) {
-    border-color: var(--akari);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
     color: var(--ink);
   }
   .panels-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
   }
   .panel-row {
     border: 1px solid var(--line);
     border-radius: 4px;
     background: var(--bg);
     color: var(--ink);
-    padding: 5px 7px;
+    padding: 7px 9px;
     text-align: left;
     cursor: pointer;
     font: inherit;
-    font-size: 0.74rem;
+    font-size: 0.78rem;
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    gap: 8px;
   }
   .panel-row:hover {
-    border-color: var(--akari);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
   }
   .panel-num {
     font-family: ui-monospace, monospace;
-    font-size: 0.68rem;
+    font-size: 0.7rem;
     color: var(--ink-3);
     flex-shrink: 0;
   }
@@ -710,43 +794,39 @@
     color: var(--ink);
     font-weight: 600;
   }
-  .edit-script-btn {
-    border: 1px solid var(--line);
-    border-radius: 5px;
+  .studio-foot {
+    padding: 8px 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .foot-link {
+    border: 0;
     background: transparent;
-    color: var(--ink-2);
-    padding: 6px 8px;
+    color: var(--ink-3);
+    padding: 3px 4px;
+    border-radius: 4px;
     font: inherit;
     font-size: 0.76rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 6px;
+    gap: 4px;
   }
-  .edit-script-btn:hover {
-    border-color: var(--akari);
+  .foot-link:hover {
     color: var(--ink);
-  }
-  .struct-foot {
-    margin-top: auto;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .flex-1 {
-    flex: 1 1 auto;
   }
   .btn {
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: 4px;
     background: var(--bg);
     color: var(--ink);
-    padding: 6px 9px;
+    padding: 5px 10px;
     font: inherit;
-    font-size: 0.76rem;
+    font-size: 0.78rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -754,27 +834,28 @@
     gap: 5px;
   }
   .btn.primary {
-    background: color-mix(in oklch, var(--akari) 16%, var(--bg));
+    background: color-mix(in oklch, var(--akari) 15%, var(--bg));
     border-color: color-mix(in oklch, var(--akari) 52%, transparent);
     font-weight: 500;
   }
   .btn:hover:not(:disabled) {
-    border-color: var(--akari);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
   }
   .icon-only {
-    padding: 6px 8px;
+    padding: 5px 7px;
   }
   .more-wrap {
     position: relative;
+    margin-left: auto;
   }
   .insp-menu {
     position: absolute;
     right: 0;
-    bottom: calc(100% + 4px);
+    top: calc(100% + 4px);
     z-index: 30;
-    min-width: 168px;
+    min-width: 176px;
     border: 1px solid var(--line);
-    border-radius: 7px;
+    border-radius: 6px;
     background: var(--bg-raise);
     padding: 4px;
     display: flex;
@@ -790,20 +871,24 @@
     text-align: left;
     padding: 6px 9px;
     font: inherit;
-    font-size: 0.76rem;
+    font-size: 0.78rem;
     cursor: pointer;
   }
-  .insp-menu button:hover {
+  .insp-menu button:hover:not(:disabled) {
     background: var(--bg);
+  }
+  .insp-menu button:disabled {
+    opacity: 0.4;
+    cursor: default;
   }
   .insp-menu button.danger {
     color: var(--shu);
   }
   .icon-btn:focus-visible,
-  .field input:focus-visible,
+  .label-input:focus-visible,
   .mini-btn:focus-visible,
   .panel-row:focus-visible,
-  .edit-script-btn:focus-visible,
+  .foot-link:focus-visible,
   .btn:focus-visible,
   .insp-menu button:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);

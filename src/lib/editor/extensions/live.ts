@@ -5,6 +5,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { t } from '../../i18n';
 import { imeSafeDecorations } from '../ime';
 import { editorLocale } from '../locale';
+import { comicMode, ROUGH_DIRECTIVE_RE } from './comicMode';
 
 export type MarksMode = 'active-line' | 'never';
 export const marksMode = Facet.define<MarksMode, MarksMode>({ combine: (values) => values[0] ?? 'active-line' });
@@ -260,6 +261,9 @@ function visitInlineLive(ctx: LiveCtx, name: string, node: SyntaxNode): boolean 
   }
   if (name === 'Autolink') return visitAutolink(ctx, node);
   if (name === 'Image') {
+    if (ctx.state.facet(comicMode) && ROUGH_DIRECTIVE_RE.test(ctx.doc.lineAt(node.from).text.trim())) {
+      return false;
+    }
     ctx.address(node);
     return false;
   }
@@ -348,5 +352,6 @@ export const liveStyling = imeSafeDecorations(buildLive, {
     syntaxTree(u.startState) !== syntaxTree(u.state) ||
     (u.selectionSet && revealKey(u.startState) !== revealKey(u.state)) ||
     u.startState.facet(editorLocale) !== u.state.facet(editorLocale) ||
-    u.startState.facet(marksMode) !== u.state.facet(marksMode),
+    u.startState.facet(marksMode) !== u.state.facet(marksMode) ||
+    u.startState.facet(comicMode) !== u.state.facet(comicMode),
 });

@@ -2,7 +2,6 @@
   import { onMount } from 'svelte';
   import { redo, undo } from '@codemirror/commands';
   import { t } from '../../i18n';
-  import { open } from '../../ipc/dialog';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
@@ -48,6 +47,26 @@
 
   onMount(() => {
     boardEl?.focus({ preventScroll: true });
+  });
+
+  $effect(() => {
+    const focusBoard = () => {
+      if (editorSession.activeId !== docId || storyboardStore.mode !== 'storyboard' || !boardEl?.isConnected) {
+        return false;
+      }
+      const idx = storyboardStore.selectedBlock ?? 0;
+      const btn = boardEl.querySelector<HTMLButtonElement>(`[data-testid="storyboard-card-${idx}"] .card-select`);
+      if (btn) {
+        btn.focus({ preventScroll: true });
+      } else {
+        boardEl.focus({ preventScroll: true });
+      }
+      return true;
+    };
+    ui.comicFocusBoard = focusBoard;
+    return () => {
+      if (ui.comicFocusBoard === focusBoard) ui.comicFocusBoard = null;
+    };
   });
 
   $effect(() => {
@@ -142,16 +161,6 @@
     if (await runEdit((state) => buildReorderBlockSpec(state, blockIndex - 1, blockIndex), [blockIndex - 1, blockIndex])) {
       storyboardStore.remapHeldDrafts(docId, (i) => remapReorderIndex(i, blockIndex - 1, blockIndex));
       storyboardStore.selectedBlock = blockIndex - 1;
-    }
-  }
-
-  async function pickRoughFor(blockIndex: number) {
-    const picked = await open({
-      multiple: false,
-      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tif', 'tiff'] }],
-    });
-    if (typeof picked === 'string' && picked) {
-      await storyboardStore.attachRoughFromPath(docId, blockIndex, picked);
     }
   }
 
@@ -253,7 +262,16 @@
         aria-expanded={drawerOpen}
         data-testid="storyboard-drawer-toggle"
         onclick={() => (drawerOpen = !drawerOpen)}
-      ><Icon name="aside" size={14} /><span>{t('storyboard.selected')}</span></button>
+      >
+        <Icon name="aside" size={14} />
+        <span>
+          {#if selectedBlock && selectedBlock.kind !== 'blank'}
+            {folioLabelFor(selectedBlock.index)} · {t('storyboard.panelsCount', { count: selectedBlock.panels.length })}
+          {:else}
+            {t('storyboard.selected')}
+          {/if}
+        </span>
+      </button>
     </div>
 
     {#if parsed.has_conflict_markers}
@@ -369,11 +387,16 @@
                         {:else if blk.label}
                           <span class="card-lbl">{blk.label}</span>
                         {/if}
-                        {#if slot.reveal === 'pass'}
-                          <span class="badge pass" data-testid="reveal-badge-pass" title={t('storyboard.revealPass')}>{t('storyboard.revealTag')}</span>
-                        {:else if slot.reveal === 'warn'}
-                          <span class="badge warn" data-testid="reveal-badge-warn" title={t('storyboard.revealWarn')}>{t('storyboard.revealTag')}</span>
-                        {/if}
+                        <span class="head-meta">
+                          {#if slot.reveal === 'pass'}
+                            <span class="reveal-dot pass" role="img" data-testid="reveal-badge-pass" title={t('storyboard.revealPass')} aria-label={t('storyboard.revealPass')}></span>
+                          {:else if slot.reveal === 'warn'}
+                            <span class="reveal-dot warn" role="img" data-testid="reveal-badge-warn" title={t('storyboard.revealWarn')} aria-label={t('storyboard.revealWarn')}></span>
+                          {/if}
+                          {#if blk.kind !== 'blank'}
+                            <span class="panel-cnt">{t('storyboard.panelsCompact', { count: blk.panels.length })}</span>
+                          {/if}
+                        </span>
                       </div>
 
                       <div
@@ -393,6 +416,7 @@
                             alt={heading}
                             aspect={blk.kind === 'spread' ? spreadAspect : pageAspect}
                             fill
+                            showBadge={false}
                             testid={`card-sketch-thumb-${blk.index}`}
                           />
                         {:else if src}
@@ -417,23 +441,6 @@
                         {/if}
                       </div>
                     </button>
-
-                    {#if blk.kind !== 'blank'}
-                      <div class="card-actions">
-                        <button
-                          type="button"
-                          class="act-btn primary"
-                          data-testid={`card-sketch-${blk.index}`}
-                          onclick={() => openSketchFor(blk)}
-                        ><Icon name="pen" size={11} /><span>{isSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</span></button>
-                        <button
-                          type="button"
-                          class="act-btn"
-                          data-testid={`card-attach-${blk.index}`}
-                          onclick={() => void pickRoughFor(blk.index)}
-                        >{blk.rough ? t('storyboard.replaceRough') : t('storyboard.attachRough')}</button>
-                      </div>
-                    {/if}
                   </article>
                 {/if}
               {/if}
@@ -553,13 +560,13 @@
     flex: 1 1 auto;
     min-width: 0;
     overflow-y: auto;
-    padding: 20px 16px 48px;
+    padding: 20px 20px 48px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
     --sb-spine-w: 16px;
-    --sb-card-w: clamp(150px, calc((100cqw - var(--sb-spine-w) - 32px) / 2), 280px);
+    --sb-card-w: clamp(160px, calc((100cqw - var(--sb-spine-w) - 40px) / 2), 390px);
   }
   .narrow-bar {
     display: none;
@@ -685,8 +692,7 @@
     transition: border-color 0.12s ease;
   }
   .b5-card.is-selected {
-    border-color: color-mix(in oklch, var(--akari) 60%, transparent);
-    box-shadow: 0 0 0 1px color-mix(in oklch, var(--akari) 55%, transparent);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
   }
   .b5-card.is-diag-card {
     border-style: dashed;
@@ -753,21 +759,30 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .badge {
+  .head-meta {
     margin-left: auto;
-    font-size: 0.66rem;
-    padding: 1px 5px;
-    border-radius: 3px;
-    font-family: ui-monospace, monospace;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     flex-shrink: 0;
   }
-  .badge.pass {
-    background: color-mix(in oklch, var(--koke) 18%, transparent);
-    color: var(--ink);
+  .panel-cnt {
+    font-size: 0.7rem;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
   }
-  .badge.warn {
-    background: color-mix(in oklch, var(--shu) 16%, transparent);
-    color: var(--shu);
+  .reveal-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .reveal-dot.pass {
+    background: var(--koke);
+  }
+  .reveal-dot.warn {
+    background: var(--shu);
   }
   .b5-stage {
     position: relative;
@@ -812,7 +827,7 @@
   }
   .wari-body {
     flex: 1;
-    padding: 10px 10px 36px;
+    padding: 10px;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -854,45 +869,6 @@
   .wari-line strong {
     color: var(--ink);
     font-weight: 600;
-  }
-  .card-actions {
-    position: absolute;
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
-    z-index: 3;
-    display: flex;
-    justify-content: flex-end;
-    gap: 5px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.12s ease;
-  }
-  .b5-card:hover .card-actions,
-  .b5-card:focus-within .card-actions,
-  .b5-card.is-selected .card-actions {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .act-btn {
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    background: color-mix(in oklch, var(--bg-raise) 94%, transparent);
-    color: var(--ink);
-    padding: 3px 7px;
-    font: inherit;
-    font-size: 0.71rem;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .act-btn.primary {
-    border-color: color-mix(in oklch, var(--akari) 52%, transparent);
-    background: color-mix(in oklch, var(--akari) 16%, var(--bg-raise));
-  }
-  .act-btn:hover {
-    border-color: var(--akari);
   }
   .add-slot {
     border-style: dashed;
@@ -961,11 +937,11 @@
     font-size: 0.74rem;
   }
   .insp-slot {
+    width: clamp(420px, 34%, 520px);
     flex-shrink: 0;
     display: flex;
   }
   .card-select:focus-visible,
-  .act-btn:focus-visible,
   .add-main:focus-visible,
   .add-blank-sub:focus-visible,
   .mini-btn:focus-visible,
@@ -978,7 +954,12 @@
   .insp-backdrop {
     display: none;
   }
-  @container sb-wrap (max-width: 719px) {
+  @container sb-wrap (max-width: 1279px) {
+    .insp-slot {
+      width: clamp(330px, 38%, 420px);
+    }
+  }
+  @container sb-wrap (max-width: 919px) {
     .narrow-bar {
       display: flex;
     }
@@ -991,6 +972,7 @@
     }
     .insp-slot {
       display: none;
+      width: min(380px, 92cqw);
       position: absolute;
       top: 0;
       right: 0;

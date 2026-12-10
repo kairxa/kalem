@@ -105,10 +105,26 @@
     storyboardStore.syncDoc(doc.id, doc.path, format, parsed, spreadLayout);
   });
 
+  let wasFocused = ui.focus;
   $effect(() => {
-    if (ui.focus && storyboardStore.mode !== 'script') {
-      storyboardStore.setMode('script');
-    }
+    const focused = ui.focus;
+    if (focused === wasFocused) return;
+    wasFocused = focused;
+    if (focused) storyboardStore.enterFocus(doc.id);
+    else storyboardStore.exitFocus(doc.id);
+  });
+
+  $effect(() => {
+    const exit = (targetId: string, opts?: { marginTab?: 'page' | 'notes' }) => {
+      if (targetId !== doc.id) return null;
+      if (ui.comicScriptIntent === doc.id) ui.comicScriptIntent = null;
+      if (opts?.marginTab) ui.comicMarginTab = opts.marginTab;
+      return storyboardStore.exitToScriptSilent() ? 'exited' : 'already-script';
+    };
+    ui.comicExitToScript = exit;
+    return () => {
+      if (ui.comicExitToScript === exit) ui.comicExitToScript = null;
+    };
   });
 
   $effect(() => {
@@ -280,10 +296,6 @@
     inset: auto;
     flex: 1 1 auto;
     min-height: 0;
-  }
-  :global(.write[data-comic-full] > .scroller),
-  :global(.write[data-comic-full] > .meter-slot) {
-    display: none;
   }
   .sb-surface {
     flex: 1 1 auto;

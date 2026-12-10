@@ -12,7 +12,7 @@ import {
   readPaperAspectParity,
   zoomAndPanSketch,
 } from '../helpers/sketch';
-import { openScene, ui } from '../helpers/ui';
+import { ui } from '../helpers/ui';
 
 async function createComic(page: Page, title = 'Name Pad Ink') {
   await page.goto('/');
@@ -23,8 +23,9 @@ async function createComic(page: Page, title = 'Name Pad Ink') {
   await mock.dialog(page, '/home/writer/kalem-projects');
   await u.welcomeCreate.click();
   await expect(u.write).toBeVisible();
-  await openScene(page, 'Chapter 1');
+  await u.node('Chapter 1').click();
   await expect(page.getByTestId('storyboard-bar')).toBeVisible();
+  await expect(page.getByTestId('storyboard-board')).toBeVisible();
   return u;
 }
 
@@ -38,11 +39,10 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     });
 
     await createComic(page, 'Five Surfaces');
-    await page.getByTestId('storyboard-mode-board').click();
     await expect(page.getByTestId('storyboard-board')).toBeVisible();
 
     const initialCards = await page.locator('[data-testid^="storyboard-card-"]').count();
-    await page.getByTestId('card-sketch-0').click();
+    await page.getByTestId('inspector-sketch-btn').click();
     await expect(page.getByTestId('sketch-sheet')).toBeVisible();
     const aspect = await readPaperAspectParity(page);
     expect(aspect.rectWidth).toBeGreaterThan(50);
@@ -202,7 +202,7 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     await expect(page.getByTestId('read-sketch-thumb-0')).toBeVisible();
 
     await page.getByTestId('read-close').click();
-    await page.getByTestId('storyboard-mode-script').click();
+    await page.getByTestId('studio-full-script').click();
     await expect(page.getByTestId('margin-sketch-thumb')).toBeVisible();
     await expect(page.getByTestId('comic-rough-chip')).toBeVisible();
     const firstChipVer = await page.getByTestId('comic-rough-chip').getAttribute('data-sketch-version');
@@ -224,8 +224,8 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     await createComic(page, 'Merge And Conflict');
     await attachSyntheticRough(page, 'Chapter 1', 0, MOCK_IMAGES.lanterns.b64);
 
-    await page.getByTestId('storyboard-mode-board').click();
-    await page.getByTestId('card-sketch-0').click();
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+    await page.getByTestId('inspector-sketch-btn').click();
     await expect(page.getByTestId('sketch-underlay-prompt')).toBeVisible();
     await page.getByTestId('sketch-trace-underlay').click();
     await expect(page.getByTestId('sketch-sheet')).toBeVisible();
@@ -241,7 +241,7 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     let body = await mock.body(page, 'Chapter 1');
     expect(body).toContain('![rough underlay](');
 
-    await page.getByTestId('card-sketch-0').click();
+    await page.getByTestId('inspector-sketch-btn').click();
     await page.getByTestId('sketch-more-btn').click();
     await expect(page.getByTestId('sketch-underlay-clear')).toBeVisible();
     await page.getByTestId('sketch-underlay-clear').click();
@@ -254,7 +254,7 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     await expect(page.getByTestId('storyboard-card-2')).toBeVisible();
 
     await page.getByTestId('storyboard-card-1').click();
-    await page.getByTestId('card-sketch-1').click();
+    await page.getByTestId('inspector-sketch-btn').click();
     await drawViewBoxStroke(page, [
       { vx: 300, vy: 500 },
       { vx: 500, vy: 520 },
@@ -262,7 +262,7 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     await page.getByTestId('sketch-done').click();
 
     await page.getByTestId('storyboard-card-2').click();
-    await page.getByTestId('card-sketch-2').click();
+    await page.getByTestId('inspector-sketch-btn').click();
     await drawViewBoxStroke(page, [
       { vx: 200, vy: 400 },
       { vx: 450, vy: 450 },
@@ -270,6 +270,7 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     await page.getByTestId('sketch-done').click();
 
     await page.getByTestId('storyboard-card-2').click();
+    await page.getByTestId('inspector-more-btn').click();
     await page.getByTestId('inspector-merge-spread').click();
     await expect.poll(async () => (await mock.body(page, 'Chapter 1')) ?? '').toContain('## Spread');
     const pathsAfterMerge = await findSketchRelPaths(page, 'Chapter 1');
@@ -279,7 +280,8 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     expect(mergedDoc?.vb[0]).toBe(2000);
     expect(mergedDoc?.strokes.length).toBe(2);
 
-    await page.getByTestId('card-sketch-1').click();
+    await page.getByTestId('storyboard-card-1').click();
+    await page.getByTestId('inspector-sketch-btn').click();
     await expect(page.getByTestId('sketch-sheet')).toBeVisible();
     const spreadAspect = await readPaperAspectParity(page);
     expect(spreadAspect.vbRatio).toBeCloseTo(2000 / 1414, 3);
@@ -287,6 +289,7 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     await page.getByTestId('sketch-done').click();
     await expect(page.getByTestId('sketch-sheet')).toHaveCount(0);
 
+    await page.getByTestId('inspector-more-btn').click();
     await page.getByTestId('inspector-split-spread').click();
     await expect.poll(async () => (await mock.body(page, 'Chapter 1')) ?? '').not.toContain('## Spread');
 
@@ -328,8 +331,8 @@ test.describe('Desktop 1.25x DPR crosshair alignment', () => {
     await createComic(page, 'Desktop Crosshair');
     await attachSyntheticRough(page, 'Chapter 1', 0, MOCK_IMAGES.lanterns.b64);
 
-    await page.getByTestId('storyboard-mode-board').click();
-    await page.getByTestId('card-sketch-0').click();
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+    await page.getByTestId('inspector-sketch-btn').click();
     await page.getByTestId('sketch-trace-underlay').click();
     await expect(page.getByTestId('sketch-base-canvas')).toBeVisible();
     const aspect = await readPaperAspectParity(page);

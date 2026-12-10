@@ -6,6 +6,13 @@ import { MOCK_IMAGES } from '../helpers/images';
 import { ipcMark, mock, timers, waitForIpc } from '../helpers/ipc';
 import { openSample, openScene, ui } from '../helpers/ui';
 
+async function openComicChapter(page: Page, title = 'Chapter 1') {
+  const u = ui(page);
+  await u.node(title).click();
+  await expect(page.getByTestId('storyboard-bar')).toBeVisible();
+  return u;
+}
+
 async function createComicProject(page: Page, title = 'Night Ink') {
   await page.goto('/');
   const u = ui(page);
@@ -15,8 +22,8 @@ async function createComicProject(page: Page, title = 'Night Ink') {
   await mock.dialog(page, '/home/writer/kalem-projects');
   await u.welcomeCreate.click();
   await expect(u.write).toBeVisible();
-  await openScene(page, 'Chapter 1');
-  await expect(page.getByTestId('storyboard-bar')).toBeVisible();
+  await openComicChapter(page, 'Chapter 1');
+  await expect(page.getByTestId('storyboard-board')).toBeVisible();
   return u;
 }
 
@@ -48,6 +55,16 @@ async function openExportItem(page: Page, testid: string): Promise<void> {
   await page.getByTestId(testid).click();
 }
 
+async function openFullScript(page: Page): Promise<void> {
+  await page.getByTestId('studio-full-script').click();
+  await expect(page.getByTestId('storyboard-board')).toHaveCount(0);
+}
+
+async function openInspectorMenu(page: Page, testid: string): Promise<void> {
+  await page.getByTestId('inspector-more-btn').click();
+  await page.getByTestId(testid).click();
+}
+
 test.describe('Storyboard M3 desktop workbench', () => {
   test('creates a comic project, shows badges, and switches prose <-> comic live', async ({ page }) => {
     const u = await createComicProject(page, 'Rain Manga');
@@ -70,7 +87,28 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await sel.click();
     await page.getByRole('option', { name: /Comic/i }).click();
     await expect(page.getByTestId('storyboard-bar')).toBeVisible();
-    await expect(page.getByTestId('comic-margin-panel')).toBeVisible();
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+
+    await page.getByTestId('studio-chapter-notes').click();
+    await expect(page.getByTestId('storyboard-board')).toHaveCount(0);
+    await expect(page.getByTestId('margin-tab-notes')).toHaveAttribute('aria-selected', 'true');
+
+    await page.getByTestId('storyboard-mode-board').click();
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+
+    await openScene(page, 'Kai Returns');
+    await expect(u.editor).toBeFocused();
+
+    await openComicChapter(page, 'Platform at Dusk');
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+
+    await openScene(page, 'Kai Returns');
+    await page.keyboard.press('ControlOrMeta+Shift+f');
+    await page.getByTestId('search-input').fill('ferry');
+    await page.getByTestId('search-hit').first().click();
+    await expect(page.getByTestId('storyboard-board')).toHaveCount(0);
+    await expect(page.getByTestId('storyboard-mode-board')).toBeVisible();
+    await expect(u.editor).toBeFocused();
 
     await page.getByTestId('margin-tab-notes').click();
     await sel.click();
@@ -80,6 +118,7 @@ test.describe('Storyboard M3 desktop workbench', () => {
 
   test('script Enter inserts single newline and Shift+Enter inserts indented continuation', async ({ page }) => {
     const u = await createComicProject(page, 'Enter Test');
+    await openFullScript(page);
     const editor = u.editor;
     await editor.click();
     await page.keyboard.press('ControlOrMeta+a');
@@ -111,7 +150,6 @@ test.describe('Storyboard M3 desktop workbench', () => {
       '## Page — After\r\n\r\n### Panel\r\nREN: Quiet.\r\n';
     await mock.externalEdit(page, docId, crlfDoc);
 
-    await page.getByTestId('storyboard-mode-board').click();
     await expect(page.getByTestId('storyboard-board')).toBeVisible();
     await expect(page.getByTestId('storyboard-straddle-banner')).toBeVisible();
     await expect(page.getByTestId('reveal-badge-warn')).toBeVisible();
@@ -131,10 +169,10 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await expect(page.getByTestId('storyboard-card-5')).toBeVisible();
 
     await page.getByTestId('storyboard-card-5').click();
-    await page.getByTestId('inspector-merge-spread').click();
+    await openInspectorMenu(page, 'inspector-merge-spread');
     await expect(page.getByTestId('storyboard-card-5')).toHaveCount(0);
 
-    await page.getByTestId('inspector-split-spread').click();
+    await openInspectorMenu(page, 'inspector-split-spread');
     await expect(page.getByTestId('storyboard-card-5')).toBeVisible();
 
     const labelInput = page.getByTestId('inspector-page-label');
@@ -177,6 +215,22 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await expect(page.getByTestId('storyboard-read')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('storyboard-board')).toBeVisible();
+
+    await page.keyboard.press('ControlOrMeta+.');
+    await expect(page.getByTestId('storyboard-board')).toHaveCount(0);
+    await expect(page.getByTestId('focus-hint')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+
+    await page.keyboard.press('ControlOrMeta+Shift+f');
+    const searchInput = page.getByTestId('search-input');
+    await expect(searchInput).toBeVisible();
+    await searchInput.fill('Wide shot');
+    await page.getByTestId('search-hit').first().click();
+    await expect(page.getByTestId('storyboard-board')).toHaveCount(0);
+    await expect(page.getByTestId('storyboard-mode-board')).toBeVisible();
+    await expect(ui(page).editor).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() ?? '')).toContain('Wide shot');
   });
 
   test('pinnedRoughsField protects open-doc Undo and background Sync rebase; prune -> History restore brings rough back', async ({ page }) => {
@@ -184,9 +238,9 @@ test.describe('Storyboard M3 desktop workbench', () => {
     const docId = await firstDocId(page);
     await mock.hostFile(page, '/tmp/roughs/p01.png', { b64: MOCK_IMAGES.small.b64 });
 
-    await page.getByTestId('storyboard-mode-board').click();
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
     await mock.dialog(page, '/tmp/roughs/p01.png');
-    await page.getByTestId('card-attach-0').click();
+    await openInspectorMenu(page, 'inspector-attach-rough');
 
     const listRoughs = () => page.evaluate(() => window.__kalemMock!.app.ipc.storyboardRoughsList());
     await expect.poll(listRoughs).toEqual(
@@ -194,7 +248,7 @@ test.describe('Storyboard M3 desktop workbench', () => {
     );
     const roughPath = (await listRoughs()).find((a) => a.path.startsWith('_assets/roughs/'))!.path;
 
-    await page.getByTestId('storyboard-mode-script').click();
+    await openFullScript(page);
     await expect(page.getByTestId('comic-rough-chip')).toHaveCount(1);
     await expect.poll(() => mock.body(page, 'Chapter 1')).toContain(roughPath.split('/').pop()!);
 
@@ -204,8 +258,7 @@ test.describe('Storyboard M3 desktop workbench', () => {
 
     await page.getByTestId('storyboard-mode-board').click();
     await page.getByTestId('storyboard-card-0').click();
-    await page.getByTestId('inspector-more-btn').click();
-    await page.getByTestId('inspector-remove-rough').click();
+    await openInspectorMenu(page, 'inspector-remove-rough');
 
     await advanceMockClock(page, 90_000_000);
     await openRefreshDialog(page);
@@ -216,13 +269,14 @@ test.describe('Storyboard M3 desktop workbench', () => {
 
     await page.getByTestId('storyboard-board').focus();
     await page.keyboard.press('ControlOrMeta+z');
-    await page.getByTestId('storyboard-mode-script').click();
+    await openFullScript(page);
     await expect(page.getByTestId('comic-rough-chip')).toHaveCount(1);
 
     const newSceneBtn = ui(page).newScene;
     await newSceneBtn.click();
     await mock.externalEdit(page, docId, '## Page\n\n### Panel\nReplaced externally.\n');
-    await openScene(page, 'Chapter 1');
+    await openComicChapter(page, 'Chapter 1');
+    await openFullScript(page);
     await expect(page.getByTestId('comic-rough-chip')).toHaveCount(0);
     await openRefreshDialog(page);
     await page.getByTestId('prune-check-btn').click();
@@ -240,7 +294,7 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await expect.poll(async () => (await listRoughs()).some((a) => a.path === roughPath)).toBe(false);
 
     await mock.externalEdit(page, docId, `## Page\n![rough](../${roughPath})\n\n### Panel\nMissing check.\n`);
-    await openScene(page, 'Chapter 1');
+    await openComicChapter(page, 'Chapter 1');
     await expect(page.getByTestId('comic-rough-chip-missing')).toHaveCount(1);
     await page.getByTestId('storyboard-mode-board').click();
     await expect(page.getByTestId('card-missing-rough-0')).toHaveCount(1);
@@ -254,6 +308,7 @@ test.describe('Storyboard M3 desktop workbench', () => {
 
   test('linked folder refresh flushes dirty doc, skips commit on save failure, and re-offers after post-commit Undo', async ({ page, guard }) => {
     const u = await createComicProject(page, 'Refresh Flow');
+    await openFullScript(page);
     await mock.hostFile(page, '/tmp/csp/page_01.png', { b64: MOCK_IMAGES.small.b64 });
 
     await timers.hold(page, 'editor.autosave');
@@ -327,14 +382,12 @@ test.describe('Storyboard M3 desktop workbench', () => {
 
     expect(await axe(page, '[data-testid="write-view"]')).toEqual([]);
 
-    await page.getByTestId('storyboard-mode-board').click();
-    expect(await axe(page, '[data-testid="write-view"]')).toEqual([]);
-
     await page.getByTestId('storyboard-mode-read').click();
     expect(await axe(page, '[data-testid="write-view"]')).toEqual([]);
 
     await page.getByTestId('read-close').click();
-    await page.getByTestId('storyboard-mode-script').click();
+    await openFullScript(page);
+    expect(await axe(page, '[data-testid="write-view"]')).toEqual([]);
     await page.setViewportSize({ width: 720, height: 480 });
     await expect(page.getByTestId('storyboard-companion')).toBeVisible();
   });

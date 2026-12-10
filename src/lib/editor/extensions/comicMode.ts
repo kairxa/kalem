@@ -8,6 +8,7 @@ export const comicMode = Facet.define<boolean, boolean>({
 export const COMIC_MODE_ON: Extension = comicMode.of(true);
 export const COMIC_MODE_OFF: Extension = [];
 export const NO_PARAGRAPHS: Extension = [];
+export const ROUGH_DIRECTIVE_RE = /^!\[(rough|rough underlay|prior rough \((?:leading|trailing)\))\]\(([^)\n]+)\)\s*$/;
 
 const ROUGH_LINK_RE = /!\[[^\]]*\]\(([^)\n]+)\)/g;
 

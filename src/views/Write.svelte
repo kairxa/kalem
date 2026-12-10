@@ -147,6 +147,7 @@
     if (!reveal || reveal.id !== activeId) return;
     untrack(async () => {
       ui.fieldReveal = null;
+      if (doc?.doc_type === 'comic') ui.revealComicScript(reveal.id, reveal.field === 'synopsis' ? 'notes' : undefined);
       await tick();
       if (reveal.field === 'title') {
         if (!doc && !note) return;

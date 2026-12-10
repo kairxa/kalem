@@ -15,6 +15,7 @@ import {
 } from './boardNav';
 import { stashLabelDraft } from './inspectorDraft';
 import { blockIndexAtCaret, rawOffsetToCmPos } from './storeOps';
+import { defaultComicMode } from './defaultMode';
 import { remapReorderIndex, storyboardStore } from './store.svelte';
 import { project } from '../stores/project.svelte';
 import type { ComicFormat } from '../ipc/types/ComicFormat';
@@ -302,5 +303,14 @@ describe('storyboard contract vectors', () => {
     }
     const p2PanelPos = rawOffsetToCmPos(crlf, parsed.blocks[2].panels[0].from);
     expect(lf.slice(p2PanelPos, p2PanelPos + 9)).toBe('### Panel');
+  });
+
+  it('defaults desktop manga/comic to Studio and keeps webtoon/android/focus/intent in Script', () => {
+    expect(defaultComicMode('manga', false, false, false)).toBe('storyboard');
+    expect(defaultComicMode('comic', false, false, false)).toBe('storyboard');
+    expect(defaultComicMode('webtoon', false, false, false)).toBe('script');
+    expect(defaultComicMode('manga', true, false, false)).toBe('script');
+    expect(defaultComicMode('manga', false, true, false)).toBe('script');
+    expect(defaultComicMode('manga', false, false, true)).toBe('script');
   });
 });

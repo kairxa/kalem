@@ -24,7 +24,7 @@
     if (cur !== lastNotesFocus) {
       lastNotesFocus = cur;
       if (doc?.doc_type === 'comic' && cur) {
-        ui.comicMarginTab = 'notes';
+        ui.revealComicScript(doc.id, 'notes');
       }
     }
   });

@@ -10,6 +10,7 @@
     maxHeight = '240px',
     aspect = '1000 / 1414',
     fill = false,
+    showBadge = true,
     testid = 'sketch-thumb',
   }: {
     docPath: string;
@@ -18,6 +19,7 @@
     maxHeight?: string;
     aspect?: string;
     fill?: boolean;
+    showBadge?: boolean;
     testid?: string;
   } = $props();
 
@@ -36,16 +38,18 @@
       aria-label={alt}
     ></div>
   {/if}
-  <span class="sketch-pen-badge" title={t('storyboard.sketchBadge')} data-testid="sketch-thumb-pen" aria-hidden="true">
-    <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
-      <path
-        d="M11.8 2.2a1.4 1.4 0 0 1 2 2l-8.1 8.1-3.1.9.9-3.1 8.3-7.9Z"
-        stroke="currentColor"
-        stroke-width="1.4"
-        stroke-linejoin="round"
-      />
-    </svg>
-  </span>
+  {#if showBadge}
+    <span class="sketch-pen-badge" title={t('storyboard.sketchBadge')} data-testid="sketch-thumb-pen" aria-hidden="true">
+      <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
+        <path
+          d="M11.8 2.2a1.4 1.4 0 0 1 2 2l-8.1 8.1-3.1.9.9-3.1 8.3-7.9Z"
+          stroke="currentColor"
+          stroke-width="1.4"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </span>
+  {/if}
 </div>
 
 <style>

@@ -1,10 +1,13 @@
 <script lang="ts">
   import type { Component } from 'svelte';
   import type { BinderNode } from '../../ipc';
+  import { isMobileOs } from '../../platform';
   import { project } from '../../stores/project.svelte';
+  import { ui } from '../../stores/ui.svelte';
+  import { defaultComicMode } from '../../storyboard/defaultMode';
 
   type WorkbenchProps = { doc: BinderNode };
-  type StoreHandle = { mode: 'script' | 'storyboard' | 'read'; reset: () => void };
+  type StoreHandle = { mode: 'script' | 'storyboard' | 'read'; activeDocId: string | null; reset: () => void };
 
   let { doc }: { doc: BinderNode | null } = $props();
 
@@ -14,7 +17,14 @@
   let lastSession = -1;
 
   const activeDoc = $derived(doc?.doc_type === 'comic' ? doc : null);
-  const fullMode = $derived(Boolean(activeDoc && store && store.mode !== 'script'));
+  const wantStudio = $derived.by(() => {
+    if (!activeDoc) return false;
+    const fmt = activeDoc.comic?.format ?? project.info?.storyboard?.format ?? 'manga';
+    return defaultComicMode(fmt, ui.focus, isMobileOs(), ui.comicScriptIntent === activeDoc.id) === 'storyboard';
+  });
+  const fullMode = $derived(
+    Boolean(activeDoc && (store && store.activeDocId === activeDoc.id ? store.mode !== 'script' : wantStudio)),
+  );
 
   $effect(() => {
     const sess = project.session;
@@ -41,6 +51,12 @@
   });
 
   $effect(() => {
+    if (!activeDoc && doc && ui.comicScriptIntent === doc.id) {
+      ui.comicScriptIntent = null;
+    }
+  });
+
+  $effect(() => {
     const sec = anchor?.closest('section.write') as HTMLElement | null;
     if (!sec) return;
     if (activeDoc) sec.dataset.comic = '1';
@@ -58,3 +74,10 @@
 {#if activeDoc && Workbench}
   <Workbench doc={activeDoc} />
 {/if}
+
+<style>
+  :global(.write[data-comic-full] > .scroller),
+  :global(.write[data-comic-full] > .meter-slot) {
+    display: none;
+  }
+</style>

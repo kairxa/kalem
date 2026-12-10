@@ -31,6 +31,58 @@ export interface HeldInspectorDraft {
   labelDraft: string;
 }
 
+export class HeldDraftBag {
+  #map = new Map<string, HeldInspectorDraft>();
+  #session = -1;
+
+  #ensure(session: number): void {
+    if (session !== this.#session) {
+      this.#map.clear();
+      this.#session = session;
+    }
+  }
+
+  #key(docId: string, blockIndex: number, blockKind: BlockKind): string {
+    return `${docId}:${blockIndex}:${blockKind}`;
+  }
+
+  get(session: number, docId: string, blockIndex: number, blockKind: BlockKind): HeldInspectorDraft | undefined {
+    this.#ensure(session);
+    return this.#map.get(this.#key(docId, blockIndex, blockKind));
+  }
+
+  set(session: number, entry: HeldInspectorDraft): void {
+    this.#ensure(session);
+    this.#map.set(this.#key(entry.docId, entry.blockIndex, entry.blockKind), entry);
+  }
+
+  delete(session: number, docId: string, blockIndex: number, blockKind: BlockKind): void {
+    this.#ensure(session);
+    this.#map.delete(this.#key(docId, blockIndex, blockKind));
+  }
+
+  remap(session: number, docId: string, mapIndex: (idx: number) => number | null): void {
+    this.#ensure(session);
+    const moved: HeldInspectorDraft[] = [];
+    for (const [key, entry] of this.#map) {
+      if (entry.docId !== docId) continue;
+      this.#map.delete(key);
+      const nextIdx = mapIndex(entry.blockIndex);
+      if (nextIdx !== null && nextIdx >= 0) {
+        moved.push({ ...entry, blockIndex: nextIdx });
+      }
+    }
+    for (const entry of moved) {
+      this.#map.set(this.#key(entry.docId, entry.blockIndex, entry.blockKind), entry);
+    }
+  }
+
+  clear(): void {
+    this.#map.clear();
+    this.#session = -1;
+  }
+}
+
 export function aspectRatioCss(format: ComicFormat, isSpread: boolean): string {
   const h = format === 'comic' ? 1500 : 1414;
   return `${isSpread ? 2000 : 1000} / ${h}`;
