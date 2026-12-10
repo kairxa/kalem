@@ -18,6 +18,7 @@ pub const SYNC_STATUS: &str = "kalem://sync-status";
 pub const PACKS_CHANGED: &str = "kalem://packs-changed";
 pub const TIMELINE_CHANGED: &str = "kalem://timeline-changed";
 pub const STORYBOARD_SCAN_PROGRESS: &str = "kalem://storyboard-scan-progress";
+pub const SKETCH_SAVED: &str = "kalem://sketch-saved";
 
 pub const ALL: &[(&str, &str)] = &[
     ("EXTERNAL_CHANGE", EXTERNAL_CHANGE),
@@ -40,6 +41,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("PACKS_CHANGED", PACKS_CHANGED),
     ("TIMELINE_CHANGED", TIMELINE_CHANGED),
     ("STORYBOARD_SCAN_PROGRESS", STORYBOARD_SCAN_PROGRESS),
+    ("SKETCH_SAVED", SKETCH_SAVED),
 ];
 
 #[cfg(test)]

@@ -345,6 +345,14 @@ impl Sides {
     }
 
     fn detail(&self, granularity: DiffGranularity) -> ConflictDetail {
+        if self.info.kind == ConflictFileKind::Sketch {
+            return ConflictDetail {
+                info: self.info.clone(),
+                mine: None,
+                theirs: String::new(),
+                diff: crate::core::model::Diff::default(),
+            };
+        }
         let mine = self
             .mine
             .as_deref()
@@ -432,6 +440,12 @@ impl Sides {
             ConflictFileKind::Collections => {
                 let _: Vec<serde_json::Value> = from_yaml(&bytes).map_err(|_| invalid())?;
             }
+            ConflictFileKind::Sketch => {
+                let stem =
+                    crate::core::storyboard::roughs::sketch_id_from_rel_path(&self.info.path)
+                        .ok_or_else(unsafe_target)?;
+                crate::core::storyboard::sketch::parse_sketch(&bytes, Some(stem))?;
+            }
             _ => {}
         }
         Ok((mine != Some(bytes.as_slice())).then_some(bytes))
@@ -453,7 +467,9 @@ fn refusal(error: Error) -> ConflictRefusal {
         Error::Invalid(ref reason) if reason == "the copy has no safe place to write" => {
             ConflictRefusal::UnsafeTarget
         }
-        Error::Invalid(_) | Error::Format { .. } => ConflictRefusal::Invalid,
+        Error::Invalid(_) | Error::Format { .. } | Error::UnsupportedVersion(_) => {
+            ConflictRefusal::Invalid
+        }
         Error::Waiting(_) => ConflictRefusal::Deferred,
         _ => ConflictRefusal::Retry,
     }
@@ -470,7 +486,7 @@ fn sync_directory(disk: &Disk, dir: &str) -> Result<()> {
         .map_err(|error| super::super::io_err(&absolute, error))
 }
 
-fn keep_recovery(disk: &mut Disk, id: &str, bytes: &[u8]) -> Result<()> {
+pub(crate) fn keep_recovery(disk: &mut Disk, id: &str, bytes: &[u8]) -> Result<String> {
     if !safe_path(disk, RECOVERY_DIR)? {
         return Err(unsafe_target());
     }
@@ -504,7 +520,8 @@ fn keep_recovery(disk: &mut Disk, id: &str, bytes: &[u8]) -> Result<()> {
         disk.write(&path, bytes)?;
     }
     sync_directory(disk, RECOVERY_DIR)?;
-    sync_directory(disk, ".kalem")
+    sync_directory(disk, ".kalem")?;
+    Ok(path)
 }
 
 fn discard_preparation(g: &mut Inner, id: &str) -> Result<()> {
@@ -925,13 +942,13 @@ impl Shared {
             };
             let saved = sides.saved.as_deref().ok_or_else(stale)?;
             if replacement.as_deref() != Some(saved) {
-                keep_recovery(&mut g.disk, id, saved)?;
+                let _ = keep_recovery(&mut g.disk, id, saved)?;
             }
             if let Some(bytes) = replacement.as_deref() {
                 if let Some(mine) = sides.mine.as_deref()
                     && !history_covers(&slot, &progress.info.path, mine)
                 {
-                    keep_recovery(&mut g.disk, &format!("previous-{id}"), mine)?;
+                    let _ = keep_recovery(&mut g.disk, &format!("previous-{id}"), mine)?;
                 }
                 g.disk.write(&staged, bytes)?;
             } else {
@@ -965,6 +982,33 @@ impl Shared {
         };
         drop(slot);
         self.emit_codex();
+        if progress.info.kind == ConflictFileKind::Sketch {
+            let (assets, sketch_event) = {
+                let mut g = self.inner();
+                g.sketch_underlays.remove(&progress.info.path);
+                g.asset_probes.remove(&progress.info.path);
+                let assets = g.assets_list().ok();
+                let rev_hash = progress.after.clone().or_else(|| {
+                    g.disk
+                        .read_opt(&progress.info.path)
+                        .ok()
+                        .flatten()
+                        .map(|b| crate::core::store::hash(&b))
+                });
+                let ev = rev_hash.map(|rev_hash| crate::core::model::SketchSavedEvent {
+                    path: progress.info.path.clone(),
+                    rev_hash,
+                });
+                (assets, ev)
+            };
+            if let Some(assets) = assets {
+                self.emit(CoreEvent::Assets(assets));
+            }
+            if let Some(ev) = sketch_event {
+                self.emit(CoreEvent::SketchSaved(ev));
+            }
+            self.emit(CoreEvent::Conflicts(list.conflicts.clone()));
+        }
         Ok(if finished {
             ConflictOutcome::Applied { list, result }
         } else {

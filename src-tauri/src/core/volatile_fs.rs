@@ -1057,7 +1057,6 @@ impl ProjectFs for VolatileFs {
         Ok(())
     }
 
-    #[cfg(feature = "sync")]
     fn rename_new_once(&self, from: &Path, to: &Path) -> io::Result<()> {
         if self.plants.no_rename_new.load(Ordering::SeqCst) {
             return Err(io::ErrorKind::Unsupported.into());
@@ -1077,7 +1076,6 @@ impl ProjectFs for VolatileFs {
         Ok(())
     }
 
-    #[cfg(feature = "sync")]
     fn link_new_once(&self, tmp: &Path, to: &Path) -> io::Result<()> {
         self.mutate(
             "link",

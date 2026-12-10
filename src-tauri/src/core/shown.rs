@@ -64,6 +64,7 @@ pub fn error(e: &crate::core::Error) -> String {
         Error::NotImplemented(_) => "not implemented".into(),
         Error::Conflict(_) => "changed on disk".into(),
         Error::Waiting(words) | Error::Unavailable(words) => (*words).into(),
+        Error::UnsupportedVersion(_) => "unsupported version".into(),
     }
 }
 

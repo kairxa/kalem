@@ -8,6 +8,9 @@ pub mod roughs;
 pub mod safe_io;
 pub mod scan;
 pub mod sheet;
+pub mod sketch;
+pub mod sketch_merge;
+pub mod sketch_render;
 
 pub use ast::{
     BlockKind, Diagnostic, DiagnosticKind, Newline, PageBlock, PanelBlock, RoughRef, RoughSide,

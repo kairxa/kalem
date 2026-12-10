@@ -56,6 +56,7 @@ fn comic_pdf_renders_artist_script_and_rough_storyboard_in_rtl_and_ltr() {
                 mode: ComicPdfMode::ArtistScript,
                 page: PageSize::A4,
                 spread_pairs: true,
+                ..Default::default()
             },
             &script_out,
             bundled_fonts(),
@@ -74,6 +75,7 @@ fn comic_pdf_renders_artist_script_and_rough_storyboard_in_rtl_and_ltr() {
                 mode: ComicPdfMode::RoughStoryboard,
                 page: PageSize::A4,
                 spread_pairs: true,
+                ..Default::default()
             },
             &rough_out,
             bundled_fonts(),
@@ -108,6 +110,7 @@ fn comic_pdf_renders_artist_script_and_rough_storyboard_in_rtl_and_ltr() {
                 mode: ComicPdfMode::RoughStoryboard,
                 page: PageSize::Letter,
                 spread_pairs: false,
+                ..Default::default()
             },
             &ltr_out,
             bundled_fonts(),
@@ -212,6 +215,7 @@ fn comic_pdf_skips_bmp_polyglot_symlinked_roughs_and_verifies_spread_order_and_o
         mode: ComicPdfMode::RoughStoryboard,
         page: PageSize::A4,
         spread_pairs: true,
+        ..Default::default()
     };
     let out = tmp.path().join("hardened.pdf");
     let res = p

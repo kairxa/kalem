@@ -19,6 +19,16 @@ import type { ComicPdfResult } from '../lib/ipc/types/ComicPdfResult';
 import type { SheetMode } from '../lib/ipc/types/SheetMode';
 import type { StoryboardDefaults } from '../lib/ipc/types/StoryboardDefaults';
 import type { UnusedRoughInfo } from '../lib/ipc/types/UnusedRoughInfo';
+import type { CombineMode } from '../lib/ipc/types/CombineMode';
+import type { ExportRoughsResult } from '../lib/ipc/types/ExportRoughsResult';
+import type { SketchAspect } from '../lib/ipc/types/SketchAspect';
+import type { SketchCreated } from '../lib/ipc/types/SketchCreated';
+import type { SketchDoc } from '../lib/ipc/types/SketchDoc';
+import type { SketchKind } from '../lib/ipc/types/SketchKind';
+import type { SketchReadOutcome } from '../lib/ipc/types/SketchReadOutcome';
+import type { SketchReadResult } from '../lib/ipc/types/SketchReadResult';
+import type { SketchSaveResult } from '../lib/ipc/types/SketchSaveResult';
+import type { SpreadSeed } from '../lib/ipc/types/SpreadSeed';
 import type { BinderNode } from '../lib/ipc/types/BinderNode';
 import type { CheckpointReason } from '../lib/ipc/types/CheckpointReason';
 import type { Version } from '../lib/ipc/types/Version';
@@ -105,7 +115,7 @@ import { MockReport } from './mock-report';
 import { MockPacks, type MockPacksConfig, type MockPacksDump } from './mock-packs';
 import type { PackId } from '../lib/ipc/types/PackId';
 import { MockUpdate, type MockUpdateConfig, type MockUpdateDump } from './mock-update';
-import { CONFLICT_ARRIVAL, CODEX_CHANGED, COLLECTIONS_CHANGED, EXTERNAL_CHANGE, MENTIONS_UPDATED, PACKS_CHANGED, PROJECT_RELOADED, RESEARCH_CHANGED, REVISIONS_CHANGED, SYNC_CONFLICT, TIMELINE_CHANGED, UPDATE_CHANGED } from '../lib/ipc/types/events';
+import { CONFLICT_ARRIVAL, CODEX_CHANGED, COLLECTIONS_CHANGED, EXTERNAL_CHANGE, MENTIONS_UPDATED, PACKS_CHANGED, PROJECT_RELOADED, RESEARCH_CHANGED, REVISIONS_CHANGED, SKETCH_SAVED, SYNC_CONFLICT, TIMELINE_CHANGED, UPDATE_CHANGED } from '../lib/ipc/types/events';
 import { cleanName, customId, isCustomId, nameProblem, pairOf, slugForName, templateKey } from '../lib/codex/kinds';
 import type { CodexKindDef } from '../lib/ipc/types/CodexKindDef';
 import type { CodexKindMade } from '../lib/ipc/types/CodexKindMade';
@@ -597,7 +607,7 @@ const MUTATING = new Set([
   'project_storyboard_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_export_roughs_folder', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1685,6 +1695,37 @@ export class MockBackend {
         return this.storyboardSheetSave(s('docId'), a.mode as SheetMode, s('outPath'));
       case 'comic_export_pdf':
         return this.comicExportPdf(s('docId'), a.options as ComicPdfOptions, s('outPath'));
+      case 'storyboard_sketch_read':
+        return this.storyboardSketchRead(s('relPath'));
+      case 'storyboard_sketch_create':
+        return this.storyboardSketchCreate(
+          a.kind as SketchKind,
+          a.aspect as SketchAspect,
+          typeof a.underlay === 'string' ? a.underlay : null,
+          (a.seedFrom as SpreadSeed | null | undefined) ?? null,
+          typeof a.cloneFrom === 'string' ? a.cloneFrom : null,
+        );
+      case 'storyboard_sketch_save':
+        return this.storyboardSketchSave(s('relPath'), a.sketch as SketchDoc, s('expectedHash'));
+      case 'storyboard_sketch_keep_recovery':
+        return this.storyboardSketchKeepRecovery(s('relPath'), a.localSketch as SketchDoc);
+      case 'storyboard_sketch_combine':
+        return this.storyboardSketchCombine(
+          s('relPath'),
+          s('conflictId'),
+          typeof a.revision === 'string' ? a.revision : null,
+          a.mode as CombineMode,
+          (a.localSketch as SketchDoc | null | undefined) ?? null,
+        );
+      case 'storyboard_sketch_resolve_live':
+        return this.storyboardSketchResolveLive(
+          s('relPath'),
+          a.localSketch as SketchDoc,
+          s('diskHash'),
+          a.mode as CombineMode,
+        );
+      case 'storyboard_export_roughs_folder':
+        return this.storyboardExportRoughsFolder(s('docId'), Boolean(a.includeUnderlay));
       case 'plotlines_set':
         return this.plotlinesSet(a.plotlines as PlotlineDef[]);
       case 'plot_set':
@@ -2888,6 +2929,236 @@ export class MockBackend {
       large: false,
     });
     return { path: finalPath, pages, warnings };
+  }
+
+  private sketchStore = new Map<string, string>();
+
+  private expectedSketchVb(kind: SketchKind, aspect: SketchAspect): [number, number] {
+    if (kind === 'spread') return aspect === 'comic_us' ? [2000, 1500] : [2000, 1414];
+    return aspect === 'comic_us' ? [1000, 1500] : [1000, 1414];
+  }
+
+  private storyboardSketchRead(relPath: string): SketchReadOutcome {
+    const p = this.need();
+    const m = /^_assets\/roughs\/(sk-[0-9a-f]{12})\.ksketch\.json$/.exec(relPath);
+    if (!m) throw err('invalid', `invalid sketch path: ${relPath}`);
+    const stem = m[1];
+    const conflictCopies = this.conflictsList(p)
+      .filter((c) => c.kind === 'sketch' && c.path === relPath)
+      .map((c) => ({ id: c.id, source: c.source, found_at: c.found_at }));
+    const recoveryCopies = [...p.recovery.keys()]
+      .filter((k) => k.startsWith(`.kalem/recovery/live-${stem}-`) && k.endsWith('.json'))
+      .sort()
+      .map((path) => ({ path, name: path.split('/').pop() ?? path }));
+    const raw = this.sketchStore.get(`${p.root}::${relPath}`);
+    if (raw === undefined) {
+      return {
+        status: 'missing',
+        rel_path: relPath,
+        conflict_copies: conflictCopies,
+        recovery_copies: recoveryCopies,
+      };
+    }
+    const sketch = JSON.parse(raw) as SketchDoc;
+    let refCount = 0;
+    for (const n of p.nodes.values()) {
+      if (n.kind !== 'doc') continue;
+      const docPath = this.path(p, n);
+      const re = /!\[[^\]]*\]\(([^)]+)\)/g;
+      let hit: RegExpExecArray | null;
+      while ((hit = re.exec(n.body)) !== null) {
+        if (resolveAsset(docPath, hit[1]) === relPath) refCount++;
+      }
+    }
+    return {
+      status: 'loaded',
+      sketch,
+      rev_hash: hashBody(raw),
+      ref_count: refCount,
+      conflict_copies: conflictCopies,
+      recovery_copies: recoveryCopies,
+    };
+  }
+
+  private storyboardSketchCreate(
+    kind: SketchKind,
+    aspect: SketchAspect,
+    underlay: string | null,
+    seedFrom: SpreadSeed | null,
+    cloneFrom: string | null,
+  ): SketchCreated {
+    const p = this.need();
+    if (seedFrom && cloneFrom) throw err('invalid', 'seed_from and clone_from cannot both be set');
+    const id = `sk-${(++this.saveGeneration).toString(16).padStart(12, '0').slice(-12)}`;
+    const relPath = `${ASSETS_DIR}/roughs/${id}.ksketch.json`;
+    let sketch: SketchDoc;
+    if (cloneFrom) {
+      const src = this.sketchStore.get(`${p.root}::${cloneFrom}`);
+      if (!src) throw err('not_found', cloneFrom);
+      sketch = { ...(JSON.parse(src) as SketchDoc), id };
+    } else {
+      sketch = {
+        v: 1,
+        id,
+        kind: kind ?? 'page',
+        aspect: aspect ?? 'manga_b5',
+        vb: this.expectedSketchVb(kind ?? 'page', aspect ?? 'manga_b5'),
+        underlay,
+        underlay_opacity: 25,
+        underlay_visible: true,
+        underlay_rev: underlay ? 1 : 0,
+        layers: { rough: { visible: true, opacity: 70 }, ink: { visible: true, opacity: 100 } },
+        strokes: [],
+        frames: [],
+        tombstones: [],
+      };
+    }
+    const raw = JSON.stringify(sketch, null, 2);
+    this.sketchStore.set(`${p.root}::${relPath}`, raw);
+    const revHash = hashBody(raw);
+    this.emit(ASSETS_CHANGED, this.assetList(p));
+    this.emit(SKETCH_SAVED, { path: relPath, rev_hash: revHash });
+    return { rel_path: relPath, rev_hash: revHash, sketch };
+  }
+
+  private storyboardSketchSave(relPath: string, sketch: SketchDoc, expectedHash: string): SketchSaveResult {
+    const p = this.need();
+    const key = `${p.root}::${relPath}`;
+    const current = this.sketchStore.get(key);
+    if (current === undefined) throw err('not_found', relPath);
+    if (hashBody(current) !== expectedHash) throw err('conflict', 'sketch changed on disk');
+    const raw = JSON.stringify(sketch, null, 2);
+    this.sketchStore.set(key, raw);
+    const revHash = hashBody(raw);
+    this.emit(SKETCH_SAVED, { path: relPath, rev_hash: revHash });
+    return { rev_hash: revHash, bytes: new TextEncoder().encode(raw).length };
+  }
+
+  private storyboardSketchKeepRecovery(relPath: string, localSketch: SketchDoc): string {
+    const p = this.need();
+    const m = /^_assets\/roughs\/(sk-[0-9a-f]{12})\.ksketch\.json$/.exec(relPath);
+    if (!m) throw err('invalid', `invalid sketch path: ${relPath}`);
+    const secs = Math.floor(this.now / 1000);
+    const body = JSON.stringify(localSketch, null, 2);
+    const base = `.kalem/recovery/live-${m[1]}-${secs}.ksketch`;
+    let to = `${base}.json`;
+    for (let n = 2; ; n++) {
+      const existing = p.recovery.get(to);
+      if (existing === undefined || existing === body) break;
+      to = `${base}-${n}.json`;
+    }
+    p.recovery.set(to, body);
+    return to;
+  }
+
+  private storyboardSketchCombine(
+    relPath: string,
+    conflictId: string,
+    _revision: string | null,
+    mode: CombineMode,
+    localSketch: SketchDoc | null,
+  ): SketchReadResult {
+    const p = this.need();
+    const c = this.conflict(p, conflictId);
+    const key = `${p.root}::${relPath}`;
+    const theirs = JSON.parse(c.text) as SketchDoc;
+    const currentRaw = this.sketchStore.get(key);
+    const mine = localSketch ?? (currentRaw ? (JSON.parse(currentRaw) as SketchDoc) : theirs);
+    let finalDoc: SketchDoc;
+    if (mode === 'keep_theirs') {
+      if (localSketch) this.storyboardSketchKeepRecovery(relPath, localSketch);
+      finalDoc = theirs;
+    } else if (mode === 'keep_mine') {
+      finalDoc = mine;
+    } else {
+      const tombs = [...new Set([...mine.tombstones, ...theirs.tombstones])].sort();
+      const tombSet = new Set(tombs);
+      const strokes = new Map<string, SketchDoc['strokes'][number]>();
+      for (const s of [...mine.strokes, ...theirs.strokes]) {
+        if (!tombSet.has(s.id) && !strokes.has(s.id)) strokes.set(s.id, s);
+      }
+      const frames = new Map<string, SketchDoc['frames'][number]>();
+      for (const f of [...mine.frames, ...theirs.frames]) {
+        if (!tombSet.has(f.id) && !frames.has(f.id)) frames.set(f.id, f);
+      }
+      finalDoc = {
+        ...mine,
+        strokes: [...strokes.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+        frames: [...frames.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+        tombstones: tombs,
+      };
+    }
+    const raw = JSON.stringify(finalDoc, null, 2);
+    this.sketchStore.set(key, raw);
+    p.conflicts.delete(CONFLICTS_DIR + conflictId);
+    p.conflicts.delete(`${CONFLICTS_DIR}${conflictId}.json`);
+    this.conflictSequence++;
+    this.emit(ASSETS_CHANGED, this.assetList(p));
+    this.emit(SKETCH_SAVED, { path: relPath, rev_hash: hashBody(raw) });
+    this.emit(SYNC_CONFLICT, this.conflictsList(p));
+    const loaded = this.storyboardSketchRead(relPath);
+    if (loaded.status !== 'loaded') throw err('not_found', relPath);
+    return {
+      sketch: loaded.sketch,
+      rev_hash: loaded.rev_hash,
+      ref_count: loaded.ref_count,
+      conflict_copies: loaded.conflict_copies,
+      recovery_copies: loaded.recovery_copies,
+    };
+  }
+
+  private storyboardSketchResolveLive(
+    relPath: string,
+    localSketch: SketchDoc,
+    diskHash: string,
+    mode: CombineMode,
+  ): SketchReadResult {
+    const p = this.need();
+    const key = `${p.root}::${relPath}`;
+    const currentRaw = this.sketchStore.get(key);
+    if (currentRaw === undefined) throw err('not_found', relPath);
+    if (hashBody(currentRaw) !== diskHash) throw err('conflict', 'sketch changed on disk');
+    if (mode === 'keep_theirs') {
+      this.storyboardSketchKeepRecovery(relPath, localSketch);
+    } else {
+      const diskDoc = JSON.parse(currentRaw) as SketchDoc;
+      const finalDoc =
+        mode === 'keep_mine'
+          ? localSketch
+          : {
+              ...localSketch,
+              strokes: [...localSketch.strokes, ...diskDoc.strokes.filter((d) => !localSketch.strokes.some((l) => l.id === d.id))],
+              frames: [...localSketch.frames, ...diskDoc.frames.filter((d) => !localSketch.frames.some((l) => l.id === d.id))],
+              tombstones: [...new Set([...localSketch.tombstones, ...diskDoc.tombstones])].sort(),
+            };
+      const raw = JSON.stringify(finalDoc, null, 2);
+      this.sketchStore.set(key, raw);
+      this.emit(SKETCH_SAVED, { path: relPath, rev_hash: hashBody(raw) });
+    }
+    const loaded = this.storyboardSketchRead(relPath);
+    if (loaded.status !== 'loaded') throw err('not_found', relPath);
+    return {
+      sketch: loaded.sketch,
+      rev_hash: loaded.rev_hash,
+      ref_count: loaded.ref_count,
+      conflict_copies: loaded.conflict_copies,
+      recovery_copies: loaded.recovery_copies,
+    };
+  }
+
+  private storyboardExportRoughsFolder(docId: string, _includeUnderlay: boolean): ExportRoughsResult | null {
+    const p = this.need();
+    this.node(p, docId);
+    const parent = this.dialogResults.shift();
+    if (typeof parent !== 'string' || !parent) return null;
+    if (parent === p.root || parent.startsWith(`${p.root}/`)) {
+      throw err('invalid', 'linked folder cannot be inside the project folder');
+    }
+    return {
+      folder_path: `${parent}/kalem-roughs-20261210-000000`,
+      written: 0,
+      skipped: 0,
+    };
   }
 
   stageSyncDownload(root: string, title: string, projectId: string | null): boolean {

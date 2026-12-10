@@ -237,6 +237,13 @@ commands![
     storyboard::storyboard_prune_unused_roughs,
     storyboard::storyboard_sheet_save,
     storyboard::comic_export_pdf,
+    storyboard::storyboard_sketch_read,
+    storyboard::storyboard_sketch_create,
+    storyboard::storyboard_sketch_save,
+    storyboard::storyboard_sketch_keep_recovery,
+    storyboard::storyboard_sketch_combine,
+    storyboard::storyboard_sketch_resolve_live,
+    storyboard::storyboard_export_roughs_folder,
   ],
   ai: [
     ai::ai_overview,

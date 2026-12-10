@@ -416,6 +416,7 @@ fn emit(app: &AppHandle, event: CoreEvent) {
         CoreEvent::Revisions(status) => app.emit(events::REVISIONS_CHANGED, status),
         CoreEvent::Research(listing) => app.emit(events::RESEARCH_CHANGED, listing),
         CoreEvent::Timeline => app.emit(events::TIMELINE_CHANGED, ()),
+        CoreEvent::SketchSaved(ev) => app.emit(events::SKETCH_SAVED, ev),
     };
     if let Err(e) = result {
         log(&format!("event not emitted: {e}"));

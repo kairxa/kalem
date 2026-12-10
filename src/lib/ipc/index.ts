@@ -132,6 +132,19 @@ import type { ComicPdfResult } from './types/ComicPdfResult';
 import type { SheetMode } from './types/SheetMode';
 import type { StoryboardDefaults } from './types/StoryboardDefaults';
 import type { UnusedRoughInfo } from './types/UnusedRoughInfo';
+import type { CombineMode } from './types/CombineMode';
+import type { ExportRoughsResult } from './types/ExportRoughsResult';
+import type { SketchAspect } from './types/SketchAspect';
+import type { SketchConflictCopy } from './types/SketchConflictCopy';
+import type { SketchCreated } from './types/SketchCreated';
+import type { SketchDoc } from './types/SketchDoc';
+import type { SketchKind } from './types/SketchKind';
+import type { SketchReadOutcome } from './types/SketchReadOutcome';
+import type { SketchReadResult } from './types/SketchReadResult';
+import type { SketchRecoveryCopy } from './types/SketchRecoveryCopy';
+import type { SketchSaveResult } from './types/SketchSaveResult';
+import type { SketchSavedEvent } from './types/SketchSavedEvent';
+import type { SpreadSeed } from './types/SpreadSeed';
 import type { CommandName } from './types/commands';
 import type { AiCommandName } from './types/ai-commands';
 import type { SyncCommandName } from './types/sync-commands';
@@ -149,6 +162,7 @@ import {
   PROJECT_RELOADED,
   RESEARCH_CHANGED,
   REVISIONS_CHANGED,
+  SKETCH_SAVED,
   SYNC_CONFLICT,
   SYNC_STATUS,
   CONFLICT_ARRIVAL,
@@ -233,6 +247,21 @@ export type { PackFailure } from './types/PackFailure';
 export type { PackInfo } from './types/PackInfo';
 export type { PackId, PacksStatus, ThesaurusResult };
 export type { PrevChapterEnd, ProjectTemplate, StoryboardDefaults };
+export type {
+  CombineMode,
+  ExportRoughsResult,
+  SketchAspect,
+  SketchConflictCopy,
+  SketchCreated,
+  SketchDoc,
+  SketchKind,
+  SketchReadOutcome,
+  SketchReadResult,
+  SketchRecoveryCopy,
+  SketchSaveResult,
+  SketchSavedEvent,
+  SpreadSeed,
+};
 export type { RevisionEnded, RevisionMarks, RevisionStatus, ResearchAdded, ResearchCreated, ResearchListing, ResearchRemoved, WebClipResult };
 export type {
   Alias,
@@ -670,6 +699,48 @@ export const ipc = {
     call<string>('storyboard_sheet_save', { docId, mode, outPath }),
   comicExportPdf: (docId: string, options: ComicPdfOptions, outPath: string) =>
     call<ComicPdfResult>('comic_export_pdf', { docId, options, outPath }),
+  storyboardSketchRead: (relPath: string) =>
+    call<SketchReadOutcome>('storyboard_sketch_read', { relPath }),
+  storyboardSketchCreate: (
+    kind: SketchKind,
+    aspect: SketchAspect,
+    underlay: string | null = null,
+    seedFrom: SpreadSeed | null = null,
+    cloneFrom: string | null = null,
+  ) =>
+    call<SketchCreated>('storyboard_sketch_create', { kind, aspect, underlay, seedFrom, cloneFrom }),
+  storyboardSketchSave: (relPath: string, sketch: SketchDoc, expectedHash: string) =>
+    call<SketchSaveResult>('storyboard_sketch_save', { relPath, sketch, expectedHash }),
+  storyboardSketchKeepRecovery: (relPath: string, localSketch: SketchDoc) =>
+    call<string>('storyboard_sketch_keep_recovery', { relPath, localSketch }),
+  storyboardSketchCombine: (
+    relPath: string,
+    conflictId: string,
+    revision: string | null,
+    mode: CombineMode,
+    localSketch: SketchDoc | null = null,
+  ) =>
+    call<SketchReadResult>('storyboard_sketch_combine', {
+      relPath,
+      conflictId,
+      revision,
+      mode,
+      localSketch,
+    }),
+  storyboardSketchResolveLive: (
+    relPath: string,
+    localSketch: SketchDoc,
+    diskHash: string,
+    mode: CombineMode,
+  ) =>
+    call<SketchReadResult>('storyboard_sketch_resolve_live', {
+      relPath,
+      localSketch,
+      diskHash,
+      mode,
+    }),
+  storyboardExportRoughsFolder: (docId: string, includeUnderlay: boolean) =>
+    call<ExportRoughsResult | null>('storyboard_export_roughs_folder', { docId, includeUnderlay }),
 } as const;
 
 export function on<T>(name: string, cb: (payload: T) => void): Promise<UnlistenFn> {
@@ -695,3 +766,4 @@ export const onRevisionsChanged = (cb: (status: RevisionStatus) => void) => on(R
 export const onResearchChanged = (cb: (listing: ResearchListing) => void) => on(RESEARCH_CHANGED, cb);
 export const onPacksChanged = (cb: (status: PacksStatus) => void) => on(PACKS_CHANGED, cb);
 export const onTimelineChanged = (cb: () => void) => on(TIMELINE_CHANGED, cb);
+export const onSketchSaved = (cb: (ev: SketchSavedEvent) => void) => on(SKETCH_SAVED, cb);

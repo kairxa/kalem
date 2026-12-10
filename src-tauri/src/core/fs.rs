@@ -3,7 +3,6 @@ use std::io::{self, Write};
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-#[cfg(feature = "sync")]
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
@@ -111,20 +110,16 @@ pub trait ProjectFs: Send + Sync {
         .map_err(|e| rename_error(from, to, e))
     }
 
-    #[cfg(feature = "sync")]
     fn rename_new_once(&self, _from: &Path, _to: &Path) -> io::Result<()> {
         Err(io::ErrorKind::Unsupported.into())
     }
 
-    #[cfg(feature = "sync")]
     fn link_new_once(&self, _tmp: &Path, _to: &Path) -> io::Result<()> {
         Err(io::ErrorKind::Unsupported.into())
     }
 
-    #[cfg(feature = "sync")]
     fn no_replace_degraded(&self) {}
 
-    #[cfg(feature = "sync")]
     fn install_new(&self, tmp: &Path, to: &Path) -> Result<()> {
         no_replace(
             &mut FsInstall {
@@ -136,6 +131,22 @@ pub trait ProjectFs: Send + Sync {
             to,
             true,
         )
+    }
+
+    fn write_new_atomic(&self, path: &Path, data: &[u8]) -> Result<()> {
+        let tmp = unique_tmp(self, path)?;
+        if let Err(e) = self.write_synced(&tmp, data) {
+            let _ = self.remove_file(&tmp);
+            return Err(io_err(&tmp, e));
+        }
+        if let Err(e) = self.install_new(&tmp, path) {
+            let _ = self.remove_file(&tmp);
+            return Err(e);
+        }
+        if let Some(dir) = path.parent() {
+            self.sync_dir(dir).map_err(|e| io_err(dir, e))?;
+        }
+        Ok(())
     }
 
     #[cfg(feature = "sync")]
@@ -208,14 +219,12 @@ fn rename_error(from: &Path, to: &Path, e: io::Error) -> Error {
     }
 }
 
-#[cfg(feature = "sync")]
 trait NoReplace {
     fn try_rename(&mut self) -> io::Result<()>;
     fn try_link(&mut self) -> io::Result<()>;
     fn recheck_and_rename(&mut self) -> Result<()>;
 }
 
-#[cfg(feature = "sync")]
 fn no_replace(install: &mut impl NoReplace, from: &Path, to: &Path, is_temp: bool) -> Result<()> {
     let mut result = install.try_rename();
     let unsupported = |result: &io::Result<()>| {
@@ -238,14 +247,12 @@ fn no_replace(install: &mut impl NoReplace, from: &Path, to: &Path, is_temp: boo
     })
 }
 
-#[cfg(feature = "sync")]
 struct FsInstall<'a, F: ?Sized> {
     fs: &'a F,
     from: &'a Path,
     to: &'a Path,
 }
 
-#[cfg(feature = "sync")]
 impl<F: ProjectFs + ?Sized> NoReplace for FsInstall<'_, F> {
     fn try_rename(&mut self) -> io::Result<()> {
         retry_busy(self.fs.retry_delays(), || {
@@ -274,18 +281,15 @@ impl<F: ProjectFs + ?Sized> NoReplace for FsInstall<'_, F> {
     }
 }
 
-#[cfg(feature = "sync")]
 fn path_is_free(fs: &(impl ProjectFs + ?Sized), path: &Path) -> io::Result<bool> {
     Ok(!fs.is_link(path)? && fs.stat(path)?.is_none())
 }
 
-#[cfg(feature = "sync")]
 pub fn unique_tmp(fs: &(impl ProjectFs + ?Sized), path: &Path) -> Result<PathBuf> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     unused_tmp_path(fs, path, &NEXT)
 }
 
-#[cfg(feature = "sync")]
 fn unused_tmp_path(
     fs: &(impl ProjectFs + ?Sized),
     path: &Path,
@@ -299,7 +303,6 @@ fn unused_tmp_path(
     }
 }
 
-#[cfg(feature = "sync")]
 fn nonce_tmp_path(path: &Path, nonce: u64) -> PathBuf {
     path.with_file_name(format!(
         ".kalem.{:x}.{nonce:x}{TMP_SUFFIX}",
@@ -588,7 +591,7 @@ impl Drop for BackgroundThread {
     }
 }
 
-#[cfg(all(feature = "sync", any(target_os = "linux", target_os = "android")))]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn linux_rename_new(from: &Path, to: &Path) -> io::Result<()> {
     use std::ffi::CString;
 
@@ -612,7 +615,7 @@ fn linux_rename_new(from: &Path, to: &Path) -> io::Result<()> {
     }
 }
 
-#[cfg(all(feature = "sync", any(target_os = "linux", target_os = "android")))]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn linux_rename_new_error(e: io::Error) -> io::Error {
     if matches!(
         e.raw_os_error(),
@@ -624,7 +627,7 @@ fn linux_rename_new_error(e: io::Error) -> io::Error {
     }
 }
 
-#[cfg(all(feature = "sync", windows))]
+#[cfg(windows)]
 fn windows_rename_new(from: &Path, to: &Path) -> io::Result<()> {
     use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
 
@@ -638,7 +641,7 @@ fn windows_rename_new(from: &Path, to: &Path) -> io::Result<()> {
     }
 }
 
-#[cfg(all(feature = "sync", windows))]
+#[cfg(windows)]
 fn windows_rename_path(path: &Path) -> io::Result<Vec<u16>> {
     use std::os::windows::ffi::OsStrExt;
     use std::path::{Component, Prefix};
@@ -666,7 +669,6 @@ fn windows_rename_path(path: &Path) -> io::Result<Vec<u16>> {
     Ok(wide)
 }
 
-#[cfg(feature = "sync")]
 fn link_new_error(e: io::Error) -> io::Error {
     use io::ErrorKind::{CrossesDevices, PermissionDenied, TooManyLinks, Unsupported};
     if matches!(
@@ -751,33 +753,31 @@ impl ProjectFs for StdFs {
         std::fs::rename(from, to)
     }
 
-    #[cfg(all(feature = "sync", any(target_os = "linux", target_os = "android")))]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     fn rename_new_once(&self, from: &Path, to: &Path) -> io::Result<()> {
         linux_rename_new(from, to)
     }
 
-    #[cfg(all(feature = "sync", windows))]
+    #[cfg(windows)]
     fn rename_new_once(&self, from: &Path, to: &Path) -> io::Result<()> {
         windows_rename_new(from, to)
     }
 
-    #[cfg(feature = "sync")]
     fn link_new_once(&self, tmp: &Path, to: &Path) -> io::Result<()> {
         std::fs::hard_link(tmp, to).map_err(link_new_error)?;
         if let Err(e) = self.remove_file(tmp) {
             crate::core::log(&format!(
-                "sync: new file installed but its temporary link could not be removed: {}",
+                "new file installed but its temporary link could not be removed: {}",
                 crate::core::shown::err(&e)
             ));
         }
         Ok(())
     }
 
-    #[cfg(feature = "sync")]
     fn no_replace_degraded(&self) {
         static WARNED: std::sync::Once = std::sync::Once::new();
         WARNED.call_once(|| {
-            crate::core::log("this disk can't create a file without replacing; sync re-checks just before each rename");
+            crate::core::log("this disk can't create a file without replacing; kalem re-checks just before each rename");
         });
     }
 
@@ -1018,7 +1018,6 @@ pub mod fault {
         pub race_after_tmp_write: std::sync::Mutex<Option<(PathBuf, Vec<u8>)>>,
         #[cfg(feature = "sync")]
         pub race_before_remove: std::sync::Mutex<Option<(PathBuf, Vec<u8>)>>,
-        #[cfg(feature = "sync")]
         pub no_replace_unsupported: std::sync::atomic::AtomicBool,
         pub fail_writes: AtomicUsize,
         pub ok_writes: AtomicUsize,
@@ -1148,7 +1147,6 @@ pub mod fault {
             self.before_rename(to)?;
             StdFs.rename_once(from, to)
         }
-        #[cfg(feature = "sync")]
         fn rename_new_once(&self, from: &Path, to: &Path) -> io::Result<()> {
             self.before_rename(to)?;
             if self.no_replace_unsupported.load(Ordering::SeqCst) {
@@ -1156,7 +1154,6 @@ pub mod fault {
             }
             StdFs.rename_new_once(from, to)
         }
-        #[cfg(feature = "sync")]
         fn link_new_once(&self, tmp: &Path, to: &Path) -> io::Result<()> {
             if self.no_replace_unsupported.load(Ordering::SeqCst) {
                 return Err(io::ErrorKind::Unsupported.into());
@@ -1240,11 +1237,9 @@ pub mod fault {
         fn rename_once(&self, from: &Path, to: &Path) -> io::Result<()> {
             StdFs.rename_once(from, to)
         }
-        #[cfg(feature = "sync")]
         fn rename_new_once(&self, from: &Path, to: &Path) -> io::Result<()> {
             StdFs.rename_new_once(from, to)
         }
-        #[cfg(feature = "sync")]
         fn link_new_once(&self, tmp: &Path, to: &Path) -> io::Result<()> {
             StdFs.link_new_once(tmp, to)
         }

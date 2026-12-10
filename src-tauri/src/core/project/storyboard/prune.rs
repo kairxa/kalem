@@ -5,21 +5,26 @@ use std::time::{Duration, Instant, SystemTime};
 use git2::Oid;
 use unicode_normalization::UnicodeNormalization;
 
-use super::super::assets::doc_assets;
+use super::super::assets::doc_rough_assets;
 use super::super::conflicts::safe_path;
 use super::super::format::{CONFLICTS_DIR, RECOVERY_DIR};
 use super::super::history::{NO_VERSION, Slot, git_err};
 use super::super::trash::{Held, KEPT_DIR, Keep, keep_as};
 use super::super::{Disk, Inner, Project, Shared};
-use crate::core::assets::ASSETS_DIR;
+use crate::core::assets::{self, ASSETS_DIR};
 use crate::core::fs::TMP_SUFFIX;
 use crate::core::git::Store;
 use crate::core::model::{
-    CheckpointReason, DocChange, PruneRoughsResult, UnusedRoughInfo, VersionKind,
+    CheckpointReason, DocChange, PruneRoughsResult, SketchSavedEvent, UnusedRoughInfo, VersionKind,
 };
 use crate::core::research::RESEARCH_DIR;
 use crate::core::storyboard::local_store::RoughRecord;
-use crate::core::storyboard::roughs::{ROUGHS_DIR, is_valid_rough_rel_path};
+use crate::core::storyboard::roughs::{
+    ROUGHS_DIR, is_valid_rough_asset_rel_path, is_valid_rough_rel_path, is_valid_sketch_rel_path,
+};
+use crate::core::storyboard::sketch::{
+    MAX_SKETCH_BYTES, clone_sketch_with_fresh_id, extract_sketch_underlay_streaming, new_sketch_id,
+};
 use crate::core::{Error, Result, log};
 
 pub const DEFAULT_PRUNE_MIN_AGE_SECS: u64 = 24 * 60 * 60;
@@ -134,7 +139,7 @@ pub(super) fn ensure_roughs_dir_not_link(disk: &Disk) -> Result<()> {
 }
 
 pub(super) fn ensure_rough_leaf_not_link(disk: &Disk, rel: &str) -> Result<()> {
-    if !is_valid_rough_rel_path(rel) {
+    if !is_valid_rough_asset_rel_path(rel) {
         return Err(Error::Invalid(format!("invalid rough path: {rel}")));
     }
     if disk.is_link(rel)?
@@ -175,11 +180,74 @@ fn scan_markdown_dir_refs(disk: &Disk, root_dir: &str, out: &mut HashSet<String>
             if let Ok(bytes) = disk.read(&rel)
                 && let Ok(text) = std::str::from_utf8(&bytes)
             {
-                for a in doc_assets(&rel, text) {
-                    if a.starts_with("_assets/roughs/") {
-                        out.insert(a);
-                    }
+                for a in doc_rough_assets(&rel, text) {
+                    out.insert(a);
                 }
+            }
+        }
+    }
+}
+
+pub(super) fn cached_sketch_underlay(g: &mut Inner, rel: &str) -> Option<String> {
+    if !is_valid_sketch_rel_path(rel) || !matches!(g.disk.is_link(rel), Ok(false)) {
+        return None;
+    }
+    let Ok(Some(e)) = g.disk.stat(rel) else {
+        return None;
+    };
+    if !e.is_file || e.size > MAX_SKETCH_BYTES as u64 {
+        return None;
+    }
+    if let Some((size, mtime, underlay)) = g.sketch_underlays.get(rel)
+        && *size == e.size
+        && *mtime == e.modified
+    {
+        return underlay.clone();
+    }
+    let underlay = g
+        .disk
+        .read_opt(rel)
+        .ok()
+        .flatten()
+        .and_then(|bytes| extract_sketch_underlay_streaming(&bytes));
+    g.sketch_underlays
+        .insert(rel.to_string(), (e.size, e.modified, underlay.clone()));
+    underlay
+}
+
+fn scan_json_dir_underlays(disk: &Disk, root_dir: &str, out: &mut HashSet<String>) {
+    if !matches!(disk.is_link(root_dir), Ok(false)) {
+        return;
+    }
+    if !matches!(disk.stat(root_dir), Ok(Some(e)) if e.is_dir) {
+        return;
+    }
+    let mut dirs = vec![root_dir.to_string()];
+    while let Some(dir) = dirs.pop() {
+        let Ok(entries) = disk.list(&dir) else {
+            continue;
+        };
+        for e in entries {
+            let rel = format!("{dir}/{}", e.name);
+            if !matches!(disk.is_link(&rel), Ok(false))
+                || crate::core::storyboard::safe_io::is_unsafe_link_or_junction(
+                    &disk.root.join(&rel),
+                )
+                .unwrap_or(true)
+            {
+                continue;
+            }
+            if e.is_dir {
+                dirs.push(rel);
+                continue;
+            }
+            if !e.name.to_ascii_lowercase().ends_with(".json") || e.size > MAX_SKETCH_BYTES as u64 {
+                continue;
+            }
+            if let Ok(bytes) = disk.read(&rel)
+                && let Some(leaf) = extract_sketch_underlay_streaming(&bytes)
+            {
+                out.insert(format!("{ROUGHS_DIR}/{leaf}"));
             }
         }
     }
@@ -187,15 +255,42 @@ fn scan_markdown_dir_refs(disk: &Disk, root_dir: &str, out: &mut HashSet<String>
 
 pub(super) fn all_rough_refs(g: &Inner) -> HashSet<String> {
     let mut out: HashSet<String> = g
-        .asset_refs()
+        .rough_asset_refs()
         .into_iter()
-        .filter(|(k, count)| *count > 0 && k.starts_with("_assets/roughs/"))
+        .filter(|(_, count)| *count > 0)
         .map(|(k, _)| k)
         .collect();
     scan_markdown_dir_refs(&g.disk, RESEARCH_DIR, &mut out);
     scan_markdown_dir_refs(&g.disk, CONFLICTS_DIR, &mut out);
     scan_markdown_dir_refs(&g.disk, RECOVERY_DIR, &mut out);
     out
+}
+
+fn collect_protected_roughs(
+    g: &mut Inner,
+    exclude: &[String],
+    pending: HashSet<String>,
+) -> HashSet<String> {
+    let seeds: HashSet<String> = all_rough_refs(g)
+        .into_iter()
+        .chain(exclude.iter().cloned())
+        .chain(pending)
+        .collect();
+    let mut transitive: HashSet<String> = HashSet::new();
+    for rel in &seeds {
+        if is_valid_sketch_rel_path(rel)
+            && let Some(leaf) = cached_sketch_underlay(g, rel)
+        {
+            transitive.insert(format!("{ROUGHS_DIR}/{leaf}"));
+        }
+    }
+    scan_json_dir_underlays(&g.disk, CONFLICTS_DIR, &mut transitive);
+    scan_json_dir_underlays(&g.disk, RECOVERY_DIR, &mut transitive);
+    seeds
+        .into_iter()
+        .chain(transitive)
+        .map(|p| rough_ref_key(&p))
+        .collect()
 }
 
 fn rough_ref_key(rel: &str) -> String {
@@ -218,7 +313,7 @@ impl Shared {
         exclude: &[String],
         min_age_secs: u64,
     ) -> Result<Vec<UnusedRoughInfo>> {
-        let g = self.inner();
+        let mut g = self.inner();
         ensure_roughs_dir_not_link(&g.disk)?;
         if !g.disk.stat(ROUGHS_DIR)?.is_some_and(|e| e.is_dir) {
             return Ok(Vec::new());
@@ -228,12 +323,7 @@ impl Shared {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .protected_paths();
-        let protected: HashSet<String> = all_rough_refs(&g)
-            .into_iter()
-            .chain(exclude.iter().cloned())
-            .chain(pending)
-            .map(|p| rough_ref_key(&p))
-            .collect();
+        let protected = collect_protected_roughs(&mut g, exclude, pending);
 
         let now = SystemTime::now();
         let mut out = Vec::new();
@@ -242,7 +332,7 @@ impl Shared {
                 continue;
             }
             let rel = format!("{ROUGHS_DIR}/{}", e.name);
-            if !is_valid_rough_rel_path(&rel) || g.disk.is_link(&rel)? {
+            if !is_valid_rough_asset_rel_path(&rel) || g.disk.is_link(&rel)? {
                 continue;
             }
             if protected.contains(&rough_ref_key(&rel)) {
@@ -337,12 +427,7 @@ impl Shared {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .protected_paths();
-        let protected: HashSet<String> = all_rough_refs(&g)
-            .into_iter()
-            .chain(exclude.iter().cloned())
-            .chain(pending)
-            .map(|p| rough_ref_key(&p))
-            .collect();
+        let protected = collect_protected_roughs(&mut g, exclude, pending);
         let live_names: HashSet<String> = if g.disk.stat(ROUGHS_DIR)?.is_some_and(|e| e.is_dir) {
             g.disk
                 .list(ROUGHS_DIR)?
@@ -360,7 +445,7 @@ impl Shared {
         let mut skipped = Vec::new();
 
         for rel in unique_paths {
-            if !is_valid_rough_rel_path(&rel) {
+            if !is_valid_rough_asset_rel_path(&rel) {
                 skipped.push(rel);
                 continue;
             }
@@ -413,21 +498,31 @@ impl Shared {
         store: &mut Store,
         v: Oid,
         doc_id: &str,
-    ) -> Result<Vec<DocChange>> {
+    ) -> Result<(Vec<DocChange>, Vec<SketchSavedEvent>, bool)> {
         let body = Self::body_at(store, v, doc_id)?
             .ok_or_else(|| Error::NotFound(format!("this scene in {NO_VERSION}")))?;
+        let text = String::from_utf8_lossy(&body).into_owned();
+        let (final_body, rewritten, restored_sketches, any_asset) =
+            match self.restore_missing_roughs(store, v, doc_id, &text) {
+                Ok(out) => out,
+                Err(e) => {
+                    log(&format!(
+                        "scene restore rough recovery skipped for {doc_id}: {e}"
+                    ));
+                    (text, false, Vec::new(), false)
+                }
+            };
+        let body_bytes = if rewritten {
+            final_body.as_bytes()
+        } else {
+            &body
+        };
         let changed: Vec<DocChange> = self
             .inner()
-            .write_body(doc_id, &body)?
+            .write_body(doc_id, body_bytes)?
             .into_iter()
             .collect();
-        let text = String::from_utf8_lossy(&body);
-        if let Err(e) = self.restore_missing_roughs(store, v, doc_id, &text) {
-            log(&format!(
-                "scene restore rough recovery skipped for {doc_id}: {e}"
-            ));
-        }
-        Ok(changed)
+        Ok((changed, restored_sketches, any_asset))
     }
 
     fn restore_missing_roughs(
@@ -436,47 +531,219 @@ impl Shared {
         v: Oid,
         doc_id: &str,
         body: &str,
-    ) -> Result<()> {
+    ) -> Result<(String, bool, Vec<SketchSavedEvent>, bool)> {
         let doc_path = self.inner().store.get(doc_id)?.path.clone();
-        let needed: BTreeSet<String> = doc_assets(&doc_path, body)
+        let needed: BTreeSet<String> = doc_rough_assets(&doc_path, body)
             .into_iter()
-            .filter(|p| is_valid_rough_rel_path(p))
+            .filter(|p| is_valid_rough_asset_rel_path(p))
             .collect();
         if needed.is_empty() {
-            return Ok(());
+            return Ok((body.to_string(), false, Vec::new(), false));
         }
         let target_tree = store.tree_of(v).map_err(git_err)?;
-        let blobs: Vec<(String, Oid)> = store
+        let target_files: HashMap<String, Oid> = store
             .files_at(target_tree)
             .map_err(git_err)?
             .into_iter()
-            .filter(|(p, _)| needed.contains(p))
             .collect();
-        if blobs.is_empty() {
-            return Ok(());
-        }
 
         let mut g = self.inner();
         ensure_roughs_dir_not_link(&g.disk)?;
-        for (path, oid) in blobs {
-            if !safe_path(&g.disk, &path)? || ensure_rough_leaf_not_link(&g.disk, &path).is_err() {
+        let mut other_refs: HashSet<String> = HashSet::new();
+        for n in g.store.nodes.values() {
+            if n.id == doc_id {
+                continue;
+            }
+            if let Ok(d) = n.doc() {
+                other_refs.extend(doc_rough_assets(&n.path, &d.body));
+            }
+        }
+        if g.has_templates_dir().unwrap_or(false) {
+            for t in g.templates().unwrap_or_default() {
+                other_refs.extend(doc_rough_assets(&t.info.id, &t.body));
+            }
+        }
+
+        let mut final_body = body.to_string();
+        let mut rewritten = false;
+        let mut restored_sketches = Vec::new();
+        let mut any_asset = false;
+        let mut underlays_to_restore: BTreeSet<String> = BTreeSet::new();
+
+        for path in needed {
+            if !safe_path(&g.disk, &path).unwrap_or(false)
+                || ensure_rough_leaf_not_link(&g.disk, &path).is_err()
+            {
                 log(&format!("{path} not restored: path runs through a link"));
                 continue;
             }
-            if g.disk.stat(&path)?.is_some() {
+            let Some(&oid) = target_files.get(&path) else {
+                continue;
+            };
+            if is_valid_sketch_rel_path(&path) {
+                let bytes = match store.blob(oid).map_err(git_err) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        log(&format!("{path} not restored: {e}"));
+                        continue;
+                    }
+                };
+                if let Some(leaf) = extract_sketch_underlay_streaming(&bytes) {
+                    underlays_to_restore.insert(format!("{ROUGHS_DIR}/{leaf}"));
+                }
+                if let Err(e) = ensure_roughs_dirs(&mut g.disk) {
+                    log(&format!("{path} not restored: {e}"));
+                    continue;
+                }
+                let on_disk = match g.disk.read_opt(&path) {
+                    Ok(cur) => cur,
+                    Err(e) => {
+                        log(&format!("{path} not restored: {e}"));
+                        continue;
+                    }
+                };
+                match on_disk {
+                    None => {
+                        if let Err(e) = g.disk.write(&path, &bytes) {
+                            log(&format!("{path} not restored: {e}"));
+                            continue;
+                        }
+                        g.sketch_underlays.remove(&path);
+                        g.asset_probes.remove(&path);
+                        restored_sketches.push(SketchSavedEvent {
+                            path,
+                            rev_hash: crate::core::store::hash(&bytes),
+                        });
+                        any_asset = true;
+                    }
+                    Some(cur) if cur == bytes => {}
+                    Some(_) if !other_refs.contains(&path) => {
+                        if let Err(e) = g.disk.write(&path, &bytes) {
+                            log(&format!("{path} not restored: {e}"));
+                            continue;
+                        }
+                        g.sketch_underlays.remove(&path);
+                        g.asset_probes.remove(&path);
+                        restored_sketches.push(SketchSavedEvent {
+                            path,
+                            rev_hash: crate::core::store::hash(&bytes),
+                        });
+                        any_asset = true;
+                    }
+                    Some(_) => {
+                        let (new_rel, cloned_bytes) =
+                            match clone_restored_sketch_new(&mut g.disk, &bytes) {
+                                Ok(pair) => pair,
+                                Err(e) => {
+                                    log(&format!("{path} not restored as fresh clone: {e}"));
+                                    continue;
+                                }
+                            };
+                        final_body =
+                            rewrite_rough_link_in_body(&final_body, &doc_path, &path, &new_rel);
+                        rewritten = true;
+                        restored_sketches.push(SketchSavedEvent {
+                            path: new_rel,
+                            rev_hash: crate::core::store::hash(&cloned_bytes),
+                        });
+                        any_asset = true;
+                    }
+                }
+            } else {
+                if !matches!(g.disk.stat(&path), Ok(None)) {
+                    continue;
+                }
+                let bytes = match store.blob(oid).map_err(git_err) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        log(&format!("{path} not restored: {e}"));
+                        continue;
+                    }
+                };
+                if let Err(e) = ensure_roughs_dirs(&mut g.disk) {
+                    log(&format!("{path} not restored: {e}"));
+                    continue;
+                }
+                if let Err(e) = g.disk.write(&path, &bytes) {
+                    log(&format!("{path} not restored: {e}"));
+                    continue;
+                }
+                any_asset = true;
+            }
+        }
+
+        for u_path in underlays_to_restore {
+            if !is_valid_rough_rel_path(&u_path)
+                || !safe_path(&g.disk, &u_path).unwrap_or(false)
+                || ensure_rough_leaf_not_link(&g.disk, &u_path).is_err()
+            {
                 continue;
             }
-            let bytes = store.blob(oid).map_err(git_err)?;
-            if g.disk.stat(ASSETS_DIR)?.is_none() {
-                g.disk.mkdir(ASSETS_DIR)?;
+            if !matches!(g.disk.stat(&u_path), Ok(None)) {
+                continue;
             }
-            if g.disk.stat(ROUGHS_DIR)?.is_none() {
-                g.disk.mkdir(ROUGHS_DIR)?;
+            let Some(&oid) = target_files.get(&u_path) else {
+                continue;
+            };
+            let bytes = match store.blob(oid).map_err(git_err) {
+                Ok(b) => b,
+                Err(e) => {
+                    log(&format!("{u_path} not restored: {e}"));
+                    continue;
+                }
+            };
+            if let Err(e) = ensure_roughs_dirs(&mut g.disk) {
+                log(&format!("{u_path} not restored: {e}"));
+                continue;
             }
-            g.disk.write(&path, &bytes)?;
+            if let Err(e) = g.disk.write(&u_path, &bytes) {
+                log(&format!("{u_path} not restored: {e}"));
+                continue;
+            }
+            any_asset = true;
         }
-        Ok(())
+
+        Ok((final_body, rewritten, restored_sketches, any_asset))
     }
+}
+
+fn ensure_roughs_dirs(disk: &mut Disk) -> Result<()> {
+    if disk.stat(ASSETS_DIR)?.is_none() {
+        disk.mkdir(ASSETS_DIR)?;
+    }
+    if disk.stat(ROUGHS_DIR)?.is_none() {
+        disk.mkdir(ROUGHS_DIR)?;
+    }
+    Ok(())
+}
+
+fn clone_restored_sketch_new(disk: &mut Disk, raw_bytes: &[u8]) -> Result<(String, Vec<u8>)> {
+    for _ in 0..16 {
+        let fresh_id = new_sketch_id();
+        let new_rel = format!("{ROUGHS_DIR}/{fresh_id}.ksketch.json");
+        let cloned = clone_sketch_with_fresh_id(raw_bytes, &fresh_id)?;
+        match disk.write_new(&new_rel, &cloned) {
+            Ok(()) => return Ok((new_rel, cloned)),
+            Err(Error::AlreadyExists(_)) => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(Error::Invalid(
+        "could not allocate a unique filename for restored sketch".into(),
+    ))
+}
+
+fn rewrite_rough_link_in_body(body: &str, doc_path: &str, old_rel: &str, new_rel: &str) -> String {
+    let spans = assets::image_spans(body);
+    let new_link = assets::relative(doc_path, new_rel);
+    let mut out = body.to_string();
+    for span in spans.into_iter().rev() {
+        if assets::resolve(doc_path, &span.dest).as_deref() == Some(old_rel) {
+            let replacement = format!("![{}]({new_link})", span.alt);
+            out.replace_range(span.start..span.end, &replacement);
+        }
+    }
+    out
 }
 
 impl Project {

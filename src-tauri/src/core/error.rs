@@ -33,6 +33,8 @@ pub enum Error {
     Waiting(&'static str),
     #[error("{0}")]
     Unavailable(&'static str),
+    #[error("unsupported version: {0}")]
+    UnsupportedVersion(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -51,6 +53,7 @@ pub enum ErrorKind {
     Io,
     NotImplemented,
     Conflict,
+    UnsupportedVersion,
     Internal,
 }
 
@@ -76,6 +79,7 @@ impl From<Error> for IpcError {
             Error::Conflict(_) => ErrorKind::Conflict,
             Error::Waiting(_) => ErrorKind::Busy,
             Error::Unavailable(_) => ErrorKind::Io,
+            Error::UnsupportedVersion(_) => ErrorKind::UnsupportedVersion,
         };
         IpcError {
             kind,

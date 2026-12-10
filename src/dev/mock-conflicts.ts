@@ -18,7 +18,8 @@ function stemExt(name: string): [string, string] {
   return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
 }
 
-const hasId = (name: string) => name.endsWith('.md') || name === '_folder.yaml' || name === 'kalem.yaml';
+const hasId = (name: string) =>
+  name.endsWith('.md') || name.endsWith('.ksketch.json') || name === '_folder.yaml' || name === 'kalem.yaml';
 const kalemFile = (path: string) => path === 'kalem.yaml' || path === 'collections.yaml' || hasId(split(path).name);
 
 const SYNCTHING = /^(.+)\.sync-conflict-\d{8}-\d{6}(?:-[A-Z0-9]{7})?(\.[^.]+)?$/;
@@ -70,10 +71,19 @@ export function fileKind(path: string): ConflictFileKind {
   if (path.startsWith('.kalem/')) return 'other';
   if (name === '_folder.yaml') return 'folder';
   if (name.endsWith('.md') && (path.startsWith('manuscript/') || path.startsWith('trash/') || path.startsWith('codex/'))) return 'doc';
+  if (/^_assets\/roughs\/sk-[0-9a-f]{12}\.ksketch\.json$/.test(path)) return 'sketch';
   return 'other';
 }
 
 export function idInText(text: string): string | null {
+  if (text.trimStart().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      return typeof parsed.id === 'string' ? parsed.id : null;
+    } catch {
+      return null;
+    }
+  }
   const { front } = splitFront(text);
   const m = /^id:[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*\r?$/m.exec(front ?? text);
   return m ? m[1] : null;

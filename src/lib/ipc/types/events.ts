@@ -20,3 +20,4 @@ export const SYNC_STATUS = "kalem://sync-status";
 export const PACKS_CHANGED = "kalem://packs-changed";
 export const TIMELINE_CHANGED = "kalem://timeline-changed";
 export const STORYBOARD_SCAN_PROGRESS = "kalem://storyboard-scan-progress";
+export const SKETCH_SAVED = "kalem://sketch-saved";

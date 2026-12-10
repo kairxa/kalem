@@ -48,6 +48,34 @@ pub fn is_valid_rough_rel_path(rel: &str) -> bool {
         && leaf.to_ascii_lowercase().ends_with(".jpg")
 }
 
+pub fn is_valid_sketch_id(id: &str) -> bool {
+    let Some(hex) = id.strip_prefix("sk-") else {
+        return false;
+    };
+    hex.len() == 12
+        && hex
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+pub fn sketch_id_from_rel_path(rel: &str) -> Option<&str> {
+    let leaf = rel.strip_prefix("_assets/roughs/")?;
+    let stem = leaf.strip_suffix(".ksketch.json")?;
+    if is_valid_sketch_id(stem) {
+        Some(stem)
+    } else {
+        None
+    }
+}
+
+pub fn is_valid_sketch_rel_path(rel: &str) -> bool {
+    sketch_id_from_rel_path(rel).is_some()
+}
+
+pub fn is_valid_rough_asset_rel_path(rel: &str) -> bool {
+    is_valid_rough_rel_path(rel) || is_valid_sketch_rel_path(rel)
+}
+
 pub fn is_supported_rough_ext(name: &str) -> bool {
     let Some((_, ext)) = name.rsplit_once('.') else {
         return false;

@@ -639,7 +639,7 @@ pub struct DiffOp {
     pub text: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Diff {
     pub ops: Vec<DiffOp>,
@@ -738,6 +738,7 @@ pub enum ConflictFileKind {
     Folder,
     Project,
     Collections,
+    Sketch,
     Other,
 }
 

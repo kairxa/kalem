@@ -48,7 +48,7 @@
     try {
       const res = await ipc.comicExportPdf(
         docId,
-        { mode, page: pageSize, spread_pairs: spreadPairs },
+        { mode, page: pageSize, spread_pairs: spreadPairs, include_sketch_underlay: false },
         target,
       );
       warnings = res.warnings;

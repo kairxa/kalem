@@ -116,6 +116,8 @@ pub struct PageBlock {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rough: Option<RoughRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rough_underlay: Option<RoughRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prior_rough_leading: Option<RoughRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prior_rough_trailing: Option<RoughRef>,
@@ -289,6 +291,7 @@ fn parse_block(
         .first()
         .map_or(block_lines.len(), |&(idx, _)| idx);
     let mut rough = None;
+    let mut rough_underlay = None;
     let mut prior_rough_leading = None;
     let mut prior_rough_trailing = None;
     let mut leading_lines = Vec::new();
@@ -299,6 +302,7 @@ fn parse_block(
         if !is_masked && let Some(img) = parse_standalone_image(line.text, line.from, line.to) {
             match img.alt.as_str() {
                 "rough" if rough.is_none() => rough = Some(img),
+                "rough underlay" if rough_underlay.is_none() => rough_underlay = Some(img),
                 "prior rough (leading)" if prior_rough_leading.is_none() => {
                     prior_rough_leading = Some(img);
                 }
@@ -346,6 +350,7 @@ fn parse_block(
         spread_meta,
         spread_meta_raw,
         rough,
+        rough_underlay,
         prior_rough_leading,
         prior_rough_trailing,
         leading_lines,
@@ -517,7 +522,9 @@ pub fn strip_for_ai(body: &str) -> String {
             continue;
         }
         if let Some(img) = parse_standalone_image(trimmed, 0, trimmed.len())
-            && (img.alt == "rough" || img.alt.starts_with("prior rough"))
+            && (img.alt == "rough"
+                || img.alt == "rough underlay"
+                || img.alt.starts_with("prior rough"))
         {
             continue;
         }

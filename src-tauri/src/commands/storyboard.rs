@@ -9,13 +9,16 @@ use super::AppState;
 use super::assets::blocking;
 use crate::core::events::STORYBOARD_SCAN_PROGRESS;
 use crate::core::model::{
-    AssetInfo, PrevChapterEnd, PruneRoughsResult, RefreshApplyResult, RefreshDecision,
-    RoughAttachInput, RoughAttached, StoryboardDefaults, StoryboardScanProgress, UnusedRoughInfo,
+    AssetInfo, CombineMode, ExportRoughsResult, PrevChapterEnd, PruneRoughsResult,
+    RefreshApplyResult, RefreshDecision, RoughAttachInput, RoughAttached, SketchCreated,
+    SketchReadOutcome, SketchReadResult, SketchSaveResult, SpreadSeed, StoryboardDefaults,
+    StoryboardScanProgress, UnusedRoughInfo,
 };
 use crate::core::project::storyboard::prune::DEFAULT_PRUNE_MIN_AGE_SECS;
 use crate::core::storyboard::local_store;
 use crate::core::storyboard::safe_io::validate_linked_folder;
 use crate::core::storyboard::scan::{RefreshScanPlan, scan_linked_folder};
+use crate::core::storyboard::sketch::{SketchAspect, SketchDoc, SketchKind};
 use crate::core::storyboard::{self, layout};
 use crate::core::{Error, IpcError};
 
@@ -365,4 +368,123 @@ pub async fn comic_export_pdf(
         })
         .await
     }
+}
+
+#[tauri::command]
+pub async fn storyboard_sketch_read(
+    state: State<'_, AppState>,
+    rel_path: String,
+) -> Result<SketchReadOutcome, IpcError> {
+    let shared = state.shared()?;
+    blocking(move || shared.storyboard_sketch_read(&rel_path)).await
+}
+
+#[tauri::command]
+pub async fn storyboard_sketch_create(
+    state: State<'_, AppState>,
+    kind: SketchKind,
+    aspect: SketchAspect,
+    underlay: Option<String>,
+    seed_from: Option<SpreadSeed>,
+    clone_from: Option<String>,
+) -> Result<SketchCreated, IpcError> {
+    let shared = state.shared()?;
+    blocking(move || shared.storyboard_sketch_create(kind, aspect, underlay, seed_from, clone_from))
+        .await
+}
+
+#[tauri::command]
+pub async fn storyboard_sketch_save(
+    state: State<'_, AppState>,
+    rel_path: String,
+    sketch: SketchDoc,
+    expected_hash: String,
+) -> Result<SketchSaveResult, IpcError> {
+    let shared = state.shared()?;
+    blocking(move || shared.storyboard_sketch_save(&rel_path, sketch, &expected_hash)).await
+}
+
+#[tauri::command]
+pub async fn storyboard_sketch_keep_recovery(
+    state: State<'_, AppState>,
+    rel_path: String,
+    local_sketch: SketchDoc,
+) -> Result<String, IpcError> {
+    let shared = state.shared()?;
+    blocking(move || shared.storyboard_sketch_keep_recovery(&rel_path, local_sketch)).await
+}
+
+#[tauri::command]
+pub async fn storyboard_sketch_combine(
+    state: State<'_, AppState>,
+    rel_path: String,
+    conflict_id: String,
+    revision: Option<String>,
+    mode: CombineMode,
+    local_sketch: Option<SketchDoc>,
+) -> Result<SketchReadResult, IpcError> {
+    let shared = state.shared()?;
+    blocking(move || {
+        shared.storyboard_sketch_combine(
+            &rel_path,
+            &conflict_id,
+            revision.as_deref(),
+            mode,
+            local_sketch,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn storyboard_sketch_resolve_live(
+    state: State<'_, AppState>,
+    rel_path: String,
+    local_sketch: SketchDoc,
+    disk_hash: String,
+    mode: CombineMode,
+) -> Result<SketchReadResult, IpcError> {
+    let shared = state.shared()?;
+    blocking(move || {
+        shared.storyboard_sketch_resolve_live(&rel_path, local_sketch, &disk_hash, mode)
+    })
+    .await
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn storyboard_export_roughs_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    doc_id: String,
+    include_underlay: bool,
+) -> Result<Option<ExportRoughsResult>, IpcError> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let shared = state.shared()?;
+    let handle = app.clone();
+    blocking(move || {
+        let picked = handle.dialog().file().blocking_pick_folder();
+        let Some(fp) = picked else {
+            return Ok(None);
+        };
+        let path = fp
+            .into_path()
+            .map_err(|_| Error::Invalid("selected folder is not a local filesystem path".into()))?;
+        shared
+            .storyboard_export_roughs_to_parent(&doc_id, &path, include_underlay)
+            .map(Some)
+    })
+    .await
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+pub async fn storyboard_export_roughs_folder(
+    _app: AppHandle,
+    _state: State<'_, AppState>,
+    _doc_id: String,
+    _include_underlay: bool,
+) -> Result<Option<ExportRoughsResult>, IpcError> {
+    Err(Error::Unavailable("exporting roughs to a folder is only available on desktop").into())
 }

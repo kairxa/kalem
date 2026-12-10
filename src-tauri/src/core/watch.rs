@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use crate::core::fs::{ProjectFs, TMP_SUFFIX};
 use crate::core::model::{
     AssetInfo, CodexEntry, Collection, Committed, ConflictArrival, ConflictInfo, ExternalChange,
-    MentionsUpdated, ProjectSnapshot, ResearchListing, RevisionStatus,
+    MentionsUpdated, ProjectSnapshot, ResearchListing, RevisionStatus, SketchSavedEvent,
 };
 use crate::core::store::{DocStore, NodeData};
 
@@ -22,6 +22,7 @@ pub enum CoreEvent {
     Revisions(RevisionStatus),
     Research(ResearchListing),
     Timeline,
+    SketchSaved(SketchSavedEvent),
 }
 
 pub type EventSink = std::sync::Arc<dyn Fn(CoreEvent) + Send + Sync>;

@@ -111,7 +111,11 @@ impl Eligibility {
             self.next += 1;
             if let Some(size) = entry.size {
                 let path = &entry.path;
-                let pair_id_needed = needs_same_id(file_name(path));
+                let name = file_name(path);
+                let pair_id_needed = needs_same_id(name)
+                    || onedrive_candidates(name)
+                        .iter()
+                        .any(|c| c.ends_with(".ksketch.json"));
                 let read = size <= MAX_FILE
                     && (in_scope(path) || pair_id_needed)
                     && !policy_excluded(path);

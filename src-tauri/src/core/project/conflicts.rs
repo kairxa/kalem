@@ -16,6 +16,7 @@ use crate::core::{Error, Result, log};
 
 mod resolve;
 
+pub(crate) use resolve::keep_recovery;
 #[cfg(feature = "sync")]
 use resolve::pending;
 pub(super) use resolve::safe_path;
@@ -53,6 +54,12 @@ fn split(rel: &str) -> (&str, &str) {
 }
 
 fn file_id(disk: &Disk, rel: &str) -> Option<String> {
+    if rel.ends_with(".json") {
+        let entry = disk.stat(rel).ok()??;
+        if entry.is_dir || entry.size > crate::core::storyboard::sketch::MAX_SKETCH_BYTES as u64 {
+            return None;
+        }
+    }
     let bytes = disk.read_opt(rel).ok()??;
     bytes_id(rel, &bytes)
 }
@@ -60,6 +67,8 @@ fn file_id(disk: &Disk, rel: &str) -> Option<String> {
 pub(crate) fn bytes_id(name: &str, bytes: &[u8]) -> Option<String> {
     if name.ends_with(".md") {
         frontmatter::parse(bytes).ok()?.1.id
+    } else if name.ends_with(".json") {
+        crate::core::storyboard::sketch::extract_sketch_id_streaming(bytes)
     } else {
         from_yaml::<serde_json::Value>(bytes)
             .ok()?
@@ -129,6 +138,18 @@ fn free_copy_path(
         })
         .expect("an unbounded range always finds a free name");
     Ok(format!("{CONFLICTS_DIR}/{name}"))
+}
+
+#[cfg(all(test, feature = "sync"))]
+pub(crate) fn put_copy_for_tests(
+    disk: &mut Disk,
+    original: &str,
+    bytes: &[u8],
+    secs: u64,
+    owner: ConflictOwner,
+    cause: ConflictCause,
+) -> Result<(String, bool)> {
+    put_copy(disk, original, bytes, secs, owner, cause)
 }
 
 #[cfg(feature = "sync")]

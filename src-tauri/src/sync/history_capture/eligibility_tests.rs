@@ -184,3 +184,49 @@ fn l3_c2a_eligibility_only_offers_complete_trees() {
             .is_none()
     );
 }
+
+#[test]
+fn storyboard_sketch_and_onedrive_copy_eligibility() {
+    let fx = Fixture::new();
+    let sk_id = "sk-0123456789ab";
+    let sk_other = "sk-fedcba987654";
+    let make_sketch = |id: &str| {
+        format!(
+            "{{\"v\":1,\"id\":\"{id}\",\"kind\":\"page\",\"aspect\":\"manga_b5\",\"vb\":[1000,1414],\"underlay\":null,\"underlay_opacity\":25,\"underlay_visible\":true,\"underlay_rev\":0,\"layers\":{{\"rough\":{{\"visible\":true,\"opacity\":70}},\"ink\":{{\"visible\":true,\"opacity\":100}}}},\"strokes\":[],\"frames\":[],\"tombstones\":[]}}\n"
+        )
+        .into_bytes()
+    };
+    let blob_a = fx.blob(&make_sketch(sk_id));
+    let blob_other = fx.blob(&make_sketch(sk_other));
+    let roughs = fx.raw_tree(&[
+        (b"sk-0123456789ab.ksketch.json", 0o100644, blob_a),
+        (b"sk-0123456789ab.ksketch-DESKTOP.json", 0o100644, blob_a),
+        (
+            b"sk-0123456789ab.ksketch-OTHERPC.json",
+            0o100644,
+            blob_other,
+        ),
+    ]);
+    let assets = fx.raw_tree(&[(b"roughs", 0o040000, roughs)]);
+    let tree = fx.project_tree(&[(b"_assets", 0o040000, assets)]);
+    let tip = fx.version(tree, &[], Some(&Omissions::default()));
+    let read = reader(&fx, None, true);
+    let eligible = collect(&read, tip, 5_000_000).unwrap();
+    assert!(
+        eligible
+            .files
+            .contains_key("_assets/roughs/sk-0123456789ab.ksketch.json")
+    );
+    assert!(
+        !eligible
+            .files
+            .contains_key("_assets/roughs/sk-0123456789ab.ksketch-DESKTOP.json"),
+        "OneDrive copy with matching JSON id must be excluded"
+    );
+    assert!(
+        eligible
+            .files
+            .contains_key("_assets/roughs/sk-0123456789ab.ksketch-OTHERPC.json"),
+        "file with differing JSON id is not a OneDrive conflict copy"
+    );
+}

@@ -2,4 +2,4 @@
 import type { ComicPdfMode } from "./ComicPdfMode";
 import type { PageSize } from "./PageSize";
 
-export type ComicPdfOptions = { mode: ComicPdfMode, page: PageSize, spread_pairs: boolean, };
+export type ComicPdfOptions = { mode: ComicPdfMode, page: PageSize, spread_pairs: boolean, include_sketch_underlay: boolean, };

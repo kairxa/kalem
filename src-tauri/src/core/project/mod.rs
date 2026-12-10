@@ -333,6 +333,13 @@ impl Disk {
         Ok(())
     }
 
+    pub fn write_new(&mut self, rel: &str, bytes: &[u8]) -> Result<()> {
+        let p = self.checked_abs(rel)?;
+        self.fs.write_new_atomic(&p, bytes)?;
+        self.record_write(rel, p, bytes);
+        Ok(())
+    }
+
     #[cfg(feature = "sync")]
     fn write_sync_payload(&mut self, rel: &str, bytes: &[u8]) -> Result<()> {
         let p = self.checked_abs(rel)?;
@@ -532,6 +539,7 @@ pub struct Inner {
     conflicts_on_open: Vec<String>,
     codex: codex::CodexState,
     asset_probes: assets::ProbeCache,
+    sketch_underlays: assets::SketchUnderlayCache,
     revisions: revision::RevisionCache,
     research_hashes: research::HashCache,
     timeline_lang: Option<String>,
@@ -673,6 +681,7 @@ impl Project {
             conflicts_on_open,
             codex: codex::CodexState::default(),
             asset_probes: Default::default(),
+            sketch_underlays: Default::default(),
             revisions: Default::default(),
             research_hashes: Default::default(),
             timeline_lang: None,

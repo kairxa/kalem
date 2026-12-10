@@ -72,7 +72,39 @@
         if slot.is_blank {
           align(center + horizon, pad(y: 28pt, text(size: 8.5pt, fill: luma(130), labels.blank_page)))
         } else if slot.rough_file != none {
-          align(center, image(slot.rough_file, width: 100%, height: 112mm, fit: "contain"))
+          if slot.vb_w != none and slot.vb_h != none {
+            layout(avail => {
+              let max-h = 112mm
+              let ratio = slot.vb_w / slot.vb_h
+              let w = calc.min(avail.width, max-h * ratio)
+              let h = w / ratio
+              align(
+                center,
+                box(
+                  width: w,
+                  height: h,
+                  fill: white,
+                  {
+                    if slot.underlay_file != none {
+                      place(center + horizon, image(slot.underlay_file, width: w, height: h, fit: "contain"))
+                      place(
+                        top + left,
+                        rect(
+                          width: w,
+                          height: h,
+                          fill: luma(255).transparentize(slot.underlay_opacity * 1%),
+                          stroke: none,
+                        ),
+                      )
+                    }
+                    place(top + left, image(slot.rough_file, width: w, height: h, fit: "contain"))
+                  },
+                ),
+              )
+            })
+          } else {
+            align(center, image(slot.rough_file, width: 100%, height: 112mm, fit: "contain"))
+          }
           if slot.panels.len() > 0 {
             v(4pt)
             for p in slot.panels {

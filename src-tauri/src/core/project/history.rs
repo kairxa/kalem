@@ -940,10 +940,32 @@ impl Shared {
     pub fn history_restore(&self, id: Option<&str>, version: &str) -> Result<RestoreResult> {
         let out = self.history_restore_now(id, version);
         self.emit_codex();
-        out
+        match out {
+            Ok((res, restored_sketches, assets_changed)) => {
+                if assets_changed || !restored_sketches.is_empty() {
+                    let assets = self.inner().assets_list().ok();
+                    if let Some(assets) = assets {
+                        self.emit(CoreEvent::Assets(assets));
+                    }
+                }
+                for ev in restored_sketches {
+                    self.emit(CoreEvent::SketchSaved(ev));
+                }
+                Ok(res)
+            }
+            Err(e) => Err(e),
+        }
     }
 
-    fn history_restore_now(&self, id: Option<&str>, version: &str) -> Result<RestoreResult> {
+    fn history_restore_now(
+        &self,
+        id: Option<&str>,
+        version: &str,
+    ) -> Result<(
+        RestoreResult,
+        Vec<crate::core::model::SketchSavedEvent>,
+        bool,
+    )> {
         let v = parse_version(version)?;
         let mut slot = self.store();
         if !slot.on()?.exists(v) {
@@ -956,14 +978,14 @@ impl Shared {
             }
         }
         let checkpoint = self.checkpoint_locked(&mut slot, CheckpointReason::BeforeRestore)?;
-        let (label, changed) = {
+        let (label, changed, restored_sketches, assets_changed) = {
             let store = slot.on()?;
             let label = store.info(v).map_err(git_err)?.title;
-            let changed = match id {
+            let (changed, restored_sketches, assets_changed) = match id {
                 Some(id) => self.restore_scene_with_roughs(store, v, id)?,
                 None => self.restore_project(store, v)?,
             };
-            (label, changed)
+            (label, changed, restored_sketches, assets_changed)
         };
         let version = self.commit_locked(
             &mut slot,
@@ -973,15 +995,27 @@ impl Shared {
             false,
         )?;
         let tree = self.inner().store.tree();
-        Ok(RestoreResult {
-            checkpoint,
-            version,
-            changed,
-            tree,
-        })
+        Ok((
+            RestoreResult {
+                checkpoint,
+                version,
+                changed,
+                tree,
+            },
+            restored_sketches,
+            assets_changed,
+        ))
     }
 
-    fn restore_project(&self, store: &mut Store, v: Oid) -> Result<Vec<DocChange>> {
+    fn restore_project(
+        &self,
+        store: &mut Store,
+        v: Oid,
+    ) -> Result<(
+        Vec<DocChange>,
+        Vec<crate::core::model::SketchSavedEvent>,
+        bool,
+    )> {
         let stats_prefix = format!("{STATS_DIR}/");
         let keep = |p: &String| !p.to_ascii_lowercase().starts_with(&stats_prefix);
         let target_tree = store.tree_of(v).map_err(git_err)?;
@@ -1018,6 +1052,8 @@ impl Shared {
             .collect();
         let mut undo: Vec<(String, Option<Vec<u8>>)> = Vec::new();
         let mut removed: Vec<String> = Vec::new();
+        let mut restored_sketches: Vec<crate::core::model::SketchSavedEvent> = Vec::new();
+        let mut assets_changed = false;
         let result = (|| -> Result<()> {
             for (path, blob) in &target {
                 if internal_path(path) {
@@ -1047,6 +1083,17 @@ impl Shared {
                     g.disk.mkdir(dir)?;
                 }
                 g.disk.write(path, &bytes)?;
+                if path.starts_with("_assets/") {
+                    assets_changed = true;
+                    g.sketch_underlays.remove(path);
+                    g.asset_probes.remove(path);
+                }
+                if crate::core::storyboard::roughs::is_valid_sketch_rel_path(path) {
+                    restored_sketches.push(crate::core::model::SketchSavedEvent {
+                        path: path.clone(),
+                        rev_hash: crate::core::store::hash(&bytes),
+                    });
+                }
                 undo.push((path.clone(), old));
             }
             for (path, _) in now_files
@@ -1071,6 +1118,11 @@ impl Shared {
                     continue;
                 }
                 g.disk.remove_file(path)?;
+                if path.starts_with("_assets/") {
+                    assets_changed = true;
+                    g.sketch_underlays.remove(path);
+                    g.asset_probes.remove(path);
+                }
                 undo.push((path.clone(), Some(old)));
                 removed.push(path.clone());
             }
@@ -1122,7 +1174,7 @@ impl Shared {
                 });
             }
         }
-        Ok(changed)
+        Ok((changed, restored_sketches, assets_changed))
     }
 
     pub fn stats_series(&self, days: u32) -> Result<StatsSeries> {

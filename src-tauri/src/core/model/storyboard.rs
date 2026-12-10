@@ -194,6 +194,8 @@ pub struct ComicPdfOptions {
     pub mode: ComicPdfMode,
     pub page: PageSize,
     pub spread_pairs: bool,
+    #[serde(default)]
+    pub include_sketch_underlay: bool,
 }
 
 impl Default for ComicPdfOptions {
@@ -202,6 +204,7 @@ impl Default for ComicPdfOptions {
             mode: ComicPdfMode::ArtistScript,
             page: PageSize::A4,
             spread_pairs: true,
+            include_sketch_underlay: false,
         }
     }
 }
@@ -212,4 +215,94 @@ pub struct ComicPdfResult {
     pub path: String,
     pub pages: u32,
     pub warnings: Vec<CompileWarning>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SketchSavedEvent {
+    pub path: String,
+    pub rev_hash: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SketchConflictCopy {
+    pub id: String,
+    pub source: super::ConflictSource,
+    pub found_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SketchRecoveryCopy {
+    pub path: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SketchReadResult {
+    pub sketch: crate::core::storyboard::sketch::SketchDoc,
+    pub rev_hash: String,
+    pub ref_count: u32,
+    pub conflict_copies: Vec<SketchConflictCopy>,
+    pub recovery_copies: Vec<SketchRecoveryCopy>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "status", rename_all = "snake_case")]
+#[ts(export)]
+pub enum SketchReadOutcome {
+    Loaded {
+        sketch: crate::core::storyboard::sketch::SketchDoc,
+        rev_hash: String,
+        ref_count: u32,
+        conflict_copies: Vec<SketchConflictCopy>,
+        recovery_copies: Vec<SketchRecoveryCopy>,
+    },
+    Missing {
+        rel_path: String,
+        conflict_copies: Vec<SketchConflictCopy>,
+        recovery_copies: Vec<SketchRecoveryCopy>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SpreadSeed {
+    pub leading: Option<String>,
+    pub trailing: Option<String>,
+    pub is_rtl: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SketchCreated {
+    pub rel_path: String,
+    pub rev_hash: String,
+    pub sketch: crate::core::storyboard::sketch::SketchDoc,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SketchSaveResult {
+    pub rev_hash: String,
+    pub bytes: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CombineMode {
+    Combine,
+    KeepMine,
+    KeepTheirs,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ExportRoughsResult {
+    pub folder_path: String,
+    pub written: u32,
+    pub skipped: u32,
 }

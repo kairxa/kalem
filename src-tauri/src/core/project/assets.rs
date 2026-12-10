@@ -9,15 +9,34 @@ use crate::core::assets::{
 use crate::core::fs::{Entry, TMP_SUFFIX, io_err};
 use crate::core::git::MAX_FILE;
 use crate::core::model::{AssetAdded, AssetInfo};
+use crate::core::research::RESEARCH_DIR;
+use crate::core::storyboard::roughs::is_valid_rough_asset_rel_path;
 use crate::core::{Error, Result};
 
 pub(super) type ProbeCache = HashMap<String, (u64, Option<SystemTime>, u32, u32)>;
+pub(super) type SketchUnderlayCache = HashMap<String, (u64, Option<SystemTime>, Option<String>)>;
 
 pub fn doc_assets(doc_path: &str, body: &str) -> BTreeSet<String> {
     assets::image_refs(body)
         .iter()
         .filter_map(|src| assets::resolve(doc_path, src))
         .filter(|p| p.starts_with(&format!("{ASSETS_DIR}/")) && is_image_path(p))
+        .collect()
+}
+
+pub fn doc_rough_assets(doc_path: &str, body: &str) -> BTreeSet<String> {
+    assets::image_refs(body)
+        .iter()
+        .filter_map(|src| assets::resolve(doc_path, src))
+        .filter(|p| is_valid_rough_asset_rel_path(p))
+        .collect()
+}
+
+pub fn doc_rough_asset_occurrences(doc_path: &str, body: &str) -> Vec<String> {
+    assets::image_refs(body)
+        .iter()
+        .filter_map(|src| assets::resolve(doc_path, src))
+        .filter(|p| is_valid_rough_asset_rel_path(p))
         .collect()
 }
 
@@ -39,6 +58,80 @@ impl Inner {
             for t in self.templates().unwrap_or_default() {
                 for a in doc_assets(&t.info.id, &t.body) {
                     *out.entry(a).or_default() += 1;
+                }
+            }
+        }
+        out
+    }
+
+    pub(super) fn rough_asset_refs(&self) -> HashMap<String, u32> {
+        let mut out: HashMap<String, u32> = HashMap::new();
+        for n in self.store.nodes.values() {
+            if let Ok(d) = n.doc() {
+                let mut refs = doc_rough_assets(&n.path, &d.body);
+                if let Some(p) = crate::core::codex::read_portrait(d.front.extra.get("portrait"))
+                    && is_valid_rough_asset_rel_path(&p)
+                {
+                    refs.insert(p);
+                }
+                for a in refs {
+                    *out.entry(a).or_default() += 1;
+                }
+            }
+        }
+        if self.has_templates_dir().unwrap_or(false) {
+            for t in self.templates().unwrap_or_default() {
+                for a in doc_rough_assets(&t.info.id, &t.body) {
+                    *out.entry(a).or_default() += 1;
+                }
+            }
+        }
+        out
+    }
+
+    pub(super) fn rough_asset_occurrences(&self) -> HashMap<String, u32> {
+        let mut out: HashMap<String, u32> = HashMap::new();
+        for n in self.store.nodes.values() {
+            if let Ok(d) = n.doc() {
+                for a in doc_rough_asset_occurrences(&n.path, &d.body) {
+                    *out.entry(a).or_default() += 1;
+                }
+            }
+        }
+        if self.has_templates_dir().unwrap_or(false) {
+            for t in self.templates().unwrap_or_default() {
+                for a in doc_rough_asset_occurrences(&t.info.id, &t.body) {
+                    *out.entry(a).or_default() += 1;
+                }
+            }
+        }
+        if matches!(self.disk.is_link(RESEARCH_DIR), Ok(false))
+            && matches!(self.disk.stat(RESEARCH_DIR), Ok(Some(e)) if e.is_dir)
+        {
+            let mut dirs = vec![RESEARCH_DIR.to_string()];
+            while let Some(dir) = dirs.pop() {
+                let Ok(entries) = self.disk.list(&dir) else {
+                    continue;
+                };
+                for e in entries {
+                    let rel = format!("{dir}/{}", e.name);
+                    if !matches!(self.disk.is_link(&rel), Ok(false)) {
+                        continue;
+                    }
+                    if e.is_dir {
+                        dirs.push(rel);
+                        continue;
+                    }
+                    if !e.name.to_ascii_lowercase().ends_with(".md") || e.size > 8 * 1024 * 1024 {
+                        continue;
+                    }
+                    if let Ok(bytes) = self.disk.read(&rel)
+                        && let Ok(text) = std::str::from_utf8(&bytes)
+                    {
+                        for a in doc_rough_asset_occurrences(&rel, text) {
+                            *out.entry(a).or_default() += 1;
+                        }
+                    }
                 }
             }
         }

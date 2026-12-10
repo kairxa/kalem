@@ -94,6 +94,9 @@ typst-kit = { version = "=0.15.1", default-features = false, features = ["scan-f
 # docx-rs and Typst with these features), the asset bytes over IPC, Scrivener's XML and
 # RTF code pages (all already in the graph). RTF itself: our own tokenizer (§2).
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
+# 0.2.x Storyboard Canvas (ARCHITECTURE §14 #71): pure-Rust 1600px PNG export of `.ksketch.json`
+# (already in Cargo.lock with `png-format` via typst-pdf/krilla-svg/resvg; zero new crates).
+tiny-skia = "=0.12.0"
 base64 = "=0.22.1"
 roxmltree = "=0.21.1"
 encoding_rs = "=0.8.42"

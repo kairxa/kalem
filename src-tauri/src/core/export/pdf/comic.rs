@@ -181,7 +181,7 @@ fn collect_rendered_strings<'a>(v: &'a JsonValue, out: &mut Vec<&'a str>) {
         }
         JsonValue::Object(m) => {
             for (k, item) in m {
-                if k != "rough_file" && k != "kind" {
+                if k != "rough_file" && k != "underlay_file" && k != "kind" {
                     collect_rendered_strings(item, out);
                 }
             }
@@ -205,20 +205,15 @@ fn detect_missing_scripts(fonts: &FontStore, stack: &[String], texts: &[&str]) -
     missing.into_iter().map(String::from).collect()
 }
 
-fn load_valid_rough(
+fn load_valid_rough_rel(
     project_root: &Path,
     roughs_dir_safe: bool,
-    doc_path: &str,
-    raw_path: &str,
+    resolved: &str,
 ) -> Option<Vec<u8>> {
-    if !roughs_dir_safe {
+    if !roughs_dir_safe || !is_valid_rough_rel_path(resolved) {
         return None;
     }
-    let resolved = resolve(doc_path, raw_path)?;
-    if !is_valid_rough_rel_path(&resolved) {
-        return None;
-    }
-    let abs = project_root.join(&resolved);
+    let abs = project_root.join(resolved);
     let OpenRegularOutcome::File { mut file, .. } =
         open_regular_no_follow(&abs, crate::core::assets::MAX_INPUT).ok()?
     else {
@@ -244,6 +239,35 @@ fn load_valid_rough(
     decoder.set_limits(limits).ok()?;
     let _ = image::DynamicImage::from_decoder(decoder).ok()?;
     Some(buf)
+}
+
+fn load_valid_rough(
+    project_root: &Path,
+    roughs_dir_safe: bool,
+    doc_path: &str,
+    raw_path: &str,
+) -> Option<Vec<u8>> {
+    let resolved = resolve(doc_path, raw_path)?;
+    load_valid_rough_rel(project_root, roughs_dir_safe, &resolved)
+}
+
+fn load_valid_sketch(
+    project_root: &Path,
+    roughs_dir_safe: bool,
+    resolved: &str,
+) -> Option<storyboard::sketch::SketchDoc> {
+    if !roughs_dir_safe {
+        return None;
+    }
+    let stem = storyboard::roughs::sketch_id_from_rel_path(resolved)?;
+    let abs = project_root.join(resolved);
+    let OpenRegularOutcome::File { mut file, .. } =
+        open_regular_no_follow(&abs, storyboard::sketch::MAX_SKETCH_BYTES as u64).ok()?
+    else {
+        return None;
+    };
+    let buf = file.read_all_bounded().ok()?;
+    storyboard::sketch::parse_sketch(&buf, Some(stem)).ok()
 }
 
 fn line_json(ln: &storyboard::ScriptLine) -> JsonValue {
@@ -423,8 +447,48 @@ pub(crate) fn build_rows_json(
                     let Some(blk) = parsed.blocks.get(*block_index) else {
                         continue;
                     };
+                    let mut vb_w: Option<i32> = None;
+                    let mut vb_h: Option<i32> = None;
+                    let mut underlay_file: Option<String> = None;
+                    let mut underlay_opacity: u8 = 0;
                     let rough_file = if let Some(rough) = &blk.rough {
-                        if let Some(bytes) = load_valid_rough(
+                        let resolved = resolve(input.doc_path, &rough.path);
+                        if let Some(ref rel) = resolved
+                            && storyboard::roughs::is_valid_sketch_rel_path(rel)
+                        {
+                            if let Some(sketch) =
+                                load_valid_sketch(input.project_root, input.roughs_dir_safe, rel)
+                            {
+                                let svg =
+                                    storyboard::sketch_render::render_sketch_svg(&sketch, false);
+                                let vpath = format!("/roughs/rough-{}.svg", images.len());
+                                images.push((vpath.clone(), Bytes::new(svg.into_bytes())));
+                                vb_w = Some(sketch.vb[0]);
+                                vb_h = Some(sketch.vb[1]);
+                                underlay_opacity = sketch.underlay_opacity;
+                                if input.options.include_sketch_underlay
+                                    && sketch.underlay_visible
+                                    && sketch.underlay_opacity > 0
+                                    && let Some(ref leaf) = sketch.underlay
+                                {
+                                    let u_rel = format!("_assets/roughs/{leaf}");
+                                    if let Some(u_bytes) = load_valid_rough_rel(
+                                        input.project_root,
+                                        input.roughs_dir_safe,
+                                        &u_rel,
+                                    ) {
+                                        let u_vpath =
+                                            format!("/roughs/underlay-{}.jpg", images.len());
+                                        images.push((u_vpath.clone(), Bytes::new(u_bytes)));
+                                        underlay_file = Some(u_vpath);
+                                    }
+                                }
+                                Some(vpath)
+                            } else {
+                                *skipped += 1;
+                                None
+                            }
+                        } else if let Some(bytes) = load_valid_rough(
                             input.project_root,
                             input.roughs_dir_safe,
                             input.doc_path,
@@ -446,6 +510,10 @@ pub(crate) fn build_rows_json(
                         "badge": badge_for(*side, *reveal, row.turn_after, &labels),
                         "is_blank": blk.kind == BlockKind::Blank,
                         "rough_file": rough_file,
+                        "vb_w": vb_w,
+                        "vb_h": vb_h,
+                        "underlay_file": underlay_file,
+                        "underlay_opacity": underlay_opacity,
                         "panels": panels_json(blk, &labels),
                     });
                     if want_pairs {

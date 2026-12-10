@@ -1,4 +1,5 @@
 pub mod prune;
+pub mod sketch;
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -21,8 +22,9 @@ use crate::core::model::{
 use crate::core::storyboard::ast::BlockKind;
 use crate::core::storyboard::local_store::{self, RoughRecord};
 use crate::core::storyboard::roughs::{
-    PreparedRough, ROUGH_MAX_BASE64_LEN, ROUGHS_DIR, is_valid_rough_rel_path, prepare_rough,
-    rough_source_hash,
+    PreparedRough, ROUGH_MAX_BASE64_LEN, ROUGHS_DIR, is_valid_rough_asset_rel_path,
+    is_valid_rough_rel_path, is_valid_sketch_rel_path, prepare_rough, rough_source_hash,
+    sketch_id_from_rel_path,
 };
 use crate::core::storyboard::safe_io::{
     OpenRegularOutcome, norm_path, open_regular_no_follow, validate_linked_folder,
@@ -327,7 +329,7 @@ impl Shared {
                     continue;
                 }
                 let rel = format!("{ROUGHS_DIR}/{}", e.name);
-                if is_valid_rough_rel_path(&rel) && !g.disk.is_link(&rel)? {
+                if is_valid_rough_asset_rel_path(&rel) && !g.disk.is_link(&rel)? {
                     existing_roughs.insert(rel);
                 }
             }
@@ -650,7 +652,7 @@ impl Shared {
         })
     }
 
-    fn storyboard_export_ctx(&self, doc_id: &str) -> Result<StoryboardExportCtx> {
+    pub(super) fn storyboard_export_ctx(&self, doc_id: &str) -> Result<StoryboardExportCtx> {
         let g = self.inner();
         let node = g.store.get(doc_id)?;
         let entry = node.doc()?;
@@ -697,17 +699,17 @@ impl Shared {
     }
 }
 
-struct StoryboardExportCtx {
-    title: String,
-    doc_path: String,
-    lang: String,
-    body: String,
-    project_root: PathBuf,
-    roughs_dir_safe: bool,
-    format: ComicFormat,
-    first_page_side: PageSide,
-    first_folio: u32,
-    codex_names: Vec<String>,
+pub(crate) struct StoryboardExportCtx {
+    pub(crate) title: String,
+    pub(crate) doc_path: String,
+    pub(crate) lang: String,
+    pub(crate) body: String,
+    pub(crate) project_root: PathBuf,
+    pub(crate) roughs_dir_safe: bool,
+    pub(crate) format: ComicFormat,
+    pub(crate) first_page_side: PageSide,
+    pub(crate) first_folio: u32,
+    pub(crate) codex_names: Vec<String>,
 }
 
 impl Inner {
@@ -738,21 +740,72 @@ impl Inner {
         if !self.disk.stat(ROUGHS_DIR)?.is_some_and(|e| e.is_dir) {
             return Ok(Vec::new());
         }
-        let refs = self.asset_refs();
+        let mut refs = self.rough_asset_refs();
+        let sketch_refs: Vec<String> = refs
+            .iter()
+            .filter(|(p, c)| **c > 0 && is_valid_sketch_rel_path(p))
+            .map(|(p, _)| p.clone())
+            .collect();
+        for sk_path in sketch_refs {
+            if let Some(leaf) = prune::cached_sketch_underlay(self, &sk_path) {
+                *refs.entry(format!("{ROUGHS_DIR}/{leaf}")).or_default() += 1;
+            }
+        }
         let mut out = Vec::new();
         for e in self.disk.list(ROUGHS_DIR)? {
             if e.is_dir || e.name.ends_with(TMP_SUFFIX) {
                 continue;
             }
             let path = format!("{ROUGHS_DIR}/{}", e.name);
-            if !is_valid_rough_rel_path(&path) || self.disk.is_link(&path)? {
+            if !is_valid_rough_asset_rel_path(&path) || self.disk.is_link(&path)? {
                 continue;
             }
             let n = refs.get(&path).copied().unwrap_or(0);
-            out.push(self.info(&path, &e, n));
+            if is_valid_sketch_rel_path(&path) {
+                out.push(self.sketch_info(&path, &e, n));
+            } else {
+                out.push(self.info(&path, &e, n));
+            }
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
+    }
+
+    fn sketch_info(&mut self, path: &str, e: &crate::core::fs::Entry, refs: u32) -> AssetInfo {
+        let cached = self
+            .asset_probes
+            .get(path)
+            .filter(|(size, mtime, ..)| *size == e.size && *mtime == e.modified)
+            .map(|(.., w, h)| (*w, *h));
+        let (width, height) = cached.unwrap_or_else(|| {
+            let stem = sketch_id_from_rel_path(path);
+            let wh = if e.size <= crate::core::storyboard::sketch::MAX_SKETCH_BYTES as u64 {
+                self.disk
+                    .read_opt(path)
+                    .ok()
+                    .flatten()
+                    .and_then(|b| crate::core::storyboard::sketch::parse_sketch(&b, stem).ok())
+                    .map_or((0, 0), |doc| {
+                        (
+                            u32::try_from(doc.vb[0]).unwrap_or(0),
+                            u32::try_from(doc.vb[1]).unwrap_or(0),
+                        )
+                    })
+            } else {
+                (0, 0)
+            };
+            self.asset_probes
+                .insert(path.to_string(), (e.size, e.modified, wh.0, wh.1));
+            wh
+        });
+        AssetInfo {
+            path: path.to_string(),
+            bytes: u32::try_from(e.size).unwrap_or(u32::MAX),
+            width,
+            height,
+            format: "ksketch".to_string(),
+            refs,
+        }
     }
 
     fn rough_info(&mut self, path: &str) -> Result<AssetInfo> {

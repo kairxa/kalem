@@ -37,6 +37,7 @@ mod stats;
 mod storyboard;
 mod storyboard_m2;
 mod storyboard_pdf;
+mod storyboard_sketch;
 mod themes;
 mod timeline;
 mod trash;

@@ -52,6 +52,7 @@ fn machine_name(s: &str) -> bool {
 
 pub fn needs_same_id(original_name: &str) -> bool {
     original_name.ends_with(".md")
+        || original_name.ends_with(".ksketch.json")
         || original_name == "_folder.yaml"
         || original_name == "kalem.yaml"
 }
@@ -79,6 +80,9 @@ pub fn file_kind(path: &str) -> ConflictFileKind {
         _ if path.starts_with(".kalem/") => ConflictFileKind::Other,
         _ if name == "_folder.yaml" => ConflictFileKind::Folder,
         _ if name.ends_with(".md") => ConflictFileKind::Doc,
+        _ if crate::core::storyboard::roughs::is_valid_sketch_rel_path(path) => {
+            ConflictFileKind::Sketch
+        }
         _ => ConflictFileKind::Other,
     }
 }
