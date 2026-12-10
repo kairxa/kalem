@@ -34,6 +34,7 @@ const GOOD = {
   'assets/MobileShell-m.js': '<nav data-testid="mobile-spine">',
   'assets/Timeline-n.js': '<main data-testid="timeline-view">',
   'assets/StoryboardBoard-o.js': '<div data-testid="storyboard-board">',
+  'assets/SketchSheet-p.js': '<div data-testid="sketch-sheet">',
   'assets/pdf.worker.min-d.mjs': 'x',
   'pdfjs/standard_fonts/LiberationSans-Regular.ttf': 'f',
 };

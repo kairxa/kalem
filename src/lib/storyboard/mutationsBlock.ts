@@ -181,41 +181,34 @@ export function rebuildBlockRaw(raw: string, block: PageBlock, nl: string, opts:
   return out.join(nl) + (trailingBlank ? nl + nl : nl);
 }
 
+function splitStandardSpreadRoughs(
+  priorLead: string | null,
+  priorTrail: string | null,
+  spreadRough: string | null,
+  roughSide: string | null | undefined,
+): { p1Rough: string | null; p1PreservedSpreadRough: string | null; p2Rough: string | null } {
+  const roughOnTrailing = !priorLead && !priorTrail && roughSide === 'trailing';
+  const p1Rough = priorLead ?? (roughOnTrailing ? null : spreadRough);
+  const p1PreservedSpreadRough = priorLead && spreadRough && spreadRough !== p1Rough ? spreadRough : null;
+  const p2Rough = priorTrail ?? (roughOnTrailing ? spreadRough : null);
+  return { p1Rough, p1PreservedSpreadRough, p2Rough };
+}
+
 export function resolveSplitRoughs(block: PageBlock): {
   p1Rough: string | null;
   p1PreservedSpreadRough: string | null;
   p2Rough: string | null;
 } {
-  const hasPriorLead = Boolean(block.prior_rough_leading?.path);
-  const hasPriorTrail = Boolean(block.prior_rough_trailing?.path);
-  const spreadRough = block.rough?.path ?? null;
-  if (hasPriorTrail && !hasPriorLead) {
-    return {
-      p1Rough: null,
-      p1PreservedSpreadRough: spreadRough,
-      p2Rough: block.prior_rough_trailing!.path,
-    };
+  const priorLead = block.prior_rough_leading?.path || null;
+  const priorTrail = block.prior_rough_trailing?.path || null;
+  const spreadRough = block.rough?.path || null;
+  if (priorTrail && !priorLead) {
+    return { p1Rough: null, p1PreservedSpreadRough: spreadRough, p2Rough: priorTrail };
   }
-  if (!hasPriorLead && !hasPriorTrail && isSketchPath(spreadRough)) {
-    return {
-      p1Rough: null,
-      p1PreservedSpreadRough: spreadRough,
-      p2Rough: null,
-    };
+  if (!priorLead && !priorTrail && isSketchPath(spreadRough)) {
+    return { p1Rough: null, p1PreservedSpreadRough: spreadRough, p2Rough: null };
   }
-  const roughOnTrailing = !hasPriorLead && !hasPriorTrail && block.spread_meta?.rough_side === 'trailing';
-  const p1Rough = hasPriorLead
-    ? block.prior_rough_leading!.path
-    : roughOnTrailing
-      ? null
-      : spreadRough;
-  const p1PreservedSpreadRough = hasPriorLead && spreadRough && spreadRough !== p1Rough ? spreadRough : null;
-  const p2Rough = hasPriorTrail
-    ? block.prior_rough_trailing!.path
-    : roughOnTrailing
-      ? spreadRough
-      : null;
-  return { p1Rough, p1PreservedSpreadRough, p2Rough };
+  return splitStandardSpreadRoughs(priorLead, priorTrail, spreadRough, block.spread_meta?.rough_side);
 }
 
 export function hasStructuralRegression(prev: StoryboardDoc, next: StoryboardDoc): boolean {

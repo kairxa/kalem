@@ -13,6 +13,15 @@
   const android = import.meta.env.TAURI_ENV_PLATFORM === 'android';
   let title = $state('');
   let template = $state<ProjectTemplate>('novel');
+  let novelBtn = $state<HTMLButtonElement | null>(null);
+  let comicBtn = $state<HTMLButtonElement | null>(null);
+
+  function onTemplateKeydown(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    template = template === 'novel' ? 'comic' : 'novel';
+    (template === 'novel' ? novelBtn : comicBtn)?.focus();
+  }
 
   async function pickFolder(dialogTitle: string): Promise<string | null> {
     try {
@@ -24,9 +33,13 @@
     }
   }
 
+  const titlePlaceholder = $derived(
+    template === 'comic' ? t('welcome.titlePlaceholderComic') : t('welcome.titlePlaceholder'),
+  );
+
   async function create(e: SubmitEvent) {
     e.preventDefault();
-    const name = title.trim() || t('welcome.titlePlaceholder');
+    const name = title.trim() || titlePlaceholder;
     const folder = folderName(name);
     let path = folder;
     if (!android) {
@@ -77,44 +90,63 @@
 
 {#snippet startBlock()}
   <form class="create" onsubmit={create}>
+    <div class="tpl-row" role="radiogroup" aria-label={t('welcome.templateLabel')}>
+      <button
+        bind:this={novelBtn}
+        type="button"
+        role="radio"
+        aria-checked={template === 'novel'}
+        aria-labelledby="tpl-novel-name"
+        aria-describedby="tpl-novel-sub"
+        tabindex={template === 'novel' ? 0 : -1}
+        class="tpl-btn"
+        class:active={template === 'novel'}
+        data-testid="welcome-template-novel"
+        onclick={() => (template = 'novel')}
+        onkeydown={onTemplateKeydown}
+      >
+        <span id="tpl-novel-name" class="tpl-name">{t('welcome.templateNovel')}</span>
+        <span id="tpl-novel-sub" class="tpl-sub">{t('welcome.templateNovelSub')}</span>
+      </button>
+      <button
+        bind:this={comicBtn}
+        type="button"
+        role="radio"
+        aria-checked={template === 'comic'}
+        aria-labelledby="tpl-comic-name"
+        aria-describedby="tpl-comic-sub"
+        tabindex={template === 'comic' ? 0 : -1}
+        class="tpl-btn"
+        class:active={template === 'comic'}
+        data-testid="welcome-template-comic"
+        onclick={() => (template = 'comic')}
+        onkeydown={onTemplateKeydown}
+      >
+        <span id="tpl-comic-name" class="tpl-name">{t('welcome.templateComic')}</span>
+        <span id="tpl-comic-sub" class="tpl-sub">{t('welcome.templateComicSub')}</span>
+      </button>
+    </div>
     <label for="new-title" class="label-caps">{t('welcome.titleLabel')}</label>
     <div class="line">
       <input
         id="new-title"
         data-testid="welcome-title"
-        placeholder={t('welcome.titlePlaceholder')}
+        placeholder={titlePlaceholder}
         bind:value={title}
         autocomplete="off"
         spellcheck="false"
       />
       <button type="submit" class="primary" data-testid="welcome-create" disabled={project.busy}>{t('welcome.create')}</button>
     </div>
-    <div class="tpl-row" role="radiogroup" aria-label={t('welcome.templateLabel')}>
-      <button
-        type="button"
-        role="radio"
-        aria-checked={template === 'novel'}
-        class="tpl-btn"
-        class:active={template === 'novel'}
-        data-testid="welcome-template-novel"
-        onclick={() => (template = 'novel')}
-      >{t('welcome.templateNovel')}</button>
-      <button
-        type="button"
-        role="radio"
-        aria-checked={template === 'comic'}
-        class="tpl-btn"
-        class:active={template === 'comic'}
-        data-testid="welcome-template-comic"
-        onclick={() => (template = 'comic')}
-      >{t('welcome.templateComic')}</button>
-    </div>
   </form>
 
   {#if !android}
-    <div class="secondaries">
-      <button class="secondary" data-testid="welcome-open" onclick={openProject} disabled={project.busy}>{t('welcome.open')}</button>
-      <button class="secondary" data-testid="welcome-import" onclick={() => (ui.importOpen = true)} disabled={project.busy}>{t('import.open')}</button>
+    <div class="existing">
+      <span id="welcome-existing-label" class="label-caps">{t('welcome.existingLabel')}</span>
+      <div class="secondaries" role="group" aria-labelledby="welcome-existing-label">
+        <button class="secondary" data-testid="welcome-open" onclick={openProject} disabled={project.busy}>{t('welcome.open')}</button>
+        <button class="secondary" data-testid="welcome-import" onclick={() => (ui.importOpen = true)} disabled={project.busy}>{t('import.open')}</button>
+      </div>
     </div>
   {/if}
 
@@ -233,7 +265,7 @@
   .secondary {
     height: 36px;
     padding: 0 16px;
-    border-radius: 999px;
+    border-radius: 6px;
     font-size: 14px;
     white-space: nowrap;
   }
@@ -246,29 +278,61 @@
     background: color-mix(in oklch, var(--akari) 24%, transparent);
   }
   .tpl-row {
-    display: inline-flex;
-    gap: 6px;
-    margin-top: 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
   }
   .tpl-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
     border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--bg-raise);
+    border-radius: 6px;
+    background: var(--bg-drawer);
     color: var(--ink-2);
-    padding: 4px 10px;
+    padding: 9px 12px;
+    text-align: left;
     font: inherit;
-    font-size: 0.78rem;
     cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  }
+  .tpl-btn:hover {
+    background: var(--bg-raise);
+    border-color: color-mix(in oklch, var(--ink-3) 50%, var(--line));
+  }
+  .tpl-btn:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .tpl-btn.active {
-    border-color: var(--akari);
+    border-color: color-mix(in oklch, var(--akari) 60%, transparent);
+    background: color-mix(in oklch, var(--akari) 10%, var(--bg-drawer));
     color: var(--ink);
-    font-weight: 600;
+  }
+  .tpl-name {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .tpl-sub {
+    font-size: 12px;
+    line-height: 1.3;
+    color: var(--ink-3);
+  }
+  .tpl-btn.active .tpl-sub {
+    color: var(--ink-2);
+  }
+  .existing {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 20px;
   }
   .secondaries {
     display: flex;
     gap: 8px;
-    margin-top: 12px;
   }
   .secondary {
     border: 1px solid var(--line);

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { isEnabled } from '../../flags';
   import { t } from '../../i18n';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import { isMobileOs } from '../../platform';
@@ -22,7 +21,6 @@
   } = $props();
 
   const android = isMobileOs();
-  const sketchEnabled = isEnabled('storyboardCanvas');
   let rowIdx = $state(0);
   let showScript = $state(!android);
   let drawerOpen = $state(false);
@@ -166,7 +164,7 @@
                     <span>{heading}</span>
                     <div class="read-head-right">
                       {#if blk.label}<span>{blk.label}</span>{/if}
-                      {#if sketchEnabled && blk.kind !== 'blank'}
+                      {#if blk.kind !== 'blank'}
                         <button
                           type="button"
                           class="nav-btn read-sketch-btn"

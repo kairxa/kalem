@@ -204,6 +204,26 @@ export interface MergeSpreadOpts {
   expectedTrailRough?: string | null;
 }
 
+function matchesExpectedMergeRoughs(a: PageBlock, b: PageBlock, opts?: MergeSpreadOpts): boolean {
+  if (opts?.expectedLeadRough !== undefined && (a.rough?.path ?? null) !== opts.expectedLeadRough) {
+    return false;
+  }
+  if (opts?.expectedTrailRough !== undefined && (b.rough?.path ?? null) !== opts.expectedTrailRough) {
+    return false;
+  }
+  return true;
+}
+
+function buildSpreadMetaOverride(aLabel: string | null, bLabel: string | null): string[] {
+  if (!aLabel && !bLabel) return [];
+  return [
+    serializeSpreadMeta({
+      ...(aLabel ? { lead_label: aLabel } : {}),
+      ...(bLabel ? { trail_label: bLabel } : {}),
+    }),
+  ];
+}
+
 export function buildMergeSpreadSpec(
   state: EditorState,
   firstIndex: number,
@@ -216,34 +236,20 @@ export function buildMergeSpreadSpec(
   const a = parsed.blocks[firstIndex];
   const b = parsed.blocks[firstIndex + 1];
   if (a.kind !== 'page' || b.kind !== 'page') return null;
-  if (opts?.expectedLeadRough !== undefined && (a.rough?.path ?? null) !== opts.expectedLeadRough) {
-    return null;
-  }
-  if (opts?.expectedTrailRough !== undefined && (b.rough?.path ?? null) !== opts.expectedTrailRough) {
-    return null;
-  }
+  if (!matchesExpectedMergeRoughs(a, b, opts)) return null;
   const nl = nlOf(parsed);
   const { rawBlocks, tail } = splitFixedTail(src, parsed.blocks);
-  const rawA = rawBlocks[firstIndex];
-  const rawB = rawBlocks[firstIndex + 1];
-  const bodyA = stripHeadingAndRoughLines(rawA).restLines.join(nl).trim();
-  const bodyB = stripHeadingAndRoughLines(rawB).restLines.join(nl).trim();
-  const mergedBody = [bodyA, bodyB].filter(Boolean).join(`${nl}${nl}`);
-  const metaOverride = a.label || b.label
-    ? [serializeSpreadMeta({
-        ...(a.label ? { lead_label: a.label } : {}),
-        ...(b.label ? { trail_label: b.label } : {}),
-      })]
-    : [];
-  const mergedRaw = rebuildBlockRaw(rawA, a, nl, {
+  const bodyA = stripHeadingAndRoughLines(rawBlocks[firstIndex]).restLines.join(nl).trim();
+  const bodyB = stripHeadingAndRoughLines(rawBlocks[firstIndex + 1]).restLines.join(nl).trim();
+  const mergedRaw = rebuildBlockRaw(rawBlocks[firstIndex], a, nl, {
     kind: 'spread',
     label: a.label ?? b.label,
-    metaOverride,
+    metaOverride: buildSpreadMetaOverride(a.label, b.label),
     roughPath: opts?.roughPath ?? null,
     underlayPath: null,
     priorLeading: a.rough?.path ?? null,
     priorTrailing: b.rough?.path ?? null,
-    bodyOverride: mergedBody,
+    bodyOverride: [bodyA, bodyB].filter(Boolean).join(`${nl}${nl}`),
   });
   rawBlocks.splice(firstIndex, 2, mergedRaw);
   return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, tail));
@@ -431,6 +437,20 @@ export function refreshAlreadyApplied(
   return true;
 }
 
+function matchRefreshBlock(
+  parsed: StoryboardDoc,
+  docPath: string,
+  rep: RefreshReplacement,
+): PageBlock | null {
+  if (parsed.blocks.length !== rep.expected_block_count) return null;
+  const block = parsed.blocks[rep.target_block_index];
+  if (!block || block.kind === 'blank' || block.critic_crosses_boundary) return null;
+  if ((block.label ?? null) !== (rep.expected_label ?? null)) return null;
+  const liveAsset = block.rough ? resolveAsset(docPath, block.rough.path) : null;
+  if (liveAsset !== rep.old_asset_path) return null;
+  return block;
+}
+
 export function buildRefreshTransaction(
   state: EditorState,
   docPath: string,
@@ -443,13 +463,8 @@ export function buildRefreshTransaction(
   const rawBlocks = parsed.blocks.map((b) => src.slice(b.from, b.to));
   let applied = 0;
   for (const rep of replacements) {
-    if (parsed.blocks.length !== rep.expected_block_count) continue;
-    const block = parsed.blocks[rep.target_block_index];
-    if (!block || block.kind === 'blank' || block.critic_crosses_boundary) continue;
-    if ((block.label ?? null) !== (rep.expected_label ?? null)) continue;
-    const liveAsset = block.rough ? resolveAsset(docPath, block.rough.path) : null;
-    if (rep.old_asset_path !== null && liveAsset !== rep.old_asset_path) continue;
-    if (rep.old_asset_path === null && liveAsset !== null) continue;
+    const block = matchRefreshBlock(parsed, docPath, rep);
+    if (!block) continue;
     const preserveSketch =
       block.rough && isSketchPath(block.rough.path) ? block.rough.path : undefined;
     rawBlocks[rep.target_block_index] = rebuildBlockRaw(rawBlocks[rep.target_block_index], block, nl, {

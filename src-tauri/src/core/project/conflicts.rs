@@ -2,7 +2,7 @@ use chrono::{DateTime, FixedOffset, TimeZone};
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
-use super::format::{CONFLICTS_DIR, FOLDER_FILE, from_yaml};
+use super::format::{CONFLICTS_DIR, FOLDER_FILE, RECOVERY_DIR, from_yaml};
 use super::{Disk, frontmatter};
 use crate::core::conflicts::{
     by_name, file_kind, needs_same_id, onedrive_candidates, ours, stored_name,
@@ -16,7 +16,6 @@ use crate::core::{Error, Result, log};
 
 mod resolve;
 
-pub(crate) use resolve::keep_recovery;
 #[cfg(feature = "sync")]
 use resolve::pending;
 pub(super) use resolve::safe_path;
@@ -520,4 +519,42 @@ pub(super) fn is_onedrive_copy(disk: &Disk, dir: &str, name: &str) -> bool {
             detect(disk, &join(dir, name)),
             Some((ConflictSource::Onedrive, _))
         )
+}
+
+pub(crate) fn keep_recovery(disk: &mut Disk, id: &str, bytes: &[u8]) -> Result<String> {
+    if !safe_path(disk, RECOVERY_DIR)? {
+        return Err(Error::Invalid("the copy has no safe place to write".into()));
+    }
+    disk.mkdir(RECOVERY_DIR)?;
+    let (stem, ext) = match id.rfind('.') {
+        Some(i) if i > 0 => id.split_at(i),
+        _ => (id, ""),
+    };
+    let (path, existing) = (1..)
+        .find_map(|n| {
+            let name = if n == 1 {
+                id.to_string()
+            } else {
+                format!("{stem}-{n}{ext}")
+            };
+            let path = join(RECOVERY_DIR, &name);
+            let found = safe_path(disk, &path).and_then(|safe| {
+                if safe {
+                    disk.read_opt(&path)
+                } else {
+                    Ok(Some(Vec::new()))
+                }
+            });
+            match found {
+                Ok(Some(found)) if found != bytes || disk.is_link(&path).unwrap_or(true) => None,
+                other => Some((path, other)),
+            }
+        })
+        .expect("a free recovery name");
+    if existing?.is_none() {
+        disk.write(&path, bytes)?;
+    }
+    resolve::sync_directory(disk, RECOVERY_DIR)?;
+    resolve::sync_directory(disk, ".kalem")?;
+    Ok(path)
 }

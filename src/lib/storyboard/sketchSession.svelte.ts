@@ -1,97 +1,21 @@
 import { resolveAsset } from '../assets';
 import { t } from '../i18n';
-import {
-  ipc,
-  KalemError,
-  onAssetsChanged,
-  onConflictArrival,
-  type CombineMode,
-  type SketchConflictCopy,
-  type SketchDoc,
-  type SketchKind,
-  type SketchRecoveryCopy,
-} from '../ipc';
-import type { ComicFormat } from '../ipc/types/ComicFormat';
+import { ipc, KalemError, type CombineMode, type SketchConflictCopy, type SketchDoc, type SketchReadResult, type SketchRecoveryCopy } from '../ipc';
 import type { SketchLayerId } from '../ipc/types/SketchLayerId';
-import { editorSession } from '../stores/editorSession.svelte';
-import { project } from '../stores/project.svelte';
-import { isSyncPending, registerSketchFlush, type SketchFlushOptions } from '../stores/sketchFlush';
-import { ui } from '../stores/ui.svelte';
+import { isSyncPending, type SketchFlushOptions } from '../stores/sketchFlush';
 import { later } from '../timers';
-import { parseStoryboard, type PageBlock } from './ast';
-import { buildSetRoughSpec } from './mutations';
-import {
-  aspectForFormat,
-  canonicalSketchHash,
-  cloneSketchDoc,
-  createEmptySketchDoc,
-  isValidSketchRelPath,
-  normalizeTombstones,
-  sketchStemFromRelPath,
-} from './sketch';
+import { aspectForFormat, cloneSketchDoc, createEmptySketchDoc, isValidSketchRelPath, normalizeTombstones } from './sketch';
 import { SketchHistory, type SketchCommand } from './sketchFrames';
-import { storyboardStore, toRelativeRoughLink } from './store.svelte';
+import * as ops from './sketchSessionOps';
+import type { OpenSketchArgs } from './sketchSessionOps';
+
+export { type OpenSketchArgs };
+export const fingerprintBlock = ops.fingerprintBlock;
 
 const AUTOSAVE_MS = 1_200;
 const DISCARD_WINDOW_MS = 10_000;
 
 export type SketchSessionStatus = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
-
-export function fingerprintBlock(blk: PageBlock): string {
-  const label = blk.label ?? '';
-  const firstLine = blk.panels[0]?.lines[0]?.text ?? '';
-  return `${blk.kind}|${label}|${blk.panels.length}|${firstLine.slice(0, 48)}`;
-}
-
-let activeClosingFlush: Promise<unknown> | null = null;
-
-function trackClosingFlush<T>(promise: Promise<T>): Promise<T> {
-  const tracked = (activeClosingFlush ? activeClosingFlush.catch(() => {}) : Promise.resolve()).then(
-    () => promise,
-  );
-  activeClosingFlush = tracked;
-  void tracked.finally(() => {
-    if (activeClosingFlush === tracked) activeClosingFlush = null;
-  });
-  return tracked;
-}
-
-interface PendingCreated {
-  relPath: string;
-  revHash: string;
-  id: string;
-  link: string;
-}
-
-interface UnmountSnapshot {
-  doc: SketchDoc | null;
-  genAtDispose: number;
-  relPath: string | null;
-  expectedHash: string | null;
-  refCount: number;
-  docId: string;
-  docPath: string;
-  blockIndex: number;
-  sessionId: number;
-  expectedRoughRaw: string | null;
-  underlayRaw: string | null;
-  blockFingerprint: string | null;
-  needsDocFlush: boolean;
-  prevInflight: Promise<void> | null;
-}
-
-export interface OpenSketchArgs {
-  docId: string;
-  docPath: string;
-  blockIndex: number;
-  format: ComicFormat;
-  blockKind: 'page' | 'spread';
-  existingRoughRaw: string | null;
-  existingUnderlayRaw: string | null;
-  blockFingerprint?: string | null;
-  initialUnderlayRel?: string | null;
-  replaceRoughWithBlank?: boolean;
-}
 
 export class SketchSession {
   status = $state<SketchSessionStatus>('idle');
@@ -113,25 +37,11 @@ export class SketchSession {
   missingRelPath = $state<string | null>(null);
   renderRev = $state(0);
 
-  #docId = '';
-  #docPath = '';
-  #blockIndex = 0;
-  #format: ComicFormat = 'manga';
-  #kind: SketchKind = 'page';
-  #expectedRoughRaw: string | null = null;
-  #underlayRaw: string | null = null;
-  #blockFingerprint: string | null = null;
+  #meta = ops.createEmptyMeta();
   #expectedHash: string | null = null;
-  #pendingCreated: PendingCreated | null = null;
-  #lastSavedGen = 0;
-  #lastSavedRelPath: string | null = null;
-  #lastSavedHash: string | null = null;
-  #lastLinkedRelPath: string | null = null;
-  #lastLinkedId: string | null = null;
-  #bindingAssets = false;
-  #bindingConflicts = false;
+  #trackers = ops.createEmptyTrackers();
+  #handles = ops.createEmptyHandles();
   #disposed = false;
-  #sessionId = 0;
   #openSeq = 0;
   #editGen = 0;
   #needsDocFlush = false;
@@ -141,9 +51,6 @@ export class SketchSession {
   #recoveredHash: string | null = null;
   #discardUntil = 0;
   #history = new SketchHistory();
-  #unlistenFlush: (() => void) | null = null;
-  #unlistenAssets: (() => void) | null = null;
-  #unlistenConflicts: (() => void) | null = null;
 
   get isSyncWaiting(): boolean {
     return isSyncPending();
@@ -153,317 +60,120 @@ export class SketchSession {
     return this.liveConflict;
   }
 
+  #clearUiState(): void {
+    this.#cancelTimer();
+    this.#history.clear();
+    this.canUndo = this.canRedo = this.dirty = this.saving = this.resolving = false;
+    this.liveConflict = this.recoveryDismissed = this.#needsDocFlush = false;
+    this.errorMessage = this.capWarning = this.liveConflictDiskHash = this.missingRelPath = null;
+    this.conflictCopies = [];
+    this.recoveryCopies = [];
+    this.#recoveredHash = null;
+    this.#discardUntil = 0;
+  }
+
+  #applyLoaded(relPath: string, res: SketchReadResult, clearHistory: boolean): void {
+    this.doc = cloneSketchDoc(res.sketch);
+    this.#expectedHash = res.rev_hash;
+    this.refCount = res.ref_count;
+    this.conflictCopies = res.conflict_copies;
+    this.recoveryCopies = res.recovery_copies;
+    this.missingRelPath = null;
+    this.status = 'ready';
+    if (clearHistory) {
+      this.#history.clear();
+      this.#syncHistoryFlags();
+    }
+    this.renderRev++;
+    ops.syncLoadedPreview(relPath, res);
+  }
+
+  #setMissing(relPath: string, conflictCopies: SketchConflictCopy[], recoveryCopies: SketchRecoveryCopy[], clearHist: boolean): void {
+    this.status = 'missing';
+    this.doc = null;
+    this.missingRelPath = relPath;
+    this.conflictCopies = conflictCopies;
+    this.recoveryCopies = recoveryCopies;
+    if (clearHist) {
+      this.#history.clear();
+      this.#syncHistoryFlags();
+    }
+  }
+
+  async #loadExistingSketch(resolvedExisting: string, openSeq: number): Promise<void> {
+    this.status = 'loading';
+    this.relPath = resolvedExisting;
+    try {
+      const outcome = await ipc.storyboardSketchRead(resolvedExisting);
+      if (openSeq !== this.#openSeq || this.#disposed) return;
+      if (outcome.status === 'missing') this.#setMissing(outcome.rel_path, outcome.conflict_copies, outcome.recovery_copies, false);
+      else this.#applyLoaded(resolvedExisting, outcome, false);
+    } catch (e) {
+      if (openSeq !== this.#openSeq || this.#disposed) return;
+      this.status = 'error';
+      this.doc = null;
+      this.errorMessage = e instanceof Error ? e.message : String(e);
+    }
+  }
+
   async open(args: OpenSketchArgs): Promise<void> {
     const openSeq = ++this.#openSeq;
     this.#disposed = false;
-    if (activeClosingFlush) {
-      await activeClosingFlush.catch(() => false);
-      if (openSeq !== this.#openSeq || this.#disposed) return;
-    }
-    if (this.#closingFlush) {
-      await this.#closingFlush.catch(() => false);
-      if (openSeq !== this.#openSeq || this.#disposed) return;
-    }
-    if (this.#inflight) {
-      await this.#inflight.catch(() => {});
-      if (openSeq !== this.#openSeq || this.#disposed) return;
-    }
+    const ok = await ops.awaitPriorSessionWork(
+      () => this.#closingFlush,
+      () => this.#inflight,
+      ops.awaitActiveClosingFlush(),
+      () => openSeq === this.#openSeq && !this.#disposed,
+    );
+    if (!ok) return;
 
-    this.#cancelTimer();
-    this.#history.clear();
-    this.canUndo = false;
-    this.canRedo = false;
-    this.dirty = false;
-    this.saving = false;
-    this.resolving = false;
-    this.errorMessage = null;
-    this.capWarning = null;
-    this.liveConflict = false;
-    this.liveConflictDiskHash = null;
-    this.conflictCopies = [];
-    this.recoveryCopies = [];
-    this.recoveryDismissed = false;
-    this.missingRelPath = null;
-    this.#recoveredHash = null;
-    this.#discardUntil = 0;
+    this.#clearUiState();
     this.#editGen = 0;
-    this.#lastSavedGen = 0;
-    this.#lastSavedRelPath = null;
-    this.#lastSavedHash = null;
-    this.#lastLinkedRelPath = null;
-    this.#lastLinkedId = null;
-    this.#pendingCreated = null;
-    this.#needsDocFlush = false;
-
-    this.#docId = args.docId;
-    this.#docPath = args.docPath;
-    this.#blockIndex = args.blockIndex;
-    this.#format = args.format;
-    this.#kind = args.blockKind;
-    this.#sessionId = project.session;
-    this.#expectedRoughRaw = args.existingRoughRaw;
-    this.#underlayRaw = args.existingUnderlayRaw;
-    this.#blockFingerprint = args.blockFingerprint ?? null;
+    this.#trackers = ops.createEmptyTrackers();
+    this.#meta = ops.metaFromArgs(args);
     this.#expectedHash = null;
 
-    this.#bindLifecycle();
+    ops.bindSketchLifecycle(this.#handles, () => this.#disposed, (opts) => this.flush(opts), () => void this.#reloadIfClean());
 
-    const resolvedExisting = args.existingRoughRaw
-      ? resolveAsset(args.docPath, args.existingRoughRaw)
-      : null;
-
+    const resolvedExisting = args.existingRoughRaw ? resolveAsset(args.docPath, args.existingRoughRaw) : null;
     if (!args.replaceRoughWithBlank && !args.initialUnderlayRel && resolvedExisting && isValidSketchRelPath(resolvedExisting)) {
-      this.status = 'loading';
-      this.relPath = resolvedExisting;
-      try {
-        const outcome = await ipc.storyboardSketchRead(resolvedExisting);
-        if (openSeq !== this.#openSeq || this.#disposed) return;
-        if (outcome.status === 'missing') {
-          this.status = 'missing';
-          this.doc = null;
-          this.missingRelPath = outcome.rel_path;
-          this.conflictCopies = outcome.conflict_copies;
-          this.recoveryCopies = outcome.recovery_copies;
-          return;
-        }
-        this.doc = cloneSketchDoc(outcome.sketch);
-        this.#expectedHash = outcome.rev_hash;
-        this.refCount = outcome.ref_count;
-        this.conflictCopies = outcome.conflict_copies;
-        this.recoveryCopies = outcome.recovery_copies;
-        this.status = 'ready';
-        this.renderRev++;
-        storyboardStore.updateSketchPreview(resolvedExisting, outcome.rev_hash, outcome.sketch);
-      } catch (e) {
-        if (openSeq !== this.#openSeq || this.#disposed) return;
-        this.status = 'error';
-        this.doc = null;
-        this.errorMessage = e instanceof Error ? e.message : String(e);
-      }
+      await this.#loadExistingSketch(resolvedExisting, openSeq);
       return;
     }
 
-    const underlayLeaf = args.initialUnderlayRel
-      ? args.initialUnderlayRel.split('/').pop() ?? null
-      : null;
+    const blank = ops.createBlankSessionDoc(args);
     this.relPath = null;
     this.refCount = 0;
-    this.doc = createEmptySketchDoc(args.blockKind, aspectForFormat(args.format), underlayLeaf);
-    if (args.initialUnderlayRel) {
-      this.#underlayRaw = toRelativeRoughLink(args.docPath, args.initialUnderlayRel);
-    } else if (args.replaceRoughWithBlank) {
-      this.#underlayRaw = null;
-    }
+    this.doc = blank.doc;
+    this.#meta.underlayRaw = blank.underlayRaw;
     this.status = 'ready';
     this.renderRev++;
-  }
-
-  #bindLifecycle(): void {
-    if (!this.#unlistenFlush) {
-      this.#unlistenFlush = registerSketchFlush((opts) => this.flush(opts));
-    }
-    if (!this.#unlistenAssets && !this.#bindingAssets) {
-      this.#bindingAssets = true;
-      void onAssetsChanged(() => {
-        void this.#reloadIfClean();
-      })
-        .then((off) => {
-          this.#bindingAssets = false;
-          if (this.#disposed || this.#unlistenAssets) {
-            off();
-            return;
-          }
-          this.#unlistenAssets = off;
-        })
-        .catch(() => {
-          this.#bindingAssets = false;
-        });
-    }
-    if (!this.#unlistenConflicts && !this.#bindingConflicts) {
-      this.#bindingConflicts = true;
-      void onConflictArrival(() => {
-        void this.#reloadIfClean();
-      })
-        .then((off) => {
-          this.#bindingConflicts = false;
-          if (this.#disposed || this.#unlistenConflicts) {
-            off();
-            return;
-          }
-          this.#unlistenConflicts = off;
-        })
-        .catch(() => {
-          this.#bindingConflicts = false;
-        });
-    }
   }
 
   dispose(): void {
     const shouldFlush =
       (this.dirty && this.status === 'ready' && this.doc !== null && !this.liveConflict) ||
       this.#needsDocFlush;
-    const snap: UnmountSnapshot | null = shouldFlush
-      ? {
-          doc: this.doc ? cloneSketchDoc(this.doc) : null,
-          genAtDispose: this.#editGen,
+    const snap = shouldFlush
+      ? ops.buildUnmountSnapshot(this.#meta, {
+          doc: this.doc,
+          editGen: this.#editGen,
           relPath: this.relPath,
           expectedHash: this.#expectedHash,
           refCount: this.refCount,
-          docId: this.#docId,
-          docPath: this.#docPath,
-          blockIndex: this.#blockIndex,
-          sessionId: this.#sessionId,
-          expectedRoughRaw: this.#expectedRoughRaw,
-          underlayRaw: this.#underlayRaw,
-          blockFingerprint: this.#blockFingerprint,
           needsDocFlush: this.#needsDocFlush,
-          prevInflight: this.#inflight,
-        }
+          inflight: this.#inflight,
+        })
       : null;
 
     this.#disposed = true;
     this.#openSeq++;
-    this.#cancelTimer();
-    this.#unlistenFlush?.();
-    this.#unlistenFlush = null;
-    this.#unlistenAssets?.();
-    this.#unlistenAssets = null;
-    this.#bindingAssets = false;
-    this.#unlistenConflicts?.();
-    this.#unlistenConflicts = null;
-    this.#bindingConflicts = false;
+    ops.disposeSketchLifecycle(this.#handles);
+    this.#clearUiState();
     this.status = 'idle';
     this.doc = null;
     this.relPath = null;
-    this.dirty = false;
-    this.saving = false;
-    this.resolving = false;
-    this.liveConflict = false;
-    this.liveConflictDiskHash = null;
-    this.conflictCopies = [];
-    this.recoveryCopies = [];
-    this.missingRelPath = null;
-    this.errorMessage = null;
-    this.capWarning = null;
-    this.#history.clear();
-    this.canUndo = false;
-    this.canRedo = false;
-    this.#recoveredHash = null;
-    this.#discardUntil = 0;
-    this.#needsDocFlush = false;
-
-    if (snap) {
-      void trackClosingFlush(this.#runUnmountFlush(snap));
-    }
-  }
-
-  #matchesBlockFingerprint(docId: string, blockIndex: number, expectedFingerprint: string | null): boolean {
-    if (expectedFingerprint === null) return true;
-    const body = editorSession.stateOf(docId)?.sliceDoc();
-    if (body === undefined) return true;
-    const blk = parseStoryboard(body).blocks[blockIndex];
-    if (!blk || blk.kind === 'blank') return false;
-    return fingerprintBlock(blk) === expectedFingerprint;
-  }
-
-  async #runUnmountFlush(snap: UnmountSnapshot): Promise<void> {
-    if (snap.prevInflight) {
-      await snap.prevInflight.catch(() => {});
-    }
-    if (project.session !== snap.sessionId) return;
-
-    let needsDocFlush = snap.needsDocFlush || this.#lastLinkedRelPath !== null;
-    const alreadyLinked = Boolean(
-      this.#lastLinkedRelPath !== null ||
-        (this.#lastSavedRelPath !== null && this.#lastSavedRelPath !== snap.relPath),
-    );
-    let relPath = this.#lastLinkedRelPath ?? this.#lastSavedRelPath ?? snap.relPath;
-    let expectedHash = this.#lastSavedHash ?? snap.expectedHash;
-
-    if (snap.doc && this.#lastSavedGen < snap.genAtDispose) {
-      const toSave = cloneSketchDoc(snap.doc);
-      toSave.tombstones = normalizeTombstones(toSave.tombstones);
-      try {
-        if (!alreadyLinked && (!relPath || snap.refCount > 1)) {
-          const isBlank = !relPath;
-          if (
-            !storyboardStore.checkAttachAllowed(snap.docId, snap.blockIndex) ||
-            (isBlank &&
-              snap.expectedRoughRaw === null &&
-              !this.#matchesBlockFingerprint(snap.docId, snap.blockIndex, snap.blockFingerprint))
-          ) {
-            if (this.#pendingCreated) {
-              await ipc
-                .storyboardSketchKeepRecovery(this.#pendingCreated.relPath, {
-                  ...toSave,
-                  id: this.#pendingCreated.id,
-                })
-                .catch(() => {});
-            }
-            return;
-          }
-          if (!this.#pendingCreated) {
-            const created = await ipc.storyboardSketchCreate(
-              toSave.kind,
-              toSave.aspect,
-              isBlank ? toSave.underlay : null,
-              null,
-              isBlank ? null : relPath,
-            );
-            this.#pendingCreated = {
-              relPath: created.rel_path,
-              revHash: created.rev_hash,
-              id: created.sketch.id,
-              link: toRelativeRoughLink(snap.docPath, created.rel_path),
-            };
-          }
-          const pending = this.#pendingCreated;
-          const linked = await editorSession.edit(
-            snap.docId,
-            (state) =>
-              buildSetRoughSpec(state, snap.blockIndex, pending.link, {
-                expectedRough: snap.expectedRoughRaw,
-                underlayPath: snap.underlayRaw,
-              }),
-            () => project.session === snap.sessionId,
-          );
-          if (!linked) {
-            await ipc
-              .storyboardSketchKeepRecovery(pending.relPath, { ...toSave, id: pending.id })
-              .catch(() => {});
-            return;
-          }
-          relPath = pending.relPath;
-          expectedHash = pending.revHash;
-          toSave.id = pending.id;
-          this.#pendingCreated = null;
-          needsDocFlush = true;
-        }
-
-        if (relPath && expectedHash) {
-          const stem = sketchStemFromRelPath(relPath) ?? this.#lastLinkedId;
-          if (stem) toSave.id = stem;
-          const res = await ipc.storyboardSketchSave(relPath, toSave, expectedHash);
-          this.#lastSavedGen = snap.genAtDispose;
-          this.#lastSavedRelPath = relPath;
-          this.#lastSavedHash = res.rev_hash;
-          storyboardStore.updateSketchPreview(relPath, res.rev_hash, toSave);
-        }
-      } catch {
-        const targetRel = relPath ?? this.#pendingCreated?.relPath ?? null;
-        if (targetRel) {
-          const targetStem =
-            sketchStemFromRelPath(targetRel) ?? this.#lastLinkedId ?? this.#pendingCreated?.id ?? null;
-          const recDoc =
-            targetStem && toSave.id !== targetStem ? { ...toSave, id: targetStem } : toSave;
-          await ipc.storyboardSketchKeepRecovery(targetRel, recDoc).catch(() => {});
-        }
-      }
-    }
-
-    if (needsDocFlush && snap.docId && project.session === snap.sessionId) {
-      await editorSession.flush(snap.docId, { force: true }).catch(() => false);
-    }
+    if (snap) void ops.trackClosingFlush(ops.runUnmountFlush(snap, this.#trackers));
   }
 
   #cancelTimer(): void {
@@ -481,10 +191,6 @@ export class SketchSession {
     this.dirty = true;
     this.capWarning = null;
     this.renderRev++;
-    this.#scheduleAutosave();
-  }
-
-  #scheduleAutosave(): void {
     this.#cancelTimer();
     this.#cancelAutosave = later('storyboard.sketchAutosave', AUTOSAVE_MS, () => {
       this.#cancelAutosave = null;
@@ -494,12 +200,7 @@ export class SketchSession {
 
   #isUntouchedBlank(): boolean {
     return Boolean(
-      !this.relPath &&
-        !this.#pendingCreated &&
-        !this.dirty &&
-        this.doc &&
-        this.doc.strokes.length === 0 &&
-        this.doc.frames.length === 0,
+      !this.relPath && !this.#trackers.pendingCreated && !this.dirty && this.doc && !this.doc.strokes.length && !this.doc.frames.length,
     );
   }
 
@@ -516,154 +217,102 @@ export class SketchSession {
     return true;
   }
 
-  undo(): boolean {
+  #stepHistory(dir: 'undo' | 'redo'): boolean {
     if (this.status !== 'ready' || !this.doc || this.resolving) return false;
     const untouched = this.#isUntouchedBlank();
-    const next = this.#history.undo(this.doc);
+    const next = dir === 'undo' ? this.#history.undo(this.doc) : this.#history.redo(this.doc);
     if (!next) return false;
     this.doc = next;
     this.#syncHistoryFlags();
-    if (untouched) {
-      this.renderRev++;
-    } else {
-      this.#markDirty();
-    }
+    if (untouched) this.renderRev++;
+    else this.#markDirty();
     return true;
   }
 
+  undo(): boolean {
+    return this.#stepHistory('undo');
+  }
+
   redo(): boolean {
-    if (this.status !== 'ready' || !this.doc || this.resolving) return false;
-    const untouched = this.#isUntouchedBlank();
-    const next = this.#history.redo(this.doc);
-    if (!next) return false;
-    this.doc = next;
-    this.#syncHistoryFlags();
-    if (untouched) {
-      this.renderRev++;
-    } else {
-      this.#markDirty();
+    return this.#stepHistory('redo');
+  }
+
+  #commitLayerPref(cmd: SketchCommand): void {
+    if (!this.doc) return;
+    if (!this.#isUntouchedBlank()) {
+      this.commitCommand(cmd);
+      return;
     }
-    return true;
+    const next = this.#history.commit(this.doc, cmd);
+    if (next) {
+      this.doc = next;
+      this.#syncHistoryFlags();
+      this.renderRev++;
+    }
   }
 
   toggleLayerVisible(layer: SketchLayerId): void {
     if (this.status !== 'ready' || !this.doc || this.resolving) return;
-    const untouched = this.#isUntouchedBlank();
     const cur = this.doc.layers[layer];
-    const cmd: SketchCommand = {
-      kind: 'layer_state',
-      layer,
-      before: { ...cur },
-      after: { ...cur, visible: !cur.visible },
-    };
-    if (untouched) {
-      const next = this.#history.commit(this.doc, cmd);
-      if (next) {
-        this.doc = next;
-        this.#syncHistoryFlags();
-        this.renderRev++;
-      }
-      return;
-    }
-    this.commitCommand(cmd);
+    this.#commitLayerPref({ kind: 'layer_state', layer, before: { ...cur }, after: { ...cur, visible: !cur.visible } });
   }
 
   setLayerOpacity(layer: SketchLayerId, opacity: number): void {
     if (this.status !== 'ready' || !this.doc || this.resolving) return;
     const clamped = Math.max(0, Math.min(100, Math.round(opacity)));
     const cur = this.doc.layers[layer];
-    if (cur.opacity === clamped) return;
-    const untouched = this.#isUntouchedBlank();
-    const cmd: SketchCommand = {
-      kind: 'layer_state',
-      layer,
-      before: { ...cur },
-      after: { ...cur, opacity: clamped },
-    };
-    if (untouched) {
-      const next = this.#history.commit(this.doc, cmd);
-      if (next) {
-        this.doc = next;
-        this.#syncHistoryFlags();
-        this.renderRev++;
-      }
-      return;
+    if (cur.opacity !== clamped) {
+      this.#commitLayerPref({ kind: 'layer_state', layer, before: { ...cur }, after: { ...cur, opacity: clamped } });
     }
-    this.commitCommand(cmd);
   }
 
   clearLayer(layer: SketchLayerId): boolean {
     if (this.status !== 'ready' || !this.doc || this.resolving) return false;
     const strokes = this.doc.strokes.filter((s) => s.layer === layer);
     const frames = this.doc.frames.filter((f) => f.layer === layer);
-    if (!strokes.length && !frames.length) return false;
-    return this.commitCommand({ kind: 'clear_layer', layer, strokes, frames });
+    return strokes.length || frames.length ? this.commitCommand({ kind: 'clear_layer', layer, strokes, frames }) : false;
+  }
+
+  #updateUnderlay(patch: Partial<Pick<SketchDoc, 'underlay_visible' | 'underlay_opacity'>>): void {
+    if (this.status !== 'ready' || !this.doc?.underlay || this.resolving) return;
+    const untouched = this.#isUntouchedBlank();
+    this.doc = { ...this.doc, ...patch };
+    if (untouched) this.renderRev++;
+    else this.#markDirty();
   }
 
   toggleUnderlayVisible(): void {
-    if (this.status !== 'ready' || !this.doc || !this.doc.underlay || this.resolving) return;
-    const untouched = this.#isUntouchedBlank();
-    this.doc = { ...this.doc, underlay_visible: !this.doc.underlay_visible };
-    if (untouched) {
-      this.renderRev++;
-    } else {
-      this.#markDirty();
-    }
+    if (this.doc?.underlay) this.#updateUnderlay({ underlay_visible: !this.doc.underlay_visible });
   }
 
   setUnderlayOpacity(opacity: number): void {
-    if (this.status !== 'ready' || !this.doc || !this.doc.underlay || this.resolving) return;
     const clamped = Math.max(0, Math.min(100, Math.round(opacity)));
-    if (this.doc.underlay_opacity === clamped) return;
-    const untouched = this.#isUntouchedBlank();
-    this.doc = { ...this.doc, underlay_opacity: clamped };
-    if (untouched) {
-      this.renderRev++;
-    } else {
-      this.#markDirty();
+    if (this.doc?.underlay && this.doc.underlay_opacity !== clamped) {
+      this.#updateUnderlay({ underlay_opacity: clamped });
     }
   }
 
   async clearUnderlay(): Promise<boolean> {
-    if (this.status !== 'ready' || !this.doc || !this.doc.underlay || this.resolving) return false;
+    if (this.status !== 'ready' || !this.doc?.underlay || this.resolving) return false;
     let ok = false;
     const openSeq = this.#openSeq;
     await this.#enqueue(async () => {
-      if (this.#disposed || openSeq !== this.#openSeq || this.status !== 'ready' || !this.doc || !this.doc.underlay) {
-        return;
-      }
+      if (this.#disposed || openSeq !== this.#openSeq || this.status !== 'ready' || !this.doc?.underlay) return;
       const untouched = this.#isUntouchedBlank();
       if (this.relPath) {
-        const link = toRelativeRoughLink(this.#docPath, this.relPath);
-        const expectedSession = this.#sessionId;
-        const edited = await editorSession.edit(
-          this.#docId,
-          (state) =>
-            buildSetRoughSpec(state, this.#blockIndex, link, {
-              expectedRough: this.#expectedRoughRaw,
-              underlayPath: null,
-            }),
-          () => project.session === expectedSession,
-        );
+        const res = await ops.clearUnderlayInMarkdown(this.#meta.docId, this.#meta.docPath, this.#meta.blockIndex, this.#meta.sessionId, this.relPath, this.#meta.expectedRoughRaw);
         if (this.#disposed || openSeq !== this.#openSeq) return;
-        if (!edited) {
+        if (!res.edited) {
           this.errorMessage = t('storyboard.sketchRelinkFailed');
           return;
         }
-        this.#expectedRoughRaw = link;
+        this.#meta.expectedRoughRaw = res.link;
         this.#needsDocFlush = true;
       }
-      this.doc = {
-        ...this.doc,
-        underlay: null,
-        underlay_rev: this.doc.underlay_rev + 1,
-      };
-      this.#underlayRaw = null;
-      if (untouched) {
-        this.renderRev++;
-      } else {
-        this.#markDirty();
-      }
+      this.doc = { ...this.doc, underlay: null, underlay_rev: this.doc.underlay_rev + 1 };
+      this.#meta.underlayRaw = null;
+      if (untouched) this.renderRev++;
+      else this.#markDirty();
       ok = true;
     });
     return ok;
@@ -671,20 +320,19 @@ export class SketchSession {
 
   async removeMissingLink(): Promise<boolean> {
     if (this.status !== 'missing') return false;
-    const expectedSession = this.#sessionId;
-    const ok = await editorSession.edit(
-      this.#docId,
-      (state) =>
-        buildSetRoughSpec(state, this.#blockIndex, null, {
-          expectedRough: this.#expectedRoughRaw,
-        }),
-      () => project.session === expectedSession,
+    const ok = await ops.removeMissingLinkInMarkdown(
+      this.#meta.docId,
+      this.#meta.blockIndex,
+      this.#meta.sessionId,
+      this.#meta.expectedRoughRaw,
+      () => {
+        this.#meta.expectedRoughRaw = null;
+        this.#meta.underlayRaw = null;
+        this.#needsDocFlush = true;
+      },
     );
     if (ok) {
-      this.#expectedRoughRaw = null;
-      this.#underlayRaw = null;
-      this.#needsDocFlush = true;
-      await editorSession.flush(this.#docId, { force: true });
+      this.#needsDocFlush = false;
       this.status = 'idle';
       this.missingRelPath = null;
     }
@@ -698,74 +346,38 @@ export class SketchSession {
     this.refCount = 0;
     this.conflictCopies = [];
     this.recoveryCopies = [];
-    this.doc = createEmptySketchDoc(this.#kind, aspectForFormat(this.#format), null);
-    this.#underlayRaw = null;
+    this.doc = createEmptySketchDoc(this.#meta.kind, aspectForFormat(this.#meta.format), null);
+    this.#meta.underlayRaw = null;
     this.status = 'ready';
     this.renderRev++;
   }
 
   async #reloadIfClean(): Promise<void> {
-    if (
-      (this.status !== 'ready' && this.status !== 'missing') ||
-      this.dirty ||
-      this.#inflight ||
-      this.resolving ||
-      !this.relPath ||
-      this.liveConflict
-    ) {
+    if (!ops.isCleanReloadEligible({ status: this.status, dirty: this.dirty, inflight: this.#inflight, resolving: this.resolving, relPath: this.relPath, liveConflict: this.liveConflict })) {
       return;
     }
-    const target = this.relPath;
+    const target = this.relPath!;
     const openSeq = this.#openSeq;
     try {
       const outcome = await ipc.storyboardSketchRead(target);
-      if (
-        this.#disposed ||
-        openSeq !== this.#openSeq ||
-        this.relPath !== target ||
-        this.dirty ||
-        this.#inflight ||
-        this.resolving
-      ) {
-        return;
-      }
+      if (this.#disposed || openSeq !== this.#openSeq || this.relPath !== target || this.dirty || this.#inflight || this.resolving) return;
       if (outcome.status === 'missing') {
-        this.status = 'missing';
-        this.doc = null;
-        this.missingRelPath = outcome.rel_path;
-        this.conflictCopies = outcome.conflict_copies;
-        this.recoveryCopies = outcome.recovery_copies;
-        this.#history.clear();
-        this.#syncHistoryFlags();
+        this.#setMissing(outcome.rel_path, outcome.conflict_copies, outcome.recovery_copies, true);
         return;
       }
-      const changed = outcome.rev_hash !== this.#expectedHash || this.status === 'missing';
-      this.doc = cloneSketchDoc(outcome.sketch);
-      this.#expectedHash = outcome.rev_hash;
-      this.refCount = outcome.ref_count;
-      this.conflictCopies = outcome.conflict_copies;
-      this.recoveryCopies = outcome.recovery_copies;
-      this.missingRelPath = null;
-      this.status = 'ready';
-      if (changed) {
-        this.#history.clear();
-        this.#syncHistoryFlags();
-      }
-      this.renderRev++;
-      storyboardStore.updateSketchPreview(target, outcome.rev_hash, outcome.sketch);
+      this.#applyLoaded(target, outcome, outcome.rev_hash !== this.#expectedHash || this.status === 'missing');
     } catch {
     }
   }
 
   async #enqueue(task: () => Promise<void>): Promise<void> {
-    const prev = this.#inflight ?? Promise.resolve();
-    const next = prev.catch(() => {}).then(task);
-    this.#inflight = next;
-    try {
-      await next;
-    } finally {
-      if (this.#inflight === next) this.#inflight = null;
-    }
+    return ops.runQueuedTask(
+      () => this.#inflight,
+      (p) => {
+        this.#inflight = p;
+      },
+      task,
+    );
   }
 
   async #persistOnce(): Promise<void> {
@@ -774,110 +386,53 @@ export class SketchSession {
     const genAtStart = this.#editGen;
     const snapshot = cloneSketchDoc(this.doc);
     snapshot.tombstones = normalizeTombstones(snapshot.tombstones);
-
     if (!this.relPath || this.refCount > 1) {
-      const isBlank = !this.relPath;
-      if (!storyboardStore.checkAttachAllowed(this.#docId, this.#blockIndex)) {
-        this.errorMessage = t('storyboard.errBodySaveBlocked');
+      const linked = await ops.linkSketchForPersist({ ...this.#meta, relPath: this.relPath, trackers: this.#trackers, isStale: () => this.#disposed || openSeq !== this.#openSeq }, snapshot);
+      if (linked.kind === 'stale') return;
+      if (linked.kind === 'error') {
+        this.errorMessage = linked.message;
         return;
       }
-      if (
-        isBlank &&
-        this.#expectedRoughRaw === null &&
-        !this.#matchesBlockFingerprint(this.#docId, this.#blockIndex, this.#blockFingerprint)
-      ) {
-        this.errorMessage = t('storyboard.sketchRelinkFailed');
-        return;
-      }
-      if (!this.#pendingCreated) {
-        const created = await ipc.storyboardSketchCreate(
-          snapshot.kind,
-          snapshot.aspect,
-          isBlank ? snapshot.underlay : null,
-          null,
-          isBlank ? null : this.relPath,
-        );
-        this.#pendingCreated = {
-          relPath: created.rel_path,
-          revHash: created.rev_hash,
-          id: created.sketch.id,
-          link: toRelativeRoughLink(this.#docPath, created.rel_path),
-        };
-        if (this.#disposed || openSeq !== this.#openSeq) return;
-      }
-      const pending = this.#pendingCreated;
-      const expectedSession = this.#sessionId;
-      const linked = await editorSession.edit(
-        this.#docId,
-        (state) =>
-          buildSetRoughSpec(state, this.#blockIndex, pending.link, {
-            expectedRough: this.#expectedRoughRaw,
-            underlayPath: this.#underlayRaw,
-          }),
-        () => project.session === expectedSession,
-      );
-      if (this.#disposed || openSeq !== this.#openSeq) {
-        if (linked) {
-          this.#lastLinkedRelPath = pending.relPath;
-          this.#lastLinkedId = pending.id;
-          this.#lastSavedRelPath = null;
-          this.#lastSavedHash = pending.revHash;
-          this.#pendingCreated = null;
-        }
-        return;
-      }
-      if (!linked) {
-        this.errorMessage = t('storyboard.sketchRelinkFailed');
-        return;
-      }
-      this.relPath = pending.relPath;
-      this.#expectedHash = pending.revHash;
-      this.#expectedRoughRaw = pending.link;
+      this.relPath = linked.relPath;
+      this.#expectedHash = linked.revHash;
+      this.#meta.expectedRoughRaw = linked.link;
       this.refCount = 1;
-      this.#pendingCreated = null;
       this.#needsDocFlush = true;
-      snapshot.id = pending.id;
-      if (this.doc) this.doc = { ...this.doc, id: pending.id };
+      snapshot.id = linked.id;
+      if (this.doc) this.doc = { ...this.doc, id: linked.id };
     }
-
     if (!this.relPath || !this.#expectedHash) return;
-    const targetRel = this.relPath;
-    const expectedHash = this.#expectedHash;
-    const res = await ipc.storyboardSketchSave(targetRel, snapshot, expectedHash);
-    this.#lastSavedGen = genAtStart;
-    this.#lastSavedRelPath = targetRel;
-    this.#lastSavedHash = res.rev_hash;
-    storyboardStore.updateSketchPreview(targetRel, res.rev_hash, snapshot);
+    const nextHash = await ops.saveSketchToDisk(this.relPath, snapshot, this.#expectedHash, genAtStart, this.#trackers);
     if (this.#disposed || openSeq !== this.#openSeq) return;
-    this.#expectedHash = res.rev_hash;
+    this.#expectedHash = nextHash;
     this.errorMessage = null;
     this.#recoveredHash = null;
     this.#discardUntil = 0;
-    if (this.#editGen === genAtStart) {
-      this.dirty = false;
-    }
+    if (this.#editGen === genAtStart) this.dirty = false;
   }
 
   async #backupRecovery(): Promise<'already' | 'saved' | 'failed'> {
-    const targetRel = this.relPath ?? this.#pendingCreated?.relPath ?? null;
-    if (!this.doc || !targetRel) return 'failed';
-    const recDoc =
-      !this.doc.id && this.#pendingCreated
-        ? { ...this.doc, id: this.#pendingCreated.id }
-        : this.doc;
-    const currentHash = canonicalSketchHash(recDoc);
-    if (currentHash === this.#recoveredHash) return 'already';
-    try {
-      const savedTo = await ipc.storyboardSketchKeepRecovery(targetRel, recDoc);
-      this.#recoveredHash = currentHash;
-      this.recoveryCopies = [
-        ...this.recoveryCopies.filter((c) => c.path !== savedTo),
-        { path: savedTo, name: savedTo.split('/').pop() ?? savedTo },
-      ];
-      return 'saved';
-    } catch {
-      return 'failed';
+    const out = await ops.backupSketchRecovery(this.doc, this.relPath, this.#trackers, this.#recoveredHash);
+    if (out.status !== 'saved') return out.status;
+    this.#recoveredHash = out.hash;
+    this.recoveryCopies = [...this.recoveryCopies.filter((c) => c.path !== out.entry.path), out.entry];
+    return 'saved';
+  }
+
+  async #handleSaveError(err: unknown): Promise<void> {
+    if (err instanceof KalemError && err.kind === 'conflict' && this.relPath) {
+      ops.toastRecoveryIfSaved(await this.#backupRecovery());
+      this.liveConflict = true;
+      const meta = await ops.readLiveConflictDiskMeta(this.relPath);
+      if (meta) {
+        this.liveConflictDiskHash = meta.revHash;
+        this.conflictCopies = meta.conflictCopies;
+        this.recoveryCopies = meta.recoveryCopies;
+      }
+      return;
     }
+    this.errorMessage = err instanceof Error ? err.message : String(err);
+    ops.toastRecoveryIfSaved(await this.#backupRecovery());
   }
 
   async #runSaveQueue(): Promise<boolean> {
@@ -886,258 +441,103 @@ export class SketchSession {
     this.#cancelTimer();
     let failed = false;
     await this.#enqueue(async () => {
-      while (this.dirty && !this.liveConflict && this.status === 'ready') {
-        this.saving = true;
-        try {
-          await this.#persistOnce();
-          if (this.errorMessage) {
-            failed = true;
-            break;
-          }
-        } catch (err) {
-          failed = true;
-          if (err instanceof KalemError && err.kind === 'conflict' && this.relPath) {
-            const backed = await this.#backupRecovery();
-            if (backed === 'saved') {
-              ui.toast(t('storyboard.sketchRecoverySaved'), 'warn', { key: 'sketch-recovery' });
-            }
-            this.liveConflict = true;
-            try {
-              const disk = await ipc.storyboardSketchRead(this.relPath);
-              if (disk.status === 'loaded') {
-                this.liveConflictDiskHash = disk.rev_hash;
-                this.conflictCopies = disk.conflict_copies;
-                this.recoveryCopies = disk.recovery_copies;
-              }
-            } catch {
-            }
-          } else {
-            this.errorMessage = err instanceof Error ? err.message : String(err);
-            const backed = await this.#backupRecovery();
-            if (backed === 'saved') {
-              ui.toast(t('storyboard.sketchRecoverySaved'), 'warn', { key: 'sketch-recovery' });
-            }
-          }
-          break;
-        } finally {
-          this.saving = false;
-        }
-      }
+      failed = await ops.drainSaveQueueLoop({
+        shouldContinue: () => this.dirty && !this.liveConflict && this.status === 'ready',
+        setSaving: (v) => { this.saving = v; },
+        persistOnce: () => this.#persistOnce(),
+        hasError: () => Boolean(this.errorMessage),
+        onError: (err) => this.#handleSaveError(err),
+      });
     });
     return !failed && !this.dirty && !this.liveConflict;
   }
 
+  async #settleCleanFlush(): Promise<boolean> {
+    const needed = this.#needsDocFlush;
+    this.#needsDocFlush = false;
+    await ops.flushLinkedMarkdownIfNeeded(this.#meta.docId, needed);
+    this.#recoveredHash = null;
+    this.#discardUntil = 0;
+    return true;
+  }
+
+  async #runFlush(opts: SketchFlushOptions): Promise<boolean> {
+    if (this.status !== 'ready' || !this.doc) return true;
+    this.#cancelTimer();
+    if (!this.dirty && !this.#inflight) return this.#settleCleanFlush();
+    if (this.#inflight) await this.#inflight.catch(() => {});
+    if (this.dirty && !this.liveConflict) await this.#runSaveQueue();
+    if (!this.dirty && !this.liveConflict && !this.errorMessage) return this.#settleCleanFlush();
+
+    const backed = await this.#backupRecovery();
+    ops.toastRecoveryIfSaved(backed);
+    if (this.relPath && (backed === 'already' || backed === 'saved')) return true;
+    const verdict = ops.evaluateDiscardClose(opts, this.#discardUntil, DISCARD_WINDOW_MS);
+    this.#discardUntil = verdict.nextDiscardUntil;
+    return verdict.allow;
+  }
+
   async flush(opts: SketchFlushOptions = {}): Promise<boolean> {
-    const closing = opts.closing ?? false;
-    const allowDiscard = opts.allowDiscard ?? false;
-
-    const run = async (): Promise<boolean> => {
-      if (this.status !== 'ready' || !this.doc) return true;
-      this.#cancelTimer();
-
-      if (!this.dirty && !this.#inflight) {
-        if (this.#needsDocFlush && this.#docId) {
-          this.#needsDocFlush = false;
-          await editorSession.flush(this.#docId, { force: true }).catch(() => false);
-        }
-        this.#recoveredHash = null;
-        this.#discardUntil = 0;
-        return true;
-      }
-
-      if (this.#inflight) {
-        await this.#inflight.catch(() => {});
-      }
-
-      if (this.dirty && !this.liveConflict) {
-        await this.#runSaveQueue();
-      }
-
-      if (!this.dirty && !this.liveConflict && !this.errorMessage) {
-        if (this.#needsDocFlush && this.#docId) {
-          this.#needsDocFlush = false;
-          await editorSession.flush(this.#docId, { force: true }).catch(() => false);
-        }
-        this.#recoveredHash = null;
-        this.#discardUntil = 0;
-        return true;
-      }
-
-      const backed = await this.#backupRecovery();
-      if (backed === 'saved') {
-        ui.toast(t('storyboard.sketchRecoverySaved'), 'warn', { key: 'sketch-recovery' });
-      }
-      if (this.relPath && (backed === 'already' || backed === 'saved')) {
-        return true;
-      }
-
-      if (closing && allowDiscard) {
-        if (Date.now() <= this.#discardUntil) {
-          this.#discardUntil = 0;
-          return true;
-        }
-        this.#discardUntil = Date.now() + DISCARD_WINDOW_MS;
-        const msg = t('storyboard.sketchCloseRefused');
-        if (opts.onCloseRefused) opts.onCloseRefused(msg);
-        else ui.toast(msg, 'error', { key: 'sketch-close-refused' });
-        return false;
-      }
-      return false;
-    };
-
-    const p = run();
-    if (closing) {
-      this.#closingFlush = p;
-      const tracked = trackClosingFlush(p);
-      try {
-        return await tracked;
-      } finally {
-        if (this.#closingFlush === p) this.#closingFlush = null;
-      }
+    const p = this.#runFlush(opts);
+    if (!opts.closing) return p;
+    this.#closingFlush = p;
+    const tracked = ops.trackClosingFlush(p);
+    try {
+      return await tracked;
+    } finally {
+      if (this.#closingFlush === p) this.#closingFlush = null;
     }
-    return p;
+  }
+
+  async #runResolution(
+    action: (relPath: string, isActive: () => boolean) => Promise<SketchReadResult | null>,
+  ): Promise<boolean> {
+    if (!this.relPath || this.resolving) return false;
+    this.#cancelTimer();
+    this.resolving = true;
+    let ok = false;
+    const openSeq = this.#openSeq;
+    const isActive = () => Boolean(this.relPath && !this.#disposed && openSeq === this.#openSeq);
+    try {
+      await this.#enqueue(async () => {
+        ok = await ops.runResolutionBody({
+          isActive,
+          setSaving: (v) => { this.saving = v; },
+          run: () => action(this.relPath!, isActive),
+          onSuccess: (res) => {
+            this.liveConflict = this.dirty = false;
+            this.liveConflictDiskHash = this.errorMessage = this.#recoveredHash = null;
+            this.#discardUntil = 0;
+            this.#applyLoaded(this.relPath!, res, true);
+          },
+          onError: (msg) => { this.errorMessage = msg; },
+        });
+      });
+    } finally {
+      this.resolving = false;
+    }
+    return ok;
   }
 
   async resolveLive(mode: CombineMode): Promise<boolean> {
-    if (!this.relPath || !this.doc || this.resolving) return false;
-    this.#cancelTimer();
-    this.resolving = true;
-    let ok = false;
-    const openSeq = this.#openSeq;
-    try {
-      await this.#enqueue(async () => {
-        if (!this.relPath || !this.doc || this.#disposed || openSeq !== this.#openSeq) return;
-        this.saving = true;
-        try {
-          let diskHash = this.liveConflictDiskHash;
-          if (!diskHash) {
-            const read = await ipc.storyboardSketchRead(this.relPath);
-            if (this.#disposed || openSeq !== this.#openSeq || read.status !== 'loaded') return;
-            diskHash = read.rev_hash;
-          }
-          const res = await ipc.storyboardSketchResolveLive(this.relPath, this.doc, diskHash, mode);
-          if (this.#disposed || openSeq !== this.#openSeq) return;
-          this.doc = cloneSketchDoc(res.sketch);
-          this.#expectedHash = res.rev_hash;
-          this.refCount = res.ref_count;
-          this.conflictCopies = res.conflict_copies;
-          this.recoveryCopies = res.recovery_copies;
-          this.missingRelPath = null;
-          this.status = 'ready';
-          this.liveConflict = false;
-          this.liveConflictDiskHash = null;
-          this.dirty = false;
-          this.errorMessage = null;
-          this.#recoveredHash = null;
-          this.#discardUntil = 0;
-          this.#history.clear();
-          this.#syncHistoryFlags();
-          this.renderRev++;
-          storyboardStore.updateSketchPreview(this.relPath, res.rev_hash, res.sketch);
-          ok = true;
-        } catch (e) {
-          if (!this.#disposed && openSeq === this.#openSeq) {
-            this.errorMessage = e instanceof Error ? e.message : String(e);
-          }
-        } finally {
-          this.saving = false;
-        }
-      });
-    } finally {
-      this.resolving = false;
-    }
-    return ok;
+    return this.doc
+      ? this.#runResolution((relPath, isActive) =>
+          this.doc
+            ? ops.resolveLiveSketchIpc(relPath, this.doc, this.liveConflictDiskHash, mode, isActive)
+            : Promise.resolve(null),
+        )
+      : false;
   }
 
   async resolveConflictCopy(conflictId: string, mode: CombineMode): Promise<boolean> {
-    if (!this.relPath || this.resolving) return false;
-    this.#cancelTimer();
-    this.resolving = true;
-    let ok = false;
-    const openSeq = this.#openSeq;
-    try {
-      await this.#enqueue(async () => {
-        if (!this.relPath || this.#disposed || openSeq !== this.#openSeq) return;
-        this.saving = true;
-        try {
-          const local = this.dirty && this.doc ? this.doc : null;
-          const res = await ipc.storyboardSketchCombine(this.relPath, conflictId, null, mode, local);
-          if (this.#disposed || openSeq !== this.#openSeq) return;
-          this.doc = cloneSketchDoc(res.sketch);
-          this.#expectedHash = res.rev_hash;
-          this.refCount = res.ref_count;
-          this.conflictCopies = res.conflict_copies;
-          this.recoveryCopies = res.recovery_copies;
-          this.missingRelPath = null;
-          this.status = 'ready';
-          this.liveConflict = false;
-          this.liveConflictDiskHash = null;
-          this.dirty = false;
-          this.errorMessage = null;
-          this.#recoveredHash = null;
-          this.#discardUntil = 0;
-          this.#history.clear();
-          this.#syncHistoryFlags();
-          this.renderRev++;
-          storyboardStore.updateSketchPreview(this.relPath, res.rev_hash, res.sketch);
-          ok = true;
-        } catch (e) {
-          if (!this.#disposed && openSeq === this.#openSeq) {
-            this.errorMessage = e instanceof Error ? e.message : String(e);
-          }
-        } finally {
-          this.saving = false;
-        }
-      });
-    } finally {
-      this.resolving = false;
-    }
-    return ok;
+    return this.#runResolution((relPath) =>
+      ipc.storyboardSketchCombine(relPath, conflictId, null, mode, this.dirty && this.doc ? this.doc : null),
+    );
   }
 
   async combineRecovery(recoveryName: string): Promise<boolean> {
-    if (!this.relPath || this.resolving) return false;
-    this.#cancelTimer();
-    this.resolving = true;
-    let ok = false;
-    const openSeq = this.#openSeq;
-    try {
-      await this.#enqueue(async () => {
-        if (!this.relPath || this.#disposed || openSeq !== this.#openSeq) return;
-        this.saving = true;
-        try {
-          const local = this.dirty && this.doc ? this.doc : null;
-          const res = await ipc.storyboardSketchCombineRecovery(this.relPath, recoveryName, local);
-          if (this.#disposed || openSeq !== this.#openSeq) return;
-          this.doc = cloneSketchDoc(res.sketch);
-          this.#expectedHash = res.rev_hash;
-          this.refCount = res.ref_count;
-          this.conflictCopies = res.conflict_copies;
-          this.recoveryCopies = res.recovery_copies;
-          this.missingRelPath = null;
-          this.status = 'ready';
-          this.liveConflict = false;
-          this.liveConflictDiskHash = null;
-          this.dirty = false;
-          this.errorMessage = null;
-          this.#recoveredHash = null;
-          this.#discardUntil = 0;
-          this.#history.clear();
-          this.#syncHistoryFlags();
-          this.renderRev++;
-          storyboardStore.updateSketchPreview(this.relPath, res.rev_hash, res.sketch);
-          ok = true;
-        } catch (e) {
-          if (!this.#disposed && openSeq === this.#openSeq) {
-            this.errorMessage = e instanceof Error ? e.message : String(e);
-          }
-        } finally {
-          this.saving = false;
-        }
-      });
-    } finally {
-      this.resolving = false;
-    }
-    return ok;
+    return this.#runResolution((relPath) =>
+      ipc.storyboardSketchCombineRecovery(relPath, recoveryName, this.dirty && this.doc ? this.doc : null),
+    );
   }
 }

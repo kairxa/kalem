@@ -54,15 +54,14 @@
     }
   },
   "file_lines": {
-    "src-tauri/src/core/fs.rs": 1144,
+    "src-tauri/src/core/fs.rs": 1143,
     "src-tauri/src/core/git.rs": 1004,
     "src-tauri/src/core/packs.rs": 1137,
-    "src-tauri/src/core/project/conflicts/resolve.rs": 1014,
-    "src-tauri/src/core/project/history.rs": 1181,
-    "src-tauri/src/core/project/mod.rs": 1746,
+    "src-tauri/src/core/project/history.rs": 1171,
+    "src-tauri/src/core/project/mod.rs": 1745,
     "src-tauri/src/core/project/syncapply/apply.rs": 1541,
     "src-tauri/src/core/sync_model.rs": 1020,
-    "src-tauri/src/core/volatile_fs.rs": 1243,
+    "src-tauri/src/core/volatile_fs.rs": 1241,
     "src/lib/ai/components/AiSettings.svelte": 1206
   }
 }

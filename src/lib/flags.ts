@@ -12,11 +12,6 @@ const FLAGS = {
     purpose: 'Proves the registry works; no behaviour reads it.',
     removeBy: 'kept as the registry contract fixture for flag unit tests.',
   },
-  storyboardCanvas: {
-    default: false,
-    purpose: 'Gates the Storyboard Name Pad sketch canvas launch controls until C4.',
-    removeBy: 'v0.2.x release',
-  },
 } as const satisfies Record<string, FlagDef>;
 
 export type FlagName = keyof typeof FLAGS;

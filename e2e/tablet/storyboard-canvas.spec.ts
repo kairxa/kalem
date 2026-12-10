@@ -13,11 +13,6 @@ import {
 } from '../helpers/sketch';
 import { ui } from '../helpers/ui';
 
-test.skip(
-  process.env.VITE_KALEM_FLAG_STORYBOARDCANVAS !== '1' || process.env.KALEM_E2E_DEV_SERVER !== '1',
-  'storyboardCanvas flag requires dev server until C4',
-);
-
 test.describe('Tablet 2x DPR Storyboard Canvas crosshair & isolation', () => {
   test.use({ deviceScaleFactor: 2 });
 

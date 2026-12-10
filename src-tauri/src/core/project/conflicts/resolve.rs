@@ -1,10 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use super::super::format::{
-    CONFLICTS_DIR, FOLDER_FILE, FolderFile, PROJECT_FILE, RECOVERY_DIR, from_yaml,
-};
+use super::super::format::{CONFLICTS_DIR, FOLDER_FILE, FolderFile, PROJECT_FILE, from_yaml};
 use super::super::{Disk, Inner, Shared, frontmatter, naming};
-use super::{Sidecar, bytes_id, file_id, followed, join, list, split};
+use super::{Sidecar, bytes_id, file_id, followed, join, keep_recovery, list, split};
 use crate::core::diff::diff;
 use crate::core::model::{
     CheckpointReason, ConflictArrival, ConflictCompare, ConflictDetail, ConflictFileKind,
@@ -479,51 +477,6 @@ fn unsafe_target() -> Error {
     Error::Invalid("the copy has no safe place to write".into())
 }
 
-fn sync_directory(disk: &Disk, dir: &str) -> Result<()> {
-    let absolute = disk.checked_abs(dir)?;
-    disk.fs
-        .sync_dir(&absolute)
-        .map_err(|error| super::super::io_err(&absolute, error))
-}
-
-pub(crate) fn keep_recovery(disk: &mut Disk, id: &str, bytes: &[u8]) -> Result<String> {
-    if !safe_path(disk, RECOVERY_DIR)? {
-        return Err(unsafe_target());
-    }
-    disk.mkdir(RECOVERY_DIR)?;
-    let (stem, ext) = match id.rfind('.') {
-        Some(i) if i > 0 => id.split_at(i),
-        _ => (id, ""),
-    };
-    let (path, existing) = (1..)
-        .find_map(|n| {
-            let name = if n == 1 {
-                id.to_string()
-            } else {
-                format!("{stem}-{n}{ext}")
-            };
-            let path = join(RECOVERY_DIR, &name);
-            let found = safe_path(disk, &path).and_then(|safe| {
-                if safe {
-                    disk.read_opt(&path)
-                } else {
-                    Ok(Some(Vec::new()))
-                }
-            });
-            match found {
-                Ok(Some(found)) if found != bytes || disk.is_link(&path).unwrap_or(true) => None,
-                other => Some((path, other)),
-            }
-        })
-        .expect("a free recovery name");
-    if existing?.is_none() {
-        disk.write(&path, bytes)?;
-    }
-    sync_directory(disk, RECOVERY_DIR)?;
-    sync_directory(disk, ".kalem")?;
-    Ok(path)
-}
-
 fn discard_preparation(g: &mut Inner, id: &str) -> Result<()> {
     remove_if_present(&mut g.disk, &journal_path(id))?;
     sync_directory(&g.disk, CONFLICTS_DIR)?;
@@ -983,31 +936,11 @@ impl Shared {
         drop(slot);
         self.emit_codex();
         if progress.info.kind == ConflictFileKind::Sketch {
-            let (assets, sketch_event) = {
-                let mut g = self.inner();
-                g.sketch_underlays.remove(&progress.info.path);
-                g.asset_probes.remove(&progress.info.path);
-                let assets = g.assets_list().ok();
-                let rev_hash = progress.after.clone().or_else(|| {
-                    g.disk
-                        .read_opt(&progress.info.path)
-                        .ok()
-                        .flatten()
-                        .map(|b| crate::core::store::hash(&b))
-                });
-                let ev = rev_hash.map(|rev_hash| crate::core::model::SketchSavedEvent {
-                    path: progress.info.path.clone(),
-                    rev_hash,
-                });
-                (assets, ev)
-            };
-            if let Some(assets) = assets {
-                self.emit(CoreEvent::Assets(assets));
-            }
-            if let Some(ev) = sketch_event {
-                self.emit(CoreEvent::SketchSaved(ev));
-            }
-            self.emit(CoreEvent::Conflicts(list.conflicts.clone()));
+            self.emit_sketch_conflict_resolved(
+                &progress.info.path,
+                progress.after.as_deref(),
+                list.conflicts.clone(),
+            );
         }
         Ok(if finished {
             ConflictOutcome::Applied { list, result }
@@ -1108,4 +1041,11 @@ fn keep_id(theirs: &[u8], mine: Option<&[u8]>) -> Result<Vec<u8>> {
             .unwrap_or_else(|| [new.to_block().as_slice(), split.body].concat())
     };
     Ok(bytes)
+}
+
+pub(super) fn sync_directory(disk: &Disk, dir: &str) -> Result<()> {
+    let absolute = disk.checked_abs(dir)?;
+    disk.fs
+        .sync_dir(&absolute)
+        .map_err(|error| super::super::io_err(&absolute, error))
 }

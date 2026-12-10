@@ -3,7 +3,7 @@ import type { SketchDoc } from '../ipc/types/SketchDoc';
 import type { SketchFrame } from '../ipc/types/SketchFrame';
 import type { SketchSize } from '../ipc/types/SketchSize';
 import type { SketchStroke } from '../ipc/types/SketchStroke';
-import { SKETCH_PALETTE, SKETCH_PAPER, underlayRect } from './sketch';
+import { MAX_FRAMES, MAX_STROKES, MAX_TOTAL_POINTS, SKETCH_PALETTE, SKETCH_PAPER, underlayRect } from './sketch';
 
 const FRAME_STROKE_WIDTH = 3.5;
 const FRAME_COLOR_HEX = SKETCH_PALETTE.black;
@@ -43,12 +43,10 @@ function unitVec(dx: number, dy: number): [number, number] {
   return len > EPS ? [dx / len, dy / len] : [1.0, 0.0];
 }
 
-export function strokeRibbonPolygon(
+function cleanRibbonPoints(
   pts: readonly [number, number, number][],
   size: SketchSize,
-): StrokeShape {
-  if (!pts.length) return { kind: 'empty' };
-
+): [number, number, number][] {
   const clean: [number, number, number][] = [];
   for (const pt of pts) {
     if (!Array.isArray(pt) || pt.length < 3) continue;
@@ -58,48 +56,48 @@ export function strokeRibbonPolygon(
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(p)) continue;
     const r = radiusAt(size, p);
     const last = clean[clean.length - 1];
-    if (last) {
-      const dx = x - last[0];
-      const dy = y - last[1];
-      if (dx * dx + dy * dy < EPS * EPS) {
-        if (r > last[2]) last[2] = r;
-        continue;
-      }
+    if (last && (x - last[0]) ** 2 + (y - last[1]) ** 2 < EPS * EPS) {
+      if (r > last[2]) last[2] = r;
+      continue;
     }
     clean.push([x, y, r]);
   }
+  return clean;
+}
 
+function tangentAt(clean: readonly [number, number, number][], i: number): [number, number] {
+  const n = clean.length;
+  if (i === 0) return unitVec(clean[1][0] - clean[0][0], clean[1][1] - clean[0][1]);
+  if (i === n - 1) return unitVec(clean[n - 1][0] - clean[n - 2][0], clean[n - 1][1] - clean[n - 2][1]);
+  const [ix, iy] = unitVec(clean[i][0] - clean[i - 1][0], clean[i][1] - clean[i - 1][1]);
+  const [ox, oy] = unitVec(clean[i + 1][0] - clean[i][0], clean[i + 1][1] - clean[i][1]);
+  const slen = Math.hypot(ix + ox, iy + oy);
+  return slen > EPS ? [(ix + ox) / slen, (iy + oy) / slen] : [ox, oy];
+}
+
+function pushCapArc(poly: [number, number][], center: [number, number, number], startAngle: number): void {
+  for (let step = 1; step < CAP_STEPS; step++) {
+    const theta = startAngle - (Math.PI * step) / CAP_STEPS;
+    poly.push([center[0] + Math.cos(theta) * center[2], center[1] + Math.sin(theta) * center[2]]);
+  }
+}
+
+export function strokeRibbonPolygon(
+  pts: readonly [number, number, number][],
+  size: SketchSize,
+): StrokeShape {
+  if (!pts.length) return { kind: 'empty' };
+  const clean = cleanRibbonPoints(pts, size);
   if (!clean.length) return { kind: 'empty' };
   if (clean.length === 1) {
     return { kind: 'circle', cx: clean[0][0], cy: clean[0][1], r: clean[0][2] };
   }
 
-  const n = clean.length;
   const left: [number, number][] = [];
   const right: [number, number][] = [];
   const normals: [number, number][] = [];
-
-  for (let i = 0; i < n; i++) {
-    let tx: number;
-    let ty: number;
-    if (i === 0) {
-      [tx, ty] = unitVec(clean[1][0] - clean[0][0], clean[1][1] - clean[0][1]);
-    } else if (i === n - 1) {
-      [tx, ty] = unitVec(clean[n - 1][0] - clean[n - 2][0], clean[n - 1][1] - clean[n - 2][1]);
-    } else {
-      const [ix, iy] = unitVec(clean[i][0] - clean[i - 1][0], clean[i][1] - clean[i - 1][1]);
-      const [ox, oy] = unitVec(clean[i + 1][0] - clean[i][0], clean[i + 1][1] - clean[i][1]);
-      const sx = ix + ox;
-      const sy = iy + oy;
-      const slen = Math.hypot(sx, sy);
-      if (slen > EPS) {
-        tx = sx / slen;
-        ty = sy / slen;
-      } else {
-        tx = ox;
-        ty = oy;
-      }
-    }
+  for (let i = 0; i < clean.length; i++) {
+    const [tx, ty] = tangentAt(clean, i);
     const nx = -ty;
     const ny = tx;
     const r = clean[i][2];
@@ -109,25 +107,10 @@ export function strokeRibbonPolygon(
   }
 
   const poly: [number, number][] = [...left];
-
-  const end = clean[n - 1];
-  const endAngle = Math.atan2(normals[n - 1][1], normals[n - 1][0]);
-  for (let step = 1; step < CAP_STEPS; step++) {
-    const theta = endAngle - (Math.PI * step) / CAP_STEPS;
-    poly.push([end[0] + Math.cos(theta) * end[2], end[1] + Math.sin(theta) * end[2]]);
-  }
-
-  for (let i = right.length - 1; i >= 0; i--) {
-    poly.push(right[i]);
-  }
-
-  const start = clean[0];
-  const startAngle = Math.atan2(-normals[0][1], -normals[0][0]);
-  for (let step = 1; step < CAP_STEPS; step++) {
-    const theta = startAngle - (Math.PI * step) / CAP_STEPS;
-    poly.push([start[0] + Math.cos(theta) * start[2], start[1] + Math.sin(theta) * start[2]]);
-  }
-
+  const last = clean.length - 1;
+  pushCapArc(poly, clean[last], Math.atan2(normals[last][1], normals[last][0]));
+  for (let i = right.length - 1; i >= 0; i--) poly.push(right[i]);
+  pushCapArc(poly, clean[0], Math.atan2(-normals[0][1], -normals[0][0]));
   return { kind: 'polygon', vertices: poly };
 }
 
@@ -281,6 +264,90 @@ function drawLayerToCanvas(
   ctx.restore();
 }
 
+function isValidPreviewShape(parsed: Partial<SketchDoc>): parsed is SketchDoc {
+  if (parsed?.v !== 1 || !Array.isArray(parsed.vb) || parsed.vb.length !== 2) return false;
+  const vbW = Number(parsed.vb[0]);
+  const vbH = Number(parsed.vb[1]);
+  if (!Number.isFinite(vbW) || !Number.isFinite(vbH) || vbW <= 0 || vbH <= 0) return false;
+  if (!parsed.layers?.rough || !parsed.layers?.ink) return false;
+  if (!Array.isArray(parsed.strokes) || !Array.isArray(parsed.frames)) return false;
+  return parsed.strokes.length <= MAX_STROKES && parsed.frames.length <= MAX_FRAMES;
+}
+
+function previewPointsWithinCap(strokes: readonly SketchStroke[]): boolean {
+  let totalPts = 0;
+  for (const s of strokes) {
+    if (!s || !Array.isArray(s.pts)) return false;
+    totalPts += s.pts.length;
+    if (totalPts > MAX_TOTAL_POINTS) return false;
+  }
+  return true;
+}
+
+export function parseSketchPreview(
+  raw: string | null,
+): { uri: string; strokes: number; frames: number } | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<SketchDoc>;
+    if (!isValidPreviewShape(parsed) || !previewPointsWithinCap(parsed.strokes)) return null;
+    return {
+      uri: sketchToSvgDataUri(parsed),
+      strokes: parsed.strokes.length,
+      frames: parsed.frames.length,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function drawCanvasUnderlay(
+  ctx: CanvasRenderingContext2D,
+  vbW: number,
+  vbH: number,
+  sketch: SketchDoc,
+  img: HTMLImageElement | null,
+): void {
+  if (!img || img.naturalWidth <= 0 || img.naturalHeight <= 0) return;
+  if (!sketch.underlay || !sketch.underlay_visible || sketch.underlay_opacity <= 0) return;
+  const r = underlayRect(vbW, vbH, img.naturalWidth, img.naturalHeight);
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, sketch.underlay_opacity / 100));
+  ctx.drawImage(img, r.x, r.y, r.w, r.h);
+  ctx.restore();
+}
+
+function drawCanvasGuides(
+  ctx: CanvasRenderingContext2D,
+  vbW: number,
+  vbH: number,
+  kind: SketchDoc['kind'],
+): void {
+  const trim = 60;
+  const safe = 110;
+  if (vbW <= trim * 2 || vbH <= trim * 2) return;
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  ctx.strokeStyle = GUIDE_COLOR_HEX;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(trim, trim, vbW - trim * 2, vbH - trim * 2);
+  if (vbW > safe * 2 && vbH > safe * 2) {
+    ctx.lineWidth = 1;
+    ctx.setLineDash([8, 6]);
+    ctx.strokeRect(safe, safe, vbW - safe * 2, vbH - safe * 2);
+    ctx.setLineDash([]);
+  }
+  if (kind === 'spread') {
+    const mid = Math.floor(vbW / 2);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(mid, 0);
+    ctx.lineTo(mid, vbH);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function renderSketchToCanvas(
   ctx: CanvasRenderingContext2D,
   canvasWidth: number,
@@ -296,62 +363,18 @@ export function renderSketchToCanvas(
   ctx.fillStyle = opts.paperColor;
   ctx.fillRect(0, 0, vbW, vbH);
 
-  if (
-    opts.underlayImage &&
-    opts.underlayImage.naturalWidth > 0 &&
-    opts.underlayImage.naturalHeight > 0 &&
-    sketch.underlay &&
-    sketch.underlay_visible &&
-    sketch.underlay_opacity > 0
-  ) {
-    const r = underlayRect(vbW, vbH, opts.underlayImage.naturalWidth, opts.underlayImage.naturalHeight);
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, sketch.underlay_opacity / 100));
-    ctx.drawImage(opts.underlayImage, r.x, r.y, r.w, r.h);
-    ctx.restore();
-  }
+  drawCanvasUnderlay(ctx, vbW, vbH, sketch, opts.underlayImage);
+  if (opts.showGuides) drawCanvasGuides(ctx, vbW, vbH, sketch.kind);
 
-  if (opts.showGuides) {
-    const trim = 60;
-    const safe = 110;
-    ctx.save();
-    ctx.globalAlpha = 0.22;
-    ctx.strokeStyle = GUIDE_COLOR_HEX;
-    if (vbW > trim * 2 && vbH > trim * 2) {
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(trim, trim, vbW - trim * 2, vbH - trim * 2);
-      if (vbW > safe * 2 && vbH > safe * 2) {
-        ctx.lineWidth = 1;
-        ctx.setLineDash([8, 6]);
-        ctx.strokeRect(safe, safe, vbW - safe * 2, vbH - safe * 2);
-        ctx.setLineDash([]);
-      }
-      if (sketch.kind === 'spread') {
-        const mid = Math.floor(vbW / 2);
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(mid, 0);
-        ctx.lineTo(mid, vbH);
-        ctx.stroke();
-      }
+  for (const layerId of ['rough', 'ink'] as const) {
+    const layer = sketch.layers[layerId];
+    if (layer.visible && layer.opacity > 0) {
+      drawLayerToCanvas(
+        ctx,
+        sketch.strokes.filter((s) => s.layer === layerId),
+        sketch.frames.filter((f) => f.layer === layerId),
+        layer.opacity,
+      );
     }
-    ctx.restore();
-  }
-
-  if (sketch.layers.rough.visible && sketch.layers.rough.opacity > 0) {
-    drawLayerToCanvas(
-      ctx,
-      sketch.strokes.filter((s) => s.layer === 'rough'),
-      sketch.frames.filter((f) => f.layer === 'rough'),
-      sketch.layers.rough.opacity,
-    );
-  }
-  if (sketch.layers.ink.visible && sketch.layers.ink.opacity > 0) {
-    drawLayerToCanvas(
-      ctx,
-      sketch.strokes.filter((s) => s.layer === 'ink'),
-      sketch.frames.filter((f) => f.layer === 'ink'),
-      sketch.layers.ink.opacity,
-    );
   }
 }

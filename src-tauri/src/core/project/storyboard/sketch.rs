@@ -675,6 +675,39 @@ impl Shared {
         outcome_to_loaded(self.storyboard_sketch_read(rel_path)?)
     }
 
+    pub(in crate::core::project) fn emit_sketch_conflict_resolved(
+        &self,
+        path: &str,
+        after: Option<&str>,
+        conflicts: Vec<crate::core::model::ConflictInfo>,
+    ) {
+        let (assets, sketch_event) = {
+            let mut g = self.inner();
+            g.sketch_underlays.remove(path);
+            g.asset_probes.remove(path);
+            let assets = g.assets_list().ok();
+            let rev_hash = after.map(str::to_string).or_else(|| {
+                g.disk
+                    .read_opt(path)
+                    .ok()
+                    .flatten()
+                    .map(|b| crate::core::store::hash(&b))
+            });
+            let ev = rev_hash.map(|rev_hash| SketchSavedEvent {
+                path: path.to_string(),
+                rev_hash,
+            });
+            (assets, ev)
+        };
+        if let Some(assets) = assets {
+            self.emit(CoreEvent::Assets(assets));
+        }
+        if let Some(ev) = sketch_event {
+            self.emit(CoreEvent::SketchSaved(ev));
+        }
+        self.emit(CoreEvent::Conflicts(conflicts));
+    }
+
     pub fn storyboard_export_roughs_to_parent(
         &self,
         doc_id: &str,

@@ -1,17 +1,16 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { resolveAsset } from '../../assets';
-  import { isEnabled } from '../../flags';
   import { t } from '../../i18n';
-  import { ipc, type Resolution, type SketchDoc } from '../../ipc';
+  import { ipc, type Resolution } from '../../ipc';
   import type { ConflictOrder } from '../../ipc/types/ConflictOrder';
   import { conflicts } from '../../stores/conflicts.svelte';
   import { mobile } from '../../mobile/hooks.svelte';
   import { binder } from '../../stores/binder.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
-  import { MAX_FRAMES, MAX_STROKES, MAX_TOTAL_POINTS, SKETCH_PAPER } from '../../storyboard/sketch';
-  import { sketchToSvgDataUri } from '../../storyboard/sketchRender';
+  import { SKETCH_PAPER } from '../../storyboard/sketch';
+  import { parseSketchPreview } from '../../storyboard/sketchRender';
   import Icon from '../ui/Icon.svelte';
   import { listMove, paragraphRows } from '../../stores/history';
   import { countText, formatNumber, stats } from '../../stores/stats.svelte';
@@ -61,43 +60,6 @@
   const same = $derived(!!detail && !sketch && detail.diff.ops.every((op) => op.kind === 'equal'));
   let sketchBusy = $state(false);
 
-  function parseSketchPreview(raw: string | null): { uri: string; strokes: number; frames: number } | null {
-    if (!raw) return null;
-    try {
-      const parsed = JSON.parse(raw) as Partial<SketchDoc>;
-      if (
-        parsed?.v !== 1 ||
-        !Array.isArray(parsed.vb) ||
-        parsed.vb.length !== 2 ||
-        !Number.isFinite(Number(parsed.vb[0])) ||
-        !Number.isFinite(Number(parsed.vb[1])) ||
-        Number(parsed.vb[0]) <= 0 ||
-        Number(parsed.vb[1]) <= 0 ||
-        !parsed.layers?.rough ||
-        !parsed.layers?.ink ||
-        !Array.isArray(parsed.strokes) ||
-        !Array.isArray(parsed.frames)
-      ) {
-        return null;
-      }
-      if (parsed.strokes.length > MAX_STROKES || parsed.frames.length > MAX_FRAMES) return null;
-      let totalPts = 0;
-      for (const s of parsed.strokes) {
-        if (!s || !Array.isArray(s.pts)) return null;
-        totalPts += s.pts.length;
-        if (totalPts > MAX_TOTAL_POINTS) return null;
-      }
-      const doc = parsed as SketchDoc;
-      return {
-        uri: sketchToSvgDataUri(doc),
-        strokes: doc.strokes.length,
-        frames: doc.frames.length,
-      };
-    } catch {
-      return null;
-    }
-  }
-
   const sketchMine = $derived(sketch ? parseSketchPreview(detail?.mine ?? null) : null);
   const sketchTheirs = $derived(sketch ? parseSketchPreview(detail?.theirs ?? null) : null);
 
@@ -121,7 +83,7 @@
   }
 
   async function openConflictInSketch() {
-    if (!detail || detail.info.kind !== 'sketch' || !isEnabled('storyboardCanvas')) return;
+    if (!detail || detail.info.kind !== 'sketch') return;
     const targetRel = detail.info.path;
     const comicRows = binder.rows.filter((r) => r.node.kind === 'doc' && r.node.doc_type === 'comic');
     const { parseStoryboard } = await import('../../storyboard/ast');
@@ -564,16 +526,14 @@
                   >
                     {t('storyboard.sketchCombineBoth')}
                   </button>
-                  {#if isEnabled('storyboardCanvas')}
-                    <button
-                      class="act"
-                      data-testid="conflict-sketch-open"
-                      disabled={conflicts.busy || sketchBusy}
-                      onclick={() => void openConflictInSketch()}
-                    >
-                      {t('storyboard.sketchOpenInSketch')}
-                    </button>
-                  {/if}
+                  <button
+                    class="act"
+                    data-testid="conflict-sketch-open"
+                    disabled={conflicts.busy || sketchBusy}
+                    onclick={() => void openConflictInSketch()}
+                  >
+                    {t('storyboard.sketchOpenInSketch')}
+                  </button>
                 {:else if !folder}
                   <button class="act" data-testid="conflict-merge" disabled={conflicts.busy} onclick={() => void startMerge()}>
                     {t('conflict.merge')}

@@ -1,10 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { resolveAsset } from '../../assets';
-  import { isEnabled } from '../../flags';
   import { t } from '../../i18n';
-  import { ipc } from '../../ipc';
-  import { open } from '../../ipc/dialog';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -20,22 +16,24 @@
     type TargetSnap,
   } from '../../storyboard/inspectorDraft';
   import {
+    hasPreservedPriorConflict,
+    pickRoughForBlock,
+    promptMergePriorConflict,
+    runDeletePageAction,
+    runMergeSpreadAction,
+    runSplitSpreadAction,
+  } from '../../storyboard/inspectorSpread';
+  import {
     blockMutationBlocked,
     buildAddBlockSpec,
-    buildDeleteBlockSpec,
-    buildMergeSpreadSpec,
     buildReorderBlockSpec,
-    buildSplitSpreadSpec,
     buildUpdateBlockSpec,
     extractBlockBodyText,
     type UpdateBlockOutcome,
   } from '../../storyboard/mutations';
-  import { resolveSplitRoughs } from '../../storyboard/mutationsBlock';
-  import { aspectForFormat, isSketchPath, isValidSketchRelPath } from '../../storyboard/sketch';
   import {
     remapReorderIndex,
     storyboardStore,
-    toRelativeRoughLink,
     type InspectorRefusedState,
   } from '../../storyboard/store.svelte';
   import SketchThumb from './SketchThumb.svelte';
@@ -59,8 +57,6 @@
     folioLabel: string;
     onselect: (idx: number | null) => void;
   } = $props();
-
-  const sketchEnabled = isEnabled('storyboardCanvas');
 
   let labelDraft = $state('');
   let bodyDraft = $state('');
@@ -425,14 +421,7 @@
   }
 
   async function pickRough() {
-    if (!block) return;
-    const picked = await open({
-      multiple: false,
-      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tif', 'tiff'] }],
-    });
-    if (typeof picked === 'string' && picked) {
-      await storyboardStore.attachRoughFromPath(docId, block.index, picked);
-    }
+    if (block) await pickRoughForBlock(docId, block.index);
   }
 
   function onDrop(e: DragEvent) {
@@ -484,65 +473,11 @@
     );
   }
 
-  function hasPreservedPriorConflict(a: PageBlock, b: PageBlock): boolean {
-    const check = (blk: PageBlock): boolean => {
-      const active = blk.rough?.path ?? null;
-      const lead = blk.prior_rough_leading?.path ?? null;
-      const trail = blk.prior_rough_trailing?.path ?? null;
-      return Boolean((lead && lead !== active) || (trail && trail !== active));
-    };
-    return check(a) || check(b);
-  }
-
   async function executeMergeSpread(idx: number, a: PageBlock, b: PageBlock) {
-    const aPath = a.rough?.path ?? null;
-    const bPath = b.rough?.path ?? null;
-    const aIsSketch = Boolean(aPath && isSketchPath(aPath));
-    const bIsSketch = Boolean(bPath && isSketchPath(bPath));
-    const aIsRaster = Boolean(aPath && !aIsSketch);
-    const bIsRaster = Boolean(bPath && !bIsSketch);
-
-    let seededRoughLink: string | null = null;
-    if ((aIsSketch || bIsSketch) && !aIsRaster && !bIsRaster) {
-      const leadRel = aPath ? resolveAsset(docPath, aPath) : null;
-      const trailRel = bPath ? resolveAsset(docPath, bPath) : null;
-      try {
-        const created = await ipc.storyboardSketchCreate(
-          'spread',
-          aspectForFormat(format),
-          null,
-          {
-            leading: leadRel && isValidSketchRelPath(leadRel) ? leadRel : null,
-            trailing: trailRel && isValidSketchRelPath(trailRel) ? trailRel : null,
-            is_rtl: format === 'manga',
-          },
-          null,
-        );
-        seededRoughLink = toRelativeRoughLink(docPath, created.rel_path);
-        storyboardStore.updateSketchPreview(created.rel_path, created.rev_hash, created.sketch);
-      } catch (e) {
-        ui.report(e);
-        return;
-      }
-    }
-
-    const ok = await runEdit(
-      (state) =>
-        buildMergeSpreadSpec(state, idx, {
-          roughPath: seededRoughLink,
-          expectedLeadRough: aPath,
-          expectedTrailRough: bPath,
-        }),
-      [idx, idx + 1],
-    );
-    if (ok) {
-      storyboardStore.remapHeldDrafts(docId, (i) =>
-        i === idx || i === idx + 1 ? null : i > idx + 1 ? i - 1 : i,
-      );
+    await runMergeSpreadAction(docId, docPath, format, idx, a, b, runEdit, (nextIdx) => {
       resetDraftState(false);
-      onselect(idx);
-      if (seededRoughLink) void storyboardStore.refreshRoughs();
-    }
+      onselect(nextIdx);
+    });
   }
 
   async function mergeSpread() {
@@ -550,42 +485,17 @@
     const idx = block.index;
     const nextBlock = parsed.blocks[idx + 1];
     if (!nextBlock) return;
-    if (
-      bodyRefused !== null ||
-      Boolean(storyboardStore.getHeldDraft(docId, idx + 1, nextBlock.kind))
-    ) {
+    if (bodyRefused !== null || Boolean(storyboardStore.getHeldDraft(docId, idx + 1, nextBlock.kind))) {
       ui.toast(t('storyboard.errBodySaveBlocked'), 'warn');
       return;
     }
     if (hasPreservedPriorConflict(block, nextBlock)) {
       const a = block;
       const b = nextBlock;
-      ui.confirm = {
-        title: t('storyboard.mergePriorWarnTitle'),
-        items: [],
-        more: 0,
-        note: t('storyboard.mergePriorWarnNote'),
-        ok: t('storyboard.mergeSpread'),
-        tone: 'danger',
-        run: () => void executeMergeSpread(idx, a, b),
-      };
+      promptMergePriorConflict(() => void executeMergeSpread(idx, a, b));
       return;
     }
     await executeMergeSpread(idx, block, nextBlock);
-  }
-
-  async function readSketchUnderlayLink(rawRoughPath: string | null): Promise<string | null> {
-    if (!rawRoughPath || !isSketchPath(rawRoughPath)) return null;
-    const resolved = resolveAsset(docPath, rawRoughPath);
-    if (!resolved || !isValidSketchRelPath(resolved)) return null;
-    try {
-      const outcome = await ipc.storyboardSketchRead(resolved);
-      if (outcome.status === 'loaded' && outcome.sketch.underlay) {
-        return toRelativeRoughLink(docPath, `_assets/roughs/${outcome.sketch.underlay}`);
-      }
-    } catch {
-    }
-    return null;
   }
 
   async function splitSpread() {
@@ -594,28 +504,18 @@
       ui.toast(t('storyboard.errBodySaveBlocked'), 'warn');
       return;
     }
-    const idx = block.index;
-    const { p1Rough, p2Rough } = resolveSplitRoughs(block);
-    const [p1Underlay, p2Underlay] = await Promise.all([
-      readSketchUnderlayLink(p1Rough),
-      readSketchUnderlayLink(p2Rough),
-    ]);
-    if (await runEdit((state) => buildSplitSpreadSpec(state, idx, { p1Underlay, p2Underlay }))) {
-      storyboardStore.remapHeldDrafts(docId, (i) => (i === idx ? null : i > idx ? i + 1 : i));
+    await runSplitSpreadAction(docId, docPath, block, runEdit, (nextIdx) => {
       resetDraftState(false);
-      onselect(idx);
-    }
+      onselect(nextIdx);
+    });
   }
 
   async function deletePage() {
     if (!block) return;
-    const idx = block.index;
-    const nextIdx = parsed.blocks.length <= 1 ? null : Math.max(0, Math.min(idx, parsed.blocks.length - 2));
-    if (await runEdit((state) => buildDeleteBlockSpec(state, idx))) {
-      storyboardStore.remapHeldDrafts(docId, (i) => (i === idx ? null : i > idx ? i - 1 : i));
+    await runDeletePageAction(docId, parsed.blocks.length, block.index, runEdit, (nextIdx) => {
       resetDraftState(false);
       onselect(nextIdx);
-    }
+    });
   }
 </script>
 
@@ -703,22 +603,20 @@
         {/if}
 
         <div class="rough-btns">
-          {#if sketchEnabled}
-            <button
-              type="button"
-              class="btn"
-              data-testid="inspector-sketch-btn"
-              onclick={() =>
-                storyboardStore.requestSketchForBlock(
-                  docId,
-                  docPath,
-                  block.index,
-                  format,
-                  block.rough?.path ?? null,
-                )
-              }
-            >{roughIsSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</button>
-          {/if}
+          <button
+            type="button"
+            class="btn"
+            data-testid="inspector-sketch-btn"
+            onclick={() =>
+              storyboardStore.requestSketchForBlock(
+                docId,
+                docPath,
+                block.index,
+                format,
+                block.rough?.path ?? null,
+              )
+            }
+          >{roughIsSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</button>
           <button type="button" class="btn" data-testid="inspector-attach-rough" onclick={() => void pickRough()}>
             {block.rough ? t('storyboard.replaceRough') : t('storyboard.attachRough')}
           </button>

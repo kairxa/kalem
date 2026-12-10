@@ -287,6 +287,19 @@ impl Shared {
     }
 }
 
+impl super::Disk {
+    pub fn names(&self, rel: &str) -> Result<Vec<String>> {
+        Ok(self.list(rel)?.into_iter().map(|e| e.name).collect())
+    }
+
+    pub fn write_new(&mut self, rel: &str, bytes: &[u8]) -> Result<()> {
+        let p = self.checked_abs(rel)?;
+        self.fs.write_new_atomic(&p, bytes)?;
+        self.record_write(rel, p, bytes);
+        Ok(())
+    }
+}
+
 impl Project {
     pub fn assets_list(&self) -> Result<Vec<AssetInfo>> {
         self.shared.assets_list()

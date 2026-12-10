@@ -12,10 +12,15 @@
     decimateRdp,
     newItemId,
     RDP_EPSILON,
-    SKETCH_PALETTE,
     SKETCH_PAPER,
     SKETCH_PAPER_DIM,
   } from '../../storyboard/sketch';
+  import {
+    drawLiveOverlay,
+    getSafePointerSamples,
+    isPenTempEraser,
+    tryCapturePointer,
+  } from '../../storyboard/sketchCanvasHelpers';
   import {
     computeGutterSplit,
     hitTestErase,
@@ -25,7 +30,7 @@
     type PanelRect,
     type SketchCommand,
   } from '../../storyboard/sketchFrames';
-  import { drawStrokeToCanvas, renderSketchToCanvas } from '../../storyboard/sketchRender';
+  import { renderSketchToCanvas } from '../../storyboard/sketchRender';
 
   export type SketchTool = 'pen' | 'eraser' | 'box' | 'knife';
 
@@ -140,24 +145,6 @@
     return [x, y];
   }
 
-  function getSafeSamples(e: PointerEvent): PointerEvent[] {
-    const raw = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : null;
-    if (!raw || !raw.length) return [e];
-    const vw = window.innerWidth || 10_000;
-    const vh = window.innerHeight || 10_000;
-    const valid = raw.filter(
-      (s) =>
-        Number.isFinite(s.clientX) &&
-        Number.isFinite(s.clientY) &&
-        !(s.clientX === 0 && s.clientY === 0 && (e.clientX !== 0 || e.clientY !== 0)) &&
-        s.clientX >= -vw &&
-        s.clientX <= vw * 2 &&
-        s.clientY >= -vh &&
-        s.clientY <= vh * 2,
-    );
-    return valid.length ? valid : [e];
-  }
-
   function pressureOf(e: PointerEvent, isUp = false): number {
     if (e.pointerType !== 'pen') return 128;
     if (isUp && (!Number.isFinite(e.pressure) || e.pressure <= 0)) {
@@ -217,49 +204,17 @@
     if (!liveCanvas) return;
     const ctx = liveCanvas.getContext('2d');
     if (!ctx) return;
-    const [vbW, vbH] = doc.vb;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, liveCanvas.width, liveCanvas.height);
-    if (vbW <= 0 || vbH <= 0) return;
-    ctx.setTransform(liveCanvas.width / vbW, 0, 0, liveCanvas.height / vbH, 0, 0);
-
-    if (activeTool === 'pen' && activePts.length > 0) {
-      const layerOpacity = doc.layers[layer].opacity / 100;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0.1, Math.min(1, layerOpacity));
-      drawStrokeToCanvas(ctx, activePts, color, size);
-      ctx.restore();
-    } else if (activeTool === 'box' && boxPreview) {
-      ctx.save();
-      ctx.strokeStyle = SKETCH_PALETTE.blue;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([8, 5]);
-      ctx.strokeRect(boxPreview.x, boxPreview.y, boxPreview.w, boxPreview.h);
-      ctx.restore();
-    } else if (activeTool === 'knife' && knifePreview) {
-      ctx.save();
-      ctx.strokeStyle = SKETCH_PALETTE.red;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([10, 6]);
-      ctx.beginPath();
-      if (knifePreview.axis === 'h') {
-        ctx.moveTo(knifePreview.from, knifePreview.pos);
-        ctx.lineTo(knifePreview.to, knifePreview.pos);
-      } else {
-        ctx.moveTo(knifePreview.pos, knifePreview.from);
-        ctx.lineTo(knifePreview.pos, knifePreview.to);
-      }
-      ctx.stroke();
-      ctx.restore();
-    } else if (activeTool === 'eraser' && eraserCursor) {
-      ctx.save();
-      ctx.strokeStyle = SKETCH_PALETTE.red;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(eraserCursor[0], eraserCursor[1], 18, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
+    drawLiveOverlay(ctx, liveCanvas.width, liveCanvas.height, {
+      doc,
+      activeTool,
+      layer,
+      color,
+      size,
+      activePts,
+      boxPreview,
+      knifePreview,
+      eraserCursor,
+    });
   }
 
   function scheduleLiveRedraw(): void {
@@ -364,76 +319,26 @@
     scheduleZoomSettle();
   }
 
-  function onPointerDown(e: PointerEvent): void {
-    if (disabled) return;
-    stageEl?.focus({ preventScroll: true });
-    if (e.pointerType === 'pen' && !penMode) {
-      onpenmode();
-    }
-
-    if (e.pointerType === 'touch') {
-      if (activePointerType === 'pen') {
-        return;
+  function handleTouchDown(e: PointerEvent): boolean {
+    if (activePointerType === 'pen') return true;
+    touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touchPointers.size >= 2) {
+      if (activeTool && activePointerType === 'touch') {
+        if (Date.now() - activeDownAt <= PINCH_GRACE_MS) cancelActiveAction();
+        else finishActiveAction();
       }
-      touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (touchPointers.size >= 2) {
-        if (activeTool && activePointerType === 'touch') {
-          if (Date.now() - activeDownAt <= PINCH_GRACE_MS) {
-            cancelActiveAction();
-          } else {
-            finishActiveAction();
-          }
-        }
-        startPinch();
-        try {
-          stageEl?.setPointerCapture(e.pointerId);
-        } catch {
-        }
-        return;
-      }
-      if (penMode) {
-        try {
-          stageEl?.setPointerCapture(e.pointerId);
-        } catch {
-        }
-        return;
-      }
+      startPinch();
+      tryCapturePointer(stageEl, e.pointerId);
+      return true;
     }
-
-    if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && spacePan))) {
-      activePointerId = e.pointerId;
-      activeTool = 'pan';
-      activePointerType = 'mouse';
-      panStartClient = [e.clientX, e.clientY];
-      panStartOffset = [tx, ty];
-      try {
-        stageEl?.setPointerCapture(e.pointerId);
-      } catch {
-      }
-      return;
+    if (penMode) {
+      tryCapturePointer(stageEl, e.pointerId);
+      return true;
     }
+    return false;
+  }
 
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (activePointerId !== null) return;
-    if (e.pointerType === 'pen') {
-      touchPointers.clear();
-      pinching = false;
-    }
-
-    const penTempEraser =
-      e.pointerType === 'pen' && ((e.buttons & 32) !== 0 || (e.buttons & 2) !== 0 || e.button === 5 || e.button === 2);
-
-    const effTool: SketchTool = penTempEraser ? 'eraser' : tool;
-    activePointerId = e.pointerId;
-    activeTool = effTool;
-    activePointerType = e.pointerType;
-    activeDownAt = Date.now();
-
-    try {
-      stageEl?.setPointerCapture(e.pointerId);
-    } catch {
-    }
-
+  function startToolAt(e: PointerEvent, effTool: SketchTool): void {
     const [vx, vy] = clientToViewBox(e.clientX, e.clientY);
     if (effTool === 'pen') {
       lastPenPressure = 128;
@@ -445,37 +350,56 @@
     } else if (effTool === 'knife') {
       knifeStart = [vx, vy];
       knifePreview = null;
-    } else if (effTool === 'eraser') {
+    } else {
       erasedStrokes.clear();
       erasedFrames.clear();
       eraserCursor = [vx, vy];
-      const hit = hitTestErase(doc, vx, vy);
-      for (const s of hit.strokes) erasedStrokes.set(s.id, s);
-      for (const f of hit.frames) erasedFrames.set(f.id, f);
+      recordEraseHit(vx, vy);
       scheduleLiveRedraw();
     }
   }
 
-  function onPointerMove(e: PointerEvent): void {
-    if (e.pointerType === 'touch' && touchPointers.has(e.pointerId)) {
-      touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pinching && touchPointers.size >= 2) {
-        updatePinch();
-        return;
-      }
-    }
+  function recordEraseHit(vx: number, vy: number): void {
+    const hit = hitTestErase(doc, vx, vy);
+    for (const s of hit.strokes) erasedStrokes.set(s.id, s);
+    for (const f of hit.frames) erasedFrames.set(f.id, f);
+  }
 
-    if (e.buttons === 0 && e.pointerType !== 'touch') return;
-    if (activePointerId !== e.pointerId || !activeTool) return;
+  function onPointerDown(e: PointerEvent): void {
+    if (disabled) return;
+    stageEl?.focus({ preventScroll: true });
+    if (e.pointerType === 'pen' && !penMode) onpenmode();
+    if (e.pointerType === 'touch' && handleTouchDown(e)) return;
 
-    if (activeTool === 'pan' && panStartClient) {
-      tx = panStartOffset[0] + (e.clientX - panStartClient[0]);
-      ty = panStartOffset[1] + (e.clientY - panStartClient[1]);
+    if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && spacePan))) {
+      activePointerId = e.pointerId;
+      activeTool = 'pan';
+      activePointerType = 'mouse';
+      panStartClient = [e.clientX, e.clientY];
+      panStartOffset = [tx, ty];
+      tryCapturePointer(stageEl, e.pointerId);
       return;
     }
 
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (activePointerId !== null) return;
+    if (e.pointerType === 'pen') {
+      touchPointers.clear();
+      pinching = false;
+    }
+
+    const effTool: SketchTool = isPenTempEraser(e) ? 'eraser' : tool;
+    activePointerId = e.pointerId;
+    activeTool = effTool;
+    activePointerType = e.pointerType;
+    activeDownAt = Date.now();
+    tryCapturePointer(stageEl, e.pointerId);
+    startToolAt(e, effTool);
+  }
+
+  function handleActiveToolMove(e: PointerEvent): void {
     if (activeTool === 'pen') {
-      for (const sample of getSafeSamples(e)) {
+      for (const sample of getSafePointerSamples(e)) {
         const [vx, vy] = clientToViewBox(sample.clientX, sample.clientY);
         activePts.push([vx, vy, pressureOf(sample)]);
       }
@@ -489,15 +413,31 @@
       knifePreview = snapKnifeLine(knifeStart[0], knifeStart[1], vx, vy);
       scheduleLiveRedraw();
     } else if (activeTool === 'eraser') {
-      for (const sample of getSafeSamples(e)) {
+      for (const sample of getSafePointerSamples(e)) {
         const [vx, vy] = clientToViewBox(sample.clientX, sample.clientY);
         eraserCursor = [vx, vy];
-        const hit = hitTestErase(doc, vx, vy);
-        for (const s of hit.strokes) erasedStrokes.set(s.id, s);
-        for (const f of hit.frames) erasedFrames.set(f.id, f);
+        recordEraseHit(vx, vy);
       }
       scheduleLiveRedraw();
     }
+  }
+
+  function onPointerMove(e: PointerEvent): void {
+    if (e.pointerType === 'touch' && touchPointers.has(e.pointerId)) {
+      touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinching && touchPointers.size >= 2) {
+        updatePinch();
+        return;
+      }
+    }
+    if (e.buttons === 0 && e.pointerType !== 'touch') return;
+    if (activePointerId !== e.pointerId || !activeTool) return;
+    if (activeTool === 'pan' && panStartClient) {
+      tx = panStartOffset[0] + (e.clientX - panStartClient[0]);
+      ty = panStartOffset[1] + (e.clientY - panStartClient[1]);
+      return;
+    }
+    handleActiveToolMove(e);
   }
 
   function onPointerUp(e: PointerEvent): void {

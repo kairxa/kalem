@@ -874,31 +874,31 @@
   "slug": "storyboard-roughs",
   "topic": 8,
   "en": {
-   "q": "How do I attach rough drawings or refresh a drawing folder?",
-   "a": "Drop or pick PNG, JPEG, or WebP roughs onto any page card or the Rough companion pane; Kalem optimizes each rough into _assets/roughs so your project stays light. Open Refresh roughs, click Choose folder… and Scan folder to review new or changed drawings before importing, or use Check unused roughs to prune old roughs.",
-   "where": "Storyboard bar: Refresh roughs (Choose folder…, Scan folder, Check unused roughs)",
+   "q": "How do I sketch or attach rough drawings and refresh a drawing folder?",
+   "a": "Click Sketch on any page card, in the selected page panel, or in Read mode to draw roughs directly with Pen, Eraser, Panel Box, Gutter Knife, Rough and Ink layers, Guides, and Dim paper. You can also drop or pick PNG, JPEG, or WebP roughs onto any page card or trace over an attached rough as an Underlay; Kalem saves sketches and optimized JPEGs under _assets/roughs. Sketch-only edits appear under Whole project in History. Open Refresh roughs to scan a linked drawing folder, Check unused roughs to prune old files, or export PNGs from Sketch.",
+   "where": "Page card / Selected panel / Read: Sketch; Storyboard bar: Refresh roughs",
    "keys": "",
    "android": {
-    "a": "Roughs attached on your computer appear inside Read mode on Android. Attaching roughs, scanning a linked folder in Refresh roughs, and pruning unused roughs stay on your computer.",
-    "where": "Storyboard bar: Read (attach and refresh roughs on your computer)"
+    "a": "Tap Sketch on any page or spread in Read mode to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Rough and Ink layers, Panel Box, Gutter Knife, Guides, and Dim paper). Sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting PNG folders, and pruning unused roughs stay on your computer.",
+    "where": "Storyboard bar: Read › Sketch (external roughs and Refresh stay on your computer)"
    },
    "androidTopBar": {
-    "a": "Roughs attached on your computer appear inside Read mode on Android. Attaching roughs, scanning a linked folder in Refresh roughs, and pruning unused roughs stay on your computer.",
-    "where": "Storyboard bar: Read (attach and refresh roughs on your computer)"
+    "a": "Tap Sketch on any page or spread in Read mode to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Rough and Ink layers, Panel Box, Gutter Knife, Guides, and Dim paper). Sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting PNG folders, and pruning unused roughs stay on your computer.",
+    "where": "Storyboard bar: Read › Sketch (external roughs and Refresh stay on your computer)"
    }
   },
   "id": {
-   "q": "Bagaimana cara melampirkan sketsa kasar atau menyegarkan folder gambar?",
-   "a": "Letakkan atau pilih gambar PNG, JPEG, atau WebP ke kartu halaman atau panel Pendamping sketsa; Kalem mengoptimalkan setiap sketsa ke _assets/roughs agar proyekmu tetap ringan. Buka Segarkan sketsa, klik Pilih folder… dan Pindai folder untuk meninjau sketsa baru atau berubah sebelum mengimpor, atau gunakan Periksa sketsa tak terpakai untuk membersihkan sketsa lama.",
-   "where": "Bilah Storyboard: Segarkan sketsa (Pilih folder…, Pindai folder, Periksa sketsa tak terpakai)",
+   "q": "Bagaimana cara menggambar atau melampirkan sketsa kasar dan menyegarkan folder gambar?",
+   "a": "Klik Sketsa di kartu halaman, panel halaman terpilih, atau mode Baca untuk menggambar sketsa kasar langsung dengan Pena, Penghapus, Kotak Panel, Pisau Parit, lapisan Kasar dan Tinta, Panduan, serta Redupkan kertas. Kamu juga bisa menjatuhkan atau memilih gambar PNG, JPEG, atau WebP ke kartu halaman atau menjiplak di atas gambar terlampir sebagai Referensi; Kalem menyimpan sketsa dan JPEG ringan di _assets/roughs. Perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Buka Segarkan sketsa untuk memindai folder tertaut, Periksa sketsa tak terpakai untuk membersihkan file lama, atau ekspor PNG dari Sketsa.",
+   "where": "Kartu halaman / Panel terpilih / Baca: Sketsa; Bilah Storyboard: Segarkan sketsa",
    "keys": "",
    "android": {
-    "a": "Sketsa yang dilampirkan di komputermu tampil di mode Baca di Android. Melampirkan sketsa, memindai folder tertaut di Segarkan sketsa, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
-    "where": "Bilah Storyboard: Baca (lampirkan dan segarkan sketsa di komputermu)"
+    "a": "Ketuk Sketsa di halaman atau bentangan pada mode Baca untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Kasar dan Tinta, Kotak Panel, Pisau Parit, Panduan, serta Redupkan kertas). Perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, mengekspor folder PNG, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
+    "where": "Bilah Storyboard: Baca › Sketsa (sketsa luar dan Segarkan tetap ada di komputermu)"
    },
    "androidTopBar": {
-    "a": "Sketsa yang dilampirkan di komputermu tampil di mode Baca di Android. Melampirkan sketsa, memindai folder tertaut di Segarkan sketsa, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
-    "where": "Bilah Storyboard: Baca (lampirkan dan segarkan sketsa di komputermu)"
+    "a": "Ketuk Sketsa di halaman atau bentangan pada mode Baca untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Kasar dan Tinta, Kotak Panel, Pisau Parit, Panduan, serta Redupkan kertas). Perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, mengekspor folder PNG, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
+    "where": "Bilah Storyboard: Baca › Sketsa (sketsa luar dan Segarkan tetap ada di komputermu)"
    }
   }
  },

@@ -8,7 +8,7 @@ use chrono::{DateTime, FixedOffset};
 use git2::Oid;
 
 use super::conflicts::safe_path;
-use super::format::{CONFLICTS_DIR, PROJECT_FILE, RECOVERY_DIR};
+use super::format::PROJECT_FILE;
 use super::syncroot::{self, EnvFn};
 use super::{Inner, Project, frontmatter};
 use crate::core::diff::diff;
@@ -940,32 +940,12 @@ impl Shared {
     pub fn history_restore(&self, id: Option<&str>, version: &str) -> Result<RestoreResult> {
         let out = self.history_restore_now(id, version);
         self.emit_codex();
-        match out {
-            Ok((res, restored_sketches, assets_changed)) => {
-                if assets_changed || !restored_sketches.is_empty() {
-                    let assets = self.inner().assets_list().ok();
-                    if let Some(assets) = assets {
-                        self.emit(CoreEvent::Assets(assets));
-                    }
-                }
-                for ev in restored_sketches {
-                    self.emit(CoreEvent::SketchSaved(ev));
-                }
-                Ok(res)
-            }
-            Err(e) => Err(e),
-        }
+        let (res, restored_sketches, assets_changed) = out?;
+        self.emit_restore_events(restored_sketches, assets_changed);
+        Ok(res)
     }
 
-    fn history_restore_now(
-        &self,
-        id: Option<&str>,
-        version: &str,
-    ) -> Result<(
-        RestoreResult,
-        Vec<crate::core::model::SketchSavedEvent>,
-        bool,
-    )> {
+    fn history_restore_now(&self, id: Option<&str>, version: &str) -> Result<RestoreNowOutcome> {
         let v = parse_version(version)?;
         let mut slot = self.store();
         if !slot.on()?.exists(v) {
@@ -1007,15 +987,7 @@ impl Shared {
         ))
     }
 
-    fn restore_project(
-        &self,
-        store: &mut Store,
-        v: Oid,
-    ) -> Result<(
-        Vec<DocChange>,
-        Vec<crate::core::model::SketchSavedEvent>,
-        bool,
-    )> {
+    fn restore_project(&self, store: &mut Store, v: Oid) -> Result<RestoreOutcome> {
         let stats_prefix = format!("{STATS_DIR}/");
         let keep = |p: &String| !p.to_ascii_lowercase().starts_with(&stats_prefix);
         let target_tree = store.tree_of(v).map_err(git_err)?;
@@ -1083,17 +1055,13 @@ impl Shared {
                     g.disk.mkdir(dir)?;
                 }
                 g.disk.write(path, &bytes)?;
-                if path.starts_with("_assets/") {
-                    assets_changed = true;
-                    g.sketch_underlays.remove(path);
-                    g.asset_probes.remove(path);
-                }
-                if crate::core::storyboard::roughs::is_valid_sketch_rel_path(path) {
-                    restored_sketches.push(crate::core::model::SketchSavedEvent {
-                        path: path.clone(),
-                        rev_hash: crate::core::store::hash(&bytes),
-                    });
-                }
+                super::storyboard::prune::record_restored_asset(
+                    &mut g,
+                    path,
+                    Some(&bytes),
+                    &mut restored_sketches,
+                    &mut assets_changed,
+                );
                 undo.push((path.clone(), old));
             }
             for (path, _) in now_files
@@ -1118,11 +1086,13 @@ impl Shared {
                     continue;
                 }
                 g.disk.remove_file(path)?;
-                if path.starts_with("_assets/") {
-                    assets_changed = true;
-                    g.sketch_underlays.remove(path);
-                    g.asset_probes.remove(path);
-                }
+                super::storyboard::prune::record_restored_asset(
+                    &mut g,
+                    path,
+                    None,
+                    &mut restored_sketches,
+                    &mut assets_changed,
+                );
                 undo.push((path.clone(), Some(old)));
                 removed.push(path.clone());
             }
@@ -1200,42 +1170,8 @@ impl Shared {
     }
 }
 
-const INTERNAL_DIRS: [&str; 5] = [
-    CONFLICTS_DIR,
-    RECOVERY_DIR,
-    ".kalem/local",
-    ".kalem/cache",
-    ".kalem/ai",
-];
-
-pub(super) fn internal_path(path: &str) -> bool {
-    let lower = path.to_ascii_lowercase();
-    let under = |dir: &str| {
-        lower
-            .strip_prefix(dir)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-    };
-    under(".git") || INTERNAL_DIRS.iter().any(|dir| under(dir))
-}
-
-fn remove_empty_dirs(g: &mut Inner, file: &str) {
-    let mut dir = file.rsplit_once('/').map(|(d, _)| d.to_string());
-    while let Some(d) = dir {
-        if !d.contains('/') || internal_path(&d) || !matches!(safe_path(&g.disk, &d), Ok(true)) {
-            break;
-        }
-        match g.disk.list(&d) {
-            Ok(entries) if entries.is_empty() => {
-                if let Err(e) = g.disk.remove_dir(&d) {
-                    log(&format!("{d} not removed: {e}"));
-                    break;
-                }
-            }
-            _ => break,
-        }
-        dir = d.rsplit_once('/').map(|(p, _)| p.to_string());
-    }
-}
+pub(super) use super::storyboard::prune::internal_path;
+use super::storyboard::prune::{RestoreNowOutcome, RestoreOutcome, remove_empty_dirs};
 
 impl Project {
     pub fn set_history(&mut self, cfg: HistoryConfig) {

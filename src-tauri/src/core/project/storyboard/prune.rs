@@ -746,6 +746,95 @@ fn rewrite_rough_link_in_body(body: &str, doc_path: &str, old_rel: &str, new_rel
     out
 }
 
+pub(in crate::core::project) type RestoreOutcome = (
+    Vec<DocChange>,
+    Vec<crate::core::model::SketchSavedEvent>,
+    bool,
+);
+
+pub(in crate::core::project) type RestoreNowOutcome = (
+    crate::core::model::RestoreResult,
+    Vec<crate::core::model::SketchSavedEvent>,
+    bool,
+);
+
+pub(in crate::core::project) fn record_restored_asset(
+    g: &mut Inner,
+    path: &str,
+    bytes: Option<&[u8]>,
+    restored_sketches: &mut Vec<crate::core::model::SketchSavedEvent>,
+    assets_changed: &mut bool,
+) {
+    if path.starts_with("_assets/") {
+        *assets_changed = true;
+        g.sketch_underlays.remove(path);
+        g.asset_probes.remove(path);
+    }
+    if let Some(raw) = bytes
+        && is_valid_sketch_rel_path(path)
+    {
+        restored_sketches.push(crate::core::model::SketchSavedEvent {
+            path: path.to_string(),
+            rev_hash: crate::core::store::hash(raw),
+        });
+    }
+}
+
+impl Shared {
+    pub(in crate::core::project) fn emit_restore_events(
+        &self,
+        restored_sketches: Vec<crate::core::model::SketchSavedEvent>,
+        assets_changed: bool,
+    ) {
+        if assets_changed || !restored_sketches.is_empty() {
+            let assets = self.inner().assets_list().ok();
+            if let Some(assets) = assets {
+                self.emit(crate::core::watch::CoreEvent::Assets(assets));
+            }
+        }
+        for ev in restored_sketches {
+            self.emit(crate::core::watch::CoreEvent::SketchSaved(ev));
+        }
+    }
+}
+
+const INTERNAL_DIRS: [&str; 5] = [
+    CONFLICTS_DIR,
+    RECOVERY_DIR,
+    ".kalem/local",
+    ".kalem/cache",
+    ".kalem/ai",
+];
+
+pub(in crate::core::project) fn internal_path(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    let under = |dir: &str| {
+        lower
+            .strip_prefix(dir)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    };
+    under(".git") || INTERNAL_DIRS.iter().any(|dir| under(dir))
+}
+
+pub(in crate::core::project) fn remove_empty_dirs(g: &mut Inner, file: &str) {
+    let mut dir = file.rsplit_once('/').map(|(d, _)| d.to_string());
+    while let Some(d) = dir {
+        if !d.contains('/') || internal_path(&d) || !matches!(safe_path(&g.disk, &d), Ok(true)) {
+            break;
+        }
+        match g.disk.list(&d) {
+            Ok(entries) if entries.is_empty() => {
+                if let Err(e) = g.disk.remove_dir(&d) {
+                    crate::core::log(&format!("{d} not removed: {e}"));
+                    break;
+                }
+            }
+            _ => break,
+        }
+        dir = d.rsplit_once('/').map(|(p, _)| p.to_string());
+    }
+}
+
 impl Project {
     pub fn storyboard_unused_roughs(
         &self,

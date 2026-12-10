@@ -1910,8 +1910,8 @@ fn tombstone_eviction_orders_by_timestamp_across_frames_and_strokes() {
 fn combine_recovery_merges_and_clears_recovery_copy() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("combine-recovery");
-    let p = Project::create_options(&root, "Pad", Some(ProjectTemplate::Comic), Some("en"))
-        .unwrap();
+    let p =
+        Project::create_options(&root, "Pad", Some(ProjectTemplate::Comic), Some("en")).unwrap();
     let created = p
         .storyboard_sketch_create(SketchKind::Page, SketchAspect::MangaB5, None, None, None)
         .unwrap();

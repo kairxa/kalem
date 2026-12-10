@@ -322,20 +322,9 @@ impl Disk {
         self.fs.list(&p).map_err(|e| io_err(&p, e))
     }
 
-    pub fn names(&self, rel: &str) -> Result<Vec<String>> {
-        Ok(self.list(rel)?.into_iter().map(|e| e.name).collect())
-    }
-
     pub fn write(&mut self, rel: &str, bytes: &[u8]) -> Result<()> {
         let p = self.checked_abs(rel)?;
         self.fs.write_atomic(&p, bytes)?;
-        self.record_write(rel, p, bytes);
-        Ok(())
-    }
-
-    pub fn write_new(&mut self, rel: &str, bytes: &[u8]) -> Result<()> {
-        let p = self.checked_abs(rel)?;
-        self.fs.write_new_atomic(&p, bytes)?;
         self.record_write(rel, p, bytes);
         Ok(())
     }

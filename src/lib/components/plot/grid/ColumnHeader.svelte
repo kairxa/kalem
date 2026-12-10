@@ -163,7 +163,7 @@
     box-shadow: inset 0 -1px 0 var(--kuchiba);
   }
   .ch.lit .k {
-    color: var(--kuchiba);
+    color: var(--ink-2);
   }
   .k {
     min-height: 14px;

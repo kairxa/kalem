@@ -4,6 +4,6 @@ When you create a new project, choose Manga / Comic to start with a storyboard c
 
 Write comic chapters as plain Markdown in Script mode using ## Page, ## Spread, ## Blank, and ### Panel headings. Press Enter for a single line break, and write speaker dialogue as SPEAKER: line.
 
-Tap Read at the top of the chapter to preview your spreads and rough sketches with swipe navigation honoring manga right-to-left or comic left-to-right reading order. Tap Dialogue to open the dialogue drawer for the current spread, and use hardware Back to return to Script mode.
+Tap Read at the top of the chapter to preview your spreads and rough sketches with swipe navigation honoring manga right-to-left or comic left-to-right reading order. Tap Sketch on any page or spread to draw roughs directly with touch or stylus (with automatic palm rejection in Pen mode, pinch zoom, Rough and Ink layers, Panel Box, Gutter Knife, Guides, Dim paper, and a collapsible Script drawer). Tap Dialogue to open the dialogue drawer for the current spread, and use hardware Back to save and close Sketch or return to Script mode.
 
-Tap Chapter sheet to copy clean lettering with formatting marks stripped. Full Storyboard spread editing, attaching and refreshing roughs from a linked folder, saving a .txt sheet, and exporting Comic PDFs stay on your computer.
+Tap Chapter sheet to copy clean lettering with formatting marks stripped. Full Storyboard spread editing, attaching and refreshing external roughs from a linked folder, saving a .txt sheet, exporting PNG folders, and exporting Comic PDFs stay on your computer.

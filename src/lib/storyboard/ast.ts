@@ -232,6 +232,36 @@ function scanLeadingLines(
   return { rough, roughUnderlay, priorRoughLeading, priorRoughTrailing, leadingLines };
 }
 
+function parseLeadingSpreadMeta(
+  kind: BlockKind,
+  blockLines: RawLine[],
+): { spreadMeta?: SpreadMeta; spreadMetaRaw?: [string, string]; cursor: number } {
+  if (kind !== 'spread' || blockLines.length <= 1) return { cursor: 1 };
+  const parsedMeta = parseSpreadMetaLine(blockLines[1].text);
+  if (!parsedMeta) return { cursor: 1 };
+  return {
+    spreadMeta: parsedMeta,
+    spreadMetaRaw: [blockLines[1].text, blockLines[1].eol],
+    cursor: 2,
+  };
+}
+
+function collectPanelStarts(
+  blockLines: RawLine[],
+  cursor: number,
+  base: number,
+  mask: MaskInfo,
+): [number, string | null][] {
+  const panelStarts: [number, string | null][] = [];
+  for (let offset = cursor; offset < blockLines.length; offset++) {
+    const line = blockLines[offset];
+    if (isLineMasked(line, base, mask)) continue;
+    const hdr = parsePanelHeader(line.text);
+    if (hdr) panelStarts.push([offset, hdr.label]);
+  }
+  return panelStarts;
+}
+
 function parseBlock(
   blockIdx: number,
   kind: BlockKind,
@@ -245,27 +275,8 @@ function parseBlock(
   const header = blockLines[0];
   const blockFrom = header.from;
   const blockTo = blockLines[blockLines.length - 1]?.to ?? header.to;
-
-  let spreadMeta: SpreadMeta | undefined;
-  let spreadMetaRaw: [string, string] | undefined;
-  let cursor = 1;
-  if (kind === 'spread' && cursor < blockLines.length) {
-    const parsedMeta = parseSpreadMetaLine(blockLines[cursor].text);
-    if (parsedMeta) {
-      spreadMeta = parsedMeta;
-      spreadMetaRaw = [blockLines[cursor].text, blockLines[cursor].eol];
-      cursor++;
-    }
-  }
-
-  const panelStarts: [number, string | null][] = [];
-  for (let offset = cursor; offset < blockLines.length; offset++) {
-    const line = blockLines[offset];
-    if (isLineMasked(line, base, mask)) continue;
-    const hdr = parsePanelHeader(line.text);
-    if (hdr) panelStarts.push([offset, hdr.label]);
-  }
-
+  const { spreadMeta, spreadMetaRaw, cursor } = parseLeadingSpreadMeta(kind, blockLines);
+  const panelStarts = collectPanelStarts(blockLines, cursor, base, mask);
   const leadingEnd = panelStarts.length > 0 ? panelStarts[0][0] : blockLines.length;
   const leading = scanLeadingLines(blockLines.slice(cursor, leadingEnd), base, mask);
 
