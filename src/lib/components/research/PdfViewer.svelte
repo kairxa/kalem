@@ -316,7 +316,7 @@
     min-width: 26px;
     display: grid;
     place-items: center;
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     color: var(--ink-2);
     transition:
       background-color 0.15s,
@@ -349,7 +349,6 @@
   .fit {
     padding: 0 10px;
     border: 1px solid var(--line);
-    border-radius: 999px;
     margin-left: 6px;
   }
   .fit[aria-pressed='true'] {

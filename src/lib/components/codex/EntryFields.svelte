@@ -536,7 +536,7 @@
     align-items: baseline;
     gap: 5px;
     padding: 1px 2px 1px 9px;
-    border-radius: 999px 0 0 999px;
+    border-radius: var(--radius-pill) 0 0 var(--radius-pill);
   }
   .case {
     font-style: normal;
@@ -790,7 +790,7 @@
     gap: 8px;
     margin: 0 -6px;
     padding: 3px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     text-align: left;
     color: var(--ink-2);
   }
@@ -858,7 +858,7 @@
     align-items: center;
     gap: 5px;
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: inherit;
     color: var(--ink-2);
   }
@@ -879,7 +879,7 @@
     position: relative;
     width: 28px;
     height: 16px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     border: 1px solid var(--line);
     background: transparent;
     transition:
@@ -920,7 +920,7 @@
     width: calc(100% + 12px);
     margin: 0 -6px;
     padding: 1px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     text-align: left;
     font-size: 14px;
     color: var(--ink-2);

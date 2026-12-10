@@ -102,7 +102,7 @@
   .hit {
     position: absolute;
     inset: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     cursor: pointer;
   }
   .hit:focus-visible {

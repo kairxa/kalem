@@ -89,7 +89,7 @@
     max-width: 100%;
     margin: 0 -6px;
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 12px;
     line-height: 1.45;
     color: var(--ink-3);

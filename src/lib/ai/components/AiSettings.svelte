@@ -1091,7 +1091,7 @@
   .act {
     padding: 4px 14px;
     border: 1px solid color-mix(in oklch, var(--akari) 45%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--akari);
   }
@@ -1128,7 +1128,7 @@
     gap: 8px;
     margin-top: 8px;
     padding: 7px 16px 7px 12px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     border: 1px solid var(--line);
     background: black;
     color: white;

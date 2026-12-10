@@ -135,13 +135,13 @@
     margin: 0;
     padding: 2px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-lg);
     min-width: 0;
   }
   .opt {
     position: relative;
     padding: 3px 12px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-3);
     cursor: pointer;

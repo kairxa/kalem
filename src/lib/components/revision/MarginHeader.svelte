@@ -67,7 +67,7 @@
   }
   .mtabs button {
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink-3);
     padding: 2px 7px;

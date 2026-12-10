@@ -344,13 +344,13 @@
     margin: 0;
     padding: 2px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-lg);
     min-width: 0;
   }
   .opt {
     position: relative;
     padding: 3px 12px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-3);
     cursor: pointer;
@@ -380,7 +380,7 @@
     gap: 7px;
     padding: 3px 12px 3px 9px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
     transition:
@@ -427,7 +427,7 @@
   .tab:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
   .count {
     font-size: 12px;
@@ -516,7 +516,7 @@
     align-items: center;
     gap: 7px;
     padding: 4px 13px 4px 10px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     border: 1px solid var(--line);
     font-size: 13px;
     color: var(--ink-2);
@@ -543,7 +543,7 @@
   }
   .quiet {
     padding: 4px 10px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
     transition:
@@ -576,7 +576,7 @@
     justify-content: space-between;
     gap: 16px;
     padding: 6px 10px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     text-align: left;
     color: var(--ink-2);
   }

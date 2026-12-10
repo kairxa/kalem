@@ -53,7 +53,7 @@
   .m-fexit {
     min-height: 44px;
     padding: 0 16px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     border: 1px solid var(--line);
     background: color-mix(in oklch, var(--bg) 82%, transparent);
     color: var(--ink-2);

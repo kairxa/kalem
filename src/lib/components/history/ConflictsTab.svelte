@@ -736,7 +736,7 @@
     display: flex;
     gap: 10px;
     padding: 8px 10px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     text-align: left;
     color: var(--ink-2);
   }
@@ -870,7 +870,7 @@
   }
   .act {
     padding: 4px 13px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     border: 1px solid var(--line);
     font-size: 13px;
     color: var(--ink-2);
@@ -897,7 +897,7 @@
   }
   .quiet {
     padding: 4px 10px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
     transition:

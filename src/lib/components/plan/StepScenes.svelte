@@ -301,7 +301,7 @@
     gap: 8px;
     margin-top: 6px;
     padding: 5px 8px;
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     font-size: 14px;
     line-height: inherit;
     color: var(--ink-3);

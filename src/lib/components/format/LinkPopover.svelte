@@ -165,7 +165,7 @@
     height: 28px;
     padding: 0 12px;
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-2);
     white-space: nowrap;

@@ -334,7 +334,7 @@
     min-height: 32px;
     padding: 0 4px;
     color: var(--ink-2);
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
   }
   .close:hover {
     color: var(--ink);
@@ -412,7 +412,7 @@
     font-size: 13.5px;
     color: var(--ink-2);
     text-align: left;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
   .radio:hover {
     background: var(--bg-raise);
@@ -532,7 +532,7 @@
     display: grid;
     place-items: center;
     color: var(--ink-3);
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
   }
   .rm:hover:not(:disabled) {
     background: var(--bg-raise);

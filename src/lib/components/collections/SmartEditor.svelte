@@ -499,7 +499,7 @@
   .x {
     width: 28px;
     height: 28px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     display: grid;
     place-items: center;
     color: var(--ink-3);
@@ -697,7 +697,7 @@
     height: 28px;
     display: grid;
     place-items: center;
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     color: var(--ink-3);
     transition:
       background-color 0.15s,
@@ -717,7 +717,7 @@
     gap: 6px;
     margin-bottom: 4px;
     padding: 4px 8px 4px 6px;
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
     transition:

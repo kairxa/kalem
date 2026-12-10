@@ -342,7 +342,7 @@
     min-height: 28px;
     padding: 3px 10px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: var(--ui-small);
     color: var(--ink-2);
     transition: color 0.12s, border-color 0.12s;
@@ -488,7 +488,7 @@
     padding: 2px;
     margin-right: -3px;
     color: var(--ink-3);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
   @media (hover: hover) {
     .tag button:hover {

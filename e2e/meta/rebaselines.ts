@@ -2970,11 +2970,89 @@ const STORYBOARD_CANVAS_020: RebaselineRecord = {
   },
 };
 
+const BUTTON_RADIUS_21: RebaselineRecord = {
+  id: 'BUTTON_RADIUS_21',
+  entries: {
+    ...app(
+      [
+        'clip-fallback.png',
+        'clip-progress.png',
+        'clip-sheet.png',
+        'codex-create.png',
+        'collection-editor.png',
+        'collections.png',
+        'compile-progress.png',
+        'compile-sheet-light.png',
+        'compile-sheet.png',
+        'confirm-empty-trash-light.png',
+        'confirm-empty-trash.png',
+        'conflict-merge.png',
+        'conflict.png',
+        'empty-desk-book.png',
+        'family-panel-light.png',
+        'family-panel.png',
+        'family-rules.png',
+        'history-light.png',
+        'history-project.png',
+        'history-side.png',
+        'history.png',
+        'import-progress.png',
+        'import-report.png',
+        'import-sheet.png',
+        'names-id.png',
+        'names.png',
+        'outliner.png',
+        'plot-grid-light.png',
+        'report-sheet-sent.png',
+        'research-clip-note.png',
+        'research-other.png',
+        'research-pdf-light.png',
+        'select-open-light.png',
+        'select-open.png',
+        'snapshot-sheet.png',
+        'stats.png',
+        'structure-sheet.png',
+        'template-picker-empty.png',
+        'theme-glass-solid-compile.png',
+        'theme-high-contrast-compile.png',
+        'theme-paper-compile.png',
+      ],
+      'Issue #21: unify desktop action/CTA buttons, segmented toggles, and compact controls onto the --radius-* Utsuwa ladder (6px buttons, 4px compact controls, pills reserved for chips/tags/badges)',
+    ),
+    ...Object.fromEntries(
+      aiFiles([
+        'ai-consent-light.png',
+        'ai-consent.png',
+        'ai-endpoint-form.png',
+        'ai-key-form.png',
+        'ai-mcp.png',
+        'ai-memory-estimate.png',
+        'ai-memory-light.png',
+        'ai-memory-progress.png',
+        'ai-panel-estimate-light.png',
+        'ai-panel-estimate.png',
+        'ai-panel-running-light.png',
+        'ai-panel-running.png',
+        'ai-settings-endpoint.png',
+        'ai-settings-id.png',
+        'ai-settings-light.png',
+        'ai-settings.png',
+        'theme-glass-ai-settings.png',
+        'theme-high-contrast-ai-settings.png',
+        'theme-paper-ai-settings.png',
+      ]).map((f) => [
+        f,
+        'Issue #21: unify AI Settings and AI sheet/panel action buttons onto --radius-btn (6px), matching other Settings and sheet controls',
+      ]),
+    ),
+  },
+};
+
 export const REBASELINES: RebaselineRecord[] = [
   P2, M6A, M6B, M7A, M7B, M9B, RENAME, M10, ID_CASUAL, DOT, FONT, REVIEW, GRAIN, RETENTION, AI_TILE,
-  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS, BETA1_WAVE1_ALIGN, BETA1_WAVE3_MARKS_COPY, BETA1_WAVE4_DESIGN, STORYBOARD_020, STORYBOARD_CANVAS_020,
+  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS, BETA1_WAVE1_ALIGN, BETA1_WAVE3_MARKS_COPY, BETA1_WAVE4_DESIGN, STORYBOARD_020, STORYBOARD_CANVAS_020, BUTTON_RADIUS_21,
 ];
 
-export const CURRENT_REBASELINE_IDS = ['STORYBOARD_CANVAS_020'];
+export const CURRENT_REBASELINE_IDS = ['BUTTON_RADIUS_21'];
 
-export const CURRENT_CHANGE_LABEL = '0.2.x Storyboard Canvas: Welcome two-up choice strip above Title and unified 6px radius';
+export const CURRENT_CHANGE_LABEL = 'Issue #21: unify button border-radius across the app via --radius-* tokens';

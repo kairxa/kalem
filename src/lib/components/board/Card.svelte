@@ -244,7 +244,7 @@
     position: relative;
     background: var(--bg-raise);
     border: 1px solid var(--line-soft);
-    border-radius: 3px;
+    border-radius: var(--radius-card);
     padding: 16px 20px 14px;
     min-height: 236px;
     display: flex;
@@ -504,7 +504,7 @@
     height: 24px;
     display: grid;
     place-items: center;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     background: transparent;
     border: 1px solid transparent;
     color: var(--ink-3);

@@ -460,7 +460,7 @@
   }
   .btn {
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink);
     padding: 5px 10px;

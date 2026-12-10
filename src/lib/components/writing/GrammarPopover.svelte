@@ -334,7 +334,7 @@
     min-height: 28px;
     padding: 3px 12px;
     border: 1px solid color-mix(in oklch, var(--ink-3) 28%, var(--line));
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-family: var(--serif);
     font-size: 15px;
     text-align: center;
@@ -365,7 +365,7 @@
     min-height: 28px;
     padding: 2px 6px;
     margin: -2px -6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: var(--ui-small);
     color: var(--ink-2);
     transition: background-color 0.12s, color 0.12s;

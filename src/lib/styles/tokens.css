@@ -54,6 +54,14 @@
   --room-x: 60px;
   --room-x-end: 64px;
 
+  /* radii: crisp index cards (3px), compact/inline controls (4px), quiet buttons (6px),
+     touch/popover controls (8px), hairline pills (999px) */
+  --radius-card: 3px;
+  --radius-sm: 4px;
+  --radius-btn: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 /* alpha.2 U17: a narrow window's rooms start nearer the title bar and its edges, all alike */

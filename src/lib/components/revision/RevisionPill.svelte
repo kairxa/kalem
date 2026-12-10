@@ -104,7 +104,7 @@
     gap: 7px;
     padding: 2px 8px 2px 6px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     color: var(--ink-2);
     font-size: 12px;
     letter-spacing: 0.02em;

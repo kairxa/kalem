@@ -220,7 +220,7 @@
     height: 22px;
     display: grid;
     place-items: center;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
     opacity: 0;
     transition: opacity 0.2s;

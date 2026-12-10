@@ -125,7 +125,7 @@
     color: var(--ink-2);
     padding: 1px 6px;
     margin: -1px -6px -1px 0;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
   .open:hover {
     background: var(--bg-hover);

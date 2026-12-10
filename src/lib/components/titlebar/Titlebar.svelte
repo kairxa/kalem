@@ -380,7 +380,7 @@
     margin: 0 12px 0 -4px;
     padding: 0 5px;
     border: 1px solid var(--line);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     font-size: 10px;
     line-height: 15px;
     letter-spacing: 0.06em;
@@ -518,7 +518,7 @@
   .tab:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: -4px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
   }
   .rev {
     display: flex;
@@ -540,7 +540,7 @@
     color: var(--ink-3);
     padding: 3px 10px;
     margin-right: 4px;
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
   }
   .compile {
     display: inline-flex;
@@ -557,7 +557,7 @@
     height: 26px;
     display: grid;
     place-items: center;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     color: var(--ink-3);
   }
   .menu-wrap {
@@ -650,7 +650,7 @@
       margin-right: 0;
       display: grid;
       place-items: center;
-      border-radius: 6px;
+      border-radius: var(--radius-btn);
     }
     .tools.has-rev .compile .txt,
     .tools.has-rev .close-project .txt {
@@ -687,7 +687,7 @@
       margin-right: 0;
       display: grid;
       place-items: center;
-      border-radius: 6px;
+      border-radius: var(--radius-btn);
     }
     .close-project .txt {
       display: none;
@@ -710,7 +710,7 @@
       margin-right: 0;
       display: grid;
       place-items: center;
-      border-radius: 6px;
+      border-radius: var(--radius-btn);
     }
     .compile .txt {
       display: none;

@@ -164,7 +164,7 @@
     gap: 10px;
     padding: 7px 9px;
     border: 1px solid transparent;
-    border-radius: 3px;
+    border-radius: var(--radius-card);
     text-align: left;
     color: var(--ink-2);
     transition:

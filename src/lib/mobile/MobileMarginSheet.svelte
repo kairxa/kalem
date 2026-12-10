@@ -793,7 +793,7 @@
   .m-icon {
     min-width: 44px;
     min-height: 44px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     display: grid;
     place-items: center;
     color: var(--ink-2);

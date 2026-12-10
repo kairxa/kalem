@@ -63,7 +63,7 @@
     padding: 3px 6px;
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     color: var(--ink-2);
     font: inherit;
     font-size: 13px;

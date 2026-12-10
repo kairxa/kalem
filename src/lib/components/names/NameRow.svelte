@@ -376,7 +376,7 @@
     justify-content: center;
     min-height: 26px;
     padding: 0 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-2);
   }
@@ -515,7 +515,7 @@
     height: 22px;
     display: grid;
     place-items: center;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     color: var(--ink-2);
     opacity: 0.85;
     transition: opacity 0.15s, background-color 0.15s, color 0.15s;
@@ -569,7 +569,7 @@
   .lock:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
   .star[aria-pressed='true'] {
     color: var(--akari);

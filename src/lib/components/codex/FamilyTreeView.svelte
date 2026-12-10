@@ -719,7 +719,7 @@
     gap: 6px;
     height: 30px;
     padding: 0 11px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     border: 1px solid var(--line);
     background: var(--bg-raise);
     color: var(--ink-2);
@@ -755,7 +755,7 @@
     gap: 6px;
     height: 30px;
     padding: 0 12px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     border: 1px solid color-mix(in oklch, var(--akari) 58%, transparent);
     background: transparent;
     color: var(--akari);
@@ -800,7 +800,7 @@
   :where(.ft-root) :global(.icon-btn.sm) {
     width: 26px;
     height: 26px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
   }
   .focus-chip {
     position: absolute;
@@ -834,7 +834,7 @@
   .chip-clear:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
   .floating-fit {
     position: absolute;
@@ -847,7 +847,7 @@
     height: 44px;
     min-width: 44px;
     padding: 0 14px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     border: 1px solid var(--line);
     background: var(--bg-drawer);
     color: var(--ink);
@@ -1021,7 +1021,7 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-    border-radius: 3px;
+    border-radius: var(--radius-card);
     border: 1px solid var(--line-soft);
     background: transparent;
     color: var(--ink);

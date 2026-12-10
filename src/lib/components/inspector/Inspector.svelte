@@ -245,7 +245,7 @@
     gap: 7px;
     margin: 14px -6px 0;
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 12px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -353,7 +353,7 @@
   .add-one {
     margin: 0 -6px;
     padding: 1px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 13px;
     color: var(--ink-3);
     text-align: left;

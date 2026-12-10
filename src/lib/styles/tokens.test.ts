@@ -100,6 +100,26 @@ describe('tokens', () => {
     });
   }
 
+  it('defines the Utsuwa radius ladder on :root and aligns sheet actions on --radius-btn', () => {
+    expect({
+      card: dark['radius-card'],
+      sm: dark['radius-sm'],
+      btn: dark['radius-btn'],
+      lg: dark['radius-lg'],
+      pill: dark['radius-pill'],
+    }).toEqual({
+      card: '3px',
+      sm: '4px',
+      btn: '6px',
+      lg: '8px',
+      pill: '999px',
+    });
+    const typo = readFileSync(resolve(__dirname, 'typography.css'), 'utf8');
+    expect(typo).toMatch(/\.btn-action\s*\{[^}]*border-radius:\s*var\(--radius-btn\);/);
+    expect(typo).toMatch(/\.btn-cancel\s*\{[^}]*border-radius:\s*var\(--radius-btn\);/);
+    expect(typo).toMatch(/kbd\s*\{[^}]*border-radius:\s*var\(--radius-sm\);/);
+  });
+
   it('oklch maths agrees with known values', () => {
     expect(oklchToRgb('oklch(1 0 0)').map((x) => +x.toFixed(3))).toEqual([1, 1, 1]);
     expect(oklchToRgb('oklch(0 0 0)')).toEqual([0, 0, 0]);

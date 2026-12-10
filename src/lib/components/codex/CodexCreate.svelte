@@ -272,7 +272,7 @@
     gap: 6px;
     padding: 2px 9px 2px 3px;
     border: 1px solid var(--line-soft);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     color: var(--ink-2);
     cursor: pointer;
   }
@@ -309,7 +309,7 @@
     padding: 4px 8px;
     background: var(--bg);
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
     color: var(--ink);
     text-align: left;
   }

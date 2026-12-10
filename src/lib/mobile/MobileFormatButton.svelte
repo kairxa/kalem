@@ -38,7 +38,7 @@
   .m-fmt {
     min-width: 44px;
     min-height: 44px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     display: grid;
     place-items: center;
     position: relative;

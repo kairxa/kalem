@@ -65,7 +65,7 @@
   .chip {
     padding: 1px 9px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     font-size: 13px;
     color: var(--ink-3);
     transition:

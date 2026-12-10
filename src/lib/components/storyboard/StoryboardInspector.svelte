@@ -676,7 +676,7 @@
   }
   .icon-btn {
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink-2);
     width: 26px;
@@ -741,7 +741,7 @@
     background: transparent;
     color: var(--ink-3);
     padding: 3px 4px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font: inherit;
     font-size: 0.76rem;
     cursor: pointer;
@@ -754,7 +754,7 @@
   }
   .btn {
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink);
     padding: 5px 10px;
@@ -788,7 +788,7 @@
     z-index: 30;
     min-width: 176px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-lg);
     background: var(--bg-raise);
     padding: 4px;
     display: flex;
@@ -798,7 +798,7 @@
   }
   .insp-menu button {
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink);
     text-align: left;

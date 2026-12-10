@@ -314,7 +314,7 @@
   .select-wrap :global(.board-select) {
     height: 30px;
     padding: 0 10px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     border: 1px solid var(--line);
     background: var(--bg-raise);
     color: var(--ink);
@@ -336,7 +336,7 @@
     gap: 6px;
     height: 30px;
     padding: 0 11px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     border: 1px solid var(--line);
     background: var(--bg-raise);
     color: var(--ink-2);
@@ -367,7 +367,7 @@
   }
   .more-btn {
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     background: var(--bg-raise);
   }
   .more-menu {
@@ -375,8 +375,8 @@
     right: 0;
     top: calc(100% + 6px);
     min-width: 204px;
-    padding: 6px;
-    border-radius: 10px;
+    padding: 4px;
+    border-radius: var(--radius-lg);
     border: 1px solid var(--line);
     background: var(--bg-drawer);
     box-shadow: 0 12px 32px color-mix(in oklch, var(--shadow) 38%, transparent);
@@ -393,7 +393,7 @@
     min-height: 44px;
     padding: 0 12px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink);
     font-size: 13.5px;
@@ -415,7 +415,7 @@
     display: inline-flex;
     align-items: center;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     background: var(--bg-raise);
     overflow: hidden;
   }
@@ -442,7 +442,7 @@
   .seg {
     display: inline-flex;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     background: var(--bg-raise);
     padding: 2px;
     gap: 2px;
@@ -454,7 +454,7 @@
     width: 26px;
     height: 24px;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink-3);
     cursor: pointer;

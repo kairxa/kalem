@@ -223,7 +223,7 @@
   .retry {
     padding: 4px 10px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     color: var(--ink-2);
   }
   .retry:hover:not([aria-disabled='true']) {

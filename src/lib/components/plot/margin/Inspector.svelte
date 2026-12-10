@@ -239,7 +239,7 @@
     align-items: center;
     gap: 5px;
     padding: 2px 6px;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     font-size: 12px;
     color: var(--ink-3);
     transition:

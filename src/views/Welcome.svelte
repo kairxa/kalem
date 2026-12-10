@@ -249,7 +249,7 @@
     padding: 0 12px;
     background: var(--bg-drawer);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-family: var(--serif);
     font-size: 16px;
     outline: none;
@@ -265,7 +265,7 @@
   .secondary {
     height: 36px;
     padding: 0 16px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 14px;
     white-space: nowrap;
   }
@@ -289,7 +289,7 @@
     align-items: flex-start;
     gap: 2px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     background: var(--bg-drawer);
     color: var(--ink-2);
     padding: 9px 12px;
@@ -432,7 +432,7 @@
     text-align: left;
     padding: 8px 10px;
     margin: 0 -10px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
   }
   li button:hover:not(:disabled) {
     background: var(--bg-raise);

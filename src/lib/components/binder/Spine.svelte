@@ -214,7 +214,7 @@
   .sp-btn {
     width: 38px;
     height: 38px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     display: grid;
     place-items: center;
     position: relative;

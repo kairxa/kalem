@@ -91,7 +91,7 @@
     height: 20px;
     display: grid;
     place-items: center;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
     flex: none;
   }

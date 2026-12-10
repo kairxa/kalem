@@ -97,7 +97,7 @@
     margin: 0 8px 6px 0;
     padding: 4px 10px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     color: var(--ink-2);
   }
   .act:hover:not([aria-disabled='true']) { background: var(--bg-raise); }

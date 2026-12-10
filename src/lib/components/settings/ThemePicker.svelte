@@ -351,7 +351,7 @@
     width: 20px;
     height: 20px;
     margin-left: auto;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     display: grid;
     place-items: center;
     color: var(--ink-3);
@@ -381,7 +381,7 @@
   .add {
     padding: 4px 10px;
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
   }

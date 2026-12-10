@@ -82,7 +82,7 @@
     min-height: 44px;
     min-width: 44px;
     padding: 0 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     font-size: 13px;
     color: var(--ink-2);
   }

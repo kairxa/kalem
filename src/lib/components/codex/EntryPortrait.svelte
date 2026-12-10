@@ -363,7 +363,7 @@
     gap: 5px;
     padding: 2px 6px;
     margin-left: -6px;
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-3);
   }
@@ -378,7 +378,6 @@
   .btn.primary {
     padding: 3px 10px;
     border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
-    border-radius: 999px;
     color: var(--akari);
   }
   .btn:focus-visible {

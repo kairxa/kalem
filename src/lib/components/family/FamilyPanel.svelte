@@ -768,7 +768,7 @@
     place-items: center;
     width: 28px;
     height: 28px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     color: var(--ink-3);
   }
   .x:hover {
@@ -912,7 +912,7 @@
     gap: 5px;
     padding: 2px 10px 2px 8px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
   }
@@ -1008,7 +1008,7 @@
     align-items: baseline;
     column-gap: 12px;
     padding: 4px 6px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     cursor: default;
   }
   .cand:hover {
@@ -1083,7 +1083,7 @@
     display: inline-grid;
     place-items: center;
     height: 22px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
     cursor: pointer;
   }
@@ -1100,7 +1100,7 @@
     padding: 0 8px;
     font-size: 12px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     color: var(--ink-2);
   }
   .star:hover,
@@ -1117,7 +1117,7 @@
     align-items: center;
     gap: 5px;
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-3);
   }

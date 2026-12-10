@@ -103,7 +103,7 @@ html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='name
   position: absolute;
   inset: 7px 0;
   border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   pointer-events: none;
 }
 
@@ -117,7 +117,7 @@ html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='name
   content: '';
   position: absolute;
   inset: 7px 0;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: 2px;
   pointer-events: none;
@@ -215,7 +215,7 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-vi
   min-height: 28px;
   padding: 0 10px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-view'] .opt:has(input:checked) > span {
@@ -234,7 +234,7 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='names-vi
   position: absolute;
   inset: 8px 0;
   border: 1px solid var(--line-soft);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   pointer-events: none;
 }
 
@@ -275,7 +275,7 @@ html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='name
   content: '';
   position: absolute;
   inset: 7px 0;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   pointer-events: none;
 }
 
@@ -542,7 +542,7 @@ html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='hist
   min-height: 44px;
   margin: 0 0 8px -8px;
   padding: 0 10px 0 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   font-size: 14px;
   font-weight: 500;
   color: var(--akari);

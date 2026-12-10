@@ -234,7 +234,7 @@
   .open {
     margin: 4px -6px 0;
     padding: 1px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 13px;
     color: var(--ink-3);
     opacity: 0;

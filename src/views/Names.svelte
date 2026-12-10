@@ -327,7 +327,7 @@
     color: inherit;
     padding: 2px 6px;
     margin: -2px -6px -2px -16px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
   :global(html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'])) .kicker-btn {
     margin-left: -6px;
@@ -375,7 +375,7 @@
   .chip {
     padding: 1px 10px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     font-size: 13px;
     color: var(--ink-2);
   }
@@ -456,7 +456,7 @@
     position: relative;
     padding: 1px 7px;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     font-size: 13px;
     color: var(--ink-3);
     cursor: pointer;
@@ -498,7 +498,7 @@
     gap: 5px;
     padding: 4px 10px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 12.5px;
     color: var(--ink-2);
   }
@@ -516,7 +516,7 @@
     gap: 7px;
     padding: 4px 13px 4px 11px;
     border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--akari);
   }
@@ -614,7 +614,7 @@
     justify-content: center;
     min-height: 26px;
     padding: 0 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-2);
   }
@@ -685,7 +685,7 @@
     height: 22px;
     display: grid;
     place-items: center;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
   }
   .create :global(.plus) {

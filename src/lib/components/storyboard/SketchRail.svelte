@@ -370,7 +370,7 @@
     width: 46px;
     height: 36px;
     border: 1px solid transparent;
-    border-radius: 7px;
+    border-radius: var(--radius-btn);
     background: transparent;
     color: var(--ink-2);
     display: inline-flex;
@@ -416,7 +416,7 @@
   .layer-row {
     display: flex;
     align-items: center;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     border: 1px solid transparent;
     padding-left: 2px;
     transition: background-color 0.12s ease, border-color 0.12s ease;
@@ -460,7 +460,7 @@
     height: 26px;
     flex-shrink: 0;
     border: 0;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink-3);
     display: inline-flex;
@@ -493,7 +493,7 @@
     width: 100%;
     min-height: 24px;
     border: 1px solid transparent;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink-3);
     font: inherit;
@@ -526,7 +526,7 @@
     left: 90px;
     z-index: 30;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--bg-raise);
     padding: 9px 11px;
     box-shadow: 0 8px 24px color-mix(in oklch, var(--shadow) 34%, transparent);
@@ -553,7 +553,7 @@
     flex: 1;
     min-height: 24px;
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink-2);
     font: inherit;
@@ -624,7 +624,7 @@
     width: 44px;
     height: 26px;
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     background: transparent;
     color: var(--ink-2);
     display: inline-flex;

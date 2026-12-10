@@ -364,7 +364,7 @@
   }
   .sk-pbtn {
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink);
     padding: 7px 12px;

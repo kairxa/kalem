@@ -602,7 +602,7 @@
   }
   .narrow-btn {
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     background: var(--bg-raise);
     color: var(--ink);
     padding: 4px 9px;
@@ -635,7 +635,7 @@
   .notice-btn,
   .empty-btn {
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink);
     padding: 5px 11px;
@@ -711,7 +711,7 @@
   .b5-card {
     position: relative;
     border: 1px solid var(--line);
-    border-radius: 3px;
+    border-radius: var(--radius-card);
     background: var(--bg-raise);
     display: flex;
     flex-direction: column;
@@ -955,7 +955,7 @@
   }
   .mini-btn {
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink);
     padding: 3px 8px;

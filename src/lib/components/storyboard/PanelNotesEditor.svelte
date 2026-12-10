@@ -433,7 +433,7 @@
   }
   .stale-btn {
     border: 1px solid var(--line);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     background: var(--bg-raise);
     color: var(--ink-2);
     padding: 2px 7px;
@@ -478,7 +478,7 @@
   }
   .pn-act {
     border: 1px solid transparent;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink-3);
     width: 22px;
@@ -532,7 +532,7 @@
   }
   .pn-add {
     border: 1px dashed var(--line);
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
     background: transparent;
     color: var(--ink-2);
     padding: 8px 10px;
@@ -556,7 +556,7 @@
     font-size: 0.68rem;
     color: var(--ink-3);
     border: 1px solid var(--line);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     padding: 1px 5px;
   }
   .pn-blocked {
@@ -572,7 +572,7 @@
   }
   .blocked-btn {
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink);
     padding: 4px 8px;

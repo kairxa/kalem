@@ -392,7 +392,7 @@
     height: 26px;
     display: grid;
     place-items: center;
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     color: var(--ink-2);
     font-size: 12px;
   }

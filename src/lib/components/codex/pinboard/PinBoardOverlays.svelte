@@ -154,7 +154,7 @@
   .chip-clear:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
   .canvas-scrim {
     position: absolute;
@@ -193,7 +193,7 @@
     height: 44px;
     min-width: 44px;
     padding: 0 14px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     border: 1px solid var(--line);
     background: var(--bg-drawer);
     color: var(--ink);

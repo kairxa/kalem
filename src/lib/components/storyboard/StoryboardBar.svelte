@@ -345,7 +345,7 @@
   }
   .sb-btn {
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink);
     padding: 4px 10px;
@@ -375,7 +375,7 @@
     z-index: 40;
     min-width: 176px;
     border: 1px solid var(--line);
-    border-radius: 7px;
+    border-radius: var(--radius-lg);
     background: var(--bg-raise);
     padding: 4px;
     display: flex;
@@ -385,7 +385,7 @@
   }
   .sb-menu button {
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink);
     text-align: left;

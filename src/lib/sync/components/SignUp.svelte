@@ -558,7 +558,7 @@
     margin-top: 10px;
     padding: 4px 12px;
     border: 1px solid color-mix(in oklch, var(--akari) 45%, transparent);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--akari);
   }
@@ -592,7 +592,7 @@
     margin: 10px 0 8px;
     padding: 3px 10px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-2);
   }

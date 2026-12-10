@@ -996,7 +996,7 @@
     background: var(--bg-raise);
     border: 1px solid var(--line-soft);
     border-top: 2px solid var(--c, var(--ink-3));
-    border-radius: 3px;
+    border-radius: var(--radius-card);
     padding: 3.5px 7px 4px;
     text-align: left;
     box-shadow:
@@ -1172,7 +1172,7 @@
     padding: 4px 7px;
     background: color-mix(in oklab, var(--bg-drawer) 76%, transparent);
     border: 1px dashed var(--line);
-    border-radius: 3px;
+    border-radius: var(--radius-card);
     color: var(--ink-3);
     font-size: 11px;
     white-space: nowrap;

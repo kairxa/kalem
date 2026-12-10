@@ -314,7 +314,7 @@
     min-height: 28px;
     height: 28px;
     padding: 0 10px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-2);
   }

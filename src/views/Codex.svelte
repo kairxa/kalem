@@ -602,7 +602,7 @@
   .codex-tab:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: -2px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
   .board-shell {
     position: absolute;
@@ -667,7 +667,7 @@
     gap: 6px;
     padding: 5px 13px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     background: transparent;
     color: var(--ink-2);
@@ -683,7 +683,7 @@
     align-items: center;
     gap: 6px;
     padding: 5px 10px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
   }
@@ -722,7 +722,7 @@
     gap: 6px;
     padding: 4px 11px;
     border: 1px solid var(--line-soft);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     font-size: 12.5px;
     color: var(--ink-3);
     transition: background-color 0.15s, border-color 0.15s, color 0.15s;
@@ -785,7 +785,7 @@
     display: inline-flex;
     padding: 2px;
     border: 1px solid var(--line-soft);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--bg-rail);
   }
   .seg-btn {
@@ -793,7 +793,7 @@
     height: 26px;
     display: grid;
     place-items: center;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     color: var(--ink-3);
   }
   .seg-btn:hover {
@@ -873,7 +873,7 @@
     text-align: left;
     padding: 0;
     overflow: hidden;
-    border-radius: 3px;
+    border-radius: var(--radius-card);
     background: var(--bg-raise);
     border: 1px solid var(--line-soft);
     box-shadow: 0 8px 18px -16px var(--shadow);
@@ -982,7 +982,7 @@
     align-items: center;
     gap: 12px;
     padding: 9px 10px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     border: 1px solid transparent;
     text-align: left;
     overflow: hidden;
@@ -997,7 +997,7 @@
   .entry-more {
     display: grid;
     place-items: center;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
     opacity: 0;
     transition: opacity 0.15s, background-color 0.15s, color 0.15s;

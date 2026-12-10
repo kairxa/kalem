@@ -480,7 +480,7 @@
     gap: 8px;
     height: 32px;
     padding: 0 8px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     cursor: default;
     content-visibility: auto;
     contain-intrinsic-size: auto 32px;

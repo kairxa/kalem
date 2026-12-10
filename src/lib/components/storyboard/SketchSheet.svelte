@@ -900,7 +900,7 @@
   .sk-ghost-icon,
   .pill-btn {
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     background: transparent;
     color: var(--ink-2);
     padding: 5px 9px;
@@ -979,7 +979,7 @@
     z-index: 25;
     min-width: 204px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--bg-raise);
     padding: 4px;
     display: flex;
@@ -993,7 +993,7 @@
     color: var(--ink);
     text-align: left;
     padding: 7px 10px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     font: inherit;
     font-size: 0.78rem;
     cursor: pointer;
@@ -1072,7 +1072,7 @@
     pointer-events: none;
     background: color-mix(in oklch, var(--bg-rail) 94%, transparent);
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     padding: 4px 12px;
     font-size: 0.74rem;
     color: var(--ink-2);
@@ -1091,14 +1091,14 @@
     align-items: center;
     background: color-mix(in oklch, var(--bg-rail) 94%, transparent);
     border: 1px solid var(--line);
-    border-radius: 7px;
+    border-radius: var(--radius-btn);
     padding: 2px;
     gap: 1px;
   }
   .zoom-btn,
   .zoom-pct {
     border: 0;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink-2);
     height: 24px;
@@ -1221,6 +1221,7 @@
       min-width: 44px;
       min-height: 44px;
       padding: 0 6px;
+      border-radius: var(--radius-lg);
       border-color: var(--line);
       background: var(--bg);
       color: var(--ink);

@@ -388,7 +388,7 @@
   .m-cx-open {
     min-height: 44px;
     padding: 0 18px;
-    border-radius: 999px;
+    border-radius: var(--radius-lg);
     border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
     color: var(--akari);
     font-size: 14px;

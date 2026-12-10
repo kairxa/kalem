@@ -421,7 +421,7 @@
   .x {
     width: 28px;
     height: 28px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     display: grid;
     place-items: center;
     color: var(--ink-3);
@@ -618,7 +618,7 @@
   .outline {
     padding: 4px 10px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
   }

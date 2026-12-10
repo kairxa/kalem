@@ -778,7 +778,7 @@
     min-height: 44px;
     padding: 0 10px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--bg-raise);
     font-size: 13px;
     color: var(--ink);
@@ -793,7 +793,7 @@
     min-height: 44px;
     padding: 0 11px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--bg-raise);
     font-size: 13px;
     color: var(--ink-2);
@@ -872,7 +872,7 @@
     min-width: 44px;
     min-height: 44px;
     padding: 0 12px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     font-size: 13px;
   }
   .p-in-ok {
@@ -940,7 +940,7 @@
     text-align: left;
     background: var(--bg-drawer);
     border: 1px solid var(--line-soft);
-    border-radius: 6px;
+    border-radius: var(--radius-lg);
   }
   .p-pace-top {
     display: flex;
@@ -1055,7 +1055,7 @@
     min-width: 44px;
     min-height: 44px;
     padding: 0 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     font-size: 13px;
     color: var(--ink-2);
   }

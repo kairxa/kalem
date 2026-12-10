@@ -450,7 +450,7 @@
   .m-btn {
     min-width: 44px;
     min-height: 44px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     display: grid;
     place-items: center;
     position: relative;
@@ -643,7 +643,7 @@
     min-width: 44px;
     min-height: 44px;
     padding: 0 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     font-size: 14px;
     color: var(--ink-3);
     position: relative;

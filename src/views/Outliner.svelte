@@ -460,7 +460,7 @@
     gap: 7px;
     padding: 4px 12px 4px 10px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
     transition:

@@ -166,7 +166,7 @@
     width: 268px;
     padding: 12px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--bg-raise);
     color: var(--ink);
     box-shadow: 0 8px 24px color-mix(in oklch, var(--shadow) 22%, transparent);
@@ -222,7 +222,7 @@
   }
   .seg button {
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink-2);
     padding: 5px 8px;
@@ -236,7 +236,7 @@
   }
   .continue-btn {
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink);
     padding: 6px 8px;

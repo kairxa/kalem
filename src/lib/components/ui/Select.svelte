@@ -361,7 +361,7 @@
     padding: 5px 8px;
     background: var(--bg);
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: var(--ink);
     font: inherit;
     font-size: 13px;
@@ -413,7 +413,7 @@
     overscroll-behavior: contain;
     background: var(--bg-raise);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     box-shadow: 0 14px 30px -18px var(--shadow);
     color: var(--ink-2);
     font-size: 13px;
@@ -436,7 +436,7 @@
     align-items: center;
     gap: 8px;
     padding: 5px 10px 5px calc(10px + var(--depth) * 14px);
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     white-space: nowrap;
   }
   .opt.active {

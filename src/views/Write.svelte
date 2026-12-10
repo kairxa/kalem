@@ -738,7 +738,7 @@
     gap: 6px;
     padding: 4px 11px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-2);
     transition:
@@ -774,7 +774,7 @@
     text-transform: inherit;
     color: inherit;
     padding: 0;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
   .kicker-link .chev {
     font-size: 14px;
@@ -819,7 +819,7 @@
     color: var(--ink-2);
     background: none;
     border: 0;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
   }
   .phone-folio-sum.is-empty {
@@ -867,7 +867,7 @@
     min-height: 44px;
     padding: 0 8px;
     margin-left: -8px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 13.5px;
     color: var(--shu);
   }
@@ -978,7 +978,7 @@
     padding: 1px 9px 1px 7px;
     margin: -2px 0;
     border: 1px solid color-mix(in oklch, var(--c) 40%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     color: var(--c);
     letter-spacing: 0.04em;
     text-transform: none;
@@ -1066,7 +1066,7 @@
     text-underline-offset: 4px;
     cursor: pointer;
     padding: 0;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
   .empty-act:hover {
     color: var(--ink);
@@ -1091,7 +1091,7 @@
     height: 32px;
     padding: 0 14px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     background: transparent;
     color: var(--ink-2);
     font: inherit;
@@ -1103,7 +1103,6 @@
     color: var(--ink);
   }
   .start.first {
-    border-radius: 999px;
     background: color-mix(in oklch, var(--akari) 10%, transparent);
     border-color: color-mix(in oklch, var(--akari) 55%, transparent);
     color: var(--ink);

@@ -163,7 +163,7 @@
     gap: 10px;
     padding: 6px 10px;
     border: 1px solid var(--line-soft);
-    border-radius: 6px;
+    border-radius: var(--radius-lg);
     background: color-mix(in oklch, var(--akari) 8%, transparent);
   }
   .m-draft-row.comment {
@@ -219,7 +219,7 @@
     height: 32px;
     min-height: 32px;
     padding: 0 12px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
     font-size: 12px;
     color: var(--ink);

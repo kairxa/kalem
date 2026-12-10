@@ -675,7 +675,7 @@
     font-size: 11.5px;
     color: var(--ink-3);
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
   .m-ov-btn:hover {
     background: var(--bg-raise);
@@ -699,7 +699,7 @@
     width: 28px;
     height: 28px;
     flex: none;
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
     font-size: 17px;
     line-height: 1;
     color: var(--ink-2);

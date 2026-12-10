@@ -76,7 +76,7 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='entry-fi
   position: absolute;
   inset: 7px 0;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   pointer-events: none;
 }
 
@@ -159,7 +159,7 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='entry-ki
   position: absolute;
   inset: 5px 0;
   border: 1px solid var(--line-soft);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   pointer-events: none;
 }
 

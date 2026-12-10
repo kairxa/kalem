@@ -984,7 +984,7 @@
     width: 20px;
     height: 20px;
     margin: 7px auto 0;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     border: 1px solid color-mix(in oklch, var(--row-c) 38%, var(--line));
     background: var(--bg);
     font-size: 14px;

@@ -187,7 +187,7 @@
     flex-direction: column;
     justify-content: flex-end;
     padding: 0;
-    border-radius: 3px;
+    border-radius: var(--radius-card);
     border: 1px solid var(--line-soft);
     background: var(--bg-raise);
     color: var(--ink);
@@ -326,7 +326,7 @@
     width: 44px;
     height: 44px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-lg);
     background: transparent;
     color: var(--ink-3);
     cursor: grab;

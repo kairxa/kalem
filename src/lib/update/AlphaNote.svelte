@@ -62,7 +62,7 @@
     margin-left: auto;
     padding: 3px 10px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-2);
   }

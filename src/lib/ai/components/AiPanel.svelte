@@ -495,7 +495,7 @@
     height: 26px;
     display: grid;
     place-items: center;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     color: var(--ink-3);
   }
   .x:hover {
@@ -572,7 +572,7 @@
     gap: 4px;
     margin-right: 10px;
     padding: 3px 6px 3px 2px;
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-2);
   }
@@ -707,7 +707,7 @@
   }
   .quiet {
     padding: 6px 10px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
   }

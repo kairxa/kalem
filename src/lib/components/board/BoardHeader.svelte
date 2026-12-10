@@ -105,7 +105,7 @@
     gap: 6px;
     margin: -2px -6px -2px -22px;
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     letter-spacing: inherit;
     text-transform: inherit;
     color: var(--ink-3);
@@ -187,7 +187,7 @@
     gap: 7px;
     padding: 4px 12px 4px 10px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
     transition:

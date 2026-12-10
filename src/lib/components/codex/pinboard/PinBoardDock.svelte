@@ -237,7 +237,7 @@
   .nudge-btn {
     width: 28px;
     height: 26px;
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     border: 1px solid var(--line);
     background: var(--bg);
     color: var(--ink-2);

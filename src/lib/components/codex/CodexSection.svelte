@@ -400,7 +400,7 @@
     height: 22px;
     display: grid;
     place-items: center;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
   }
   .tools button:hover,
@@ -429,7 +429,7 @@
     color: var(--ink-3);
     padding: 3px 8px 2px 36px;
     letter-spacing: 0.02em;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     cursor: default;
   }
   .sub:hover {
@@ -446,7 +446,7 @@
     height: 18px;
     display: grid;
     place-items: center;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
     opacity: 0;
   }
@@ -494,7 +494,7 @@
     gap: 8px;
     height: 26px;
     padding: 0 30px 0 8px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     color: var(--ink-2);
     font-size: 14px;
     white-space: nowrap;
@@ -557,7 +557,7 @@
     height: 20px;
     display: grid;
     place-items: center;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
     opacity: 0;
   }

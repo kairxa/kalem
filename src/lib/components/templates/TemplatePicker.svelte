@@ -367,7 +367,7 @@
     flex: none;
     width: 28px;
     height: 28px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     display: grid;
     place-items: center;
     color: var(--ink-3);
@@ -454,7 +454,7 @@
   .save {
     padding: 6px 14px;
     border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
-    border-radius: 18px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     line-height: 1.4;
     color: var(--akari);
@@ -495,7 +495,7 @@
     flex-direction: column;
     gap: 2px;
     padding: 9px 11px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     border: 1px solid transparent;
     cursor: pointer;
     transition:

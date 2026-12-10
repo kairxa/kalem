@@ -834,7 +834,7 @@
     gap: 6px;
     height: 30px;
     padding: 0 11px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     border: 1px solid var(--line);
     background: var(--bg-raise);
     color: var(--ink-2);
@@ -874,7 +874,7 @@
     gap: 6px;
     height: 30px;
     padding: 0 12px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     border: 1px solid color-mix(in oklch, var(--akari) 58%, transparent);
     background: transparent;
     color: var(--akari);
@@ -915,7 +915,7 @@
   :where(.pb-root) :global(.icon-btn.sm) {
     width: 26px;
     height: 26px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
   }
   .pb-body {
     flex: 1 1 auto;

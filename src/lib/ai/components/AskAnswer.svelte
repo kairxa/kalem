@@ -61,7 +61,7 @@
     min-width: 18px;
     padding: 0 4px;
     margin: 0 1px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-family: var(--sans);
     font-size: 11px;
     line-height: 16px;

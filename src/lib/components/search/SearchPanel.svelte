@@ -312,7 +312,7 @@
     height: 24px;
     display: grid;
     place-items: center;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
   }
   .x:hover {
@@ -371,7 +371,7 @@
     min-width: 24px;
     height: 22px;
     padding: 0 5px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     border: 1px solid transparent;
     font-size: 12px;
     font-family: var(--sans);
@@ -407,7 +407,7 @@
   }
   .scope :global(.scope-sel) {
     padding: 4px 6px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
   }
   .check {
     display: inline-flex;
@@ -485,7 +485,7 @@
   }
   .act {
     padding: 3px 11px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     border: 1px solid var(--line);
     font-size: 12px;
     color: var(--ink-2);
@@ -513,7 +513,7 @@
   }
   .quiet {
     padding: 3px 8px;
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-2);
     transition:
@@ -568,7 +568,7 @@
     display: flex;
     gap: 8px;
     padding: 4px 6px 4px 8px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     text-align: left;
     font-size: 12.5px;
     line-height: 1.45;
@@ -637,7 +637,7 @@
     margin-top: 1px;
     display: grid;
     place-items: center;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
     opacity: 0.72;
     transition:

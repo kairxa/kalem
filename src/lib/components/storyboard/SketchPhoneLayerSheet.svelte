@@ -194,7 +194,7 @@
     color: var(--ink-2);
     width: 36px;
     height: 36px;
-    border-radius: 6px;
+    border-radius: var(--radius-lg);
     font: inherit;
     font-size: 1.2rem;
     cursor: pointer;
@@ -209,7 +209,7 @@
     align-items: center;
     gap: 6px;
     padding: 3px 6px;
-    border-radius: 7px;
+    border-radius: var(--radius-lg);
     border: 1px solid var(--line);
     background: var(--bg);
   }
@@ -237,7 +237,7 @@
     width: 40px;
     height: 40px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     background: transparent;
     color: var(--ink-2);
     display: inline-flex;
@@ -274,7 +274,7 @@
     min-height: 38px;
     padding: 6px 11px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-lg);
     background: var(--bg);
     color: var(--ink);
     font: inherit;

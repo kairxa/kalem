@@ -93,8 +93,8 @@ input {
   padding-right: var(--room-x-end);
 }
 
-/* alpha.2 U17: one rule for a sheet's buttons. Right-aligned, Cancel first as text, then the action: an
-   akari hairline pill (shu when something is lost). No filled or blue buttons. */
+/* alpha.2 U17 + #21: one rule for a sheet's buttons. Right-aligned, Cancel first as text, then the action:
+   an akari hairline button (shu when something is lost), sharing --radius-btn with Cancel. No filled or blue buttons. */
 .sheet-actions {
   --sheet-action-gap: 8px;
   display: flex;
@@ -114,7 +114,7 @@ input {
 .btn-action {
   padding: 5px 14px;
   border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   color: var(--akari);
   background: transparent;
   transition: background-color 0.2s;
@@ -136,7 +136,7 @@ input {
 }
 .btn-cancel {
   padding: 5px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-btn);
   color: var(--ink-2);
   background: transparent;
 }
@@ -200,7 +200,7 @@ kbd {
   font-size: var(--ui-small);
   color: var(--ink-3);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 0 5px;
   line-height: 18px;
 }

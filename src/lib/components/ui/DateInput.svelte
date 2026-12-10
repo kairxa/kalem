@@ -315,7 +315,7 @@
     margin-top: -10px;
     display: grid;
     place-items: center;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
     opacity: 0;
     transition: opacity 0.2s;
@@ -365,7 +365,7 @@
     height: 24px;
     display: grid;
     place-items: center;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
   }
   .nav.prev :global(svg) {
@@ -436,7 +436,7 @@
   }
   .link {
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 12px;
     letter-spacing: 0.04em;
     color: var(--ink-2);

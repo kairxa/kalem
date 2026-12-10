@@ -517,7 +517,7 @@
     top: 2px;
     width: 44px;
     height: 44px;
-    border-radius: 6px;
+    border-radius: var(--radius-lg);
   }
   :global(html:is([data-platform='android'], [data-platform='ios'])) .m-pin:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
@@ -622,7 +622,7 @@
     background: var(--bg-raise);
     border: 1px solid var(--line);
     border-top: 2px solid var(--akari);
-    border-radius: 6px;
+    border-radius: var(--radius-lg);
     box-shadow:
       0 16px 36px -14px var(--shadow),
       0 2px 8px -2px color-mix(in oklch, var(--shadow) 45%, transparent);
@@ -634,7 +634,7 @@
     width: 100%;
     min-height: 44px;
     padding: 8px 10px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     display: flex;
     align-items: center;
     gap: 8px;

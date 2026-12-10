@@ -85,7 +85,7 @@
   .tool {
     margin-left: auto;
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-3);
   }
@@ -139,7 +139,7 @@
   .go {
     padding: 3px 12px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
   }

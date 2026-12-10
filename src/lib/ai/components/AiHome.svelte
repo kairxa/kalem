@@ -191,7 +191,7 @@
     width: 100%;
     padding: 7px 8px;
     margin: 0 -8px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     text-align: left;
     color: var(--ink);
   }

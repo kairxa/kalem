@@ -369,7 +369,7 @@
     place-items: center;
     width: 24px;
     height: 24px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
   }
   .rm:hover {
@@ -388,7 +388,7 @@
     margin-top: 10px;
     padding: 3px 10px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 12px;
     color: var(--ink-2);
   }

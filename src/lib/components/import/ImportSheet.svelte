@@ -429,7 +429,7 @@
     flex: none;
     width: 28px;
     height: 28px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     display: grid;
     place-items: center;
     color: var(--ink-3);
@@ -565,7 +565,7 @@
     flex: none;
     padding: 4px 12px;
     border: 1px solid color-mix(in srgb, var(--ink-3) 72%, var(--bg-drawer));
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
     transition:

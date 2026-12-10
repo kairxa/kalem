@@ -205,7 +205,7 @@
   }
   .comp-btn {
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink);
     padding: 4px 8px;

@@ -79,7 +79,7 @@
     padding: 4px;
     background: var(--bg-raise);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     box-shadow: 0 14px 30px -18px var(--shadow);
     display: flex;
     flex-direction: column;
@@ -90,7 +90,7 @@
     gap: 9px;
     text-align: left;
     padding: 5px 10px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     color: var(--ink-2);
     font-size: 13px;
     white-space: nowrap;

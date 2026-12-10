@@ -465,7 +465,7 @@
   .x {
     width: 28px;
     height: 28px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     display: grid;
     place-items: center;
     color: var(--ink-3);

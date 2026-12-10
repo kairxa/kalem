@@ -210,12 +210,12 @@
     gap: 2px;
     padding: 2px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
   }
   .seg button {
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink-2);
     padding: 4px 10px;
@@ -258,7 +258,7 @@
   }
   .bubble-row {
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink);
     text-align: left;
@@ -278,7 +278,7 @@
   .btn,
   .mini-btn {
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     background: var(--bg);
     color: var(--ink);
     padding: 4px 10px;

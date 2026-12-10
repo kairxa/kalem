@@ -313,7 +313,7 @@
     align-items: center;
     padding: 5px 7px;
     border: 1px solid transparent;
-    border-radius: 3px;
+    border-radius: var(--radius-card);
     text-align: left;
     color: var(--ink-3);
     transition:

@@ -95,7 +95,7 @@
     content: '';
     position: absolute;
     inset: 4px 0;
-    border-radius: 999px;
+    border-radius: var(--radius-lg);
     border: 1px solid color-mix(in oklch, var(--akari) 58%, transparent);
     pointer-events: none;
     transition: background-color 0.15s;

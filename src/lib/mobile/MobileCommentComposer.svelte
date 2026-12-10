@@ -616,7 +616,7 @@
     min-height: 44px;
     min-width: 44px;
     padding: 0 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     font-size: 13px;
     color: var(--ink-2);
     white-space: nowrap;
@@ -627,7 +627,7 @@
     min-height: 32px;
     min-width: 56px;
     padding: 0 14px;
-    border-radius: 999px;
+    border-radius: var(--radius-lg);
     border: 1px solid color-mix(in oklch, var(--akari) 55%, transparent);
     background: color-mix(in oklch, var(--akari) 14%, transparent);
     font-size: 13px;
@@ -673,7 +673,7 @@
     flex: none;
     min-height: 44px;
     padding: 0 12px;
-    border-radius: 999px;
+    border-radius: var(--radius-lg);
     border: 1px solid var(--line);
     font-size: 12px;
     color: var(--ink);

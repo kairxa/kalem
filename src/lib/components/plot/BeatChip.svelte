@@ -108,7 +108,7 @@
     padding: 1px 9px;
     margin: -2px 0;
     border: 1px solid color-mix(in oklch, var(--c) 32%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     color: var(--c);
     letter-spacing: 0.04em;
     text-transform: none;

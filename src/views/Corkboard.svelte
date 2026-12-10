@@ -383,7 +383,7 @@
     justify-content: center;
     gap: 8px;
     border: 1px dashed var(--line);
-    border-radius: 3px;
+    border-radius: var(--radius-card);
     font-size: 13px;
     color: var(--ink-2);
     transition:
@@ -408,7 +408,7 @@
     gap: 6px;
     margin: 14px 0 0 -6px;
     padding: 3px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 13px;
     color: var(--ink-3);
     transition: color 0.2s;
@@ -447,7 +447,7 @@
     gap: 7px;
     padding: 5px 13px 5px 11px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     color: var(--ink-2);
     transition:

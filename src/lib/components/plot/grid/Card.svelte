@@ -421,7 +421,7 @@
     height: 20px;
     min-width: 0;
     min-height: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
     opacity: 0;
     transition: opacity 0.2s;

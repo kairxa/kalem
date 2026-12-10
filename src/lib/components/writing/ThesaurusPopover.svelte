@@ -472,7 +472,7 @@
     height: 24px;
     margin-right: -6px;
     color: var(--ink-3);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     flex: none;
   }
   @media (hover: hover) {
@@ -599,7 +599,7 @@
     min-height: 28px;
     padding: 3px 9px;
     border: 1px solid color-mix(in oklch, var(--ink-3) 25%, var(--line));
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 13px;
     color: var(--ink);
     background: transparent;
@@ -624,7 +624,7 @@
     align-self: flex-start;
     padding: 3px 6px;
     margin: -3px 0 -3px -6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: var(--ui-small);
     color: var(--ink-2);
     text-decoration: underline;
@@ -672,7 +672,7 @@
     min-height: 28px;
     padding: 3px 10px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: var(--ui-small);
     color: var(--ink-2);
     transition: color 0.12s, border-color 0.12s;

@@ -424,7 +424,7 @@
     min-width: 44px;
     min-height: 44px;
     padding: 0 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     font-size: 13px;
     color: var(--ink-2);
   }
@@ -451,7 +451,7 @@
     min-width: 44px;
     min-height: 44px;
     padding: 0 12px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     font-size: 13px;
   }
   .mo-in-ok {
