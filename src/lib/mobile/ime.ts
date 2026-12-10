@@ -9,7 +9,42 @@ declare global {
   }
 }
 
+const STORYBOARD_SCROLL_ROOTS =
+  '[data-testid="storyboard-inspector"], [data-testid="sketch-script-panel"], [data-testid="storyboard-layout-popover"]';
+
+function findScrollContainer(el: HTMLElement, stopAt: HTMLElement): HTMLElement | null {
+  let cur: HTMLElement | null = el.parentElement;
+  while (cur) {
+    const oy = getComputedStyle(cur).overflowY;
+    if (oy === 'auto' || oy === 'scroll') return cur;
+    if (cur === stopAt) break;
+    cur = cur.parentElement;
+  }
+  return null;
+}
+
+function positionStoryboardField(): boolean {
+  if (!mobile.kbOpen) return false;
+  const active = document.activeElement;
+  if (!(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)) return false;
+  const root = active.closest<HTMLElement>(STORYBOARD_SCROLL_ROOTS);
+  if (!root) return false;
+  const scroller = findScrollContainer(active, root);
+  if (!scroller) return true;
+  const sRect = scroller.getBoundingClientRect();
+  if (sRect.height <= 0) return true;
+  const fRect = active.getBoundingClientRect();
+  if (fRect.top >= sRect.top + 12 && fRect.bottom <= sRect.bottom - 12) return true;
+  const fieldMid = (fRect.top + fRect.bottom) / 2;
+  const targetY = sRect.top + sRect.height * 0.5;
+  const delta = fieldMid - targetY;
+  const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+  scroller.scrollTop = Math.max(0, Math.min(maxScroll, scroller.scrollTop + delta));
+  return true;
+}
+
 function positionCaret(): void {
+  if (positionStoryboardField()) return;
   const view = editorView();
   if (!view || !view.dom.isConnected || !mobile.kbOpen || mobile.marginOpen) return;
   const scroller = view.dom.closest<HTMLElement>('.scroller');
@@ -57,10 +92,12 @@ export function installImeBridge(): () => void {
   const applyInset = (imePx: number, nativeResized: boolean, fullHeightDp?: number): void => {
     const px = Math.max(0, Math.round(imePx));
     const prevPx = mobile.kbPx;
+    const wasOpen = mobile.kbOpen;
     mobile.kbPx = px;
     mobile.kbOffsetPx = nativeResized ? 0 : px;
     mobile.kbOpen = px > 0;
     mobile.imeFreeHeight = px > 0 && nativeResized && fullHeightDp && fullHeightDp > 0 ? Math.round(fullHeightDp) : null;
+    if (wasOpen && px === 0) mobile.markKbClosed();
     root.style.setProperty('--kb-inset', `${px}px`);
     root.style.setProperty('--kb', nativeResized ? '0px' : `${px}px`);
     root.dataset.kb = px > 0 ? 'open' : 'closed';
@@ -117,16 +154,26 @@ export function installImeBridge(): () => void {
   root.style.setProperty('--kb-inset', '0px');
   root.dataset.kb = 'closed';
 
+  const onFocusIn = (e: FocusEvent): void => {
+    if (!mobile.kbOpen) return;
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
+    if (!el.closest(STORYBOARD_SCROLL_ROOTS)) return;
+    keepCaretVisible();
+  };
+
   const vv = window.visualViewport;
   vv?.addEventListener('resize', syncVisualViewport);
   vv?.addEventListener('scroll', syncVisualViewport);
   window.addEventListener('scroll', resetWindowScroll, { passive: true });
+  document.addEventListener('focusin', onFocusIn);
 
   return () => {
     offView();
     vv?.removeEventListener('resize', syncVisualViewport);
     vv?.removeEventListener('scroll', syncVisualViewport);
     window.removeEventListener('scroll', resetWindowScroll);
+    document.removeEventListener('focusin', onFocusIn);
     delete window.__kalemOnImeInset;
   };
 }

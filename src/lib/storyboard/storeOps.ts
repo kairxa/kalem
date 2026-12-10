@@ -8,12 +8,35 @@ import type { ComicMetaPatch } from '../ipc/types/ComicMetaPatch';
 import type { RefreshDecision } from '../ipc/types/RefreshDecision';
 import type { RefreshScanPlan } from '../ipc/types/RefreshScanPlan';
 import type { UnusedRoughInfo } from '../ipc/types/UnusedRoughInfo';
+import { mobile } from '../mobile/hooks.svelte';
 import { binder } from '../stores/binder.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
 import { project } from '../stores/project.svelte';
 import { ui } from '../stores/ui.svelte';
 import { parseStoryboard, type StoryboardDoc } from './index';
-import { buildRefreshTransaction, refreshAlreadyApplied } from './mutations';
+import { blockMutationBlocked, buildRefreshTransaction, refreshAlreadyApplied } from './mutations';
+
+export function checkAttachAllowedOp(docId: string, blockIndex: number): boolean {
+  const body = editorSession.stateOf(docId)?.sliceDoc();
+  if (body === undefined) return true;
+  const parsed = parseStoryboard(body);
+  const blk = parsed.blocks[blockIndex];
+  if (!blk || blk.kind === 'blank') return false;
+  const blocked = blockMutationBlocked(parsed, [blockIndex]);
+  if (blocked === 'conflict') {
+    ui.toast(t('storyboard.conflictNotice'), 'warn');
+    return false;
+  }
+  if (blocked === 'unterminated') {
+    ui.toast(t('storyboard.unterminatedCommentNotice'), 'warn');
+    return false;
+  }
+  if (blocked === 'critic') {
+    ui.toast(t('storyboard.criticBoundaryNotice'), 'warn');
+    return false;
+  }
+  return true;
+}
 
 export function blockIndexAtCaret(parsed: StoryboardDoc | null, pos: number): number | null {
   const blocks = parsed?.blocks;
@@ -55,7 +78,7 @@ export async function scrollScriptToBlock(
     selection: { anchor: clamped },
     effects: EditorView.scrollIntoView(clamped, { y: 'center' }),
   });
-  view.focus();
+  if (!mobile.active) view.focus();
 }
 
 export async function updateLayoutOp(docId: string, patch: ComicMetaPatch): Promise<boolean> {

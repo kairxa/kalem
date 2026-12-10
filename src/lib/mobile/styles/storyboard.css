@@ -1,0 +1,289 @@
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-bar'] .sb-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] [data-testid='storyboard-bar'] {
+  padding: 6px 14px;
+  gap: 10px;
+}
+
+@container sb-wrap (min-width: 780px) and (max-width: 919px) {
+  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] [data-testid='storyboard-board'] .narrow-bar,
+  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] [data-testid='storyboard-board'] .insp-backdrop,
+  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] [data-testid='storyboard-board'] .narrow-close {
+    display: none;
+  }
+
+  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] [data-testid='storyboard-board'] .insp-slot {
+    display: flex;
+    position: static;
+    width: clamp(300px, 36%, 360px);
+    box-shadow: none;
+  }
+
+  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] [data-testid='storyboard-board'] .sb-main {
+    padding-top: 16px;
+    padding-inline: 12px;
+  }
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-board'] .sb-main {
+  padding-bottom: calc(48px + var(--safe-bottom-eff, 0px));
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-board'] .narrow-btn,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-board'] .add-blank-sub,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-board'] .mini-btn,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-board'] .notice-btn,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-board'] .empty-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .insp-top {
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .insp-row1 {
+  gap: 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .label-input {
+  min-height: 44px;
+  font-size: 0.92rem;
+  padding: 6px 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .icon-btn {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .insp-row2 {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .btn {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .icon-only {
+  min-width: 44px;
+  width: 44px;
+  padding: 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .check-row {
+  min-height: 44px;
+  padding: 0 4px;
+  gap: 8px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .check-row input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .insp-menu {
+  max-height: calc(100dvh - var(--titlebar-h, 48px) - var(--safe-top, 0px) - var(--kb, 0px) - 210px);
+  overflow-y: auto;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .insp-menu button {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .insp-body {
+  padding: 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .studio-foot {
+  padding: 6px 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .foot-link {
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 0.8rem;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-kb='open'] [data-testid='storyboard-inspector'] .insp-top {
+  padding: 6px 12px;
+  gap: 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-kb='open'] [data-testid='storyboard-inspector'] .studio-foot {
+  display: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-notes-editor'] .pn-acts {
+  opacity: 1;
+  gap: 4px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-notes-editor'] .pn-act {
+  position: relative;
+  width: 44px;
+  min-width: 44px;
+  height: 36px;
+  min-height: 36px;
+  font-size: 0.86rem;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-notes-editor'] .pn-act::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-notes-editor'] .pn-ta {
+  min-height: 44px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-notes-editor'] .pn-add {
+  min-height: 44px;
+  justify-content: center;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-notes-editor'] .pn-add kbd {
+  display: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-notes-editor'] .stale-btn {
+  position: relative;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-notes-editor'] .stale-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-notes-editor'] .blocked-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-layout-popover'] {
+  max-height: calc(100dvh - var(--titlebar-h, 48px) - var(--safe-top, 0px) - var(--kb, 0px) - 72px);
+  overflow-y: auto;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-layout-popover'] .pop-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-layout-popover'] input,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-layout-popover'] .seg button,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-layout-popover'] .continue-btn,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-format-select'],
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-format-select-listbox'] .opt {
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='margin-comic-tabs'] button {
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='comic-margin-panel'] {
+  top: 52px;
+  padding-top: 52px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='comic-margin-panel'] .cm-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='comic-margin-panel'] .cm-rhythm {
+  max-height: 156px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='comic-margin-panel'] .r-cell {
+  min-height: 36px;
+  height: 36px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-companion'] :is(.comp-btn, .comp-toggle) {
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-companion'] .comp-btn {
+  padding: 6px 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-read'] :is(.nav-btn, .read-sketch-btn) {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='chapter-sheet-dialog'] .close-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='chapter-sheet-dialog'] :is(.seg button, .btn, .mini-btn) {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .dlg-back:has([data-testid='chapter-sheet-dialog']) {
+  padding: calc(16px + var(--safe-top, 0px)) calc(16px + var(--safe-right, 0px)) calc(16px + var(--safe-bottom-eff, 0px)) calc(16px + var(--safe-left, 0px));
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] {
+  bottom: var(--kb, 0px);
+  height: calc(100dvh - var(--kb, 0px));
+  box-sizing: border-box;
+  padding: var(--safe-top, 0px) var(--safe-right, 0px) var(--safe-bottom-eff, 0px) var(--safe-left, 0px);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] :is(.sk-top .sk-btn, .sk-top .sk-ghost, .sk-script-head .sk-btn) {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] .sk-top .sk-ghost-icon {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] .sk-rail .swatch {
+  position: relative;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] .sk-rail .swatch::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+@media (max-width: 719px) {
+  html:is([data-platform='android'], [data-platform='ios'])[data-kb='open'] [data-testid='sketch-sheet'] [data-testid='sketch-phone-pill'] {
+    display: none;
+  }
+
+  html:is([data-platform='android'], [data-platform='ios'])[data-kb='open'] [data-testid='sketch-sheet'] [data-testid='sketch-script-panel'] {
+    max-height: min(50dvh, 62%);
+  }
+}

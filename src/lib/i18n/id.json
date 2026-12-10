@@ -2261,6 +2261,7 @@
   "storyboard.openInScript": "Buka di Naskah",
   "storyboard.writeInScript": "Tulis di Naskah",
   "storyboard.emptyGuide": "Tiap kartu adalah satu halaman. Klik ganda untuk membuat sketsa; tulis panel dan dialog di Naskah.",
+  "storyboard.emptyGuideAndroid": "Tiap kartu adalah satu halaman. Ketuk kartu halaman untuk menyunting panel, atau ketuk Sketsa untuk menggambar.",
   "storyboard.addFirstPage": "+ Tambah halaman pertama",
   "storyboard.selected": "Dipilih",
   "storyboard.selectPrompt": "Pilih halaman atau spread untuk melihat panel dan sketsanya.",

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Component } from 'svelte';
   import type { BinderNode } from '../../ipc';
-  import { isMobileOs } from '../../platform';
+  import { mobile } from '../../mobile/hooks.svelte';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
   import { defaultComicMode } from '../../storyboard/defaultMode';
@@ -20,7 +20,7 @@
   const wantStudio = $derived.by(() => {
     if (!activeDoc) return false;
     const fmt = activeDoc.comic?.format ?? project.info?.storyboard?.format ?? 'manga';
-    return defaultComicMode(fmt, ui.focus, isMobileOs(), ui.comicScriptIntent === activeDoc.id) === 'storyboard';
+    return defaultComicMode(fmt, ui.focus, mobile.isCompact, ui.comicScriptIntent === activeDoc.id) === 'storyboard';
   });
   const fullMode = $derived(
     Boolean(activeDoc && (store && store.activeDocId === activeDoc.id ? store.mode !== 'script' : wantStudio)),

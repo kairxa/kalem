@@ -17,6 +17,9 @@ import { stashLabelDraft } from './inspectorDraft';
 import { blockIndexAtCaret, rawOffsetToCmPos } from './storeOps';
 import { defaultComicMode } from './defaultMode';
 import { remapReorderIndex, storyboardStore } from './store.svelte';
+import { mobile } from '../mobile/hooks.svelte';
+import { flushDrafts } from '../stores/backend';
+import { registerStoryboardDraftFlush } from '../stores/sketchFlush';
 import { project } from '../stores/project.svelte';
 import type { ComicFormat } from '../ipc/types/ComicFormat';
 import type { PageSide } from '../ipc/types/PageSide';
@@ -305,12 +308,62 @@ describe('storyboard contract vectors', () => {
     expect(lf.slice(p2PanelPos, p2PanelPos + 9)).toBe('### Panel');
   });
 
-  it('defaults desktop manga/comic to Studio and keeps webtoon/android/focus/intent in Script', () => {
+  it('defaults desktop and tablet-land manga/comic to Studio and keeps compact mobile/webtoon/focus/intent in Script', () => {
     expect(defaultComicMode('manga', false, false, false)).toBe('storyboard');
     expect(defaultComicMode('comic', false, false, false)).toBe('storyboard');
     expect(defaultComicMode('webtoon', false, false, false)).toBe('script');
     expect(defaultComicMode('manga', true, false, false)).toBe('script');
     expect(defaultComicMode('manga', false, true, false)).toBe('script');
     expect(defaultComicMode('manga', false, false, true)).toBe('script');
+  });
+
+  it('routes StoryboardStore syncDoc and exitFocus by mobile.isCompact (tablet-land vs compact)', () => {
+    const prevActive = mobile.active;
+    const prevForm = mobile.form;
+    const parsed = parseStoryboard('## Page — P1\n### Panel\nA\n');
+    const laid = layoutStoryboard(parsed, 'manga', 'left', 1, 16);
+    try {
+      storyboardStore.reset();
+      mobile.active = true;
+      mobile.form = 'tablet-land';
+      storyboardStore.syncDoc('t1', 'manuscript/t1.md', 'manga', parsed, laid);
+      expect(storyboardStore.mode).toBe('storyboard');
+      storyboardStore.enterFocus('t1');
+      expect(storyboardStore.mode).toBe('script');
+      storyboardStore.exitFocus('t1');
+      expect(storyboardStore.mode).toBe('storyboard');
+
+      storyboardStore.enterFocus('t1');
+      mobile.form = 'tablet';
+      storyboardStore.exitFocus('t1');
+      expect(storyboardStore.mode).toBe('script');
+
+      storyboardStore.setMode('storyboard');
+      expect(storyboardStore.mode).toBe('script');
+    } finally {
+      mobile.active = prevActive;
+      mobile.form = prevForm;
+      storyboardStore.reset();
+    }
+  });
+
+  it('flushDrafts runs registered storyboard draft flushers without blocking close on invalid drafts', async () => {
+    let flushed = 0;
+    const offOk = registerStoryboardDraftFlush(async () => {
+      flushed += 1;
+      return false;
+    });
+    const offErr = registerStoryboardDraftFlush(async () => {
+      flushed += 1;
+      throw new Error('simulated invalid draft');
+    });
+    try {
+      const ok = await flushDrafts();
+      expect(ok).toBe(true);
+      expect(flushed).toBe(2);
+    } finally {
+      offOk();
+      offErr();
+    }
   });
 });

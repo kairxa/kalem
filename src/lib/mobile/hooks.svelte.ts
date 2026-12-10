@@ -35,6 +35,15 @@ interface MobileFocusBarProps {
   onexit: () => void;
 }
 
+function isEditingFieldFocused(): boolean {
+  const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+  return (
+    activeEl instanceof HTMLInputElement ||
+    activeEl instanceof HTMLTextAreaElement ||
+    (activeEl instanceof HTMLElement && activeEl.isContentEditable)
+  );
+}
+
 function mobileFormOf(width: number, height: number): MobileForm {
   if (Math.min(width, height) < 600) {
     return width > height ? 'phone-land' : 'phone';
@@ -75,6 +84,8 @@ class MobileStore {
   FocusBar = $state.raw<Component<MobileFocusBarProps> | null>(null);
   private lastIdleWidth = 0;
   private lastIdleHeight = 0;
+  private kbClosedAt = 0;
+  private kbSettleTimer: ReturnType<typeof setTimeout> | null = null;
   private projectId: string | null = null;
   private commentDrafts = new Map<string, MobileCommentDraft>();
   reanchoringDraftId = $state<string | null>(null);
@@ -192,6 +203,24 @@ class MobileStore {
     const h = this.imeFreeHeight && this.imeFreeHeight > 0 ? this.imeFreeHeight : this.viewportHeight;
     return this.active && this.form === 'tablet' && this.viewportWidth >= 820 && h > 0 && h <= 760;
   }
+  markKbClosed(): void {
+    this.kbClosedAt = performance.now();
+    if (this.kbSettleTimer) clearTimeout(this.kbSettleTimer);
+    this.kbSettleTimer = setTimeout(() => {
+      this.kbSettleTimer = null;
+      this.syncViewport();
+    }, 520);
+  }
+
+  private effectiveHeight(width: number, rawHeight: number): number {
+    const heightShrank = width === this.lastIdleWidth && rawHeight < this.lastIdleHeight - 120;
+    const recentKbClose = this.kbClosedAt > 0 && performance.now() - this.kbClosedAt < 500;
+    const preserve = this.kbOpen || (heightShrank && (isEditingFieldFocused() || recentKbClose));
+    if (!preserve) return rawHeight;
+    if (this.imeFreeHeight && this.imeFreeHeight > 0) return this.imeFreeHeight;
+    return heightShrank ? this.lastIdleHeight : rawHeight;
+  }
+
   syncViewport(): void {
     if (!isMobileOs() || typeof window === 'undefined') return;
     const width = window.innerWidth;
@@ -204,20 +233,7 @@ class MobileStore {
     } else if (!this.kbOpen && rawHeight >= this.lastIdleHeight) {
       this.lastIdleHeight = rawHeight;
     }
-    const heightShrank = width === this.lastIdleWidth && rawHeight < this.lastIdleHeight - 120;
-    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-    const editingFocused =
-      activeEl instanceof HTMLInputElement ||
-      activeEl instanceof HTMLTextAreaElement ||
-      (activeEl instanceof HTMLElement && activeEl.isContentEditable);
-    const height =
-      this.kbOpen || (heightShrank && editingFocused)
-        ? this.imeFreeHeight && this.imeFreeHeight > 0
-          ? this.imeFreeHeight
-          : heightShrank
-            ? this.lastIdleHeight
-            : rawHeight
-        : rawHeight;
+    const height = this.effectiveHeight(width, rawHeight);
     const next = mobileFormOf(width, height);
     this.viewportHeight = height;
     this.form = next;

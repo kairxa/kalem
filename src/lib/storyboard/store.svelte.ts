@@ -1,19 +1,18 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { resolveAsset } from '../assets';
-import { t } from '../i18n';
 import { ipc, onAssetsChanged, onSketchSaved, type AssetInfo, type SketchDoc } from '../ipc';
 import type { ComicFormat } from '../ipc/types/ComicFormat';
 import type { ComicMetaPatch } from '../ipc/types/ComicMetaPatch';
 import type { RefreshDecision } from '../ipc/types/RefreshDecision';
 import type { RefreshScanPlan } from '../ipc/types/RefreshScanPlan';
 import type { UnusedRoughInfo } from '../ipc/types/UnusedRoughInfo';
-import { isMobileOs } from '../platform';
+import { mobile } from '../mobile/hooks.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
 import { project } from '../stores/project.svelte';
 import { ui } from '../stores/ui.svelte';
 import { defaultComicMode } from './defaultMode';
-import { parseStoryboard, type BlockKind, type SpreadLayout, type StoryboardDoc } from './index';
-import { blockMutationBlocked, buildSetRoughSpec } from './mutations';
+import { type BlockKind, type SpreadLayout, type StoryboardDoc } from './index';
+import { buildSetRoughSpec } from './mutations';
 import { panelDrafts } from './panelDrafts.svelte';
 import { isSketchPath, isValidSketchRelPath } from './sketch';
 import { sketchToSvgDataUri } from './sketchRender';
@@ -32,6 +31,7 @@ import {
 import {
   applyAndCommitRefreshOp,
   blockIndexAtCaret,
+  checkAttachAllowedOp,
   listUnusedRoughsOp,
   pruneUnusedRoughsOp,
   scanLinkedFolderOp,
@@ -103,7 +103,7 @@ class StoryboardStore {
     if (docChanged) {
       const forcedScript = ui.comicScriptIntent === docId;
       ui.comicScriptIntent = null;
-      this.mode = defaultComicMode(format, ui.focus, isMobileOs(), forcedScript);
+      this.mode = defaultComicMode(format, ui.focus, mobile.isCompact, forcedScript);
       this.previewReturnMode = this.mode;
       this.focusReturnMode = null;
       this.#focusReturnDocId = null;
@@ -136,6 +136,10 @@ class StoryboardStore {
       return;
     }
     if (next === 'storyboard') {
+      if (mobile.isCompact) {
+        this.mode = 'script';
+        return;
+      }
       if (this.mode !== 'storyboard') {
         this.#boardEnteredBlock = this.selectedBlock;
       }
@@ -177,9 +181,9 @@ class StoryboardStore {
     this.focusReturnMode = null;
     this.#focusReturnDocId = null;
     if (saved !== null) {
-      this.mode = this.activeFormat === 'webtoon' || isMobileOs() ? 'script' : saved;
+      this.mode = this.activeFormat === 'webtoon' || mobile.isCompact ? 'script' : saved;
     } else {
-      this.mode = defaultComicMode(this.activeFormat, false, isMobileOs(), false);
+      this.mode = defaultComicMode(this.activeFormat, false, mobile.isCompact, false);
     }
   }
 
@@ -430,33 +434,11 @@ class StoryboardStore {
   }
 
   checkAttachAllowed(docId: string, blockIndex: number): boolean {
-    return this.#checkAttachAllowed(docId, blockIndex);
-  }
-
-  #checkAttachAllowed(docId: string, blockIndex: number): boolean {
-    const body = editorSession.stateOf(docId)?.sliceDoc();
-    if (body === undefined) return true;
-    const parsed = parseStoryboard(body);
-    const blk = parsed.blocks[blockIndex];
-    if (!blk || blk.kind === 'blank') return false;
-    const blocked = blockMutationBlocked(parsed, [blockIndex]);
-    if (blocked === 'conflict') {
-      ui.toast(t('storyboard.conflictNotice'), 'warn');
-      return false;
-    }
-    if (blocked === 'unterminated') {
-      ui.toast(t('storyboard.unterminatedCommentNotice'), 'warn');
-      return false;
-    }
-    if (blocked === 'critic') {
-      ui.toast(t('storyboard.criticBoundaryNotice'), 'warn');
-      return false;
-    }
-    return true;
+    return checkAttachAllowedOp(docId, blockIndex);
   }
 
   async attachRoughFromPath(docId: string, blockIndex: number, path: string): Promise<boolean> {
-    if (this.attaching || !this.#checkAttachAllowed(docId, blockIndex)) return false;
+    if (this.attaching || !checkAttachAllowedOp(docId, blockIndex)) return false;
     this.attaching = true;
     const expectedSession = project.session;
     try {
@@ -478,7 +460,7 @@ class StoryboardStore {
 
   async attachRoughFiles(docId: string, blockIndex: number, files: FileList | File[]): Promise<boolean> {
     const list = Array.from(files);
-    if (!list.length || this.attaching || !this.#checkAttachAllowed(docId, blockIndex)) return false;
+    if (!list.length || this.attaching || !checkAttachAllowedOp(docId, blockIndex)) return false;
     this.attaching = true;
     const expectedSession = project.session;
     let applied = false;

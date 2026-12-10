@@ -29,12 +29,19 @@ test.describe('Phone Storyboard parity (Script + Read + Back)', () => {
     await openMobileScene(page, 'Chapter 1');
 
     await expect(page.getByTestId('storyboard-bar')).toBeVisible();
+    await expect(page.getByTestId('storyboard-board')).toHaveCount(0);
     await expect(page.getByTestId('storyboard-mode-script')).toBeVisible();
     await expect(page.getByTestId('storyboard-mode-read')).toBeVisible();
     await expect(page.getByTestId('storyboard-mode-board')).toHaveCount(0);
     await expect(page.getByTestId('storyboard-layout-btn')).toHaveCount(0);
     await expect(page.getByTestId('storyboard-refresh-btn')).toHaveCount(0);
     await expect(page.getByTestId('storyboard-pdf-btn')).toHaveCount(0);
+
+    await page.getByTestId('companion-toggle').click();
+    await expect(page.getByTestId('companion-body')).toBeVisible();
+    await expect(page.getByTestId('companion-body')).not.toContainText('Drop rough');
+    await expect(page.getByTestId('companion-body').getByRole('button')).toHaveCount(0);
+    await page.getByTestId('companion-toggle').click();
 
     await page.getByTestId('storyboard-sheet-btn').click();
     await expect(page.getByTestId('chapter-sheet-dialog')).toBeVisible();

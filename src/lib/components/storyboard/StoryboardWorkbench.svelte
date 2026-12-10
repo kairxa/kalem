@@ -8,11 +8,14 @@
   import type { BinderNode } from '../../ipc';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import type { PageSide } from '../../ipc/types/PageSide';
+  import { mobile } from '../../mobile/hooks.svelte';
   import { codex } from '../../stores/codex.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
+  import { registerStoryboardDraftFlush } from '../../stores/sketchFlush';
   import { ui } from '../../stores/ui.svelte';
   import { layoutStoryboard, parseStoryboard, type SpreadLayout, type StoryboardDoc } from '../../storyboard/index';
+  import { panelDrafts } from '../../storyboard/panelDrafts.svelte';
   import { storyboardStore, type SketchTarget } from '../../storyboard/store.svelte';
   import ChapterSheetDialog from './ChapterSheetDialog.svelte';
   import ComicPdfDialog from './ComicPdfDialog.svelte';
@@ -137,11 +140,25 @@
   });
 
   $effect(() => {
+    const id = doc.id;
+    return registerStoryboardDraftFlush(() => panelDrafts.flushDoc(id));
+  });
+
+  $effect(() => {
+    if (!mobile.isCompact || mobile.viewportWidth > 1180) return;
+    if (storyboardStore.layoutOpen) storyboardStore.layoutOpen = false;
+    if (storyboardStore.previewReturnMode === 'storyboard') {
+      storyboardStore.previewReturnMode = 'script';
+    }
+    if (storyboardStore.mode === 'storyboard') {
+      storyboardStore.exitToScriptSilent();
+    }
+  });
+
+  $effect(() => {
     let close: (() => void) | null = null;
     if (storyboardStore.sketchTarget !== null) {
       close = sketchBackHandler ?? (() => { storyboardStore.closeSketch(); });
-    } else if (storyboardStore.menuClose !== null) {
-      close = storyboardStore.menuClose;
     } else if (storyboardStore.sketchPrompt !== null) {
       close = () => { storyboardStore.sketchPrompt = null; };
     } else if (storyboardStore.pdfOpen) {
@@ -150,6 +167,8 @@
       close = () => { storyboardStore.sheetOpen = false; };
     } else if (storyboardStore.refreshOpen) {
       close = () => { storyboardStore.refreshOpen = false; };
+    } else if (storyboardStore.menuClose !== null) {
+      close = storyboardStore.menuClose;
     } else if (storyboardStore.layoutOpen) {
       close = () => { storyboardStore.layoutOpen = false; };
     }

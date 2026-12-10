@@ -5,9 +5,27 @@ export interface SketchFlushOptions {
 }
 
 type SketchFlushFn = (opts?: SketchFlushOptions) => Promise<boolean>;
+type StoryboardDraftFlushFn = () => Promise<unknown>;
 
 let activeFlush: SketchFlushFn | null = null;
 let syncPendingProbe: (() => boolean) | null = null;
+const draftFlushers = new Set<StoryboardDraftFlushFn>();
+
+export function registerStoryboardDraftFlush(fn: StoryboardDraftFlushFn): () => void {
+  draftFlushers.add(fn);
+  return () => {
+    draftFlushers.delete(fn);
+  };
+}
+
+export function hasStoryboardDraftFlush(): boolean {
+  return draftFlushers.size > 0;
+}
+
+export async function flushStoryboardDrafts(): Promise<void> {
+  if (!draftFlushers.size) return;
+  await Promise.allSettled([...draftFlushers].map((fn) => fn()));
+}
 
 export function registerSketchFlush(fn: SketchFlushFn): () => void {
   activeFlush = fn;

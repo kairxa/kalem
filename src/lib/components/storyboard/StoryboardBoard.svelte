@@ -3,6 +3,7 @@
   import { redo, undo } from '@codemirror/commands';
   import { t } from '../../i18n';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
+  import { isMobileOs } from '../../platform';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -40,6 +41,7 @@
     spreadLayout: SpreadLayout;
   } = $props();
 
+  const android = isMobileOs();
   let boardEl = $state<HTMLDivElement>();
   let dragFrom = $state<number | null>(null);
   let dropTarget = $state<number | null>(null);
@@ -48,6 +50,15 @@
 
   onMount(() => {
     boardEl?.focus({ preventScroll: true });
+    if (!boardEl || typeof ResizeObserver === 'undefined') return;
+    const wideAt = android ? 780 : 920;
+    const ro = new ResizeObserver(() => {
+      if (drawerOpen && boardEl && boardEl.clientWidth >= wideAt) {
+        drawerOpen = false;
+      }
+    });
+    ro.observe(boardEl);
+    return () => ro.disconnect();
   });
 
   $effect(() => {
@@ -68,6 +79,10 @@
     return () => {
       if (ui.comicFocusBoard === focusBoard) ui.comicFocusBoard = null;
     };
+  });
+
+  $effect(() => {
+    if (ui.settingsOpen && drawerOpen) drawerOpen = false;
   });
 
   $effect(() => {
@@ -217,6 +232,7 @@
 
   function onCardDragOver(e: DragEvent, blockIndex: number) {
     if (e.dataTransfer?.types.includes('Files')) {
+      if (android) return;
       e.preventDefault();
       fileHoverBlock = blockIndex;
       return;
@@ -232,6 +248,7 @@
     fileHoverBlock = null;
     dropTarget = null;
     if (e.dataTransfer?.files?.length) {
+      if (android) return;
       if (parsed.blocks[blockIndex]?.kind === 'blank') {
         ui.toast(t('storyboard.blankDropRefused'), 'info');
         return;
@@ -264,7 +281,11 @@
         class="narrow-btn"
         aria-expanded={drawerOpen}
         data-testid="storyboard-drawer-toggle"
-        onclick={() => (drawerOpen = !drawerOpen)}
+        onclick={() => {
+          const next = !drawerOpen;
+          if (next) storyboardStore.layoutOpen = false;
+          drawerOpen = next;
+        }}
       >
         <Icon name="aside" size={14} />
         <span>
@@ -300,7 +321,7 @@
       </div>
     {:else if parsed.blocks.length === 0}
       <div class="empty-book" data-testid="storyboard-empty-guide">
-        <p>{t('storyboard.emptyGuide')}</p>
+        <p>{t(android ? 'storyboard.emptyGuideAndroid' : 'storyboard.emptyGuide')}</p>
         <div class="empty-actions">
           <button
             type="button"
@@ -368,7 +389,7 @@
                     class:is-spread={blk.kind === 'spread'}
                     class:is-diag-card={row.kind === 'diag'}
                     class:is-drop={dropTarget === blk.index || fileHoverBlock === blk.index}
-                    draggable="true"
+                    draggable={!android}
                     data-storyboard-drop
                     data-testid={`storyboard-card-${blk.index}`}
                     ondragstart={() => (dragFrom = blk.index)}

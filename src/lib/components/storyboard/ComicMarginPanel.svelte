@@ -2,6 +2,7 @@
   import { t } from '../../i18n';
   import { open } from '../../ipc/dialog';
   import type { BinderNode } from '../../ipc';
+  import { isMobileOs } from '../../platform';
   import { ui } from '../../stores/ui.svelte';
   import { aspectRatioCss, storyboardStore } from '../../storyboard/store.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -9,6 +10,7 @@
 
   let { doc }: { doc: BinderNode } = $props();
 
+  const android = isMobileOs();
   let dragging = $state(false);
 
   const parsed = $derived(storyboardStore.activeDocId === doc.id ? storyboardStore.parsed : null);
@@ -72,7 +74,7 @@
   function onDrop(e: DragEvent): void {
     e.preventDefault();
     dragging = false;
-    if (!block) return;
+    if (android || !block) return;
     if (block.kind === 'blank') {
       ui.toast(t('storyboard.blankDropRefused'), 'info');
       return;
@@ -86,7 +88,7 @@
   {#if !parsed || !spreadLayout}
     <p class="cm-empty">{t('storyboard.companionTitle')}</p>
   {:else if !block}
-    <p class="cm-empty">{t('storyboard.emptyGuide')}</p>
+    <p class="cm-empty">{t(android ? 'storyboard.emptyGuideAndroid' : 'storyboard.emptyGuide')}</p>
   {:else}
     <div class="cm-head">
       <span class="cm-folio" data-testid="margin-page-heading">{heading}</span>
@@ -106,7 +108,7 @@
       style:aspect-ratio={aspect}
       data-storyboard-drop
       data-testid="margin-page-preview"
-      ondragover={(e) => { e.preventDefault(); dragging = true; }}
+      ondragover={(e) => { if (!android) { e.preventDefault(); dragging = true; } }}
       ondragleave={() => (dragging = false)}
       ondrop={onDrop}
       ondblclick={() => openSketchFor(block.index)}
@@ -142,12 +144,14 @@
           data-testid="margin-sketch-btn"
           onclick={() => openSketchFor(block.index)}
         ><Icon name="pen" size={12} /><span>{roughIsSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</span></button>
-        <button
-          type="button"
-          class="cm-btn"
-          data-testid="margin-attach-btn"
-          onclick={() => void pickRough()}
-        >{block.rough ? t('storyboard.replaceRough') : t('storyboard.attachRough')}</button>
+        {#if !android}
+          <button
+            type="button"
+            class="cm-btn"
+            data-testid="margin-attach-btn"
+            onclick={() => void pickRough()}
+          >{block.rough ? t('storyboard.replaceRough') : t('storyboard.attachRough')}</button>
+        {/if}
       </div>
     {/if}
 

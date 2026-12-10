@@ -35,6 +35,13 @@ export async function openMobileScene(page: Page, title: string): Promise<Ui> {
   return u;
 }
 
+export async function openMobileComicScene(page: Page, title: string): Promise<Ui> {
+  const u = await openMobileContents(page);
+  await u.node(title).click();
+  await expect(page.getByTestId('storyboard-bar')).toBeVisible();
+  return u;
+}
+
 export async function openMobileSettings(
   page: Page,
   tab: 'general' | 'ai' | 'sync' | 'help' | 'about' = 'general',

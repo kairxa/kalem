@@ -2261,6 +2261,7 @@
   "storyboard.openInScript": "Open in Script",
   "storyboard.writeInScript": "Write in Script",
   "storyboard.emptyGuide": "Each card is a page. Double-click to sketch; write panels and dialogue in Script.",
+  "storyboard.emptyGuideAndroid": "Each card is a page. Tap a page card to edit its panels, or tap Sketch to draw.",
   "storyboard.addFirstPage": "+ Add first page",
   "storyboard.selected": "Selected",
   "storyboard.selectPrompt": "Select a page or spread to inspect its panels and rough.",

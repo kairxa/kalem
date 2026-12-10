@@ -3,6 +3,7 @@
   import { open } from '../../ipc/dialog';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import { mobile } from '../../mobile/hooks.svelte';
+  import { isMobileOs } from '../../platform';
   import { deskRoom, wideDesk } from '../../stores/media.svelte';
   import { ui } from '../../stores/ui.svelte';
   import type { PageBlock } from '../../storyboard/index';
@@ -24,6 +25,7 @@
     folioLabel: string;
   } = $props();
 
+  const android = isMobileOs();
   let expanded = $state(false);
   let dragging = $state(false);
 
@@ -51,7 +53,7 @@
   function onDrop(e: DragEvent): void {
     e.preventDefault();
     dragging = false;
-    if (!block) return;
+    if (android || !block) return;
     if (block.kind === 'blank') {
       ui.toast(t('storyboard.blankDropRefused'), 'info');
       return;
@@ -68,7 +70,7 @@
     aria-label={t('storyboard.companionTitle')}
     data-testid="storyboard-companion"
     data-storyboard-drop
-    ondragover={(e) => { e.preventDefault(); dragging = true; }}
+    ondragover={(e) => { if (!android) { e.preventDefault(); dragging = true; } }}
     ondragleave={() => (dragging = false)}
     ondrop={onDrop}
   >
@@ -121,9 +123,9 @@
         {:else if roughMissing}
           <div class="comp-missing">{t('storyboard.missingRough')}</div>
         {:else}
-          <div class="comp-empty">{t('storyboard.dropRoughHint')}</div>
+          <div class="comp-empty">{t(android ? 'storyboard.noRoughYet' : 'storyboard.dropRoughHint')}</div>
         {/if}
-        {#if block && block.kind !== 'blank'}
+        {#if !android && block && block.kind !== 'blank'}
           <button type="button" class="comp-btn" onclick={() => void pickRough()}>
             {block.rough ? t('storyboard.replaceRough') : t('storyboard.attachRough')}
           </button>

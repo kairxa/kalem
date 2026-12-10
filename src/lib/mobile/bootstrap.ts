@@ -3,6 +3,7 @@ import './styles/chrome.css';
 import './styles/codex.css';
 import './styles/rooms-writing.css';
 import './styles/rooms-structure.css';
+import './styles/storyboard.css';
 import { mobile } from './hooks.svelte';
 import { installImeBridge } from './ime';
 import { installHideFlush } from './lifecycle';

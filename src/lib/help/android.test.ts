@@ -27,10 +27,14 @@ describe('Android Help overrides', () => {
         const ov = entry[lang].android!;
         if (ov.a !== undefined) expect(ov.a.trim(), `${entry.slug} ${lang}.a`).toBeTruthy();
         if (ov.where !== undefined) expect(ov.where.trim(), `${entry.slug} ${lang}.where`).toBeTruthy();
-        const resolved = helpTextFor(entry, lang, 'android');
-        expect(resolved.a.toLowerCase(), `${entry.slug} ${lang} no right-click`).not.toContain('right-click');
-        expect(resolved.a.toLowerCase(), `${entry.slug} ${lang} no klik kanan`).not.toContain('klik kanan');
-        expect(resolved.a.toLowerCase(), `${entry.slug} ${lang} no quiet/calm`).not.toMatch(/\b(quiet|calm)\b/);
+        const modes = entry[lang].androidTopBar ? ([false, true] as const) : ([false] as const);
+        for (const topBar of modes) {
+          const resolved = helpTextFor(entry, lang, 'android', topBar);
+          const scope = `${entry.slug} ${lang} topBar=${topBar}`;
+          expect(resolved.a.toLowerCase(), `${scope} no right-click`).not.toContain('right-click');
+          expect(resolved.a.toLowerCase(), `${scope} no klik kanan`).not.toContain('klik kanan');
+          expect(resolved.a.toLowerCase(), `${scope} no quiet/calm`).not.toMatch(/\b(quiet|calm)\b/);
+        }
       }
     }
     expect(overrideCount).toBeGreaterThanOrEqual(25);
@@ -44,7 +48,18 @@ describe('Android Help overrides', () => {
     expect(searchHelp(base, 'Notes under the line', 'en', undefined, 'android').map((e) => e.slug)).toContain('leave-note');
     expect(searchHelp(base, 'Catatan di bawah baris', 'id', undefined, 'android').map((e) => e.slug)).toContain('leave-note');
     expect(searchHelp(base, 'Return to the desk', 'en', undefined, 'android').map((e) => e.slug)).toContain('write-without-distractions');
-    for (const slug of ['comic-storyboard', 'storyboard-roughs', 'storyboard-chapter-sheet', 'storyboard-comic-pdf']) {
+    for (const slug of ['comic-storyboard', 'storyboard-roughs']) {
+      const entry = base.find((e) => e.slug === slug)!;
+      for (const lang of LOCALE_CODES) {
+        const compact = helpTextFor(entry, lang, 'android', false);
+        const tabletLand = helpTextFor(entry, lang, 'android', true);
+        expect(tabletLand.a, `${slug} ${lang} tablet-land distinct from phone`).not.toBe(compact.a);
+        expect(tabletLand.a.toLowerCase(), `${slug} ${lang} tablet-land mentions Studio`).toContain('studio');
+        expect(tabletLand.a.toLowerCase(), `${slug} ${lang} tablet-land no double-click`).not.toContain('double-click');
+        expect(tabletLand.a.toLowerCase(), `${slug} ${lang} tablet-land no klik ganda`).not.toContain('klik ganda');
+      }
+    }
+    for (const slug of ['storyboard-chapter-sheet', 'storyboard-comic-pdf']) {
       const entry = base.find((e) => e.slug === slug)!;
       for (const lang of LOCALE_CODES) {
         expect(helpTextFor(entry, lang, 'android', true), `${slug} ${lang} tablet`).toEqual(helpTextFor(entry, lang, 'android', false));

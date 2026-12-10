@@ -26,7 +26,7 @@ import { project } from './project.svelte';
 import { research } from './research.svelte';
 import { revision } from './revision.svelte';
 import { search } from './search.svelte';
-import { flushSketch, hasSketchFlush, type SketchFlushOptions } from './sketchFlush';
+import { flushSketch, flushStoryboardDrafts, hasSketchFlush, hasStoryboardDraftFlush, type SketchFlushOptions } from './sketchFlush';
 import { stats } from './stats.svelte';
 
 async function handleExternalChange(change: ExternalChange): Promise<void> {
@@ -36,6 +36,9 @@ async function handleExternalChange(change: ExternalChange): Promise<void> {
 }
 
 export async function flushDrafts(opts?: SketchFlushOptions): Promise<boolean> {
+  if (hasStoryboardDraftFlush()) {
+    await flushStoryboardDrafts();
+  }
   let sketchOk = true;
   if (hasSketchFlush()) {
     try {

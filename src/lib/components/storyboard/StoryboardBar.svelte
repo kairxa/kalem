@@ -4,8 +4,10 @@
   import { ipc } from '../../ipc';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import type { PageSide } from '../../ipc/types/PageSide';
+  import { mobile } from '../../mobile/hooks.svelte';
   import { isMobileOs } from '../../platform';
   import { editorSession } from '../../stores/editorSession.svelte';
+  import { flushStoryboardDrafts } from '../../stores/sketchFlush';
   import { ui } from '../../stores/ui.svelte';
   import { storyboardStore, type StoryboardViewMode } from '../../storyboard/store.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -28,6 +30,7 @@
   } = $props();
 
   const android = isMobileOs();
+  const compactMobile = $derived(mobile.isCompact);
   let exportOpen = $state(false);
   let moreOpen = $state(false);
   let exportingPngs = $state(false);
@@ -52,8 +55,24 @@
     moreOpen = false;
   }
 
-  function setMode(next: StoryboardViewMode) {
+  async function openPreview(): Promise<void> {
     closeMenus();
+    storyboardStore.menuClose?.();
+    await flushStoryboardDrafts();
+    storyboardStore.enterPreview();
+  }
+
+  async function openChapterSheet(): Promise<void> {
+    closeMenus();
+    storyboardStore.menuClose?.();
+    storyboardStore.layoutOpen = false;
+    await flushStoryboardDrafts();
+    storyboardStore.sheetOpen = true;
+  }
+
+  async function switchMode(next: StoryboardViewMode): Promise<void> {
+    closeMenus();
+    await flushStoryboardDrafts();
     storyboardStore.setMode(next);
   }
 
@@ -104,13 +123,13 @@
 
 <div class="sb-bar" role="toolbar" aria-label={t('storyboard.modePages')} data-testid="storyboard-bar" bind:this={barEl}>
   <div class="sb-left">
-    {#if !android && format !== 'webtoon'}
+    {#if !compactMobile && format !== 'webtoon'}
       {#if storyboardStore.mode === 'script'}
         <button
           type="button"
           class="sb-btn sb-back-btn"
           data-testid="storyboard-mode-board"
-          onclick={() => setMode('storyboard')}
+          onclick={() => void switchMode('storyboard')}
         ><span aria-hidden="true">←</span><span>{t('storyboard.modePages')}</span></button>
       {/if}
     {:else}
@@ -130,10 +149,7 @@
         type="button"
         class="sb-btn sb-preview-btn"
         data-testid="storyboard-mode-read"
-        onclick={() => {
-          closeMenus();
-          storyboardStore.enterPreview();
-        }}
+        onclick={() => void openPreview()}
       >
         <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
           <path d="M3 2.2v7.6L9.8 6z" />
@@ -142,7 +158,7 @@
       </button>
     {/if}
 
-    {#if !android}
+    {#if !compactMobile}
       <div class="pop-wrap">
         <button
           type="button"
@@ -150,8 +166,10 @@
           data-testid="storyboard-layout-btn"
           aria-expanded={storyboardStore.layoutOpen}
           onclick={() => {
+            const next = !storyboardStore.layoutOpen;
             closeMenus();
-            storyboardStore.layoutOpen = !storyboardStore.layoutOpen;
+            if (next) storyboardStore.menuClose?.();
+            storyboardStore.layoutOpen = next;
           }}
         >{t('storyboard.layout')}</button>
         {#if storyboardStore.layoutOpen}
@@ -165,7 +183,9 @@
           />
         {/if}
       </div>
+    {/if}
 
+    {#if !android}
       <div class="pop-wrap">
         <button
           type="button"
@@ -196,10 +216,7 @@
               type="button"
               role="menuitem"
               data-testid="storyboard-sheet-btn"
-              onclick={() => {
-                closeMenus();
-                storyboardStore.sheetOpen = true;
-              }}
+              onclick={() => void openChapterSheet()}
             >{t('storyboard.chapterSheet')}</button>
             <button
               type="button"
@@ -236,7 +253,7 @@
                 type="button"
                 role="menuitem"
                 data-testid="storyboard-mode-script"
-                onclick={() => setMode('script')}
+                onclick={() => void switchMode('script')}
               >{t('storyboard.fullChapterScript')}</button>
             {/if}
             <button
@@ -256,8 +273,16 @@
         type="button"
         class="sb-btn"
         data-testid="storyboard-sheet-btn"
-        onclick={() => (storyboardStore.sheetOpen = true)}
+        onclick={() => void openChapterSheet()}
       >{t('storyboard.chapterSheet')}</button>
+      {#if !compactMobile && format !== 'webtoon' && storyboardStore.mode === 'storyboard'}
+        <button
+          type="button"
+          class="sb-btn"
+          data-testid="storyboard-mode-script"
+          onclick={() => void switchMode('script')}
+        >{t('storyboard.sheetFull')}</button>
+      {/if}
     {/if}
   </div>
 </div>
@@ -279,10 +304,6 @@
   :global(:root[data-platform='android']) .sb-bar {
     padding: 6px 10px;
     gap: 8px;
-  }
-  :global(:root[data-platform='android']) .sb-btn {
-    min-height: 36px;
-    padding: 6px 12px;
   }
   .sb-left {
     display: flex;

@@ -20,6 +20,7 @@ type MobileWindow = Window & {
     press: () => boolean;
     isRegistered: () => boolean;
   };
+  __kalemOnImeInset?: (imePx: number, nativeResized?: boolean, fullHeightDp?: number) => void;
 };
 
 async function pressBack(page: Page): Promise<boolean> {
@@ -85,9 +86,37 @@ test.describe('Phone 2.75x DPR Storyboard Canvas crosshair, swipe isolation, & A
     await expect(page.getByTestId('sketch-phone-layer-sheet')).toHaveCount(0);
     await expect(page.getByTestId('sketch-sheet')).toBeVisible();
 
+    await page.getByTestId('sketch-script-toggle').click();
+    await expect(page.getByTestId('sketch-script-panel')).toBeVisible();
+    const panelActsOpacity = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('[data-testid="sketch-script-panel"] .pn-acts')!).opacity,
+    );
+    expect(panelActsOpacity).toBe('1');
+    const phonePanelTa = page.getByTestId('sketch-script-panel').getByTestId('panel-textarea-0');
+    await phonePanelTa.fill('REN: Phone sketch note.');
+    await phonePanelTa.focus();
+    await page.evaluate(() => (window as MobileWindow).__kalemOnImeInset?.(300, false));
+    await expect(page.getByTestId('sketch-phone-pill')).toBeHidden();
+    const sheetBottom = await page.evaluate(() => document.querySelector('[data-testid="sketch-sheet"]')!.getBoundingClientRect().bottom);
+    expect(sheetBottom).toBeLessThanOrEqual(839 - 295);
+    await page.evaluate(() => (window as MobileWindow).__kalemOnImeInset?.(0, false));
+    await expect(page.getByTestId('sketch-phone-pill')).toBeVisible();
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('sketch-script-panel')).toHaveCount(0);
+    await expect(page.getByTestId('sketch-sheet')).toBeVisible();
+
     expect(await pressBack(page)).toBe(true);
     await expect(page.getByTestId('sketch-sheet')).toHaveCount(0);
     await expect(page.getByTestId('read-counter')).toContainText('1 /');
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const b = window.__kalemMock!.backend;
+          const id = b.findId('Chapter 1');
+          return id ? (b.docBody(id) ?? '') : '';
+        }),
+      )
+      .toContain('Phone sketch note.');
 
     const paths = await findSketchRelPaths(page, 'Chapter 1');
     expect(paths).toHaveLength(1);

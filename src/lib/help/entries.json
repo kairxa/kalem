@@ -847,12 +847,13 @@
    "where": "Welcome: Manga / Comic; Studio: Pages + Panel cards · Preview; Footer: Chapter notes → / Full script →",
    "keys": "Ctrl+Enter",
    "android": {
-    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. Write pages with ## Page and spreads with ## Spread in Script mode, then tap Preview to swipe through spreads and open the Dialogue drawer. The Pages spread board stays on your computer.",
-    "where": "Welcome: Manga / Comic; Chapter bar: Script · Preview"
+    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. On phones and portrait tablets, write pages with ## Page and spreads with ## Spread in Script mode, use the collapsible companion strip to sketch, and tap Preview to swipe through spreads and open the Dialogue drawer. Turn an Android tablet to landscape (and tap ← Pages if a chapter is already open) to use the side-by-side Pages Studio with live editable Panel cards.",
+    "where": "Welcome: Manga / Comic; Chapter bar: Script · Preview (landscape tablets: Pages + Panel cards)",
+    "keys": ""
    },
    "androidTopBar": {
-    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. Write pages with ## Page and spreads with ## Spread in Script mode, then tap Preview to swipe through spreads and open the Dialogue drawer. The Pages spread board stays on your computer.",
-    "where": "Welcome: Manga / Comic; Chapter bar: Script · Preview"
+    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. In tablet landscape, manga and Western comic chapters open directly in a side-by-side Studio: facing spreads on the left and live editable Panel cards on the right. Add pages, spreads, or blanks on the board, edit panel beats and dialogue directly in each card, mark page-turn payoffs with Page-turn reveal, adjust Layout, or tap Preview to flip through spreads full screen. Use Chapter notes → or Full script → in the Studio footer (or Full script in the chapter bar) whenever you want continuous ## Page / ### Panel Markdown, inline comments, Revision colors, or the Margin's Page · Notes tabs, then tap ← Pages to return. Webtoon chapters stay in Script mode.",
+    "where": "Welcome: Manga / Comic; Studio: Pages + Panel cards · Preview · Layout; Footer: Chapter notes → / Full script →"
    }
   },
   "id": {
@@ -861,12 +862,13 @@
    "where": "Beranda: Manga / Komik; Studio: Halaman + Kartu panel · Pratinjau; Bawah: Catatan bab → / Naskah lengkap →",
    "keys": "Ctrl+Enter",
    "android": {
-    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, lalu ketuk Pratinjau untuk mengusap bentangan dan membuka laci Dialog. Papan Halaman penuh tetap ada di komputermu.",
-    "where": "Beranda: Manga / Komik; Bilah bab: Naskah · Pratinjau"
+    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Di ponsel dan tablet potret, tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, pakai bilah pendamping untuk menggambar sketsa, lalu ketuk Pratinjau untuk mengusap bentangan dan membuka laci Dialog. Putar tablet Android ke lanskap (lalu ketuk ← Halaman jika bab sudah terbuka) untuk memakai Studio Halaman berdampingan dengan kartu Panel yang bisa langsung disunting.",
+    "where": "Beranda: Manga / Komik; Bilah bab: Naskah · Pratinjau (tablet lanskap: Halaman + Kartu panel)",
+    "keys": ""
    },
    "androidTopBar": {
-    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, lalu ketuk Pratinjau untuk mengusap bentangan dan membuka laci Dialog. Papan Halaman penuh tetap ada di komputermu.",
-    "where": "Beranda: Manga / Komik; Bilah bab: Naskah · Pratinjau"
+    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Di tablet lanskap, bab manga dan komik Barat terbuka langsung di Studio berdampingan: bentangan halaman di kiri dan kartu Panel yang bisa langsung disunting di kanan. Tambah halaman, bentangan, atau halaman kosong di papan, sunting aksi dan dialog panel langsung di tiap kartu, tandai kejutan balik halaman dengan Reveal balik halaman, atur Tata letak, atau ketuk Pratinjau untuk membalik bentangan layar penuh. Gunakan Catatan bab → atau Naskah lengkap → di bagian bawah Studio (atau Naskah lengkap di bilah bab) kapan pun kamu butuh Markdown ## Page / ### Panel penuh, komentar baris, warna Revisi, atau tab Halaman · Catatan di Margin, lalu ketuk ← Halaman untuk kembali. Bab Webtoon tetap menggunakan mode Naskah penuh.",
+    "where": "Beranda: Manga / Komik; Studio: Halaman + Kartu panel · Pratinjau · Tata letak; Bawah: Catatan bab → / Naskah lengkap →"
    }
   }
  },
@@ -879,12 +881,13 @@
    "where": "Studio / Preview: Edit sketch; Selected page: Panel cards; Chapter bar ⋯: Refresh roughs",
    "keys": "P / E / B / K, 1–4, [ / ], L, G, D, ?, Ctrl+Enter",
    "android": {
-    "a": "Tap Sketch on any page or spread in Preview (or the collapsible companion strip in Script) to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Draft and Lines layers with opacity presets, Panel Box, straight or diagonal Gutter Knife, Guides, Dim paper, and a live editable Panels drawer). Rough links fold into compact thumbnails in Script until your cursor enters the line, and sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting PNG folders, and pruning unused roughs stay on your computer.",
-    "where": "Chapter bar: Preview › Sketch (external roughs and Refresh stay on your computer)"
+    "a": "On phones and portrait tablets, tap Sketch on any page or spread in Preview (or the collapsible companion strip in Script) to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Draft and Lines layers with opacity presets, Panel Box, straight or diagonal Gutter Knife, Guides, Dim paper, and a live editable Panels drawer). Turn a tablet to landscape (and tap ← Pages if a chapter is already open) to edit Panel cards beside facing spreads in the Pages Studio. Rough links fold into compact thumbnails in Script until your cursor enters the line, and sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting PNG folders, and pruning unused roughs stay on your computer.",
+    "where": "Chapter bar: Preview › Sketch (external roughs and Refresh stay on your computer)",
+    "keys": ""
    },
    "androidTopBar": {
-    "a": "Tap Sketch on any page or spread in Preview (or the collapsible companion strip in Script) to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Draft and Lines layers with opacity presets, Panel Box, straight or diagonal Gutter Knife, Guides, Dim paper, and a live editable Panels drawer). Rough links fold into compact thumbnails in Script until your cursor enters the line, and sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting PNG folders, and pruning unused roughs stay on your computer.",
-    "where": "Chapter bar: Preview › Sketch (external roughs and Refresh stay on your computer)"
+    "a": "In tablet landscape, comic chapters open in a side-by-side Studio: facing spreads on the left and live editable Panel cards on the right. Tap a page card and tap Sketch or Edit sketch in the selected page header (or from Preview / Margin Page in Full script) to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Draft and Lines layers with opacity presets, Panel Box, straight or diagonal Gutter Knife, Guides, Dim paper, and a live editable Panels drawer beside the canvas). Rough links fold into compact thumbnails in Full script until your cursor enters the line, and sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting PNG folders, and pruning unused roughs stay on your computer.",
+    "where": "Studio / Preview: Sketch; Selected page: Panel cards (external roughs and Refresh stay on your computer)"
    }
   },
   "id": {
@@ -893,12 +896,13 @@
    "where": "Studio / Pratinjau: Edit sketsa; Halaman terpilih: Kartu panel; Bilah bab ⋯: Segarkan sketsa",
    "keys": "P / E / B / K, 1–4, [ / ], L, G, D, ?, Ctrl+Enter",
    "android": {
-    "a": "Ketuk Sketsa di halaman atau bentangan pada Pratinjau (atau bilah pendamping di Naskah) untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Draf dan Garis dengan pilihan opasitas, Kotak Panel, Pisau Parit lurus atau miring, Panduan, Redupkan kertas, serta laci Panel yang bisa langsung disunting). Tautan sketsa terlipat menjadi pratinjau ringkas di Naskah sampai kursor masuk ke barisnya, dan perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, mengekspor folder PNG, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
-    "where": "Bilah bab: Pratinjau › Sketsa (sketsa luar dan Segarkan tetap ada di komputermu)"
+    "a": "Di ponsel dan tablet potret, ketuk Sketsa di halaman atau bentangan pada Pratinjau (atau bilah pendamping di Naskah) untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Draf dan Garis dengan pilihan opasitas, Kotak Panel, Pisau Parit lurus atau miring, Panduan, Redupkan kertas, serta laci Panel yang bisa langsung disunting). Putar tablet ke lanskap (lalu ketuk ← Halaman jika bab sudah terbuka) untuk menyunting kartu Panel di samping bentangan halaman pada Studio Halaman. Tautan sketsa terlipat menjadi pratinjau ringkas di Naskah sampai kursor masuk ke barisnya, dan perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, mengekspor folder PNG, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
+    "where": "Bilah bab: Pratinjau › Sketsa (sketsa luar dan Segarkan tetap ada di komputermu)",
+    "keys": ""
    },
    "androidTopBar": {
-    "a": "Ketuk Sketsa di halaman atau bentangan pada Pratinjau (atau bilah pendamping di Naskah) untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Draf dan Garis dengan pilihan opasitas, Kotak Panel, Pisau Parit lurus atau miring, Panduan, Redupkan kertas, serta laci Panel yang bisa langsung disunting). Tautan sketsa terlipat menjadi pratinjau ringkas di Naskah sampai kursor masuk ke barisnya, dan perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, mengekspor folder PNG, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
-    "where": "Bilah bab: Pratinjau › Sketsa (sketsa luar dan Segarkan tetap ada di komputermu)"
+    "a": "Di tablet lanskap, bab komik terbuka langsung di Studio berdampingan: bentangan halaman di kiri dan kartu Panel yang bisa langsung disunting di kanan. Ketuk kartu halaman lalu ketuk Sketsa atau Edit sketsa di bagian atas panel halaman terpilih (atau dari Pratinjau / tab Halaman pada Margin di Naskah) untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Draf dan Garis dengan pilihan opasitas, Kotak Panel, Pisau Parit lurus atau miring, Panduan, Redupkan kertas, serta laci Panel yang bisa langsung disunting di samping kanvas). Tautan sketsa terlipat menjadi pratinjau ringkas di Naskah sampai kursor masuk ke barisnya, dan perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, mengekspor folder PNG, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
+    "where": "Studio / Pratinjau: Sketsa; Halaman terpilih: Kartu panel (sketsa luar dan Segarkan tetap ada di komputermu)"
    }
   }
  },

@@ -256,6 +256,10 @@
 
   function unwindOrClose(): void {
     if (closePopovers()) return;
+    if (scriptOpen && window.innerWidth < 720) {
+      scriptOpen = false;
+      return;
+    }
     void requestClose();
   }
 

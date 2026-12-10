@@ -2,8 +2,10 @@
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { t } from '../../i18n';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
+  import { isMobileOs } from '../../platform';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
+  import { registerStoryboardDraftFlush } from '../../stores/sketchFlush';
   import { ui } from '../../stores/ui.svelte';
   import { findPairMergeLead } from '../../storyboard/boardNav';
   import type { PageBlock, SpreadLayout, StoryboardDoc } from '../../storyboard/index';
@@ -60,6 +62,7 @@
     onclose?: () => void;
   } = $props();
 
+  const android = isMobileOs();
   let labelDraft = $state('');
   let labelBase = $state<string | null>(null);
   let labelFocused = $state(false);
@@ -70,6 +73,7 @@
   let lastRemapVersion = storyboardStore.heldDraftVersion;
   let labelTimer: ReturnType<typeof setTimeout> | null = null;
   let pendingLabel: PendingLabelSnap | null = null;
+  let labelSaveInFlight: Promise<boolean> | null = null;
 
   function clearLabelTimer(): void {
     if (labelTimer) {
@@ -86,7 +90,17 @@
       moreOpen = false;
     };
     window.addEventListener('pointerdown', onDown, true);
-    return () => window.removeEventListener('pointerdown', onDown, true);
+    const offFlush = registerStoryboardDraftFlush(() => {
+      if (labelTimer) {
+        clearTimeout(labelTimer);
+        labelTimer = null;
+      }
+      return saveLabel();
+    });
+    return () => {
+      offFlush();
+      window.removeEventListener('pointerdown', onDown, true);
+    };
   });
 
   onDestroy(() => {
@@ -183,25 +197,29 @@
     labelTimer = setTimeout(() => {
       labelTimer = null;
       pendingLabel = null;
-      saveLabel();
+      void saveLabel();
     }, 250);
   }
 
-  function saveLabel(): void {
+  async function saveLabel(): Promise<boolean> {
+    while (labelSaveInFlight) {
+      await labelSaveInFlight;
+    }
     pendingLabel = null;
-    if (!block) return;
+    if (!block) return true;
     const expectedLabel = labelBase;
-    const nextLabel = labelDraft.trim() || null;
+    const draftSnap = labelDraft;
+    const nextLabel = draftSnap.trim() || null;
     const snapIdx = block.index;
     const snapKind = block.kind;
     if (nextLabel === expectedLabel) {
       storyboardStore.deleteHeldDraft(docId, snapIdx, snapKind);
-      return;
+      return true;
     }
     let outcome: UpdateBlockOutcome | null = null;
-    void runEdit((state) =>
+    const req = runEdit((state) =>
       buildUpdateBlockSpec(state, snapIdx, {
-        label: labelDraft,
+        label: draftSnap,
         expectedLabel,
         onOutcome: (o, _savedBody, savedLabel) => {
           outcome = o;
@@ -213,11 +231,18 @@
           }
         },
       }),
-    ).then((ok) => {
-      if (!ok && outcome === 'invalid') {
-        ui.toast(t('storyboard.errBodyUnclosed'), 'warn');
-      }
-    });
+    )
+      .then((ok) => {
+        if (!ok && outcome === 'invalid') {
+          ui.toast(t('storyboard.errBodyUnclosed'), 'warn');
+        }
+        return ok;
+      })
+      .finally(() => {
+        if (labelSaveInFlight === req) labelSaveInFlight = null;
+      });
+    labelSaveInFlight = req;
+    return req;
   }
 
   async function toggleReveal(): Promise<void> {
@@ -366,9 +391,11 @@
           onblur={() => {
             labelFocused = false;
             if (labelTimer) { clearTimeout(labelTimer); labelTimer = null; }
-            saveLabel();
+            void saveLabel();
           }}
-          onkeydown={(e) => e.key === 'Enter' && saveLabel()}
+          onkeydown={(e) => {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) void saveLabel();
+          }}
         />
         <div class="step-btns">
           <button
@@ -436,7 +463,7 @@
           ><Icon name="more" size={14} /></button>
           {#if moreOpen}
             <div class="insp-menu" role="menu" data-testid="inspector-more-menu">
-              {#if block.kind !== 'blank'}
+              {#if !android && block.kind !== 'blank'}
                 <button
                   type="button"
                   role="menuitem"

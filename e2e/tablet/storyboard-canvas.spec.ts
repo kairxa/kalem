@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures';
 import { axe } from '../helpers/axe';
 import { MOCK_IMAGES } from '../helpers/images';
 import { mock } from '../helpers/ipc';
-import { openMobileScene } from '../helpers/mobile';
+import { openMobileComicScene } from '../helpers/mobile';
 import {
   attachSyntheticRough,
   drawViewBoxStroke,
@@ -25,7 +25,7 @@ test.describe('Tablet 2x DPR Storyboard Canvas crosshair & isolation', () => {
     await u.welcomeTitle.fill('Tablet Sketch');
     await mock.dialog(page, '/home/writer/kalem-projects');
     await u.welcomeCreate.click();
-    await openMobileScene(page, 'Chapter 1');
+    await openMobileComicScene(page, 'Chapter 1');
 
     await attachSyntheticRough(page, 'Chapter 1', 0, MOCK_IMAGES.lanterns.b64);
     await page.getByTestId('storyboard-mode-read').click();
