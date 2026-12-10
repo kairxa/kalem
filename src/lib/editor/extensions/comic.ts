@@ -1,4 +1,4 @@
-import { RangeSetBuilder, type Extension } from '@codemirror/state';
+import { RangeSetBuilder, StateEffect, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { t } from '../../i18n';
 import { binder } from '../../stores/binder.svelte';
@@ -8,26 +8,50 @@ import { imageDocId } from './images';
 
 const PAGE_HEADING_RE = /^##\s+(Page|Spread|Blank)(?:\s+\[reveal\])?(?:\s*(?:—|--|-)\s*.*)?$/i;
 const PANEL_HEADING_RE = /^###\s+Panel(?:\s+\d+)?(?:\s*(?:—|--|-)\s*.*)?$/i;
-const ROUGH_DIRECTIVE_RE = /^!\[(rough|prior rough \((leading|trailing)\))\]\(([^)\n]+)\)\s*$/i;
+const ROUGH_DIRECTIVE_RE = /^!\[(rough|rough underlay|prior rough \((?:leading|trailing)\))\]\(([^)\n]+)\)\s*$/;
 const SPEAKER_LINE_RE = /^(?:\[[^\]]+\]\s+)?([A-Z0-9][A-Z0-9 .'\-]{0,28}(?:\s*\([^)]+\))?)\s*[:\uFF1A]\s+/;
+
+const sketchRefresh = StateEffect.define<void>();
 
 class RoughChipWidget extends WidgetType {
   constructor(
     readonly label: string,
     readonly src: string | null,
     readonly missing: boolean,
+    readonly sketchVersion: string,
+    readonly isUnderlay: boolean,
+    readonly isSketch: boolean,
   ) {
     super();
   }
 
   eq(other: RoughChipWidget): boolean {
-    return this.label === other.label && this.src === other.src && this.missing === other.missing;
+    return (
+      this.label === other.label &&
+      this.src === other.src &&
+      this.missing === other.missing &&
+      this.sketchVersion === other.sketchVersion &&
+      this.isUnderlay === other.isUnderlay &&
+      this.isSketch === other.isSketch
+    );
   }
 
   toDOM(): HTMLElement {
     const wrap = document.createElement('span');
-    wrap.className = this.missing ? 'cm-comic-rough-chip is-missing' : 'cm-comic-rough-chip';
-    wrap.setAttribute('data-testid', this.missing ? 'comic-rough-chip-missing' : 'comic-rough-chip');
+    wrap.className = this.missing
+      ? 'cm-comic-rough-chip is-missing'
+      : this.isUnderlay
+        ? 'cm-comic-rough-chip is-underlay'
+        : 'cm-comic-rough-chip';
+    wrap.setAttribute(
+      'data-testid',
+      this.missing
+        ? 'comic-rough-chip-missing'
+        : this.isUnderlay
+          ? 'comic-underlay-chip'
+          : 'comic-rough-chip',
+    );
+    if (this.sketchVersion) wrap.setAttribute('data-sketch-version', this.sketchVersion);
     if (this.src && !this.missing) {
       const img = document.createElement('img');
       img.src = this.src;
@@ -36,7 +60,11 @@ class RoughChipWidget extends WidgetType {
       wrap.appendChild(img);
     }
     const text = document.createElement('span');
-    text.textContent = this.missing ? `${t('storyboard.missingRough')} · ${this.label}` : this.label;
+    text.textContent = this.missing
+      ? `${t('storyboard.missingRough')} · ${this.label}`
+      : this.isUnderlay
+        ? `${t('storyboard.underlayChip')} · ${this.label}`
+        : this.label;
     wrap.appendChild(text);
     return wrap;
   }
@@ -67,9 +95,14 @@ function buildComicDecorations(view: EditorView): DecorationSet {
     }
     const roughMatch = ROUGH_DIRECTIVE_RE.exec(trimmed);
     if (roughMatch) {
-      const rawPath = roughMatch[3];
+      const alt = roughMatch[1];
+      const rawPath = roughMatch[2].replace(/^<|>$/g, '');
       const hasFile = storyboardStore.hasRough(docPath, rawPath);
-      const src = storyboardStore.roughSrc(docPath, rawPath);
+      const isSketch = storyboardStore.isSketchPath(rawPath);
+      const src = isSketch
+        ? storyboardStore.sketchPreviewUri(docPath, rawPath)
+        : storyboardStore.roughImageSrc(docPath, rawPath);
+      const sketchVer = isSketch ? storyboardStore.sketchVersionOf(docPath, rawPath) : '';
       const fileLabel = rawPath.split('/').pop() ?? rawPath;
       builder.add(
         line.from,
@@ -80,7 +113,14 @@ function buildComicDecorations(view: EditorView): DecorationSet {
         line.to,
         line.to,
         Decoration.widget({
-          widget: new RoughChipWidget(fileLabel, src, !hasFile),
+          widget: new RoughChipWidget(
+            fileLabel,
+            src,
+            !hasFile,
+            sketchVer,
+            alt === 'rough underlay',
+            isSketch,
+          ),
           side: 1,
         }),
       );
@@ -105,17 +145,27 @@ const comicPlugin = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
     #roughsVer = storyboardStore.roughsVersion;
+    #offSketch: () => void;
 
     constructor(view: EditorView) {
       this.decorations = buildComicDecorations(view);
+      this.#offSketch = storyboardStore.onSketchPreviewChange(() => {
+        if (!view.state.facet(comicMode)) return;
+        view.dispatch({ effects: sketchRefresh.of(undefined) });
+      });
     }
 
     update(update: ViewUpdate): void {
       const ver = storyboardStore.roughsVersion;
-      if (update.docChanged || update.viewportChanged || ver !== this.#roughsVer) {
+      const refreshed = update.transactions.some((tr) => tr.effects.some((e) => e.is(sketchRefresh)));
+      if (update.docChanged || update.viewportChanged || refreshed || ver !== this.#roughsVer) {
         this.#roughsVer = ver;
         this.decorations = buildComicDecorations(update.view);
       }
+    }
+
+    destroy(): void {
+      this.#offSketch();
     }
   },
   { decorations: (v) => v.decorations },
@@ -158,6 +208,10 @@ const comicTheme = EditorView.baseTheme({
     fontFamily: 'var(--sans)',
     fontSize: '0.78rem',
     verticalAlign: 'middle',
+  },
+  '.cm-comic-rough-chip.is-underlay': {
+    borderStyle: 'dashed',
+    opacity: '0.85',
   },
   '.cm-comic-rough-chip.is-missing': {
     borderColor: 'var(--shu)',

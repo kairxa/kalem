@@ -73,6 +73,7 @@ export interface PageBlock {
   spread_meta?: SpreadMeta;
   spread_meta_raw?: [string, string];
   rough?: RoughRef;
+  rough_underlay?: RoughRef;
   prior_rough_leading?: RoughRef;
   prior_rough_trailing?: RoughRef;
   leading_lines: [string, string][];
@@ -207,11 +208,13 @@ function scanLeadingLines(
   mask: MaskInfo,
 ): {
   rough?: RoughRef;
+  roughUnderlay?: RoughRef;
   priorRoughLeading?: RoughRef;
   priorRoughTrailing?: RoughRef;
   leadingLines: [string, string][];
 } {
   let rough: RoughRef | undefined;
+  let roughUnderlay: RoughRef | undefined;
   let priorRoughLeading: RoughRef | undefined;
   let priorRoughTrailing: RoughRef | undefined;
   const leadingLines: [string, string][] = [];
@@ -220,12 +223,13 @@ function scanLeadingLines(
     if (!isLineMasked(line, base, mask)) {
       const img = parseStandaloneImage(line.text, line.from, line.to);
       if (img?.alt === 'rough' && !rough) rough = img;
+      else if (img?.alt === 'rough underlay' && !roughUnderlay) roughUnderlay = img;
       else if (img?.alt === 'prior rough (leading)' && !priorRoughLeading) priorRoughLeading = img;
       else if (img?.alt === 'prior rough (trailing)' && !priorRoughTrailing) priorRoughTrailing = img;
     }
     leadingLines.push([line.text, line.eol]);
   }
-  return { rough, priorRoughLeading, priorRoughTrailing, leadingLines };
+  return { rough, roughUnderlay, priorRoughLeading, priorRoughTrailing, leadingLines };
 }
 
 function parseBlock(
@@ -286,6 +290,7 @@ function parseBlock(
     ...(spreadMeta ? { spread_meta: spreadMeta } : {}),
     ...(spreadMetaRaw ? { spread_meta_raw: spreadMetaRaw } : {}),
     ...(leading.rough ? { rough: leading.rough } : {}),
+    ...(leading.roughUnderlay ? { rough_underlay: leading.roughUnderlay } : {}),
     ...(leading.priorRoughLeading ? { prior_rough_leading: leading.priorRoughLeading } : {}),
     ...(leading.priorRoughTrailing ? { prior_rough_trailing: leading.priorRoughTrailing } : {}),
     leading_lines: leading.leadingLines,

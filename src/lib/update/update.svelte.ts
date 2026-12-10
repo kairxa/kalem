@@ -115,7 +115,10 @@ class UpdateStore {
     this.restarting = true;
     const open = project.info?.root ?? null;
     try {
-      await flushDrafts();
+      if (!(await flushDrafts({ closing: true, allowDiscard: false }))) {
+        ui.toast(t('update.restartRefused'), 'error', { key: 'update-restart-refused' });
+        return;
+      }
       if (!(await editorSession.closeAll({ allowDiscard: false }))) {
         ui.toast(t('update.restartRefused'), 'error', { key: 'update-restart-refused' });
         return;

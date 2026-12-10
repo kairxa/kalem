@@ -607,7 +607,7 @@ const MUTATING = new Set([
   'project_storyboard_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_export_roughs_folder', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_roughs_folder', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1724,6 +1724,12 @@ export class MockBackend {
           s('diskHash'),
           a.mode as CombineMode,
         );
+      case 'storyboard_sketch_combine_recovery':
+        return this.storyboardSketchCombineRecovery(
+          s('relPath'),
+          s('recoveryName'),
+          (a.localSketch as SketchDoc | null | undefined) ?? null,
+        );
       case 'storyboard_export_roughs_folder':
         return this.storyboardExportRoughsFolder(s('docId'), Boolean(a.includeUnderlay));
       case 'plotlines_set':
@@ -2215,6 +2221,15 @@ export class MockBackend {
       const n = info.doc_id ? p.nodes.get(info.doc_id) : undefined;
       mine = n ? n.body : null;
       theirs = splitFront(text).body;
+    } else if (info.kind === 'sketch') {
+      mine = this.sketchStore.get(`${p.root}::${info.path}`) ?? null;
+      theirs = text;
+      return {
+        info,
+        mine,
+        theirs,
+        diff: { ops: [], inserted: { words: 0, chars: 0 }, deleted: { words: 0, chars: 0 } },
+      };
     } else {
       mine = this.trackedFiles(p)[info.path] ?? null;
       theirs = text;
@@ -2417,6 +2432,11 @@ export class MockBackend {
       n.raw = { lines: text.replace(/\r?\n$/, '').split(eol), eol, finalEol: text.endsWith('\n'), base: baseOf(this.pairsOf(n)) };
     } else if (info.kind === 'project') this.applyProjectYaml(p, text);
     else if (info.kind === 'collections') this.setCollectionsText(p, text);
+    else if (info.kind === 'sketch') {
+      this.sketchStore.set(`${p.root}::${info.path}`, text);
+      this.emit(ASSETS_CHANGED, this.assetList(p));
+      this.emit(SKETCH_SAVED, { path: info.path, rev_hash: hashBody(text) });
+    }
   }
 
   private applyFront(n: MockNode, y: unknown): void {
@@ -2593,10 +2613,27 @@ export class MockBackend {
   private storyboardRoughsList(): AssetInfo[] {
     const p = this.need();
     const refs = this.assetRefs(p);
-    return Object.keys(this.assetsOf(p))
+    const out: AssetInfo[] = Object.keys(this.assetsOf(p))
       .filter((path) => path.startsWith(`${ASSETS_DIR}/roughs/`))
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
       .map((path) => this.assetInfo(p, path, refs));
+    const prefix = `${p.root}::${ASSETS_DIR}/roughs/`;
+    for (const [key, raw] of this.sketchStore) {
+      if (!key.startsWith(prefix)) continue;
+      const relPath = key.slice(p.root.length + 2);
+      try {
+        const doc = JSON.parse(raw) as SketchDoc;
+        out.push({
+          path: relPath,
+          bytes: new TextEncoder().encode(raw).length,
+          width: doc.vb[0],
+          height: doc.vb[1],
+          format: 'ksketch',
+          refs: refs.get(relPath) ?? 0,
+        });
+      } catch {
+      }
+    }
+    return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   }
 
   private relativeRoughPath(docPath: string, assetPath: string): string {
@@ -2656,6 +2693,7 @@ export class MockBackend {
       name = input.path.split(/[\\/]/).pop() ?? 'rough';
     }
     const stored = this.storeMockRough(p, name, bytes);
+    this.emit(ASSETS_CHANGED, this.assetList(p));
     return {
       asset: stored.asset,
       rel_path: this.relativeRoughPath(docPath, stored.path),
@@ -2980,6 +3018,97 @@ export class MockBackend {
     };
   }
 
+  getSketch(relPath: string): SketchDoc | null {
+    const p = this.need();
+    const raw = this.sketchStore.get(`${p.root}::${relPath}`);
+    return raw ? (JSON.parse(raw) as SketchDoc) : null;
+  }
+
+  externalSketchEdit(relPath: string, next: SketchDoc): string {
+    const p = this.need();
+    const raw = JSON.stringify(next, null, 2);
+    this.sketchStore.set(`${p.root}::${relPath}`, raw);
+    this.emit(ASSETS_CHANGED, this.assetList(p));
+    return hashBody(raw);
+  }
+
+  plantSketchConflict(relPath: string, theirs: SketchDoc, source: ConflictSource = 'kalem-sync'): ConflictInfo | null {
+    const p = this.need();
+    const stem = relPath.split('/').pop() ?? 'sketch.ksketch.json';
+    const name = `${stem.replace(/\.ksketch\.json$/, '')}-${++this.saveGeneration}.ksketch.json`;
+    const key = CONFLICTS_DIR + name;
+    p.conflicts.set(key, JSON.stringify(theirs, null, 2));
+    p.conflicts.set(
+      `${key}.json`,
+      JSON.stringify({
+        path: relPath,
+        source,
+        found_at: iso(this.now, this.tzOffsetMin),
+        owner: 'other',
+        cause: 'clash',
+      }),
+    );
+    return this.emitConflict(key);
+  }
+
+  private mergeMockSketches(mine: SketchDoc, theirs: SketchDoc): SketchDoc {
+    if (mine.v !== 1 || theirs.v !== 1 || mine.kind !== theirs.kind || mine.vb[0] !== theirs.vb[0] || mine.vb[1] !== theirs.vb[1]) {
+      throw err('invalid', 'sketches are incompatible for combine');
+    }
+    let tombs = [...new Set([...mine.tombstones, ...theirs.tombstones])].sort();
+    if (tombs.length > 8000) tombs = tombs.slice(tombs.length - 8000);
+    const tombSet = new Set(tombs);
+
+    const mergeList = <T extends { id: string }>(prefix: 's' | 'f', aList: T[], bList: T[]): T[] => {
+      const aMap = new Map(aList.filter((x) => !tombSet.has(x.id)).map((x) => [x.id, x]));
+      const bMap = new Map(bList.filter((x) => !tombSet.has(x.id)).map((x) => [x.id, x]));
+      const out: T[] = [];
+      const ids = [...new Set([...aMap.keys(), ...bMap.keys()])].sort();
+      for (const id of ids) {
+        const a = aMap.get(id);
+        const b = bMap.get(id);
+        if (a && !b) {
+          out.push(a);
+        } else if (!a && b) {
+          out.push(b);
+        } else if (a && b) {
+          const sa = JSON.stringify({ ...a, id: '' });
+          const sb = JSON.stringify({ ...b, id: '' });
+          if (sa === sb) {
+            out.push(a);
+          } else {
+            const ha = hashBody(sa);
+            const hb = hashBody(sb);
+            const [first, second, secondStr] = ha <= hb ? [a, b, sb] : [b, a, sa];
+            out.push(first);
+            const ts12 = /^[sf]-([0-9a-f]{12})/.exec(id)?.[1] ?? '000000000000';
+            const suffix = hashBody(`${id}${secondStr}`).slice(0, 12);
+            out.push({ ...second, id: `${prefix}-${ts12}${suffix}` });
+          }
+        }
+      }
+      return out.sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+    };
+
+    const underlayWin =
+      theirs.underlay_rev > mine.underlay_rev
+        ? theirs
+        : mine.underlay_rev > theirs.underlay_rev
+          ? mine
+          : (theirs.underlay ?? '') > (mine.underlay ?? '')
+            ? theirs
+            : mine;
+
+    return {
+      ...mine,
+      underlay: underlayWin.underlay,
+      underlay_rev: Math.max(mine.underlay_rev, theirs.underlay_rev),
+      strokes: mergeList('s', mine.strokes, theirs.strokes),
+      frames: mergeList('f', mine.frames, theirs.frames),
+      tombstones: tombs,
+    };
+  }
+
   private storyboardSketchCreate(
     kind: SketchKind,
     aspect: SketchAspect,
@@ -2996,6 +3125,66 @@ export class MockBackend {
       const src = this.sketchStore.get(`${p.root}::${cloneFrom}`);
       if (!src) throw err('not_found', cloneFrom);
       sketch = { ...(JSON.parse(src) as SketchDoc), id };
+    } else if (seedFrom) {
+      const vb = this.expectedSketchVb('spread', aspect ?? 'manga_b5');
+      const halfW = vb[0] / 2;
+      const leadDx = seedFrom.is_rtl ? halfW : 0;
+      const trailDx = seedFrom.is_rtl ? 0 : halfW;
+      const strokes: SketchDoc['strokes'] = [];
+      const frames: SketchDoc['frames'] = [];
+      let itemSeq = 0;
+      const appendHalf = (srcRel: string | null, dx: number) => {
+        if (!srcRel) return;
+        const srcRaw = this.sketchStore.get(`${p.root}::${srcRel}`);
+        if (!srcRaw) return;
+        const src = JSON.parse(srcRaw) as SketchDoc;
+        const scaleX = src.vb[0] > 0 ? halfW / src.vb[0] : 1;
+        const scaleY = src.vb[1] > 0 ? vb[1] / src.vb[1] : 1;
+        for (const s of src.strokes) {
+          const ts = (this.now + itemSeq++).toString(16).padStart(12, '0').slice(-12);
+          const rand = (this.saveGeneration * 997 + itemSeq).toString(16).padStart(12, '0').slice(-12);
+          strokes.push({
+            id: `s-${ts}${rand}`,
+            layer: s.layer,
+            color: s.color,
+            size: s.size,
+            pts: s.pts.map(([x, y, pr]) => [
+              Math.max(-200, Math.min(vb[0] + 200, Math.round(x * scaleX) + dx)),
+              Math.max(-200, Math.min(vb[1] + 200, Math.round(y * scaleY))),
+              pr,
+            ]),
+          });
+        }
+        for (const f of src.frames) {
+          const ts = (this.now + itemSeq++).toString(16).padStart(12, '0').slice(-12);
+          const rand = (this.saveGeneration * 997 + itemSeq).toString(16).padStart(12, '0').slice(-12);
+          frames.push({
+            id: `f-${ts}${rand}`,
+            layer: f.layer,
+            x: Math.max(-200, Math.min(vb[0] + 200, Math.round(f.x * scaleX) + dx)),
+            y: Math.max(-200, Math.min(vb[1] + 200, Math.round(f.y * scaleY))),
+            w: Math.max(20, Math.round(f.w * scaleX)),
+            h: Math.max(20, Math.round(f.h * scaleY)),
+          });
+        }
+      };
+      appendHalf(seedFrom.leading, leadDx);
+      appendHalf(seedFrom.trailing, trailDx);
+      sketch = {
+        v: 1,
+        id,
+        kind: 'spread',
+        aspect: aspect ?? 'manga_b5',
+        vb,
+        underlay: null,
+        underlay_opacity: 25,
+        underlay_visible: true,
+        underlay_rev: 0,
+        layers: { rough: { visible: true, opacity: 70 }, ink: { visible: true, opacity: 100 } },
+        strokes,
+        frames,
+        tombstones: [],
+      };
     } else {
       sketch = {
         v: 1,
@@ -3023,6 +3212,9 @@ export class MockBackend {
 
   private storyboardSketchSave(relPath: string, sketch: SketchDoc, expectedHash: string): SketchSaveResult {
     const p = this.need();
+    const m = /^_assets\/roughs\/(sk-[0-9a-f]{12})\.ksketch\.json$/.exec(relPath);
+    if (!m) throw err('invalid', `invalid sketch path: ${relPath}`);
+    if (sketch.id !== m[1]) throw err('invalid', `invalid sketch id: ${sketch.id}`);
     const key = `${p.root}::${relPath}`;
     const current = this.sketchStore.get(key);
     if (current === undefined) throw err('not_found', relPath);
@@ -3038,6 +3230,7 @@ export class MockBackend {
     const p = this.need();
     const m = /^_assets\/roughs\/(sk-[0-9a-f]{12})\.ksketch\.json$/.exec(relPath);
     if (!m) throw err('invalid', `invalid sketch path: ${relPath}`);
+    if (localSketch.id !== m[1]) throw err('invalid', `invalid sketch id: ${localSketch.id}`);
     const secs = Math.floor(this.now / 1000);
     const body = JSON.stringify(localSketch, null, 2);
     const base = `.kalem/recovery/live-${m[1]}-${secs}.ksketch`;
@@ -3071,22 +3264,7 @@ export class MockBackend {
     } else if (mode === 'keep_mine') {
       finalDoc = mine;
     } else {
-      const tombs = [...new Set([...mine.tombstones, ...theirs.tombstones])].sort();
-      const tombSet = new Set(tombs);
-      const strokes = new Map<string, SketchDoc['strokes'][number]>();
-      for (const s of [...mine.strokes, ...theirs.strokes]) {
-        if (!tombSet.has(s.id) && !strokes.has(s.id)) strokes.set(s.id, s);
-      }
-      const frames = new Map<string, SketchDoc['frames'][number]>();
-      for (const f of [...mine.frames, ...theirs.frames]) {
-        if (!tombSet.has(f.id) && !frames.has(f.id)) frames.set(f.id, f);
-      }
-      finalDoc = {
-        ...mine,
-        strokes: [...strokes.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
-        frames: [...frames.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
-        tombstones: tombs,
-      };
+      finalDoc = this.mergeMockSketches(mine, theirs);
     }
     const raw = JSON.stringify(finalDoc, null, 2);
     this.sketchStore.set(key, raw);
@@ -3096,6 +3274,40 @@ export class MockBackend {
     this.emit(ASSETS_CHANGED, this.assetList(p));
     this.emit(SKETCH_SAVED, { path: relPath, rev_hash: hashBody(raw) });
     this.emit(SYNC_CONFLICT, this.conflictsList(p));
+    const loaded = this.storyboardSketchRead(relPath);
+    if (loaded.status !== 'loaded') throw err('not_found', relPath);
+    return {
+      sketch: loaded.sketch,
+      rev_hash: loaded.rev_hash,
+      ref_count: loaded.ref_count,
+      conflict_copies: loaded.conflict_copies,
+      recovery_copies: loaded.recovery_copies,
+    };
+  }
+
+  private storyboardSketchCombineRecovery(
+    relPath: string,
+    recoveryName: string,
+    localSketch: SketchDoc | null,
+  ): SketchReadResult {
+    const p = this.need();
+    const recPath = `.kalem/recovery/${recoveryName}`;
+    const recRaw = p.recovery.get(recPath);
+    if (recRaw === undefined) throw err('not_found', recoveryName);
+    const recDoc = JSON.parse(recRaw) as SketchDoc;
+    const key = `${p.root}::${relPath}`;
+    const diskRaw = this.sketchStore.get(key);
+    let merged = diskRaw ? this.mergeMockSketches(JSON.parse(diskRaw) as SketchDoc, recDoc) : recDoc;
+    if (localSketch) {
+      merged = this.mergeMockSketches(localSketch, merged);
+    }
+    const raw = JSON.stringify(merged, null, 2);
+    this.sketchStore.set(key, raw);
+    p.recovery.delete(recPath);
+    if (diskRaw === undefined) {
+      this.emit(ASSETS_CHANGED, this.assetList(p));
+    }
+    this.emit(SKETCH_SAVED, { path: relPath, rev_hash: hashBody(raw) });
     const loaded = this.storyboardSketchRead(relPath);
     if (loaded.status !== 'loaded') throw err('not_found', relPath);
     return {
@@ -3122,15 +3334,7 @@ export class MockBackend {
       this.storyboardSketchKeepRecovery(relPath, localSketch);
     } else {
       const diskDoc = JSON.parse(currentRaw) as SketchDoc;
-      const finalDoc =
-        mode === 'keep_mine'
-          ? localSketch
-          : {
-              ...localSketch,
-              strokes: [...localSketch.strokes, ...diskDoc.strokes.filter((d) => !localSketch.strokes.some((l) => l.id === d.id))],
-              frames: [...localSketch.frames, ...diskDoc.frames.filter((d) => !localSketch.frames.some((l) => l.id === d.id))],
-              tombstones: [...new Set([...localSketch.tombstones, ...diskDoc.tombstones])].sort(),
-            };
+      const finalDoc = mode === 'keep_mine' ? localSketch : this.mergeMockSketches(localSketch, diskDoc);
       const raw = JSON.stringify(finalDoc, null, 2);
       this.sketchStore.set(key, raw);
       this.emit(SKETCH_SAVED, { path: relPath, rev_hash: hashBody(raw) });

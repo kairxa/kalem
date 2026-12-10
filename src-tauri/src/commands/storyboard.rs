@@ -451,6 +451,20 @@ pub async fn storyboard_sketch_resolve_live(
     .await
 }
 
+#[tauri::command]
+pub async fn storyboard_sketch_combine_recovery(
+    state: State<'_, AppState>,
+    rel_path: String,
+    recovery_name: String,
+    local_sketch: Option<SketchDoc>,
+) -> Result<SketchReadResult, IpcError> {
+    let shared = state.shared()?;
+    blocking(move || {
+        shared.storyboard_sketch_combine_recovery(&rel_path, &recovery_name, local_sketch)
+    })
+    .await
+}
+
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn storyboard_export_roughs_folder(

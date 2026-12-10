@@ -10,6 +10,7 @@
   import type { UnusedRoughInfo } from '../../ipc/types/UnusedRoughInfo';
   import { ui } from '../../stores/ui.svelte';
   import type { StoryboardDoc } from '../../storyboard/index';
+  import { isSketchPath } from '../../storyboard/sketch';
   import { storyboardStore } from '../../storyboard/store.svelte';
   import Select from '../ui/Select.svelte';
 
@@ -125,7 +126,7 @@
     if (activeScanId) void ipc.storyboardScanCancel(activeScanId);
   }
 
-  async function applyRefresh() {
+  async function commitRefreshDecisions() {
     if (!scanPlan || !selectedDecisions.length || applying) return;
     applying = true;
     try {
@@ -136,6 +137,29 @@
     } finally {
       applying = false;
     }
+  }
+
+  async function applyRefresh() {
+    if (!scanPlan || !selectedDecisions.length || applying) return;
+    const occupiedPriorCount = selectedDecisions.filter((d) => {
+      const blk = parsed.blocks[d.target_block_index];
+      if (!blk?.rough || !isSketchPath(blk.rough.path)) return false;
+      const priorLead = blk.prior_rough_leading?.path ?? null;
+      return Boolean(priorLead && priorLead !== blk.rough.path);
+    }).length;
+    if (occupiedPriorCount > 0) {
+      ui.confirm = {
+        title: t('storyboard.refreshPriorOccupiedTitle'),
+        items: [],
+        more: 0,
+        note: t('storyboard.refreshPriorOccupiedNote', { count: occupiedPriorCount }),
+        ok: t('storyboard.applyRefresh', { count: selectedDecisions.length }),
+        tone: 'danger',
+        run: () => void commitRefreshDecisions(),
+      };
+      return;
+    }
+    await commitRefreshDecisions();
   }
 
   async function checkUnused() {

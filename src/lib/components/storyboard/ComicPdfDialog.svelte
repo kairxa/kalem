@@ -23,6 +23,7 @@
   let mode = $state<ComicPdfMode>('artist_script');
   let pageSize = $state<PageSize>('a4');
   let spreadPairs = $state(true);
+  let includeSketchUnderlay = $state(false);
   let exporting = $state(false);
   let warnings = $state<CompileWarning[]>([]);
 
@@ -48,7 +49,12 @@
     try {
       const res = await ipc.comicExportPdf(
         docId,
-        { mode, page: pageSize, spread_pairs: spreadPairs, include_sketch_underlay: false },
+        {
+          mode,
+          page: pageSize,
+          spread_pairs: spreadPairs,
+          include_sketch_underlay: includeSketchUnderlay,
+        },
         target,
       );
       warnings = res.warnings;
@@ -101,6 +107,14 @@
       <label class="check-row">
         <input type="checkbox" data-testid="comic-pdf-spread-pairs" bind:checked={spreadPairs} />
         <span>{t('storyboard.pdfSpreadPairs')}</span>
+      </label>
+      <label class="check-row">
+        <input
+          type="checkbox"
+          data-testid="comic-pdf-include-underlay"
+          bind:checked={includeSketchUnderlay}
+        />
+        <span>{t('storyboard.pdfIncludeUnderlay')}</span>
       </label>
     {/if}
 

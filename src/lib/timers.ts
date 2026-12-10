@@ -27,6 +27,7 @@ export const TIMER_NAMES = [
   'sync.answerFeedback',
   'sync.mostSyncedRollover',
   'grammar.debounce',
+  'storyboard.sketchAutosave',
 ] as const;
 export type TimerName = (typeof TIMER_NAMES)[number];
 
@@ -59,6 +60,7 @@ export const TIMER_DEFAULTS: Record<TimerName, 'hold' | 'run'> = {
   'sync.answerFeedback': 'hold',
   'sync.mostSyncedRollover': 'hold',
   'grammar.debounce': 'run',
+  'storyboard.sketchAutosave': 'run',
 };
 
 const MOCK = import.meta.env.MODE === 'mock';

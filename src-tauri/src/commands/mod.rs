@@ -243,6 +243,7 @@ commands![
     storyboard::storyboard_sketch_keep_recovery,
     storyboard::storyboard_sketch_combine,
     storyboard::storyboard_sketch_resolve_live,
+    storyboard::storyboard_sketch_combine_recovery,
     storyboard::storyboard_export_roughs_folder,
   ],
   ai: [

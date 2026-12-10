@@ -600,6 +600,81 @@ impl Shared {
         }
     }
 
+    pub fn storyboard_sketch_combine_recovery(
+        &self,
+        rel_path: &str,
+        recovery_name: &str,
+        local_sketch: Option<SketchDoc>,
+    ) -> Result<SketchReadResult> {
+        let stem = sketch_id_from_rel_path(rel_path)
+            .ok_or_else(|| Error::Invalid(format!("invalid sketch path: {rel_path}")))?;
+        let live_prefix = format!("live-{stem}-");
+        let prev_prefix = format!("previous-{stem}-");
+        if recovery_name.is_empty()
+            || recovery_name.contains('/')
+            || recovery_name.contains('\\')
+            || recovery_name.contains("..")
+            || recovery_name.starts_with('.')
+            || !recovery_name.ends_with(".json")
+            || (!recovery_name.starts_with(&live_prefix)
+                && !recovery_name.starts_with(&prev_prefix))
+        {
+            return Err(Error::Invalid(format!(
+                "invalid sketch recovery name: {recovery_name}"
+            )));
+        }
+
+        let (rev_hash, assets_list) = {
+            let mut slot = self.store();
+            self.checkpoint_if_on(&mut slot, CheckpointReason::BeforeResolve)?;
+            let mut g = self.inner();
+            ensure_roughs_dir_not_link(&g.disk)?;
+            ensure_rough_leaf_not_link(&g.disk, rel_path)?;
+            let rec_rel = format!("{RECOVERY_DIR}/{recovery_name}");
+            if !safe_path(&g.disk, &rec_rel)? {
+                return Err(Error::Invalid("invalid recovery copy path".into()));
+            }
+            let rec_bytes = read_sketch_bytes_no_follow(&g.disk.root.join(&rec_rel))?
+                .ok_or_else(|| Error::NotFound(recovery_name.to_string()))?;
+            let rec_doc = parse_sketch(&rec_bytes, Some(stem))?;
+            let disk_bytes = read_sketch_bytes_no_follow(&g.disk.root.join(rel_path))?;
+            let created_on_disk = disk_bytes.is_none();
+
+            let mut merged = match disk_bytes.as_deref() {
+                Some(raw) => {
+                    let disk_doc = parse_sketch(raw, Some(stem))?;
+                    merge_sketches(&disk_doc, &rec_doc)?
+                }
+                None => rec_doc,
+            };
+            if let Some(mut local) = local_sketch {
+                normalize_tombstones(&mut local.tombstones)?;
+                validate_sketch(&local, Some(stem))?;
+                merged = merge_sketches(&local, &merged)?;
+            }
+
+            let final_bytes = serialize_sketch(&merged)?;
+            g.disk.write(rel_path, &final_bytes)?;
+            let _ = g.disk.remove_file(&rec_rel);
+            g.sketch_underlays.remove(rel_path);
+            g.asset_probes.remove(rel_path);
+            let assets = if created_on_disk {
+                g.assets_list().ok()
+            } else {
+                None
+            };
+            (crate::core::store::hash(&final_bytes), assets)
+        };
+        if let Some(assets) = assets_list {
+            self.emit(CoreEvent::Assets(assets));
+        }
+        self.emit(CoreEvent::SketchSaved(SketchSavedEvent {
+            path: rel_path.to_string(),
+            rev_hash,
+        }));
+        outcome_to_loaded(self.storyboard_sketch_read(rel_path)?)
+    }
+
     pub fn storyboard_export_roughs_to_parent(
         &self,
         doc_id: &str,
@@ -770,6 +845,16 @@ impl Project {
     ) -> Result<SketchReadResult> {
         self.shared
             .storyboard_sketch_resolve_live(rel_path, local_sketch, disk_hash, mode)
+    }
+
+    pub fn storyboard_sketch_combine_recovery(
+        &self,
+        rel_path: &str,
+        recovery_name: &str,
+        local_sketch: Option<SketchDoc>,
+    ) -> Result<SketchReadResult> {
+        self.shared
+            .storyboard_sketch_combine_recovery(rel_path, recovery_name, local_sketch)
     }
 
     pub fn storyboard_export_roughs_to_parent(

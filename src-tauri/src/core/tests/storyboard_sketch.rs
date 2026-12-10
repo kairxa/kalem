@@ -1905,3 +1905,49 @@ fn tombstone_eviction_orders_by_timestamp_across_frames_and_strokes() {
     assert!(!tombstones.contains(&"s-000000000001000000000001".to_string()));
     assert!(!tombstones.contains(&"f-000000000002000000000001".to_string()));
 }
+
+#[test]
+fn combine_recovery_merges_and_clears_recovery_copy() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("combine-recovery");
+    let p = Project::create_options(&root, "Pad", Some(ProjectTemplate::Comic), Some("en"))
+        .unwrap();
+    let created = p
+        .storyboard_sketch_create(SketchKind::Page, SketchAspect::MangaB5, None, None, None)
+        .unwrap();
+
+    let mut on_disk = created.sketch.clone();
+    on_disk.strokes.push(sample_stroke(
+        "s-0194f1a2b300000000000501",
+        SketchLayerId::Ink,
+        SketchColor::Black,
+        100,
+        100,
+    ));
+    let _ = p
+        .storyboard_sketch_save(&created.rel_path, on_disk, &created.rev_hash)
+        .unwrap();
+
+    let mut recovered = created.sketch.clone();
+    recovered.strokes.push(sample_stroke(
+        "s-0194f1a2b300000000000502",
+        SketchLayerId::Rough,
+        SketchColor::Blue,
+        240,
+        240,
+    ));
+    let rec_path = p
+        .storyboard_sketch_keep_recovery(&created.rel_path, recovered)
+        .unwrap();
+    let rec_name = rec_path.rsplit('/').next().unwrap().to_string();
+
+    let res = p
+        .storyboard_sketch_combine_recovery(&created.rel_path, &rec_name, None)
+        .unwrap();
+    assert_eq!(res.sketch.strokes.len(), 2);
+    assert!(res.recovery_copies.is_empty());
+    assert!(!root.join(&rec_path).exists());
+
+    let bad = p.storyboard_sketch_combine_recovery(&created.rel_path, "../escape.json", None);
+    assert!(matches!(bad, Err(Error::Invalid(_))));
+}

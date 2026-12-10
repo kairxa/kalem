@@ -14,6 +14,7 @@ import { compile } from './compile.svelte';
 import { conflicts } from './conflicts.svelte';
 import { history } from './history.svelte';
 import { search } from './search.svelte';
+import { flushSketch } from './sketchFlush';
 import { editorSession } from './editorSession.svelte';
 import { stats } from './stats.svelte';
 import { ui } from './ui.svelte';
@@ -120,6 +121,7 @@ class ProjectStore {
     if (this.busy) return null;
     this.busy = true;
     try {
+      if (this.info && !(await flushSketch({ closing: true, allowDiscard: true }))) return null;
       if (this.info && !(await editorSession.closeAll())) return null;
       conflicts.beginOpen();
       const result = await ipc.importProject(kind, source, dest, lang);
@@ -282,6 +284,7 @@ class ProjectStore {
     if (!this.info || this.busy) return;
     this.busy = true;
     try {
+      if (!(await flushSketch({ closing: true, allowDiscard: true }))) return;
       if (!(await editorSession.closeAll())) return;
       await binder.settleMeta();
       this.#nextSession();
@@ -326,6 +329,9 @@ class ProjectStore {
     if (this.busy) return false;
     this.busy = true;
     try {
+      if (!(await flushSketch({ closing: true, allowDiscard: opts.allowDiscard ?? true, onCloseRefused: opts.onCloseRefused }))) {
+        return false;
+      }
       if (!(await editorSession.closeAll(opts))) return false;
       await Promise.all([binder.settleMeta(), this.#plotQueue.catch(() => {})]);
       conflicts.beginOpen();

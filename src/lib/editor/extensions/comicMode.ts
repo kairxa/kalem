@@ -55,6 +55,7 @@ export function isRoughImageSpot(alt: string, src: string): boolean {
   const trimmed = alt.trim().toLowerCase();
   if (
     trimmed === 'rough' ||
+    trimmed === 'rough underlay' ||
     trimmed === 'prior rough (leading)' ||
     trimmed === 'prior rough (trailing)'
   ) {

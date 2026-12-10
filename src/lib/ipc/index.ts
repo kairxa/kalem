@@ -739,6 +739,16 @@ export const ipc = {
       diskHash,
       mode,
     }),
+  storyboardSketchCombineRecovery: (
+    relPath: string,
+    recoveryName: string,
+    localSketch: SketchDoc | null = null,
+  ) =>
+    call<SketchReadResult>('storyboard_sketch_combine_recovery', {
+      relPath,
+      recoveryName,
+      localSketch,
+    }),
   storyboardExportRoughsFolder: (docId: string, includeUnderlay: boolean) =>
     call<ExportRoughsResult | null>('storyboard_export_roughs_folder', { docId, includeUnderlay }),
 } as const;

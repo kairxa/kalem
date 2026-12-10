@@ -19,6 +19,7 @@ export const SYNC_PAGE_MARKER = 'data-testid="settings-sync"';
 export const MOBILE_SHELL_MARKER = 'data-testid="mobile-spine"';
 export const TIMELINE_MARKER = 'data-testid="timeline-view"';
 export const STORYBOARD_MARKER = 'data-testid="storyboard-board"';
+export const SKETCH_MARKER = 'data-testid="sketch-sheet"';
 export const LAZY_VIEWS = [
   ['Research view', RESEARCH_MARKER],
   ['Plot view', PLOT_MARKER],
@@ -31,6 +32,7 @@ export const LAZY_VIEWS = [
   ['Mobile shell', MOBILE_SHELL_MARKER],
   ['Timeline view', TIMELINE_MARKER],
   ['Storyboard view', STORYBOARD_MARKER],
+  ['Sketch sheet', SKETCH_MARKER],
 ] as const;
 
 function walk(dir: string): string[] {
@@ -204,6 +206,7 @@ const LAZY: Record<string, string> = {
   'assets/MobileShell-efg123.js': `const t = '<nav ${MOBILE_SHELL_MARKER}>';`,
   'assets/Timeline-hij456.js': `const t = '<main ${TIMELINE_MARKER}>';`,
   'assets/StoryboardBoard-klm789.js': `const t = '<div ${STORYBOARD_MARKER}>';`,
+  'assets/SketchSheet-nop012.js': `const t = '<div ${SKETCH_MARKER}>';`,
 };
 const SHARED = 'assets/i18n-shared1.js';
 

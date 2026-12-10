@@ -6,6 +6,7 @@ import { sync } from '../ipc/sync';
 import type { SyncHint } from '../ipc/types/SyncHint';
 import { registerReportSyncStates } from '../report/syncStates';
 import { editorSession } from '../stores/editorSession.svelte';
+import { registerSyncPendingProbe } from '../stores/sketchFlush';
 import { ui } from '../stores/ui.svelte';
 import { later } from '../timers';
 import SyncBanner from './components/SyncBanner.svelte';
@@ -33,6 +34,7 @@ let stopQuestionWatch: (() => void) | null = null;
 let stopKitWatch: (() => void) | null = null;
 let stopReportStates: (() => void) | null = null;
 let stopReportStatesUnreg: (() => void) | null = null;
+let stopSketchSyncProbe: (() => void) | null = null;
 const reportStateHistory = new SyncStateHistory();
 
 const KIT_TOAST_KEY = 'sync-kit-reoffer';
@@ -138,6 +140,12 @@ export function start(shell: { pill: Component | null; banner: Component<{ inert
     });
   });
   void syncStatus.start();
+  stopSketchSyncProbe = registerSyncPendingProbe(() => {
+    const snap = syncStatus.snapshot;
+    if (!snap || snap.run.kind !== 'running') return false;
+    if (snap.fetch.kind === 'fetching') return true;
+    return Boolean(snap.book && (snap.book.stage !== 'idle' || snap.book.local_pending));
+  });
   stopHints = startHints(calls, watchScene);
   const toasted = new Set<string>();
   stopToastWatch = $effect.root(() => {
@@ -236,6 +244,8 @@ export function stop(): void {
   stopReportStates = null;
   stopReportStatesUnreg?.();
   stopReportStatesUnreg = null;
+  stopSketchSyncProbe?.();
+  stopSketchSyncProbe = null;
   reportStateHistory.clear();
   stopNotices?.();
   stopNotices = null;

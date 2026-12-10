@@ -18,6 +18,7 @@ import {
   resolveSplitRoughs,
   stripHeadingAndRoughLines,
 } from './mutationsBlock';
+import { isSketchPath } from './sketch';
 
 const NON_BLOCK_HEADING_RE = /^ {0,3}##\s+/;
 const FOOTNOTE_DEF_RE = /^ {0,3}\[\^[^\]\s]+\]:/;
@@ -197,7 +198,17 @@ export function buildReorderBlockSpec(
   return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, tail));
 }
 
-export function buildMergeSpreadSpec(state: EditorState, firstIndex: number): TransactionSpec | null {
+export interface MergeSpreadOpts {
+  roughPath?: string | null;
+  expectedLeadRough?: string | null;
+  expectedTrailRough?: string | null;
+}
+
+export function buildMergeSpreadSpec(
+  state: EditorState,
+  firstIndex: number,
+  opts?: MergeSpreadOpts,
+): TransactionSpec | null {
   const src = state.sliceDoc();
   const parsed = parseStoryboard(src);
   if (firstIndex < 0 || firstIndex + 1 >= parsed.blocks.length) return null;
@@ -205,6 +216,12 @@ export function buildMergeSpreadSpec(state: EditorState, firstIndex: number): Tr
   const a = parsed.blocks[firstIndex];
   const b = parsed.blocks[firstIndex + 1];
   if (a.kind !== 'page' || b.kind !== 'page') return null;
+  if (opts?.expectedLeadRough !== undefined && (a.rough?.path ?? null) !== opts.expectedLeadRough) {
+    return null;
+  }
+  if (opts?.expectedTrailRough !== undefined && (b.rough?.path ?? null) !== opts.expectedTrailRough) {
+    return null;
+  }
   const nl = nlOf(parsed);
   const { rawBlocks, tail } = splitFixedTail(src, parsed.blocks);
   const rawA = rawBlocks[firstIndex];
@@ -222,7 +239,8 @@ export function buildMergeSpreadSpec(state: EditorState, firstIndex: number): Tr
     kind: 'spread',
     label: a.label ?? b.label,
     metaOverride,
-    roughPath: null,
+    roughPath: opts?.roughPath ?? null,
+    underlayPath: null,
     priorLeading: a.rough?.path ?? null,
     priorTrailing: b.rough?.path ?? null,
     bodyOverride: mergedBody,
@@ -231,7 +249,16 @@ export function buildMergeSpreadSpec(state: EditorState, firstIndex: number): Tr
   return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, tail));
 }
 
-export function buildSplitSpreadSpec(state: EditorState, blockIndex: number): TransactionSpec | null {
+export interface SplitSpreadOpts {
+  p1Underlay?: string | null;
+  p2Underlay?: string | null;
+}
+
+export function buildSplitSpreadSpec(
+  state: EditorState,
+  blockIndex: number,
+  opts?: SplitSpreadOpts,
+): TransactionSpec | null {
   const src = state.sliceDoc();
   const parsed = parseStoryboard(src);
   const block = parsed.blocks[blockIndex];
@@ -244,12 +271,15 @@ export function buildSplitSpreadSpec(state: EditorState, blockIndex: number): Tr
   const leadLabel = block.spread_meta?.lead_label ?? block.label ?? null;
   const trailLabel = block.spread_meta?.trail_label ?? null;
   const { p1Rough, p1PreservedSpreadRough, p2Rough } = resolveSplitRoughs(block);
+  const p1Underlay = p1Rough ? (opts?.p1Underlay ?? null) : null;
+  const p2Underlay = p2Rough ? (opts?.p2Underlay ?? null) : null;
 
   const p1Raw = rebuildBlockRaw(raw, block, nl, {
     kind: 'page',
     label: leadLabel,
     metaOverride: [],
     roughPath: p1Rough,
+    underlayPath: p1Underlay,
     priorLeading: p1PreservedSpreadRough,
     priorTrailing: null,
     bodyOverride: restLines.join(nl).trim(),
@@ -257,6 +287,9 @@ export function buildSplitSpreadSpec(state: EditorState, blockIndex: number): Tr
   const p2Lines: string[] = [blockHeadingLine('page', trailLabel)];
   if (p2Rough) {
     p2Lines.push(`![rough](${formatRoughDest(p2Rough)})`);
+    if (p2Underlay) {
+      p2Lines.push(`![rough underlay](${formatRoughDest(p2Underlay)})`);
+    }
   }
   p2Lines.push('', '### Panel');
   const p2Raw = p2Lines.join(nl) + nl;
@@ -264,19 +297,37 @@ export function buildSplitSpreadSpec(state: EditorState, blockIndex: number): Tr
   return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, tail));
 }
 
+export interface SetRoughOpts {
+  expectedRough?: string | null;
+  underlayPath?: string | null;
+}
+
 export function buildSetRoughSpec(
   state: EditorState,
   blockIndex: number,
   relPath: string | null,
+  opts?: SetRoughOpts,
 ): TransactionSpec | null {
   const src = state.sliceDoc();
   const parsed = parseStoryboard(src);
   const block = parsed.blocks[blockIndex];
   if (!block || block.kind === 'blank') return null;
   if (blockMutationBlocked(parsed, [blockIndex])) return null;
+  if (opts?.expectedRough !== undefined && (block.rough?.path ?? null) !== opts.expectedRough) {
+    return null;
+  }
   const nl = nlOf(parsed);
   const rawBlocks = parsed.blocks.map((b) => src.slice(b.from, b.to));
-  rawBlocks[blockIndex] = rebuildBlockRaw(rawBlocks[blockIndex], block, nl, { roughPath: relPath });
+  const nextUnderlay =
+    opts?.underlayPath !== undefined
+      ? relPath && isSketchPath(relPath)
+        ? opts.underlayPath
+        : null
+      : null;
+  rawBlocks[blockIndex] = rebuildBlockRaw(rawBlocks[blockIndex], block, nl, {
+    roughPath: relPath,
+    underlayPath: nextUnderlay,
+  });
   return replaceDocDiff(state, rebuildDoc(parsed, rawBlocks, ''));
 }
 
@@ -369,6 +420,13 @@ export function refreshAlreadyApplied(
     if ((block.label ?? null) !== (rep.expected_label ?? null)) return false;
     const liveAsset = resolveAsset(docPath, block.rough.path);
     if (liveAsset !== rep.new_asset_path) return false;
+    if (block.rough_underlay) return false;
+    if (rep.old_asset_path && isSketchPath(rep.old_asset_path)) {
+      const priorAsset = block.prior_rough_leading
+        ? resolveAsset(docPath, block.prior_rough_leading.path)
+        : null;
+      if (priorAsset !== rep.old_asset_path) return false;
+    }
   }
   return true;
 }
@@ -392,8 +450,12 @@ export function buildRefreshTransaction(
     const liveAsset = block.rough ? resolveAsset(docPath, block.rough.path) : null;
     if (rep.old_asset_path !== null && liveAsset !== rep.old_asset_path) continue;
     if (rep.old_asset_path === null && liveAsset !== null) continue;
+    const preserveSketch =
+      block.rough && isSketchPath(block.rough.path) ? block.rough.path : undefined;
     rawBlocks[rep.target_block_index] = rebuildBlockRaw(rawBlocks[rep.target_block_index], block, nl, {
       roughPath: rep.rel_path,
+      underlayPath: null,
+      ...(preserveSketch !== undefined ? { priorLeading: preserveSketch } : {}),
     });
     applied++;
   }

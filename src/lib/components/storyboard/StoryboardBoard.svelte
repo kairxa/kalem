@@ -1,7 +1,9 @@
 <script lang="ts">
   import { redo, undo } from '@codemirror/commands';
+  import { isEnabled } from '../../flags';
   import { t } from '../../i18n';
   import { open } from '../../ipc/dialog';
+  import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -13,21 +15,26 @@
     hasUnterminatedComment,
   } from '../../storyboard/mutations';
   import { remapReorderIndex, storyboardStore } from '../../storyboard/store.svelte';
+  import SketchThumb from './SketchThumb.svelte';
   import StoryboardInspector from './StoryboardInspector.svelte';
 
   let {
     docId,
     docPath,
+    format,
     body,
     parsed,
     spreadLayout,
   }: {
     docId: string;
     docPath: string;
+    format: ComicFormat;
     body: string;
     parsed: StoryboardDoc;
     spreadLayout: SpreadLayout;
   } = $props();
+
+  const sketchEnabled = isEnabled('storyboardCanvas');
 
   let dragFrom = $state<number | null>(null);
   let dropTarget = $state<number | null>(null);
@@ -259,8 +266,10 @@
                 {:else}
                   {@const blk = parsed.blocks[slot.block_index]}
                   {#if blk}
-                    {@const src = blk.rough ? storyboardStore.roughSrc(docPath, blk.rough.path) : null}
-                    {@const missing = Boolean(blk.rough && !storyboardStore.hasRough(docPath, blk.rough.path))}
+                    {@const isSketch = Boolean(blk.rough && storyboardStore.isSketchPath(blk.rough.path))}
+                    {@const src = blk.rough ? storyboardStore.roughImageSrc(docPath, blk.rough.path) : null}
+                    {@const hasFile = Boolean(blk.rough && storyboardStore.hasRough(docPath, blk.rough.path))}
+                    {@const missing = Boolean(blk.rough && !hasFile)}
                     {@const heading = slot.folio_start === slot.folio_end
                       ? t('storyboard.pageHeading', { folio: slot.folio_start })
                       : t('storyboard.spreadHeading', { start: slot.folio_start, end: slot.folio_end })}
@@ -298,6 +307,10 @@
 
                         {#if blk.kind === 'blank'}
                           <div class="blank-body">{t('storyboard.blankPage')}</div>
+                        {:else if isSketch && hasFile && blk.rough}
+                          <div class="thumb-wrap">
+                            <SketchThumb {docPath} rawPath={blk.rough.path} alt={heading} testid={`card-sketch-thumb-${blk.index}`} />
+                          </div>
                         {:else if src}
                           <div class="thumb-wrap">
                             <img class="thumb" src={src} alt={heading} loading="lazy" />
@@ -321,6 +334,22 @@
 
                       {#if blk.kind !== 'blank'}
                         <div class="card-foot">
+                          {#if sketchEnabled}
+                            <button
+                              type="button"
+                              class="foot-btn"
+                              data-testid={`card-sketch-${blk.index}`}
+                              onclick={() =>
+                                storyboardStore.requestSketchForBlock(
+                                  docId,
+                                  docPath,
+                                  blk.index,
+                                  format,
+                                  blk.rough?.path ?? null,
+                                )
+                              }
+                            >{isSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</button>
+                          {/if}
                           <button
                             type="button"
                             class="foot-btn"
@@ -350,6 +379,7 @@
   <StoryboardInspector
     {docId}
     {docPath}
+    {format}
     {body}
     {parsed}
     block={selectedBlock}
@@ -592,6 +622,7 @@
     border-top: 1px solid var(--line);
     display: flex;
     justify-content: flex-end;
+    gap: 6px;
   }
   .foot-btn {
     border: 1px solid var(--line);

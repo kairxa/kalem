@@ -83,6 +83,12 @@ const ALLOWED_LITERALS: { file: string; text: string }[] = [
   { file: 'src/lib/mobile/MobileMarginSheet.svelte', text: '#000' },
   { file: 'src/lib/mobile/MobileSpine.svelte', text: '#000' },
   { file: 'src/lib/report/screenshot.ts', text: '#fff' },
+  { file: 'src/lib/storyboard/sketch.ts', text: '#f8f6f1' },
+  { file: 'src/lib/storyboard/sketch.ts', text: '#e6e2d8' },
+  { file: 'src/lib/storyboard/sketch.ts', text: '#1b1a18' },
+  { file: 'src/lib/storyboard/sketch.ts', text: '#3b82c4' },
+  { file: 'src/lib/storyboard/sketch.ts', text: '#8a867e' },
+  { file: 'src/lib/storyboard/sketch.ts', text: '#c44536' },
 ];
 const NOT_THEME_VARS = new Set([
   ...['serif', 'sans', 'ui-size', 'ui-small', 'prose-size', 'prose-leading', 'prose-opsz', 'prose-font'],

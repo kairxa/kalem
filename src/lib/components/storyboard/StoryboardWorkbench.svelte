@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, type Component } from 'svelte';
   import { setComicExtension } from '../../editor/setup';
   import { comicEditorExtension } from '../../editor/extensions/comic';
+  import { t } from '../../i18n';
   import type { BinderNode } from '../../ipc';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import type { PageSide } from '../../ipc/types/PageSide';
@@ -9,8 +10,8 @@
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
-  import { layoutStoryboard, parseStoryboard } from '../../storyboard/index';
-  import { storyboardStore } from '../../storyboard/store.svelte';
+  import { layoutStoryboard, parseStoryboard, type SpreadLayout, type StoryboardDoc } from '../../storyboard/index';
+  import { storyboardStore, type SketchTarget } from '../../storyboard/store.svelte';
   import ChapterSheetDialog from './ChapterSheetDialog.svelte';
   import ComicPdfDialog from './ComicPdfDialog.svelte';
   import RefreshRoughsDialog from './RefreshRoughsDialog.svelte';
@@ -19,7 +20,17 @@
   import StoryboardBoard from './StoryboardBoard.svelte';
   import StoryboardRead from './StoryboardRead.svelte';
 
+  type SketchSheetComponent = Component<{
+    target: SketchTarget;
+    parsed: StoryboardDoc;
+    spreadLayout: SpreadLayout;
+    onclose: () => void;
+    onregisterback?: (fn: (() => void) | null) => void;
+  }>;
+
   let { doc }: { doc: BinderNode } = $props();
+  let SketchSheetComp = $state.raw<SketchSheetComponent | null>(null);
+  let sketchBackHandler = $state.raw<(() => void) | null>(null);
 
   onMount(() => {
     setComicExtension(comicEditorExtension);
@@ -73,11 +84,29 @@
   });
 
   $effect(() => {
+    if (storyboardStore.sketchTarget !== null && !SketchSheetComp) {
+      void (async () => {
+        const { default: SketchSheet } = await import('./SketchSheet.svelte');
+        SketchSheetComp = SketchSheet;
+      })();
+    }
+  });
+
+  $effect(() => {
     let close: (() => void) | null = null;
-    if (storyboardStore.pdfOpen) close = () => { storyboardStore.pdfOpen = false; };
-    else if (storyboardStore.sheetOpen) close = () => { storyboardStore.sheetOpen = false; };
-    else if (storyboardStore.refreshOpen) close = () => { storyboardStore.refreshOpen = false; };
-    else if (storyboardStore.layoutOpen) close = () => { storyboardStore.layoutOpen = false; };
+    if (storyboardStore.sketchTarget !== null) {
+      close = sketchBackHandler ?? (() => { storyboardStore.closeSketch(); });
+    } else if (storyboardStore.sketchPrompt !== null) {
+      close = () => { storyboardStore.sketchPrompt = null; };
+    } else if (storyboardStore.pdfOpen) {
+      close = () => { storyboardStore.pdfOpen = false; };
+    } else if (storyboardStore.sheetOpen) {
+      close = () => { storyboardStore.sheetOpen = false; };
+    } else if (storyboardStore.refreshOpen) {
+      close = () => { storyboardStore.refreshOpen = false; };
+    } else if (storyboardStore.layoutOpen) {
+      close = () => { storyboardStore.layoutOpen = false; };
+    }
     ui.comicDialogClose = close;
     return () => {
       if (close && ui.comicDialogClose === close) ui.comicDialogClose = null;
@@ -110,10 +139,10 @@
   <div class="sb-surface" data-testid="storyboard-surface">
     {#if storyboardStore.mode === 'storyboard'}
       {#key doc.id}
-        <StoryboardBoard docId={doc.id} docPath={doc.path} {body} {parsed} {spreadLayout} />
+        <StoryboardBoard docId={doc.id} docPath={doc.path} {format} {body} {parsed} {spreadLayout} />
       {/key}
     {:else}
-      <StoryboardRead docPath={doc.path} {parsed} {spreadLayout} />
+      <StoryboardRead docId={doc.id} docPath={doc.path} {format} {parsed} {spreadLayout} />
     {/if}
   </div>
 {/if}
@@ -144,6 +173,69 @@
   />
 {/if}
 
+{#if storyboardStore.sketchPrompt}
+  {@const prompt = storyboardStore.sketchPrompt}
+  <div class="sk-prompt-back" role="presentation" onclick={(e) => e.target === e.currentTarget && (storyboardStore.sketchPrompt = null)}>
+    <div
+      class="sk-prompt"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('storyboard.sketchUnderlayPromptTitle')}
+      data-testid="sketch-underlay-prompt"
+    >
+      <h3>{t('storyboard.sketchUnderlayPromptTitle')}</h3>
+      <p>{t('storyboard.sketchUnderlayPromptBody')}</p>
+      <div class="sk-prompt-actions">
+        <button
+          type="button"
+          class="sk-pbtn primary"
+          disabled={prompt.missing}
+          data-testid="sketch-trace-underlay"
+          onclick={() =>
+            storyboardStore.openSketch({
+              docId: prompt.docId,
+              docPath: prompt.docPath,
+              blockIndex: prompt.blockIndex,
+              format: prompt.format,
+              initialUnderlayRel: prompt.roughRel,
+            })
+          }
+        >{t('storyboard.sketchTraceOverUnderlay')}</button>
+        <button
+          type="button"
+          class="sk-pbtn"
+          data-testid="sketch-start-blank"
+          onclick={() =>
+            storyboardStore.openSketch({
+              docId: prompt.docId,
+              docPath: prompt.docPath,
+              blockIndex: prompt.blockIndex,
+              format: prompt.format,
+              replaceRoughWithBlank: true,
+            })
+          }
+        >{t('storyboard.sketchStartBlank')}</button>
+        <button
+          type="button"
+          class="sk-pbtn quiet"
+          data-testid="sketch-prompt-cancel"
+          onclick={() => (storyboardStore.sketchPrompt = null)}
+        >{t('storyboard.cancelScan')}</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if storyboardStore.sketchTarget && SketchSheetComp}
+  <SketchSheetComp
+    target={storyboardStore.sketchTarget}
+    {parsed}
+    {spreadLayout}
+    onclose={() => storyboardStore.closeSketch()}
+    onregisterback={(fn) => (sketchBackHandler = fn)}
+  />
+{/if}
+
 <style>
   :global(.write[data-comic]) {
     display: flex;
@@ -164,5 +256,67 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+  }
+  .sk-prompt-back {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: color-mix(in oklch, var(--shadow) 45%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .sk-prompt {
+    width: 100%;
+    max-width: 420px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg-raise);
+    color: var(--ink);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-family: var(--sans);
+    font-size: 0.84rem;
+  }
+  .sk-prompt h3 {
+    margin: 0;
+    font-size: 0.98rem;
+  }
+  .sk-prompt p {
+    margin: 0;
+    color: var(--ink-2);
+    line-height: 1.45;
+  }
+  .sk-prompt-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .sk-pbtn {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--ink);
+    padding: 7px 12px;
+    cursor: pointer;
+    font: inherit;
+  }
+  .sk-pbtn.primary {
+    background: var(--akari);
+    border-color: var(--akari);
+    color: var(--bg);
+    font-weight: 600;
+  }
+  .sk-pbtn.quiet {
+    background: transparent;
+    color: var(--ink-2);
+  }
+  .sk-pbtn:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
 </style>

@@ -1,11 +1,17 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { resolveAsset } from '../../assets';
+  import { isEnabled } from '../../flags';
   import { t } from '../../i18n';
-  import type { Resolution } from '../../ipc';
+  import { ipc, type Resolution, type SketchDoc } from '../../ipc';
   import type { ConflictOrder } from '../../ipc/types/ConflictOrder';
   import { conflicts } from '../../stores/conflicts.svelte';
   import { mobile } from '../../mobile/hooks.svelte';
   import { binder } from '../../stores/binder.svelte';
+  import { editorSession } from '../../stores/editorSession.svelte';
+  import { project } from '../../stores/project.svelte';
+  import { MAX_FRAMES, MAX_STROKES, MAX_TOTAL_POINTS, SKETCH_PAPER } from '../../storyboard/sketch';
+  import { sketchToSvgDataUri } from '../../storyboard/sketchRender';
   import Icon from '../ui/Icon.svelte';
   import { listMove, paragraphRows } from '../../stores/history';
   import { countText, formatNumber, stats } from '../../stores/stats.svelte';
@@ -37,6 +43,7 @@
   const copy = $derived(conflicts.guarded ? conflicts.presentation : null);
   const comparison = $derived(conflicts.comparison);
   const folder = $derived(copy !== null && detail?.info.kind === 'folder');
+  const sketch = $derived(detail?.info.kind === 'sketch');
   const cleanup = $derived(comparison?.cleanup_pending ?? false);
   const refused = $derived(comparison?.saved_refusal ?? null);
   const recoveryOnly = $derived(refused !== null);
@@ -51,7 +58,104 @@
   });
   const rows = $derived(detail ? paragraphRows(detail.diff.ops) : []);
   const unit = $derived(stats.unit);
-  const same = $derived(!!detail && detail.diff.ops.every((op) => op.kind === 'equal'));
+  const same = $derived(!!detail && !sketch && detail.diff.ops.every((op) => op.kind === 'equal'));
+  let sketchBusy = $state(false);
+
+  function parseSketchPreview(raw: string | null): { uri: string; strokes: number; frames: number } | null {
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as Partial<SketchDoc>;
+      if (
+        parsed?.v !== 1 ||
+        !Array.isArray(parsed.vb) ||
+        parsed.vb.length !== 2 ||
+        !Number.isFinite(Number(parsed.vb[0])) ||
+        !Number.isFinite(Number(parsed.vb[1])) ||
+        Number(parsed.vb[0]) <= 0 ||
+        Number(parsed.vb[1]) <= 0 ||
+        !parsed.layers?.rough ||
+        !parsed.layers?.ink ||
+        !Array.isArray(parsed.strokes) ||
+        !Array.isArray(parsed.frames)
+      ) {
+        return null;
+      }
+      if (parsed.strokes.length > MAX_STROKES || parsed.frames.length > MAX_FRAMES) return null;
+      let totalPts = 0;
+      for (const s of parsed.strokes) {
+        if (!s || !Array.isArray(s.pts)) return null;
+        totalPts += s.pts.length;
+        if (totalPts > MAX_TOTAL_POINTS) return null;
+      }
+      const doc = parsed as SketchDoc;
+      return {
+        uri: sketchToSvgDataUri(doc),
+        strokes: doc.strokes.length,
+        frames: doc.frames.length,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  const sketchMine = $derived(sketch ? parseSketchPreview(detail?.mine ?? null) : null);
+  const sketchTheirs = $derived(sketch ? parseSketchPreview(detail?.theirs ?? null) : null);
+
+  async function combineSketchConflict() {
+    if (!detail || detail.info.kind !== 'sketch' || sketchBusy || conflicts.busy) return;
+    sketchBusy = true;
+    try {
+      await ipc.storyboardSketchCombine(
+        detail.info.path,
+        detail.info.id,
+        comparison?.revision ?? null,
+        'combine',
+        null,
+      );
+      await conflicts.load();
+    } catch (e) {
+      ui.report(e);
+    } finally {
+      sketchBusy = false;
+    }
+  }
+
+  async function openConflictInSketch() {
+    if (!detail || detail.info.kind !== 'sketch' || !isEnabled('storyboardCanvas')) return;
+    const targetRel = detail.info.path;
+    const comicRows = binder.rows.filter((r) => r.node.kind === 'doc' && r.node.doc_type === 'comic');
+    const { parseStoryboard } = await import('../../storyboard/ast');
+    const { storyboardStore } = await import('../../storyboard/store.svelte');
+    for (const row of comicRows) {
+      let body = editorSession.bodyOf(row.node.id);
+      if (body === undefined) {
+        try {
+          body = (await ipc.docRead(row.node.id)).body;
+        } catch {
+          continue;
+        }
+      }
+      const parsed = parseStoryboard(body);
+      const blk = parsed.blocks.find(
+        (b) => b.rough && resolveAsset(row.node.path, b.rough.path) === targetRel,
+      );
+      if (blk) {
+        await binder.select(row.node.id);
+        ui.view = 'write';
+        if (!storyboardStore.checkAttachAllowed(row.node.id, blk.index)) return;
+        const fmt = row.node.comic?.format ?? project.info?.storyboard?.format ?? 'manga';
+        storyboardStore.selectedBlock = blk.index;
+        storyboardStore.openSketch({
+          docId: row.node.id,
+          docPath: row.node.path,
+          blockIndex: blk.index,
+          format: fmt,
+        });
+        return;
+      }
+    }
+    ui.toast(t('storyboard.sketchConflictUnlinked'), 'info');
+  }
   const both = $derived(!!detail && !detail.diff.inserted[unit] && !detail.diff.deleted[unit]);
   const added = $derived(detail ? countText(`+${formatNumber(detail.diff.inserted[unit])}`, detail.diff.inserted[unit] === 1, unit) : '');
   const removed = $derived(detail ? countText(`\u2212${formatNumber(detail.diff.deleted[unit])}`, detail.diff.deleted[unit] === 1, unit) : '');
@@ -422,7 +526,7 @@
               <h2 id="{uid}-h">{info.title}</h2>
             {/if}
             {#if where}<p class="path" title={info.path || undefined}>{where}</p>{/if}
-            {#if !folder && conflicts.merging === null}
+            {#if !folder && !sketch && conflicts.merging === null}
               <p class="sum" data-testid="conflict-summary">
                 {#if same}
                   {t('compare.same')}
@@ -451,7 +555,26 @@
                   onclick={() => { if (copy) void askChoice(true); else void resolve({ kind: 'theirs' }); }}>
                   {labels?.take ?? t('conflict.takeTheirs')}
                 </button>
-                {#if !folder}
+                {#if sketch}
+                  <button
+                    class="act primary"
+                    data-testid="conflict-sketch-combine"
+                    disabled={conflicts.busy || sketchBusy || !sketchMine || !sketchTheirs}
+                    onclick={() => void combineSketchConflict()}
+                  >
+                    {t('storyboard.sketchCombineBoth')}
+                  </button>
+                  {#if isEnabled('storyboardCanvas')}
+                    <button
+                      class="act"
+                      data-testid="conflict-sketch-open"
+                      disabled={conflicts.busy || sketchBusy}
+                      onclick={() => void openConflictInSketch()}
+                    >
+                      {t('storyboard.sketchOpenInSketch')}
+                    </button>
+                  {/if}
+                {:else if !folder}
                   <button class="act" data-testid="conflict-merge" disabled={conflicts.busy} onclick={() => void startMerge()}>
                     {t('conflict.merge')}
                   </button>
@@ -490,6 +613,27 @@
           <div class="cols" data-testid="conflict-order-compare">
             <div class="col"><h3 class="label-caps">{labels?.current}</h3>{@render orderList(comparison?.folder?.current, comparison?.folder?.saved)}</div>
             <div class="col"><h3 class="label-caps">{labels?.saved}</h3>{@render orderList(comparison?.folder?.saved, comparison?.folder?.current)}</div>
+          </div>
+        {:else if sketch}
+          <div class="cols sketch-compare" data-testid="conflict-sketch-compare">
+            <div class="col sketch-side">
+              <h3 class="label-caps">{labels?.current ?? t('conflict.mine')}</h3>
+              {#if sketchMine}
+                <img class="sketch-cmp-img" style:background={SKETCH_PAPER} src={sketchMine.uri} alt={t('conflict.mine')} />
+                <p class="sketch-cmp-meta">{t('storyboard.sketchStats', { strokes: sketchMine.strokes, frames: sketchMine.frames })}</p>
+              {:else}
+                <p class="empty">{t('conflict.mineGone')}</p>
+              {/if}
+            </div>
+            <div class="col sketch-side">
+              <h3 class="label-caps">{labels?.saved ?? t('conflict.theirs', { source: sourceName(info.source) })}</h3>
+              {#if sketchTheirs}
+                <img class="sketch-cmp-img" style:background={SKETCH_PAPER} src={sketchTheirs.uri} alt={t('conflict.theirs', { source: sourceName(info.source) })} />
+                <p class="sketch-cmp-meta">{t('storyboard.sketchStats', { strokes: sketchTheirs.strokes, frames: sketchTheirs.frames })}</p>
+              {:else}
+                <p class="empty">{t('storyboard.missingRough')}</p>
+              {/if}
+            </div>
           </div>
         {:else if conflicts.merging !== null}
           <div class="cols">
@@ -982,5 +1126,22 @@
       grid-template-columns: minmax(185px, 208px) minmax(0, 1fr);
       gap: 14px;
     }
+  }
+  .sketch-side {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sketch-cmp-img {
+    max-width: 100%;
+    max-height: 320px;
+    object-fit: contain;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .sketch-cmp-meta {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--ink-2);
   }
 </style>

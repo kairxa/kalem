@@ -3,6 +3,7 @@
   import { open } from '../../ipc/dialog';
   import type { PageBlock } from '../../storyboard/index';
   import { storyboardStore } from '../../storyboard/store.svelte';
+  import SketchThumb from './SketchThumb.svelte';
 
   let {
     docId,
@@ -17,8 +18,10 @@
   } = $props();
 
   let dragging = $state(false);
-  const roughSrc = $derived(block?.rough ? storyboardStore.roughSrc(docPath, block.rough.path) : null);
-  const roughMissing = $derived(Boolean(block?.rough && !storyboardStore.hasRough(docPath, block.rough.path)));
+  const roughIsSketch = $derived(Boolean(block?.rough && storyboardStore.isSketchPath(block.rough.path)));
+  const roughHasFile = $derived(Boolean(block?.rough && storyboardStore.hasRough(docPath, block.rough.path)));
+  const roughSrc = $derived(block?.rough ? storyboardStore.roughImageSrc(docPath, block.rough.path) : null);
+  const roughMissing = $derived(Boolean(block?.rough && !roughHasFile));
 
   async function pickRough() {
     if (!block || block.kind === 'blank') return;
@@ -58,7 +61,9 @@
       </button>
     {/if}
   </div>
-  {#if roughSrc}
+  {#if roughIsSketch && roughHasFile && block?.rough}
+    <SketchThumb {docPath} rawPath={block.rough.path} alt={folioLabel} maxHeight="160px" testid="companion-sketch-thumb" />
+  {:else if roughSrc}
     <img class="comp-img" src={roughSrc} alt={folioLabel} />
   {:else if roughMissing}
     <div class="comp-missing">{t('storyboard.missingRough')}</div>

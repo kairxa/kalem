@@ -1,8 +1,9 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { resolveAsset } from '../assets';
 import { t } from '../i18n';
-import { ipc, onAssetsChanged, type AssetInfo } from '../ipc';
+import { ipc, onAssetsChanged, onSketchSaved, type AssetInfo, type SketchDoc } from '../ipc';
 import type { ComicDocMeta } from '../ipc/types/ComicDocMeta';
+import type { ComicFormat } from '../ipc/types/ComicFormat';
 import type { ComicMetaPatch } from '../ipc/types/ComicMetaPatch';
 import type { RefreshDecision } from '../ipc/types/RefreshDecision';
 import type { RefreshScanPlan } from '../ipc/types/RefreshScanPlan';
@@ -19,6 +20,38 @@ import {
   refreshAlreadyApplied,
   type BodyTextIssue,
 } from './mutations';
+import { isSketchPath, isValidSketchRelPath } from './sketch';
+import { sketchToSvgDataUri } from './sketchRender';
+
+export interface SketchTarget {
+  docId: string;
+  docPath: string;
+  blockIndex: number;
+  format: ComicFormat;
+  initialUnderlayRel?: string | null;
+  replaceRoughWithBlank?: boolean;
+}
+
+export interface SketchPrompt {
+  docId: string;
+  docPath: string;
+  blockIndex: number;
+  format: ComicFormat;
+  roughRel: string;
+  missing: boolean;
+}
+
+export function toRelativeRoughLink(docPath: string, assetRelPath: string): string {
+  const docDir = docPath.split('/').slice(0, -1);
+  const assetParts = assetRelPath.split('/');
+  const assetDir = assetParts.slice(0, -1);
+  let common = 0;
+  while (common < docDir.length && common < assetDir.length && docDir[common] === assetDir[common]) {
+    common++;
+  }
+  const ups = Array.from({ length: docDir.length - common }, () => '..');
+  return [...ups, ...assetParts.slice(common)].join('/');
+}
 
 export type StoryboardViewMode = 'script' | 'storyboard' | 'read';
 export type InspectorRefusedState = BodyTextIssue | 'changed' | 'blocked';
@@ -71,6 +104,9 @@ class StoryboardStore {
   selectedBlock = $state<number | null>(0);
   roughs = $state.raw<AssetInfo[]>([]);
   roughsVersion = $state(0);
+  sketchVersions = $state.raw<Map<string, string>>(new Map());
+  sketchTarget = $state.raw<SketchTarget | null>(null);
+  sketchPrompt = $state.raw<SketchPrompt | null>(null);
   refreshOpen = $state(false);
   sheetOpen = $state(false);
   pdfOpen = $state(false);
@@ -79,7 +115,12 @@ class StoryboardStore {
   heldDraftVersion = $state(0);
   #listening = false;
   #unlisten: (() => void) | null = null;
+  #unlistenSketch: (() => void) | null = null;
   #roughPaths = $derived(new Set(this.roughs.map((r) => r.path)));
+  #sketchPreviews = new Map<string, string>();
+  #sketchInflight = new Set<string>();
+  #sketchListeners = new Set<(relPath: string) => void>();
+  #sketchCacheEpoch = 0;
   #heldDrafts = new Map<string, HeldInspectorDraft>();
   #heldSession = -1;
 
@@ -146,7 +187,10 @@ class StoryboardStore {
     this.#listening = true;
     await this.refreshRoughs();
     this.#unlisten = await onAssetsChanged(() => {
-      void this.refreshRoughs();
+      void this.refreshRoughs().then(() => this.invalidateSketchPreviews());
+    }).catch(() => null);
+    this.#unlistenSketch = await onSketchSaved((ev) => {
+      void this.#handleSketchSaved(ev.path, ev.rev_hash);
     }).catch(() => null);
   }
 
@@ -155,6 +199,12 @@ class StoryboardStore {
     this.selectedBlock = 0;
     this.roughs = [];
     this.roughsVersion++;
+    this.sketchTarget = null;
+    this.sketchPrompt = null;
+    this.#sketchCacheEpoch++;
+    this.#sketchPreviews.clear();
+    this.#sketchInflight.clear();
+    this.sketchVersions = new Map();
     this.refreshOpen = false;
     this.sheetOpen = false;
     this.pdfOpen = false;
@@ -167,7 +217,129 @@ class StoryboardStore {
   dispose(): void {
     this.#unlisten?.();
     this.#unlisten = null;
+    this.#unlistenSketch?.();
+    this.#unlistenSketch = null;
     this.#listening = false;
+  }
+
+  openSketch(target: SketchTarget): void {
+    this.sketchPrompt = null;
+    this.sketchTarget = target;
+  }
+
+  requestSketchForBlock(
+    docId: string,
+    docPath: string,
+    blockIndex: number,
+    format: ComicFormat,
+    existingRoughRaw: string | null,
+  ): void {
+    if (!this.checkAttachAllowed(docId, blockIndex)) return;
+    if (existingRoughRaw && !isSketchPath(existingRoughRaw)) {
+      const resolved = resolveAsset(docPath, existingRoughRaw);
+      const missing = !(resolved && this.#roughPaths.has(resolved));
+      this.sketchPrompt = {
+        docId,
+        docPath,
+        blockIndex,
+        format,
+        roughRel: resolved ?? existingRoughRaw,
+        missing,
+      };
+      return;
+    }
+    this.openSketch({ docId, docPath, blockIndex, format });
+  }
+
+  closeSketch(): void {
+    this.sketchTarget = null;
+  }
+
+  isSketchPath(rawPath: string | null | undefined): boolean {
+    return isSketchPath(rawPath);
+  }
+
+  onSketchPreviewChange(cb: (relPath: string) => void): () => void {
+    this.#sketchListeners.add(cb);
+    return () => {
+      this.#sketchListeners.delete(cb);
+    };
+  }
+
+  #notifySketchListeners(relPath: string): void {
+    for (const cb of [...this.#sketchListeners]) {
+      try {
+        cb(relPath);
+      } catch {
+      }
+    }
+  }
+
+  updateSketchPreview(relPath: string, revHash: string, sketch: SketchDoc): void {
+    this.#sketchPreviews.set(relPath, sketchToSvgDataUri(sketch));
+    const next = new Map(this.sketchVersions);
+    next.set(relPath, revHash);
+    this.sketchVersions = next;
+    this.#notifySketchListeners(relPath);
+  }
+
+  invalidateSketchPreviews(): void {
+    this.#sketchCacheEpoch++;
+    const existing = [...this.#sketchPreviews.keys()];
+    this.#sketchPreviews.clear();
+    this.#sketchInflight.clear();
+    this.sketchVersions = new Map();
+    for (const rel of existing) this.#notifySketchListeners(rel);
+    if (!existing.length) this.#notifySketchListeners('*');
+  }
+
+  async #handleSketchSaved(relPath: string, revHash: string): Promise<void> {
+    if (!isValidSketchRelPath(relPath)) return;
+    if (this.sketchVersions.get(relPath) === revHash && this.#sketchPreviews.has(relPath)) {
+      return;
+    }
+    await this.#loadSketchPreview(relPath, true);
+  }
+
+  async #loadSketchPreview(relPath: string, force = false): Promise<void> {
+    if (!project.info || !isValidSketchRelPath(relPath)) return;
+    if (!force && this.#sketchInflight.has(relPath)) return;
+    this.#sketchInflight.add(relPath);
+    const epoch = this.#sketchCacheEpoch;
+    try {
+      const outcome = await ipc.storyboardSketchRead(relPath);
+      if (epoch !== this.#sketchCacheEpoch) return;
+      if (outcome.status === 'loaded') {
+        this.updateSketchPreview(relPath, outcome.rev_hash, outcome.sketch);
+      } else {
+        this.#sketchPreviews.delete(relPath);
+        const next = new Map(this.sketchVersions);
+        next.delete(relPath);
+        this.sketchVersions = next;
+        this.#notifySketchListeners(relPath);
+      }
+    } catch {
+    } finally {
+      this.#sketchInflight.delete(relPath);
+    }
+  }
+
+  sketchVersionOf(docPath: string, rawPath: string): string {
+    const resolved = resolveAsset(docPath, rawPath);
+    if (!resolved || !isValidSketchRelPath(resolved)) return '';
+    return this.sketchVersions.get(resolved) ?? '';
+  }
+
+  sketchPreviewUri(docPath: string, rawPath: string): string | null {
+    const resolved = resolveAsset(docPath, rawPath);
+    if (!resolved || !isValidSketchRelPath(resolved)) return null;
+    void this.sketchVersions.get(resolved);
+    const cached = this.#sketchPreviews.get(resolved);
+    if (cached !== undefined) return cached;
+    if (this.#roughPaths.has(resolved)) {
+      void this.#loadSketchPreview(resolved);
+    }
+    return null;
   }
 
   async refreshRoughs(): Promise<void> {
@@ -185,11 +357,15 @@ class StoryboardStore {
     return Boolean(resolved && this.#roughPaths.has(resolved));
   }
 
-  roughSrc(docPath: string, rawPath: string): string | null {
+  roughImageSrc(docPath: string, rawPath: string): string | null {
     const resolved = resolveAsset(docPath, rawPath);
-    if (!resolved || !this.#roughPaths.has(resolved)) return null;
+    if (!resolved || isSketchPath(resolved) || !this.#roughPaths.has(resolved)) return null;
     const url = convertFileSrc(resolved, 'kalem-asset');
     return url.startsWith('data:') ? url : `${url}?v=${this.roughsVersion}`;
+  }
+
+  checkAttachAllowed(docId: string, blockIndex: number): boolean {
+    return this.#checkAttachAllowed(docId, blockIndex);
   }
 
   #checkAttachAllowed(docId: string, blockIndex: number): boolean {

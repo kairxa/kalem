@@ -26,6 +26,7 @@ import { project } from './project.svelte';
 import { research } from './research.svelte';
 import { revision } from './revision.svelte';
 import { search } from './search.svelte';
+import { flushSketch, hasSketchFlush, type SketchFlushOptions } from './sketchFlush';
 import { stats } from './stats.svelte';
 
 async function handleExternalChange(change: ExternalChange): Promise<void> {
@@ -34,10 +35,19 @@ async function handleExternalChange(change: ExternalChange): Promise<void> {
   stats.refreshSoon();
 }
 
-export async function flushDrafts(): Promise<void> {
+export async function flushDrafts(opts?: SketchFlushOptions): Promise<boolean> {
+  let sketchOk = true;
+  if (hasSketchFlush()) {
+    try {
+      sketchOk = await flushSketch(opts);
+    } catch {
+      sketchOk = false;
+    }
+  }
   const el = document.activeElement;
   if (el instanceof HTMLElement && el !== document.body) el.blur();
   await binder.settleMeta();
+  return sketchOk;
 }
 
 const blurCheckpoint = new BlurCheckpoint(() => !!project.info);
@@ -53,7 +63,7 @@ export function onAppClose(hook: () => void): () => void {
 
 // adr:frontend-and-tooling-quirks
 export async function handleCloseRequest(win: { destroy: () => Promise<void> }): Promise<void> {
-  await flushDrafts();
+  if (!(await flushDrafts({ closing: true, allowDiscard: true }))) return;
   if (await editorSession.closeAll()) {
     for (const hook of [...closeHooks]) {
       try {
@@ -68,6 +78,7 @@ export async function handleCloseRequest(win: { destroy: () => Promise<void> }):
 export async function connectBackend(): Promise<() => void> {
   const offs: Array<() => void> = [];
   const flush = () => {
+    void flushSketch();
     void editorSession.flushAll();
     blurCheckpoint.blur();
   };

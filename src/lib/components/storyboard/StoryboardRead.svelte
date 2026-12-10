@@ -1,20 +1,28 @@
 <script lang="ts">
+  import { isEnabled } from '../../flags';
   import { t } from '../../i18n';
+  import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import { isMobileOs } from '../../platform';
   import type { SpreadLayout, StoryboardDoc } from '../../storyboard/index';
   import { storyboardStore } from '../../storyboard/store.svelte';
+  import SketchThumb from './SketchThumb.svelte';
 
   let {
+    docId,
     docPath,
+    format,
     parsed,
     spreadLayout,
   }: {
+    docId: string;
     docPath: string;
+    format: ComicFormat;
     parsed: StoryboardDoc;
     spreadLayout: SpreadLayout;
   } = $props();
 
   const android = isMobileOs();
+  const sketchEnabled = isEnabled('storyboardCanvas');
   let rowIdx = $state(0);
   let showScript = $state(!android);
   let drawerOpen = $state(false);
@@ -145,20 +153,43 @@
             {:else}
               {@const blk = parsed.blocks[slot.block_index]}
               {#if blk}
-                {@const src = blk.rough ? storyboardStore.roughSrc(docPath, blk.rough.path) : null}
-                {@const missing = Boolean(blk.rough && !storyboardStore.hasRough(docPath, blk.rough.path))}
+                {@const isSketch = Boolean(blk.rough && storyboardStore.isSketchPath(blk.rough.path))}
+                {@const hasFile = Boolean(blk.rough && storyboardStore.hasRough(docPath, blk.rough.path))}
+                {@const src = blk.rough ? storyboardStore.roughImageSrc(docPath, blk.rough.path) : null}
+                {@const missing = Boolean(blk.rough && !hasFile)}
+                {@const hasVisual = Boolean(src || (isSketch && hasFile))}
                 {@const heading = slot.folio_start === slot.folio_end
                   ? t('storyboard.pageHeading', { folio: slot.folio_start })
                   : t('storyboard.spreadHeading', { start: slot.folio_start, end: slot.folio_end })}
                 <section class="read-page" data-testid={`read-page-${blk.index}`}>
                   <header class="read-page-head">
                     <span>{heading}</span>
-                    {#if blk.label}<span>{blk.label}</span>{/if}
+                    <div class="read-head-right">
+                      {#if blk.label}<span>{blk.label}</span>{/if}
+                      {#if sketchEnabled && blk.kind !== 'blank'}
+                        <button
+                          type="button"
+                          class="nav-btn read-sketch-btn"
+                          data-testid={`read-sketch-${blk.index}`}
+                          onclick={() =>
+                            storyboardStore.requestSketchForBlock(
+                              docId,
+                              docPath,
+                              blk.index,
+                              format,
+                              blk.rough?.path ?? null,
+                            )
+                          }
+                        >{isSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</button>
+                      {/if}
+                    </div>
                   </header>
                   {#if blk.kind === 'blank'}
                     <div class="read-blank">{t('storyboard.blankPage')}</div>
                   {:else}
-                    {#if src}
+                    {#if isSketch && hasFile && blk.rough}
+                      <SketchThumb {docPath} rawPath={blk.rough.path} alt={heading} maxHeight="62vh" testid={`read-sketch-thumb-${blk.index}`} />
+                    {:else if src}
                       <img class="read-img" src={src} alt={heading} />
                     {:else if missing}
                       <div class="read-missing" data-testid={`read-missing-${blk.index}`}>
@@ -166,7 +197,7 @@
                         <span>{t('storyboard.missingRoughHint')}</span>
                       </div>
                     {/if}
-                    {#if (!android && showScript) || !src}
+                    {#if (!android && showScript) || !hasVisual}
                       <div class="read-script">
                         {#each blk.panels as panel, pIdx (pIdx)}
                           <div class="read-panel">
@@ -320,9 +351,21 @@
   .read-page-head {
     display: flex;
     justify-content: space-between;
+    align-items: center;
+    gap: 8px;
     font-size: 0.78rem;
     color: var(--ink-2);
     font-weight: 600;
+  }
+  .read-head-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .read-sketch-btn {
+    padding: 2px 8px;
+    font-size: 0.74rem;
+    min-height: 28px;
   }
   .read-img {
     width: 100%;

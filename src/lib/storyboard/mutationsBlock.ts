@@ -1,6 +1,7 @@
 import { parsePanelHeader, parseStandaloneImage } from './classify';
 import type { BlockKind, PageBlock, StoryboardDoc } from './index';
 import { buildMask, splitLines } from './mask';
+import { isSketchPath } from './sketch';
 
 const FOOTNOTE_DEF_RE = /^ {0,3}\[\^[^\]\s]+\]:/;
 const BLOCK_STRUCT_LINE_RE =
@@ -12,6 +13,7 @@ export interface RebuildOpts {
   label?: string | null;
   hasReveal?: boolean;
   roughPath?: string | null;
+  underlayPath?: string | null;
   priorLeading?: string | null;
   priorTrailing?: string | null;
   metaOverride?: string[] | null;
@@ -30,10 +32,13 @@ export function blockHeadingLine(kind: BlockKind, label: string | null): string 
   return `## ${kindWord}${suffix}`;
 }
 
-function parseExactRoughAlt(trimmed: string): 'rough' | 'prior_lead' | 'prior_trail' | null {
+function parseExactRoughAlt(
+  trimmed: string,
+): 'rough' | 'rough_underlay' | 'prior_lead' | 'prior_trail' | null {
   const img = parseStandaloneImage(trimmed, 0, trimmed.length);
   if (!img) return null;
   if (img.alt === 'rough') return 'rough';
+  if (img.alt === 'rough underlay') return 'rough_underlay';
   if (img.alt === 'prior rough (leading)') return 'prior_lead';
   if (img.alt === 'prior rough (trailing)') return 'prior_trail';
   return null;
@@ -52,6 +57,7 @@ export function stripHeadingAndRoughLines(raw: string): {
   const restLines: string[] = [];
   let seenPanel = false;
   let seenRough = false;
+  let seenUnderlay = false;
   let seenLead = false;
   let seenTrail = false;
   for (let i = 1; i < rawLines.length; i++) {
@@ -70,6 +76,10 @@ export function stripHeadingAndRoughLines(raw: string): {
         const roughKind = parseExactRoughAlt(trimmed);
         if (roughKind === 'rough' && !seenRough) {
           seenRough = true;
+          continue;
+        }
+        if (roughKind === 'rough_underlay' && !seenUnderlay) {
+          seenUnderlay = true;
           continue;
         }
         if (roughKind === 'prior_lead' && !seenLead) {
@@ -92,9 +102,11 @@ export function stripHeadingAndRoughLines(raw: string): {
 
 function appendRoughLines(out: string[], block: PageBlock, opts: RebuildOpts): void {
   const rough = opts.roughPath !== undefined ? opts.roughPath : (block.rough?.path ?? null);
+  const underlay = opts.underlayPath !== undefined ? opts.underlayPath : (block.rough_underlay?.path ?? null);
   const lead = opts.priorLeading !== undefined ? opts.priorLeading : (block.prior_rough_leading?.path ?? null);
   const trail = opts.priorTrailing !== undefined ? opts.priorTrailing : (block.prior_rough_trailing?.path ?? null);
   if (rough) out.push(`![rough](${formatRoughDest(rough)})`);
+  if (underlay) out.push(`![rough underlay](${formatRoughDest(underlay)})`);
   if (lead) out.push(`![prior rough (leading)](${formatRoughDest(lead)})`);
   if (trail) out.push(`![prior rough (trailing)](${formatRoughDest(trail)})`);
 }
@@ -177,6 +189,20 @@ export function resolveSplitRoughs(block: PageBlock): {
   const hasPriorLead = Boolean(block.prior_rough_leading?.path);
   const hasPriorTrail = Boolean(block.prior_rough_trailing?.path);
   const spreadRough = block.rough?.path ?? null;
+  if (hasPriorTrail && !hasPriorLead) {
+    return {
+      p1Rough: null,
+      p1PreservedSpreadRough: spreadRough,
+      p2Rough: block.prior_rough_trailing!.path,
+    };
+  }
+  if (!hasPriorLead && !hasPriorTrail && isSketchPath(spreadRough)) {
+    return {
+      p1Rough: null,
+      p1PreservedSpreadRough: spreadRough,
+      p2Rough: null,
+    };
+  }
   const roughOnTrailing = !hasPriorLead && !hasPriorTrail && block.spread_meta?.rough_side === 'trailing';
   const p1Rough = hasPriorLead
     ? block.prior_rough_leading!.path

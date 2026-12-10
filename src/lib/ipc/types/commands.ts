@@ -161,6 +161,7 @@ export const COMMANDS = [
   "storyboard_sketch_keep_recovery",
   "storyboard_sketch_combine",
   "storyboard_sketch_resolve_live",
+  "storyboard_sketch_combine_recovery",
   "storyboard_export_roughs_folder",
 ] as const;
 
