@@ -11,7 +11,7 @@ fn stroke_payload_bytes(s: &SketchStroke) -> Vec<u8> {
 }
 
 fn frame_payload_bytes(f: &SketchFrame) -> Vec<u8> {
-    serde_json::to_vec(&(&f.layer, f.x, f.y, f.w, f.h)).unwrap_or_default()
+    serde_json::to_vec(&(&f.layer, f.x, f.y, f.w, f.h, &f.poly)).unwrap_or_default()
 }
 
 fn payload_hash_hex(bytes: &[u8]) -> String {

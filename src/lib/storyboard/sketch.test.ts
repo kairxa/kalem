@@ -42,6 +42,7 @@ import {
   V_GUTTER,
 } from './sketchFrames';
 import { renderSketchSvg, strokeRibbonPolygon } from './sketchRender';
+import { handleSketchKeydown, stepSketchSize } from './sketchShortcuts';
 import { storyboardStore } from './store.svelte';
 
 function applySpec(body: string, fn: (state: EditorState) => import('@codemirror/state').TransactionSpec | null): string | null {
@@ -172,25 +173,58 @@ describe('sketchFrames.ts geometry and tombstone-safe undo', () => {
     expect(adjacent).toEqual({ x: 110, y: 500, w: 780, h: 400 });
   });
 
-  it('splits frames horizontally/vertically with Gutter Knife and guards minimum half size', () => {
+  it('splits frames horizontally, vertically, and diagonally with Gutter Knife and guards minimum size', () => {
     const hCut = snapKnifeLine(80, 350, 920, 360);
     expect(hCut?.axis).toBe('h');
     const vCut = snapKnifeLine(500, 80, 505, 900);
     expect(vCut?.axis).toBe('v');
-    expect(snapKnifeLine(100, 100, 300, 300)).toBeNull();
+    const dCut = snapKnifeLine(100, 260, 900, 520);
+    expect(dCut?.axis).toBe('d');
+    const snap45 = snapKnifeLine(100, 100, 310, 290, true);
+    expect(snap45?.axis).toBe('d');
+    expect(Math.abs((snap45!.x1 - snap45!.x0) - (snap45!.y1 - snap45!.y0))).toBeLessThanOrEqual(2);
+    const magnet45 = snapKnifeLine(100, 100, 300, 294, false);
+    expect(magnet45?.axis).toBe('d');
+    expect(Math.abs((magnet45!.x1 - magnet45!.x0) - (magnet45!.y1 - magnet45!.y0))).toBeLessThanOrEqual(2);
+    expect(snapKnifeLine(100, 100, 108, 108)).toBeNull();
 
     const frame = { id: 'f-0194f1a2b300000000000001', layer: 'ink' as const, x: 110, y: 110, w: 780, h: 600 };
-    const hSplits = computeGutterSplit([frame], { axis: 'h', pos: 410, from: 80, to: 920 });
+    const farFrame = { id: 'f-0194f1a2b300000000000009', layer: 'ink' as const, x: 110, y: 800, w: 780, h: 450 };
+    const hSplits = computeGutterSplit([frame], { axis: 'h', x0: 80, y0: 410, x1: 920, y1: 410, gutter: H_GUTTER });
     expect(hSplits).toHaveLength(1);
+    expect(hSplits[0].first.poly).toBeUndefined();
     expect(hSplits[0].second.y - (hSplits[0].first.y + hSplits[0].first.h)).toBe(H_GUTTER);
     expect(hSplits[0].first.h).toBeGreaterThanOrEqual(60);
     expect(hSplits[0].second.h).toBeGreaterThanOrEqual(60);
 
-    const vSplits = computeGutterSplit([frame], { axis: 'v', pos: 500, from: 80, to: 800 });
+    const vSplits = computeGutterSplit([frame], { axis: 'v', x0: 500, y0: 80, x1: 500, y1: 800, gutter: V_GUTTER });
     expect(vSplits).toHaveLength(1);
+    expect(vSplits[0].first.poly).toBeUndefined();
     expect(vSplits[0].second.x - (vSplits[0].first.x + vSplits[0].first.w)).toBe(V_GUTTER);
 
-    const tooSmall = computeGutterSplit([frame], { axis: 'h', pos: 140, from: 80, to: 920 });
+    const dSplits = computeGutterSplit([frame, farFrame], dCut!);
+    expect(dSplits).toHaveLength(1);
+    expect(dSplits[0].original.id).toBe(frame.id);
+    expect(dSplits[0].first.poly?.length).toBeGreaterThanOrEqual(3);
+    expect(dSplits[0].second.poly?.length).toBeGreaterThanOrEqual(3);
+
+    const secondCut = snapKnifeLine(500, 90, 500, 730)!;
+    const subSplits = computeGutterSplit([dSplits[0].first, dSplits[0].second], secondCut);
+    expect(subSplits).toHaveLength(2);
+
+    const docWithPoly: SketchDoc = {
+      ...createEmptySketchDoc('page', 'manga_b5'),
+      frames: [dSplits[0].first, dSplits[0].second],
+    };
+    const svg = renderSketchSvg(docWithPoly);
+    expect(svg).toContain('<polygon points="');
+    const [vx, vy] = dSplits[0].first.poly![0];
+    expect(hitTestErase(docWithPoly, vx, vy, 12).frames).toHaveLength(1);
+
+    const hiddenLayers = { rough: { visible: true, opacity: 70 }, ink: { visible: false, opacity: 100 } };
+    expect(computeGutterSplit([frame], dCut!, undefined, hiddenLayers)).toHaveLength(0);
+
+    const tooSmall = computeGutterSplit([frame], { axis: 'h', x0: 80, y0: 140, x1: 920, y1: 140, gutter: H_GUTTER });
     expect(tooSmall).toHaveLength(0);
   });
 
@@ -222,7 +256,7 @@ describe('sketchFrames.ts geometry and tombstone-safe undo', () => {
 
     const origFrame = { id: mint('f'), layer: 'ink' as const, x: 110, y: 110, w: 780, h: 600 };
     doc = hist.commit(doc, { kind: 'add_frame', frame: origFrame }, mint)!;
-    const splits = computeGutterSplit(doc.frames, { axis: 'h', pos: 410, from: 80, to: 920 }, () => mint('f'));
+    const splits = computeGutterSplit(doc.frames, { axis: 'h', x0: 80, y0: 410, x1: 920, y1: 410, gutter: H_GUTTER }, () => mint('f'));
     doc = hist.commit(doc, { kind: 'gutter_split', splits }, mint)!;
     expect(doc.frames).toHaveLength(2);
     expect(doc.tombstones).toContain(origFrame.id);
@@ -422,5 +456,84 @@ describe('storyboard AST, underlay transition table, split/merge, and CM6 plugin
     view.destroy();
     host.remove();
     storyboardStore.reset();
+  });
+
+  it('dispatches Sketch keyboard shortcuts and ignores single-key shortcuts inside inputs', () => {
+    const events: string[] = [];
+    const handlers = {
+      setTool: (v: string) => events.push(`tool:${v}`),
+      setColor: (v: string) => events.push(`color:${v}`),
+      stepSize: (d: -1 | 1) => events.push(`size:${d}`),
+      toggleLayer: () => events.push('layer'),
+      toggleGuides: () => events.push('guides'),
+      toggleDimPaper: () => events.push('dim'),
+      toggleHelp: () => events.push('help'),
+      zoomIn: () => events.push('zoom+'),
+      zoomOut: () => events.push('zoom-'),
+      zoomFit: () => events.push('zoom0'),
+      undo: () => events.push('undo'),
+      redo: () => events.push('redo'),
+      setSpaceDown: (down: boolean) => events.push(`space:${down}`),
+      onEscape: () => events.push('esc'),
+    };
+    for (const key of ['p', 'e', 'b', 'k', '1', '2', '3', '4', '[', ']', 'l', 'g', 'd', '?', '+', '-', '0']) {
+      handleSketchKeydown(new KeyboardEvent('keydown', { key }), handlers);
+    }
+    expect(events).toEqual([
+      'tool:pen',
+      'tool:eraser',
+      'tool:box',
+      'tool:knife',
+      'color:black',
+      'color:blue',
+      'color:gray',
+      'color:red',
+      'size:-1',
+      'size:1',
+      'layer',
+      'guides',
+      'dim',
+      'help',
+      'zoom+',
+      'zoom-',
+      'zoom0',
+    ]);
+    expect(stepSketchSize('fine', -1)).toBe('fine');
+    expect(stepSketchSize('fine', 1)).toBe('med');
+    expect(stepSketchSize('med', 1)).toBe('bold');
+    expect(stepSketchSize('bold', 1)).toBe('bold');
+
+    const before = events.length;
+    const input = document.createElement('input');
+    const ev = new KeyboardEvent('keydown', { key: 'k' });
+    Object.defineProperty(ev, 'target', { value: input });
+    handleSketchKeydown(ev, handlers);
+    expect(events.length).toBe(before);
+
+    const concaveDoc = createEmptySketchDoc('page', 'manga_b5', 'sk-112233445566');
+    concaveDoc.frames.push({
+      id: 'f-0194f1a2b300000000000701',
+      layer: 'ink',
+      x: 110,
+      y: 110,
+      w: 780,
+      h: 410,
+      poly: [[110, 110], [890, 110], [500, 300], [890, 520], [110, 520]],
+    });
+    const cut = snapKnifeLine(90, 300, 910, 360, false)!;
+    expect(computeGutterSplit(concaveDoc.frames, cut, undefined, concaveDoc.layers)).toEqual([]);
+
+    const polyDoc = createEmptySketchDoc('page', 'manga_b5', 'sk-112233445566');
+    polyDoc.frames.push({
+      id: 'f-0194f1a2b300000000000702',
+      layer: 'ink',
+      x: 110,
+      y: 110,
+      w: 780,
+      h: 410,
+      poly: [[110, 110], [890, 110], [890, 520], [110, 380]],
+    });
+    const svg = renderSketchSvg(polyDoc, { includeGuides: false });
+    expect(svg).toContain('<polygon points="110,110 890,110 890,520 110,380"');
   });
 });

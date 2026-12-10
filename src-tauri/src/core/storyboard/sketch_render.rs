@@ -248,11 +248,27 @@ fn render_svg_layer(
         }
     }
     for f in frames {
-        let _ = write!(
-            out,
-            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"{FRAME_COLOR_HEX}\" stroke-width=\"{FRAME_STROKE_WIDTH}\"/>",
-            f.x, f.y, f.w, f.h
-        );
+        if let Some(ref poly) = f.poly
+            && poly.len() >= 3
+        {
+            out.push_str("<polygon points=\"");
+            for (i, &[px, py]) in poly.iter().enumerate() {
+                if i > 0 {
+                    out.push(' ');
+                }
+                let _ = write!(out, "{px},{py}");
+            }
+            let _ = write!(
+                out,
+                "\" fill=\"none\" stroke=\"{FRAME_COLOR_HEX}\" stroke-width=\"{FRAME_STROKE_WIDTH}\" stroke-linejoin=\"miter\"/>"
+            );
+        } else {
+            let _ = write!(
+                out,
+                "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"{FRAME_COLOR_HEX}\" stroke-width=\"{FRAME_STROKE_WIDTH}\"/>",
+                f.x, f.y, f.w, f.h
+            );
+        }
     }
     out.push_str("</g>");
 }
@@ -379,7 +395,21 @@ fn paint_layer_to_pixmap(
             ..Stroke::default()
         };
         for f in frames {
-            if let Some(rect) = Rect::from_xywh(f.x as f32, f.y as f32, f.w as f32, f.h as f32) {
+            if let Some(ref poly) = f.poly
+                && poly.len() >= 3
+            {
+                let mut pb = PathBuilder::new();
+                pb.move_to(poly[0][0] as f32, poly[0][1] as f32);
+                for &[px, py] in &poly[1..] {
+                    pb.line_to(px as f32, py as f32);
+                }
+                pb.close();
+                if let Some(path) = pb.finish() {
+                    target.stroke_path(&path, &paint, &stroke, transform, None);
+                }
+            } else if let Some(rect) =
+                Rect::from_xywh(f.x as f32, f.y as f32, f.w as f32, f.h as f32)
+            {
                 let path = PathBuilder::from_rect(rect);
                 target.stroke_path(&path, &paint, &stroke, transform, None);
             }

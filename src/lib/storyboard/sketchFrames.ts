@@ -11,14 +11,17 @@ import {
   normalizeTombstones,
   VIEWBOX_MARGIN,
 } from './sketch';
+import { framePoly, splitPolyFrame } from './sketchPoly';
 import { radiusAt } from './sketchRender';
 
 const SAFE_MARGIN = 110;
 const SNAP_DIST = 16;
 const MIN_PANEL_SIZE = 40;
 const MIN_SPLIT_HALF = 60;
+const MIN_POLY_AREA = 2400;
 export const H_GUTTER = 24;
 export const V_GUTTER = 18;
+const D_GUTTER = 20;
 
 export interface PanelRect {
   x: number;
@@ -28,10 +31,12 @@ export interface PanelRect {
 }
 
 export interface KnifeCut {
-  axis: 'h' | 'v';
-  pos: number;
-  from: number;
-  to: number;
+  axis: 'h' | 'v' | 'd';
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  gutter: number;
 }
 
 export interface SplitReplacement {
@@ -61,6 +66,7 @@ export function snapPanelBox(
   vb: readonly [number, number],
   kind: SketchKind,
   existingFrames: readonly SketchFrame[],
+  layers?: SketchDoc['layers'],
 ): PanelRect | null {
   const xGuides: number[] = [SAFE_MARGIN, vb[0] - SAFE_MARGIN];
   const yGuides: number[] = [SAFE_MARGIN, vb[1] - SAFE_MARGIN];
@@ -69,6 +75,7 @@ export function snapPanelBox(
     xGuides.push(mid - Math.floor(V_GUTTER / 2), mid + Math.floor(V_GUTTER / 2), mid);
   }
   for (const f of existingFrames) {
+    if (layers && !layers[f.layer].visible) continue;
     xGuides.push(f.x, f.x + f.w);
     yGuides.push(f.y, f.y + f.h);
   }
@@ -87,60 +94,122 @@ export function snapPanelBox(
   return { x: left, y: top, w, h };
 }
 
-export function snapKnifeLine(x0: number, y0: number, x1: number, y1: number): KnifeCut | null {
-  const dx = Math.abs(x1 - x0);
-  const dy = Math.abs(y1 - y0);
-  if (Math.hypot(dx, dy) < 20) return null;
-  if (dy < dx * 0.35) {
+const MAGNET_RAD = (4 * Math.PI) / 180;
+const STEP_45 = Math.PI / 4;
+
+export function snapKnifeLine(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  constrain45 = false,
+): KnifeCut | null {
+  let dx = x1 - x0;
+  let dy = y1 - y0;
+  const len = Math.hypot(dx, dy);
+  if (len < 20) return null;
+  const rawAngle = Math.atan2(dy, dx);
+  const nearest45 = Math.round(rawAngle / STEP_45) * STEP_45;
+  if (constrain45 || Math.abs(rawAngle - nearest45) <= MAGNET_RAD) {
+    dx = Math.cos(nearest45) * len;
+    dy = Math.sin(nearest45) * len;
+    x1 = x0 + dx;
+    y1 = y0 + dy;
+  }
+  const adx = Math.abs(dx);
+  const ady = Math.abs(dy);
+  if (ady <= adx * 0.08) {
+    const y = Math.round((y0 + y1) * 0.5);
     return {
       axis: 'h',
-      pos: Math.round((y0 + y1) * 0.5),
-      from: Math.round(Math.min(x0, x1)),
-      to: Math.round(Math.max(x0, x1)),
+      x0: Math.round(Math.min(x0, x1)),
+      y0: y,
+      x1: Math.round(Math.max(x0, x1)),
+      y1: y,
+      gutter: H_GUTTER,
     };
   }
-  if (dx < dy * 0.35) {
+  if (adx <= ady * 0.08) {
+    const x = Math.round((x0 + x1) * 0.5);
     return {
       axis: 'v',
-      pos: Math.round((x0 + x1) * 0.5),
-      from: Math.round(Math.min(y0, y1)),
-      to: Math.round(Math.max(y0, y1)),
+      x0: x,
+      y0: Math.round(Math.min(y0, y1)),
+      x1: x,
+      y1: Math.round(Math.max(y0, y1)),
+      gutter: V_GUTTER,
     };
   }
-  return null;
+  return {
+    axis: 'd',
+    x0: Math.round(x0),
+    y0: Math.round(y0),
+    x1: Math.round(x1),
+    y1: Math.round(y1),
+    gutter: D_GUTTER,
+  };
+}
+
+function splitRectFrame(
+  f: SketchFrame,
+  cut: KnifeCut,
+  mintId: () => string,
+): SplitReplacement | null {
+  if (cut.axis === 'h') {
+    const pos = cut.y0;
+    if (pos <= f.y || pos >= f.y + f.h) return null;
+    if (cut.x1 < f.x || cut.x0 > f.x + f.w) return null;
+    const h1 = Math.round(pos - f.y - H_GUTTER / 2);
+    const y2 = f.y + h1 + H_GUTTER;
+    const h2 = f.y + f.h - y2;
+    if (h1 < MIN_SPLIT_HALF || h2 < MIN_SPLIT_HALF) return null;
+    return {
+      original: f,
+      first: { id: mintId(), layer: f.layer, x: f.x, y: f.y, w: f.w, h: h1 },
+      second: { id: mintId(), layer: f.layer, x: f.x, y: y2, w: f.w, h: h2 },
+    };
+  }
+  const pos = cut.x0;
+  if (pos <= f.x || pos >= f.x + f.w) return null;
+  if (cut.y1 < f.y || cut.y0 > f.y + f.h) return null;
+  const w1 = Math.round(pos - f.x - V_GUTTER / 2);
+  const x2 = f.x + w1 + V_GUTTER;
+  const w2 = f.x + f.w - x2;
+  if (w1 < MIN_SPLIT_HALF || w2 < MIN_SPLIT_HALF) return null;
+  return {
+    original: f,
+    first: { id: mintId(), layer: f.layer, x: f.x, y: f.y, w: w1, h: f.h },
+    second: { id: mintId(), layer: f.layer, x: x2, y: f.y, w: w2, h: f.h },
+  };
 }
 
 export function computeGutterSplit(
   frames: readonly SketchFrame[],
   cut: KnifeCut,
   mintId: () => string = () => newItemId('f'),
+  layers?: SketchDoc['layers'],
 ): SplitReplacement[] {
   const replacements: SplitReplacement[] = [];
   for (const f of frames) {
-    if (cut.axis === 'h') {
-      if (cut.pos <= f.y || cut.pos >= f.y + f.h) continue;
-      if (cut.to < f.x || cut.from > f.x + f.w) continue;
-      const h1 = Math.round(cut.pos - f.y - H_GUTTER / 2);
-      const y2 = f.y + h1 + H_GUTTER;
-      const h2 = f.y + f.h - y2;
-      if (h1 < MIN_SPLIT_HALF || h2 < MIN_SPLIT_HALF) continue;
-      replacements.push({
-        original: f,
-        first: { id: mintId(), layer: f.layer, x: f.x, y: f.y, w: f.w, h: h1 },
-        second: { id: mintId(), layer: f.layer, x: f.x, y: y2, w: f.w, h: h2 },
-      });
-    } else {
-      if (cut.pos <= f.x || cut.pos >= f.x + f.w) continue;
-      if (cut.to < f.y || cut.from > f.y + f.h) continue;
-      const w1 = Math.round(cut.pos - f.x - V_GUTTER / 2);
-      const x2 = f.x + w1 + V_GUTTER;
-      const w2 = f.x + f.w - x2;
-      if (w1 < MIN_SPLIT_HALF || w2 < MIN_SPLIT_HALF) continue;
-      replacements.push({
-        original: f,
-        first: { id: mintId(), layer: f.layer, x: f.x, y: f.y, w: w1, h: f.h },
-        second: { id: mintId(), layer: f.layer, x: x2, y: f.y, w: w2, h: f.h },
-      });
+    if (layers && !layers[f.layer].visible) continue;
+    if (cut.axis !== 'd' && !f.poly) {
+      const rep = splitRectFrame(f, cut, mintId);
+      if (rep) replacements.push(rep);
+      continue;
+    }
+    const split = splitPolyFrame(
+      f,
+      cut.x0,
+      cut.y0,
+      cut.x1,
+      cut.y1,
+      cut.gutter,
+      mintId,
+      MIN_PANEL_SIZE,
+      MIN_POLY_AREA,
+    );
+    if (split) {
+      replacements.push({ original: f, first: split.first, second: split.second });
     }
   }
   return replacements;
@@ -186,15 +255,14 @@ export function hitTestErase(
   const frameTol = eraserRadius + 6;
   for (const f of sketch.frames) {
     if (!sketch.layers[f.layer].visible) continue;
-    const x2 = f.x + f.w;
-    const y2 = f.y + f.h;
-    const d = Math.min(
-      pointSegDist(x, y, f.x, f.y, x2, f.y),
-      pointSegDist(x, y, x2, f.y, x2, y2),
-      pointSegDist(x, y, x2, y2, f.x, y2),
-      pointSegDist(x, y, f.x, y2, f.x, f.y),
-    );
-    if (d <= frameTol) hitFrames.push(f);
+    const pts = framePoly(f);
+    let minD = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[i];
+      const [bx, by] = pts[(i + 1) % pts.length];
+      minD = Math.min(minD, pointSegDist(x, y, ax, ay, bx, by));
+    }
+    if (minD <= frameTol) hitFrames.push(f);
   }
 
   return { strokes: hitStrokes, frames: hitFrames };

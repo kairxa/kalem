@@ -74,6 +74,17 @@ test.describe('Phone 2.75x DPR Storyboard Canvas crosshair, swipe isolation, & A
 
     expect(await axe(page)).toEqual([]);
 
+    await page.getByTestId('sketch-phone-layer').click();
+    await expect(page.getByTestId('sketch-phone-layer-sheet')).toBeVisible();
+    await page.getByTestId('sketch-phone-opacity-50').click();
+    await page.getByTestId('sketch-phone-pen-mode').click();
+    await expect(page.getByTestId('sketch-sheet')).toHaveAttribute('data-pen-mode', 'true');
+    await page.getByTestId('sketch-phone-pen-mode').click();
+    await expect(page.getByTestId('sketch-sheet')).toHaveAttribute('data-pen-mode', 'false');
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('sketch-phone-layer-sheet')).toHaveCount(0);
+    await expect(page.getByTestId('sketch-sheet')).toBeVisible();
+
     expect(await pressBack(page)).toBe(true);
     await expect(page.getByTestId('sketch-sheet')).toHaveCount(0);
     await expect(page.getByTestId('read-counter')).toContainText('1 /');

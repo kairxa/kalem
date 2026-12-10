@@ -54,8 +54,40 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     await page.keyboard.up('Space');
     await expect(page.getByTestId('sketch-stage')).not.toHaveClass(/is-pan/);
 
-    await page.keyboard.press('p');
     await page.keyboard.press('b');
+    await expect(page.getByTestId('sketch-tool-box')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('k');
+    await expect(page.getByTestId('sketch-tool-knife')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('e');
+    await expect(page.getByTestId('sketch-tool-eraser')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('p');
+    await expect(page.getByTestId('sketch-tool-pen')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('4');
+    await expect(page.getByTestId('sketch-color-red')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('2');
+    await expect(page.getByTestId('sketch-color-blue')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press(']');
+    await expect(page.getByTestId('sketch-size-bold')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('[');
+    await expect(page.getByTestId('sketch-size-med')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('l');
+    await expect(page.getByTestId('sketch-layer-ink')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('l');
+    await expect(page.getByTestId('sketch-layer-rough')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('?');
+    await expect(page.getByTestId('sketch-help-popover')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('sketch-help-popover')).toHaveCount(0);
+    await page.getByTestId('sketch-rough-opacity-btn').click();
+    await expect(page.getByTestId('sketch-rough-opacity-pop')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('sketch-rough-opacity-pop')).toHaveCount(0);
+    await page.keyboard.press('g');
+    await page.getByTestId('sketch-view-btn').click();
+    await expect(page.getByTestId('sketch-guides-toggle')).toHaveAttribute('aria-checked', 'false');
+    await page.keyboard.press('g');
+    await expect(page.getByTestId('sketch-guides-toggle')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
 
     await page.evaluate(() => {
       const stage = document.querySelector<HTMLElement>('[data-testid="sketch-stage"]')!;
@@ -119,8 +151,10 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
       { pointerType: 'pen', pointerId: 7, buttons: 32, button: 5 },
     );
 
+    await page.getByTestId('sketch-view-btn').click();
     await page.getByTestId('sketch-dim-paper').click();
     await expect(page.getByTestId('sketch-sheet')).toHaveAttribute('data-dim-paper', 'true');
+    await page.keyboard.press('Escape');
 
     await page.getByTestId('sketch-tool-box').click();
     await drawViewBoxStroke(page, [
@@ -136,9 +170,15 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
 
     await page.keyboard.press('ControlOrMeta+z');
 
+    await drawViewBoxStroke(page, [
+      { vx: 90, vy: 280 },
+      { vx: 910, vy: 520 },
+    ]);
+
     expect(await axe(page)).toEqual([]);
 
     await mock.dialog(page, '/tmp/kalem-export-parent');
+    await page.getByTestId('sketch-more-btn').click();
     await page.getByTestId('sketch-export-pngs').click();
 
     await page.getByTestId('sketch-done').click();
@@ -151,7 +191,9 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     const saved = await readMockSketch(page, paths[0]);
     expect(saved).not.toBeNull();
     expect(saved!.strokes).toHaveLength(1);
-    expect(saved!.frames).toHaveLength(1);
+    expect(saved!.frames).toHaveLength(2);
+    expect(saved!.frames.every((f) => f.layer === 'ink')).toBe(true);
+    expect(saved!.frames.every((f) => (f.poly?.length ?? 0) >= 3)).toBe(true);
     expect(saved!.strokes[0].pts[saved!.strokes[0].pts.length - 1][2]).toBeGreaterThan(100);
 
     await expect(page.getByTestId('card-sketch-thumb-0')).toBeVisible();
@@ -198,6 +240,7 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     expect(body).toContain('![rough underlay](');
 
     await page.getByTestId('card-sketch-0').click();
+    await page.getByTestId('sketch-more-btn').click();
     await expect(page.getByTestId('sketch-underlay-clear')).toBeVisible();
     await page.getByTestId('sketch-underlay-clear').click();
     await page.getByTestId('sketch-done').click();

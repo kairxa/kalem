@@ -124,6 +124,31 @@ function fmtQ1(v: number): string {
   return frac === 0 ? `${sign}${whole}` : `${sign}${whole}.${frac}`;
 }
 
+function isFinitePoly(poly: unknown): poly is readonly [number, number][] {
+  return (
+    Array.isArray(poly) &&
+    poly.length >= 3 &&
+    poly.every(
+      (pt) => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1])),
+    )
+  );
+}
+
+function renderSvgFrame(f: SketchFrame): string {
+  if (isFinitePoly(f.poly)) {
+    const pts = f.poly.map(([px, py]) => `${fmtQ1(Number(px))},${fmtQ1(Number(py))}`).join(' ');
+    return `<polygon points="${pts}" fill="none" stroke="${FRAME_COLOR_HEX}" stroke-width="${FRAME_STROKE_WIDTH}" stroke-linejoin="miter"/>`;
+  }
+  const x = Number(f.x);
+  const y = Number(f.y);
+  const w = Number(f.w);
+  const h = Number(f.h);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+    return '';
+  }
+  return `<rect x="${fmtQ1(x)}" y="${fmtQ1(y)}" width="${fmtQ1(w)}" height="${fmtQ1(h)}" fill="none" stroke="${FRAME_COLOR_HEX}" stroke-width="${FRAME_STROKE_WIDTH}"/>`;
+}
+
 function renderSvgLayer(
   strokes: readonly SketchStroke[],
   frames: readonly SketchFrame[],
@@ -146,14 +171,7 @@ function renderSvgLayer(
     }
   }
   for (const f of frames) {
-    const x = Number(f.x);
-    const y = Number(f.y);
-    const w = Number(f.w);
-    const h = Number(f.h);
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
-      continue;
-    }
-    out += `<rect x="${fmtQ1(x)}" y="${fmtQ1(y)}" width="${fmtQ1(w)}" height="${fmtQ1(h)}" fill="none" stroke="${FRAME_COLOR_HEX}" stroke-width="${FRAME_STROKE_WIDTH}"/>`;
+    out += renderSvgFrame(f);
   }
   out += '</g>';
   return out;
@@ -258,7 +276,17 @@ function drawLayerToCanvas(
     ctx.lineWidth = FRAME_STROKE_WIDTH;
     ctx.lineJoin = 'miter';
     for (const f of frames) {
-      ctx.strokeRect(f.x, f.y, f.w, f.h);
+      if (f.poly && f.poly.length >= 3) {
+        ctx.beginPath();
+        ctx.moveTo(f.poly[0][0], f.poly[0][1]);
+        for (let i = 1; i < f.poly.length; i++) {
+          ctx.lineTo(f.poly[i][0], f.poly[i][1]);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      } else {
+        ctx.strokeRect(f.x, f.y, f.w, f.h);
+      }
     }
   }
   ctx.restore();

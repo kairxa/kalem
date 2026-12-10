@@ -7,22 +7,17 @@
   import type { SketchLayerId } from '../../ipc/types/SketchLayerId';
   import type { SketchSize } from '../../ipc/types/SketchSize';
   import type { SketchStroke } from '../../ipc/types/SketchStroke';
+  import { SKETCH_PAPER, SKETCH_PAPER_DIM } from '../../storyboard/sketch';
   import {
-    canAddStroke,
-    decimateRdp,
-    newItemId,
-    RDP_EPSILON,
-    SKETCH_PAPER,
-    SKETCH_PAPER_DIM,
-  } from '../../storyboard/sketch';
-  import {
+    buildSketchCommit,
     drawLiveOverlay,
     getSafePointerSamples,
     isPenTempEraser,
+    pinchMetrics,
     tryCapturePointer,
+    withRoughOpacity,
   } from '../../storyboard/sketchCanvasHelpers';
   import {
-    computeGutterSplit,
     hitTestErase,
     snapKnifeLine,
     snapPanelBox,
@@ -47,9 +42,13 @@
     spacePan = false,
     disabled = false,
     underlaySrc,
+    roughOpacityOverride = null,
     oncommit,
     onpenmode,
     oncapwarn,
+    onensurevisible,
+    onstrokestart,
+    onzoomchange,
   }: {
     doc: SketchDoc;
     renderRev: number;
@@ -63,9 +62,13 @@
     spacePan?: boolean;
     disabled?: boolean;
     underlaySrc: string | null;
+    roughOpacityOverride?: number | null;
     oncommit: (cmd: SketchCommand) => void;
     onpenmode: () => void;
     oncapwarn?: () => void;
+    onensurevisible?: (layer: SketchLayerId) => void;
+    onstrokestart?: (pointerType: string) => void;
+    onzoomchange?: (zoom: number) => void;
   } = $props();
 
   const MIN_ZOOM = 0.5;
@@ -118,13 +121,17 @@
     settledZoom = 1;
     tx = 0;
     ty = 0;
-    scheduleBaseRedraw();
+    redrawBase();
   }
 
   export function zoomBy(factor: number): void {
     zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
     scheduleZoomSettle();
   }
+
+  $effect(() => {
+    onzoomchange?.(zoom);
+  });
 
   function scheduleZoomSettle(): void {
     if (zoomSettleTimer) clearTimeout(zoomSettleTimer);
@@ -180,15 +187,17 @@
     resizeBackingStores();
     const ctx = baseCanvas.getContext('2d');
     if (!ctx) return;
-    renderSketchToCanvas(ctx, baseCanvas.width, baseCanvas.height, doc, {
-      paperColor: dimPaper ? SKETCH_PAPER_DIM : SKETCH_PAPER,
-      showGuides,
-      underlayImage: underlayImg,
-    });
-  }
-
-  function scheduleBaseRedraw(): void {
-    redrawBase();
+    renderSketchToCanvas(
+      ctx,
+      baseCanvas.width,
+      baseCanvas.height,
+      withRoughOpacity(doc, roughOpacityOverride),
+      {
+        paperColor: dimPaper ? SKETCH_PAPER_DIM : SKETCH_PAPER,
+        showGuides,
+        underlayImage: underlayImg,
+      },
+    );
   }
 
   function clearLive(): void {
@@ -247,75 +256,44 @@
   }
 
   function finishActiveAction(): void {
-    const tTool = activeTool;
-    const pts = activePts;
-    const box = boxPreview;
-    const knife = knifePreview;
-    const eStrokes = [...erasedStrokes.values()];
-    const eFrames = [...erasedFrames.values()];
-
+    const res = buildSketchCommit({
+      doc,
+      tool: activeTool,
+      layer,
+      color,
+      size,
+      pts: activePts,
+      box: boxPreview,
+      knife: knifePreview,
+      erasedStrokes: [...erasedStrokes.values()],
+      erasedFrames: [...erasedFrames.values()],
+    });
     cancelActiveAction();
-
-    if (tTool === 'pen' && pts.length > 0) {
-      const decimated = decimateRdp(pts, doc.vb, RDP_EPSILON);
-      if (!decimated.length) return;
-      if (!canAddStroke(doc, decimated.length)) {
-        oncapwarn?.();
-        return;
-      }
-      oncommit({
-        kind: 'add_stroke',
-        stroke: {
-          id: newItemId('s'),
-          layer,
-          color,
-          size,
-          pts: decimated,
-        },
-      });
-    } else if (tTool === 'box' && box) {
-      oncommit({
-        kind: 'add_frame',
-        frame: {
-          id: newItemId('f'),
-          layer,
-          x: box.x,
-          y: box.y,
-          w: box.w,
-          h: box.h,
-        },
-      });
-    } else if (tTool === 'knife' && knife) {
-      const splits = computeGutterSplit(doc.frames, knife);
-      if (splits.length > 0) {
-        oncommit({ kind: 'gutter_split', splits });
-      }
-    } else if (tTool === 'eraser' && (eStrokes.length > 0 || eFrames.length > 0)) {
-      oncommit({ kind: 'erase', strokes: eStrokes, frames: eFrames });
+    if (res.kind === 'cap_warn') {
+      oncapwarn?.();
+    } else if (res.kind === 'commit') {
+      if (res.ensureLayer) onensurevisible?.(res.ensureLayer);
+      oncommit(res.cmd);
     }
   }
 
   function startPinch(): void {
-    const pts = [...touchPointers.values()];
-    if (pts.length < 2) return;
+    const m = pinchMetrics([...touchPointers.values()]);
+    if (!m) return;
     pinching = true;
-    pinchStartDist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+    pinchStartDist = m.dist;
     pinchStartZoom = zoom;
-    pinchStartMid = [(pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5];
+    pinchStartMid = m.mid;
     pinchStartTx = tx;
     pinchStartTy = ty;
   }
 
   function updatePinch(): void {
-    const pts = [...touchPointers.values()];
-    if (pts.length < 2) return;
-    const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
-    const midX = (pts[0].x + pts[1].x) * 0.5;
-    const midY = (pts[0].y + pts[1].y) * 0.5;
-    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinchStartZoom * (dist / pinchStartDist)));
-    zoom = nextZoom;
-    tx = pinchStartTx + (midX - pinchStartMid[0]);
-    ty = pinchStartTy + (midY - pinchStartMid[1]);
+    const m = pinchMetrics([...touchPointers.values()]);
+    if (!m) return;
+    zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinchStartZoom * (m.dist / pinchStartDist)));
+    tx = pinchStartTx + (m.mid[0] - pinchStartMid[0]);
+    ty = pinchStartTy + (m.mid[1] - pinchStartMid[1]);
     scheduleZoomSettle();
   }
 
@@ -393,6 +371,7 @@
     activeTool = effTool;
     activePointerType = e.pointerType;
     activeDownAt = Date.now();
+    onstrokestart?.(e.pointerType);
     tryCapturePointer(stageEl, e.pointerId);
     startToolAt(e, effTool);
   }
@@ -406,11 +385,11 @@
       scheduleLiveRedraw();
     } else if (activeTool === 'box' && boxStart) {
       const [vx, vy] = clientToViewBox(e.clientX, e.clientY);
-      boxPreview = snapPanelBox(boxStart[0], boxStart[1], vx, vy, doc.vb, doc.kind, doc.frames);
+      boxPreview = snapPanelBox(boxStart[0], boxStart[1], vx, vy, doc.vb, doc.kind, doc.frames, doc.layers);
       scheduleLiveRedraw();
     } else if (activeTool === 'knife' && knifeStart) {
       const [vx, vy] = clientToViewBox(e.clientX, e.clientY);
-      knifePreview = snapKnifeLine(knifeStart[0], knifeStart[1], vx, vy);
+      knifePreview = snapKnifeLine(knifeStart[0], knifeStart[1], vx, vy, e.shiftKey);
       scheduleLiveRedraw();
     } else if (activeTool === 'eraser') {
       for (const sample of getSafePointerSamples(e)) {
@@ -509,6 +488,7 @@
     void showGuides;
     void underlayImg;
     void settledZoom;
+    void roughOpacityOverride;
     redrawBase();
   });
 
@@ -585,7 +565,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--bg);
+    background: var(--bg-drawer);
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
@@ -600,7 +580,7 @@
     justify-content: center;
     width: 100%;
     height: 100%;
-    padding: 18px;
+    padding: 16px 18px 46px;
     box-sizing: border-box;
     transform-origin: center center;
     will-change: transform;
@@ -615,6 +595,7 @@
   }
   .paper-box {
     position: relative;
+    border: 1px solid color-mix(in oklch, var(--ink-3) 65%, var(--line));
     box-shadow: 0 8px 30px color-mix(in oklch, var(--shadow) 34%, transparent);
     border-radius: 3px;
     overflow: hidden;

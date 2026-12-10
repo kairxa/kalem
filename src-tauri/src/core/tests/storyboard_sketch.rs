@@ -25,7 +25,7 @@ use crate::core::storyboard::sketch::{
     MAX_TOTAL_POINTS, SketchAspect, SketchColor, SketchDoc, SketchFrame, SketchKind, SketchLayerId,
     SketchSize, SketchStroke, clone_sketch_with_fresh_id, expected_vb, extract_sketch_id_streaming,
     extract_sketch_underlay_streaming, format_monotonic_id, is_valid_item_id, parse_sketch,
-    prepare_sketch_for_save, serialize_sketch,
+    prepare_sketch_for_save, seed_spread_sketch, serialize_sketch, validate_sketch,
 };
 use crate::core::storyboard::sketch_merge::merge_sketches;
 use crate::core::storyboard::sketch_render::{
@@ -67,6 +67,7 @@ fn sample_frame(id: &str, x: i32, y: i32, w: i32, h: i32) -> SketchFrame {
         y,
         w,
         h,
+        poly: None,
     }
 }
 
@@ -206,6 +207,7 @@ fn sketch_schema_limits_and_security_invariants() {
             y: 100,
             w: 200,
             h: 200,
+            poly: None,
         });
     }
     for i in 0..MAX_TOMBSTONES {
@@ -1950,4 +1952,105 @@ fn combine_recovery_merges_and_clears_recovery_copy() {
 
     let bad = p.storyboard_sketch_combine_recovery(&created.rel_path, "../escape.json", None);
     assert!(matches!(bad, Err(Error::Invalid(_))));
+}
+
+#[test]
+fn diagonal_polygon_frame_roundtrip_merge_render_and_spread_seed() {
+    let mut doc = SketchDoc::empty(
+        "sk-112233445566".into(),
+        SketchKind::Page,
+        SketchAspect::MangaB5,
+    );
+    let poly_a = vec![[110, 110], [890, 110], [890, 520], [110, 380]];
+    let poly_b = vec![[110, 405], [890, 545], [890, 1304], [110, 1304]];
+    doc.frames.push(SketchFrame {
+        id: "f-0194f1a2b300000000000701".into(),
+        layer: SketchLayerId::Ink,
+        x: 110,
+        y: 110,
+        w: 780,
+        h: 410,
+        poly: Some(poly_a.clone()),
+    });
+    doc.frames.push(SketchFrame {
+        id: "f-0194f1a2b300000000000702".into(),
+        layer: SketchLayerId::Ink,
+        x: 110,
+        y: 405,
+        w: 780,
+        h: 899,
+        poly: Some(poly_b),
+    });
+
+    let bytes = serialize_sketch(&doc).unwrap();
+    let parsed = parse_sketch(&bytes, Some("sk-112233445566")).unwrap();
+    assert_eq!(parsed, doc);
+
+    let svg = render_sketch_svg(&parsed, false);
+    assert!(svg.contains("<polygon points=\"110,110 890,110 890,520 110,380\""));
+    let png = render_sketch_png(&parsed, None, false).unwrap();
+    assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+    let spread = seed_spread_sketch(
+        "sk-223344556677".into(),
+        SketchAspect::MangaB5,
+        Some(&parsed),
+        None,
+        true,
+    )
+    .unwrap();
+    assert_eq!(spread.frames.len(), 2);
+    assert_eq!(
+        spread.frames[0].poly.as_deref(),
+        Some(&[[1110, 110], [1890, 110], [1890, 520], [1110, 380]][..])
+    );
+
+    let mut alt = doc.clone();
+    alt.frames[0].h = 370;
+    alt.frames[0].poly = Some(vec![[110, 110], [890, 110], [890, 480], [110, 360]]);
+    let ab = merge_sketches(&doc, &alt).unwrap();
+    let ba = merge_sketches(&alt, &doc).unwrap();
+    assert_eq!(ab, ba);
+    assert_eq!(ab.frames.len(), 3);
+
+    let mut bad_deg = doc.clone();
+    bad_deg.frames[0].poly = Some(vec![[110, 110], [500, 110], [890, 110]]);
+    assert!(matches!(
+        validate_sketch(&bad_deg, None),
+        Err(Error::Invalid(_))
+    ));
+
+    let mut bad_oob = doc.clone();
+    bad_oob.frames[0].poly = Some(vec![[-300, 110], [890, 110], [890, 520]]);
+    assert!(matches!(
+        validate_sketch(&bad_oob, None),
+        Err(Error::Invalid(_))
+    ));
+
+    let mut bad_verts = doc.clone();
+    bad_verts.frames[0].poly = Some((0..17).map(|i| [110 + i * 20, 110 + i * 10]).collect());
+    assert!(matches!(
+        validate_sketch(&bad_verts, None),
+        Err(Error::Invalid(_))
+    ));
+
+    let mut bad_concave = doc.clone();
+    bad_concave.frames[0].poly = Some(vec![
+        [110, 110],
+        [890, 110],
+        [500, 300],
+        [890, 520],
+        [110, 520],
+    ]);
+    assert!(matches!(
+        validate_sketch(&bad_concave, None),
+        Err(Error::Invalid(_))
+    ));
+
+    let mut bad_bbox = doc.clone();
+    bad_bbox.frames[0].h = 400;
+    assert!(matches!(
+        validate_sketch(&bad_bbox, None),
+        Err(Error::Invalid(_))
+    ));
 }

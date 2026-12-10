@@ -12,8 +12,13 @@
   import { SKETCH_PALETTE } from '../../storyboard/sketch';
   import type { SketchCommand } from '../../storyboard/sketchFrames';
   import { fingerprintBlock, SketchSession } from '../../storyboard/sketchSession.svelte';
+  import { handleSketchKeydown, stepSketchSize } from '../../storyboard/sketchShortcuts';
   import { storyboardStore, toRelativeRoughLink, type SketchTarget } from '../../storyboard/store.svelte';
+  import Icon, { type IconName } from '../ui/Icon.svelte';
   import SketchCanvas, { type SketchTool } from './SketchCanvas.svelte';
+  import SketchHelpPopover from './SketchHelpPopover.svelte';
+  import SketchPhoneLayerSheet from './SketchPhoneLayerSheet.svelte';
+  import SketchRail from './SketchRail.svelte';
 
   let {
     target,
@@ -37,22 +42,40 @@
   let canvasRef = $state<SketchCanvas>();
   let tool = $state<SketchTool>('pen');
   let activeLayer = $state<SketchLayerId>('rough');
-  let color = $state<SketchColor>('blue');
+  let layerColor = $state<Record<SketchLayerId, SketchColor>>({ rough: 'blue', ink: 'black' });
   let size = $state<SketchSize>('med');
   let dimPaper = $state(false);
   let showGuides = $state(true);
   let scriptOpen = $state(false);
+  let viewOpen = $state(false);
+  let helpOpen = $state(false);
   let menuOpen = $state(false);
+  let railPop = $state<'opacity' | 'color' | 'size' | null>(null);
+  let phoneSheetOpen = $state(false);
   let penMode = $state(false);
   let spaceDown = $state(false);
   let exportingPngs = $state(false);
+  let zoomPct = $state(100);
+  let roughOpacityPreview = $state<number | null>(null);
+  let whisperText = $state<string | null>(null);
+  let lastPointerTouch = $state(false);
+  let whisperTimer: ReturnType<typeof setTimeout> | null = null;
   let closingPromise: Promise<boolean> | null = null;
   let lastOpenedKey = '';
 
-  const COLORS: readonly SketchColor[] = ['black', 'blue', 'gray', 'red'];
+  const color = $derived(layerColor[activeLayer]);
+
+  const PHONE_TOOLS: readonly { id: SketchTool; icon: IconName }[] = [
+    { id: 'pen', icon: 'pen' },
+    { id: 'eraser', icon: 'eraser' },
+    { id: 'box', icon: 'frameBox' },
+    { id: 'knife', icon: 'knife' },
+  ];
+  const COLOR_CYCLE: readonly SketchColor[] = ['black', 'blue', 'gray', 'red'];
   const SIZES: readonly SketchSize[] = ['fine', 'med', 'bold'];
 
   const effectiveTarget = $derived(currentTarget ?? target);
+  const isRtl = $derived(effectiveTarget.format === 'manga');
   const currentBlock = $derived<PageBlock | null>(
     parsed.blocks[effectiveTarget.blockIndex] ?? null,
   );
@@ -65,6 +88,10 @@
   const nextBlockIndex = $derived(
     navPos >= 0 && navPos + 1 < nonBlankIndices.length ? nonBlankIndices[navPos + 1] : null,
   );
+  const leftNavIndex = $derived(isRtl ? nextBlockIndex : prevBlockIndex);
+  const rightNavIndex = $derived(isRtl ? prevBlockIndex : nextBlockIndex);
+  const leftNavLabel = $derived(isRtl ? t('storyboard.readNext') : t('storyboard.readPrev'));
+  const rightNavLabel = $derived(isRtl ? t('storyboard.readPrev') : t('storyboard.readNext'));
 
   const folioHeading = $derived.by(() => {
     for (const row of spreadLayout.rows) {
@@ -86,7 +113,91 @@
     return storyboardStore.roughImageSrc(effectiveTarget.docPath, relLink);
   });
 
+  function toolLabel(id: SketchTool): string {
+    if (id === 'pen') return t('storyboard.sketchToolPen');
+    if (id === 'eraser') return t('storyboard.sketchToolEraser');
+    if (id === 'box') return t('storyboard.sketchToolBox');
+    return t('storyboard.sketchToolKnife');
+  }
+
+  function colorLabel(id: SketchColor): string {
+    if (id === 'black') return t('storyboard.sketchColorBlack');
+    if (id === 'blue') return t('storyboard.sketchColorBlue');
+    if (id === 'gray') return t('storyboard.sketchColorGray');
+    return t('storyboard.sketchColorRed');
+  }
+
+  function closePopovers(): boolean {
+    roughOpacityPreview = null;
+    if (phoneSheetOpen || viewOpen || helpOpen || menuOpen || railPop !== null) {
+      phoneSheetOpen = false;
+      viewOpen = false;
+      helpOpen = false;
+      menuOpen = false;
+      railPop = null;
+      return true;
+    }
+    return false;
+  }
+
+  function showWhisper(msg: string): void {
+    whisperText = msg;
+    if (whisperTimer) clearTimeout(whisperTimer);
+    whisperTimer = setTimeout(() => {
+      whisperTimer = null;
+      whisperText = null;
+    }, 2500);
+  }
+
+  function hideWhisper(): void {
+    if (whisperTimer) {
+      clearTimeout(whisperTimer);
+      whisperTimer = null;
+    }
+    whisperText = null;
+  }
+
+  function selectTool(next: SketchTool): void {
+    tool = next;
+    closePopovers();
+    if (next === 'knife') {
+      const hint = lastPointerTouch || android ? t('storyboard.sketchToolKnifeTouchHint') : t('storyboard.sketchToolKnifeHint');
+      showWhisper(`${t('storyboard.sketchToolKnife')} — ${hint}`);
+    } else if (next === 'box') {
+      showWhisper(t('storyboard.sketchToolBoxHint'));
+    } else if (next === 'pen') {
+      showWhisper(`${t('storyboard.sketchToolPen')} · ${colorLabel(color)}`);
+    } else {
+      showWhisper(t('storyboard.sketchToolEraser'));
+    }
+  }
+
+  function selectColor(next: SketchColor): void {
+    layerColor = { ...layerColor, [activeLayer]: next };
+    tool = 'pen';
+    showWhisper(`${t('storyboard.sketchToolPen')} · ${colorLabel(next)}`);
+  }
+
+  function selectSize(next: SketchSize): void {
+    size = next;
+    tool = 'pen';
+  }
+
+  function selectLayer(next: SketchLayerId): void {
+    activeLayer = next;
+    const name = next === 'rough' ? t('storyboard.sketchLayerRough') : t('storyboard.sketchLayerInk');
+    showWhisper(`${name} · ${colorLabel(layerColor[next])}`);
+  }
+
+  function handleEnsureVisible(layerId: SketchLayerId): void {
+    if (session.ensureLayerVisible(layerId)) {
+      const name = layerId === 'rough' ? t('storyboard.sketchLayerRough') : t('storyboard.sketchLayerInk');
+      showWhisper(t('storyboard.sketchLayerShown', { layer: name }));
+    }
+  }
+
   function openBlock(tTarget: SketchTarget): void {
+    roughOpacityPreview = null;
     const blk = parsed.blocks[tTarget.blockIndex];
     if (!blk || blk.kind === 'blank') return;
     void session.open({
@@ -112,11 +223,6 @@
     }
   });
 
-  function selectLayer(next: SketchLayerId): void {
-    activeLayer = next;
-    color = next === 'rough' ? 'blue' : 'black';
-  }
-
   function handleCommit(cmd: SketchCommand): void {
     session.commitCommand(cmd);
   }
@@ -138,8 +244,14 @@
     }
   }
 
+  function unwindOrClose(): void {
+    if (closePopovers()) return;
+    void requestClose();
+  }
+
   async function navigateBlock(nextIndex: number | null): Promise<void> {
     if (nextIndex === null) return;
+    closePopovers();
     const ok = await session.flush({ closing: false });
     if (!ok || session.hasBlockingConflict) return;
     storyboardStore.selectedBlock = nextIndex;
@@ -179,36 +291,27 @@
   }
 
   function onWindowKeydown(e: KeyboardEvent): void {
-    e.stopPropagation();
-    const mod = e.metaKey || e.ctrlKey;
-    const key = e.key.toLowerCase();
-    if (e.code === 'Space') {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'BUTTON') {
-        e.preventDefault();
-        spaceDown = true;
-      }
-      return;
-    }
-    if (key === 'escape') {
-      e.preventDefault();
-      if (menuOpen) {
-        menuOpen = false;
-        return;
-      }
-      void requestClose();
-      return;
-    }
-    if (mod && key === 'z') {
-      e.preventDefault();
-      if (e.shiftKey) session.redo();
-      else session.undo();
-      return;
-    }
-    if (mod && key === 'y') {
-      e.preventDefault();
-      session.redo();
-    }
+    handleSketchKeydown(e, {
+      setTool: (next) => selectTool(next),
+      setColor: (next) => selectColor(next),
+      stepSize: (delta) => selectSize(stepSketchSize(size, delta)),
+      toggleLayer: () => selectLayer(activeLayer === 'rough' ? 'ink' : 'rough'),
+      toggleGuides: () => (showGuides = !showGuides),
+      toggleDimPaper: () => (dimPaper = !dimPaper),
+      toggleHelp: () => {
+        if (android || window.innerWidth < 720) return;
+        const next = !helpOpen;
+        closePopovers();
+        helpOpen = next;
+      },
+      zoomIn: () => canvasRef?.zoomBy(1.25),
+      zoomOut: () => canvasRef?.zoomBy(1 / 1.25),
+      zoomFit: () => canvasRef?.resetZoom(),
+      undo: () => session.undo(),
+      redo: () => session.redo(),
+      setSpaceDown: (down) => (spaceDown = down),
+      onEscape: () => unwindOrClose(),
+    });
   }
 
   function onWindowKeyup(e: KeyboardEvent): void {
@@ -219,8 +322,18 @@
     spaceDown = false;
   }
 
-  function preventButtonFocus(e: PointerEvent): void {
-    if (e.target instanceof Element && e.target.closest('.sk-top button, .sk-rail button, .sk-phone-pill button')) {
+  function onSheetPointerDown(e: PointerEvent): void {
+    const el = e.target instanceof Element ? e.target : null;
+    if (el && (viewOpen || helpOpen || menuOpen || railPop !== null)) {
+      if (!el.closest('.sk-pop-wrap, .opacity-wrap, .compact-wrap, .rail-pop')) {
+        viewOpen = false;
+        helpOpen = false;
+        menuOpen = false;
+        railPop = null;
+        roughOpacityPreview = null;
+      }
+    }
+    if (el && el.closest('.sk-top button, .sk-rail button, .sk-phone-pill button, .sk-zoom-pill button')) {
       e.preventDefault();
     }
   }
@@ -230,9 +343,7 @@
     window.addEventListener('keydown', onWindowKeydown, true);
     window.addEventListener('keyup', onWindowKeyup, true);
     window.addEventListener('blur', onWindowBlur);
-    onregisterback?.(() => {
-      void requestClose();
-    });
+    onregisterback?.(() => unwindOrClose());
     return () => {
       window.removeEventListener('keydown', onWindowKeydown, true);
       window.removeEventListener('keyup', onWindowKeyup, true);
@@ -242,6 +353,7 @@
   });
 
   onDestroy(() => {
+    hideWhisper();
     session.dispose();
   });
 </script>
@@ -257,7 +369,7 @@
   data-testid="sketch-sheet"
   data-dim-paper={dimPaper ? 'true' : 'false'}
   data-pen-mode={penMode ? 'true' : 'false'}
-  onpointerdown={preventButtonFocus}
+  onpointerdown={onSheetPointerDown}
   onkeydown={(e) => e.stopPropagation()}
 >
   <header class="sk-top">
@@ -266,365 +378,281 @@
         type="button"
         class="sk-btn primary"
         data-testid="sketch-done"
+        title={`${t('storyboard.sketchDone')} (Esc)`}
         onclick={() => void requestClose()}
       >{t('storyboard.sketchDone')}</button>
 
       <div class="sk-nav">
         <button
           type="button"
-          class="sk-icon"
-          aria-label={t('storyboard.readPrev')}
-          disabled={prevBlockIndex === null}
-          data-testid="sketch-prev-page"
-          onclick={() => void navigateBlock(prevBlockIndex)}
-        >‹</button>
+          class="sk-ghost-icon"
+          aria-label={leftNavLabel}
+          title={leftNavLabel}
+          disabled={leftNavIndex === null}
+          data-testid={isRtl ? 'sketch-next-page' : 'sketch-prev-page'}
+          onclick={() => void navigateBlock(leftNavIndex)}
+        ><Icon name="chev" size={14} class="flip-x" /></button>
         <span class="sk-folio" data-testid="sketch-folio">{folioHeading}</span>
         <button
           type="button"
-          class="sk-icon"
-          aria-label={t('storyboard.readNext')}
-          disabled={nextBlockIndex === null}
-          data-testid="sketch-next-page"
-          onclick={() => void navigateBlock(nextBlockIndex)}
-        >›</button>
+          class="sk-ghost-icon"
+          aria-label={rightNavLabel}
+          title={rightNavLabel}
+          disabled={rightNavIndex === null}
+          data-testid={isRtl ? 'sketch-prev-page' : 'sketch-next-page'}
+          onclick={() => void navigateBlock(rightNavIndex)}
+        ><Icon name="chev" size={14} /></button>
       </div>
     </div>
 
     <div class="sk-mid">
       <button
         type="button"
-        class="sk-btn"
+        class="sk-ghost-icon"
+        aria-label={t('storyboard.sketchUndo')}
+        title={`${t('storyboard.sketchUndo')} (Ctrl+Z)`}
         disabled={!session.canUndo || session.resolving}
         data-testid="sketch-undo"
         onclick={() => session.undo()}
-      >{t('storyboard.sketchUndo')}</button>
+      ><Icon name="undo" size={15} /></button>
       <button
         type="button"
-        class="sk-btn"
+        class="sk-ghost-icon"
+        aria-label={t('storyboard.sketchRedo')}
+        title={`${t('storyboard.sketchRedo')} (Ctrl+Shift+Z)`}
         disabled={!session.canRedo || session.resolving}
         data-testid="sketch-redo"
         onclick={() => session.redo()}
-      >{t('storyboard.sketchRedo')}</button>
-
-      {#if session.doc}
-        <div class="sk-layers desktop-only">
-          <button
-            type="button"
-            class="sk-pill"
-            class:active={activeLayer === 'rough'}
-            data-testid="sketch-layer-rough"
-            onclick={() => selectLayer('rough')}
-          >{t('storyboard.sketchLayerRough')}</button>
-          <button
-            type="button"
-            class="sk-icon"
-            aria-label={t('storyboard.sketchToggleRough')}
-            aria-pressed={session.doc.layers.rough.visible}
-            data-testid="sketch-layer-rough-eye"
-            onclick={() => session.toggleLayerVisible('rough')}
-          >{session.doc.layers.rough.visible ? '●' : '○'}</button>
-          <input
-            type="range"
-            min="10"
-            max="100"
-            step="5"
-            class="sk-range"
-            aria-label={t('storyboard.sketchRoughOpacity')}
-            value={session.doc.layers.rough.opacity}
-            onchange={(e) => session.setLayerOpacity('rough', Number((e.currentTarget as HTMLInputElement).value))}
-          />
-          <button
-            type="button"
-            class="sk-pill"
-            class:active={activeLayer === 'ink'}
-            data-testid="sketch-layer-ink"
-            onclick={() => selectLayer('ink')}
-          >{t('storyboard.sketchLayerInk')}</button>
-          <button
-            type="button"
-            class="sk-icon"
-            aria-label={t('storyboard.sketchToggleInk')}
-            aria-pressed={session.doc.layers.ink.visible}
-            data-testid="sketch-layer-ink-eye"
-            onclick={() => session.toggleLayerVisible('ink')}
-          >{session.doc.layers.ink.visible ? '●' : '○'}</button>
-        </div>
-      {/if}
+      ><Icon name="redo" size={15} /></button>
     </div>
 
     <div class="sk-right">
       <button
         type="button"
-        class="sk-btn desktop-only"
-        class:active={showGuides}
-        aria-pressed={showGuides}
-        data-testid="sketch-guides-toggle"
-        onclick={() => (showGuides = !showGuides)}
-      >{t('storyboard.sketchGuides')}</button>
-
-      <button
-        type="button"
-        class="sk-btn desktop-only"
-        class:active={dimPaper}
-        aria-pressed={dimPaper}
-        data-testid="sketch-dim-paper"
-        onclick={() => (dimPaper = !dimPaper)}
-      >{t('storyboard.sketchDimPaper')}</button>
-
-      {#if session.doc?.underlay}
-        <div class="sk-underlay desktop-only" data-testid="sketch-underlay-controls">
-          <button
-            type="button"
-            class="sk-btn"
-            class:active={session.doc.underlay_visible}
-            aria-pressed={session.doc.underlay_visible}
-            data-testid="sketch-underlay-eye"
-            onclick={() => session.toggleUnderlayVisible()}
-          >{t('storyboard.sketchUnderlay')}</button>
-          <button
-            type="button"
-            class="sk-btn"
-            data-testid="sketch-underlay-clear"
-            onclick={() => void session.clearUnderlay()}
-          >{t('storyboard.sketchClearUnderlay')}</button>
-        </div>
-      {/if}
-
-      <button
-        type="button"
-        class="sk-btn"
+        class="sk-ghost"
         class:active={scriptOpen}
+        aria-label={t('storyboard.modeScript')}
+        title={t('storyboard.modeScript')}
         aria-expanded={scriptOpen}
         data-testid="sketch-script-toggle"
-        onclick={() => (scriptOpen = !scriptOpen)}
-      >{t('storyboard.modeScript')}</button>
+        onclick={() => {
+          closePopovers();
+          scriptOpen = !scriptOpen;
+        }}
+      ><Icon name="script" size={14} /><span class="desktop-label">{t('storyboard.modeScript')}</span></button>
 
-      {#if !android}
+      <div class="sk-pop-wrap desktop-only">
         <button
           type="button"
-          class="sk-btn desktop-only"
-          disabled={exportingPngs}
-          data-testid="sketch-export-pngs"
-          onclick={() => void exportPngs()}
-        >{t('storyboard.sketchExportPngs')}</button>
-      {/if}
-
-      <div class="sk-menu-wrap">
-        <button
-          type="button"
-          class="sk-icon"
-          aria-label={t('storyboard.sketchMore')}
-          aria-expanded={menuOpen}
-          data-testid="sketch-more-btn"
-          onclick={() => (menuOpen = !menuOpen)}
-        >⋯</button>
-        {#if menuOpen}
-          <div class="sk-menu" role="menu" data-testid="sketch-more-menu">
+          class="sk-ghost"
+          class:active={viewOpen}
+          aria-expanded={viewOpen}
+          data-testid="sketch-view-btn"
+          onclick={() => {
+            const next = !viewOpen;
+            closePopovers();
+            viewOpen = next;
+          }}
+        ><span>{t('storyboard.sketchView')}</span><span class="caret" aria-hidden="true">▾</span></button>
+        {#if viewOpen}
+          <div class="sk-menu" role="menu" data-testid="sketch-view-menu">
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={showGuides}
+              data-testid="sketch-guides-toggle"
+              onclick={() => { showGuides = !showGuides; }}
+            ><span>{t('storyboard.sketchGuides')}</span><kbd aria-hidden="true">{'G'}</kbd></button>
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={dimPaper}
+              data-testid="sketch-dim-paper"
+              onclick={() => { dimPaper = !dimPaper; }}
+            ><span>{t('storyboard.sketchDimPaper')}</span><kbd aria-hidden="true">{'D'}</kbd></button>
             <button
               type="button"
               role="menuitemcheckbox"
               aria-checked={penMode}
               data-testid="sketch-pen-mode-toggle"
-              onclick={() => { penMode = !penMode; menuOpen = false; }}
-            >{penMode ? t('storyboard.sketchPenModeOn') : t('storyboard.sketchPenModeOff')}</button>
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={showGuides}
-              onclick={() => { showGuides = !showGuides; menuOpen = false; }}
-            >{t('storyboard.sketchGuides')}</button>
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={dimPaper}
-              data-testid="sketch-menu-dim-paper"
-              onclick={() => { dimPaper = !dimPaper; menuOpen = false; }}
-            >{t('storyboard.sketchDimPaper')}</button>
+              onclick={() => { penMode = !penMode; }}
+            ><span>{penMode ? t('storyboard.sketchPenModeOn') : t('storyboard.sketchPenModeOff')}</span></button>
             {#if session.doc?.underlay}
               <button
                 type="button"
-                role="menuitem"
-                onclick={() => { session.toggleUnderlayVisible(); menuOpen = false; }}
-              >{t('storyboard.sketchUnderlay')}</button>
-              <button
-                type="button"
-                role="menuitem"
-                onclick={() => { void session.clearUnderlay(); menuOpen = false; }}
-              >{t('storyboard.sketchClearUnderlay')}</button>
+                role="menuitemcheckbox"
+                aria-checked={session.doc.underlay_visible}
+                onclick={() => session.toggleUnderlayVisible()}
+              ><span>{t('storyboard.sketchUnderlay')}</span></button>
             {/if}
+          </div>
+        {/if}
+      </div>
+
+      {#if !android}
+        <div class="sk-pop-wrap desktop-only">
+          <button
+            type="button"
+            class="sk-ghost-icon"
+            class:active={helpOpen}
+            aria-label={t('storyboard.sketchShortcuts')}
+            title={`${t('storyboard.sketchShortcuts')} (?)`}
+            aria-expanded={helpOpen}
+            data-testid="sketch-help-btn"
+            onclick={() => {
+              const next = !helpOpen;
+              closePopovers();
+              helpOpen = next;
+            }}
+          >?</button>
+          {#if helpOpen}
+            <SketchHelpPopover onclose={() => (helpOpen = false)} />
+          {/if}
+        </div>
+      {/if}
+
+      <div class="sk-pop-wrap">
+        <button
+          type="button"
+          class="sk-ghost-icon"
+          aria-label={t('storyboard.sketchMore')}
+          title={t('storyboard.sketchMore')}
+          aria-expanded={menuOpen}
+          data-testid="sketch-more-btn"
+          onclick={() => {
+            const next = !menuOpen;
+            closePopovers();
+            menuOpen = next;
+          }}
+        ><Icon name="more" size={15} /></button>
+        {#if menuOpen}
+          <div class="sk-menu" role="menu" data-testid="sketch-more-menu">
             <button
               type="button"
               role="menuitem"
               data-testid="sketch-clear-layer"
               onclick={() => { session.clearLayer(activeLayer); menuOpen = false; }}
-            >{t('storyboard.sketchClearLayer')}</button>
+            ><span>{t('storyboard.sketchClearLayer')}</span></button>
+            {#if session.doc?.underlay}
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="sketch-underlay-clear"
+                onclick={() => { void session.clearUnderlay(); menuOpen = false; }}
+              ><span>{t('storyboard.sketchClearUnderlay')}</span></button>
+            {/if}
+            {#if !android}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={exportingPngs}
+                data-testid="sketch-export-pngs"
+                onclick={() => { menuOpen = false; void exportPngs(); }}
+              ><span>{t('storyboard.sketchExportPngs')}</span></button>
+            {/if}
           </div>
         {/if}
       </div>
     </div>
   </header>
 
-  {#if session.capWarning}
-    <div class="sk-banner warn" role="alert" data-testid="sketch-cap-banner">
-      <span>{session.capWarning}</span>
-    </div>
-  {/if}
-
-  {#if session.errorMessage}
-    <div class="sk-banner warn" role="alert" data-testid="sketch-error-banner">
-      <span>{session.errorMessage}</span>
-    </div>
-  {/if}
-
-  {#if session.liveConflict || session.conflictCopies.length > 0}
-    {@const activeCopy = session.conflictCopies[0] ?? null}
-    <div class="sk-banner conflict" role="alert" data-testid="sketch-conflict-banner">
-      <span>{t('storyboard.sketchConflictNotice')}</span>
-      <div class="sk-banner-actions">
-        <button
-          type="button"
-          class="sk-btn primary"
-          data-testid="sketch-combine-btn"
-          disabled={session.saving || session.resolving}
-          onclick={() => {
-            if (session.liveConflict) void session.resolveLive('combine');
-            else if (activeCopy) void session.resolveConflictCopy(activeCopy.id, 'combine');
-          }}
-        >{t('storyboard.sketchCombineBoth')}</button>
-        <button
-          type="button"
-          class="sk-btn"
-          data-testid="sketch-keep-mine-btn"
-          disabled={session.saving || session.resolving}
-          onclick={() => {
-            if (session.liveConflict) void session.resolveLive('keep_mine');
-            else if (activeCopy) void session.resolveConflictCopy(activeCopy.id, 'keep_mine');
-          }}
-        >{t('storyboard.sketchKeepMine')}</button>
-        <button
-          type="button"
-          class="sk-btn"
-          data-testid="sketch-keep-theirs-btn"
-          disabled={session.saving || session.resolving}
-          onclick={() => {
-            if (session.liveConflict) void session.resolveLive('keep_theirs');
-            else if (activeCopy) void session.resolveConflictCopy(activeCopy.id, 'keep_theirs');
-          }}
-        >{t('storyboard.sketchKeepTheirs')}</button>
+  <div class="sk-banners">
+    {#if session.capWarning}
+      <div class="sk-banner warn" role="alert" data-testid="sketch-cap-banner">
+        <span>{session.capWarning}</span>
       </div>
-    </div>
-  {/if}
+    {/if}
 
-  {#if session.recoveryCopies.length > 0 && !session.recoveryDismissed && !session.liveConflict}
-    {@const latestRecovery = session.recoveryCopies[session.recoveryCopies.length - 1]}
-    <div class="sk-banner info" role="status" data-testid="sketch-recovery-banner">
-      <span>{t('storyboard.sketchRecoveryBanner', { count: session.recoveryCopies.length })}</span>
-      <div class="sk-banner-actions">
-        <button
-          type="button"
-          class="sk-btn primary"
-          data-testid="sketch-combine-recovered-btn"
-          disabled={session.saving || session.resolving}
-          onclick={() => void session.combineRecovery(latestRecovery.name)}
-        >{t('storyboard.sketchCombineRecovered')}</button>
-        <button
-          type="button"
-          class="sk-btn"
-          data-testid="sketch-recovery-dismiss"
-          onclick={() => (session.recoveryDismissed = true)}
-        >{t('storyboard.close')}</button>
+    {#if session.errorMessage}
+      <div class="sk-banner warn" role="alert" data-testid="sketch-error-banner">
+        <span>{session.errorMessage}</span>
       </div>
-    </div>
-  {/if}
+    {/if}
+
+    {#if session.liveConflict || session.conflictCopies.length > 0}
+      {@const activeCopy = session.conflictCopies[0] ?? null}
+      <div class="sk-banner conflict" role="alert" data-testid="sketch-conflict-banner">
+        <span>{t('storyboard.sketchConflictNotice')}</span>
+        <div class="sk-banner-actions">
+          <button
+            type="button"
+            class="sk-btn primary"
+            data-testid="sketch-combine-btn"
+            disabled={session.saving || session.resolving}
+            onclick={() => {
+              if (session.liveConflict) void session.resolveLive('combine');
+              else if (activeCopy) void session.resolveConflictCopy(activeCopy.id, 'combine');
+            }}
+          >{t('storyboard.sketchCombineBoth')}</button>
+          <button
+            type="button"
+            class="sk-btn"
+            data-testid="sketch-keep-mine-btn"
+            disabled={session.saving || session.resolving}
+            onclick={() => {
+              if (session.liveConflict) void session.resolveLive('keep_mine');
+              else if (activeCopy) void session.resolveConflictCopy(activeCopy.id, 'keep_mine');
+            }}
+          >{t('storyboard.sketchKeepMine')}</button>
+          <button
+            type="button"
+            class="sk-btn"
+            data-testid="sketch-keep-theirs-btn"
+            disabled={session.saving || session.resolving}
+            onclick={() => {
+              if (session.liveConflict) void session.resolveLive('keep_theirs');
+              else if (activeCopy) void session.resolveConflictCopy(activeCopy.id, 'keep_theirs');
+            }}
+          >{t('storyboard.sketchKeepTheirs')}</button>
+        </div>
+      </div>
+    {/if}
+
+    {#if session.recoveryCopies.length > 0 && !session.recoveryDismissed && !session.liveConflict}
+      {@const latestRecovery = session.recoveryCopies[session.recoveryCopies.length - 1]}
+      <div class="sk-banner info" role="status" data-testid="sketch-recovery-banner">
+        <span>{t('storyboard.sketchRecoveryBanner', { count: session.recoveryCopies.length })}</span>
+        <div class="sk-banner-actions">
+          <button
+            type="button"
+            class="sk-btn primary"
+            data-testid="sketch-combine-recovered-btn"
+            disabled={session.saving || session.resolving}
+            onclick={() => void session.combineRecovery(latestRecovery.name)}
+          >{t('storyboard.sketchCombineRecovered')}</button>
+          <button
+            type="button"
+            class="sk-btn"
+            data-testid="sketch-recovery-dismiss"
+            onclick={() => (session.recoveryDismissed = true)}
+          >{t('storyboard.close')}</button>
+        </div>
+      </div>
+    {/if}
+  </div>
 
   <div class="sk-body">
-    <aside class="sk-rail desktop-only" aria-label={t('storyboard.sketchTools')}>
-      <div class="rail-group">
-        <button
-          type="button"
-          class="rail-btn"
-          class:active={tool === 'pen'}
-          data-testid="sketch-tool-pen"
-          onclick={() => (tool = 'pen')}
-        >{t('storyboard.sketchToolPen')}</button>
-        <button
-          type="button"
-          class="rail-btn"
-          class:active={tool === 'eraser'}
-          data-testid="sketch-tool-eraser"
-          onclick={() => (tool = 'eraser')}
-        >{t('storyboard.sketchToolEraser')}</button>
-        <button
-          type="button"
-          class="rail-btn"
-          class:active={tool === 'box'}
-          data-testid="sketch-tool-box"
-          onclick={() => (tool = 'box')}
-        >{t('storyboard.sketchToolBox')}</button>
-        <button
-          type="button"
-          class="rail-btn"
-          class:active={tool === 'knife'}
-          data-testid="sketch-tool-knife"
-          onclick={() => (tool = 'knife')}
-        >{t('storyboard.sketchToolKnife')}</button>
-      </div>
-
-      <div class="rail-group swatches" role="group" aria-label={t('storyboard.sketchInkColors')}>
-        {#each COLORS as c (c)}
-          <button
-            type="button"
-            class="swatch"
-            class:active={color === c}
-            aria-label={c}
-            aria-pressed={color === c}
-            data-testid={`sketch-color-${c}`}
-            style:background={SKETCH_PALETTE[c]}
-            onclick={() => { color = c; tool = 'pen'; }}
-          ></button>
-        {/each}
-      </div>
-
-      <div class="rail-group sizes" role="group" aria-label={t('storyboard.sketchSizes')}>
-        {#each SIZES as s (s)}
-          <button
-            type="button"
-            class="size-btn"
-            class:active={size === s}
-            aria-label={s}
-            aria-pressed={size === s}
-            data-testid={`sketch-size-${s}`}
-            onclick={() => { size = s; tool = 'pen'; }}
-          >
-            <span class={`dot dot-${s}`}></span>
-          </button>
-        {/each}
-      </div>
-
-      <div class="rail-group sizes">
-        <button
-          type="button"
-          class="size-btn"
-          aria-label={t('storyboard.sketchZoomOut')}
-          data-testid="sketch-zoom-out"
-          onclick={() => canvasRef?.zoomBy(1 / 1.25)}
-        >−</button>
-        <button
-          type="button"
-          class="size-btn"
-          aria-label={t('storyboard.sketchZoomIn')}
-          data-testid="sketch-zoom-in"
-          onclick={() => canvasRef?.zoomBy(1.25)}
-        >+</button>
-      </div>
-
-      <button
-        type="button"
-        class="rail-btn"
-        data-testid="sketch-zoom-fit"
-        onclick={() => canvasRef?.resetZoom()}
-      >{t('storyboard.sketchZoomFit')}</button>
-    </aside>
+    <SketchRail
+      {tool}
+      {activeLayer}
+      {color}
+      {size}
+      doc={session.doc}
+      {roughOpacityPreview}
+      {railPop}
+      onselecttool={selectTool}
+      onselectlayer={selectLayer}
+      ontogglelayervisible={(l) => session.toggleLayerVisible(l)}
+      onopacitypreview={(v) => (roughOpacityPreview = v)}
+      onopacitycommit={(v) => session.setLayerOpacity('rough', v)}
+      onrailpop={(next) => {
+        closePopovers();
+        railPop = next;
+      }}
+      ontoggleunderlay={() => session.toggleUnderlayVisible()}
+      onselectcolor={selectColor}
+      onselectsize={selectSize}
+    />
 
     <main class="sk-main">
       {#if session.status === 'loading'}
@@ -668,10 +696,51 @@
           spacePan={spaceDown}
           disabled={session.resolving}
           {underlaySrc}
+          roughOpacityOverride={roughOpacityPreview}
           oncommit={handleCommit}
           onpenmode={() => (penMode = true)}
           oncapwarn={() => (session.capWarning = t('storyboard.sketchCapReached'))}
+          onensurevisible={handleEnsureVisible}
+          onstrokestart={(pt) => {
+            lastPointerTouch = pt === 'touch';
+            hideWhisper();
+            closePopovers();
+          }}
+          onzoomchange={(z) => (zoomPct = Math.round(z * 100))}
         />
+        <div
+          class="sk-whisper desktop-only"
+          class:is-empty={!whisperText}
+          role="status"
+          aria-live="polite"
+          data-testid="sketch-whisper"
+        >{whisperText ?? ''}</div>
+        <div class="sk-zoom-pill desktop-only" role="group" aria-label={t('storyboard.sketchZoom')}>
+          <button
+            type="button"
+            class="zoom-btn"
+            aria-label={t('storyboard.sketchZoomOut')}
+            title={`${t('storyboard.sketchZoomOut')} (-)`}
+            data-testid="sketch-zoom-out"
+            onclick={() => canvasRef?.zoomBy(1 / 1.25)}
+          ><Icon name="minus" size={12} /></button>
+          <button
+            type="button"
+            class="zoom-pct"
+            aria-label={`${zoomPct}% — ${t('storyboard.sketchZoomFit')}`}
+            title={`${t('storyboard.sketchZoomFit')} (0)`}
+            data-testid="sketch-zoom-fit"
+            onclick={() => canvasRef?.resetZoom()}
+          >{zoomPct}%</button>
+          <button
+            type="button"
+            class="zoom-btn"
+            aria-label={t('storyboard.sketchZoomIn')}
+            title={`${t('storyboard.sketchZoomIn')} (+)`}
+            data-testid="sketch-zoom-in"
+            onclick={() => canvasRef?.zoomBy(1.25)}
+          ><Icon name="plus" size={12} /></button>
+        </div>
       {:else if session.status === 'error'}
         <div class="sk-state" data-testid="sketch-error-state">{session.errorMessage ?? t('storyboard.missingRough')}</div>
       {/if}
@@ -700,24 +769,50 @@
         </div>
       </aside>
     {/if}
+
+    {#if phoneSheetOpen && session.doc}
+      <SketchPhoneLayerSheet
+        doc={session.doc}
+        {activeLayer}
+        {showGuides}
+        {dimPaper}
+        {penMode}
+        onselectlayer={selectLayer}
+        ontogglevisible={(l) => session.toggleLayerVisible(l)}
+        onsetopacity={(v) => session.setLayerOpacity('rough', v)}
+        ontoggleunderlay={() => session.toggleUnderlayVisible()}
+        onclearunderlay={() => void session.clearUnderlay()}
+        ontoggleguides={() => (showGuides = !showGuides)}
+        ontoggledim={() => (dimPaper = !dimPaper)}
+        ontogglepenmode={() => (penMode = !penMode)}
+        onfitzoom={() => canvasRef?.resetZoom()}
+        onclose={() => (phoneSheetOpen = false)}
+      />
+    {/if}
   </div>
 
   <nav class="sk-phone-pill phone-only" aria-label={t('storyboard.sketchTools')} data-testid="sketch-phone-pill">
-    <button type="button" class="pill-btn" class:active={tool === 'pen'} data-testid="sketch-phone-pen" onclick={() => (tool = 'pen')}>{t('storyboard.sketchToolPen')}</button>
-    <button type="button" class="pill-btn" class:active={tool === 'eraser'} data-testid="sketch-phone-eraser" onclick={() => (tool = 'eraser')}>{t('storyboard.sketchToolEraser')}</button>
-    <button type="button" class="pill-btn" class:active={tool === 'box'} data-testid="sketch-phone-box" onclick={() => (tool = 'box')}>{t('storyboard.sketchToolBox')}</button>
-    <button type="button" class="pill-btn" class:active={tool === 'knife'} data-testid="sketch-phone-knife" onclick={() => (tool = 'knife')}>{t('storyboard.sketchToolKnife')}</button>
+    {#each PHONE_TOOLS as item (item.id)}
+      <button
+        type="button"
+        class="pill-btn"
+        class:active={tool === item.id}
+        aria-label={toolLabel(item.id)}
+        aria-pressed={tool === item.id}
+        data-testid={`sketch-phone-${item.id}`}
+        onclick={() => selectTool(item.id)}
+      ><Icon name={item.icon} size={17} /></button>
+    {/each}
     <button
       type="button"
-      class="swatch phone-swatch"
+      class="pill-btn pill-swatch-btn"
       aria-label={t('storyboard.sketchInkColors')}
-      style:background={SKETCH_PALETTE[color]}
+      data-testid="sketch-phone-color"
       onclick={() => {
-        const idx = COLORS.indexOf(color);
-        color = COLORS[(idx + 1) % COLORS.length];
-        tool = 'pen';
+        const idx = COLOR_CYCLE.indexOf(color);
+        selectColor(COLOR_CYCLE[(idx + 1) % COLOR_CYCLE.length]);
       }}
-    ></button>
+    ><span class="phone-swatch-dot" style:background={SKETCH_PALETTE[color]}></span></button>
     <button
       type="button"
       class="pill-btn"
@@ -725,17 +820,19 @@
       data-testid="sketch-phone-size"
       onclick={() => {
         const idx = SIZES.indexOf(size);
-        size = SIZES[(idx + 1) % SIZES.length];
-        tool = 'pen';
+        selectSize(SIZES[(idx + 1) % SIZES.length]);
       }}
-    >
-      <span class={`dot dot-${size}`}></span>
-    </button>
+    ><span class={`dot dot-${size}`}></span></button>
     <button
       type="button"
-      class="pill-btn active"
+      class="pill-btn pill-layer"
+      aria-expanded={phoneSheetOpen}
       data-testid="sketch-phone-layer"
-      onclick={() => selectLayer(activeLayer === 'rough' ? 'ink' : 'rough')}
+      onclick={() => {
+        const next = !phoneSheetOpen;
+        closePopovers();
+        phoneSheetOpen = next;
+      }}
     >{activeLayer === 'rough' ? t('storyboard.sketchLayerRough') : t('storyboard.sketchLayerInk')}</button>
   </nav>
 </div>
@@ -759,37 +856,38 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 12px;
+    padding: 6px 12px;
     border-bottom: 1px solid var(--line);
-    background: var(--bg-raise);
+    background: var(--bg-rail);
     flex-shrink: 0;
-    flex-wrap: wrap;
   }
   .sk-left,
   .sk-mid,
   .sk-right,
-  .sk-nav,
-  .sk-layers,
-  .sk-underlay {
+  .sk-nav {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
+  }
+  .sk-left {
+    gap: 8px;
   }
   .sk-folio {
-    font-size: 0.84rem;
-    font-weight: 600;
-    min-width: 54px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--ink-2);
+    min-width: 50px;
     text-align: center;
+    font-variant-numeric: tabular-nums;
   }
   .sk-btn,
-  .sk-pill,
-  .sk-icon,
-  .rail-btn,
+  .sk-ghost,
+  .sk-ghost-icon,
   .pill-btn {
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--bg);
-    color: var(--ink);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-2);
     padding: 5px 9px;
     font: inherit;
     font-size: 0.78rem;
@@ -797,43 +895,74 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 5px;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   }
-  .sk-icon {
-    min-width: 30px;
-    padding: 5px 7px;
+  .sk-btn {
+    border-color: var(--line);
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .sk-btn:hover:not(:disabled),
+  .sk-ghost:hover:not(:disabled),
+  .sk-ghost-icon:hover:not(:disabled) {
+    background: var(--bg-raise);
+    color: var(--ink);
+  }
+  .sk-ghost-icon {
+    width: 28px;
+    height: 28px;
+    padding: 0;
   }
   .sk-btn.primary {
-    background: var(--akari);
-    border-color: var(--akari);
-    color: var(--bg);
-    font-weight: 600;
-  }
-  .sk-btn.active,
-  .sk-pill.active,
-  .rail-btn.active,
-  .pill-btn.active {
-    border-color: var(--akari);
     background: color-mix(in oklch, var(--akari) 16%, var(--bg));
+    border-color: color-mix(in oklch, var(--akari) 52%, transparent);
+    color: var(--ink);
+    font-weight: 500;
+    padding: 5px 12px;
+  }
+  .sk-btn.primary:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--akari) 24%, var(--bg));
+  }
+  .sk-ghost.active,
+  .sk-ghost-icon.active,
+  .pill-btn.active {
+    border-color: color-mix(in oklch, var(--akari) 50%, transparent);
+    background: color-mix(in oklch, var(--akari) 14%, var(--bg));
+    color: var(--ink);
   }
   .sk-btn:disabled,
-  .sk-icon:disabled {
-    opacity: 0.4;
+  .sk-ghost:disabled,
+  .sk-ghost-icon:disabled {
+    opacity: 0.35;
     cursor: default;
   }
-  .sk-range {
-    width: 64px;
-    accent-color: var(--akari);
+  .sk-btn:focus-visible,
+  .sk-ghost:focus-visible,
+  .sk-ghost-icon:focus-visible,
+  .sk-menu button:focus-visible,
+  .zoom-btn:focus-visible,
+  .zoom-pct:focus-visible,
+  .pill-btn:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
-  .sk-menu-wrap {
+  .caret {
+    font-size: 0.65rem;
+    color: var(--ink-3);
+  }
+  :global(.flip-x) {
+    transform: rotate(180deg);
+  }
+  .sk-pop-wrap {
     position: relative;
   }
   .sk-menu {
     position: absolute;
     right: 0;
-    top: calc(100% + 4px);
-    z-index: 20;
-    min-width: 180px;
+    top: calc(100% + 5px);
+    z-index: 25;
+    min-width: 204px;
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--bg-raise);
@@ -841,7 +970,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    box-shadow: 0 8px 24px color-mix(in oklch, var(--shadow) 30%, transparent);
+    box-shadow: 0 10px 26px color-mix(in oklch, var(--shadow) 34%, transparent);
   }
   .sk-menu button {
     border: 0;
@@ -851,11 +980,35 @@
     padding: 7px 10px;
     border-radius: 5px;
     font: inherit;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
   }
-  .sk-menu button:hover {
+  .sk-menu button[aria-checked='true']::before {
+    content: '✓';
+    color: var(--akari);
+    font-weight: 600;
+    margin-right: 4px;
+  }
+  .sk-menu button:hover:not(:disabled) {
     background: var(--bg);
+  }
+  .sk-menu button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .sk-menu kbd {
+    font-family: ui-monospace, monospace;
+    font-size: 0.68rem;
+    color: var(--ink-3);
+  }
+  .sk-banners {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
   }
   .sk-banner {
     display: flex;
@@ -885,81 +1038,75 @@
     position: relative;
     overflow: hidden;
   }
-  .sk-rail {
-    width: 82px;
-    flex-shrink: 0;
-    border-right: 1px solid var(--line);
-    background: var(--bg-raise);
-    padding: 10px 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    overflow-y: auto;
-  }
-  .rail-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .swatches {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    justify-items: center;
-  }
-  .swatch {
-    width: 24px;
-    height: 24px;
-    border-radius: 999px;
-    border: 2px solid var(--line);
-    cursor: pointer;
-    padding: 0;
-  }
-  .swatch.active {
-    border-color: var(--akari);
-    box-shadow: 0 0 0 2px var(--bg-raise), 0 0 0 4px var(--akari);
-  }
-  .sizes {
-    flex-direction: row;
-    justify-content: space-between;
-  }
-  .size-btn {
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--bg);
-    width: 22px;
-    height: 26px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    padding: 0;
-  }
-  .size-btn.active {
-    border-color: var(--akari);
-  }
-  .dot {
-    border-radius: 999px;
-    background: var(--ink);
-    display: inline-block;
-  }
-  .dot-fine {
-    width: 4px;
-    height: 4px;
-  }
-  .dot-med {
-    width: 7px;
-    height: 7px;
-  }
-  .dot-bold {
-    width: 11px;
-    height: 11px;
-  }
   .sk-main {
     flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
     display: flex;
+    position: relative;
+  }
+  .sk-whisper {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 210px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+    background: color-mix(in oklch, var(--bg-rail) 94%, transparent);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 0.74rem;
+    color: var(--ink-2);
+    z-index: 8;
+  }
+  .sk-whisper.is-empty {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .sk-zoom-pill {
+    position: absolute;
+    right: 12px;
+    bottom: 10px;
+    z-index: 9;
+    display: inline-flex;
+    align-items: center;
+    background: color-mix(in oklch, var(--bg-rail) 94%, transparent);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 2px;
+    gap: 1px;
+  }
+  .zoom-btn,
+  .zoom-pct {
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink-2);
+    height: 24px;
+    font: inherit;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .zoom-btn {
+    width: 24px;
+    padding: 0;
+  }
+  .zoom-pct {
+    min-width: 44px;
+    padding: 0 6px;
+  }
+  .zoom-btn:hover,
+  .zoom-pct:hover {
+    background: var(--bg-raise);
+    color: var(--ink);
   }
   .sk-state {
     margin: auto;
@@ -986,7 +1133,7 @@
     width: 300px;
     flex-shrink: 0;
     border-left: 1px solid var(--line);
-    background: var(--bg-raise);
+    background: var(--bg-rail);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -1022,11 +1169,29 @@
   .sk-panel-line {
     line-height: 1.45;
   }
+  .dot {
+    border-radius: 999px;
+    background: currentColor;
+    display: inline-block;
+  }
+  .dot-fine {
+    width: 4px;
+    height: 4px;
+  }
+  .dot-med {
+    width: 7px;
+    height: 7px;
+  }
+  .dot-bold {
+    width: 11px;
+    height: 11px;
+  }
   .phone-only {
     display: none;
   }
   @media (max-width: 719px) {
-    .desktop-only {
+    .desktop-only,
+    .desktop-label {
       display: none !important;
     }
     .phone-only {
@@ -1049,20 +1214,35 @@
     .sk-phone-pill {
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      padding: 6px 10px;
+      gap: 2px;
+      padding: 4px;
       border-top: 1px solid var(--line);
-      background: var(--bg-raise);
-      flex-shrink: 0;
-    }
-    .phone-swatch {
-      width: 26px;
-      height: 26px;
+      background: var(--bg-rail);
       flex-shrink: 0;
     }
     .pill-btn {
-      min-height: 34px;
-      padding: 4px 8px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 6px;
+      border-color: var(--line);
+      background: var(--bg);
+      color: var(--ink);
+    }
+    .pill-swatch-btn {
+      padding: 0;
+    }
+    .phone-swatch-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1.5px solid var(--ink-3);
+      display: inline-block;
+    }
+    .pill-layer {
+      min-width: 56px;
+      padding: 0 8px;
+      font-size: 0.74rem;
+      font-weight: 500;
     }
   }
 </style>

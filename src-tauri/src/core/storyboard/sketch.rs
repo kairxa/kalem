@@ -21,6 +21,7 @@ pub const MAX_JSON_DEPTH: usize = 8;
 pub const MAX_UNDERLAY_LEAF_LEN: usize = 128;
 pub const VIEWBOX_MARGIN: i32 = 200;
 pub const MIN_FRAME_SIZE: i32 = 20;
+pub const MAX_FRAME_VERTICES: usize = 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -117,6 +118,9 @@ pub struct SketchFrame {
     pub y: i32,
     pub w: i32,
     pub h: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub poly: Option<Vec<[i32; 2]>>,
 }
 
 fn default_underlay_opacity() -> u8 {
@@ -252,6 +256,99 @@ pub fn normalize_tombstones(tombstones: &mut Vec<String>) -> Result<()> {
     Ok(())
 }
 
+fn poly_bounds(poly: &[[i32; 2]]) -> Option<(i32, i32, i32, i32)> {
+    let &[x0, y0] = poly.first()?;
+    let (mut min_x, mut max_x, mut min_y, mut max_y) = (x0, x0, y0, y0);
+    for &[x, y] in &poly[1..] {
+        min_x = min_x.min(x);
+        max_x = max_x.max(x);
+        min_y = min_y.min(y);
+        max_y = max_y.max(y);
+    }
+    Some((
+        min_x,
+        min_y,
+        max_x.saturating_sub(min_x),
+        max_y.saturating_sub(min_y),
+    ))
+}
+
+fn poly_area2(poly: &[[i32; 2]]) -> i64 {
+    if poly.len() < 3 {
+        return 0;
+    }
+    let mut sum: i64 = 0;
+    for i in 0..poly.len() {
+        let [x1, y1] = poly[i];
+        let [x2, y2] = poly[(i + 1) % poly.len()];
+        sum += i64::from(x1) * i64::from(y2) - i64::from(x2) * i64::from(y1);
+    }
+    sum.abs()
+}
+
+fn is_convex_poly(poly: &[[i32; 2]]) -> bool {
+    let n = poly.len();
+    if n < 3 {
+        return false;
+    }
+    let mut sign: i64 = 0;
+    for i in 0..n {
+        let [ax, ay] = poly[i];
+        let [bx, by] = poly[(i + 1) % n];
+        let [cx, cy] = poly[(i + 2) % n];
+        let cross =
+            i64::from(bx - ax) * i64::from(cy - by) - i64::from(by - ay) * i64::from(cx - bx);
+        if cross != 0 {
+            let s = cross.signum();
+            if sign == 0 {
+                sign = s;
+            } else if sign != s {
+                return false;
+            }
+        }
+    }
+    sign != 0
+}
+
+fn validate_frame_poly(
+    f: &SketchFrame,
+    poly: &[[i32; 2]],
+    min_x: i32,
+    max_x: i32,
+    min_y: i32,
+    max_y: i32,
+) -> Result<()> {
+    let id = &f.id;
+    if poly.len() < 3 || poly.len() > MAX_FRAME_VERTICES {
+        return Err(Error::Invalid(format!(
+            "frame {id} polygon vertex count {} must be in 3..={MAX_FRAME_VERTICES}",
+            poly.len()
+        )));
+    }
+    for &[px, py] in poly {
+        if px < min_x || px > max_x || py < min_y || py > max_y {
+            return Err(Error::Invalid(format!(
+                "frame {id} polygon point ({px}, {py}) out of bounds"
+            )));
+        }
+    }
+    let Some((bx, by, bw, bh)) = poly_bounds(poly) else {
+        return Err(Error::Invalid(format!("frame {id} polygon empty")));
+    };
+    if bw < MIN_FRAME_SIZE || bh < MIN_FRAME_SIZE || poly_area2(poly) == 0 {
+        return Err(Error::Invalid(format!("frame {id} polygon degenerate")));
+    }
+    if !is_convex_poly(poly) {
+        return Err(Error::Invalid(format!("frame {id} polygon must be convex")));
+    }
+    if bx != f.x || by != f.y || bw != f.w || bh != f.h {
+        return Err(Error::Invalid(format!(
+            "frame {id} polygon bounds ({bx},{by},{bw},{bh}) do not match frame rect"
+        )));
+    }
+    Ok(())
+}
+
 pub fn validate_sketch(doc: &SketchDoc, expected_id: Option<&str>) -> Result<()> {
     if doc.v > SKETCH_VERSION {
         return Err(Error::UnsupportedVersion(format!(
@@ -375,6 +472,9 @@ pub fn validate_sketch(doc: &SketchDoc, expected_id: Option<&str>) -> Result<()>
                 "frame {} bounds out of viewBox margin",
                 f.id
             )));
+        }
+        if let Some(ref poly) = f.poly {
+            validate_frame_poly(f, poly, min_x, max_x, min_y, max_y)?;
         }
     }
 
@@ -915,6 +1015,35 @@ pub fn seed_spread_sketch(
             });
         }
         for f in &src.frames {
+            if let Some(ref poly) = f.poly {
+                let scaled: Vec<[i32; 2]> = poly
+                    .iter()
+                    .map(|&[px, py]| {
+                        let nx = (px as f64 * scale_x).round() as i32 + dx;
+                        let ny = (py as f64 * scale_y).round() as i32;
+                        [
+                            nx.clamp(-VIEWBOX_MARGIN, doc.vb[0] + VIEWBOX_MARGIN),
+                            ny.clamp(-VIEWBOX_MARGIN, doc.vb[1] + VIEWBOX_MARGIN),
+                        ]
+                    })
+                    .collect();
+                if let Some((bx, by, bw, bh)) = poly_bounds(&scaled)
+                    && bw >= MIN_FRAME_SIZE
+                    && bh >= MIN_FRAME_SIZE
+                    && poly_area2(&scaled) > 0
+                {
+                    doc.frames.push(SketchFrame {
+                        id: new_item_id('f'),
+                        layer: f.layer,
+                        x: bx,
+                        y: by,
+                        w: bw,
+                        h: bh,
+                        poly: Some(scaled),
+                    });
+                }
+                continue;
+            }
             let nx = (f.x as f64 * scale_x).round() as i32 + dx;
             let ny = (f.y as f64 * scale_y).round() as i32;
             let nw = ((f.w as f64 * scale_x).round() as i32).max(MIN_FRAME_SIZE);
@@ -931,6 +1060,7 @@ pub fn seed_spread_sketch(
                     y: cy,
                     w: cw,
                     h: ch,
+                    poly: None,
                 });
             }
         }

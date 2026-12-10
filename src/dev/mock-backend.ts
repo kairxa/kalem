@@ -3158,6 +3158,12 @@ export class MockBackend {
         for (const f of src.frames) {
           const ts = (this.now + itemSeq++).toString(16).padStart(12, '0').slice(-12);
           const rand = (this.saveGeneration * 997 + itemSeq).toString(16).padStart(12, '0').slice(-12);
+          const scaledPoly = f.poly
+            ? f.poly.map(([px, py]): [number, number] => [
+                Math.max(-200, Math.min(vb[0] + 200, Math.round(px * scaleX) + dx)),
+                Math.max(-200, Math.min(vb[1] + 200, Math.round(py * scaleY))),
+              ])
+            : undefined;
           frames.push({
             id: `f-${ts}${rand}`,
             layer: f.layer,
@@ -3165,6 +3171,7 @@ export class MockBackend {
             y: Math.max(-200, Math.min(vb[1] + 200, Math.round(f.y * scaleY))),
             w: Math.max(20, Math.round(f.w * scaleX)),
             h: Math.max(20, Math.round(f.h * scaleY)),
+            ...(scaledPoly ? { poly: scaledPoly } : {}),
           });
         }
       };

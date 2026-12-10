@@ -270,7 +270,10 @@ export function cloneSketchDoc(sketch: SketchDoc): SketchDoc {
       size: s.size,
       pts: s.pts.map(([x, y, p]) => [x, y, p] as [number, number, number]),
     })),
-    frames: sketch.frames.map((f) => ({ ...f })),
+    frames: sketch.frames.map((f) => ({
+      ...f,
+      ...(f.poly ? { poly: f.poly.map(([x, y]) => [x, y] as [number, number]) } : {}),
+    })),
     tombstones: [...sketch.tombstones],
   };
 }

@@ -257,6 +257,14 @@ export class SketchSession {
     this.#commitLayerPref({ kind: 'layer_state', layer, before: { ...cur }, after: { ...cur, visible: !cur.visible } });
   }
 
+  ensureLayerVisible(layer: SketchLayerId): boolean {
+    if (this.status !== 'ready' || !this.doc || this.resolving) return false;
+    const cur = this.doc.layers[layer];
+    if (cur.visible) return false;
+    this.#commitLayerPref({ kind: 'layer_state', layer, before: { ...cur }, after: { ...cur, visible: true } });
+    return true;
+  }
+
   setLayerOpacity(layer: SketchLayerId, opacity: number): void {
     if (this.status !== 'ready' || !this.doc || this.resolving) return;
     const clamped = Math.max(0, Math.min(100, Math.round(opacity)));
