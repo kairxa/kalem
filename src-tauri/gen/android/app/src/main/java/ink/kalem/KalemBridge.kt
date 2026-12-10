@@ -1,15 +1,19 @@
 package ink.kalem
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 object KalemBridge {
     private const val MAX_URL_LEN = 2048
+    private const val MAX_SHARE_BYTES = 67_108_864L
     private val networkRegistered = AtomicBoolean(false)
 
     @JvmStatic
@@ -37,6 +41,42 @@ object KalemBridge {
         }
         return try {
             context.startActivity(intent)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    @JvmStatic
+    fun shareFile(context: Context, filePath: String, mimeType: String, title: String): Boolean {
+        if (mimeType != "image/vnd.adobe.photoshop" && mimeType != "image/png") {
+            return false
+        }
+        return try {
+            val shareRoot = File(context.cacheDir, "share").canonicalFile
+            val target = File(filePath).canonicalFile
+            if (!target.path.startsWith(shareRoot.path + File.separator)) {
+                return false
+            }
+            val size = target.length()
+            if (!target.isFile || size <= 0L || size > MAX_SHARE_BYTES) {
+                return false
+            }
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                target,
+            )
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData(target.name, arrayOf(mimeType), ClipData.Item(uri))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(sendIntent, title).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(chooser)
             true
         } catch (_: Throwable) {
             false

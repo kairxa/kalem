@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,13 +12,20 @@ use super::ast::{BlockKind, PageBlock, StoryboardDoc};
 use super::engine::SpreadLayout;
 use super::local_store::{ChapterLinkState, RoughRecord};
 use super::roughs::{is_supported_rough_ext, probe_oriented_dims};
-use super::safe_io::{OpenRegularOutcome, open_regular_no_follow};
+use super::safe_io::{
+    BoundedSeekFile, OpenRegularOutcome, is_unsafe_link_or_junction, open_regular_no_follow,
+};
+use super::sketch_render::KALEM_ROUGH_TEXT_PAYLOAD;
 use crate::core::assets::{MAX_INPUT, resolve as resolve_asset, slug as asset_slug};
 use crate::core::fs::io_err;
 use crate::core::{Error, Result};
 
 pub const MAX_DIR_ENTRIES: usize = 2_000;
 pub const MAX_IMAGE_FILES: usize = 500;
+const PNG_SIGNATURE: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
+const MAX_PNG_MARKER_CHUNKS: usize = 16;
+const MAX_PNG_MARKER_BYTES: u64 = 64 * 1024;
+const MAX_PNG_TEXT_CHUNK_LEN: usize = 4_096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -82,8 +90,94 @@ fn nfc_lower(s: &str) -> String {
     s.nfc().collect::<String>().to_lowercase()
 }
 
+fn strip_copy_suffix(lower: &str) -> &str {
+    let Some(without_close) = lower.strip_suffix(')') else {
+        return lower;
+    };
+    let Some((prefix, num_str)) = without_close.rsplit_once(" (") else {
+        return lower;
+    };
+    if !num_str.is_empty()
+        && num_str.bytes().all(|b| b.is_ascii_digit())
+        && let Ok(n) = num_str.parse::<u32>()
+        && (2..=99).contains(&n)
+        && n.to_string() == num_str
+    {
+        prefix
+    } else {
+        lower
+    }
+}
+
+pub fn is_kalem_export_subfolder(name: &str) -> bool {
+    if name.starts_with('.') || name.contains('/') || name.contains('\\') {
+        return false;
+    }
+    let lower = nfc_lower(name);
+    let base = strip_copy_suffix(&lower);
+    base.ends_with(" - psds") || base.ends_with(" - roughs") || base.ends_with(" - draf")
+}
+
+fn has_kalem_export_png_marker(file: &mut BoundedSeekFile) -> bool {
+    // adr:storyboard-drawing-export
+    let found = scan_png_for_kalem_marker(file);
+    let _ = file.seek(SeekFrom::Start(0));
+    found
+}
+
+fn scan_png_for_kalem_marker(file: &mut BoundedSeekFile) -> bool {
+    if file.seek(SeekFrom::Start(0)).is_err() {
+        return false;
+    }
+    let mut sig = [0u8; 8];
+    if file.read_exact(&mut sig).is_err() || &sig != PNG_SIGNATURE {
+        return false;
+    }
+    let mut scanned: u64 = 8;
+    for _ in 0..MAX_PNG_MARKER_CHUNKS {
+        if scanned >= MAX_PNG_MARKER_BYTES {
+            break;
+        }
+        let mut hdr = [0u8; 8];
+        if file.read_exact(&mut hdr).is_err() {
+            break;
+        }
+        let chunk_len = u32::from_be_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]) as u64;
+        let chunk_type = &hdr[4..8];
+        scanned = scanned.saturating_add(8);
+        if chunk_type == b"IDAT" || chunk_type == b"IEND" {
+            break;
+        }
+        if chunk_type == b"tEXt" && chunk_len <= MAX_PNG_TEXT_CHUNK_LEN as u64 {
+            let mut payload = vec![0u8; chunk_len as usize];
+            if file.read_exact(&mut payload).is_err() {
+                break;
+            }
+            if payload.as_slice() == KALEM_ROUGH_TEXT_PAYLOAD {
+                return true;
+            }
+            let mut crc = [0u8; 4];
+            if file.read_exact(&mut crc).is_err() {
+                break;
+            }
+            scanned = scanned.saturating_add(chunk_len + 4);
+        } else {
+            let skip = match i64::try_from(chunk_len.saturating_add(4)) {
+                Ok(v) => v,
+                Err(_) => break,
+            };
+            if file.seek(SeekFrom::Current(skip)).is_err() {
+                break;
+            }
+            scanned = scanned.saturating_add(chunk_len.saturating_add(4));
+        }
+    }
+    false
+}
+
 fn extract_folio_range(file_name: &str) -> Option<(u32, u32)> {
-    let stem = file_name.rsplit_once('.').map_or(file_name, |(s, _)| s);
+    let leaf = file_name.rsplit('/').next().unwrap_or(file_name);
+    let stem = leaf.rsplit_once('.').map_or(leaf, |(s, _)| s);
     let mut nums: Vec<u32> = Vec::new();
     let mut cur = String::new();
     for ch in stem.chars() {
@@ -227,6 +321,7 @@ pub fn scan_linked_folder(
     }
 
     let mut candidates: Vec<(String, PathBuf)> = Vec::new();
+    let mut export_subdirs: Vec<(String, PathBuf)> = Vec::new();
     let mut dir_count = 0usize;
     let mut truncated = false;
     for item in dir_iter {
@@ -244,11 +339,54 @@ pub fn scan_linked_folder(
             .to_string_lossy()
             .nfc()
             .collect::<String>();
+        let path = entry.path();
+        if entry.file_type().is_ok_and(|ft| ft.is_dir()) && is_kalem_export_subfolder(&name) {
+            if !is_unsafe_link_or_junction(&path).unwrap_or(true) {
+                export_subdirs.push((name, path));
+            }
+            continue;
+        }
         let is_icloud_stub = name.starts_with('.') && name.ends_with(".icloud");
         if !is_icloud_stub && (name.starts_with('.') || !is_supported_rough_ext(&name)) {
             continue;
         }
-        candidates.push((name, entry.path()));
+        candidates.push((name, path));
+    }
+    export_subdirs.sort_by(|a, b| a.0.cmp(&b.0));
+    for (subdir_name, subdir_path) in export_subdirs {
+        if truncated {
+            break;
+        }
+        if is_unsafe_link_or_junction(&subdir_path).unwrap_or(true) {
+            continue;
+        }
+        let Ok(sub_iter) = std::fs::read_dir(&subdir_path) else {
+            continue;
+        };
+        for item in sub_iter {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(Error::Invalid("scan cancelled".into()));
+            }
+            dir_count += 1;
+            if dir_count > MAX_DIR_ENTRIES {
+                truncated = true;
+                break;
+            }
+            let Ok(entry) = item else { continue };
+            if entry.file_type().is_ok_and(|ft| ft.is_dir()) {
+                continue;
+            }
+            let leaf = entry
+                .file_name()
+                .to_string_lossy()
+                .nfc()
+                .collect::<String>();
+            let is_icloud_stub = leaf.starts_with('.') && leaf.ends_with(".icloud");
+            if !is_icloud_stub && (leaf.starts_with('.') || !is_supported_rough_ext(&leaf)) {
+                continue;
+            }
+            candidates.push((format!("{subdir_name}/{leaf}"), entry.path()));
+        }
     }
     candidates.sort_by(|a, b| a.0.cmp(&b.0));
     if candidates.len() > MAX_IMAGE_FILES {
@@ -407,6 +545,16 @@ fn scan_one_candidate(
             mtime_ms,
         } => (file, size, mtime_ms),
     };
+
+    if has_kalem_export_png_marker(&mut file) {
+        return rejected_pair(
+            entry_index,
+            name,
+            full_path,
+            ScanEntryStatus::Rejected,
+            "kalem_export".into(),
+        );
+    }
 
     if let Some(rec) = record
         && existing_roughs.contains(&rec.asset_path)

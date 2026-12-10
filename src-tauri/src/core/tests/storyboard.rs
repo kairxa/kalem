@@ -9,8 +9,8 @@ use crate::core::model::{
 use crate::core::project::Project;
 use crate::core::storyboard::{
     BlockKind, DiagnosticKind, Newline, RevealStatus, RoughSide, SheetMode, SpreadMeta,
-    SpreadRowKind, SpreadSlot, format_sheet, layout, parse, serialize, serialize_spread_meta,
-    strip_for_ai,
+    SpreadRowKind, SpreadSlot, format_sheet, format_sheet_with_options, layout, parse, serialize,
+    serialize_spread_meta, strip_for_ai,
 };
 
 #[derive(Deserialize)]
@@ -40,6 +40,8 @@ struct Expect {
     layout: ExpectLayout,
     sheet_lettering: String,
     sheet_full: String,
+    sheet_balloons: String,
+    sheet_balloons_sfx: String,
 }
 
 #[derive(Deserialize)]
@@ -261,6 +263,18 @@ fn contract_vectors_match() {
             format_sheet(&doc, &laid, SheetMode::Full),
             case.expect.sheet_full,
             "{}: sheet_full",
+            case.name
+        );
+        assert_eq!(
+            format_sheet_with_options(&doc, &laid, SheetMode::Balloons, false),
+            case.expect.sheet_balloons,
+            "{}: sheet_balloons",
+            case.name
+        );
+        assert_eq!(
+            format_sheet_with_options(&doc, &laid, SheetMode::Balloons, true),
+            case.expect.sheet_balloons_sfx,
+            "{}: sheet_balloons_sfx",
             case.name
         );
     }
@@ -667,17 +681,27 @@ fn storyboard_sheet_save_enforces_txt_strips_markup_and_blocks_internal_paths() 
     p.doc_write(&ch_id, body, &doc.hash).unwrap();
 
     assert!(
-        p.storyboard_sheet_save(&ch_id, SheetMode::Lettering, &root.join("_assets/roughs/x"))
-            .is_err()
+        p.storyboard_sheet_save(
+            &ch_id,
+            SheetMode::Lettering,
+            false,
+            &root.join("_assets/roughs/x"),
+        )
+        .is_err()
     );
     assert!(
-        p.storyboard_sheet_save(&ch_id, SheetMode::Lettering, &root.join("kalem.yaml"))
-            .is_err()
+        p.storyboard_sheet_save(
+            &ch_id,
+            SheetMode::Lettering,
+            false,
+            &root.join("kalem.yaml"),
+        )
+        .is_err()
     );
 
     let out_base = tmp.path().join("chapter-01-lettering");
     let saved = p
-        .storyboard_sheet_save(&ch_id, SheetMode::Lettering, &out_base)
+        .storyboard_sheet_save(&ch_id, SheetMode::Lettering, false, &out_base)
         .unwrap();
     assert!(saved.ends_with(".txt"));
     let txt = std::fs::read_to_string(&saved).unwrap();
@@ -685,4 +709,30 @@ fn storyboard_sheet_save_enforces_txt_strips_markup_and_blocks_internal_paths() 
     assert!(txt.contains("still here."));
     assert!(!txt.contains("**Hold**"));
     assert!(!txt.contains("[wide]"));
+
+    let balloons_doc = p.doc_read(&ch_id).unwrap();
+    p.doc_write(
+        &ch_id,
+        "## Page — Intro\n\n### Panel\n[wide] Rain.\nSFX: BOOM\nREN (soft): **Hold** on\nCAPTION: Later.\n",
+        &balloons_doc.hash,
+    )
+    .unwrap();
+    let balloons_out = tmp.path().join("chapter-01-balloons");
+    let saved_b = p
+        .storyboard_sheet_save(&ch_id, SheetMode::Balloons, false, &balloons_out)
+        .unwrap();
+    let b_txt = std::fs::read_to_string(&saved_b).unwrap();
+    assert_eq!(b_txt, "Hold on\n\nLater.");
+    assert!(!b_txt.contains("Chapter 1"));
+    assert!(!b_txt.contains("PAGE "));
+    assert!(!b_txt.contains("PANEL "));
+
+    let balloons_sfx_out = tmp.path().join("chapter-01-balloons-sfx");
+    let saved_bs = p
+        .storyboard_sheet_save(&ch_id, SheetMode::Balloons, true, &balloons_sfx_out)
+        .unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&saved_bs).unwrap(),
+        "BOOM\n\nHold on\n\nLater."
+    );
 }

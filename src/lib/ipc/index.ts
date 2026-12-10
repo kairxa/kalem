@@ -133,6 +133,9 @@ import type { SheetMode } from './types/SheetMode';
 import type { StoryboardDefaults } from './types/StoryboardDefaults';
 import type { UnusedRoughInfo } from './types/UnusedRoughInfo';
 import type { CombineMode } from './types/CombineMode';
+import type { DrawingExportOptions } from './types/DrawingExportOptions';
+import type { DrawingExportResult } from './types/DrawingExportResult';
+import type { DrawingShareResult } from './types/DrawingShareResult';
 import type { ExportRoughsResult } from './types/ExportRoughsResult';
 import type { SketchAspect } from './types/SketchAspect';
 import type { SketchConflictCopy } from './types/SketchConflictCopy';
@@ -695,8 +698,8 @@ export const ipc = {
     call<UnusedRoughInfo[]>('storyboard_unused_roughs', { exclude }),
   storyboardPruneUnusedRoughs: (paths: string[], exclude: string[]) =>
     call<PruneRoughsResult>('storyboard_prune_unused_roughs', { paths, exclude }),
-  storyboardSheetSave: (docId: string, mode: SheetMode, outPath: string) =>
-    call<string>('storyboard_sheet_save', { docId, mode, outPath }),
+  storyboardSheetSave: (docId: string, mode: SheetMode, outPath: string, includeSfx = false) =>
+    call<string>('storyboard_sheet_save', { docId, mode, includeSfx, outPath }),
   comicExportPdf: (docId: string, options: ComicPdfOptions, outPath: string) =>
     call<ComicPdfResult>('comic_export_pdf', { docId, options, outPath }),
   storyboardSketchRead: (relPath: string) =>
@@ -751,6 +754,30 @@ export const ipc = {
     }),
   storyboardExportRoughsFolder: (docId: string, includeUnderlay: boolean) =>
     call<ExportRoughsResult | null>('storyboard_export_roughs_folder', { docId, includeUnderlay }),
+  storyboardExportDrawingFolder: (
+    docId: string,
+    options: DrawingExportOptions,
+    lang: string | null = null,
+  ) =>
+    call<DrawingExportResult | null>('storyboard_export_drawing_folder', { docId, options, lang }),
+  storyboardExportDrawingPage: (
+    docId: string,
+    blockIndex: number,
+    options: DrawingExportOptions,
+    outPath: string,
+  ) =>
+    call<DrawingExportResult>('storyboard_export_drawing_page', {
+      docId,
+      blockIndex,
+      options,
+      outPath,
+    }),
+  storyboardShareDrawingPage: (
+    docId: string,
+    blockIndex: number,
+    options: DrawingExportOptions,
+  ) =>
+    call<DrawingShareResult>('storyboard_share_drawing_page', { docId, blockIndex, options }),
 } as const;
 
 export function on<T>(name: string, cb: (payload: T) => void): Promise<UnlistenFn> {

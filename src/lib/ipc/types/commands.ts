@@ -163,6 +163,9 @@ export const COMMANDS = [
   "storyboard_sketch_resolve_live",
   "storyboard_sketch_combine_recovery",
   "storyboard_export_roughs_folder",
+  "storyboard_export_drawing_folder",
+  "storyboard_export_drawing_page",
+  "storyboard_share_drawing_page",
 ] as const;
 
 export type CommandName = (typeof COMMANDS)[number];

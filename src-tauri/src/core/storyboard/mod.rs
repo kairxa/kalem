@@ -10,6 +10,7 @@ pub mod scan;
 pub mod sheet;
 pub mod sketch;
 pub mod sketch_merge;
+pub mod sketch_psd;
 pub mod sketch_render;
 
 pub use ast::{
@@ -22,4 +23,4 @@ pub use engine::{
     chapter_end_next, layout,
 };
 pub use scan::{RefreshScanPlan, ScanEntryStatus, ScanEntrySummary};
-pub use sheet::{SheetMode, format_sheet, strip_lettering_markup};
+pub use sheet::{SheetMode, format_sheet, format_sheet_with_options, strip_lettering_markup};

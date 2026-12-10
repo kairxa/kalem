@@ -306,3 +306,87 @@ pub struct ExportRoughsResult {
     pub written: u32,
     pub skipped: u32,
 }
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum DrawingExportFormat {
+    #[default]
+    Psd,
+    Png,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum DrawingExportBackground {
+    #[default]
+    Transparent,
+    WhitePaper,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum DrawingExportSize {
+    #[default]
+    Print300,
+    Screen1600,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum DrawingExportFolderMode {
+    #[default]
+    AddMissing,
+    FreshCopy,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct DrawingExportOptions {
+    pub format: DrawingExportFormat,
+    pub blue_pencil: bool,
+    pub include_guides: bool,
+    pub include_underlay: bool,
+    pub include_empty_pages: bool,
+    pub background: DrawingExportBackground,
+    pub size: DrawingExportSize,
+    pub folder_mode: DrawingExportFolderMode,
+}
+
+impl Default for DrawingExportOptions {
+    fn default() -> Self {
+        Self {
+            format: DrawingExportFormat::Psd,
+            blue_pencil: true,
+            include_guides: true,
+            include_underlay: false,
+            include_empty_pages: true,
+            background: DrawingExportBackground::WhitePaper,
+            size: DrawingExportSize::Print300,
+            folder_mode: DrawingExportFolderMode::AddMissing,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DrawingExportResult {
+    pub output_path: String,
+    pub folder_name: String,
+    pub first_file: Option<String>,
+    pub written: u32,
+    pub existing: u32,
+    pub skipped: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DrawingShareResult {
+    pub file_name: String,
+    pub bytes: u32,
+    pub clamped_to_screen: bool,
+}

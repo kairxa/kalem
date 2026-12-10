@@ -97,6 +97,8 @@ describe('storyboard contract vectors', () => {
 
       expect(formatSheet(doc, laid, 'lettering')).toBe(c.expect.sheet_lettering);
       expect(formatSheet(doc, laid, 'full')).toBe(c.expect.sheet_full);
+      expect(formatSheet(doc, laid, 'balloons', false)).toBe(c.expect.sheet_balloons);
+      expect(formatSheet(doc, laid, 'balloons', true)).toBe(c.expect.sheet_balloons_sfx);
     });
   }
 

@@ -96,7 +96,9 @@
           ]
         },
         "sheet_lettering": "PAGE 1 — Last train\nPANEL 1\nSFX: ZAAAAA (heavy rain)\nREN: The 11:40 isn’t coming.\n\nPAGES 2–3 — The 11:40 arrives\nPANEL 1\nREN (whisper): Neither is she.\nNot even a single headlight.\nCAPTION: That night changed everything.",
-        "sheet_full": "PAGE 1 — Last train\nPANEL 1\n[wide] Empty platform under flickering lamps.\nSFX: ZAAAAA (heavy rain)\nREN: The 11:40 isn’t coming.\n\nPAGES 2–3 — The 11:40 arrives\nPANEL 1\n[reveal] [wide] The train slides past the dark canopy.\nREN (whisper): Neither is she.\nNot even a single headlight.\nCAPTION: That night changed everything."
+        "sheet_full": "PAGE 1 — Last train\nPANEL 1\n[wide] Empty platform under flickering lamps.\nSFX: ZAAAAA (heavy rain)\nREN: The 11:40 isn’t coming.\n\nPAGES 2–3 — The 11:40 arrives\nPANEL 1\n[reveal] [wide] The train slides past the dark canopy.\nREN (whisper): Neither is she.\nNot even a single headlight.\nCAPTION: That night changed everything.",
+        "sheet_balloons": "The 11:40 isn’t coming.\n\nNeither is she.\nNot even a single headlight.\n\nThat night changed everything.",
+        "sheet_balloons_sfx": "ZAAAAA (heavy rain)\n\nThe 11:40 isn’t coming.\n\nNeither is she.\nNot even a single headlight.\n\nThat night changed everything."
       }
     },
     {
@@ -177,7 +179,9 @@
           ]
         },
         "sheet_lettering": "",
-        "sheet_full": "PAGES 3–4 — Straddled\nPANEL 1\n[reveal] Spread reveal on straddle.\n\nPAGE 5 — Four\nPANEL 1\n[reveal] Reveal pushed to trailing slot."
+        "sheet_full": "PAGES 3–4 — Straddled\nPANEL 1\n[reveal] Spread reveal on straddle.\n\nPAGE 5 — Four\nPANEL 1\n[reveal] Reveal pushed to trailing slot.",
+        "sheet_balloons": "",
+        "sheet_balloons_sfx": ""
       }
     },
     {
@@ -241,7 +245,9 @@
           ]
         },
         "sheet_lettering": "",
-        "sheet_full": "PAGE 3 — Opening\nPANEL 1\n[reveal] Opening row cannot pass reveal.\n\nPAGE 4 — Second\nPANEL 1\n[reveal] First turn lands on lead."
+        "sheet_full": "PAGE 3 — Opening\nPANEL 1\n[reveal] Opening row cannot pass reveal.\n\nPAGE 4 — Second\nPANEL 1\n[reveal] First turn lands on lead.",
+        "sheet_balloons": "",
+        "sheet_balloons_sfx": ""
       }
     },
     {
@@ -288,7 +294,9 @@
           ]
         },
         "sheet_lettering": "PAGE 1 — Episode 1\nPANEL 1\nREN: Scroll down.",
-        "sheet_full": "PAGE 1 — Episode 1\nPANEL 1\nREN: Scroll down."
+        "sheet_full": "PAGE 1 — Episode 1\nPANEL 1\nREN: Scroll down.",
+        "sheet_balloons": "Scroll down.",
+        "sheet_balloons_sfx": "Scroll down."
       }
     },
     {
@@ -361,7 +369,9 @@
           ]
         },
         "sheet_lettering": "PAGE 1 — Unicode & Filters\nPANEL 1\nАЛЕКС: Привет.\nΔΗΜΗΤΡΗΣ: Γεια.\n駅員：発車します。\n𠮟：おい！\nPak Budi: Masuk.\n長いナレーション説明文：これはコデックス登録名。",
-        "sheet_full": "PAGE 1 — Unicode & Filters\nPANEL 1\nАЛЕКС: Привет.\nΔΗΜΗΤΡΗΣ: Γεια.\n駅員：発車します。\n𠮟：おい！\nPak Budi: Masuk.\n長いナレーション説明文：これはコデックス登録名。\n駅　員：全角スペースはト書き扱い。\n「駅」：括弧つきはト書き扱い。\n🔥: Emoji is a beat.\nClose-up: Ren's hands.\nNOTE: Remember lighting.\nCATATAN: Cek latar.\n場所：駅のホーム\n背景：夜の雨\n効果音：ザアア\nhttps://example.com/ref\n11:40: Train arrives.\n[^1]: Footnote stays beat.\nREN\\: Escaped colon stays beat.\n> QUOTE: Blockquote stays beat.\n## Page-turn notes"
+        "sheet_full": "PAGE 1 — Unicode & Filters\nPANEL 1\nАЛЕКС: Привет.\nΔΗΜΗΤΡΗΣ: Γεια.\n駅員：発車します。\n𠮟：おい！\nPak Budi: Masuk.\n長いナレーション説明文：これはコデックス登録名。\n駅　員：全角スペースはト書き扱い。\n「駅」：括弧つきはト書き扱い。\n🔥: Emoji is a beat.\nClose-up: Ren's hands.\nNOTE: Remember lighting.\nCATATAN: Cek latar.\n場所：駅のホーム\n背景：夜の雨\n効果音：ザアア\nhttps://example.com/ref\n11:40: Train arrives.\n[^1]: Footnote stays beat.\nREN\\: Escaped colon stays beat.\n> QUOTE: Blockquote stays beat.\n## Page-turn notes",
+        "sheet_balloons": "Привет.\n\nΓεια.\n\n発車します。\n\nおい！\n\nMasuk.\n\nこれはコデックス登録名。",
+        "sheet_balloons_sfx": "Привет.\n\nΓεια.\n\n発車します。\n\nおい！\n\nMasuk.\n\nこれはコデックス登録名。"
       }
     },
     {
@@ -418,7 +428,9 @@
           ]
         },
         "sheet_lettering": "PAGE 1 — Rain\nPANEL 1\nREN: Wait! now good link\nSecond line with bold and code and snake_case_id.",
-        "sheet_full": "PAGE 1 — Rain\nPANEL 1\nREN: Wait! now good link\nSecond line with bold and code and snake_case_id.\nFour spaces is not a continuation."
+        "sheet_full": "PAGE 1 — Rain\nPANEL 1\nREN: Wait! now good link\nSecond line with bold and code and snake_case_id.\nFour spaces is not a continuation.",
+        "sheet_balloons": "Wait! now good link\nSecond line with bold and code and snake_case_id.",
+        "sheet_balloons_sfx": "Wait! now good link\nSecond line with bold and code and snake_case_id."
       }
     },
     {
@@ -459,7 +471,9 @@
           ]
         },
         "sheet_lettering": "",
-        "sheet_full": ""
+        "sheet_full": "",
+        "sheet_balloons": "",
+        "sheet_balloons_sfx": ""
       }
     },
     {
@@ -521,7 +535,9 @@
           ]
         },
         "sheet_lettering": "PAGE 1 — Conflict\nPANEL 1\nREN: Ours.\n\nPANEL 2\nREN: Theirs.",
-        "sheet_full": "PAGE 1 — Conflict\nPANEL 1\nREN: Ours.\n=======\n\nPANEL 2\nREN: Theirs.\n>>>>>>> theirs"
+        "sheet_full": "PAGE 1 — Conflict\nPANEL 1\nREN: Ours.\n=======\n\nPANEL 2\nREN: Theirs.\n>>>>>>> theirs",
+        "sheet_balloons": "Ours.\n\nTheirs.",
+        "sheet_balloons_sfx": "Ours.\n\nTheirs."
       }
     },
     {
@@ -590,7 +606,9 @@
           ]
         },
         "sheet_lettering": "PAGES 1–2 — Edge Cases\nPANEL 1\nREN: Hello there\nfriend ok.\nREN: Indented line 1.\nAYA: Indented line 2.\nREN: Wait\nAYA: What?\nZOë: Gotcha \u0E01\u0E31 and \u0E31_word_\u0E31.",
-        "sheet_full": "PAGES 1–2 — Edge Cases\nPANEL 1\nREN: Hello there\nfriend ok.\nREN: Indented line 1.\nAYA: Indented line 2.\nREN: Wait\nAYA: What?\nZOë: Gotcha \u0E01\u0E31 and \u0E31_word_\u0E31.\nPANEL 1: Not dialogue.\nCLOSE-UP: Hands on hilt.\nINT. STATION: Platform.\nStray `backtick."
+        "sheet_full": "PAGES 1–2 — Edge Cases\nPANEL 1\nREN: Hello there\nfriend ok.\nREN: Indented line 1.\nAYA: Indented line 2.\nREN: Wait\nAYA: What?\nZOë: Gotcha \u0E01\u0E31 and \u0E31_word_\u0E31.\nPANEL 1: Not dialogue.\nCLOSE-UP: Hands on hilt.\nINT. STATION: Platform.\nStray `backtick.",
+        "sheet_balloons": "Hello there\nfriend ok.\n\nIndented line 1.\n\nIndented line 2.\n\nWait\n\nWhat?\n\nGotcha \u0E01\u0E31 and \u0E31_word_\u0E31.",
+        "sheet_balloons_sfx": "Hello there\nfriend ok.\n\nIndented line 1.\n\nIndented line 2.\n\nWait\n\nWhat?\n\nGotcha \u0E01\u0E31 and \u0E31_word_\u0E31."
       }
     }
   ]

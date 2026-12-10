@@ -1,3 +1,4 @@
+pub mod export;
 pub mod prune;
 pub mod sketch;
 
@@ -27,9 +28,10 @@ use crate::core::storyboard::roughs::{
     sketch_id_from_rel_path,
 };
 use crate::core::storyboard::safe_io::{
-    OpenRegularOutcome, norm_path, open_regular_no_follow, validate_linked_folder,
+    OpenRegularOutcome, is_unsafe_link_or_junction, norm_path, open_regular_no_follow,
+    validate_linked_folder,
 };
-use crate::core::storyboard::scan::{HeldScan, ScanEntryStatus};
+use crate::core::storyboard::scan::{HeldScan, ScanEntryStatus, is_kalem_export_subfolder};
 use crate::core::storyboard::{self, config};
 use crate::core::{Error, Result, log};
 
@@ -220,9 +222,11 @@ impl Project {
         &self,
         doc_id: &str,
         mode: storyboard::SheetMode,
+        include_sfx: bool,
         out_path: &Path,
     ) -> Result<String> {
-        self.shared.storyboard_sheet_save(doc_id, mode, out_path)
+        self.shared
+            .storyboard_sheet_save(doc_id, mode, include_sfx, out_path)
     }
 
     pub fn comic_export_pdf(
@@ -386,11 +390,40 @@ impl Shared {
             .and_then(|r| assets::resolve(doc_path, &r.path));
         let page_anchor = block.label.as_deref().map(assets::slug);
 
-        let leaf_os = held
-            .full_path
-            .file_name()
-            .ok_or_else(|| Error::Invalid("invalid source filename".into()))?;
-        let revalidated_path = canon_folder.join(leaf_os);
+        let (revalidated_path, leaf_name) =
+            if let Some((subdir, leaf)) = held.file_name.split_once('/') {
+                if subdir.is_empty()
+                    || leaf.is_empty()
+                    || leaf.contains('/')
+                    || subdir.contains('\\')
+                    || leaf.contains('\\')
+                    || subdir == "."
+                    || subdir == ".."
+                    || leaf == "."
+                    || leaf == ".."
+                    || !is_kalem_export_subfolder(subdir)
+                {
+                    return Err(Error::Invalid("invalid source subfolder path".into()));
+                }
+                let subdir_path = canon_folder.join(subdir);
+                if is_unsafe_link_or_junction(&subdir_path).unwrap_or(true)
+                    || !std::fs::symlink_metadata(&subdir_path)
+                        .map_err(|e| crate::core::fs::io_err(&subdir_path, e))?
+                        .is_dir()
+                {
+                    return Err(Error::Invalid(format!(
+                        "source subfolder {} is no longer a safe directory",
+                        subdir
+                    )));
+                }
+                (subdir_path.join(leaf), leaf)
+            } else {
+                let leaf_os = held
+                    .full_path
+                    .file_name()
+                    .ok_or_else(|| Error::Invalid("invalid source filename".into()))?;
+                (canon_folder.join(leaf_os), held.file_name.as_str())
+            };
         let opened = open_regular_no_follow(&revalidated_path, MAX_INPUT)
             .map_err(|e| crate::core::fs::io_err(&revalidated_path, e))?;
         let mut file = match opened {
@@ -423,7 +456,7 @@ impl Shared {
         let prepared = if already_present {
             None
         } else {
-            Some(prepare_rough(&held.file_name, &raw)?)
+            Some(prepare_rough(leaf_name, &raw)?)
         };
 
         Ok(PreparedRefreshItem {
@@ -582,6 +615,7 @@ impl Shared {
         &self,
         doc_id: &str,
         mode: storyboard::SheetMode,
+        include_sfx: bool,
         out_path: &Path,
     ) -> Result<String> {
         let ctx = self.storyboard_export_ctx(doc_id)?;
@@ -602,8 +636,8 @@ impl Shared {
             ctx.first_folio,
             None,
         );
-        let content = storyboard::format_sheet(&parsed, &laid, mode);
-        let text = if ctx.title.trim().is_empty() {
+        let content = storyboard::format_sheet_with_options(&parsed, &laid, mode, include_sfx);
+        let text = if mode == storyboard::SheetMode::Balloons || ctx.title.trim().is_empty() {
             content
         } else {
             format!("{}\n\n{content}", ctx.title)

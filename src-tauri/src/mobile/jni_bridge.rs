@@ -1,35 +1,27 @@
+use std::sync::OnceLock;
+
 use jni::JNIEnv;
-#[cfg(feature = "sync")]
 use jni::JavaVM;
-use jni::objects::JClass;
 #[cfg(feature = "sync")]
-use jni::objects::{GlobalRef, JObject, JString, JValue};
+use jni::objects::JString;
+use jni::objects::{GlobalRef, JClass, JObject, JValue};
 use jni::sys::jboolean;
 #[cfg(feature = "sync")]
 use kalem_sync_engine::crypto::secret::Zeroizing;
-#[cfg(feature = "sync")]
-use std::sync::OnceLock;
 
+static BRIDGE_CLASS: OnceLock<GlobalRef> = OnceLock::new();
 #[cfg(feature = "sync")]
-struct BridgeClasses {
-    bridge: GlobalRef,
-    keystore: GlobalRef,
-}
+static KEYSTORE_CLASS: OnceLock<GlobalRef> = OnceLock::new();
 
-#[cfg(feature = "sync")]
-static CLASSES: OnceLock<BridgeClasses> = OnceLock::new();
-
-#[cfg(feature = "sync")]
 fn clear_exception(env: &mut JNIEnv<'_>) {
     if env.exception_check().unwrap_or(false) {
         let _ = env.exception_clear();
     }
 }
 
-#[cfg(feature = "sync")]
 fn with_android_context<T, F>(f: F) -> Result<T, String>
 where
-    F: FnOnce(&mut JNIEnv<'_>, &JObject<'_>, &BridgeClasses) -> Result<T, String>,
+    F: FnOnce(&mut JNIEnv<'_>, &JObject<'_>) -> Result<T, String>,
 {
     let android = ndk_context::android_context();
     let vm_ptr = android.vm();
@@ -44,9 +36,8 @@ where
         .map_err(|_| "jni_attach_failed")?;
     // SAFETY: tao registers an applicationContext GlobalRef in ndk_context for the process lifetime.
     let context = unsafe { JObject::from_raw(ctx_ptr.cast()) };
-    let classes = resolve_classes(&mut env, &context)?;
     let result = env.with_local_frame(16, |env| {
-        let outcome = f(env, &context, classes);
+        let outcome = f(env, &context);
         clear_exception(env);
         Ok::<Result<T, String>, jni::errors::Error>(outcome)
     });
@@ -57,39 +48,6 @@ where
     }
 }
 
-#[cfg(feature = "sync")]
-fn resolve_classes(
-    env: &mut JNIEnv<'_>,
-    context: &JObject<'_>,
-) -> Result<&'static BridgeClasses, String> {
-    if let Some(classes) = CLASSES.get() {
-        return Ok(classes);
-    }
-    let loaded = env.with_local_frame(16, |env| {
-        let outcome = (|| -> Result<BridgeClasses, String> {
-            let loader = env
-                .call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
-                .and_then(|v| v.l())
-                .map_err(|_| "classloader_failed".to_owned())?;
-            let bridge = load_global_class(env, &loader, "ink.kalem.KalemBridge")?;
-            let keystore = load_global_class(env, &loader, "ink.kalem.KalemKeystore")?;
-            Ok(BridgeClasses { bridge, keystore })
-        })();
-        clear_exception(env);
-        Ok::<Result<BridgeClasses, String>, jni::errors::Error>(outcome)
-    });
-    clear_exception(env);
-    let loaded = match loaded {
-        Ok(inner) => inner?,
-        Err(_) => return Err("classloader_frame_failed".into()),
-    };
-    let _ = CLASSES.set(loaded);
-    CLASSES
-        .get()
-        .ok_or_else(|| "class_cache_unavailable".to_owned())
-}
-
-#[cfg(feature = "sync")]
 fn load_global_class(
     env: &mut JNIEnv<'_>,
     loader: &JObject<'_>,
@@ -111,6 +69,86 @@ fn load_global_class(
         .map_err(|_| "global_ref_failed".to_owned())
 }
 
+fn resolve_cached_class(
+    slot: &'static OnceLock<GlobalRef>,
+    env: &mut JNIEnv<'_>,
+    context: &JObject<'_>,
+    name: &str,
+) -> Result<&'static GlobalRef, String> {
+    if let Some(cls) = slot.get() {
+        return Ok(cls);
+    }
+    let loaded = env.with_local_frame(16, |env| {
+        let outcome = (|| -> Result<GlobalRef, String> {
+            let loader = env
+                .call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
+                .and_then(|v| v.l())
+                .map_err(|_| "classloader_failed".to_owned())?;
+            load_global_class(env, &loader, name)
+        })();
+        clear_exception(env);
+        Ok::<Result<GlobalRef, String>, jni::errors::Error>(outcome)
+    });
+    clear_exception(env);
+    let loaded = match loaded {
+        Ok(inner) => inner?,
+        Err(_) => return Err("classloader_frame_failed".into()),
+    };
+    let _ = slot.set(loaded);
+    slot.get()
+        .ok_or_else(|| "class_cache_unavailable".to_owned())
+}
+
+fn resolve_bridge_class(
+    env: &mut JNIEnv<'_>,
+    context: &JObject<'_>,
+) -> Result<&'static GlobalRef, String> {
+    resolve_cached_class(&BRIDGE_CLASS, env, context, "ink.kalem.KalemBridge")
+}
+
+#[cfg(feature = "sync")]
+fn resolve_keystore_class(
+    env: &mut JNIEnv<'_>,
+    context: &JObject<'_>,
+) -> Result<&'static GlobalRef, String> {
+    resolve_cached_class(&KEYSTORE_CLASS, env, context, "ink.kalem.KalemKeystore")
+}
+
+pub(crate) fn share_file(path: &str, mime: &str, title: &str) -> Result<(), String> {
+    with_android_context(|env, context| {
+        let bridge = resolve_bridge_class(env, context)?;
+        let jpath = env
+            .new_string(path)
+            .map_err(|_| "jni_string_failed".to_owned())?;
+        let jmime = env
+            .new_string(mime)
+            .map_err(|_| "jni_string_failed".to_owned())?;
+        let jtitle = env
+            .new_string(title)
+            .map_err(|_| "jni_string_failed".to_owned())?;
+        let cls = <&JClass>::from(bridge.as_obj());
+        let ok = env
+            .call_static_method(
+                cls,
+                "shareFile",
+                "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z",
+                &[
+                    JValue::Object(context),
+                    JValue::Object(&jpath),
+                    JValue::Object(&jmime),
+                    JValue::Object(&jtitle),
+                ],
+            )
+            .and_then(|v| v.z())
+            .map_err(|_| "share_failed".to_owned())?;
+        if ok {
+            Ok(())
+        } else {
+            Err("share_failed".into())
+        }
+    })
+}
+
 #[cfg(feature = "sync")]
 fn read_jstring(env: &mut JNIEnv<'_>, obj: JObject<'_>) -> Result<String, String> {
     if obj.is_null() {
@@ -124,9 +162,10 @@ fn read_jstring(env: &mut JNIEnv<'_>, obj: JObject<'_>) -> Result<String, String
 
 #[cfg(feature = "sync")]
 pub(crate) fn open_in_browser(url: &str) -> Result<(), String> {
-    with_android_context(|env, context, classes| {
+    with_android_context(|env, context| {
+        let bridge = resolve_bridge_class(env, context)?;
         let jurl = env.new_string(url).map_err(|_| "the browser didn't open")?;
-        let cls = <&JClass>::from(classes.bridge.as_obj());
+        let cls = <&JClass>::from(bridge.as_obj());
         let ok = env
             .call_static_method(
                 cls,
@@ -146,8 +185,9 @@ pub(crate) fn open_in_browser(url: &str) -> Result<(), String> {
 
 #[cfg(feature = "sync")]
 pub(crate) fn start_network_monitor() -> bool {
-    with_android_context(|env, context, classes| {
-        let cls = <&JClass>::from(classes.bridge.as_obj());
+    with_android_context(|env, context| {
+        let bridge = resolve_bridge_class(env, context)?;
+        let cls = <&JClass>::from(bridge.as_obj());
         env.call_static_method(
             cls,
             "startNetworkMonitor",
@@ -162,14 +202,15 @@ pub(crate) fn start_network_monitor() -> bool {
 
 #[cfg(feature = "sync")]
 pub(crate) fn keystore_get(service: &str, user: &str) -> Result<Option<Zeroizing<String>>, String> {
-    let reply = with_android_context(|env, context, classes| {
+    let reply = with_android_context(|env, context| {
+        let keystore = resolve_keystore_class(env, context)?;
         let jservice = env
             .new_string(service)
             .map_err(|_| "jni_string_failed".to_owned())?;
         let juser = env
             .new_string(user)
             .map_err(|_| "jni_string_failed".to_owned())?;
-        let cls = <&JClass>::from(classes.keystore.as_obj());
+        let cls = <&JClass>::from(keystore.as_obj());
         let obj = env
             .call_static_method(
                 cls,
@@ -190,7 +231,8 @@ pub(crate) fn keystore_get(service: &str, user: &str) -> Result<Option<Zeroizing
 
 #[cfg(feature = "sync")]
 pub(crate) fn keystore_set(service: &str, user: &str, secret: &str) -> Result<(), String> {
-    let reply = with_android_context(|env, context, classes| {
+    let reply = with_android_context(|env, context| {
+        let keystore = resolve_keystore_class(env, context)?;
         let jservice = env
             .new_string(service)
             .map_err(|_| "jni_string_failed".to_owned())?;
@@ -200,7 +242,7 @@ pub(crate) fn keystore_set(service: &str, user: &str, secret: &str) -> Result<()
         let jsecret = env
             .new_string(secret)
             .map_err(|_| "jni_string_failed".to_owned())?;
-        let cls = <&JClass>::from(classes.keystore.as_obj());
+        let cls = <&JClass>::from(keystore.as_obj());
         let obj = env
             .call_static_method(
                 cls,
@@ -222,14 +264,15 @@ pub(crate) fn keystore_set(service: &str, user: &str, secret: &str) -> Result<()
 
 #[cfg(feature = "sync")]
 pub(crate) fn keystore_delete(service: &str, user: &str) -> Result<(), String> {
-    let reply = with_android_context(|env, context, classes| {
+    let reply = with_android_context(|env, context| {
+        let keystore = resolve_keystore_class(env, context)?;
         let jservice = env
             .new_string(service)
             .map_err(|_| "jni_string_failed".to_owned())?;
         let juser = env
             .new_string(user)
             .map_err(|_| "jni_string_failed".to_owned())?;
-        let cls = <&JClass>::from(classes.keystore.as_obj());
+        let cls = <&JClass>::from(keystore.as_obj());
         let obj = env
             .call_static_method(
                 cls,

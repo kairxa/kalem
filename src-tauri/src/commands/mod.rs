@@ -245,6 +245,9 @@ commands![
     storyboard::storyboard_sketch_resolve_live,
     storyboard::storyboard_sketch_combine_recovery,
     storyboard::storyboard_export_roughs_folder,
+    storyboard::storyboard_export_drawing_folder,
+    storyboard::storyboard_export_drawing_page,
+    storyboard::storyboard_share_drawing_page,
   ],
   ai: [
     ai::ai_overview,

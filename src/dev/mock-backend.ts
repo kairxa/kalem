@@ -20,6 +20,9 @@ import type { SheetMode } from '../lib/ipc/types/SheetMode';
 import type { StoryboardDefaults } from '../lib/ipc/types/StoryboardDefaults';
 import type { UnusedRoughInfo } from '../lib/ipc/types/UnusedRoughInfo';
 import type { CombineMode } from '../lib/ipc/types/CombineMode';
+import type { DrawingExportOptions } from '../lib/ipc/types/DrawingExportOptions';
+import type { DrawingExportResult } from '../lib/ipc/types/DrawingExportResult';
+import type { DrawingShareResult } from '../lib/ipc/types/DrawingShareResult';
 import type { ExportRoughsResult } from '../lib/ipc/types/ExportRoughsResult';
 import type { SketchAspect } from '../lib/ipc/types/SketchAspect';
 import type { SketchCreated } from '../lib/ipc/types/SketchCreated';
@@ -607,7 +610,7 @@ const MUTATING = new Set([
   'project_storyboard_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_roughs_folder', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_roughs_folder', 'storyboard_export_drawing_folder', 'storyboard_export_drawing_page', 'storyboard_share_drawing_page', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1692,7 +1695,12 @@ export class MockBackend {
           (a.exclude as string[]) ?? [],
         );
       case 'storyboard_sheet_save':
-        return this.storyboardSheetSave(s('docId'), a.mode as SheetMode, s('outPath'));
+        return this.storyboardSheetSave(
+          s('docId'),
+          a.mode as SheetMode,
+          s('outPath'),
+          Boolean(a.includeSfx),
+        );
       case 'comic_export_pdf':
         return this.comicExportPdf(s('docId'), a.options as ComicPdfOptions, s('outPath'));
       case 'storyboard_sketch_read':
@@ -1732,6 +1740,25 @@ export class MockBackend {
         );
       case 'storyboard_export_roughs_folder':
         return this.storyboardExportRoughsFolder(s('docId'), Boolean(a.includeUnderlay));
+      case 'storyboard_export_drawing_folder':
+        return this.storyboardExportDrawingFolder(
+          s('docId'),
+          a.options as DrawingExportOptions,
+          typeof a.lang === 'string' ? a.lang : null,
+        );
+      case 'storyboard_export_drawing_page':
+        return this.storyboardExportDrawingPage(
+          s('docId'),
+          Number(a.blockIndex),
+          a.options as DrawingExportOptions,
+          s('outPath'),
+        );
+      case 'storyboard_share_drawing_page':
+        return this.storyboardShareDrawingPage(
+          s('docId'),
+          Number(a.blockIndex),
+          a.options as DrawingExportOptions,
+        );
       case 'plotlines_set':
         return this.plotlinesSet(a.plotlines as PlotlineDef[]);
       case 'plot_set':
@@ -2902,7 +2929,12 @@ export class MockBackend {
     return { deleted, kept, skipped, history_on: histOn, checkpoint: null };
   }
 
-  private storyboardSheetSave(docId: string, mode: SheetMode, outPath: string): string {
+  private storyboardSheetSave(
+    docId: string,
+    mode: SheetMode,
+    outPath: string,
+    includeSfx = false,
+  ): string {
     const p = this.need();
     const n = this.node(p, docId);
     if (!isAbsolutePath(outPath)) throw err('invalid', `the path must be absolute: ${outPath}`);
@@ -2925,7 +2957,9 @@ export class MockBackend {
       .flatMap((e) => [e.title, ...e.aliases.filter((a) => !a.disabled).map((a) => a.text)]);
     const parsed = parseStoryboard(n.body, codexNames);
     const laid = layoutStoryboard(parsed, format, firstSide, firstFolio, null);
-    const text = formatSheet(parsed, laid, mode);
+    const content = formatSheet(parsed, laid, mode, includeSfx);
+    const text =
+      mode === 'balloons' || !bn.title.trim() ? content : `${bn.title}\n\n${content}`;
     this.hostFiles.set(finalPath, { b64: encodeBase64(new TextEncoder().encode(text)), large: false });
     return finalPath;
   }
@@ -3370,6 +3404,163 @@ export class MockBackend {
       written: 0,
       skipped: 0,
     };
+  }
+
+  private drawingFolioFileName(
+    folioStart: number,
+    folioEnd: number,
+    pad: number,
+    format: DrawingExportOptions['format'],
+  ): string {
+    const f0 = String(folioStart).padStart(pad, '0');
+    const f1 = String(folioEnd).padStart(pad, '0');
+    const stem = folioStart === folioEnd ? `p${f0}` : `p${f0}-${f1}`;
+    return format === 'psd' ? `${stem}.psd` : `${stem}-rough.png`;
+  }
+
+  private storyboardExportDrawingFolder(
+    docId: string,
+    options: DrawingExportOptions,
+    lang: string | null,
+  ): DrawingExportResult | null {
+    const p = this.need();
+    const n = this.node(p, docId);
+    const bn = this.binderNode(p, docId);
+    const parent = this.dialogResults.shift();
+    if (typeof parent !== 'string' || !parent) return null;
+    if (parent === p.root || parent.startsWith(`${p.root}/`) || parent === '/') {
+      throw err('invalid', 'Choose a folder inside your home directory, outside this Kalem project');
+    }
+    const defaults = p.info.storyboard;
+    const format: ComicFormat = bn.comic?.format ?? defaults?.format ?? 'manga';
+    const firstSide: PageSide =
+      bn.comic?.first_page_side ?? defaults?.first_page_side ?? (format === 'manga' ? 'left' : 'right');
+    const firstFolio = bn.comic?.first_folio ?? 1;
+    const parsed = parseStoryboard(n.body, []);
+    const laid = layoutStoryboard(parsed, format, firstSide, firstFolio, null);
+    const isId = (lang ?? p.info.lang).toLowerCase() === 'id';
+    const cleanTitle = bn.title.replace(/[/\\:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
+    const baseTitle = cleanTitle || (isId ? 'Bab' : 'Chapter');
+    const suffix = options.format === 'psd' ? 'PSDs' : isId ? 'Draf' : 'Roughs';
+    const folderName = `${baseTitle} - ${suffix}`;
+    const outDir = `${parent.replace(/\/+$/, '')}/${folderName}`;
+
+    const slots: Array<{ blockIndex: number; f0: number; f1: number }> = [];
+    let maxFolio = 10;
+    for (const row of laid.rows) {
+      for (const slot of row.slots) {
+        if (slot.kind !== 'block') continue;
+        const blk = parsed.blocks[slot.block_index];
+        if (!blk || blk.kind === 'blank') continue;
+        maxFolio = Math.max(maxFolio, slot.folio_end);
+        if (blk.rough || options.include_empty_pages) {
+          slots.push({ blockIndex: slot.block_index, f0: slot.folio_start, f1: slot.folio_end });
+        }
+      }
+    }
+    if (slots.length === 0) throw err('invalid', 'nothing_to_export');
+    const pad = String(maxFolio).length;
+    let written = 0;
+    let existing = 0;
+    let firstWritten: string | null = null;
+    let firstExisting: string | null = null;
+    for (const sl of slots) {
+      const fname = this.drawingFolioFileName(sl.f0, sl.f1, pad, options.format);
+      const fullPath = `${outDir}/${fname}`;
+      if (options.folder_mode === 'add_missing' && this.hostFiles.has(fullPath)) {
+        existing += 1;
+        firstExisting ??= fullPath;
+      } else {
+        this.hostFiles.set(fullPath, { b64: encodeBase64(new Uint8Array([56, 66, 80, 83])), large: false });
+        written += 1;
+        firstWritten ??= fullPath;
+      }
+    }
+    return {
+      output_path: outDir,
+      folder_name: folderName,
+      first_file: firstWritten ?? firstExisting,
+      written,
+      existing,
+      skipped: 0,
+    };
+  }
+
+  private storyboardExportDrawingPage(
+    docId: string,
+    blockIndex: number,
+    options: DrawingExportOptions,
+    outPath: string,
+  ): DrawingExportResult {
+    const p = this.need();
+    const n = this.node(p, docId);
+    if (!isAbsolutePath(outPath)) throw err('invalid', `the path must be absolute: ${outPath}`);
+    if (insideProject(outPath, p.root)) {
+      throw err('invalid', 'Choose a folder inside your home directory, outside this Kalem project');
+    }
+    const parsed = parseStoryboard(n.body, []);
+    const blk = parsed.blocks[blockIndex];
+    if (!blk) throw err('not_found', `page block ${blockIndex}`);
+    if (blk.kind === 'blank') throw err('invalid', 'cannot export a blank spacer page');
+    if (!blk.rough && !options.include_empty_pages) throw err('invalid', 'nothing_to_export');
+    const ext = options.format === 'psd' ? '.psd' : '.png';
+    const finalPath = outPath.toLowerCase().endsWith(ext) ? outPath : `${outPath}${ext}`;
+    if (insideProject(finalPath, p.root)) {
+      throw err('invalid', 'Choose a folder inside your home directory, outside this Kalem project');
+    }
+    this.hostFiles.set(finalPath, { b64: encodeBase64(new Uint8Array([56, 66, 80, 83])), large: false });
+    const leaf = finalPath.split(/[\\/]/).pop() ?? finalPath;
+    return {
+      output_path: finalPath,
+      folder_name: leaf,
+      first_file: finalPath,
+      written: 1,
+      existing: 0,
+      skipped: 0,
+    };
+  }
+
+  private storyboardShareDrawingPage(
+    docId: string,
+    blockIndex: number,
+    options: DrawingExportOptions,
+  ): DrawingShareResult {
+    const p = this.need();
+    const n = this.node(p, docId);
+    const bn = this.binderNode(p, docId);
+    const defaults = p.info.storyboard;
+    const format: ComicFormat = bn.comic?.format ?? defaults?.format ?? 'manga';
+    const firstSide: PageSide =
+      bn.comic?.first_page_side ?? defaults?.first_page_side ?? (format === 'manga' ? 'left' : 'right');
+    const firstFolio = bn.comic?.first_folio ?? 1;
+    const parsed = parseStoryboard(n.body, []);
+    const laid = layoutStoryboard(parsed, format, firstSide, firstFolio, null);
+    const blk = parsed.blocks[blockIndex];
+    if (!blk) throw err('not_found', `page block ${blockIndex}`);
+    if (blk.kind === 'blank' || !blk.rough) throw err('invalid', 'nothing_to_export');
+    let f0 = blockIndex + 1;
+    let f1 = blockIndex + 1;
+    let maxFolio = 10;
+    for (const row of laid.rows) {
+      for (const slot of row.slots) {
+        if (slot.kind !== 'block') continue;
+        maxFolio = Math.max(maxFolio, slot.folio_end);
+        if (slot.block_index === blockIndex) {
+          f0 = slot.folio_start;
+          f1 = slot.folio_end;
+        }
+      }
+    }
+    const fileName = this.drawingFolioFileName(f0, f1, String(maxFolio).length, options.format);
+    const rel = blk.rough.path.replace(/^\.\.\//, '');
+    const skRaw = this.sketchStore.get(`${p.root}::${rel}`);
+    const sk = skRaw ? (JSON.parse(skRaw) as SketchDoc) : null;
+    const clamped =
+      blk.kind === 'spread' &&
+      options.include_underlay &&
+      Boolean(sk?.underlay) &&
+      options.size === 'print300';
+    return { file_name: fileName, bytes: 4096, clamped_to_screen: clamped };
   }
 
   stageSyncDownload(root: string, title: string, projectId: string | null): boolean {

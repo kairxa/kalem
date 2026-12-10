@@ -1,8 +1,9 @@
-import type { ScriptLine, StoryboardDoc } from './ast';
+import type { PageBlock, ScriptLine, StoryboardDoc } from './ast';
 import type { SpreadLayout } from './engine';
 import { trimAsciiWs, trimEndAsciiWs } from './mask';
+import type { SheetMode } from '../ipc/types/SheetMode';
 
-export type SheetMode = 'lettering' | 'full';
+export type { SheetMode } from '../ipc/types/SheetMode';
 
 const RE_ALNUM = /[\p{Alphabetic}\p{N}]/u;
 
@@ -215,7 +216,11 @@ export function stripLetteringMarkup(input: string): string {
     .join('\n');
 }
 
-export function formatLineForSheet(line: ScriptLine, mode: SheetMode): string | null {
+export function formatLineForSheet(
+  line: ScriptLine,
+  mode: SheetMode,
+  includeSfx = false,
+): string | null {
   if (line.kind === 'blank' || line.kind === 'masked') return null;
   if (line.kind === 'beat') {
     if (mode !== 'full') return null;
@@ -225,11 +230,26 @@ export function formatLineForSheet(line: ScriptLine, mode: SheetMode): string | 
   }
   const clean = stripLetteringMarkup(line.text);
   if (!clean) return null;
+  if (mode === 'balloons') {
+    if (line.kind === 'sfx') return includeSfx ? clean : null;
+    return clean;
+  }
   if (line.kind === 'caption') return `CAPTION: ${clean}`;
   if (line.kind === 'sfx') return `SFX: ${clean}`;
   const speaker = line.speaker ?? '';
   const sep = line.delimiter === '：' ? '：' : ': ';
   return line.modifier ? `${speaker} (${line.modifier})${sep}${clean}` : `${speaker}${sep}${clean}`;
+}
+
+export function formatPageSheet(block: PageBlock, mode: SheetMode, includeSfx = false): string {
+  const lines: string[] = [];
+  for (const p of block.panels) {
+    for (const ln of p.lines) {
+      const formatted = formatLineForSheet(ln, mode, includeSfx);
+      if (formatted !== null) lines.push(formatted);
+    }
+  }
+  return lines.join(mode === 'balloons' ? '\n\n' : '\n');
 }
 
 function buildBlockFolios(doc: StoryboardDoc, layout: SpreadLayout): [number, number][] {
@@ -244,7 +264,24 @@ function buildBlockFolios(doc: StoryboardDoc, layout: SpreadLayout): [number, nu
   return blockFolios;
 }
 
-export function formatSheet(doc: StoryboardDoc, layout: SpreadLayout, mode: SheetMode): string {
+function formatBalloonsSheet(doc: StoryboardDoc, includeSfx: boolean): string {
+  const balloons: string[] = [];
+  for (const block of doc.blocks) {
+    if (block.kind === 'blank') continue;
+    const page = formatPageSheet(block, 'balloons', includeSfx);
+    if (page) balloons.push(page);
+  }
+  return balloons.join('\n\n');
+}
+
+export function formatSheet(
+  doc: StoryboardDoc,
+  layout: SpreadLayout,
+  mode: SheetMode,
+  includeSfx = false,
+): string {
+  if (mode === 'balloons') return formatBalloonsSheet(doc, includeSfx);
+
   const blockFolios = buildBlockFolios(doc, layout);
   const sections: string[] = [];
 
@@ -257,7 +294,7 @@ export function formatSheet(doc: StoryboardDoc, layout: SpreadLayout, mode: Shee
     const panelChunks: string[] = [];
     for (let pIdx = 0; pIdx < block.panels.length; pIdx++) {
       const outLines = block.panels[pIdx].lines
-        .map((l) => formatLineForSheet(l, mode))
+        .map((l) => formatLineForSheet(l, mode, includeSfx))
         .filter((s): s is string => s !== null);
       if (outLines.length > 0) panelChunks.push(`PANEL ${pIdx + 1}\n${outLines.join('\n')}`);
     }

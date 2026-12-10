@@ -1037,3 +1037,188 @@ fn sync_prune_deletes_cleanly_on_history_peer_and_e6_measures_churn() {
         live_total, live_history_extra, churn_20x
     );
 }
+
+#[test]
+fn scan_skips_kalem_export_marker_accepts_edited_and_scans_export_subfolders() {
+    use crate::core::storyboard::sketch_render::inject_png_metadata;
+
+    let (tmp, _root, mut proj, ch_id) = open_comic_project();
+    let store_base = store_dir(tmp.path(), None);
+    let linked = tmp.path().join("linked-drawing");
+    std::fs::create_dir_all(&linked).unwrap();
+
+    let body = concat!(
+        "## Page — One\n\n### Panel\nBeat 1.\n\n",
+        "## Page — Two\n\n### Panel\nBeat 2.\n\n",
+        "## Page — Three\n\n### Panel\nBeat 3.\n\n",
+        "## Spread — FourFive\n\n### Panel\nBeat 4-5.\n\n",
+        "## Page — Six\n\n### Panel\nBeat 6.\n\n",
+        "## Page — Seven\n\n### Panel\nBeat 7.\n",
+    );
+    write_doc(&mut proj, &ch_id, body);
+
+    let plain_png = make_rgba_png(300, 420, [30, 40, 50, 255]);
+    let kalem_png = inject_png_metadata(&plain_png, 300).unwrap();
+    let edited_png = make_rgba_png(300, 420, [60, 70, 80, 255]);
+    let scanned_jpg = make_rgb_jpeg(300, 420, [90, 100, 110]);
+    let spread_jpeg = make_rgb_jpeg(600, 420, [110, 90, 80]);
+    let sub_p6_png = make_rgba_png(300, 420, [120, 130, 140, 255]);
+
+    std::fs::write(linked.join("p01-rough.png"), &kalem_png).unwrap();
+    std::fs::write(linked.join("p01-renamed.png"), &kalem_png).unwrap();
+    std::fs::write(linked.join("p01.png"), &plain_png).unwrap();
+    std::fs::write(linked.join("p02-rough.png"), &edited_png).unwrap();
+    std::fs::write(linked.join("p03-rough.jpg"), &scanned_jpg).unwrap();
+    std::fs::write(linked.join("p04-05-rough.jpeg"), &spread_jpeg).unwrap();
+    std::fs::write(linked.join("p01.psd"), b"8BPSdummy").unwrap();
+
+    let psd_subdir = linked.join("Chapter 2 - PSDs");
+    std::fs::create_dir_all(&psd_subdir).unwrap();
+    std::fs::write(psd_subdir.join("p06.png"), &sub_p6_png).unwrap();
+    std::fs::write(psd_subdir.join("p06.psd"), b"8BPSdummy").unwrap();
+    let grandchild = psd_subdir.join("nested");
+    std::fs::create_dir_all(&grandchild).unwrap();
+    std::fs::write(grandchild.join("p07.png"), &plain_png).unwrap();
+
+    #[cfg(unix)]
+    {
+        let external_target = tmp.path().join("ext-target");
+        std::fs::create_dir_all(&external_target).unwrap();
+        std::fs::write(external_target.join("p07.png"), &plain_png).unwrap();
+        std::os::unix::fs::symlink(&external_target, linked.join("Evil - Roughs")).unwrap();
+    }
+
+    let snap = proj.storyboard_scan_snapshot(&ch_id).unwrap();
+    let parsed = parse(&snap.body, &[]);
+    let laid = layout(
+        &parsed,
+        snap.format,
+        snap.first_page_side,
+        snap.first_folio,
+        None,
+    );
+    let cancel = Arc::new(AtomicBool::new(false));
+    let (plan, held) = scan_linked_folder(
+        "s-draw".into(),
+        1,
+        &ch_id,
+        &snap.doc_path,
+        &linked,
+        &parsed,
+        &laid,
+        None,
+        &snap.existing_roughs,
+        &cancel,
+        |_, _| {},
+    )
+    .unwrap();
+
+    let by_name = |n: &str| plan.entries.iter().find(|e| e.file_name == n);
+    assert!(by_name("p01.psd").is_none());
+    assert!(by_name("Chapter 2 - PSDs/p06.psd").is_none());
+    assert!(by_name("Chapter 2 - PSDs/nested/p07.png").is_none());
+    assert!(by_name("Evil - Roughs/p07.png").is_none());
+
+    let e_kalem = by_name("p01-rough.png").unwrap();
+    assert_eq!(e_kalem.status, ScanEntryStatus::Rejected);
+    assert_eq!(e_kalem.reason.as_deref(), Some("kalem_export"));
+
+    let e_renamed = by_name("p01-renamed.png").unwrap();
+    assert_eq!(e_renamed.status, ScanEntryStatus::Rejected);
+    assert_eq!(e_renamed.reason.as_deref(), Some("kalem_export"));
+
+    let e_p1 = by_name("p01.png").unwrap();
+    assert_eq!(e_p1.status, ScanEntryStatus::Matched);
+    assert_eq!(e_p1.target_block_index, Some(0));
+
+    let e_p2 = by_name("p02-rough.png").unwrap();
+    assert_eq!(e_p2.status, ScanEntryStatus::Matched);
+    assert_eq!(e_p2.target_block_index, Some(1));
+
+    let e_p3 = by_name("p03-rough.jpg").unwrap();
+    assert_eq!(e_p3.status, ScanEntryStatus::Matched);
+    assert_eq!(e_p3.target_block_index, Some(2));
+
+    let e_spread = by_name("p04-05-rough.jpeg").unwrap();
+    assert_eq!(e_spread.status, ScanEntryStatus::Matched);
+    assert_eq!(e_spread.target_block_index, Some(3));
+
+    let e_sub = by_name("Chapter 2 - PSDs/p06.png").unwrap();
+    assert_eq!(e_sub.status, ScanEntryStatus::Matched);
+    assert_eq!(e_sub.target_block_index, Some(4));
+
+    let applied = proj
+        .storyboard_apply_refresh(
+            &ch_id,
+            &held,
+            &[RefreshDecision {
+                entry_index: e_sub.entry_index,
+                target_block_index: 4,
+            }],
+            1,
+        )
+        .unwrap();
+    assert_eq!(applied.replacements.len(), 1);
+    let rep = &applied.replacements[0];
+    assert!(
+        rep.new_asset_path.starts_with("_assets/roughs/p06-"),
+        "stored rough slug should use leaf filename, got {}",
+        rep.new_asset_path
+    );
+    proj.storyboard_commit_refresh(&applied.token, 1, &store_base)
+        .unwrap();
+
+    #[cfg(unix)]
+    {
+        let swap_target = tmp.path().join("swapped-dir");
+        std::fs::create_dir_all(&swap_target).unwrap();
+        std::fs::write(swap_target.join("p06.png"), &sub_p6_png).unwrap();
+        std::fs::remove_dir_all(&psd_subdir).unwrap();
+        std::os::unix::fs::symlink(&swap_target, &psd_subdir).unwrap();
+        let err = proj.storyboard_apply_refresh(
+            &ch_id,
+            &held,
+            &[RefreshDecision {
+                entry_index: e_sub.entry_index,
+                target_block_index: 4,
+            }],
+            1,
+        );
+        assert!(
+            err.is_err(),
+            "TOCTOU symlink swap of export subdir must be refused"
+        );
+        std::fs::remove_file(&psd_subdir).unwrap();
+        std::fs::create_dir_all(&psd_subdir).unwrap();
+    }
+
+    std::fs::write(psd_subdir.join("p01.png"), &edited_png).unwrap();
+    let (plan_dup, _) = scan_linked_folder(
+        "s-dup".into(),
+        1,
+        &ch_id,
+        &snap.doc_path,
+        &linked,
+        &parsed,
+        &laid,
+        None,
+        &snap.existing_roughs,
+        &cancel,
+        |_, _| {},
+    )
+    .unwrap();
+    let root_p1 = plan_dup
+        .entries
+        .iter()
+        .find(|e| e.file_name == "p01.png")
+        .unwrap();
+    let sub_p1 = plan_dup
+        .entries
+        .iter()
+        .find(|e| e.file_name == "Chapter 2 - PSDs/p01.png")
+        .unwrap();
+    assert_eq!(root_p1.status, ScanEntryStatus::Conflict);
+    assert_eq!(root_p1.reason.as_deref(), Some("duplicate_target_block"));
+    assert_eq!(sub_p1.status, ScanEntryStatus::Conflict);
+    assert_eq!(sub_p1.reason.as_deref(), Some("duplicate_target_block"));
+}

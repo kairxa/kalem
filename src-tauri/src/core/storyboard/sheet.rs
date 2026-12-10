@@ -8,6 +8,7 @@ use super::engine::SpreadLayout;
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum SheetMode {
+    Balloons,
     Lettering,
     Full,
 }
@@ -242,6 +243,42 @@ fn strip_emphasis(input: &str) -> String {
 }
 
 pub fn format_sheet(doc: &StoryboardDoc, layout: &SpreadLayout, mode: SheetMode) -> String {
+    format_sheet_with_options(doc, layout, mode, false)
+}
+
+pub fn format_sheet_with_options(
+    doc: &StoryboardDoc,
+    layout: &SpreadLayout,
+    mode: SheetMode,
+    include_sfx: bool,
+) -> String {
+    if mode == SheetMode::Balloons {
+        let mut balloons: Vec<String> = Vec::new();
+        for block in &doc.blocks {
+            if block.kind == BlockKind::Blank {
+                continue;
+            }
+            for panel in &block.panels {
+                for line in &panel.lines {
+                    let keep = match line.kind {
+                        ScriptLineKind::Dialogue | ScriptLineKind::Caption => true,
+                        ScriptLineKind::Sfx => include_sfx,
+                        ScriptLineKind::Blank | ScriptLineKind::Masked | ScriptLineKind::Beat => {
+                            false
+                        }
+                    };
+                    if keep {
+                        let clean = strip_lettering_markup(&line.text);
+                        if !clean.is_empty() {
+                            balloons.push(clean);
+                        }
+                    }
+                }
+            }
+        }
+        return balloons.join("\n\n");
+    }
+
     let mut block_folios: Vec<(u32, u32)> = vec![(0, 0); doc.blocks.len()];
     for row in &layout.rows {
         for slot in &row.slots {

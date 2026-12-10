@@ -34,7 +34,7 @@ use crate::core::storyboard::{self};
 use crate::core::watch::CoreEvent;
 use crate::core::{Error, Result};
 
-fn read_sketch_bytes_no_follow(abs: &Path) -> Result<Option<Vec<u8>>> {
+pub(super) fn read_sketch_bytes_no_follow(abs: &Path) -> Result<Option<Vec<u8>>> {
     match open_regular_no_follow(abs, MAX_SKETCH_BYTES as u64) {
         Ok(OpenRegularOutcome::File { mut file, .. }) => {
             let bytes = file

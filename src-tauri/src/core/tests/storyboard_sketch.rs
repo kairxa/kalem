@@ -2054,3 +2054,263 @@ fn diagonal_polygon_frame_roundtrip_merge_render_and_spread_seed() {
         Err(Error::Invalid(_))
     ));
 }
+
+#[test]
+fn drawing_export_chapter_smart_reexport_single_page_and_android_share_safety() {
+    use crate::core::model::{
+        DrawingExportBackground, DrawingExportFolderMode, DrawingExportFormat,
+        DrawingExportOptions, DrawingExportSize,
+    };
+    use crate::core::project::storyboard::export::{
+        MAX_SHARE_BYTES, chapter_export_folder_name, prepare_android_share_file,
+        sanitize_chapter_title,
+    };
+    use std::path::PathBuf;
+
+    assert_eq!(sanitize_chapter_title("Ch: 1 / Rain?*"), "Ch 1 Rain");
+    assert_eq!(sanitize_chapter_title("CON"), "_CON");
+    assert_eq!(sanitize_chapter_title("..."), "");
+    assert_eq!(
+        chapter_export_folder_name("Chapter 1", DrawingExportFormat::Psd, Some("en")),
+        "Chapter 1 - PSDs"
+    );
+    assert_eq!(
+        chapter_export_folder_name("Bab 1", DrawingExportFormat::Png, Some("id")),
+        "Bab 1 - Draf"
+    );
+    assert_eq!(
+        chapter_export_folder_name("", DrawingExportFormat::Png, Some("en")),
+        "Chapter - Roughs"
+    );
+
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("draw-exp-proj");
+    let external = tmp.path().join("draw-exp-dest");
+    std::fs::create_dir_all(&external).unwrap();
+
+    let mut p = Project::create_options(&root, "DrawExp", Some(ProjectTemplate::Comic), Some("en"))
+        .unwrap();
+    let ch_id = p.binder_tree().unwrap().manuscript.children[0].id.clone();
+
+    let underlay_jpg = make_jpeg(100, 140, [40, 120, 40]);
+    let attached_underlay = p
+        .storyboard_attach_rough(
+            &ch_id,
+            RoughAttachInput::Bytes {
+                name: "ref.jpg".into(),
+                data_b64: base64::engine::general_purpose::STANDARD.encode(&underlay_jpg),
+            },
+        )
+        .unwrap();
+    let underlay_leaf = attached_underlay
+        .asset
+        .path
+        .rsplit('/')
+        .next()
+        .unwrap()
+        .to_string();
+
+    let mut sk = p
+        .storyboard_sketch_create(
+            SketchKind::Page,
+            SketchAspect::MangaB5,
+            Some(underlay_leaf.clone()),
+            None,
+            None,
+        )
+        .unwrap();
+    sk.sketch.underlay_visible = false;
+    sk.sketch.strokes.push(SketchStroke {
+        id: "s-0194f1a2b300000000000801".into(),
+        layer: SketchLayerId::Rough,
+        color: SketchColor::Black,
+        size: SketchSize::Med,
+        pts: vec![[200, 200, 200], [400, 200, 200]],
+    });
+    p.storyboard_sketch_save(&sk.rel_path, sk.sketch.clone(), &sk.rev_hash)
+        .unwrap();
+
+    let ext_jpg = make_jpeg(200, 280, [50, 60, 70]);
+    let attached_ext = p
+        .storyboard_attach_rough(
+            &ch_id,
+            RoughAttachInput::Bytes {
+                name: "p02.jpg".into(),
+                data_b64: base64::engine::general_purpose::STANDARD.encode(&ext_jpg),
+            },
+        )
+        .unwrap();
+
+    let doc = p.doc_read(&ch_id).unwrap();
+    let body = format!(
+        "## Page — 1\n![rough](../{})\n\n## Page — 2\n![rough]({})\n\n## Page — 3\n\n## Blank\n",
+        sk.rel_path, attached_ext.rel_path
+    );
+    p.doc_write(&ch_id, &body, &doc.hash).unwrap();
+
+    let opts = DrawingExportOptions {
+        format: DrawingExportFormat::Psd,
+        blue_pencil: true,
+        include_guides: true,
+        include_underlay: true,
+        include_empty_pages: true,
+        background: DrawingExportBackground::WhitePaper,
+        size: DrawingExportSize::Screen1600,
+        folder_mode: DrawingExportFolderMode::AddMissing,
+    };
+
+    for bad_dir in [&root, &root.join("_assets"), Path::new("/")] {
+        let err = p
+            .storyboard_export_drawing_to_parent(&ch_id, bad_dir, &opts, Some("en"))
+            .unwrap_err();
+        assert!(
+            !err.to_string().contains("linked folder"),
+            "export error should not leak linked folder copy: {err}"
+        );
+    }
+    if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
+        let home_path = PathBuf::from(home);
+        if home_path.is_dir() {
+            let err = p
+                .storyboard_export_drawing_to_parent(&ch_id, &home_path, &opts, Some("en"))
+                .unwrap_err();
+            assert!(!err.to_string().contains("linked folder"));
+            let page_err = p
+                .storyboard_export_drawing_page(&ch_id, 0, &opts, &home_path.join("p01.psd"))
+                .unwrap_err();
+            assert!(!page_err.to_string().contains("linked folder"));
+        }
+    }
+
+    let r1 = p
+        .storyboard_export_drawing_to_parent(&ch_id, &external, &opts, Some("en"))
+        .unwrap();
+    assert_eq!(r1.folder_name, "Chapter 1 - PSDs");
+    assert_eq!(r1.written, 3);
+    assert_eq!(r1.existing, 0);
+    assert_eq!(r1.skipped, 0);
+    let out_dir = PathBuf::from(&r1.output_path);
+    assert!(out_dir.join("p01.psd").exists());
+    assert!(out_dir.join("p02.psd").exists());
+    assert!(out_dir.join("p03.psd").exists());
+    assert!(!out_dir.join("p04.psd").exists());
+    assert!(
+        std::fs::read(out_dir.join("p01.psd"))
+            .unwrap()
+            .starts_with(b"8BPS")
+    );
+
+    std::fs::write(out_dir.join("p01.psd"), b"artist-inked-work").unwrap();
+    let doc2 = p.doc_read(&ch_id).unwrap();
+    p.doc_write(&ch_id, &format!("{body}\n## Page — 4\n"), &doc2.hash)
+        .unwrap();
+
+    let r2 = p
+        .storyboard_export_drawing_to_parent(&ch_id, &external, &opts, Some("en"))
+        .unwrap();
+    assert_eq!(r2.output_path, r1.output_path);
+    assert_eq!(r2.written, 1);
+    assert_eq!(r2.existing, 3);
+    assert_eq!(
+        std::fs::read(out_dir.join("p01.psd")).unwrap(),
+        b"artist-inked-work"
+    );
+    assert!(out_dir.join("p05.psd").exists());
+
+    let r3 = p
+        .storyboard_export_drawing_to_parent(&ch_id, &external, &opts, Some("en"))
+        .unwrap();
+    assert_eq!(r3.written, 0);
+    assert_eq!(r3.existing, 4);
+    assert!(r3.first_file.is_some());
+
+    let mut fresh_opts = opts.clone();
+    fresh_opts.folder_mode = DrawingExportFolderMode::FreshCopy;
+    let r_fresh = p
+        .storyboard_export_drawing_to_parent(&ch_id, &external, &fresh_opts, Some("en"))
+        .unwrap();
+    assert_eq!(r_fresh.folder_name, "Chapter 1 - PSDs (2)");
+    assert_eq!(r_fresh.written, 4);
+
+    let single = p
+        .storyboard_export_drawing_page(&ch_id, 0, &opts, &external.join("custom-p1"))
+        .unwrap();
+    assert!(single.output_path.ends_with("custom-p1.psd"));
+    assert_eq!(single.written, 1);
+
+    let mut png_opts = opts.clone();
+    png_opts.format = DrawingExportFormat::Png;
+    png_opts.background = DrawingExportBackground::Transparent;
+    png_opts.include_empty_pages = false;
+    let single_png = p
+        .storyboard_export_drawing_page(&ch_id, 0, &png_opts, &external.join("custom-p1"))
+        .unwrap();
+    assert!(single_png.output_path.ends_with("custom-p1.png"));
+
+    let empty_doc = p.doc_read(&ch_id).unwrap();
+    p.doc_write(&ch_id, "## Page — Empty Only\n", &empty_doc.hash)
+        .unwrap();
+    let empty_dest = tmp.path().join("empty-dest");
+    std::fs::create_dir_all(&empty_dest).unwrap();
+    let err_empty = p
+        .storyboard_export_drawing_to_parent(&ch_id, &empty_dest, &png_opts, Some("en"))
+        .unwrap_err();
+    assert!(err_empty.to_string().contains("nothing_to_export"));
+    assert!(!empty_dest.join("Chapter 1 - Roughs").exists());
+
+    let mut big_body = String::new();
+    for i in 1..=102 {
+        big_body.push_str(&format!("## Page — P{i}\n\n"));
+    }
+    let big_doc = p.doc_read(&ch_id).unwrap();
+    p.doc_write(&ch_id, &big_body, &big_doc.hash).unwrap();
+    let pad_dest = tmp.path().join("pad-dest");
+    std::fs::create_dir_all(&pad_dest).unwrap();
+    let r_pad = p
+        .storyboard_export_drawing_to_parent(&ch_id, &pad_dest, &opts, Some("en"))
+        .unwrap();
+    assert_eq!(r_pad.written, 102);
+    assert!(PathBuf::from(&r_pad.output_path).join("p001.psd").exists());
+    assert!(PathBuf::from(&r_pad.output_path).join("p102.psd").exists());
+
+    let spread_sk = p
+        .storyboard_sketch_create(
+            SketchKind::Spread,
+            SketchAspect::MangaB5,
+            Some(underlay_leaf),
+            None,
+            None,
+        )
+        .unwrap();
+    let sp_doc = p.doc_read(&ch_id).unwrap();
+    p.doc_write(
+        &ch_id,
+        &format!("## Spread — Big\n![rough](../{})\n", spread_sk.rel_path),
+        &sp_doc.hash,
+    )
+    .unwrap();
+    let mut print_opts = opts.clone();
+    print_opts.size = DrawingExportSize::Print300;
+    let (fname, sp_bytes, clamped) = p
+        .storyboard_render_drawing_page_bytes(&ch_id, 0, &print_opts, true)
+        .unwrap();
+    assert_eq!(fname, "p01-02.psd");
+    assert!(clamped);
+    assert!(sp_bytes.starts_with(b"8BPS"));
+
+    let cache_root = tmp.path().join("android-cache");
+    assert!(prepare_android_share_file(&cache_root, "p01.psd", &[]).is_err());
+    assert!(
+        prepare_android_share_file(&cache_root, "p01.psd", &vec![0u8; MAX_SHARE_BYTES + 1])
+            .unwrap_err()
+            .to_string()
+            .contains("share_file_too_large")
+    );
+    for i in 0..10 {
+        let p_out =
+            prepare_android_share_file(&cache_root, &format!("p{i:02}.psd"), b"8BPSdata").unwrap();
+        assert!(p_out.exists());
+    }
+    let slots = std::fs::read_dir(cache_root.join("share")).unwrap().count();
+    assert!(slots <= 8, "share cache must bound slot count, got {slots}");
+}

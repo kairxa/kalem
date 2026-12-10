@@ -9,10 +9,10 @@ use super::AppState;
 use super::assets::blocking;
 use crate::core::events::STORYBOARD_SCAN_PROGRESS;
 use crate::core::model::{
-    AssetInfo, CombineMode, ExportRoughsResult, PrevChapterEnd, PruneRoughsResult,
-    RefreshApplyResult, RefreshDecision, RoughAttachInput, RoughAttached, SketchCreated,
-    SketchReadOutcome, SketchReadResult, SketchSaveResult, SpreadSeed, StoryboardDefaults,
-    StoryboardScanProgress, UnusedRoughInfo,
+    AssetInfo, CombineMode, DrawingExportOptions, DrawingExportResult, DrawingShareResult,
+    ExportRoughsResult, PrevChapterEnd, PruneRoughsResult, RefreshApplyResult, RefreshDecision,
+    RoughAttachInput, RoughAttached, SketchCreated, SketchReadOutcome, SketchReadResult,
+    SketchSaveResult, SpreadSeed, StoryboardDefaults, StoryboardScanProgress, UnusedRoughInfo,
 };
 use crate::core::project::storyboard::prune::DEFAULT_PRUNE_MIN_AGE_SECS;
 use crate::core::storyboard::local_store;
@@ -341,10 +341,15 @@ pub async fn storyboard_sheet_save(
     state: State<'_, AppState>,
     doc_id: String,
     mode: storyboard::SheetMode,
+    include_sfx: Option<bool>,
     out_path: String,
 ) -> Result<String, IpcError> {
     let shared = state.shared()?;
-    blocking(move || shared.storyboard_sheet_save(&doc_id, mode, &PathBuf::from(out_path))).await
+    let with_sfx = include_sfx.unwrap_or(false);
+    blocking(move || {
+        shared.storyboard_sheet_save(&doc_id, mode, with_sfx, &PathBuf::from(out_path))
+    })
+    .await
 }
 
 #[tauri::command]
@@ -501,4 +506,145 @@ pub async fn storyboard_export_roughs_folder(
     _include_underlay: bool,
 ) -> Result<Option<ExportRoughsResult>, IpcError> {
     Err(Error::Unavailable("exporting roughs to a folder is only available on desktop").into())
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn storyboard_export_drawing_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    doc_id: String,
+    options: DrawingExportOptions,
+    lang: Option<String>,
+) -> Result<Option<DrawingExportResult>, IpcError> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let shared = state.shared()?;
+    let store_dir = storyboard_store_dir(&app).ok();
+    let io_lock = Arc::clone(&state.storyboard_store_io);
+    let handle = app.clone();
+    blocking(move || {
+        let mut picker = handle.dialog().file();
+        if let Some(ref sdir) = store_dir {
+            let (project_id, project_root) = shared.storyboard_project_identity();
+            let linked = {
+                let _guard = io_lock.lock().unwrap_or_else(|p| p.into_inner());
+                local_store::load_std(sdir, &project_id, &project_root)
+                    .ok()
+                    .and_then(|(_, store)| store.chapters.get(&doc_id).map(|c| c.folder.clone()))
+                    .filter(|f| !f.is_empty())
+            };
+            if let Some(dir_str) = linked {
+                let dir = PathBuf::from(dir_str);
+                if dir.is_dir() {
+                    picker = picker.set_directory(&dir);
+                }
+            }
+        }
+        let picked = picker.blocking_pick_folder();
+        let Some(fp) = picked else {
+            return Ok(None);
+        };
+        let path = fp
+            .into_path()
+            .map_err(|_| Error::Invalid("selected folder is not a local filesystem path".into()))?;
+        shared
+            .storyboard_export_drawing_to_parent(&doc_id, &path, &options, lang.as_deref())
+            .map(Some)
+    })
+    .await
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+pub async fn storyboard_export_drawing_folder(
+    _app: AppHandle,
+    _state: State<'_, AppState>,
+    _doc_id: String,
+    _options: DrawingExportOptions,
+    _lang: Option<String>,
+) -> Result<Option<DrawingExportResult>, IpcError> {
+    Err(Error::Unavailable("exporting drawing folders is only available on desktop").into())
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn storyboard_export_drawing_page(
+    state: State<'_, AppState>,
+    doc_id: String,
+    block_index: u32,
+    options: DrawingExportOptions,
+    out_path: String,
+) -> Result<DrawingExportResult, IpcError> {
+    let shared = state.shared()?;
+    blocking(move || {
+        shared.storyboard_export_drawing_page(
+            &doc_id,
+            block_index,
+            &options,
+            &PathBuf::from(out_path),
+        )
+    })
+    .await
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+pub async fn storyboard_export_drawing_page(
+    _state: State<'_, AppState>,
+    _doc_id: String,
+    _block_index: u32,
+    _options: DrawingExportOptions,
+    _out_path: String,
+) -> Result<DrawingExportResult, IpcError> {
+    Err(Error::Unavailable("exporting a page to disk is only available on desktop").into())
+}
+
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn storyboard_share_drawing_page(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    doc_id: String,
+    block_index: u32,
+    options: DrawingExportOptions,
+) -> Result<DrawingShareResult, IpcError> {
+    use crate::core::model::DrawingExportFormat;
+    use crate::core::project::storyboard::export::prepare_android_share_file;
+
+    let shared = state.shared()?;
+    let handle = app.clone();
+    blocking(move || {
+        let (file_name, bytes, clamped_to_screen) =
+            shared.storyboard_render_drawing_page_bytes(&doc_id, block_index, &options, true)?;
+        let cache_root = handle
+            .path()
+            .app_cache_dir()
+            .map_err(|e| Error::Invalid(format!("app cache dir unavailable: {e}")))?;
+        let share_path = prepare_android_share_file(&cache_root, &file_name, &bytes)?;
+        let path_str = share_path.to_string_lossy().into_owned();
+        let mime = match options.format {
+            DrawingExportFormat::Psd => "image/vnd.adobe.photoshop",
+            DrawingExportFormat::Png => "image/png",
+        };
+        crate::mobile::share_file(&path_str, mime, &file_name).map_err(Error::Invalid)?;
+        Ok(DrawingShareResult {
+            file_name,
+            bytes: u32::try_from(bytes.len()).unwrap_or(u32::MAX),
+            clamped_to_screen,
+        })
+    })
+    .await
+}
+
+#[cfg(not(target_os = "android"))]
+#[tauri::command]
+pub async fn storyboard_share_drawing_page(
+    _app: AppHandle,
+    _state: State<'_, AppState>,
+    _doc_id: String,
+    _block_index: u32,
+    _options: DrawingExportOptions,
+) -> Result<DrawingShareResult, IpcError> {
+    Err(Error::Unavailable("sharing a page is only available on Android").into())
 }
