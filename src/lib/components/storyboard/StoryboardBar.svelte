@@ -1,14 +1,13 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { t } from '../../i18n';
-  import { ipc } from '../../ipc';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import type { PageSide } from '../../ipc/types/PageSide';
   import { mobile } from '../../mobile/hooks.svelte';
   import { isMobileOs } from '../../platform';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { flushStoryboardDrafts } from '../../stores/sketchFlush';
-  import { ui } from '../../stores/ui.svelte';
+  import { drawingExport } from '../../storyboard/drawingExport.svelte';
   import { storyboardStore, type StoryboardViewMode } from '../../storyboard/store.svelte';
   import Icon from '../ui/Icon.svelte';
   import LayoutPopover from './LayoutPopover.svelte';
@@ -33,7 +32,6 @@
   const compactMobile = $derived(mobile.isCompact);
   let exportOpen = $state(false);
   let moreOpen = $state(false);
-  let exportingPngs = $state(false);
   let barEl = $state<HTMLDivElement>();
 
   const formatShort = $derived(
@@ -76,24 +74,14 @@
     storyboardStore.setMode(next);
   }
 
-  async function exportRoughPngs(): Promise<void> {
-    if (android || exportingPngs) return;
+  async function openDrawingExport(): Promise<void> {
+    if (android) return;
     closeMenus();
-    exportingPngs = true;
-    try {
-      await editorSession.flush(docId, { force: true });
-      const res = await ipc.storyboardExportRoughsFolder(docId, false);
-      if (res) {
-        ui.toast(
-          t('storyboard.sketchExportedFolder', { count: res.written, path: res.folder_path }),
-          'info',
-        );
-      }
-    } catch (e) {
-      ui.report(e);
-    } finally {
-      exportingPngs = false;
-    }
+    storyboardStore.menuClose?.();
+    storyboardStore.layoutOpen = false;
+    await flushStoryboardDrafts();
+    await editorSession.flush(docId, { force: true });
+    drawingExport.openDialog('chapter', storyboardStore.selectedBlock);
   }
 
   $effect(() => {
@@ -206,6 +194,12 @@
             <button
               type="button"
               role="menuitem"
+              data-testid="storyboard-export-drawing-btn"
+              onclick={() => void openDrawingExport()}
+            >{t('storyboard.exportDrawingAction')}</button>
+            <button
+              type="button"
+              role="menuitem"
               data-testid="storyboard-pdf-btn"
               onclick={() => {
                 closeMenus();
@@ -218,13 +212,6 @@
               data-testid="storyboard-sheet-btn"
               onclick={() => void openChapterSheet()}
             >{t('storyboard.chapterSheet')}</button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={exportingPngs}
-              data-testid="storyboard-export-pngs-btn"
-              onclick={() => void exportRoughPngs()}
-            >{t('storyboard.sketchExportPngs')}</button>
           </div>
         {/if}
       </div>

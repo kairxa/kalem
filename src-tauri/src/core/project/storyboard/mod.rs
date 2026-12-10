@@ -28,10 +28,9 @@ use crate::core::storyboard::roughs::{
     sketch_id_from_rel_path,
 };
 use crate::core::storyboard::safe_io::{
-    OpenRegularOutcome, is_unsafe_link_or_junction, norm_path, open_regular_no_follow,
-    validate_linked_folder,
+    OpenRegularOutcome, norm_path, open_regular_no_follow, validate_linked_folder,
 };
-use crate::core::storyboard::scan::{HeldScan, ScanEntryStatus, is_kalem_export_subfolder};
+use crate::core::storyboard::scan::{HeldScan, ScanEntryStatus, revalidate_held_source_path};
 use crate::core::storyboard::{self, config};
 use crate::core::{Error, Result, log};
 
@@ -390,40 +389,7 @@ impl Shared {
             .and_then(|r| assets::resolve(doc_path, &r.path));
         let page_anchor = block.label.as_deref().map(assets::slug);
 
-        let (revalidated_path, leaf_name) =
-            if let Some((subdir, leaf)) = held.file_name.split_once('/') {
-                if subdir.is_empty()
-                    || leaf.is_empty()
-                    || leaf.contains('/')
-                    || subdir.contains('\\')
-                    || leaf.contains('\\')
-                    || subdir == "."
-                    || subdir == ".."
-                    || leaf == "."
-                    || leaf == ".."
-                    || !is_kalem_export_subfolder(subdir)
-                {
-                    return Err(Error::Invalid("invalid source subfolder path".into()));
-                }
-                let subdir_path = canon_folder.join(subdir);
-                if is_unsafe_link_or_junction(&subdir_path).unwrap_or(true)
-                    || !std::fs::symlink_metadata(&subdir_path)
-                        .map_err(|e| crate::core::fs::io_err(&subdir_path, e))?
-                        .is_dir()
-                {
-                    return Err(Error::Invalid(format!(
-                        "source subfolder {} is no longer a safe directory",
-                        subdir
-                    )));
-                }
-                (subdir_path.join(leaf), leaf)
-            } else {
-                let leaf_os = held
-                    .full_path
-                    .file_name()
-                    .ok_or_else(|| Error::Invalid("invalid source filename".into()))?;
-                (canon_folder.join(leaf_os), held.file_name.as_str())
-            };
+        let (revalidated_path, leaf_name) = revalidate_held_source_path(canon_folder, held)?;
         let opened = open_regular_no_follow(&revalidated_path, MAX_INPUT)
             .map_err(|e| crate::core::fs::io_err(&revalidated_path, e))?;
         let mut file = match opened {

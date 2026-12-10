@@ -48,7 +48,7 @@ test.describe('Phone 2.75x DPR Storyboard Canvas crosshair, swipe isolation, & A
     await page.getByTestId('sketch-trace-underlay').click();
     await expect(page.getByTestId('sketch-sheet')).toBeVisible();
     await expect(page.getByTestId('sketch-phone-pill')).toBeVisible();
-    await expect(page.getByTestId('sketch-export-pngs')).toHaveCount(0);
+    await expect(page.getByTestId('sketch-export-drawing')).toHaveCount(0);
     const aspect = await readPaperAspectParity(page);
     expect(aspect.rectWidth).toBeGreaterThan(50);
     expect(aspect.diff).toBeLessThan(0.02);
@@ -74,6 +74,19 @@ test.describe('Phone 2.75x DPR Storyboard Canvas crosshair, swipe isolation, & A
     );
 
     expect(await axe(page)).toEqual([]);
+
+    await page.getByTestId('sketch-more-btn').click();
+    await page.getByTestId('sketch-share-page').click();
+    await expect(page.getByTestId('sketch-share-sheet')).toBeVisible();
+    expect(await axe(page, '[data-testid="sketch-share-sheet"]')).toEqual([]);
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('sketch-share-sheet')).toHaveCount(0);
+    await expect(page.getByTestId('sketch-sheet')).toBeVisible();
+
+    await page.getByTestId('sketch-more-btn').click();
+    await page.getByTestId('sketch-share-page').click();
+    await page.getByTestId('sketch-share-confirm').click();
+    await expect(page.getByTestId('sketch-share-sheet')).toHaveCount(0);
 
     await page.getByTestId('sketch-phone-layer').click();
     await expect(page.getByTestId('sketch-phone-layer-sheet')).toBeVisible();

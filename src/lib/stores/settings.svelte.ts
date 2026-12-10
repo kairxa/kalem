@@ -6,6 +6,9 @@ import { smartDashes } from '../editor/extensions/dashes';
 import { smartQuotes } from '../editor/extensions/quotes';
 import { setFormattingMarks } from '../editor/setup';
 import type { Commonness, GenderFilter, SessionMode } from '../ipc';
+import type { DrawingExportBackground } from '../ipc/types/DrawingExportBackground';
+import type { DrawingExportFormat } from '../ipc/types/DrawingExportFormat';
+import type { DrawingExportSize } from '../ipc/types/DrawingExportSize';
 import { stats } from './stats.svelte';
 import type { BoardView } from './ui.svelte';
 import { THEME_ID } from '../themes/tokens';
@@ -37,6 +40,26 @@ export interface NamesFilterSetting {
 }
 export const DEFAULT_NAMES_FILTER: NamesFilterSetting = { cultures: [], gender: 'any', commonness: 'any', mix: false };
 
+export interface DrawingExportPref {
+  format: DrawingExportFormat;
+  blue_pencil: boolean;
+  include_guides: boolean;
+  include_underlay: boolean;
+  include_empty_pages: boolean;
+  background: DrawingExportBackground;
+  size: DrawingExportSize;
+}
+
+export const DEFAULT_DRAWING_EXPORT: DrawingExportPref = {
+  format: 'psd',
+  blue_pencil: true,
+  include_guides: true,
+  include_underlay: false,
+  include_empty_pages: true,
+  background: 'white_paper',
+  size: 'print300',
+};
+
 export type FormattingMarks = 'active-line' | 'never';
 export type GrammarDialect = 'american' | 'british' | 'canadian' | 'australian';
 export type GrammarPreset = 'fiction' | 'standard';
@@ -60,6 +83,7 @@ export interface Settings {
   editorWidth: number;
   paragraphStyle: ParagraphStyle;
   namesFilter: NamesFilterSetting;
+  drawingExport: DrawingExportPref;
   formattingMarks: FormattingMarks;
   hintsSeen: Hint[];
   smartDashes: boolean;
@@ -103,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
   detailsOpen: false,
   ...TYPOGRAPHY_DEFAULTS,
   namesFilter: DEFAULT_NAMES_FILTER,
+  drawingExport: DEFAULT_DRAWING_EXPORT,
   formattingMarks: 'never',
   hintsSeen: [],
   smartDashes: true,
@@ -137,6 +162,16 @@ const isNamesFilter = (v: unknown): v is NamesFilterSetting =>
   (v.commonness === 'common' || v.commonness === 'any' || v.commonness === 'rare') &&
   typeof v.mix === 'boolean';
 
+const isDrawingExportPref = (v: unknown): v is DrawingExportPref =>
+  isRecord(v) &&
+  (v.format === 'psd' || v.format === 'png') &&
+  typeof v.blue_pencil === 'boolean' &&
+  typeof v.include_guides === 'boolean' &&
+  typeof v.include_underlay === 'boolean' &&
+  typeof v.include_empty_pages === 'boolean' &&
+  (v.background === 'transparent' || v.background === 'white_paper') &&
+  (v.size === 'print300' || v.size === 'screen1600');
+
 const VALID: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
   contentsOpen: (v): v is boolean => typeof v === 'boolean',
   locale: (v): v is Settings['locale'] => v === 'auto' || isLocale(v),
@@ -154,6 +189,7 @@ const VALID: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
   editorWidth: inRange(TYPE_RANGES.editorWidth),
   paragraphStyle: (v): v is ParagraphStyle => v === 'spaced' || v === 'book',
   namesFilter: isNamesFilter,
+  drawingExport: isDrawingExportPref,
   formattingMarks: (v): v is FormattingMarks => v === 'active-line' || v === 'never',
   hintsSeen: (v): v is Hint[] => Array.isArray(v) && v.length <= 16 && v.every((h) => (HINTS as readonly unknown[]).includes(h)),
   smartDashes: (v): v is boolean => typeof v === 'boolean',
@@ -191,6 +227,7 @@ export class SettingsStore {
   editorWidth = $state(DEFAULT_SETTINGS.editorWidth);
   paragraphStyle = $state<ParagraphStyle>(DEFAULT_SETTINGS.paragraphStyle);
   namesFilter = $state.raw<NamesFilterSetting>(DEFAULT_SETTINGS.namesFilter);
+  drawingExport = $state.raw<DrawingExportPref>(DEFAULT_SETTINGS.drawingExport);
   formattingMarks = $state<FormattingMarks>(DEFAULT_SETTINGS.formattingMarks);
   hintsSeen = $state.raw<Hint[]>(DEFAULT_SETTINGS.hintsSeen);
   smartDashes = $state(DEFAULT_SETTINGS.smartDashes);

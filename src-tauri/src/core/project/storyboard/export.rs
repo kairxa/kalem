@@ -338,13 +338,23 @@ fn render_block_drawing(
         let Some(jpg) = read_bounded_rough_bytes(&ctx.project_root, &resolved) else {
             return Ok(RenderedBlock::Skipped);
         };
-        let bytes = match options.format {
-            DrawingExportFormat::Psd => render_external_rough_psd(&jpg, kind, aspect, options)?,
-            DrawingExportFormat::Png => render_external_rough_png(&jpg, kind, aspect, options)?,
+        let mut eff_opts = options.clone();
+        let clamped_to_screen = if android_share
+            && kind == SketchKind::Spread
+            && eff_opts.size == DrawingExportSize::Print300
+        {
+            eff_opts.size = DrawingExportSize::Screen1600;
+            true
+        } else {
+            false
+        };
+        let bytes = match eff_opts.format {
+            DrawingExportFormat::Psd => render_external_rough_psd(&jpg, kind, aspect, &eff_opts)?,
+            DrawingExportFormat::Png => render_external_rough_png(&jpg, kind, aspect, &eff_opts)?,
         };
         return Ok(RenderedBlock::Rendered {
             bytes,
-            clamped_to_screen: false,
+            clamped_to_screen,
         });
     }
 
@@ -547,6 +557,10 @@ impl Shared {
                         if blk.rough.is_some() {
                             skipped += 1;
                         }
+                        continue;
+                    }
+                    Err(Error::Invalid(_)) | Err(Error::NotFound(_)) => {
+                        skipped += 1;
                         continue;
                     }
                     Err(e) => {

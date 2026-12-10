@@ -299,14 +299,6 @@ pub enum CombineMode {
     KeepTheirs,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct ExportRoughsResult {
-    pub folder_path: String,
-    pub written: u32,
-    pub skipped: u32,
-}
-
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]

@@ -403,7 +403,7 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await mock.externalEdit(
       page,
       docId,
-      '## Page — Storm\n<!-- spread-meta: foo -->\n![rough](../_assets/roughs/missing.jpg)\n\n### Panel\nREN: **Hold** *still*!\n',
+      '## Page — Storm\n<!-- spread-meta: foo -->\n![rough](../_assets/roughs/missing.jpg)\n\n### Panel\nSFX: CRACK\nREN: **Hold** *still*!\nCAPTION: Rain pours.\n',
     );
 
     await openExportItem(page, 'storyboard-sheet-btn');
@@ -414,6 +414,22 @@ test.describe('Storyboard M3 desktop workbench', () => {
     expect(text).not.toContain('spread-meta');
     expect(text).not.toContain('![rough]');
 
+    await page.getByTestId('sheet-mode-balloons').click();
+    await page.getByTestId('sheet-show-text').click();
+    const rawBox = page.getByTestId('sheet-raw-text');
+    await expect(rawBox).toHaveValue('Hold still!\n\nRain pours.');
+    await page.getByTestId('sheet-include-sfx').check();
+    await expect(rawBox).toHaveValue('CRACK\n\nHold still!\n\nRain pours.');
+    expect(await axe(page, '[data-testid="chapter-sheet-dialog"]')).toEqual([]);
+
+    await mock.dialog(page, '/tmp/ch01-balloons');
+    await page.getByTestId('sheet-save-txt').click();
+    await expect.poll(() => readMockHostFile(page, '/tmp/ch01-balloons.txt')).toBe(
+      'CRACK\n\nHold still!\n\nRain pours.',
+    );
+
+    await page.getByTestId('sheet-show-text').click();
+    await page.getByTestId('sheet-mode-lettering').click();
     await mock.dialog(page, '/tmp/ch01-sheet');
     await page.getByTestId('sheet-save-txt').click();
     await expect.poll(() => readMockHostFile(page, '/tmp/ch01-sheet.txt')).toContain('REN: Hold still!');

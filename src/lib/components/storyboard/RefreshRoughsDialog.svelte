@@ -188,7 +188,10 @@
     }
   }
 
-  function statusLabel(status: ScanEntryStatus): string {
+  function statusLabel(status: ScanEntryStatus, reason: string | null): string {
+    if (status === 'rejected' && reason === 'kalem_export') {
+      return t('storyboard.statusSkippedKalemExport');
+    }
     switch (status) {
       case 'matched': return t('storyboard.statusMatched');
       case 'unchanged': return t('storyboard.statusUnchanged');
@@ -241,7 +244,9 @@
           {#each scanPlan.entries as entry (entry.entry_index)}
             <div class="entry-row" data-testid={`refresh-entry-${entry.entry_index}`}>
               <span class="e-name">{entry.file_name}</span>
-              <span class="e-status">{statusLabel(entry.status)}</span>
+              <span class="e-status" class:muted={entry.status === 'rejected' && entry.reason === 'kalem_export'}>
+                {statusLabel(entry.status, entry.reason)}
+              </span>
               {#if entry.oriented_landscape}
                 <span class="e-warn">{t('storyboard.landscapeHint')}</span>
               {/if}
@@ -434,6 +439,9 @@
   .e-status {
     color: var(--ink-2);
     font-size: 0.74rem;
+  }
+  .e-status.muted {
+    color: var(--ink-3);
   }
   .e-warn,
   .warn-note {

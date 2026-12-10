@@ -10,9 +10,9 @@ use super::assets::blocking;
 use crate::core::events::STORYBOARD_SCAN_PROGRESS;
 use crate::core::model::{
     AssetInfo, CombineMode, DrawingExportOptions, DrawingExportResult, DrawingShareResult,
-    ExportRoughsResult, PrevChapterEnd, PruneRoughsResult, RefreshApplyResult, RefreshDecision,
-    RoughAttachInput, RoughAttached, SketchCreated, SketchReadOutcome, SketchReadResult,
-    SketchSaveResult, SpreadSeed, StoryboardDefaults, StoryboardScanProgress, UnusedRoughInfo,
+    PrevChapterEnd, PruneRoughsResult, RefreshApplyResult, RefreshDecision, RoughAttachInput,
+    RoughAttached, SketchCreated, SketchReadOutcome, SketchReadResult, SketchSaveResult,
+    SpreadSeed, StoryboardDefaults, StoryboardScanProgress, UnusedRoughInfo,
 };
 use crate::core::project::storyboard::prune::DEFAULT_PRUNE_MIN_AGE_SECS;
 use crate::core::storyboard::local_store;
@@ -468,44 +468,6 @@ pub async fn storyboard_sketch_combine_recovery(
         shared.storyboard_sketch_combine_recovery(&rel_path, &recovery_name, local_sketch)
     })
     .await
-}
-
-#[cfg(desktop)]
-#[tauri::command]
-pub async fn storyboard_export_roughs_folder(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    doc_id: String,
-    include_underlay: bool,
-) -> Result<Option<ExportRoughsResult>, IpcError> {
-    use tauri_plugin_dialog::DialogExt;
-
-    let shared = state.shared()?;
-    let handle = app.clone();
-    blocking(move || {
-        let picked = handle.dialog().file().blocking_pick_folder();
-        let Some(fp) = picked else {
-            return Ok(None);
-        };
-        let path = fp
-            .into_path()
-            .map_err(|_| Error::Invalid("selected folder is not a local filesystem path".into()))?;
-        shared
-            .storyboard_export_roughs_to_parent(&doc_id, &path, include_underlay)
-            .map(Some)
-    })
-    .await
-}
-
-#[cfg(not(desktop))]
-#[tauri::command]
-pub async fn storyboard_export_roughs_folder(
-    _app: AppHandle,
-    _state: State<'_, AppState>,
-    _doc_id: String,
-    _include_underlay: bool,
-) -> Result<Option<ExportRoughsResult>, IpcError> {
-    Err(Error::Unavailable("exporting roughs to a folder is only available on desktop").into())
 }
 
 #[cfg(desktop)]

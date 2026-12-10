@@ -194,9 +194,23 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
 
     expect(await axe(page)).toEqual([]);
 
-    await mock.dialog(page, '/tmp/kalem-export-parent');
     await page.getByTestId('sketch-more-btn').click();
-    await page.getByTestId('sketch-export-pngs').click();
+    await page.getByTestId('sketch-export-drawing').click();
+    const drawDlg = page.getByTestId('drawing-export-dialog');
+    await expect(drawDlg).toBeVisible();
+    await expect(page.getByTestId('drawing-export-scope-page')).toHaveAttribute('aria-checked', 'true');
+    expect(await axe(page, '[data-testid="drawing-export-dialog"]')).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(drawDlg).toHaveCount(0);
+    await expect(page.getByTestId('sketch-sheet')).toBeVisible();
+
+    await page.getByTestId('sketch-more-btn').click();
+    await page.getByTestId('sketch-export-drawing').click();
+    await expect(drawDlg).toBeVisible();
+    await mock.dialog(page, '/tmp/kalem-export-parent/p01.psd');
+    await page.getByTestId('drawing-export-confirm').click();
+    await expect(drawDlg).toHaveCount(0);
+    await expect(page.getByTestId('sketch-sheet')).toBeVisible();
 
     await skPanel0.click();
     await page.keyboard.press('Escape');
@@ -220,6 +234,21 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     expect(saved!.strokes[0].pts[saved!.strokes[0].pts.length - 1][2]).toBeGreaterThan(100);
 
     await expect(page.getByTestId('card-sketch-thumb-0')).toBeVisible();
+
+    await page.getByTestId('storyboard-export-btn').click();
+    await page.getByTestId('storyboard-export-drawing-btn').click();
+    const chapterDrawDlg = page.getByTestId('drawing-export-dialog');
+    await expect(chapterDrawDlg).toBeVisible();
+    await expect(page.getByTestId('drawing-export-scope-chapter')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('drawing-export-confirm')).toContainText(/Export \d+ page/);
+    await page.getByTestId('drawing-export-format-png').click();
+    await expect(page.getByTestId('drawing-export-empty-skipped')).toBeVisible();
+    await page.getByTestId('drawing-export-format-psd').click();
+    expect(await axe(page, '[data-testid="drawing-export-dialog"]')).toEqual([]);
+    await mock.dialog(page, '/tmp/kalem-chapter-export');
+    await page.getByTestId('drawing-export-confirm').click();
+    await expect(chapterDrawDlg).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Show in folder' }).last()).toBeVisible();
 
     await page.getByTestId('storyboard-mode-read').click();
     await expect(page.getByTestId('read-sketch-thumb-0')).toBeVisible();

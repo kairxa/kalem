@@ -17,6 +17,7 @@ import { stashLabelDraft } from './inspectorDraft';
 import { blockIndexAtCaret, rawOffsetToCmPos } from './storeOps';
 import { defaultComicMode } from './defaultMode';
 import { remapReorderIndex, storyboardStore } from './store.svelte';
+import { drawingExport } from './drawingExport.svelte';
 import { mobile } from '../mobile/hooks.svelte';
 import { flushDrafts } from '../stores/backend';
 import { registerStoryboardDraftFlush } from '../stores/sketchFlush';
@@ -367,5 +368,26 @@ describe('storyboard contract vectors', () => {
       offOk();
       offErr();
     }
+  });
+
+  it('drawingExport store isolates dialog and share targets and resets cleanly', () => {
+    drawingExport.reset();
+    drawingExport.openDialog('chapter', 1);
+    expect(drawingExport.dialogTarget).toEqual({ scope: 'chapter', blockIndex: 1 });
+    expect(drawingExport.shareTarget).toBeNull();
+
+    drawingExport.openShare({
+      docId: 'd1',
+      blockIndex: 0,
+      folioHeading: 'p. 1',
+      kind: 'page',
+      hasUnderlay: true,
+    });
+    expect(drawingExport.dialogTarget).toBeNull();
+    expect(drawingExport.shareTarget?.folioHeading).toBe('p. 1');
+
+    drawingExport.reset();
+    expect(drawingExport.dialogTarget).toBeNull();
+    expect(drawingExport.shareTarget).toBeNull();
   });
 });

@@ -1,14 +1,13 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { t } from '../../i18n';
-  import { ipc } from '../../ipc';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import type { SketchColor } from '../../ipc/types/SketchColor';
   import type { SketchLayerId } from '../../ipc/types/SketchLayerId';
   import type { SketchSize } from '../../ipc/types/SketchSize';
   import { isMobileOs } from '../../platform';
   import { editorSession } from '../../stores/editorSession.svelte';
-  import { ui } from '../../stores/ui.svelte';
+  import { drawingExport } from '../../storyboard/drawingExport.svelte';
   import { parseStoryboard, type PageBlock, type SpreadLayout, type StoryboardDoc } from '../../storyboard/index';
   import { panelDrafts } from '../../storyboard/panelDrafts.svelte';
   import { SKETCH_PALETTE } from '../../storyboard/sketch';
@@ -57,7 +56,6 @@
   let phoneSheetOpen = $state(false);
   let penMode = $state(false);
   let spaceDown = $state(false);
-  let exportingPngs = $state(false);
   let zoomPct = $state(100);
   let roughOpacityPreview = $state<number | null>(null);
   let whisperText = $state<string | null>(null);
@@ -285,26 +283,28 @@
     }
   }
 
-  async function exportPngs(): Promise<void> {
-    if (android || exportingPngs) return;
-    exportingPngs = true;
-    try {
-      await session.flush({ closing: false });
-      const res = await ipc.storyboardExportRoughsFolder(effectiveTarget.docId, false);
-      if (res) {
-        ui.toast(
-          t('storyboard.sketchExportedFolder', { count: res.written, path: res.folder_path }),
-          'info',
-        );
-      }
-    } catch (e) {
-      ui.report(e);
-    } finally {
-      exportingPngs = false;
-    }
+  const hasShareContent = $derived(
+    Boolean(session.doc && (session.doc.strokes.length || session.doc.frames.length || session.doc.underlay)),
+  );
+
+  async function openDrawingHandoff(): Promise<void> {
+    menuOpen = false;
+    const ok = await session.flush({ closing: false });
+    if (!ok || session.hasBlockingConflict) return;
+    if (!android) return drawingExport.openDialog('page', effectiveTarget.blockIndex);
+    if (!session.doc || !hasShareContent) return;
+    drawingExport.openShare({
+      docId: effectiveTarget.docId,
+      blockIndex: effectiveTarget.blockIndex,
+      folioHeading,
+      kind: session.doc.kind,
+      hasUnderlay: Boolean(session.relPath && session.doc.underlay),
+      externalRough: Boolean(!session.relPath && session.doc.underlay),
+    });
   }
 
   function onWindowKeydown(e: KeyboardEvent): void {
+    if (drawingExport.dialogTarget !== null || drawingExport.shareTarget !== null) return;
     handleSketchKeydown(e, {
       setTool: (next) => selectTool(next),
       setColor: (next) => selectColor(next),
@@ -556,14 +556,10 @@
                 onclick={() => { void session.clearUnderlay(); menuOpen = false; }}
               ><span>{t('storyboard.sketchClearUnderlay')}</span></button>
             {/if}
-            {#if !android}
-              <button
-                type="button"
-                role="menuitem"
-                disabled={exportingPngs}
-                data-testid="sketch-export-pngs"
-                onclick={() => { menuOpen = false; void exportPngs(); }}
-              ><span>{t('storyboard.sketchExportPngs')}</span></button>
+            {#if android}
+              <button type="button" role="menuitem" disabled={!hasShareContent} data-testid="sketch-share-page" onclick={() => void openDrawingHandoff()}><span>{t('storyboard.sketchSharePage')}</span></button>
+            {:else}
+              <button type="button" role="menuitem" data-testid="sketch-export-drawing" onclick={() => void openDrawingHandoff()}><span>{t('storyboard.sketchExportDrawing')}</span></button>
             {/if}
           </div>
         {/if}

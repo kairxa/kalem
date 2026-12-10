@@ -8,6 +8,7 @@ import { MAX_FRAMES, MAX_STROKES, MAX_TOTAL_POINTS, SKETCH_PALETTE, SKETCH_PAPER
 const FRAME_STROKE_WIDTH = 3.5;
 const FRAME_COLOR_HEX = SKETCH_PALETTE.black;
 const GUIDE_COLOR_HEX = SKETCH_PALETTE.gray;
+const BLUE_PENCIL_BLACK_LUMA = (0.299 * 27 + 0.587 * 26 + 0.114 * 24) / 255;
 const CAP_STEPS = 6;
 const EPS = 1e-6;
 
@@ -18,6 +19,18 @@ export type StrokeShape =
 
 function colorHex(color: SketchColor): string {
   return SKETCH_PALETTE[color] ?? SKETCH_PALETTE.black;
+}
+
+function bluePencilHex(color: SketchColor): string {
+  const hex = colorHex(color);
+  const r = Number.parseInt(hex.slice(1, 3), 16);
+  const g = Number.parseInt(hex.slice(3, 5), 16);
+  const b = Number.parseInt(hex.slice(5, 7), 16);
+  const y = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const t = Math.max(0, Math.min(1, (y - BLUE_PENCIL_BLACK_LUMA) / (1 - BLUE_PENCIL_BLACK_LUMA)));
+  const outR = Math.round(43 + 212 * t).toString(16).padStart(2, '0');
+  const outG = Math.round(127 + 128 * t).toString(16).padStart(2, '0');
+  return `#${outR}${outG}ff`;
 }
 
 function baseRadius(size: SketchSize): number {
@@ -153,11 +166,12 @@ function renderSvgLayer(
   strokes: readonly SketchStroke[],
   frames: readonly SketchFrame[],
   opacity: number,
+  bluePencil = false,
 ): string {
   if (!strokes.length && !frames.length) return '';
   let out = opacity < 100 ? `<g opacity="${(opacity / 100).toFixed(2)}">` : '<g>';
   for (const s of strokes) {
-    const hex = colorHex(s.color);
+    const hex = bluePencil ? bluePencilHex(s.color) : colorHex(s.color);
     const shape = strokeRibbonPolygon(s.pts, s.size);
     if (shape.kind === 'circle') {
       out += `<circle cx="${fmtQ1(shape.cx)}" cy="${fmtQ1(shape.cy)}" r="${fmtQ1(shape.r)}" fill="${hex}"/>`;
@@ -177,42 +191,41 @@ function renderSvgLayer(
   return out;
 }
 
+function renderSvgGuides(vbW: number, vbH: number, kind: SketchDoc['kind']): string {
+  const trim = 60;
+  const safe = 110;
+  if (vbW <= trim * 2 || vbH <= trim * 2) return '';
+  let out = `<g opacity="0.22"><rect x="${trim}" y="${trim}" width="${vbW - trim * 2}" height="${vbH - trim * 2}" fill="none" stroke="${GUIDE_COLOR_HEX}" stroke-width="1.5"/>`;
+  if (vbW > safe * 2 && vbH > safe * 2) {
+    out += `<rect x="${safe}" y="${safe}" width="${vbW - safe * 2}" height="${vbH - safe * 2}" fill="none" stroke="${GUIDE_COLOR_HEX}" stroke-width="1"/>`;
+  }
+  if (kind === 'spread') {
+    const mid = Math.floor(vbW / 2);
+    out += `<path d="M${mid} 0L${mid} ${vbH}" fill="none" stroke="${GUIDE_COLOR_HEX}" stroke-width="1.5"/>`;
+  }
+  return `${out}</g>`;
+}
+
 export function renderSketchSvg(
   sketch: SketchDoc,
-  opts: { includeGuides?: boolean; paperColor?: string | null } = {},
+  opts: { includeGuides?: boolean; paperColor?: string | null; bluePencil?: boolean } = {},
 ): string {
   const vbW = Number(sketch.vb[0]);
   const vbH = Number(sketch.vb[1]);
   if (!Number.isFinite(vbW) || !Number.isFinite(vbH) || vbW <= 0 || vbH <= 0) {
     return '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
   }
-  const includeGuides = opts.includeGuides ?? false;
-  const paperColor = opts.paperColor;
   let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}">`;
-  if (paperColor) {
-    out += `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="${paperColor}"/>`;
+  if (opts.paperColor) {
+    out += `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="${opts.paperColor}"/>`;
   }
-  if (includeGuides) {
-    const trim = 60;
-    const safe = 110;
-    if (vbW > trim * 2 && vbH > trim * 2) {
-      out += `<g opacity="0.22"><rect x="${trim}" y="${trim}" width="${vbW - trim * 2}" height="${vbH - trim * 2}" fill="none" stroke="${GUIDE_COLOR_HEX}" stroke-width="1.5"/>`;
-      if (vbW > safe * 2 && vbH > safe * 2) {
-        out += `<rect x="${safe}" y="${safe}" width="${vbW - safe * 2}" height="${vbH - safe * 2}" fill="none" stroke="${GUIDE_COLOR_HEX}" stroke-width="1"/>`;
-      }
-      if (sketch.kind === 'spread') {
-        const mid = Math.floor(vbW / 2);
-        out += `<path d="M${mid} 0L${mid} ${vbH}" fill="none" stroke="${GUIDE_COLOR_HEX}" stroke-width="1.5"/>`;
-      }
-      out += '</g>';
-    }
-  }
-
+  if (opts.includeGuides) out += renderSvgGuides(vbW, vbH, sketch.kind);
   if (sketch.layers.rough.visible && sketch.layers.rough.opacity > 0) {
     out += renderSvgLayer(
       sketch.strokes.filter((s) => s.layer === 'rough'),
       sketch.frames.filter((f) => f.layer === 'rough'),
       sketch.layers.rough.opacity,
+      opts.bluePencil ?? false,
     );
   }
   if (sketch.layers.ink.visible && sketch.layers.ink.opacity > 0) {
@@ -222,8 +235,7 @@ export function renderSketchSvg(
       sketch.layers.ink.opacity,
     );
   }
-  out += '</svg>';
-  return out;
+  return `${out}</svg>`;
 }
 
 export function sketchToSvgDataUri(sketch: SketchDoc, paperColor = SKETCH_PAPER): string {

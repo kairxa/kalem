@@ -8,7 +8,7 @@ import { project } from './project.svelte';
 import * as typography from '../editor/typography';
 import { editorMode } from '../editor/setup';
 import { ipc } from '../ipc';
-import { DEFAULT_SETTINGS, SettingsStore, TYPOGRAPHY_DEFAULTS, TYPE_RANGES, settings } from './settings.svelte';
+import { DEFAULT_DRAWING_EXPORT, DEFAULT_SETTINGS, SettingsStore, TYPOGRAPHY_DEFAULTS, TYPE_RANGES, settings } from './settings.svelte';
 import { stats } from './stats.svelte';
 import { themes } from './themes.svelte';
 
@@ -380,5 +380,26 @@ describe('settings store: themes (P2 #6)', () => {
     expect(html().dataset.themeId).toBe('moss');
     expect(html().style.getPropertyValue('--bg')).toBe('#12170f');
     expect(s.effectiveTheme).toBe('dark');
+  });
+
+  it('persists and validates drawingExport preferences', async () => {
+    const custom = {
+      format: 'png' as const,
+      blue_pencil: false,
+      include_guides: false,
+      include_underlay: true,
+      include_empty_pages: false,
+      background: 'transparent' as const,
+      size: 'screen1600' as const,
+    };
+    backend.appStore = { drawingExport: custom };
+    const loaded = new SettingsStore();
+    await loaded.init();
+    expect(loaded.drawingExport).toEqual(custom);
+
+    backend.appStore = { drawingExport: { ...custom, format: 'bmp' } };
+    const invalid = new SettingsStore();
+    await invalid.init();
+    expect(invalid.drawingExport).toEqual(DEFAULT_DRAWING_EXPORT);
   });
 });

@@ -118,6 +118,63 @@ pub fn is_kalem_export_subfolder(name: &str) -> bool {
     base.ends_with(" - psds") || base.ends_with(" - roughs") || base.ends_with(" - draf")
 }
 
+pub fn revalidate_held_source_path<'a>(
+    canon_folder: &Path,
+    held: &'a HeldScanEntry,
+) -> Result<(PathBuf, &'a str)> {
+    if let Some((subdir, leaf)) = held.file_name.split_once('/') {
+        if subdir.is_empty()
+            || leaf.is_empty()
+            || leaf.contains('/')
+            || subdir.contains('\\')
+            || leaf.contains('\\')
+            || subdir == "."
+            || subdir == ".."
+            || leaf == "."
+            || leaf == ".."
+            || !is_kalem_export_subfolder(subdir)
+        {
+            return Err(Error::Invalid("invalid source subfolder path".into()));
+        }
+        let raw_leaf = held
+            .full_path
+            .file_name()
+            .ok_or_else(|| Error::Invalid("invalid source filename".into()))?;
+        let raw_subdir = held
+            .full_path
+            .parent()
+            .and_then(|p| p.file_name())
+            .ok_or_else(|| Error::Invalid("invalid source subfolder path".into()))?;
+        let raw_subdir_nfc: String = raw_subdir.to_string_lossy().nfc().collect();
+        let raw_leaf_nfc: String = raw_leaf.to_string_lossy().nfc().collect();
+        if raw_subdir_nfc != subdir
+            || raw_leaf_nfc != leaf
+            || raw_subdir_nfc.contains('/')
+            || raw_subdir_nfc.contains('\\')
+            || raw_leaf_nfc.contains('/')
+            || raw_leaf_nfc.contains('\\')
+        {
+            return Err(Error::Invalid("invalid source subfolder path".into()));
+        }
+        let subdir_path = canon_folder.join(raw_subdir);
+        if is_unsafe_link_or_junction(&subdir_path).unwrap_or(true)
+            || !std::fs::symlink_metadata(&subdir_path)
+                .map_err(|e| io_err(&subdir_path, e))?
+                .is_dir()
+        {
+            return Err(Error::Invalid(format!(
+                "source subfolder {subdir} is no longer a safe directory"
+            )));
+        }
+        return Ok((subdir_path.join(raw_leaf), leaf));
+    }
+    let leaf_os = held
+        .full_path
+        .file_name()
+        .ok_or_else(|| Error::Invalid("invalid source filename".into()))?;
+    Ok((canon_folder.join(leaf_os), held.file_name.as_str()))
+}
+
 fn has_kalem_export_png_marker(file: &mut BoundedSeekFile) -> bool {
     // adr:storyboard-drawing-export
     let found = scan_png_for_kalem_marker(file);

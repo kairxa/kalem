@@ -136,7 +136,6 @@ import type { CombineMode } from './types/CombineMode';
 import type { DrawingExportOptions } from './types/DrawingExportOptions';
 import type { DrawingExportResult } from './types/DrawingExportResult';
 import type { DrawingShareResult } from './types/DrawingShareResult';
-import type { ExportRoughsResult } from './types/ExportRoughsResult';
 import type { SketchAspect } from './types/SketchAspect';
 import type { SketchConflictCopy } from './types/SketchConflictCopy';
 import type { SketchCreated } from './types/SketchCreated';
@@ -252,7 +251,9 @@ export type { PackId, PacksStatus, ThesaurusResult };
 export type { PrevChapterEnd, ProjectTemplate, StoryboardDefaults };
 export type {
   CombineMode,
-  ExportRoughsResult,
+  DrawingExportOptions,
+  DrawingExportResult,
+  DrawingShareResult,
   SketchAspect,
   SketchConflictCopy,
   SketchCreated,
@@ -752,8 +753,6 @@ export const ipc = {
       recoveryName,
       localSketch,
     }),
-  storyboardExportRoughsFolder: (docId: string, includeUnderlay: boolean) =>
-    call<ExportRoughsResult | null>('storyboard_export_roughs_folder', { docId, includeUnderlay }),
   storyboardExportDrawingFolder: (
     docId: string,
     options: DrawingExportOptions,

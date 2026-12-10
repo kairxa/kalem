@@ -14,13 +14,16 @@
   import { project } from '../../stores/project.svelte';
   import { registerStoryboardDraftFlush } from '../../stores/sketchFlush';
   import { ui } from '../../stores/ui.svelte';
+  import { drawingExport } from '../../storyboard/drawingExport.svelte';
   import { layoutStoryboard, parseStoryboard, type SpreadLayout, type StoryboardDoc } from '../../storyboard/index';
   import { panelDrafts } from '../../storyboard/panelDrafts.svelte';
   import { storyboardStore, type SketchTarget } from '../../storyboard/store.svelte';
   import ChapterSheetDialog from './ChapterSheetDialog.svelte';
   import ComicPdfDialog from './ComicPdfDialog.svelte';
+  import DrawingExportDialog from './DrawingExportDialog.svelte';
   import RefreshRoughsDialog from './RefreshRoughsDialog.svelte';
   import ScriptCompanion from './ScriptCompanion.svelte';
+  import SketchShareSheet from './SketchShareSheet.svelte';
   import StoryboardBar from './StoryboardBar.svelte';
   import StoryboardBoard from './StoryboardBoard.svelte';
   import StoryboardRead from './StoryboardRead.svelte';
@@ -64,6 +67,13 @@
 
   onDestroy(() => {
     storyboardStore.clearDoc();
+  });
+
+  $effect(() => {
+    void doc.id;
+    return () => {
+      drawingExport.reset();
+    };
   });
 
   const defaults = $derived(project.info?.storyboard);
@@ -157,7 +167,11 @@
 
   $effect(() => {
     let close: (() => void) | null = null;
-    if (storyboardStore.sketchTarget !== null) {
+    if (drawingExport.dialogTarget !== null) {
+      close = () => drawingExport.closeDialog();
+    } else if (drawingExport.shareTarget !== null) {
+      close = () => drawingExport.closeShare();
+    } else if (storyboardStore.sketchTarget !== null) {
       close = sketchBackHandler ?? (() => { storyboardStore.closeSketch(); });
     } else if (storyboardStore.sketchPrompt !== null) {
       close = () => { storyboardStore.sketchPrompt = null; };
@@ -302,6 +316,28 @@
     {spreadLayout}
     onclose={() => storyboardStore.closeSketch()}
     onregisterback={(fn) => (sketchBackHandler = fn)}
+  />
+{/if}
+
+{#if drawingExport.dialogTarget}
+  <DrawingExportDialog
+    docId={doc.id}
+    docPath={doc.path}
+    title={doc.title}
+    {format}
+    {parsed}
+    {spreadLayout}
+    initialScope={drawingExport.dialogTarget.scope}
+    initialBlockIndex={drawingExport.dialogTarget.blockIndex}
+    onclose={() => drawingExport.closeDialog()}
+  />
+{/if}
+
+{#if drawingExport.shareTarget}
+  <SketchShareSheet
+    target={drawingExport.shareTarget}
+    {format}
+    onclose={() => drawingExport.closeShare()}
   />
 {/if}
 

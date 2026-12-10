@@ -8,6 +8,7 @@
   import { ui } from '../../stores/ui.svelte';
   import {
     formatLineForSheet,
+    formatPageSheet,
     formatSheet,
     type SpreadLayout,
     type StoryboardDoc,
@@ -28,9 +29,11 @@
   } = $props();
 
   let mode = $state<SheetMode>('lettering');
+  let includeSfx = $state(false);
+  let showAsText = $state(false);
   const android = isMobileOs();
 
-  const fullText = $derived(formatSheet(parsed, spreadLayout, mode));
+  const fullText = $derived(formatSheet(parsed, spreadLayout, mode, includeSfx));
 
   async function copyText(text: string) {
     try {
@@ -43,15 +46,7 @@
 
   function pageText(blockIndex: number): string {
     const blk = parsed.blocks[blockIndex];
-    if (!blk) return '';
-    const lines: string[] = [];
-    for (const p of blk.panels) {
-      for (const ln of p.lines) {
-        const formatted = formatLineForSheet(ln, mode);
-        if (formatted !== null) lines.push(formatted);
-      }
-    }
-    return lines.join('\n');
+    return blk ? formatPageSheet(blk, mode, includeSfx) : '';
   }
 
   async function saveTxt() {
@@ -70,7 +65,7 @@
     });
     if (!target) return;
     try {
-      const saved = await ipc.storyboardSheetSave(docId, mode, target);
+      const saved = await ipc.storyboardSheetSave(docId, mode, target, includeSfx);
       ui.toast(t('storyboard.sheetSaved', { path: saved }), 'info');
     } catch (e) {
       ui.report(e);
@@ -98,6 +93,14 @@
         <button
           type="button"
           role="tab"
+          aria-selected={mode === 'balloons'}
+          class:active={mode === 'balloons'}
+          data-testid="sheet-mode-balloons"
+          onclick={() => (mode = 'balloons')}
+        >{t('storyboard.sheetBalloons')}</button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={mode === 'full'}
           class:active={mode === 'full'}
           data-testid="sheet-mode-full"
@@ -106,6 +109,14 @@
       </div>
 
       <div class="sheet-acts">
+        <button
+          type="button"
+          class="btn"
+          class:active={showAsText}
+          aria-pressed={showAsText}
+          data-testid="sheet-show-text"
+          onclick={() => (showAsText = !showAsText)}
+        >{t('storyboard.sheetShowText')}</button>
         <button type="button" class="btn" data-testid="sheet-copy-all" onclick={() => void copyText(fullText)}>
           {t('storyboard.sheetCopyAll')}
         </button>
@@ -117,9 +128,26 @@
       </div>
     </div>
 
+    {#if mode === 'balloons'}
+      <div class="sheet-sub">
+        <label class="sfx-check">
+          <input type="checkbox" bind:checked={includeSfx} data-testid="sheet-include-sfx" />
+          <span>{t('storyboard.sheetIncludeSfx')}</span>
+        </label>
+      </div>
+    {/if}
+
     <div class="sheet-body" data-testid="sheet-body">
       {#if !fullText.trim()}
         <p class="empty">{t('storyboard.sheetEmpty')}</p>
+      {:else if showAsText}
+        <textarea
+          readonly
+          class="raw-text"
+          aria-label={t('storyboard.sheetRawTextLabel')}
+          data-testid="sheet-raw-text"
+          value={fullText}
+        ></textarea>
       {:else}
         {#each parsed.blocks as blk (blk.index)}
           {#if blk.kind !== 'blank'}
@@ -137,7 +165,7 @@
                 </div>
                 {#each blk.panels as panel, pIdx (pIdx)}
                   {#each panel.lines as ln, lIdx (lIdx)}
-                    {@const out = formatLineForSheet(ln, mode)}
+                    {@const out = formatLineForSheet(ln, mode, includeSfx)}
                     {#if out !== null}
                       <button
                         type="button"
@@ -230,6 +258,40 @@
   .sheet-acts {
     display: flex;
     gap: 6px;
+    flex-wrap: wrap;
+  }
+  .sheet-sub {
+    display: flex;
+    align-items: center;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card, 3px);
+    background: var(--bg);
+  }
+  .sfx-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    font-size: 0.8rem;
+  }
+  .raw-text {
+    width: 100%;
+    min-height: 260px;
+    flex: 1 1 auto;
+    resize: vertical;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card, 3px);
+    background: var(--bg);
+    color: var(--ink);
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+  .btn.active {
+    border-color: var(--akari);
+    background: color-mix(in oklch, var(--akari) 14%, var(--bg));
   }
   .sheet-body {
     flex: 1 1 auto;

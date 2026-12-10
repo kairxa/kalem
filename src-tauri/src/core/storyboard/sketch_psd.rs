@@ -701,7 +701,14 @@ pub fn render_external_rough_psd(
     let rgba = decode_jpeg_to_rgba(jpeg)?;
     let mut draft_pm = Pixmap::new(px_w, px_h)
         .ok_or_else(|| Error::Invalid("failed to allocate PSD draft surface".into()))?;
-    paint_external_rough_rgba_to_pixmap(&mut draft_pm, rgba, vb, scale, opts.blue_pencil, false)?;
+    paint_external_rough_rgba_to_pixmap(
+        &mut draft_pm,
+        rgba,
+        vb,
+        scale,
+        opts.blue_pencil,
+        transparent,
+    )?;
     layers.push(encode_pixmap_layer(
         "Draft",
         &draft_pm,

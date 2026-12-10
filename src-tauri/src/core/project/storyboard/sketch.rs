@@ -1,27 +1,19 @@
-use std::fs::OpenOptions;
-use std::io::{BufReader, Write};
-use std::path::{Path, PathBuf};
-
-use image::{ImageDecoder, ImageFormat};
+use std::path::Path;
 
 use super::prune::{ensure_rough_leaf_not_link, ensure_roughs_dir_not_link};
 use super::{Project, Shared};
-use crate::core::assets::{self, ASSETS_DIR};
+use crate::core::assets::ASSETS_DIR;
+use crate::core::fs::{ProjectFs, StdFs};
 use crate::core::model::{
     CheckpointReason, CombineMode, ConflictFileKind, ConflictOutcome, ConflictRefusal,
-    DiffGranularity, ExportRoughsResult, Resolution, SketchConflictCopy, SketchCreated,
-    SketchReadOutcome, SketchReadResult, SketchRecoveryCopy, SketchSaveResult, SketchSavedEvent,
-    SpreadSeed,
+    DiffGranularity, Resolution, SketchConflictCopy, SketchCreated, SketchReadOutcome,
+    SketchReadResult, SketchRecoveryCopy, SketchSaveResult, SketchSavedEvent, SpreadSeed,
 };
 use crate::core::project::conflicts::{self, keep_recovery, safe_path};
 use crate::core::project::format::{CONFLICTS_DIR, RECOVERY_DIR};
-use crate::core::storyboard::ast::BlockKind;
-use crate::core::storyboard::engine::SpreadSlot;
-use crate::core::storyboard::roughs::{
-    ROUGH_MAX_DIM, ROUGHS_DIR, is_valid_rough_rel_path, sketch_id_from_rel_path,
-};
+use crate::core::storyboard::roughs::{ROUGHS_DIR, sketch_id_from_rel_path};
 use crate::core::storyboard::safe_io::{
-    OpenRegularOutcome, is_unsafe_link_or_junction, open_regular_no_follow, validate_linked_folder,
+    OpenRegularOutcome, is_unsafe_link_or_junction, open_regular_no_follow,
 };
 use crate::core::storyboard::sketch::{
     MAX_SKETCH_BYTES, SketchAspect, SketchDoc, SketchKind, clone_sketch_with_fresh_id,
@@ -29,8 +21,6 @@ use crate::core::storyboard::sketch::{
     prepare_sketch_for_save, seed_spread_sketch, serialize_sketch, validate_sketch,
 };
 use crate::core::storyboard::sketch_merge::merge_sketches;
-use crate::core::storyboard::sketch_render::render_sketch_png;
-use crate::core::storyboard::{self};
 use crate::core::watch::CoreEvent;
 use crate::core::{Error, Result};
 
@@ -54,39 +44,6 @@ pub(super) fn read_sketch_bytes_no_follow(abs: &Path) -> Result<Option<Vec<u8>>>
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(crate::core::fs::io_err(abs, e)),
     }
-}
-
-fn load_valid_jpeg_for_export(project_root: &Path, rel: &str) -> Option<Vec<u8>> {
-    if !is_valid_rough_rel_path(rel) {
-        return None;
-    }
-    let abs = project_root.join(rel);
-    let OpenRegularOutcome::File { mut file, .. } =
-        open_regular_no_follow(&abs, crate::core::assets::MAX_INPUT).ok()?
-    else {
-        return None;
-    };
-    let buf = file.read_all_bounded().ok()?;
-    if buf.is_empty() {
-        return None;
-    }
-    let reader = image::ImageReader::new(BufReader::new(std::io::Cursor::new(&buf)))
-        .with_guessed_format()
-        .ok()?;
-    if reader.format() != Some(ImageFormat::Jpeg) {
-        return None;
-    }
-    let mut decoder = reader.into_decoder().ok()?;
-    let (w, h) = decoder.dimensions();
-    if w == 0 || h == 0 || w > ROUGH_MAX_DIM || h > ROUGH_MAX_DIM {
-        return None;
-    }
-    let mut limits = image::Limits::default();
-    limits.max_alloc = Some(64 * 1024 * 1024);
-    limits.reserve(decoder.total_bytes()).ok()?;
-    decoder.set_limits(limits).ok()?;
-    let _ = image::DynamicImage::from_decoder(decoder).ok()?;
-    Some(buf)
 }
 
 fn list_sketch_recovery_copies(
@@ -156,29 +113,6 @@ fn outcome_to_loaded(outcome: SketchReadOutcome) -> Result<SketchReadResult> {
     }
 }
 
-fn create_timestamped_export_dir(parent: &Path) -> Result<PathBuf> {
-    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-    for n in 1u32..=99 {
-        let name = if n == 1 {
-            format!("kalem-roughs-{stamp}")
-        } else {
-            format!("kalem-roughs-{stamp}-{n}")
-        };
-        let candidate = parent.join(&name);
-        if is_unsafe_link_or_junction(&candidate).unwrap_or(true) {
-            continue;
-        }
-        match std::fs::create_dir(&candidate) {
-            Ok(()) => return Ok(candidate),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(crate::core::fs::io_err(&candidate, e)),
-        }
-    }
-    Err(Error::AlreadyExists(
-        parent.join(format!("kalem-roughs-{stamp}")),
-    ))
-}
-
 pub(crate) fn write_export_file_new(out_path: &Path, bytes: &[u8]) -> Result<()> {
     if is_unsafe_link_or_junction(out_path).unwrap_or(true) {
         return Err(Error::Invalid(format!(
@@ -186,22 +120,10 @@ pub(crate) fn write_export_file_new(out_path: &Path, bytes: &[u8]) -> Result<()>
             out_path.display()
         )));
     }
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(out_path)
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::AlreadyExists {
-                Error::AlreadyExists(out_path.to_path_buf())
-            } else {
-                crate::core::fs::io_err(out_path, e)
-            }
-        })?;
-    file.write_all(bytes)
-        .map_err(|e| crate::core::fs::io_err(out_path, e))?;
-    file.sync_all()
-        .map_err(|e| crate::core::fs::io_err(out_path, e))?;
-    Ok(())
+    if std::fs::symlink_metadata(out_path).is_ok() {
+        return Err(Error::AlreadyExists(out_path.to_path_buf()));
+    }
+    StdFs.write_new_atomic(out_path, bytes)
 }
 
 impl Shared {
@@ -707,118 +629,6 @@ impl Shared {
         }
         self.emit(CoreEvent::Conflicts(conflicts));
     }
-
-    pub fn storyboard_export_roughs_to_parent(
-        &self,
-        doc_id: &str,
-        parent_dir: &Path,
-        include_underlay: bool,
-    ) -> Result<ExportRoughsResult> {
-        let ctx = self.storyboard_export_ctx(doc_id)?;
-        let canon_parent = validate_linked_folder(parent_dir, &ctx.project_root)?;
-        let out_dir = create_timestamped_export_dir(&canon_parent)?;
-        self.export_roughs_into_dir(&ctx, &out_dir, include_underlay)
-    }
-
-    pub(crate) fn export_roughs_into_dir(
-        &self,
-        ctx: &super::StoryboardExportCtx,
-        out_dir: &Path,
-        include_underlay: bool,
-    ) -> Result<ExportRoughsResult> {
-        let parsed = storyboard::parse(&ctx.body, &ctx.codex_names);
-        let laid = storyboard::layout(
-            &parsed,
-            ctx.format,
-            ctx.first_page_side,
-            ctx.first_folio,
-            None,
-        );
-
-        let mut written = 0u32;
-        let mut skipped = 0u32;
-
-        for row in &laid.rows {
-            for slot in &row.slots {
-                let SpreadSlot::Block {
-                    block_index,
-                    folio_start,
-                    folio_end,
-                    ..
-                } = slot
-                else {
-                    continue;
-                };
-                let Some(blk) = parsed.blocks.get(*block_index) else {
-                    continue;
-                };
-                if blk.kind == BlockKind::Blank {
-                    continue;
-                }
-                let Some(rough) = &blk.rough else {
-                    continue;
-                };
-                if !ctx.roughs_dir_safe {
-                    skipped += 1;
-                    continue;
-                }
-                let Some(resolved) = assets::resolve(&ctx.doc_path, &rough.path) else {
-                    skipped += 1;
-                    continue;
-                };
-                let folio_stem = if folio_start == folio_end {
-                    format!("p{folio_start:02}")
-                } else {
-                    format!("p{folio_start:02}-{folio_end:02}")
-                };
-
-                if let Some(stem) = sketch_id_from_rel_path(&resolved) {
-                    let abs = ctx.project_root.join(&resolved);
-                    let Some(raw) = read_sketch_bytes_no_follow(&abs).ok().flatten() else {
-                        skipped += 1;
-                        continue;
-                    };
-                    let Ok(sketch) = parse_sketch(&raw, Some(stem)) else {
-                        skipped += 1;
-                        continue;
-                    };
-                    let underlay_bytes = if include_underlay
-                        && sketch.underlay_visible
-                        && sketch.underlay_opacity > 0
-                        && let Some(ref leaf) = sketch.underlay
-                    {
-                        load_valid_jpeg_for_export(
-                            &ctx.project_root,
-                            &format!("{ROUGHS_DIR}/{leaf}"),
-                        )
-                    } else {
-                        None
-                    };
-                    let png =
-                        render_sketch_png(&sketch, underlay_bytes.as_deref(), include_underlay)?;
-                    let out_path = out_dir.join(format!("{folio_stem}.png"));
-                    write_export_file_new(&out_path, &png)?;
-                    written += 1;
-                } else if is_valid_rough_rel_path(&resolved) {
-                    let Some(jpg) = load_valid_jpeg_for_export(&ctx.project_root, &resolved) else {
-                        skipped += 1;
-                        continue;
-                    };
-                    let out_path = out_dir.join(format!("{folio_stem}.jpg"));
-                    write_export_file_new(&out_path, &jpg)?;
-                    written += 1;
-                } else {
-                    skipped += 1;
-                }
-            }
-        }
-
-        Ok(ExportRoughsResult {
-            folder_path: out_dir.to_string_lossy().into_owned(),
-            written,
-            skipped,
-        })
-    }
 }
 
 impl Project {
@@ -888,15 +698,5 @@ impl Project {
     ) -> Result<SketchReadResult> {
         self.shared
             .storyboard_sketch_combine_recovery(rel_path, recovery_name, local_sketch)
-    }
-
-    pub fn storyboard_export_roughs_to_parent(
-        &self,
-        doc_id: &str,
-        parent_dir: &Path,
-        include_underlay: bool,
-    ) -> Result<ExportRoughsResult> {
-        self.shared
-            .storyboard_export_roughs_to_parent(doc_id, parent_dir, include_underlay)
     }
 }

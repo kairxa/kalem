@@ -23,7 +23,6 @@ import type { CombineMode } from '../lib/ipc/types/CombineMode';
 import type { DrawingExportOptions } from '../lib/ipc/types/DrawingExportOptions';
 import type { DrawingExportResult } from '../lib/ipc/types/DrawingExportResult';
 import type { DrawingShareResult } from '../lib/ipc/types/DrawingShareResult';
-import type { ExportRoughsResult } from '../lib/ipc/types/ExportRoughsResult';
 import type { SketchAspect } from '../lib/ipc/types/SketchAspect';
 import type { SketchCreated } from '../lib/ipc/types/SketchCreated';
 import type { SketchDoc } from '../lib/ipc/types/SketchDoc';
@@ -610,7 +609,7 @@ const MUTATING = new Set([
   'project_storyboard_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_roughs_folder', 'storyboard_export_drawing_folder', 'storyboard_export_drawing_page', 'storyboard_share_drawing_page', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_drawing_folder', 'storyboard_export_drawing_page', 'storyboard_share_drawing_page', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1738,8 +1737,6 @@ export class MockBackend {
           s('recoveryName'),
           (a.localSketch as SketchDoc | null | undefined) ?? null,
         );
-      case 'storyboard_export_roughs_folder':
-        return this.storyboardExportRoughsFolder(s('docId'), Boolean(a.includeUnderlay));
       case 'storyboard_export_drawing_folder':
         return this.storyboardExportDrawingFolder(
           s('docId'),
@@ -3388,21 +3385,6 @@ export class MockBackend {
       ref_count: loaded.ref_count,
       conflict_copies: loaded.conflict_copies,
       recovery_copies: loaded.recovery_copies,
-    };
-  }
-
-  private storyboardExportRoughsFolder(docId: string, _includeUnderlay: boolean): ExportRoughsResult | null {
-    const p = this.need();
-    this.node(p, docId);
-    const parent = this.dialogResults.shift();
-    if (typeof parent !== 'string' || !parent) return null;
-    if (parent === p.root || parent.startsWith(`${p.root}/`)) {
-      throw err('invalid', 'linked folder cannot be inside the project folder');
-    }
-    return {
-      folder_path: `${parent}/kalem-roughs-20261210-000000`,
-      written: 0,
-      skipped: 0,
     };
   }
 

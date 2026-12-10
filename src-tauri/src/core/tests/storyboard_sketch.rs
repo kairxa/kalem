@@ -1457,7 +1457,12 @@ fn sketch_conflicts_combine_diff_skip_and_validation() {
 }
 
 #[test]
-fn sketch_export_roughs_folder_validation_timestamp_and_symlink_refusal() {
+fn drawing_export_chapter_validation_and_symlink_refusal() {
+    use crate::core::model::{
+        DrawingExportBackground, DrawingExportFolderMode, DrawingExportFormat,
+        DrawingExportOptions, DrawingExportSize,
+    };
+
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("export-proj");
     let external = tmp.path().join("export-dest");
@@ -1491,50 +1496,62 @@ fn sketch_export_roughs_folder_validation_timestamp_and_symlink_refusal() {
     )
     .unwrap();
 
+    let mut png_opts = DrawingExportOptions {
+        format: DrawingExportFormat::Png,
+        blue_pencil: true,
+        include_guides: false,
+        include_underlay: false,
+        include_empty_pages: false,
+        background: DrawingExportBackground::Transparent,
+        size: DrawingExportSize::Screen1600,
+        folder_mode: DrawingExportFolderMode::FreshCopy,
+    };
+
     assert!(
-        p.storyboard_export_roughs_to_parent(&ch_id, &root, false)
+        p.storyboard_export_drawing_to_parent(&ch_id, &root, &png_opts, Some("en"))
             .is_err()
     );
     let inside = root.join("exports");
     std::fs::create_dir_all(&inside).unwrap();
     assert!(
-        p.storyboard_export_roughs_to_parent(&ch_id, &inside, false)
+        p.storyboard_export_drawing_to_parent(&ch_id, &inside, &png_opts, Some("en"))
             .is_err()
     );
     assert!(
-        p.storyboard_export_roughs_to_parent(&ch_id, Path::new("/"), false)
+        p.storyboard_export_drawing_to_parent(&ch_id, Path::new("/"), &png_opts, Some("en"))
             .is_err()
     );
 
     let res1 = p
-        .storyboard_export_roughs_to_parent(&ch_id, &external, false)
+        .storyboard_export_drawing_to_parent(&ch_id, &external, &png_opts, Some("en"))
         .unwrap();
     assert_eq!(res1.written, 2);
     assert_eq!(res1.skipped, 0);
-    let dir1 = Path::new(&res1.folder_path);
-    assert!(dir1.join("p01.png").exists());
-    assert!(dir1.join("p02.jpg").exists());
+    let dir1 = Path::new(&res1.output_path);
+    assert!(dir1.join("p01-rough.png").exists());
+    assert!(dir1.join("p02-rough.png").exists());
     let png_fmt = ImageReader::new(std::io::Cursor::new(
-        std::fs::read(dir1.join("p01.png")).unwrap(),
+        std::fs::read(dir1.join("p01-rough.png")).unwrap(),
     ))
     .with_guessed_format()
     .unwrap()
     .format();
     assert_eq!(png_fmt, Some(ImageFormat::Png));
-    let jpg_fmt = ImageReader::new(std::io::Cursor::new(
-        std::fs::read(dir1.join("p02.jpg")).unwrap(),
+    let png2_fmt = ImageReader::new(std::io::Cursor::new(
+        std::fs::read(dir1.join("p02-rough.png")).unwrap(),
     ))
     .with_guessed_format()
     .unwrap()
     .format();
-    assert_eq!(jpg_fmt, Some(ImageFormat::Jpeg));
+    assert_eq!(png2_fmt, Some(ImageFormat::Png));
 
+    png_opts.folder_mode = DrawingExportFolderMode::FreshCopy;
     let res2 = p
-        .storyboard_export_roughs_to_parent(&ch_id, &external, false)
+        .storyboard_export_drawing_to_parent(&ch_id, &external, &png_opts, Some("en"))
         .unwrap();
     assert_ne!(
-        res1.folder_path, res2.folder_path,
-        "second export must never overwrite first subfolder"
+        res1.output_path, res2.output_path,
+        "fresh_copy export must never overwrite first subfolder"
     );
 
     #[cfg(unix)]
@@ -2313,4 +2330,143 @@ fn drawing_export_chapter_smart_reexport_single_page_and_android_share_safety() 
     }
     let slots = std::fs::read_dir(cache_root.join("share")).unwrap().count();
     assert!(slots <= 8, "share cache must bound slot count, got {slots}");
+}
+
+#[test]
+fn drawing_export_review_hardening_external_clamp_corrupt_skip_and_nfd_refresh() {
+    use crate::core::model::{
+        DrawingExportBackground, DrawingExportFolderMode, DrawingExportFormat,
+        DrawingExportOptions, DrawingExportSize, RefreshDecision,
+    };
+    use crate::core::storyboard::roughs::ROUGHS_DIR;
+    use base64::Engine as _;
+    use std::path::PathBuf;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("hardening-proj");
+    let dest = tmp.path().join("dest");
+    std::fs::create_dir_all(&dest).unwrap();
+
+    let mut p =
+        Project::create_options(&root, "Hardening", Some(ProjectTemplate::Comic), Some("en"))
+            .unwrap();
+    let ch_id = p.binder_tree().unwrap().manuscript.children[0].id.clone();
+
+    let mut jpg_buf = Vec::new();
+    let img = image::RgbImage::from_pixel(32, 32, image::Rgb([255, 255, 255]));
+    img.write_to(
+        &mut std::io::Cursor::new(&mut jpg_buf),
+        image::ImageFormat::Jpeg,
+    )
+    .unwrap();
+    let attached = p
+        .storyboard_attach_rough(
+            &ch_id,
+            crate::core::model::RoughAttachInput::Bytes {
+                name: "ext-spread.jpg".into(),
+                data_b64: base64::engine::general_purpose::STANDARD.encode(&jpg_buf),
+            },
+        )
+        .unwrap();
+
+    let doc = p.doc_read(&ch_id).unwrap();
+    p.doc_write(
+        &ch_id,
+        &format!("## Spread — External\n![rough]({})\n", attached.rel_path),
+        &doc.hash,
+    )
+    .unwrap();
+    let print_opts = DrawingExportOptions {
+        format: DrawingExportFormat::Psd,
+        blue_pencil: true,
+        include_guides: true,
+        include_underlay: true,
+        include_empty_pages: false,
+        background: DrawingExportBackground::Transparent,
+        size: DrawingExportSize::Print300,
+        folder_mode: DrawingExportFolderMode::AddMissing,
+    };
+    let (fname, bytes, clamped) = p
+        .storyboard_render_drawing_page_bytes(&ch_id, 0, &print_opts, true)
+        .unwrap();
+    assert_eq!(fname, "p01-02.psd");
+    assert!(clamped);
+    let psd_width = u32::from_be_bytes([bytes[18], bytes[19], bytes[20], bytes[21]]);
+    assert_eq!(psd_width, 1600);
+
+    let corrupt_rel = format!("{ROUGHS_DIR}/corrupt01.jpg");
+    std::fs::write(root.join(&corrupt_rel), b"not-a-valid-jpeg").unwrap();
+    let doc2 = p.doc_read(&ch_id).unwrap();
+    p.doc_write(
+        &ch_id,
+        &format!(
+            "## Page — Corrupt\n![rough](../{corrupt_rel})\n\n## Page — Valid\n![rough]({})\n",
+            attached.rel_path
+        ),
+        &doc2.hash,
+    )
+    .unwrap();
+    let mut screen_opts = print_opts.clone();
+    screen_opts.size = DrawingExportSize::Screen1600;
+    let res = p
+        .storyboard_export_drawing_to_parent(&ch_id, &dest, &screen_opts, Some("en"))
+        .unwrap();
+    assert_eq!(res.written, 1);
+    assert_eq!(res.skipped, 1);
+    assert!(PathBuf::from(&res.output_path).join("p02.psd").exists());
+    assert!(!PathBuf::from(&res.output_path).join("p01.psd").exists());
+
+    let nfd_root = tmp.path().join("nfd-refresh");
+    let nfd_sub = nfd_root.join("Cafe\u{0301} - PSDs");
+    std::fs::create_dir_all(&nfd_sub).unwrap();
+    let mut png_buf = Vec::new();
+    let art = image::RgbImage::from_pixel(24, 32, image::Rgb([30, 40, 50]));
+    art.write_to(
+        &mut std::io::Cursor::new(&mut png_buf),
+        image::ImageFormat::Png,
+    )
+    .unwrap();
+    std::fs::write(nfd_sub.join("p01.png"), &png_buf).unwrap();
+
+    let snap = p.storyboard_scan_snapshot(&ch_id).unwrap();
+    let parsed = crate::core::storyboard::parse(&snap.body, &[]);
+    let laid = crate::core::storyboard::layout(
+        &parsed,
+        snap.format,
+        snap.first_page_side,
+        snap.first_folio,
+        None,
+    );
+    let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (plan, held) = crate::core::storyboard::scan::scan_linked_folder(
+        "s-nfd".into(),
+        1,
+        &ch_id,
+        &snap.doc_path,
+        &nfd_root,
+        &parsed,
+        &laid,
+        None,
+        &snap.existing_roughs,
+        &cancel,
+        |_, _| {},
+    )
+    .unwrap();
+    let matched_entry = plan
+        .entries
+        .iter()
+        .find(|e| e.file_name.ends_with("/p01.png"))
+        .expect("NFD export subfolder file should be scanned");
+    let applied = p
+        .storyboard_apply_refresh(
+            &ch_id,
+            &held,
+            &[RefreshDecision {
+                entry_index: matched_entry.entry_index,
+                target_block_index: 0,
+            }],
+            1,
+        )
+        .unwrap();
+    assert_eq!(applied.replacements.len(), 1);
 }
