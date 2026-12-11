@@ -949,6 +949,11 @@ check_sync_floor() {
   [ "$bad" = 0 ] && echo "floor: $total/$total floor.tsv rows seen"
   return "$bad"
 }
+check_banned_test_features() {
+  local text=$1 rc=0
+  grep -qE '\[([^]]*,)?(test-hooks|sync-test-hooks|tomb-proof-for-tests|sim)(,[^]]*)?\]' <<<"$text" || rc=$?
+  [ "$rc" = 1 ]
+}
 # tree_hash [pathspec...]: the content of every tracked file (index blob ids plus unstaged changes,
 # binary included; never HEAD's id) and every untracked file that is not ignored, within the pathspecs (the whole tree without any:
 # positive pathspecs narrow, a lone `:!` excludes from everything). Without git it is unique
@@ -2636,7 +2641,7 @@ FILES
   mkdir -p "$fl_repo/empty"
   printf 'test core::project::x ... ok\n' >"$fl_repo/empty-cap"
   : >"$fl_repo/empty-seen"
-  if fl_out=$(check_sync_floor "$fl_repo/empty-cap" "$fl_repo/empty-seen" "$fl_repo/empty" 2>&1); then
+  if fl_out=$(KALEM_SYNC_REQUIRE_FAKE=0 check_sync_floor "$fl_repo/empty-cap" "$fl_repo/empty-seen" "$fl_repo/empty" 2>&1); then
     if grep -q 'none yet' <<<"$fl_out"; then
       ok "the floor check prints 'floor: none yet' with no floor files and no fake-backed tests"
     else
@@ -2644,6 +2649,11 @@ FILES
     fi
   else
     fail "floor check" "the empty floor failed (got: $fl_out)"
+  fi
+  if fl_out=$(KALEM_SYNC_REQUIRE_FAKE=1 check_sync_floor "$fl_repo/empty-cap" "$fl_repo/empty-seen" "$fl_repo/empty" 2>&1); then
+    fail "floor check" "the empty floor did not fail closed under KALEM_SYNC_REQUIRE_FAKE=1"
+  else
+    ok "the floor check fails closed on an empty floor under KALEM_SYNC_REQUIRE_FAKE=1"
   fi
   if fl_out=$(check_sync_floor "$fl_repo/empty-cap" "$fl_repo/empty-seen" "$fl_repo/does-not-exist" 2>&1); then
     fail "floor check" "a missing floor directory did not fail closed"
@@ -2657,6 +2667,21 @@ FILES
   else
     ok "the floor check fails closed when floor.tsv is missing"
   fi
+  local tf_bad=0 tf_line
+  for tf_line in \
+    "kalem-core v0.1 [test-hooks]" \
+    "kalem-sync-engine v0.1 [default,sim,vectors]" \
+    "kalem v0.1 [default,sync,sync-test-hooks]" \
+    "kalem-core v0.1 [test-hooks,sync]" \
+    "kalem-sync-engine v0.1 [default,tomb-proof-for-tests]"; do
+    check_banned_test_features "$tf_line" >/dev/null 2>&1 && { fail "test-hooks regex" "missed banned feature line: $tf_line"; tf_bad=1; }
+  done
+  for tf_line in \
+    "kalem-core v0.1 [default,sync]" \
+    "kalem-sync-engine v0.1 [default,simd,my-sim,not-test-hooks]"; do
+    check_banned_test_features "$tf_line" >/dev/null 2>&1 || { fail "test-hooks regex" "false positive on clean line: $tf_line"; tf_bad=1; }
+  done
+  [ "$tf_bad" = 0 ] && ok "banned test-feature scanner catches start/middle/end tokens and ignores substrings"
 
   # files_id rounds: each step hashes only its own files on disk (never the real target/:
   # the KALEM_* overrides stand in, so no real PASS is voided; fast=0, because in --fast
@@ -4227,7 +4252,7 @@ no_sync_deps() {
       if ! out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
         echo "cargo tree failed (test-hooks check, $target, features: ${features:-default}):"; echo "$out"; bad=1; continue
       fi
-      if grep -qE '\[([^\]]*,)?(test-hooks|sync-test-hooks|tomb-proof-for-tests|sim)(,[^\]]*)?\]' <<<"$out"; then
+      if ! check_banned_test_features "$out"; then
         echo "FOUND test-only feature in normal dependency graph ($target, features: ${features:-default})"
         bad=1
       else

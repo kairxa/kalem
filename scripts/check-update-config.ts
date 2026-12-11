@@ -527,6 +527,31 @@ function stripRustComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 }
 
+function stripNestedDeadBlocks(body: string): string {
+  let out = body.replace(/r(#*)"[\s\S]*?"\1/g, '""');
+  const stripBlock = (re: RegExp) => {
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(out)) !== null) {
+      let depth = 0;
+      let end = -1;
+      for (let i = m.index + m[0].length - 1; i < out.length; i++) {
+        if (out[i] === '{') depth++;
+        else if (out[i] === '}') {
+          depth--;
+          if (depth === 0) {
+            end = i + 1;
+            break;
+          }
+        }
+      }
+      if (end === -1) break;
+      out = out.slice(0, m.index) + out.slice(end);
+    }
+  };
+  stripBlock(/\b(?:pub(?:\s*\([^)]*\))?\s+)?(?:const\s+|async\s+|unsafe\s+)*fn\s+[A-Za-z_][A-Za-z0-9_]*\s*(?:<[^>]*>)?\s*\([^)]*\)\s*(?:->[^{]+)?\{/);
+  stripBlock(/\bif\s+false\s*\{/);
+  return out;
+}
 function extractFnMainBody(code: string): string | null {
   const m = /\bfn\s+main\s*\(\s*\)\s*(?:->[^{]+)?\{/.exec(code);
   if (!m) return null;
@@ -536,7 +561,7 @@ function extractFnMainBody(code: string): string | null {
     if (ch === '{') depth++;
     else if (ch === '}') {
       depth--;
-      if (depth === 0) return code.slice(m.index + m[0].length, i);
+      if (depth === 0) return stripNestedDeadBlocks(code.slice(m.index + m[0].length, i));
     }
   }
   return null;
@@ -845,6 +870,21 @@ function selfTest(root = '.'): number {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
       writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() {}\nfn dead() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with directives only in nested dead fn fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with directives only in if false block fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { if false { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with directives only in raw string fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { let _ = r#"println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}");"#; }\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with complete build.rs passes', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });

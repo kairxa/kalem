@@ -80,7 +80,12 @@ case "$mode" in
     run_checked "cargo test (kalem-installer ai)" '' cargo test -p kalem-installer --no-default-features --features ai
     ;;
   sync)
-    run_checked "cargo test (sync: kalem-core)" '^test project::syncapply::.* ok$|^test fs::.* ok$' cargo test -p kalem-core --features sync --lib -- fs:: project::syncapply project::tests_external tests::disk_hook tests::log_capture tests::conflicts
+    core_sync_filters=(fs:: project::syncapply project::tests_external tests::disk_hook tests::log_capture tests::conflicts)
+    core_sync_pats=""
+    for sel in "${core_sync_filters[@]}"; do
+      core_sync_pats="${core_sync_pats:+${core_sync_pats}|}^test ${sel}.* ok$"
+    done
+    run_checked "cargo test (sync: kalem-core)" "$core_sync_pats" cargo test -p kalem-core --features sync --lib -- "${core_sync_filters[@]}"
     shell_tmp=${cap_out:-$(mktemp)}
     rc=0
     if [ "$no_fake" = 1 ]; then
@@ -99,7 +104,12 @@ case "$mode" in
       echo "cargo test (sync: kalem-sync-shell): matched 0 tests (fail closed)" >&2
       exit 1
     fi
-    run_checked "cargo test (sync: kalem)" '^test sync::command_timing_tests::.* ok$|^test commands::sync::.* ok$|^test commands::project::.* ok$|^test core::guide::tests::.* ok$' cargo test -p kalem --features sync-test-hooks --lib -- core::guide core::tests::guide commands::project commands::sync sync::command_timing_tests
+    kalem_sync_filters=(core::guide core::tests::guide commands::project commands::sync sync::command_timing_tests)
+    kalem_sync_pats=""
+    for sel in "${kalem_sync_filters[@]}"; do
+      kalem_sync_pats="${kalem_sync_pats:+${kalem_sync_pats}|}^test ${sel}.* ok$"
+    done
+    run_checked "cargo test (sync: kalem)" "$kalem_sync_pats" cargo test -p kalem --features sync-test-hooks --lib -- "${kalem_sync_filters[@]}"
     ;;
   *)
     echo "usage: $0 <plain|ai|sync> [options]" >&2
