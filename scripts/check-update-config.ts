@@ -702,7 +702,8 @@ function findFnBodyStart(tokens: RustToken[], startIdx: number): number {
       ) {
         angleDepth--;
       } else if (t.text === '{') {
-        if (parenDepth === 0 && bracketDepth === 0 && angleDepth === 0) return j;
+        const afterMacroBang = tokens[j - 1]?.kind === 'punct' && tokens[j - 1].text === '!';
+        if (!afterMacroBang && parenDepth === 0 && bracketDepth === 0 && angleDepth === 0) return j;
         j = skipBalancedTokens(tokens, j, '{', '}');
       } else if (t.text === ';' && parenDepth === 0 && bracketDepth === 0 && angleDepth === 0) {
         return j;
@@ -713,19 +714,61 @@ function findFnBodyStart(tokens: RustToken[], startIdx: number): number {
   return tokens.length;
 }
 
-function extractMainLivePrintlns(code: string): Set<string> | null {
-  const tokens = tokenizeRust(code);
+function matchPrintlnLiteral(tokens: RustToken[], i: number): string | null {
+  if (
+    tokens[i]?.kind === 'ident' &&
+    tokens[i].text === 'println' &&
+    tokens[i + 1]?.kind === 'punct' &&
+    tokens[i + 1].text === '!' &&
+    tokens[i + 2]?.kind === 'punct' &&
+    tokens[i + 2].text === '(' &&
+    tokens[i + 3]?.kind === 'str'
+  ) {
+    const after = tokens[i + 4];
+    const afterComma = tokens[i + 5];
+    if (
+      (after?.kind === 'punct' && after.text === ')') ||
+      (after?.kind === 'punct' && after.text === ',' && afterComma?.kind === 'punct' && afterComma.text === ')')
+    ) {
+      return tokens[i + 3].text;
+    }
+  }
+  return null;
+}
+
+function extractUniqueUnattributedMain(tokens: RustToken[]): { tokens: RustToken[] } | { error: string } {
   let mainTokens: RustToken[] | null = null;
-  let depth = 0;
+  let mainCount = 0;
+  let attributedMain = false;
+  let pendingOuterAttr = false;
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
-    if (tok.kind === 'punct') {
-      if (tok.text === '{') depth++;
-      else if (tok.text === '}') depth = Math.max(0, depth - 1);
+    if (
+      tok.kind === 'punct' &&
+      tok.text === '#' &&
+      tokens[i + 1]?.kind === 'punct' &&
+      tokens[i + 1].text === '!' &&
+      tokens[i + 2]?.kind === 'punct' &&
+      tokens[i + 2].text === '['
+    ) {
+      i = skipBalancedTokens(tokens, i + 2, '[', ']');
+      continue;
+    }
+    if (tok.kind === 'punct' && tok.text === '#' && tokens[i + 1]?.kind === 'punct' && tokens[i + 1].text === '[') {
+      pendingOuterAttr = true;
+      i = skipBalancedTokens(tokens, i + 1, '[', ']');
+      continue;
+    }
+    if (tok.kind === 'punct' && tok.text === '{') {
+      i = skipBalancedTokens(tokens, i, '{', '}');
+      pendingOuterAttr = false;
+      continue;
+    }
+    if (tok.kind === 'punct' && tok.text === ';') {
+      pendingOuterAttr = false;
       continue;
     }
     if (
-      depth === 0 &&
       tok.kind === 'ident' &&
       tok.text === 'fn' &&
       tokens[i + 1]?.kind === 'ident' &&
@@ -733,61 +776,138 @@ function extractMainLivePrintlns(code: string): Set<string> | null {
       tokens[i + 2]?.kind === 'punct' &&
       tokens[i + 2].text === '('
     ) {
+      mainCount++;
+      if (pendingOuterAttr) attributedMain = true;
       const closeParen = skipBalancedTokens(tokens, i + 2, '(', ')');
-      const j = findFnBodyStart(tokens, closeParen + 1);
-      if (j < tokens.length && tokens[j].kind === 'punct' && tokens[j].text === '{') {
-        const bodyEnd = skipBalancedTokens(tokens, j, '{', '}');
-        if (bodyEnd < tokens.length) {
-          mainTokens = tokens.slice(j + 1, bodyEnd);
-          break;
+      const bodyStart = findFnBodyStart(tokens, closeParen + 1);
+      if (bodyStart < tokens.length && tokens[bodyStart].kind === 'punct' && tokens[bodyStart].text === '{') {
+        const bodyEnd = skipBalancedTokens(tokens, bodyStart, '{', '}');
+        if (bodyEnd < tokens.length && closeParen === i + 3) {
+          mainTokens = tokens.slice(bodyStart + 1, bodyEnd);
         }
+        i = bodyEnd;
+      } else {
+        i = bodyStart;
       }
+      pendingOuterAttr = false;
     }
   }
-  if (!mainTokens) return null;
-  const emitted = new Set<string>();
+  if (attributedMain) return { error: 'fn main() must be unconditional (no attributes)' };
+  if (mainCount !== 1 || !mainTokens) {
+    return { error: mainCount > 1 ? 'multiple fn main() definitions' : 'missing fn main()' };
+  }
+  return { tokens: mainTokens };
+}
+
+function checkMainStagingDirectives(
+  code: string,
+  envName: string,
+  cfgName: string,
+): { error?: string; hasEnv: boolean; hasCfg: boolean } {
+  const main = extractUniqueUnattributedMain(tokenizeRust(code));
+  if ('error' in main) return { error: main.error, hasEnv: false, hasCfg: false };
+  const mainTokens = main.tokens;
+  const envDir = `cargo:rerun-if-env-changed=${envName}`;
+  const cfgDir = `cargo:rustc-cfg=${cfgName}`;
+  let hasEnv = false;
+  let hasCfg = false;
+  const stagingVars = new Set<string>();
+  const hasNegationOrFalse = (slice: RustToken[]): boolean => {
+    for (let k = 0; k < slice.length; k++) {
+      if (slice[k].kind === 'ident' && slice[k].text === 'false') return true;
+      if (slice[k].kind === 'punct' && slice[k].text === '!') {
+        const prev = slice[k - 1];
+        if (!prev || prev.kind !== 'ident') return true;
+      }
+    }
+    return false;
+  };
+  const readsStagingEnv = (slice: RustToken[]): boolean =>
+    slice.some((t) => t.kind === 'str' && t.text === envName) &&
+    slice.some((t) => t.kind === 'ident' && (t.text === 'var' || t.text === 'var_os'));
+  const isValidStagingCond = (cond: RustToken[]): boolean => {
+    if (cond.length === 0 || hasNegationOrFalse(cond)) return false;
+    return readsStagingEnv(cond) || cond.some((t) => t.kind === 'ident' && stagingVars.has(rustIdentName(t)));
+  };
   for (let i = 0; i < mainTokens.length; i++) {
     const tok = mainTokens[i];
-    if (tok.kind === 'ident' && tok.text === 'fn' && mainTokens[i + 1]?.kind === 'ident') {
-      const j = findFnBodyStart(mainTokens, i + 2);
-      if (j < mainTokens.length && mainTokens[j].kind === 'punct' && mainTokens[j].text === '{') {
-        i = skipBalancedTokens(mainTokens, j, '{', '}');
-      } else {
+    if (tok.kind === 'ident' && tok.text === 'return') break;
+    if (tok.kind === 'punct' && tok.text === '{') {
+      i = skipBalancedTokens(mainTokens, i, '{', '}');
+      continue;
+    }
+    if (tok.kind === 'ident' && tok.text === 'let') {
+      const nameIdx =
+        mainTokens[i + 1]?.kind === 'ident' && mainTokens[i + 1].text === 'mut' ? i + 2 : i + 1;
+      if (mainTokens[nameIdx]?.kind === 'ident') {
+        const varName = rustIdentName(mainTokens[nameIdx]);
+        let j = nameIdx + 1;
+        const initTokens: RustToken[] = [];
+        while (j < mainTokens.length) {
+          const t = mainTokens[j];
+          if (t.kind === 'punct' && t.text === ';') break;
+          if (t.kind === 'punct' && t.text === '{') {
+            j = skipBalancedTokens(mainTokens, j, '{', '}');
+            j++;
+            continue;
+          }
+          initTokens.push(t);
+          j++;
+        }
+        if (varName !== '_' && readsStagingEnv(initTokens) && !hasNegationOrFalse(initTokens)) {
+          stagingVars.add(varName);
+        } else {
+          stagingVars.delete(varName);
+        }
         i = j;
+        continue;
       }
-      continue;
     }
     if (
       tok.kind === 'ident' &&
-      (tok.text === 'if' || tok.text === 'while') &&
-      mainTokens[i + 1]?.kind === 'ident' &&
-      mainTokens[i + 1].text === 'false' &&
-      mainTokens[i + 2]?.kind === 'punct' &&
-      mainTokens[i + 2].text === '{'
+      tok.text === 'if' &&
+      !(mainTokens[i - 1]?.kind === 'ident' && mainTokens[i - 1].text === 'else')
     ) {
-      i = skipBalancedTokens(mainTokens, i + 2, '{', '}');
-      continue;
-    }
-    if (
-      tok.kind === 'ident' &&
-      tok.text === 'println' &&
-      mainTokens[i + 1]?.kind === 'punct' &&
-      mainTokens[i + 1].text === '!' &&
-      mainTokens[i + 2]?.kind === 'punct' &&
-      mainTokens[i + 2].text === '(' &&
-      mainTokens[i + 3]?.kind === 'str'
-    ) {
-      const after = mainTokens[i + 4];
-      const afterComma = mainTokens[i + 5];
-      if (
-        (after?.kind === 'punct' && after.text === ')') ||
-        (after?.kind === 'punct' && after.text === ',' && afterComma?.kind === 'punct' && afterComma.text === ')')
-      ) {
-        emitted.add(mainTokens[i + 3].text);
+      let j = i + 1;
+      let parenDepth = 0;
+      let bracketDepth = 0;
+      while (j < mainTokens.length) {
+        const t = mainTokens[j];
+        if (t.kind === 'punct') {
+          if (t.text === '(') parenDepth++;
+          else if (t.text === ')') parenDepth = Math.max(0, parenDepth - 1);
+          else if (t.text === '[') bracketDepth++;
+          else if (t.text === ']') bracketDepth = Math.max(0, bracketDepth - 1);
+          else if (t.text === '{' && parenDepth === 0 && bracketDepth === 0) break;
+        }
+        j++;
       }
+      if (j < mainTokens.length && mainTokens[j].kind === 'punct' && mainTokens[j].text === '{') {
+        const condTokens = mainTokens.slice(i + 1, j);
+        const blockEnd = skipBalancedTokens(mainTokens, j, '{', '}');
+        if (blockEnd < mainTokens.length && isValidStagingCond(condTokens)) {
+          const thenTokens = mainTokens.slice(j + 1, blockEnd);
+          for (let k = 0; k < thenTokens.length; k++) {
+            const tt = thenTokens[k];
+            if (tt.kind === 'ident' && tt.text === 'return') break;
+            if (tt.kind === 'punct' && tt.text === '{') {
+              k = skipBalancedTokens(thenTokens, k, '{', '}');
+              continue;
+            }
+            if (matchPrintlnLiteral(thenTokens, k) === cfgDir) {
+              hasCfg = true;
+            }
+          }
+        }
+        i = blockEnd;
+        continue;
+      }
+    }
+    if (matchPrintlnLiteral(mainTokens, i) === envDir) {
+      hasEnv = true;
     }
   }
-  return emitted;
+  return { hasEnv, hasCfg };
 }
 
 function stagingBuildScripts(root: string): Row {
@@ -843,18 +963,22 @@ function stagingBuildScripts(root: string): Row {
       bad.push(`${crateDir}/${buildRel} missing`);
       continue;
     }
-    const emitted = extractMainLivePrintlns(readFileSync(buildRs, 'utf8'));
-    if (emitted === null) {
-      bad.push(`${crateDir}/${buildRel} missing fn main()`);
+    const res = checkMainStagingDirectives(
+      readFileSync(buildRs, 'utf8'),
+      STAGING_SOURCE.env,
+      STAGING_SOURCE.cfg,
+    );
+    if (res.error) {
+      bad.push(`${crateDir}/${buildRel} ${res.error}`);
       continue;
     }
     const envDir = `cargo:rerun-if-env-changed=${STAGING_SOURCE.env}`;
     const cfgDir = `cargo:rustc-cfg=${STAGING_SOURCE.cfg}`;
-    if (!emitted.has(envDir)) {
-      bad.push(`${crateDir}/${buildRel} fn main() missing println!("${envDir}")`);
+    if (!res.hasEnv) {
+      bad.push(`${crateDir}/${buildRel} fn main() missing top-level println!("${envDir}")`);
     }
-    if (!emitted.has(cfgDir)) {
-      bad.push(`${crateDir}/${buildRel} fn main() missing println!("${cfgDir}")`);
+    if (!res.hasCfg) {
+      bad.push(`${crateDir}/${buildRel} fn main() missing conditional println!("${cfgDir}")`);
     }
   }
   return {
@@ -1036,6 +1160,7 @@ function selfTest(root = '.'): number {
     const sourceControls = ['https://' + 'sync-staging.' + 'kalem.ink',
       'sync-staging.' + 'kalem.ink', 'kalem_' + 'staging', 'KALEM_SYNC_' + 'STAGING'];
     const sourceForms = ['URL', 'host', 'cfg', 'env'];
+    const canonicalBuildRs = `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`;
     for (const [i, value] of sourceControls.entries()) {
       const file = 'src-tauri/src/elsewhere.rs';
       for (const allowed of ['crates/kalem-sync-shell/src/local.rs', 'crates/kalem-sync-shell/build.rs', 'crates/kalem-net/build.rs', 'crates/kalem-publish/build.rs', 'src-tauri/build.rs', 'scripts/build-staging.sh', file]) {
@@ -1043,7 +1168,7 @@ function selfTest(root = '.'): number {
           mkdirSync(dirname(join(d, allowed)), { recursive: true });
           writeFileSync(join(d, allowed), value);
           if (allowed === 'crates/kalem-sync-shell/src/local.rs' && i === 2) {
-            writeFileSync(join(d, 'crates/kalem-sync-shell/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+            writeFileSync(join(d, 'crates/kalem-sync-shell/build.rs'), canonicalBuildRs);
           }
         }, [allowed]);
         expect(`staging source value ${i + 1} in ${allowed}`, rows, allowed === file ? STAGING_CHECK : null,
@@ -1053,7 +1178,7 @@ function selfTest(root = '.'): number {
     expect('src-tauri/src/lib.rs allows cfg check with matching build.rs', world((d) => {
       mkdirSync(join(d, 'src-tauri/src'), { recursive: true });
       writeFileSync(join(d, 'src-tauri/src/lib.rs'), `const _: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'src-tauri/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+      writeFileSync(join(d, 'src-tauri/build.rs'), canonicalBuildRs);
     }), null);
     expect('src-tauri/src/lib.rs still rejects staging host', world((d) => {
       mkdirSync(join(d, 'src-tauri/src'), { recursive: true });
@@ -1066,46 +1191,51 @@ function selfTest(root = '.'): number {
     expect('crate using staging cfg with incomplete build.rs fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with commented-out directive fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() {\n// println!("cargo:rerun-if-env-changed=${sourceControls[3]}");\nprintln!("cargo:rustc-cfg=${sourceControls[2]}");\n}\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() {\n// println!("cargo:rerun-if-env-changed=${sourceControls[3]}");\nif std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n}\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with build = false fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/Cargo.toml'), '[package]\nname = "kalem-net"\nbuild = false\n');
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), canonicalBuildRs);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with quoted "build" = false fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/Cargo.toml'), '[package]\nname = "kalem-net"\n"build" = false\n');
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), canonicalBuildRs);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with custom build script pointing elsewhere fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/Cargo.toml'), '[package]\nname = "kalem-net"\nbuild = "other.rs"\n');
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), canonicalBuildRs);
       writeFileSync(join(d, 'crates/kalem-net/other.rs'), 'fn main() {}\n');
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with directives only in dead fn fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() {}\nfn dead() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() {}\nfn dead() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with directives only in nested dead fn fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } } }\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with directives only in if false block fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { if false { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { if false { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } } }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with directives only in if (false) block fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { if (false) { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } } }\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with directives only in raw string fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
@@ -1115,17 +1245,32 @@ function selfTest(root = '.'): number {
     expect('crate using staging cfg with nested dead fn taking fn() param fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead(_: fn()) { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead(_: fn()) { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } } }\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with nested dead fn with where clause fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead<T>() where T: Copy { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead<T>() where T: Copy { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } } }\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with nested dead fn const-generic where bound fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead<T>() where T: Bound<{ 0 }> { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead<T>() where T: Bound<{ 0 }> { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } } }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with nested dead fn macro return type fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead() -> ret! {} { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } } }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with cfg-disabled r#main before empty main fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `#[cfg(any())] fn r#main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\nfn main() {}\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with unconditional rustc-cfg fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using raw-ident staging cfg without build.rs fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
@@ -1134,27 +1279,27 @@ function selfTest(root = '.'): number {
     expect('crate using staging cfg with escaped quote char adjacent to brace passes', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { let _ = ['\\'','}']; println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { let _ = ['\\'','}']; println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
     }), null);
     expect('crate using staging cfg with brace literal inside if false block fails', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { if false { let _ = "}"; println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { if false { let _ = "}"; println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } } }\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with string ending in r before directives passes', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { let _ = "error"; println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { let _ = "error"; println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
     }), null);
     expect('crate using staging cfg with raw string containing closing brace before directives passes', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { let _ = r#"}"#; println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { let _ = r#"}"#; println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); if std::env::var("${sourceControls[3]}").as_deref() == Ok("1") { println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
     }), null);
     expect('crate using staging cfg with complete build.rs passes', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), canonicalBuildRs);
     }), null);
     for (const file of ['public/public-asset.txt', 'src-tauri/nsis/local.nsh',
       '.cargo/config.local.toml', 'src-tauri/.cargo/config.toml']) {
