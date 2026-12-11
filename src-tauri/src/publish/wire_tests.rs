@@ -285,7 +285,7 @@ fn auth_exchange_and_fail_closed_offline_sign_out() {
         .expect("load token")
         .expect("token present");
     assert!(loaded.starts_with("kp1_"));
-    assert!(state::read_account(data_dir.path()).is_some());
+    assert!(state::read_account(data_dir.path()).unwrap().is_some());
 
     let closed_listener = TcpListener::bind("127.0.0.1:0").expect("bind closed");
     let dead_addr = closed_listener.local_addr().expect("dead addr");
@@ -299,7 +299,7 @@ fn auth_exchange_and_fail_closed_offline_sign_out() {
             .expect("load after signout")
             .is_none()
     );
-    assert!(state::read_account(data_dir.path()).is_none());
+    assert!(state::read_account(data_dir.path()).unwrap().is_none());
 }
 
 #[test]
@@ -555,7 +555,7 @@ fn crash_recovery_verbatim_pending_replay_committed_and_aborted() {
 
     let file = project.publish_project_file().expect("project file");
     let binding = config::read_binding(&file).expect("binding");
-    let st = state::read_state(&project.root()).expect("state");
+    let st = state::read_state(&project.root()).unwrap().expect("state");
     let base_rel = st
         .last_commit_release_kalem
         .clone()
@@ -650,9 +650,10 @@ fn crash_recovery_verbatim_pending_replay_committed_and_aborted() {
         matches!(replayed, PublishRunOutcome::Published { .. }),
         "{replayed:?}"
     );
-    assert!(state::read_pending(&project.root()).is_none());
+    assert!(state::read_pending(&project.root()).unwrap().is_none());
 
     let latest_rel = state::read_state(&project.root())
+        .unwrap()
         .and_then(|s| s.last_commit_release_kalem.or(s.active_release_id))
         .unwrap_or(pre.release_id);
     let aborted_req = PublishPreflightRequest {
@@ -699,7 +700,7 @@ fn crash_recovery_verbatim_pending_replay_committed_and_aborted() {
         matches!(recovered, PublishRunOutcome::Published { .. }),
         "{recovered:?}"
     );
-    assert!(state::read_pending(&project.root()).is_none());
+    assert!(state::read_pending(&project.root()).unwrap().is_none());
 }
 
 #[test]
@@ -923,7 +924,9 @@ fn stale_base_clean_rebase_and_structural_clash_detection() {
 
     let file = project.publish_project_file().expect("project file");
     let binding = config::read_binding(&file).expect("binding");
-    let base_state = state::read_state(&project.root()).expect("base state");
+    let base_state = state::read_state(&project.root())
+        .unwrap()
+        .expect("base state");
     let base_rel = base_state
         .last_commit_release_kalem
         .clone()
@@ -1277,7 +1280,7 @@ fn crash_recovery_edited_chapter_never_sticks_and_removal_honored() {
 
     let file = project.publish_project_file().expect("project file");
     let binding = config::read_binding(&file).expect("binding");
-    let st = state::read_state(&project.root()).expect("state");
+    let st = state::read_state(&project.root()).unwrap().expect("state");
 
     let old_html = "<p>Stale pre-crash edit.</p>";
     let old_hash = kalem_publish_client::sha256_hex(old_html.as_bytes());
@@ -1349,9 +1352,9 @@ fn crash_recovery_edited_chapter_never_sticks_and_removal_honored() {
         matches!(recovered, PublishRunOutcome::Published { .. }),
         "{recovered:?}"
     );
-    assert!(state::read_pending(&project.root()).is_none());
+    assert!(state::read_pending(&project.root()).unwrap().is_none());
 
-    let st2 = state::read_state(&project.root()).expect("state2");
+    let st2 = state::read_state(&project.root()).unwrap().expect("state2");
     let committed_noop_req = PublishPreflightRequest {
         client_release_id: new_client_release_id(),
         base_release_id: st2.last_commit_release_kalem.clone(),
@@ -1467,5 +1470,42 @@ fn chapter_illustration_uploads_and_cover_traversal_is_refused() {
     assert!(
         !fresh.live_assets.is_empty(),
         "chapter illustration must be uploaded and present in snapshot assets"
+    );
+}
+
+#[test]
+fn corrupt_pending_journal_fails_closed_without_blind_publish() {
+    let fake = FakePublishServer::start();
+    let http = fake.http();
+    let (_tmp, mut project, ids) = make_test_project(&[("Chapter 1", "Intro text.")]);
+    let mut noop = |_| {};
+
+    let first = create_site_and_publish(
+        &http,
+        &fake.token,
+        &mut project,
+        &create_input("corrupt-journal-book", vec![ids[0].clone()]),
+        5_000_000,
+        &mut noop,
+    );
+    assert!(matches!(first, PublishRunOutcome::Published { .. }));
+
+    std::fs::write(state::pending_path(&project.root()), b"{corrupt json").unwrap();
+    let snap = project.publish_project_snapshot().unwrap();
+    let second = super::engine::run_publish_snapshot(
+        &http,
+        &fake.token,
+        &snap,
+        &PublishRunInput {
+            publish_node_ids: vec![ids[0].clone()],
+            remove_node_ids: Vec::new(),
+            confirm_bring_online: false,
+        },
+        5_000_000,
+        &mut noop,
+    );
+    assert!(
+        matches!(second, PublishRunOutcome::Error { ref error } if error.code == "corrupt_state"),
+        "expected corrupt_state error, got {second:?}"
     );
 }

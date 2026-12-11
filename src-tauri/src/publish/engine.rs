@@ -57,7 +57,15 @@ pub(crate) fn refresh_snapshot(
     site_id: &str,
 ) -> Result<LocalPublishState, PublishApiError> {
     ensure_contract_012(http)?;
-    let prev = state::read_state(project_root).filter(|s| s.site_id == site_id);
+    let prev = match state::read_state(project_root) {
+        Ok(st) => st.filter(|s| s.site_id == site_id),
+        Err(e) => {
+            crate::core::log(&format!(
+                "publish: ignoring unreadable local state during snapshot refresh: {e}"
+            ));
+            None
+        }
+    };
     let if_none_match = prev.as_ref().and_then(|p| p.etag.as_deref());
     match http.get_snapshot(token, site_id, if_none_match)? {
         SnapshotFetchResult::NotModified { etag } => {
@@ -66,14 +74,22 @@ pub(crate) fn refresh_snapshot(
                 if etag.is_some() {
                     existing.etag = etag;
                 }
-                let _ = state::write_state(project_root, &existing);
+                if let Err(e) = state::write_state(project_root, &existing) {
+                    crate::core::log(&format!(
+                        "publish: failed to persist refreshed snapshot cache: {e}"
+                    ));
+                }
                 return Ok(existing);
             }
             match http.get_snapshot(token, site_id, None)? {
                 SnapshotFetchResult::Modified { snapshot, etag } => {
                     let fresh =
                         LocalPublishState::from_snapshot(&snapshot, etag, now_unix_ms(), None);
-                    let _ = state::write_state(project_root, &fresh);
+                    if let Err(e) = state::write_state(project_root, &fresh) {
+                        crate::core::log(&format!(
+                            "publish: failed to persist snapshot cache: {e}"
+                        ));
+                    }
                     Ok(fresh)
                 }
                 SnapshotFetchResult::NotModified { .. } => Err(PublishApiError::InvalidResponse(
@@ -84,7 +100,11 @@ pub(crate) fn refresh_snapshot(
         SnapshotFetchResult::Modified { snapshot, etag } => {
             let fresh =
                 LocalPublishState::from_snapshot(&snapshot, etag, now_unix_ms(), prev.as_ref());
-            let _ = state::write_state(project_root, &fresh);
+            if let Err(e) = state::write_state(project_root, &fresh) {
+                crate::core::log(&format!(
+                    "publish: failed to persist updated snapshot cache: {e}"
+                ));
+            }
             Ok(fresh)
         }
     }
@@ -407,8 +427,36 @@ pub(crate) fn run_publish_snapshot(
     };
     let book_meta = config::read_book_meta(&snap.project_file);
 
-    let existing_pending = state::read_pending(&root).filter(|p| p.site_id == binding.site_id);
-    let prev_cached_state = state::read_state(&root).filter(|s| s.site_id == binding.site_id);
+    let existing_pending = match state::read_pending(&root) {
+        Ok(pending) => pending.filter(|p| p.site_id == binding.site_id),
+        Err(e) => {
+            return PublishRunOutcome::Error {
+                error: ui_error(
+                    "corrupt_state",
+                    &format!("Local publish recovery journal is unreadable: {e}"),
+                    false,
+                ),
+            };
+        }
+    };
+    let prev_cached_state = match state::read_state(&root) {
+        Ok(st) => st.filter(|s| s.site_id == binding.site_id),
+        Err(e) if existing_pending.is_some() => {
+            return PublishRunOutcome::Error {
+                error: ui_error(
+                    "corrupt_state",
+                    &format!("Local publish state cache is unreadable during recovery: {e}"),
+                    false,
+                ),
+            };
+        }
+        Err(e) => {
+            crate::core::log(&format!(
+                "publish: ignoring unreadable local state cache before refresh: {e}"
+            ));
+            None
+        }
+    };
 
     emit(PublishProgressEvent {
         stage: "syncing_snapshot".to_string(),
@@ -649,7 +697,12 @@ pub(crate) fn run_publish_snapshot(
         }
 
         journal.release_id = Some(pre.release_id.clone());
-        let _ = state::write_pending(&root, &journal);
+        if let Err(e) = state::write_pending(&root, &journal) {
+            best_effort_abort(http, token, &root, &binding.site_id, &pre.release_id);
+            return PublishRunOutcome::Error {
+                error: ui_error("io", &e.to_string(), false),
+            };
+        }
 
         if let Err(err) = upload_missing_blobs(
             http,
@@ -927,7 +980,11 @@ fn finish_publish_state(
                 node.asset_hashes = compiled.asset_hashes.clone();
             }
         }
-        let _ = state::write_state(project_root, &fresh);
+        if let Err(e) = state::write_state(project_root, &fresh) {
+            crate::core::log(&format!(
+                "publish: failed to persist post-commit state cache: {e}"
+            ));
+        }
     }
 }
 

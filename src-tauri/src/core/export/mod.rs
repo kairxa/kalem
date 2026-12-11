@@ -15,7 +15,7 @@ pub mod publish_html;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use crate::core::fs::{ProjectFs, io_err, tmp_path};
+use crate::core::fs::{ProjectFs, io_err, unique_tmp};
 use crate::core::model::{
     CompileComments, CompileConfig, CompileFormat, CompileParagraphs, CompilePreset,
     CompileProgress, CompileResult, CompileScope, CompileStage, CompileSuggestions, CompileWarning,
@@ -367,8 +367,13 @@ pub(crate) fn lexical(path: &Path) -> PathBuf {
 }
 
 pub fn write_output(fs: &dyn ProjectFs, path: &Path, bytes: &[u8]) -> Result<()> {
-    let tmp = tmp_path(path);
-    fs.write_synced(&tmp, bytes).map_err(|e| io_err(&tmp, e))?;
+    let tmp = unique_tmp(fs, path)?;
+    if let Err(e) = fs.write_synced(&tmp, bytes) {
+        if !fs.is_link(&tmp).unwrap_or(true) {
+            let _ = fs.remove_file(&tmp);
+        }
+        return Err(io_err(&tmp, e));
+    }
     if let Err(e) = fs.rename(&tmp, path) {
         let _ = fs.remove_file(&tmp);
         return Err(match e {

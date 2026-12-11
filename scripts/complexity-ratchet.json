@@ -54,7 +54,7 @@
     }
   },
   "file_lines": {
-    "src-tauri/src/core/fs.rs": 1143,
+    "src-tauri/src/core/fs.rs": 1112,
     "src-tauri/src/core/git.rs": 1004,
     "src-tauri/src/core/packs.rs": 1137,
     "src-tauri/src/core/project/history.rs": 1171,

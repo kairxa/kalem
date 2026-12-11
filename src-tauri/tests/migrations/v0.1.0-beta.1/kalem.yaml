@@ -1,0 +1,19 @@
+format: 1
+id: t8h2171w
+title: Harbour Fog
+author: A. Writer
+lang: en
+targets: {project: null, session: null, unit: words}
+labels: [scene, chapter, interlude]
+statuses: [todo, draft, revised, done]
+compile:
+  last: html
+  md: { scope: { kind: manuscript }, front_matter: true, paragraphs: spaced, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }
+  html: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }
+  docx: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a4, font: Times New Roman, running_heads: true, page_numbers: true }
+  epub: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: false, page_numbers: false }
+  pdf: { scope: { kind: manuscript }, front_matter: true, paragraphs: book, page: a5, font: Libertinus Serif, running_heads: true, page_numbers: true }
+
+# User custom metadata preserved across versions
+x_legacy_series: Harbour Trilogy
+x_editorial_flag: keep-me

@@ -58,7 +58,11 @@ pub(crate) fn handle_stale_base(
         Ok(SnapshotFetchResult::Modified { snapshot, etag }) => {
             let fresh_state =
                 LocalPublishState::from_snapshot(&snapshot, etag, now_unix_ms(), Some(local_state));
-            let _ = state::write_state(project_root, &fresh_state);
+            if let Err(e) = state::write_state(project_root, &fresh_state) {
+                return StaleBaseDecision::Done(PublishRunOutcome::Error {
+                    error: ui_error("io", &e.to_string(), false),
+                });
+            }
             *local_state = fresh_state;
             *snapshot
         }
@@ -128,7 +132,11 @@ pub(crate) fn handle_stale_base(
                 uploaded_hashes: Vec::new(),
                 created_at_ms: now_unix_ms(),
             };
-            let _ = state::write_pending(project_root, journal);
+            if let Err(e) = state::write_pending(project_root, journal) {
+                return StaleBaseDecision::Done(PublishRunOutcome::Error {
+                    error: ui_error("io", &e.to_string(), false),
+                });
+            }
             StaleBaseDecision::Retry
         }
         RebaseOutcome::Refused(refusal) => {
@@ -188,9 +196,20 @@ pub(crate) fn run_rollback(
     binding: &PublishYamlBlock,
     confirm_whole_site: bool,
 ) -> PublishRollbackOutcome {
-    let expected = state::read_state(project_root)
-        .filter(|s| s.site_id == binding.site_id)
-        .and_then(|s| s.active_release_id);
+    let expected = match state::read_state(project_root) {
+        Ok(st) => st
+            .filter(|s| s.site_id == binding.site_id)
+            .and_then(|s| s.active_release_id),
+        Err(e) => {
+            return PublishRollbackOutcome::Error {
+                error: ui_error(
+                    "corrupt_state",
+                    &format!("Local publish state cache is unreadable: {e}"),
+                    false,
+                ),
+            };
+        }
+    };
     let req = RollbackRequest {
         expected_release_id: expected,
         confirm_whole_site: confirm_whole_site.then_some(true),

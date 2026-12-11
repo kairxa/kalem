@@ -1562,7 +1562,11 @@ fn drawing_export_chapter_validation_and_symlink_refusal() {
         std::fs::write(&decoy, b"keep").unwrap();
         let sym = planted_dir.join("p01.png");
         std::os::unix::fs::symlink(&decoy, &sym).unwrap();
-        let err = crate::core::project::storyboard::sketch::write_export_file_new(&sym, b"png");
+        let err = crate::core::project::storyboard::sketch::write_export_file_new(
+            &crate::core::fs::StdFs,
+            &sym,
+            b"png",
+        );
         assert!(err.is_err(), "pre-planted symlink must be refused");
         assert_eq!(std::fs::read(&decoy).unwrap(), b"keep");
     }

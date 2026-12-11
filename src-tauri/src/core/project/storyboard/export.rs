@@ -7,7 +7,7 @@ use super::sketch::{read_sketch_bytes_no_follow, write_export_file_new};
 use super::{Project, Shared, StoryboardExportCtx};
 use crate::core::assets;
 use crate::core::export as core_export;
-use crate::core::fs::{StdFs, canonical, io_err};
+use crate::core::fs::{ProjectFs, StdFs, canonical, io_err};
 use crate::core::model::{
     ComicFormat, DrawingExportFolderMode, DrawingExportFormat, DrawingExportOptions,
     DrawingExportResult, DrawingExportSize,
@@ -434,6 +434,15 @@ pub fn prepare_android_share_file(
     file_name: &str,
     bytes: &[u8],
 ) -> Result<PathBuf> {
+    prepare_android_share_file_with(&StdFs, cache_root, file_name, bytes)
+}
+
+pub(crate) fn prepare_android_share_file_with(
+    fs: &dyn ProjectFs,
+    cache_root: &Path,
+    file_name: &str,
+    bytes: &[u8],
+) -> Result<PathBuf> {
     if bytes.is_empty() || bytes.len() > MAX_SHARE_BYTES {
         return Err(Error::Invalid("share_file_too_large".into()));
     }
@@ -450,7 +459,8 @@ pub fn prepare_android_share_file(
             "refusing to write share cache through symlink".into(),
         ));
     }
-    std::fs::create_dir_all(&share_root).map_err(|e| io_err(&share_root, e))?;
+    fs.create_dir_all(&share_root)
+        .map_err(|e| io_err(&share_root, e))?;
     if is_unsafe_link_or_junction(&share_root).unwrap_or(true) {
         return Err(Error::Invalid(
             "refusing to write share cache through symlink".into(),
@@ -468,7 +478,10 @@ pub fn prepare_android_share_file(
         match std::fs::create_dir(&slot_dir) {
             Ok(()) => {
                 let out_path = slot_dir.join(file_name);
-                write_export_file_new(&out_path, bytes)?;
+                if let Err(e) = write_export_file_new(fs, &out_path, bytes) {
+                    let _ = fs.remove_dir(&slot_dir);
+                    return Err(e);
+                }
                 return Ok(out_path);
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -481,6 +494,17 @@ pub fn prepare_android_share_file(
 impl Shared {
     pub fn storyboard_export_drawing_to_parent(
         &self,
+        doc_id: &str,
+        parent_dir: &Path,
+        options: &DrawingExportOptions,
+        lang: Option<&str>,
+    ) -> Result<DrawingExportResult> {
+        self.storyboard_export_drawing_to_parent_with(&StdFs, doc_id, parent_dir, options, lang)
+    }
+
+    pub(crate) fn storyboard_export_drawing_to_parent_with(
+        &self,
+        fs: &dyn ProjectFs,
         doc_id: &str,
         parent_dir: &Path,
         options: &DrawingExportOptions,
@@ -538,7 +562,8 @@ impl Shared {
                 let out_path = out_dir.join(&file_name);
 
                 if options.folder_mode == DrawingExportFolderMode::AddMissing
-                    && std::fs::symlink_metadata(&out_path).is_ok()
+                    && (fs.is_link(&out_path).unwrap_or(false)
+                        || fs.stat(&out_path).ok().flatten().is_some())
                 {
                     if is_unsafe_link_or_junction(&out_path).unwrap_or(true) {
                         skipped += 1;
@@ -565,20 +590,20 @@ impl Shared {
                     }
                     Err(e) => {
                         if created_dir && written == 0 {
-                            let _ = std::fs::remove_dir(&out_dir);
+                            let _ = fs.remove_dir(&out_dir);
                         }
                         return Err(e);
                     }
                 };
                 if bytes.len() > MAX_EXPORT_BYTES {
                     if created_dir && written == 0 {
-                        let _ = std::fs::remove_dir(&out_dir);
+                        let _ = fs.remove_dir(&out_dir);
                     }
                     return Err(Error::Invalid(format!(
                         "exported file exceeds 128 MiB limit: {file_name}"
                     )));
                 }
-                match write_export_file_new(&out_path, &bytes) {
+                match write_export_file_new(fs, &out_path, &bytes) {
                     Ok(()) => {
                         written += 1;
                         if first_written.is_none() {
@@ -595,7 +620,7 @@ impl Shared {
                     }
                     Err(e) => {
                         if created_dir && written == 0 {
-                            let _ = std::fs::remove_dir(&out_dir);
+                            let _ = fs.remove_dir(&out_dir);
                         }
                         return Err(e);
                     }
@@ -605,7 +630,7 @@ impl Shared {
 
         if written == 0 && existing == 0 {
             if created_dir {
-                let _ = std::fs::remove_dir(&out_dir);
+                let _ = fs.remove_dir(&out_dir);
             }
             return Err(Error::Invalid("nothing_to_export".into()));
         }
@@ -683,6 +708,17 @@ impl Shared {
         options: &DrawingExportOptions,
         out_path: &Path,
     ) -> Result<DrawingExportResult> {
+        self.storyboard_export_drawing_page_with(&StdFs, doc_id, block_index, options, out_path)
+    }
+
+    pub(crate) fn storyboard_export_drawing_page_with(
+        &self,
+        fs: &dyn ProjectFs,
+        doc_id: &str,
+        block_index: u32,
+        options: &DrawingExportOptions,
+        out_path: &Path,
+    ) -> Result<DrawingExportResult> {
         let ctx = self.storyboard_export_ctx(doc_id)?;
         let ext = match options.format {
             DrawingExportFormat::Psd => "psd",
@@ -711,7 +747,7 @@ impl Shared {
         if bytes.len() > MAX_EXPORT_BYTES {
             return Err(Error::Invalid("exported file exceeds 128 MiB limit".into()));
         }
-        core_export::write_output(&StdFs, &safe_final_path, &bytes)?;
+        core_export::write_output(fs, &safe_final_path, &bytes)?;
 
         let out_str = safe_final_path.to_string_lossy().into_owned();
         let file_label = file_name_os.to_string_lossy().into_owned();
@@ -738,6 +774,19 @@ impl Project {
             .storyboard_export_drawing_to_parent(doc_id, parent_dir, options, lang)
     }
 
+    #[cfg(test)]
+    pub(crate) fn storyboard_export_drawing_to_parent_with(
+        &self,
+        fs: &dyn ProjectFs,
+        doc_id: &str,
+        parent_dir: &Path,
+        options: &DrawingExportOptions,
+        lang: Option<&str>,
+    ) -> Result<DrawingExportResult> {
+        self.shared
+            .storyboard_export_drawing_to_parent_with(fs, doc_id, parent_dir, options, lang)
+    }
+
     pub fn storyboard_export_drawing_page(
         &self,
         doc_id: &str,
@@ -747,6 +796,19 @@ impl Project {
     ) -> Result<DrawingExportResult> {
         self.shared
             .storyboard_export_drawing_page(doc_id, block_index, options, out_path)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn storyboard_export_drawing_page_with(
+        &self,
+        fs: &dyn ProjectFs,
+        doc_id: &str,
+        block_index: u32,
+        options: &DrawingExportOptions,
+        out_path: &Path,
+    ) -> Result<DrawingExportResult> {
+        self.shared
+            .storyboard_export_drawing_page_with(fs, doc_id, block_index, options, out_path)
     }
 
     pub fn storyboard_render_drawing_page_bytes(

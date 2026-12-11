@@ -115,7 +115,15 @@ async fn build_status_snapshot(
             Ok(tok) => (tok, true),
             Err(_) => (None, false),
         };
-        let local_account = state::read_account(&data_dir);
+        let mut last_error = None;
+        let local_account = match state::read_account(&data_dir) {
+            Ok(acct) => acct,
+            Err(e) => {
+                crate::core::log(&format!("publish: unreadable local account cache: {e}"));
+                last_error = Some(engine::ui_error("corrupt_state", &e.to_string(), false));
+                None
+            }
+        };
         let account_view = local_account
             .as_ref()
             .map(|a| auth::account_to_view(a, None));
@@ -130,7 +138,17 @@ async fn build_status_snapshot(
             let meta = config::read_book_meta(&snap.project_file);
             let local_state = binding
                 .as_ref()
-                .and_then(|b| state::read_state(&snap.root).filter(|s| s.site_id == b.site_id));
+                .and_then(|b| match state::read_state(&snap.root) {
+                    Ok(st) => st.filter(|s| s.site_id == b.site_id),
+                    Err(e) => {
+                        crate::core::log(&format!("publish: unreadable local state cache: {e}"));
+                        if last_error.is_none() {
+                            last_error =
+                                Some(engine::ui_error("corrupt_state", &e.to_string(), false));
+                        }
+                        None
+                    }
+                });
             let site_link = binding
                 .as_ref()
                 .map(|b| engine::build_site_link(b, local_state.as_ref()));
@@ -160,7 +178,7 @@ async fn build_status_snapshot(
             node_cues,
             busy,
             offline: false,
-            last_error: None,
+            last_error,
         }
     })
     .await
@@ -205,12 +223,24 @@ pub async fn publish_account(app: AppHandle) -> Result<Option<PublishAccountView
         return Ok(None);
     };
     let http = PublishHttp::new(crate::publish::api_base_url());
-    let local = state::read_account(&data_dir);
+    let local = match state::read_account(&data_dir) {
+        Ok(acct) => acct,
+        Err(e) => {
+            crate::core::log(&format!(
+                "publish: ignoring unreadable account cache during refresh: {e}"
+            ));
+            None
+        }
+    };
     let view = tauri::async_runtime::spawn_blocking(move || match http.get_account(&token) {
         Ok(fresh) => {
             if let Some(mut acct) = local {
                 acct.snapshot = fresh.clone();
-                let _ = state::write_account(&data_dir, &acct);
+                if let Err(e) = state::write_account(&data_dir, &acct) {
+                    crate::core::log(&format!(
+                        "publish: failed to persist refreshed account cache: {e}"
+                    ));
+                }
                 Some(auth::account_to_view(&acct, Some(&fresh)))
             } else {
                 None
@@ -335,9 +365,17 @@ pub async fn publish_create_site(
     let token = require_token(store.as_ref())?;
     let expected_root = state.with_project(|project| Ok(project.root()))?;
     let _book_guard = BookPublishGuard::acquire(&expected_root)?;
-    let max_asset_bytes = state::read_account(&data_dir)
-        .map(|a| a.snapshot.limits.max_asset_bytes)
-        .unwrap_or(5_000_000);
+    let max_asset_bytes = match state::read_account(&data_dir) {
+        Ok(acct) => acct
+            .map(|a| a.snapshot.limits.max_asset_bytes)
+            .unwrap_or(5_000_000),
+        Err(e) => {
+            crate::core::log(&format!(
+                "publish: unreadable account cache, falling back to default asset limit: {e}"
+            ));
+            5_000_000
+        }
+    };
     let validated = match engine::validate_create_site_input(&input) {
         Ok(v) => v,
         Err(outcome) => return Ok(outcome),
@@ -426,29 +464,38 @@ pub async fn publish_plan(
     state: State<'_, AppState>,
 ) -> Result<PublishPlanSummary, IpcError> {
     let data_dir = publish_data_dir(&app)?;
-    let max_asset_bytes = state::read_account(&data_dir)
-        .map(|a| a.snapshot.limits.max_asset_bytes)
-        .unwrap_or(5_000_000);
+    let max_asset_bytes = match state::read_account(&data_dir) {
+        Ok(acct) => acct
+            .map(|a| a.snapshot.limits.max_asset_bytes)
+            .unwrap_or(5_000_000),
+        Err(e) => {
+            crate::core::log(&format!(
+                "publish: unreadable account cache, falling back to default asset limit: {e}"
+            ));
+            5_000_000
+        }
+    };
     let snap = state.with_project(|project| project.publish_project_snapshot())?;
     let summary = tauri::async_runtime::spawn_blocking(move || {
         let binding = config::read_binding(&snap.project_file);
         let meta = config::read_book_meta(&snap.project_file);
-        let local_state = binding
-            .as_ref()
-            .and_then(|b| state::read_state(&snap.root).filter(|s| s.site_id == b.site_id));
+        let local_state = match binding.as_ref() {
+            Some(b) => state::read_state(&snap.root)?.filter(|s| s.site_id == b.site_id),
+            None => None,
+        };
         let (summary, _) = crate::publish::plan::compute_plan_and_cues_snapshot(
             &snap,
             local_state.as_ref(),
             &meta,
             max_asset_bytes,
         );
-        summary
+        Ok::<_, Error>(summary)
     })
     .await
     .map_err(|e| IpcError {
         kind: ErrorKind::Io,
         message: e.to_string(),
-    })?;
+    })??;
     Ok(summary)
 }
 
@@ -461,9 +508,17 @@ pub async fn publish_run(
     let data_dir = publish_data_dir(&app)?;
     let store = secret_store(&app);
     let token = require_token(store.as_ref())?;
-    let max_asset_bytes = state::read_account(&data_dir)
-        .map(|a| a.snapshot.limits.max_asset_bytes)
-        .unwrap_or(5_000_000);
+    let max_asset_bytes = match state::read_account(&data_dir) {
+        Ok(acct) => acct
+            .map(|a| a.snapshot.limits.max_asset_bytes)
+            .unwrap_or(5_000_000),
+        Err(e) => {
+            crate::core::log(&format!(
+                "publish: unreadable account cache, falling back to default asset limit: {e}"
+            ));
+            5_000_000
+        }
+    };
     let snap = state.with_project(|project| project.publish_project_snapshot())?;
     let _book_guard = BookPublishGuard::acquire(&snap.root)?;
     let http = PublishHttp::new(crate::publish::api_base_url());
@@ -664,9 +719,17 @@ pub async fn publish_open_live_url(
         let file = project.publish_project_file()?;
         let binding = config::read_binding(&file)
             .ok_or_else(|| Error::Invalid("project is not linked to a Publish site".into()))?;
-        let domain = state::read_state(&project.root())
-            .filter(|s| s.site_id == binding.site_id)
-            .and_then(|s| s.custom_domain);
+        let domain = match state::read_state(&project.root()) {
+            Ok(st) => st
+                .filter(|s| s.site_id == binding.site_id)
+                .and_then(|s| s.custom_domain),
+            Err(e) => {
+                crate::core::log(&format!(
+                    "publish: unreadable local state cache when opening live URL: {e}"
+                ));
+                None
+            }
+        };
         Ok((binding, domain))
     })?;
     let target =

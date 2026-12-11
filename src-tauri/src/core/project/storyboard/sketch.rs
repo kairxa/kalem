@@ -3,7 +3,7 @@ use std::path::Path;
 use super::prune::{ensure_rough_leaf_not_link, ensure_roughs_dir_not_link};
 use super::{Project, Shared};
 use crate::core::assets::ASSETS_DIR;
-use crate::core::fs::{ProjectFs, StdFs};
+use crate::core::fs::ProjectFs;
 use crate::core::model::{
     CheckpointReason, CombineMode, ConflictFileKind, ConflictOutcome, ConflictRefusal,
     DiffGranularity, Resolution, SketchConflictCopy, SketchCreated, SketchReadOutcome,
@@ -113,17 +113,29 @@ fn outcome_to_loaded(outcome: SketchReadOutcome) -> Result<SketchReadResult> {
     }
 }
 
-pub(crate) fn write_export_file_new(out_path: &Path, bytes: &[u8]) -> Result<()> {
-    if is_unsafe_link_or_junction(out_path).unwrap_or(true) {
+pub(crate) fn write_export_file_new(
+    fs: &dyn ProjectFs,
+    out_path: &Path,
+    bytes: &[u8],
+) -> Result<()> {
+    if is_unsafe_link_or_junction(out_path).unwrap_or(true)
+        || fs
+            .is_link(out_path)
+            .map_err(|e| crate::core::fs::io_err(out_path, e))?
+    {
         return Err(Error::Invalid(format!(
             "refusing to write through symlink: {}",
             out_path.display()
         )));
     }
-    if std::fs::symlink_metadata(out_path).is_ok() {
+    if fs
+        .stat(out_path)
+        .map_err(|e| crate::core::fs::io_err(out_path, e))?
+        .is_some()
+    {
         return Err(Error::AlreadyExists(out_path.to_path_buf()));
     }
-    StdFs.write_new_atomic(out_path, bytes)
+    fs.write_new_atomic(out_path, bytes)
 }
 
 impl Shared {

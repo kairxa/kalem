@@ -1,0 +1,7 @@
+.kalem/local/
+.kalem/cache/
+.kalem/conflicts/
+.kalem/recovery/
+*.kalem-tmp
+*.sync-conflict-*
+*conflicted copy*

@@ -610,6 +610,159 @@
         "sheet_balloons": "Hello there\nfriend ok.\n\nIndented line 1.\n\nIndented line 2.\n\nWait\n\nWhat?\n\nGotcha \u0E01\u0E31 and \u0E31_word_\u0E31.",
         "sheet_balloons_sfx": "Hello there\nfriend ok.\n\nIndented line 1.\n\nIndented line 2.\n\nWait\n\nWhat?\n\nGotcha \u0E01\u0E31 and \u0E31_word_\u0E31."
       }
+    },
+    {
+      "name": "crlf_bom_critic_cross_boundary_reveal_rough_and_notes_tail",
+      "format": "manga",
+      "first_page_side": "right",
+      "first_folio": 1,
+      "page_target": 8,
+      "codex_names": ["Ren"],
+      "body": "\uFEFF## Page — Rainy Rooftop\r\n![rough](../_assets/roughs/ch02-p01.sketch.json)\r\n![rough underlay](../_assets/roughs/ch02-u01.jpg)\r\n\r\n### Panel\r\n[reveal] [wide] Lightning splits the skyline.\r\nREN (whisper): Hold steady.\r\n  Wait for the thunder.\r\n{++cross-block insert\r\n## Page — Inside Critic\r\n++}\r\n### Panel\r\nSFX: KRAKOOM\r\nCAPTION: Too late.\r\n\r\n## Notes\r\nKeep page 1 pacing taut.\r\n\r\n[^n1]: Footnote tail.\r\n",
+      "expect": {
+        "has_bom": true,
+        "newline": "cr_lf",
+        "has_conflict_markers": false,
+        "diagnostics": ["critic_crosses_block"],
+        "blocks": [
+          {
+            "kind": "page",
+            "label": "Rainy Rooftop",
+            "rough": "../_assets/roughs/ch02-p01.sketch.json",
+            "has_reveal": true,
+            "critic_crosses_boundary": true,
+            "panels": [
+              {
+                "label": null,
+                "has_reveal": true,
+                "lines": [
+                  { "kind": "beat", "cues": ["reveal", "wide"], "text": "Lightning splits the skyline." },
+                  { "kind": "dialogue", "cues": [], "speaker": "REN", "modifier": "whisper", "delimiter": ":", "text": "Hold steady.\nWait for the thunder." },
+                  { "kind": "masked", "cues": [], "text": "{++cross-block insert" },
+                  { "kind": "masked", "cues": [], "text": "## Page — Inside Critic" },
+                  { "kind": "masked", "cues": [], "text": "++}" }
+                ]
+              },
+              {
+                "label": null,
+                "has_reveal": false,
+                "lines": [
+                  { "kind": "sfx", "cues": [], "delimiter": ":", "text": "KRAKOOM" },
+                  { "kind": "caption", "cues": [], "delimiter": ":", "text": "Too late." },
+                  { "kind": "beat", "cues": [], "text": "## Notes" },
+                  { "kind": "beat", "cues": [], "text": "Keep page 1 pacing taut." },
+                  { "kind": "beat", "cues": [], "text": "[^n1]: Footnote tail." }
+                ]
+              }
+            ]
+          }
+        ],
+        "layout": {
+          "lead_side": "right",
+          "trail_side": "left",
+          "page_count": 1,
+          "script_only": false,
+          "straddle_blocks": [],
+          "reveal_passes": 0,
+          "reveal_warns": 1,
+          "next_chapter": { "side": "left", "folio": 2 },
+          "rows": [
+            {
+              "kind": "pair",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 0, "block_kind": "page", "folio_start": 1, "folio_end": 1, "side": "right", "reveal": "warn" }
+              ]
+            }
+          ]
+        },
+        "sheet_lettering": "PAGE 1 — Rainy Rooftop\nPANEL 1\nREN (whisper): Hold steady.\nWait for the thunder.\n\nPANEL 2\nSFX: KRAKOOM\nCAPTION: Too late.",
+        "sheet_full": "PAGE 1 — Rainy Rooftop\nPANEL 1\n[reveal] [wide] Lightning splits the skyline.\nREN (whisper): Hold steady.\nWait for the thunder.\n\nPANEL 2\nSFX: KRAKOOM\nCAPTION: Too late.\n## Notes\nKeep page 1 pacing taut.\n[^n1]: Footnote tail.",
+        "sheet_balloons": "Hold steady.\nWait for the thunder.\n\nToo late.",
+        "sheet_balloons_sfx": "Hold steady.\nWait for the thunder.\n\nKRAKOOM\n\nToo late."
+      }
+    },
+    {
+      "name": "comic_ltr_crlf_multiline_speaker_and_spread_reveal",
+      "format": "comic",
+      "first_page_side": "left",
+      "first_folio": 3,
+      "page_target": null,
+      "codex_names": ["Aya"],
+      "body": "## Page — Doorway\r\n![rough](../_assets/roughs/c3-p1.jpg)\r\n\r\n### Panel\r\nAYA: Look closely.\r\n  Every lock is open.\r\n  Even the vault.\r\n\r\n## Spread — Vault Interior\r\n![rough](../_assets/roughs/c3-sp2.sketch.json)\r\n![prior rough (leading)](../_assets/roughs/c3-pl2.jpg)\r\n![prior rough (trailing)](../_assets/roughs/c3-pt2.jpg)\r\n\r\n### Panel\r\n[reveal] Golden light spills across the floor.\r\nSFX: CREEEEAK\r\n",
+      "expect": {
+        "has_bom": false,
+        "newline": "cr_lf",
+        "has_conflict_markers": false,
+        "diagnostics": [],
+        "blocks": [
+          {
+            "kind": "page",
+            "label": "Doorway",
+            "rough": "../_assets/roughs/c3-p1.jpg",
+            "has_reveal": false,
+            "critic_crosses_boundary": false,
+            "panels": [
+              {
+                "label": null,
+                "has_reveal": false,
+                "lines": [
+                  { "kind": "dialogue", "cues": [], "speaker": "AYA", "delimiter": ":", "text": "Look closely.\nEvery lock is open.\nEven the vault." }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "spread",
+            "label": "Vault Interior",
+            "rough": "../_assets/roughs/c3-sp2.sketch.json",
+            "prior_rough_leading": "../_assets/roughs/c3-pl2.jpg",
+            "prior_rough_trailing": "../_assets/roughs/c3-pt2.jpg",
+            "has_reveal": true,
+            "critic_crosses_boundary": false,
+            "panels": [
+              {
+                "label": null,
+                "has_reveal": true,
+                "lines": [
+                  { "kind": "beat", "cues": ["reveal"], "text": "Golden light spills across the floor." },
+                  { "kind": "sfx", "cues": [], "delimiter": ":", "text": "CREEEEAK" }
+                ]
+              }
+            ]
+          }
+        ],
+        "layout": {
+          "lead_side": "left",
+          "trail_side": "right",
+          "page_count": 3,
+          "script_only": false,
+          "straddle_blocks": [1],
+          "reveal_passes": 0,
+          "reveal_warns": 1,
+          "next_chapter": { "side": "right", "folio": 6 },
+          "rows": [
+            {
+              "kind": "pair",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 0, "block_kind": "page", "folio_start": 3, "folio_end": 3, "side": "left" }
+              ]
+            },
+            {
+              "kind": "diag",
+              "turn_after": false,
+              "slots": [
+                { "kind": "block", "block_index": 1, "block_kind": "spread", "folio_start": 4, "folio_end": 5, "side": "right", "reveal": "warn" }
+              ]
+            }
+          ]
+        },
+        "sheet_lettering": "PAGE 3 — Doorway\nPANEL 1\nAYA: Look closely.\nEvery lock is open.\nEven the vault.\n\nPAGES 4–5 — Vault Interior\nPANEL 1\nSFX: CREEEEAK",
+        "sheet_full": "PAGE 3 — Doorway\nPANEL 1\nAYA: Look closely.\nEvery lock is open.\nEven the vault.\n\nPAGES 4–5 — Vault Interior\nPANEL 1\n[reveal] Golden light spills across the floor.\nSFX: CREEEEAK",
+        "sheet_balloons": "Look closely.\nEvery lock is open.\nEven the vault.",
+        "sheet_balloons_sfx": "Look closely.\nEvery lock is open.\nEven the vault.\n\nCREEEEAK"
+      }
     }
   ]
 }
