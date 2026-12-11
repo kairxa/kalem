@@ -41,11 +41,9 @@ try {
     [
       'test',
       '-p',
-      'kalem',
-      '--features',
-      'publish',
+      'kalem-publish',
       '--lib',
-      'core::export::publish_html::tests::emit_parse5_conformance_corpus',
+      'publish_html::tests::emit_parse5_conformance_corpus',
       '--',
       '--ignored',
       '--exact',

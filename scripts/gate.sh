@@ -79,10 +79,10 @@ run_cargo_test_nonzero() {
 real_disk_timing() {
   require_idle_for_real_disk_timing || return $?
   run_cargo_test_nonzero "real-disk timing (kalem-core)" cargo test -p kalem-core --features sync --lib -- --ignored --test-threads=1 --nocapture timing_tests::real_disk:: || return $?
-  run_cargo_test_nonzero "real-disk timing (kalem)" cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 --nocapture timing_tests::real_disk::
+  run_cargo_test_nonzero "real-disk timing (kalem)" cargo test -p kalem --features sync-test-hooks --lib -- --ignored --test-threads=1 --nocapture timing_tests::real_disk::
 }
 
-BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-(core|net|publish|sync-shell|sync-engine|sync-crypto)/Cargo\.toml|crates/kalem-(ai|installer)/|\.cargo/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|scripts/(build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-staging\.sh|build-receipt\.ts|web-build\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
+BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-(core|net|publish|sync-shell|sync-engine|sync-crypto)/(Cargo\.toml|build\.rs)|crates/kalem-(ai|installer)/|\.cargo/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|scripts/(build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-staging\.sh|build-receipt\.ts|web-build\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
 ANDROID_PATHS='^(src-tauri/(gen/android/|src/mobile/|tauri\.android\.conf\.json$)|crates/kalem-core/src/platform\.rs$|crates/kalem-net/|crates/kalem-sync-shell/src/(connectivity|staging_file)\.rs$|scripts/(android-[^/]+|web-build\.ts|build-android\.sh|sign-android\.sh|check-android[^/]+)$)'
 android_paths_changed() {
   local changed
@@ -478,7 +478,14 @@ remote_build_env_overrides() {
   done
   printf '%s' "$vars"
 }
-remote_build_supports() { [ "${REMOTE_BUILD_CAPS[$1]:-0}" = 1 ]; }
+remote_build_supports() {
+  case $1 in
+    cargo-test|cargo-test-ai|cargo-test-sync)
+      [ "${REMOTE_BUILD_CAPS[$1]:-0}" = 1 ] && [ "${REMOTE_BUILD_CAPS[workspace-test-script]:-0}" = 1 ] ;;
+    *)
+      [ "${REMOTE_BUILD_CAPS[$1]:-0}" = 1 ] ;;
+  esac
+}
 remote_build_init() {
   local conf=$1 run_id=$2 runner err rc=0 fp_hash caps cap env_overrides
   REMOTE_BUILD_STATE="absent" REMOTE_BUILD_RUNNER="" REMOTE_BUILD_FILE_ID="" REMOTE_BUILD_FP_TEXT="" REMOTE_BUILD_ERR="" REMOTE_BUILD_SUFFIX=""
@@ -876,9 +883,9 @@ sync_head_cleanup() {
 # <cargo-output> holds cargo's output (the `test … ok` lines); <seen-file> is the
 # file KALEM_SYNC_SEEN_FILE named (each fake-backed test's harness appends its
 # fake's /test/seen rows there as `method<TAB>route<TAB>status[<TAB>code]`, the
-# code left out when null). [floor-dir] (default src-tauri/src/sync/hosted_fake)
+# code left out when null). [floor-dir] (default crates/kalem-sync-shell/src/hosted_fake)
 # holds the tracked floor: `floor-count` (the number of
-# `test sync::hosted_fake::… ok` lines) and `floor.tsv` (appendix B's F rows as
+# `test hosted_fake::… ok` lines) and `floor.tsv` (appendix B's F rows as
 # method, route, status, code, one per line, an optional `method…` header first).
 # A missing floor file means a floor of zero. Before commit 5 neither file exists
 # and no fake-backed test runs: that prints `floor: none yet (E3 commit 5)` and
@@ -1054,7 +1061,7 @@ inputs_of() {
     "cargo test"|"cargo test --features ai"|"ts-rs types clean")
       printf '%s\n' src-tauri crates/kalem-core crates/kalem-ai crates/kalem-installer src/lib/ipc/types package.json \
         src/lib/research/opens.ts src/dev/sync-fixtures.json \
-        e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' \
+        e2e/fixtures/images scripts/test-workspace.sh "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)src-tauri/src/sync' ':(exclude)src-tauri/src/commands/sync.rs' \
         ':(exclude)src-tauri/src/commands/publish.rs' ;;
     "cargo test (publish)")
@@ -1066,7 +1073,7 @@ inputs_of() {
     "cargo test (sync)")
       printf '%s\n' src-tauri crates/kalem-core crates/kalem-net crates/kalem-sync-shell crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
         src/lib/research/opens.ts src/lib/ipc/sync-args.json src/dev/sync-fixtures.json \
-        src/dev/sync-state-fixtures.json src/dev/sync-transcripts src/dev/sync-strength.json e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' ;;
+        src/dev/sync-state-fixtures.json src/dev/sync-transcripts src/dev/sync-strength.json e2e/fixtures/images scripts/test-workspace.sh "$SELF" ':(exclude)src-tauri/gen/android' ;;
     "no openssl"|"updater deps")
       printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-core crates/kalem-ai crates/kalem-net crates/kalem-publish crates/kalem-sync-shell crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer \
         .cargo/config.toml "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
@@ -2341,6 +2348,24 @@ FILES
     [ -n "$ws_member" ] || continue
     t_round_untracked "$ws_member/src/ws_probe.rs" "cargo clippy" "names dataset"
     t_round_untracked "$ws_member/src/ws_probe.rs" "cargo fmt --check" "names dataset"
+    case "$ws_member" in
+      src-tauri|crates/kalem-core|crates/kalem-installer)
+        t_round_untracked "$ws_member/src/ws_probe.rs" "cargo test" "names dataset" ;;
+      crates/kalem-ai)
+        t_round_untracked "$ws_member/src/ws_probe.rs" "cargo test --features ai" "names dataset"
+        t_round_untracked "$ws_member/src/ws_probe.rs" "timing tests (Rust: core)" "names dataset" ;;
+      crates/kalem-net)
+        t_round_untracked "$ws_member/src/ws_probe.rs" "cargo test (publish)" "names dataset"
+        t_round_untracked "$ws_member/src/ws_probe.rs" "cargo test (sync)" "names dataset" ;;
+      crates/kalem-publish|crates/kalem-publish-client)
+        t_round_untracked "$ws_member/src/ws_probe.rs" "cargo test (publish)" "names dataset" ;;
+      crates/kalem-sync-shell)
+        t_round_untracked "$ws_member/src/ws_probe.rs" "cargo test (sync)" "names dataset" ;;
+      crates/kalem-sync-engine|crates/kalem-sync-crypto)
+        t_round_untracked "$ws_member/src/ws_probe.rs" "cargo test (engine)" "names dataset" ;;
+      *)
+        fail "workspace member test coverage" "unmapped workspace member: $ws_member" ;;
+    esac
   done < <(python3 -c 'import re; text=open("Cargo.toml").read(); m=re.search(r"(?ms)^\[workspace\].*?^members\s*=\s*\[(.*?)\]", text); print("\n".join(re.findall(r"\"([^\"]+)\"", m.group(1)))) if m else None')
   t_round src-tauri/src/core/guide.rs "vitest" "svelte-check"
   t_round crates/kalem-core/src/tests/snapshots/s.snap "vitest" "names dataset"
@@ -3157,7 +3182,7 @@ RUNNER
 set -euo pipefail
 dir=$(dirname "$0")
 case "${1:-}" in
-  capabilities) printf 'cargo-clippy\nsession\n' ;;
+  capabilities) printf 'cargo-clippy\ncargo-test\nsession\n' ;;
   fingerprint) printf 'img=cap1\n' ;;
   run)
     shift
@@ -3211,6 +3236,10 @@ RUNNER
   cap_out=$(remote_build_dispatch "xbuild-spike" "lk-xbuild" cap_local 2>&1); cap_rc=$?
   [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] && [ ! -e "$logs/.remote-build-key-xbuild-spike" ] ||
     fail "remote caps unsupported" "unsupported step did not run locally cleanly: rc=$cap_rc"
+  rm -f "$cap_dir/local-ran"
+  cap_out=$(remote_build_dispatch "cargo test" "lk-test" cap_local 2>&1); cap_rc=$?
+  [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] && [ ! -e "$logs/.remote-build-key-cargo-test" ] ||
+    fail "remote caps pre-split runner" "cargo-test without workspace-test-script did not fall back locally: rc=$cap_rc"
   # host env_id overrides force local execution instead of dropping env vars on remote
   local env_base env_tsrs
   env_base=$(env_id)
@@ -3909,7 +3938,7 @@ timing_prebuild_run() {
   if [ "$need_sync" = 1 ]; then
     (cd src-tauri && cargo test -p kalem-core --features sync --lib --no-run) || return 1
     (cd src-tauri && cargo test -p kalem-sync-shell --lib --no-run) || return 1
-    (cd src-tauri && cargo test -p kalem --features sync --lib --no-run) || return 1
+    (cd src-tauri && cargo test -p kalem --features sync-test-hooks --lib --no-run) || return 1
   fi
   return 0
 }
@@ -3953,9 +3982,7 @@ sync_wasm32_cmd() {
 }
 cargo_test_plain_local() {
   rm -rf "$fixtures"
-  run_cargo_test_nonzero "cargo test (kalem-core)" cargo test -p kalem-core || return 1
-  run_cargo_test_nonzero "cargo test (kalem)" cargo test -p kalem || return 1
-  run_cargo_test_nonzero "cargo test (kalem-installer)" cargo test -p kalem-installer
+  bash scripts/test-workspace.sh plain
 }
 cargo_test_plain() {
   : >"$regenerated"
@@ -3964,9 +3991,7 @@ cargo_test_plain() {
 cargo_test_ai_local() {
   local out rc=0
   out=$(realpath -m "$logs/fixtures-ai")
-  run_cargo_test_nonzero "cargo test (kalem-ai)" cargo test -p kalem-ai &&
-    run_cargo_test_nonzero "cargo test (kalem ai)" env KALEM_COMPILE_FIXTURES_OUT="$out" cargo test -p kalem --features ai &&
-    run_cargo_test_nonzero "cargo test (kalem-installer ai)" cargo test -p kalem-installer --no-default-features --features ai || rc=$?
+  bash scripts/test-workspace.sh ai --fixtures "$out" || rc=$?
   rm -rf "$out"
   return $rc
 }
@@ -4046,15 +4071,24 @@ no_ai_deps() {
     done
   done
   local scan_paths=(crates/kalem-sync-shell/src src-tauri/src/sync src-tauri/src/commands/sync.rs crates/kalem-net/src crates/kalem-publish/src src-tauri/src/commands/publish.rs)
-  local sp
+  local sp rs_count
   for sp in "${scan_paths[@]}"; do
     if [ ! -e "$sp" ]; then
       echo "missing no-AI scan path: $sp (fail closed)"
       bad=1
+      continue
+    fi
+    if ! rs_count=$(find "$sp" -type f -name '*.rs' | wc -l); then
+      echo "failed to scan no-AI path: $sp (fail closed)"
+      bad=1
+    elif [ "${rs_count:-0}" -le 0 ]; then
+      echo "empty no-AI scan path: $sp (0 .rs files, fail closed)"
+      bad=1
     fi
   done
   if [ "$bad" = 0 ]; then
-    hits=$(find "${scan_paths[@]}" -type f -name '*.rs' -print0 |
+    local scan_rc=0
+    hits=$(set -o pipefail; find "${scan_paths[@]}" -type f -name '*.rs' -print0 |
       LC_ALL=C sort -z | xargs -0 -r awk '
         {
           code = $0
@@ -4062,7 +4096,11 @@ no_ai_deps() {
           if (code ~ /(^|[^A-Za-z0-9_])(mod (ai|mcp)|(core|commands|crate|super)::(ai|mcp)|kalem_ai::|ai::|mcp::)([^A-Za-z0-9_]|$)/ || code ~ /\.complete\(/) {
             printf "%s:%d: %s\n", FILENAME, FNR, $0
           }
-        }')
+        }') || scan_rc=$?
+    if [ "$scan_rc" != 0 ]; then
+      echo "no-AI source scan pipeline failed (rc=$scan_rc, fail closed)"
+      bad=1
+    fi
   else
     hits=""
   fi
@@ -4155,32 +4193,36 @@ no_sync_deps() {
     done
   done
   for features in '' ai sync publish sync,ai sync,publish ai,publish sync,ai,publish; do
-    local args=(-e normal,features --prefix none)
-    [ -z "$features" ] || args+=(--features "$features")
-    if ! out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
-      echo "cargo tree failed (test-hooks check, features: ${features:-default}):"; echo "$out"; bad=1; continue
-    fi
-    if grep -qE 'test-hooks' <<<"$out"; then
-      echo "FOUND test-hooks feature in normal dependency graph (features: ${features:-default})"
-      bad=1
-    else
-      echo "ok: no test-hooks in normal graph (features: ${features:-default})"
-    fi
+    for target in host x86_64-pc-windows-msvc aarch64-linux-android; do
+      [[ "$target" != aarch64-linux-android || "$features" == '' || "$features" == sync || "$features" == publish || "$features" == sync,publish ]] || continue
+      local args=(-e normal,features --prefix none)
+      [ "$target" = host ] || args+=(--target "$target")
+      [ -z "$features" ] || args+=(--features "$features")
+      if ! out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
+        echo "cargo tree failed (test-hooks check, $target, features: ${features:-default}):"; echo "$out"; bad=1; continue
+      fi
+      if grep -qE 'test-hooks' <<<"$out"; then
+        echo "FOUND test-hooks feature in normal dependency graph ($target, features: ${features:-default})"
+        bad=1
+      else
+        echo "ok: no test-hooks in normal graph ($target, features: ${features:-default})"
+      fi
+    done
   done
   local hits
-  if hits=$(grep -rnE -- "(--features|-f|-F)[\"', =]*[^#]*\\b(sync|publish)\\b|--all-features" scripts/build-win.sh scripts/build-stub-win.sh scripts/build-linux.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts); then
-    echo "a shipped build enables the sync or publish feature:"; echo "$hits"; bad=1
+  if hits=$(grep -rnE -- "(--features|-f|-F)[\"', =]*[^#]*\\b(sync|publish|test-hooks|sync-test-hooks)\\b|--all-features" scripts/build-win.sh scripts/build-stub-win.sh scripts/build-linux.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts); then
+    echo "a shipped build enables the sync, publish, or test-hooks feature:"; echo "$hits"; bad=1
   else
-    echo "ok: no shipped build enables the sync or publish feature"
+    echo "ok: no shipped build enables the sync, publish, or test-hooks feature"
   fi
   local -a cfgs
   mapfile -t cfgs < <(git ls-files 'src-tauri/[tT]auri*' 2>/dev/null | grep -v 'update-test' || true)
   if [ "${#cfgs[@]}" -eq 0 ]; then
     echo "no shipped Tauri config found (git ls-files failed?)"; bad=1
-  elif hits=$(grep -rnE -- '\b(sync|publish)\b' "${cfgs[@]}"); then
-    echo "a shipped Tauri config names the sync or publish feature:"; echo "$hits"; bad=1
+  elif hits=$(grep -rnE -- '\b(sync|publish|test-hooks|sync-test-hooks)\b' "${cfgs[@]}"); then
+    echo "a shipped Tauri config names the sync, publish, or test-hooks feature:"; echo "$hits"; bad=1
   else
-    echo "ok: no shipped Tauri config names the sync or publish feature"
+    echo "ok: no shipped Tauri config names the sync, publish, or test-hooks feature"
   fi
   return $bad
 }
@@ -4535,7 +4577,7 @@ timing_tests_rust_core() {
 timing_tests_rust_sync() {
   run_cargo_test_nonzero "timing tests (Rust: syncapply)" cargo test -p kalem-core --features sync --lib -- --ignored --test-threads=1 project::syncapply --skip timing_tests::real_disk:: || return 1
   run_cargo_test_nonzero "timing tests (Rust: sync-shell)" cargo test -p kalem-sync-shell --lib -- --ignored --test-threads=1 --skip staging:: --skip tls::tests::live_ || return 1
-  run_cargo_test_nonzero "timing tests (Rust: sync commands)" cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 sync:: --skip timing_tests::real_disk:: || return 1
+  run_cargo_test_nonzero "timing tests (Rust: sync commands)" cargo test -p kalem --features sync-test-hooks --lib -- --ignored --test-threads=1 sync:: --skip timing_tests::real_disk:: || return 1
   if [ "$release" = 1 ]; then
     real_disk_timing || return $?
   fi
@@ -4582,25 +4624,13 @@ cargo_test_sync_local() {
   else
     echo "sibling: $sib (no HEAD to test: the live tree, as before)"
   fi
-  run_cargo_test_nonzero "cargo test (sync: kalem-core)" cargo test -p kalem-core --features sync --lib -- fs project::syncapply project::tests_external tests::disk_hook tests::log_capture tests::conflicts || rc=$?
-  if [ "$rc" = 0 ]; then
-    if [ -n "$wt" ]; then
-      (cd src-tauri && KALEM_SYNC_DIR="$wt" KALEM_SYNC_REQUIRE_FAKE=1 KALEM_SYNC_SEEN_FILE="$seen" cargo test -p kalem-sync-shell --lib) 2>&1 | tee "$cap" || rc=$?
-    else
-      (cd src-tauri && KALEM_SYNC_REQUIRE_FAKE=1 KALEM_SYNC_SEEN_FILE="$seen" cargo test -p kalem-sync-shell --lib) 2>&1 | tee "$cap" || rc=$?
-    fi
-  fi
+  local -a ws_args=(--cap-out "$cap" --seen-out "$seen")
+  [ -z "$wt" ] || ws_args+=(--sync-dir "$wt")
+  bash scripts/test-workspace.sh sync "${ws_args[@]}" || rc=$?
   trap - RETURN
   if [ -n "$wt" ]; then sync_head_cleanup "$sib" "$wt"; echo "sibling: worktree removed"; fi
   [ "$rc" = 0 ] || return 1
-  local sync_passed
-  sync_passed=$(awk '/^test result: ok\. [0-9]+ passed;/ { sum += $4 } END { print sum + 0 }' "$cap")
-  if [ "${sync_passed:-0}" -le 0 ]; then
-    echo "cargo test (sync: kalem-sync-shell): matched 0 tests (fail closed)" >&2
-    return 1
-  fi
-  check_sync_floor "$cap" "$seen" || return 1
-  run_cargo_test_nonzero "cargo test (sync: kalem)" cargo test -p kalem --features sync --lib -- core::guide core::tests::guide commands::project commands::sync
+  check_sync_floor "$cap" "$seen"
 }
 cargo_test_sync() {
   local cap seen sib head suffix rc=0
@@ -4616,10 +4646,7 @@ cargo_test_sync() {
   case "$suffix" in
     no-sibling-*)
       echo "WARN: $sib is absent — running non-fake Sync tests only (hosted-fake conformance and floor check skipped; clone ../kalem-sync, set KALEM_SYNC_DIR, or pass KALEM_SYNC_REQUIRE_FAKE=1 to fail closed)"
-      run_cargo_test_nonzero "cargo test (sync: kalem-core)" cargo test -p kalem-core --features sync --lib -- fs project::syncapply project::tests_external tests::disk_hook tests::log_capture tests::conflicts || return 1
-      (cd src-tauri && env -u KALEM_SYNC_REQUIRE_FAKE -u KALEM_SYNC_SEEN_FILE cargo test -p kalem-sync-shell --lib) 2>&1 | tee "$cap" || rc=$?
-      [ "$rc" = 0 ] || return "$rc"
-      run_cargo_test_nonzero "cargo test (sync: kalem)" cargo test -p kalem --features sync --lib -- core::guide core::tests::guide commands::project commands::sync
+      bash scripts/test-workspace.sh sync --no-fake --cap-out "$cap"
       return $? ;;
   esac
   if [ -n "$head" ] && [ "${REMOTE_BUILD_STATE:-}" = "ok" ] && remote_build_supports cargo-test-sync; then

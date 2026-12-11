@@ -700,7 +700,7 @@ mod tests {
         first.join().unwrap();
     }
 
-    #[cfg(feature = "sync")]
+    #[cfg(feature = "sync-test-hooks")]
     #[test]
     fn close_old_skips_the_drain_a_reopen_already_ran() {
         use crate::sync::worker_tests as w;
@@ -734,7 +734,7 @@ mod tests {
         state.sync.shutdown();
     }
 
-    #[cfg(all(feature = "sync", unix))]
+    #[cfg(all(feature = "sync-test-hooks", unix))]
     #[test]
     fn a_same_root_reopen_that_fails_drives_the_open_book_again() {
         use std::os::unix::fs::PermissionsExt;
@@ -793,7 +793,7 @@ mod tests {
         state.sync.shutdown();
     }
 
-    #[cfg(feature = "sync")]
+    #[cfg(feature = "sync-test-hooks")]
     #[test]
     fn close_old_drains_the_book_before_it_closes() {
         use crate::sync::worker_tests as w;

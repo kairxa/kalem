@@ -266,7 +266,7 @@ def scan_file_lines(root: Path) -> dict[str, int]:
     for rel_dir in ("src-tauri/src", "crates/kalem-core/src", "crates/kalem-ai/src", "crates/kalem-net/src", "crates/kalem-publish/src"):
         rust_root = root / rel_dir
         if not rust_root.is_dir():
-            continue
+            raise SystemExit(f"complexity ratchet: missing Rust root directory {rel_dir} (fail closed)")
         for path in sorted(rust_root.rglob("*.rs")):
             rel = path.relative_to(root).as_posix()
             if rel.startswith("src-tauri/src/sync/") or RUST_TEST_PATH_RE.search(rel):

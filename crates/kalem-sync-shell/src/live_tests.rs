@@ -1173,13 +1173,19 @@ fn staging_constructors_and_handshake_trace() {
     let bad = cases.path().join("bad");
     std::fs::write(&valid, "X-Test-Gate: planted-routing-value").unwrap();
     std::fs::write(&bad, "Host: invalid.example").unwrap();
+    let child_test = format!(
+        "{}::staging_constructor_child",
+        module_path!()
+            .split_once("::")
+            .map_or(module_path!(), |(_, rest)| rest)
+    );
     for (case, file) in [
         ("valid", valid),
         ("missing", cases.path().join("missing")),
         ("bad", bad),
     ] {
         let child = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "sync::live::tests::staging_constructor_child"])
+            .args(["--exact", &child_test])
             .env(CHILD, case)
             .env(crate::staging_file::SECRET_VAR, file)
             .output()

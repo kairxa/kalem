@@ -22,18 +22,18 @@ COMCTL_V6_MANIFEST = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   </dependency>
 </assembly>
 """
-APPLY = "core::project::syncapply"
+APPLY = "project::syncapply"
 MTIME = f"{APPLY}::scan::an_mtime_at_the_end_of_time_is_never_trusted_and_never_panics"
 RUNS = [
-    (APPLY, "--skip", MTIME),
-    ("sync::store",),
-    ("sync::history_capture",),
-    ("sync::worker::history_consent",),
-    ("core::git::checkpoint",),
-    ("contained",),
-    ("respell", "--skip", "sync::account_tests::signout::a_respelled_own_id_still_takes_the_this_device_path"),
+    ("kalem-core", (APPLY, "--skip", MTIME)),
+    ("kalem-sync-shell", ("store",)),
+    ("kalem-sync-shell", ("history_capture",)),
+    ("kalem-sync-shell", ("worker::history_consent",)),
+    ("kalem-core", ("git::checkpoint",)),
+    ("kalem-core", ("contained",)),
+    ("kalem-core", ("respell",)),
     *[
-        ("--exact", f"{APPLY}::apply_tests::{name}")
+        ("kalem-core", ("--exact", f"{APPLY}::apply_tests::{name}"))
         for name in (
             "a_rename_onto_an_occupied_target_fails",
             "a_folder_case_respell_keeps_store_and_disk_in_step",
@@ -42,29 +42,35 @@ RUNS = [
             "paths_outside_the_project_are_refused",
         )
     ],
-    ("--exact", "sync::bind_tests::a_join_after_the_old_folder_left_runs_a_true_first_sync"),
-    ("--exact", "sync::worker_tests::accounts::vault_gone_unbinds_on_the_worker"),
-    ("--exact", MTIME),
+    ("kalem-sync-shell", ("--exact", "bind_tests::a_join_after_the_old_folder_left_runs_a_true_first_sync")),
+    ("kalem-sync-shell", ("--exact", "worker_tests::accounts::vault_gone_unbinds_on_the_worker")),
+    ("kalem-core", ("--exact", MTIME)),
 ]
+
+def build_crate(env, package, target_name, extra_args):
+    command = [
+        "cargo", "xwin", "test", "--target", TARGET, "-p", package,
+        *extra_args, "--lib", "--no-run", "--message-format=json-render-diagnostics",
+    ]
+    exe = None
+    with subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True) as cargo:
+        for line in cargo.stdout:
+            msg = json.loads(line)
+            if msg["reason"] == "compiler-artifact" and msg["target"]["name"] == target_name:
+                exe = msg["executable"]
+        if cargo.wait() or exe is None:
+            sys.exit(f"Windows test build did not produce the {target_name} test executable")
+    return Path(exe)
 
 def build():
     subprocess.run([ROOT / "scripts/disk-guard.sh"], cwd=ROOT, check=True)
     env = os.environ.copy()
     env["PATH"] = f"{Path.home() / '.cargo/bin'}:{env['PATH']}"
     env.setdefault("XWIN_CACHE_DIR", str(Path.home() / ".cache/xwin"))
-    command = [
-        "cargo", "xwin", "test", "--target", TARGET, "-p", "kalem",
-        "--features", "sync", "--lib", "--no-run", "--message-format=json-render-diagnostics",
-    ]
-    exe = None
-    with subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True) as cargo:
-        for line in cargo.stdout:
-            msg = json.loads(line)
-            if msg["reason"] == "compiler-artifact" and msg["target"]["name"] == "kalem_lib":
-                exe = msg["executable"]
-        if cargo.wait() or exe is None:
-            sys.exit("Windows test build did not produce the kalem_lib test executable")
-    return Path(exe)
+    return {
+        "kalem-core": build_crate(env, "kalem-core", "kalem_core", ["--features", "sync"]),
+        "kalem-sync-shell": build_crate(env, "kalem-sync-shell", "kalem_sync_shell", []),
+    }
 
 def powershell(program, command, check=False):
     setup = """
@@ -82,14 +88,18 @@ $ProgressPreference = 'SilentlyContinue'
 def quote(value):
     return "'" + value.replace("'", "''") + "'"
 
-def run_windows(program, exe):
+def run_windows(program, exes):
     app_data = powershell(program, "$env:LOCALAPPDATA", check=True).stdout.strip()
     local_path = subprocess.check_output(["wslpath", "-u", app_data], text=True).strip()
     status = 0
     with tempfile.TemporaryDirectory(prefix="kalem-l4-", dir=local_path) as folder:
         win_folder = subprocess.check_output(["wslpath", "-w", folder], text=True).strip()
-        shutil.copyfile(exe, Path(folder) / "kalem-lib-tests.exe")
-        (Path(folder) / "kalem-lib-tests.exe.manifest").write_text(COMCTL_V6_MANIFEST, encoding="utf-8")
+        exe_names = {}
+        for pkg, exe in exes.items():
+            name = f"{pkg}-tests.exe"
+            exe_names[pkg] = name
+            shutil.copyfile(exe, Path(folder) / name)
+            (Path(folder) / f"{name}.manifest").write_text(COMCTL_V6_MANIFEST, encoding="utf-8")
         shutil.copytree(ROOT / "src-tauri/tests/fixtures/en-id", Path(folder) / "fixtures/en-id")
         setup = f"""
 $dir = {quote(win_folder)}
@@ -114,12 +124,13 @@ $stream.Dispose()
         print(probe.stdout, end="", flush=True)
         if probe.returncode:
             sys.exit("Windows filesystem probe failed")
-        for args in RUNS:
-            print(f"\n=== {' '.join(args)} ===", flush=True)
+        for pkg, args in RUNS:
+            print(f"\n=== [{pkg}] {' '.join(args)} ===", flush=True)
             arguments = ", ".join(map(quote, (*args, "--nocapture")))
             deadline = 5 if args == ("--exact", MTIME) else 120
+            exe_name = quote(exe_names[pkg])
             run = powershell(program, setup + f"""
-$child = Start-Process -FilePath (Join-Path $dir 'kalem-lib-tests.exe') -WorkingDirectory $dir `
+$child = Start-Process -FilePath (Join-Path $dir {exe_name}) -WorkingDirectory $dir `
     -ArgumentList @({arguments}) -NoNewWindow -PassThru
 $null = $child.Handle
 if (!$child.WaitForExit({deadline * 1000})) {{

@@ -32,6 +32,7 @@ ai = ["dep:kalem-ai", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_Window
 # Sync E4 commit P (docs/sync-e4.md D1.10): the shared TLS verifier and TCP keepalive,
 # plus the system-browser opener's Shell bits (as under `ai`).
 sync = ["kalem-core/sync", "dep:kalem-net", "dep:kalem-sync-shell", "dep:kalem-sync-engine"]
+sync-test-hooks = ["sync", "kalem-sync-shell/test-hooks"]
 publish = ["dep:kalem-net", "dep:kalem-publish", "dep:kalem-publish-client"]
 
 # M9a: the read-only MCP server of the AI flavour (src/bin/kalem-mcp.rs), shipped next to kalem.exe.
@@ -107,14 +108,9 @@ windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Stor
 
 [dev-dependencies]
 kalem-core = { path = "../crates/kalem-core", features = ["test-hooks"] }
-kalem-sync-shell = { path = "../crates/kalem-sync-shell", features = ["test-hooks"] }
 # M10 #9: the updater plugin on Tauri's mock runtime (tests/update_plugin.rs). Builds tauri a second
 # time for tests (disk-guard first).
 tauri = { version = "=2.12.5", features = ["test"] }
-# M11 E2 commit 6: the app's `sync_apply` remove tests build tombstone proofs
-# (`TombProof::for_tests`), and its sync tests and hosted fake drive the engine's
-# `sim` module (`sim`). Dev-only, so no shipped build enables either feature.
-kalem-sync-engine = { path = "../crates/kalem-sync-engine", features = ["tomb-proof-for-tests", "sim"] }
 tempfile = "=3.27.0"
 insta = { version = "=1.49.0", features = ["yaml"] }
 proptest = "=1.12.0"

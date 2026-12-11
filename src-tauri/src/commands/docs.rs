@@ -4,7 +4,7 @@ use super::AppState;
 use crate::core::IpcError;
 use crate::core::model::{DocMeta, DocRead, MetaPatch, WriteResult};
 
-#[cfg(all(test, feature = "sync"))]
+#[cfg(all(test, feature = "sync-test-hooks"))]
 pub(crate) fn test_editor_handler()
 -> impl Fn(tauri::ipc::Invoke<tauri::test::MockRuntime>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![doc_read, doc_write]

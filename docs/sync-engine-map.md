@@ -2,12 +2,14 @@
 
 For an agent that must change sync behaviour. Cite by file and symbol;
 line numbers go stale. All engine paths below sit under
-`crates/kalem-sync-engine/src/`, and all app paths under
-`src-tauri/src/`. Two exceptions: `crypto` and `strict` live in the
-`kalem-sync-crypto` crate (`crates/kalem-sync-crypto/src/`), re-exported
-as `kalem_sync_engine::crypto` and, within the engine, `crate::strict`.
-This map names them by module path. Page 3 lists the guarded invariants and
-the functions that own them.
+`crates/kalem-sync-engine/src/`. The app side is split across workspace crates:
+`sync/*` (`app/*` in the legibility checker) sits under `crates/kalem-sync-shell/src/`,
+`core/*` under `crates/kalem-core/src/`, `core/ai/*` under `crates/kalem-ai/src/ai/`,
+and Tauri commands (`commands/*`) under `src-tauri/src/`. Two engine exceptions:
+`crypto` and `strict` live in the `kalem-sync-crypto` crate
+(`crates/kalem-sync-crypto/src/`), re-exported as `kalem_sync_engine::crypto` and,
+within the engine, `crate::strict`. This map names them by module path. Page 3 lists
+the guarded invariants and the functions that own them.
 
 ## Page 1: a round through the engine
 

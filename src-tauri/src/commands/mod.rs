@@ -8,9 +8,9 @@ mod collections;
 mod compile;
 mod conflicts;
 mod docs;
-#[cfg(all(test, feature = "sync"))]
+#[cfg(all(test, feature = "sync-test-hooks"))]
 pub(crate) use docs::test_editor_handler;
-#[cfg(all(test, feature = "sync"))]
+#[cfg(all(test, feature = "sync-test-hooks"))]
 pub(crate) use docs::{doc_read, doc_write};
 mod family;
 mod fonts;
@@ -435,7 +435,7 @@ impl Drop for CloseTicket {
 }
 
 impl AppState {
-    #[cfg(all(test, feature = "sync"))]
+    #[cfg(all(test, feature = "sync-test-hooks"))]
     pub(crate) fn test_with_project(project: Project) -> Self {
         Self {
             project: Mutex::new(Some(project)),

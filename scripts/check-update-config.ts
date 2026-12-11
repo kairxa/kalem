@@ -523,6 +523,10 @@ const STAGING_CHECK = 'staging values stay in their source files';
 
 const STAGING_BUILD_RS_CHECK = 'staging crates declare build.rs cfg';
 
+function stripRustComments(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+}
+
 function stagingBuildScripts(root: string): Row {
   const dirs = ['src-tauri'];
   const cratesDir = join(root, 'crates');
@@ -545,20 +549,29 @@ function stagingBuildScripts(root: string): Row {
   for (const crateDir of dirs.sort()) {
     const srcDir = `${crateDir}/src`;
     const rsFiles = walkRs(srcDir);
-    const mentions = rsFiles.some((f) => readFileSync(join(root, f), 'utf8').includes(STAGING_SOURCE.cfg));
+    const mentions = rsFiles.some((f) => stripRustComments(readFileSync(join(root, f), 'utf8')).includes(STAGING_SOURCE.cfg));
     if (!mentions) continue;
     checked++;
+    const manifestPath = join(root, crateDir, 'Cargo.toml');
+    if (existsSync(manifestPath)) {
+      const manifestNoComments = readFileSync(manifestPath, 'utf8').replace(/#[^\n]*/g, '');
+      if (/^\s*build\s*=\s*false\b/m.test(manifestNoComments)) {
+        bad.push(`${crateDir}/Cargo.toml disables build.rs (build = false)`);
+      }
+    }
     const buildRs = join(root, crateDir, 'build.rs');
     if (!existsSync(buildRs)) {
       bad.push(`${crateDir}/build.rs missing`);
       continue;
     }
-    const text = readFileSync(buildRs, 'utf8');
-    if (!text.includes(`rerun-if-env-changed=${STAGING_SOURCE.env}`)) {
-      bad.push(`${crateDir}/build.rs missing rerun-if-env-changed=${STAGING_SOURCE.env}`);
+    const code = stripRustComments(readFileSync(buildRs, 'utf8'));
+    const envNeedle = `"cargo:rerun-if-env-changed=${STAGING_SOURCE.env}"`;
+    const cfgNeedle = `"cargo:rustc-cfg=${STAGING_SOURCE.cfg}"`;
+    if (!code.includes(envNeedle)) {
+      bad.push(`${crateDir}/build.rs missing ${envNeedle}`);
     }
-    if (!text.includes(`rustc-cfg=${STAGING_SOURCE.cfg}`)) {
-      bad.push(`${crateDir}/build.rs missing rustc-cfg=${STAGING_SOURCE.cfg}`);
+    if (!code.includes(cfgNeedle)) {
+      bad.push(`${crateDir}/build.rs missing ${cfgNeedle}`);
     }
   }
   return {
@@ -747,7 +760,7 @@ function selfTest(root = '.'): number {
           mkdirSync(dirname(join(d, allowed)), { recursive: true });
           writeFileSync(join(d, allowed), value);
           if (allowed === 'crates/kalem-sync-shell/src/local.rs' && i === 2) {
-            writeFileSync(join(d, 'crates/kalem-sync-shell/build.rs'), `rerun-if-env-changed=${sourceControls[3]}\nrustc-cfg=${sourceControls[2]}\n`);
+            writeFileSync(join(d, 'crates/kalem-sync-shell/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
           }
         }, [allowed]);
         expect(`staging source value ${i + 1} in ${allowed}`, rows, allowed === file ? STAGING_CHECK : null,
@@ -757,7 +770,7 @@ function selfTest(root = '.'): number {
     expect('src-tauri/src/lib.rs allows cfg check with matching build.rs', world((d) => {
       mkdirSync(join(d, 'src-tauri/src'), { recursive: true });
       writeFileSync(join(d, 'src-tauri/src/lib.rs'), `const _: bool = cfg!(${sourceControls[2]});\n`);
-      writeFileSync(join(d, 'src-tauri/build.rs'), `rerun-if-env-changed=${sourceControls[3]}\nrustc-cfg=${sourceControls[2]}\n`);
+      writeFileSync(join(d, 'src-tauri/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
     }), null);
     expect('src-tauri/src/lib.rs still rejects staging host', world((d) => {
       mkdirSync(join(d, 'src-tauri/src'), { recursive: true });
@@ -771,6 +784,17 @@ function selfTest(root = '.'): number {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
       writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with commented-out directive fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() {\n// println!("cargo:rerun-if-env-changed=${sourceControls[3]}");\nprintln!("cargo:rustc-cfg=${sourceControls[2]}");\n}\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with build = false fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/Cargo.toml'), '[package]\nname = "kalem-net"\nbuild = false\n');
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with complete build.rs passes', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });

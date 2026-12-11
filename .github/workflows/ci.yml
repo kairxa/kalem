@@ -114,17 +114,24 @@ jobs:
       - name: cargo clippy (workspace, vectors, ai, sync, sync+ai)
         run: |
           cd src-tauri
-          cargo clippy --locked --lib -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem-sync-shell -p kalem -- -D warnings
+          cargo clippy --locked --lib -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem -- -D warnings
           cargo clippy --locked --lib -p kalem-core --features sync -- -D warnings
-          cargo clippy --locked --all-targets -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem-sync-shell -p kalem -p kalem-sync-engine -p kalem-sync-crypto -- -D warnings
+          cargo clippy --locked --lib -p kalem-sync-shell -- -D warnings
+          cargo clippy --locked --all-targets -p kalem-core -- -D warnings
           cargo clippy --locked --all-targets -p kalem-core --features sync -- -D warnings
+          cargo clippy --locked --all-targets -p kalem-ai -p kalem-net -p kalem-publish -- -D warnings
+          cargo clippy --locked --all-targets -p kalem-sync-shell -p kalem-sync-engine -p kalem-sync-crypto -- -D warnings
+          cargo clippy --locked --all-targets -p kalem -- -D warnings
           cargo clippy --locked --all-targets -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors -- -D warnings
           cargo clippy --locked --all-targets -p kalem --features ai -- -D warnings
           cargo clippy --locked --all-targets -p kalem --features sync -- -D warnings
+          cargo clippy --locked --all-targets -p kalem --features sync-test-hooks -- -D warnings
           cargo clippy --locked --all-targets -p kalem --features sync,ai -- -D warnings
       - name: cargo test (plain)
         working-directory: src-tauri
-        run: cargo test --locked -p kalem-core -p kalem
+        run: |
+          cargo test --locked -p kalem-core
+          cargo test --locked -p kalem
       - name: cargo test (ai)
         working-directory: src-tauri
         run: |

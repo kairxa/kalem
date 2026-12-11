@@ -995,6 +995,7 @@ mod tests {
         assert!(matches!(send_job(None, Msg::Focus), Err(err) if err.kind == ErrorKind::Busy));
     }
 
+    #[cfg(feature = "sync-test-hooks")]
     #[test]
     fn close_project_quits_the_worker_first_and_is_idempotent() {
         use crate::sync::worker_tests as w;

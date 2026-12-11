@@ -29,8 +29,6 @@ mod tests {
 
     #[test]
     fn unregistered_bridge_returns_explicit_error() {
-        let cell: OnceLock<AndroidNetBridge> = OnceLock::new();
-        assert!(cell.get().is_none());
         assert!(bridge().is_err());
     }
 }
