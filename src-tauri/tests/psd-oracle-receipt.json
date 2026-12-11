@@ -1,0 +1,31 @@
+{
+  "schema_v": 1,
+  "oracles": {
+    "ag_psd": "34.2.5",
+    "psd_tools": "1.27.0",
+    "pillow": "13.0.0"
+  },
+  "encoder_source_sha256": "c13c8b0b86070bad32734303092bf910fed11b698f580917bbcc9546c37e38a0",
+  "manual_acceptance": {
+    "krita": "pending_manual_open",
+    "clip_studio_paint": "pending_manual_open"
+  },
+  "tier1_pins": {
+    "screen1600_empty_transparent_fallback": "929182c13e2be7b763afb1e18086ecc27d917a82a62ce3f7eb95e88f326ce676",
+    "screen1600_external_jpeg_paper_guides": "3dfdcaca49278d876ac497250d9e29ef6972653dc41d9ed6ea9f104c7f96e634",
+    "screen1600_manga_paper_blue_guides": "7e61ab97b3743c3f4d075b7da599ec4f3b7cb5628b8bdedd5593d7bbcf2e3649",
+    "screen1600_spread_transparent_underlay_poly_hidden": "6ee22fa643ec46e6abfb69b931c757e9d7625507ac81df1b0dd6da9762e3ba68"
+  },
+  "fixtures": {
+    "01_manga_b5_300dpi_paper_blue_guides.psd": "8650780ccce716c6551c62894e25bbe7035e52e18fdfd01c74f8c4ebef617f7c",
+    "02_manga_b5_72dpi_transparent_no_guides.psd": "e7c4edc43812e2226af3f809eeff73d0084a580a80658b8810f7247907e8dd2b",
+    "03_manga_b5_300dpi_spread_hidden_underlay.psd": "c63b64f2f9308ecf2dba06f88d9c5baa7bebd5e40306470b135be3e89706ab6b",
+    "04_manga_b5_300dpi_spread_visible_underlay.psd": "235539be866dfcc738b7ba462c8de5bd51a14b439047a8f211c6ed2b5dc8a630",
+    "05_empty_transparent_no_guides_fallback.psd": "929182c13e2be7b763afb1e18086ecc27d917a82a62ce3f7eb95e88f326ce676",
+    "06_comic_us_300dpi_spread_external_jpeg.psd": "ec6c5d350d943b58c4905d21caa40221c842c375203d28d96d587fedfc63d514",
+    "07_stress_200_strokes_12_polys_hidden_draft.psd": "dd42f5ed0876861a53a702dd9fb4d6d02bc861c41b7d4424b04b8acf430fccef",
+    "pin_01_screen1600_manga_paper_blue_guides.psd": "7e61ab97b3743c3f4d075b7da599ec4f3b7cb5628b8bdedd5593d7bbcf2e3649",
+    "pin_03_screen1600_external_jpeg_paper_guides.psd": "3dfdcaca49278d876ac497250d9e29ef6972653dc41d9ed6ea9f104c7f96e634",
+    "pin_04_screen1600_spread_transparent_underlay_poly_hidden.psd": "6ee22fa643ec46e6abfb69b931c757e9d7625507ac81df1b0dd6da9762e3ba68"
+  }
+}

@@ -77,7 +77,7 @@ Hard invariants asserted after **every** step:
 
 ## Layer 2 — Exploratory QA Charters
 
-Run these 8 time-boxed charters on live desktop builds (Windows and Linux) and on an Android emulator or device (`data-platform="android"` for phone and tablet layouts; also run mocked `--project=phone`, `--project=tablet`, `--project=tablet-landscape` checks where helpful). Start every charter with a fresh scratch project unless noted.
+Run these 9 time-boxed charters on live desktop builds (Windows and Linux) and on an Android emulator or device (`data-platform="android"` for phone and tablet layouts; also run mocked `--project=phone`, `--project=tablet`, `--project=tablet-landscape` checks where helpful). Start every charter with a fresh scratch project unless noted.
 
 ### Charter 1 — Editor torture
 
@@ -163,6 +163,15 @@ Run these 8 time-boxed charters on live desktop builds (Windows and Linux) and o
   - **Installers, TLS & About notices:** on Windows, verify the perpetual stub installers (`kalem-installer.exe` and `kalem-ai-installer.exe`) fetch, verify, and launch NSIS cleanly without lock-handle failures; confirm outbound update/pack/Sync HTTPS requests succeed with hybrid post-quantum TLS (`X25519MLKEM768` + classical fallback); check Settings › About displays the Kalem / Kalem Sync trademark notice and Wordnet Bahasa attribution in both `en` and `id`.
   - **Sync tab (without `sync` feature):** open Settings → Sync and verify the "Coming soon" badge, copy, and layout in both `en` and `id`, with no broken controls or failed Sync IPC calls.
   - **Report a problem:** open from the Alpha pill, Settings → About, and Settings → Help; verify draft persistence across `Esc`/reopen, optional screenshot attach/remove, crash-log toggle/preview, privacy notice, and graceful handling when offline/send fails.
+
+### Charter 9 — Android Storyboard Studio + Sketch Share (Tier 4 Mobile Release Gate)
+
+- **Goal:** Verify Android phone and tablet Comic Studio editing, live orientation changes, palm-rejection drawing, and `FileProvider` `ACTION_SEND` sharing before any Android APK or Play release.
+- **Driver:** Run via T3 `agent-device` tools (`device_list` → `device_open` → `device_screenshot`) on a booted Android Phone + Tablet Emulator (respecting [device access rules](../../../docs/mobile.md#44-agents-and-the-users-own-devices-the-adb-rule)).
+- **Android probes:**
+  1. **Tablet landscape side-by-side Comic Studio + Gboard IME:** open a Manga/Comic storyboard chapter on a landscape Android tablet emulator, focus a panel card, compose multi-word text with real Gboard IME (including Indonesian diacritics/autocorrect), and confirm zero dropped composition characters, zero caret jumps, and clean autosave.
+  2. **Live orientation rotation mid-panel-edit:** while a panel card has an uncommitted/dirty draft on the tablet emulator, rotate the device live (`landscape` ↔ `portrait`) and confirm zero draft loss, no stuck modal/sheet, and intact panel ordering.
+  3. **Phone Sketch canvas + palm rejection + `FileProvider` `ACTION_SEND` share:** on a phone emulator, open the Sketch canvas, draw rough + ink strokes, toggle pen-only palm rejection, and tap `Share page…` for both `.psd` and `.png`. Confirm the native Android `ACTION_SEND` share chooser opens with a valid `content://` URI, and inspect `logcat` scoped to `ink.kalem` to verify **0** `SecurityException` or `FileUriExposedException` occurrences.
 
 ---
 

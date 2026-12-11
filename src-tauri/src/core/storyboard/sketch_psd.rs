@@ -1223,4 +1223,149 @@ mod tests {
         assert_eq!(parsed.guides[4], (7040, GUIDE_DIR_VERTICAL));
         assert_eq!(parsed.guides[8], (64000, GUIDE_DIR_VERTICAL));
     }
+
+    #[test]
+    fn psd_oracle_blake3_byte_pin_matches_receipt() {
+        let receipt_path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/psd-oracle-receipt.json");
+        let raw = std::fs::read_to_string(&receipt_path).expect("read psd-oracle-receipt.json");
+        let receipt: serde_json::Value =
+            serde_json::from_str(&raw).expect("parse psd-oracle-receipt.json");
+        let pins = receipt["tier1_pins"]
+            .as_object()
+            .expect("tier1_pins object");
+
+        let mut d1 = SketchDoc::empty(
+            "sk-000000000101".into(),
+            SketchKind::Page,
+            SketchAspect::MangaB5,
+        );
+        d1.strokes.push(SketchStroke {
+            id: "s-0194f1a2b300000000000101".into(),
+            layer: SketchLayerId::Rough,
+            color: SketchColor::Black,
+            size: SketchSize::Med,
+            pts: vec![[180, 220, 200], [520, 480, 220]],
+        });
+        d1.strokes.push(SketchStroke {
+            id: "s-0194f1a2b300000000000102".into(),
+            layer: SketchLayerId::Ink,
+            color: SketchColor::Black,
+            size: SketchSize::Bold,
+            pts: vec![[220, 620, 230], [740, 880, 240]],
+        });
+        d1.frames.push(SketchFrame {
+            id: "f-0194f1a2b300000000000101".into(),
+            layer: SketchLayerId::Ink,
+            x: 120,
+            y: 140,
+            w: 760,
+            h: 1100,
+            poly: None,
+        });
+        let mut o1 = base_opts();
+        o1.size = DrawingExportSize::Screen1600;
+        o1.include_underlay = false;
+        let b1 = render_sketch_psd(&d1, None, &o1).unwrap();
+
+        let d2 = SketchDoc::empty(
+            "sk-000000000102".into(),
+            SketchKind::Page,
+            SketchAspect::ComicUs,
+        );
+        let mut o2 = base_opts();
+        o2.size = DrawingExportSize::Screen1600;
+        o2.background = DrawingExportBackground::Transparent;
+        o2.blue_pencil = false;
+        o2.include_guides = false;
+        o2.include_underlay = false;
+        let b2 = render_sketch_psd(&d2, None, &o2).unwrap();
+
+        let mut img = image::RgbImage::new(160, 224);
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            let r = 42u8.wrapping_add((x % 200) as u8);
+            let g = 42u8.wrapping_mul(3).wrapping_add((y % 200) as u8);
+            let b = 180u8.wrapping_sub(((x + y) % 120) as u8);
+            *px = image::Rgb([r, g, b]);
+        }
+        let mut jpg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 80)
+            .encode_image(&img)
+            .unwrap();
+        let b3 =
+            render_external_rough_psd(&jpg, SketchKind::Page, SketchAspect::MangaB5, &o1).unwrap();
+
+        let mut d4 = SketchDoc::empty(
+            "sk-000000000104".into(),
+            SketchKind::Spread,
+            SketchAspect::MangaB5,
+        );
+        d4.underlay = Some("pin-ul.jpg".into());
+        d4.underlay_visible = true;
+        d4.underlay_opacity = 50;
+        d4.layers = crate::core::storyboard::sketch::SketchLayers {
+            rough: SketchLayerState {
+                visible: false,
+                opacity: 60,
+            },
+            ink: SketchLayerState {
+                visible: true,
+                opacity: 85,
+            },
+        };
+        d4.strokes.push(SketchStroke {
+            id: "s-0194f1a2b300000000000104".into(),
+            layer: SketchLayerId::Rough,
+            color: SketchColor::Blue,
+            size: SketchSize::Fine,
+            pts: vec![[220, 220, 180], [900, 700, 200]],
+        });
+        d4.strokes.push(SketchStroke {
+            id: "s-0194f1a2b300000000000105".into(),
+            layer: SketchLayerId::Ink,
+            color: SketchColor::Black,
+            size: SketchSize::Med,
+            pts: vec![[300, 320, 200], [1640, 1080, 220]],
+        });
+        d4.frames.push(SketchFrame {
+            id: "f-0194f1a2b300000000000104".into(),
+            layer: SketchLayerId::Ink,
+            x: 160,
+            y: 160,
+            w: 760,
+            h: 1060,
+            poly: Some(vec![[160, 160], [920, 200], [880, 1220], [160, 1180]]),
+        });
+        let mut ul_img = image::RgbImage::new(240, 170);
+        for (x, y, px) in ul_img.enumerate_pixels_mut() {
+            let r = 55u8.wrapping_add((x % 200) as u8);
+            let g = 55u8.wrapping_mul(3).wrapping_add((y % 200) as u8);
+            let b = 180u8.wrapping_sub(((x + y) % 120) as u8);
+            *px = image::Rgb([r, g, b]);
+        }
+        let mut ul_jpg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut ul_jpg, 80)
+            .encode_image(&ul_img)
+            .unwrap();
+        let mut o4 = base_opts();
+        o4.size = DrawingExportSize::Screen1600;
+        o4.background = DrawingExportBackground::Transparent;
+        o4.include_underlay = true;
+        let b4 = render_sketch_psd(&d4, Some(&ul_jpg), &o4).unwrap();
+
+        let computed = [
+            ("screen1600_manga_paper_blue_guides", b1),
+            ("screen1600_empty_transparent_fallback", b2),
+            ("screen1600_external_jpeg_paper_guides", b3),
+            ("screen1600_spread_transparent_underlay_poly_hidden", b4),
+        ];
+        for (name, bytes) in computed {
+            let got = blake3::hash(&bytes).to_hex().to_string();
+            let want = pins.get(name).and_then(|v| v.as_str()).unwrap_or_default();
+            assert_eq!(
+                got, want,
+                "PSD output bytes changed for {name} — run `scripts/qa-psd-oracle.sh`, open the generated PSDs once in Krita/CSP, and refresh `src-tauri/tests/psd-oracle-receipt.json`."
+            );
+        }
+    }
 }

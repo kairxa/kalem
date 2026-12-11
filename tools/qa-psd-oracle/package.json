@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "dependencies": {
+    "ag-psd": "34.2.5"
+  }
+}
