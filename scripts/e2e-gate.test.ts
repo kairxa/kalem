@@ -1,3 +1,6 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { affectedSpecs } from '../e2e/affected-specs';
@@ -13,6 +16,16 @@ const specs = [
   ].map((name) => `app/${name}.spec.ts`),
   ...['a11y', 'ask', 'flavour', 'settings-ai', 'sync-banner', 'visual'].map((name) => `ai/${name}.spec.ts`),
   'meta/baselines.spec.ts', 'meta/config.spec.ts',
+];
+
+const extendedSpecs = [
+  ...specs,
+  'app/apple-layouts.spec.ts', 'app/binder.spec.ts', 'app/clips.spec.ts', 'app/compile.spec.ts', 'app/dates.spec.ts',
+  'app/modal-isolation.spec.ts', 'app/publish.spec.ts', 'app/research.spec.ts', 'app/storyboard.spec.ts',
+  'app/storyboard-canvas.spec.ts', 'app/timeline-align.spec.ts', 'app/timeline-focus.spec.ts',
+  'phone/help.spec.ts', 'phone/mobile.spec.ts', 'phone/rooms-wave1.spec.ts', 'phone/storyboard.spec.ts',
+  'phone/storyboard-canvas.spec.ts', 'phone/timeline-modal.spec.ts',
+  'tablet/storyboard.spec.ts', 'tablet/storyboard-canvas.spec.ts', 'tablet/tablet.spec.ts',
 ];
 
 describe('affected specs', () => {
@@ -137,6 +150,230 @@ describe('affected specs', () => {
       'src/lib/sync/old.ts', 'src/lib/sync/new.ts',
     ]);
     expect(changedPaths(before, new Map([['src/lib/sync/new.ts', 'changed blob']]))).toBeNull();
+  });
+
+  it('narrows leaf Publish, Storyboard, Research, Timeline, and feature Help/Guide paths while failing closed on shared boot/mock seams', () => {
+    const pub = affectedSpecs(['src/lib/publish/store.svelte.ts', 'src/dev/mock-publish.ts', 'src/lib/ipc/types/publish-commands.ts'], extendedSpecs);
+    expect(pub.full).toBe(false);
+    expect(pub.specs).toContain('app/publish.spec.ts');
+    expect(pub.specs).toContain('app/compile.spec.ts');
+    expect(pub.specs).toContain('app/binder.spec.ts');
+    expect(pub.specs).toContain('app/storyboard.spec.ts');
+    expect(pub.specs).toContain('ai/settings-ai.spec.ts');
+    expect(pub.specs).not.toContain('app/paragraphs.spec.ts');
+
+    const pubHelp = affectedSpecs(['src/lib/help/entries-publish.json', 'src-tauri/resources/guide/en/16-publish.md'], extendedSpecs);
+    expect(pubHelp.full).toBe(false);
+    expect(pubHelp.specs).toContain('app/publish.spec.ts');
+    expect(pubHelp.specs).toContain('app/help.spec.ts');
+    expect(pubHelp.specs).toContain('phone/help.spec.ts');
+    expect(pubHelp.specs).not.toContain('app/paragraphs.spec.ts');
+
+    const sbHelp = affectedSpecs(['src-tauri/resources/guide/id/15-storyboard.android.md'], extendedSpecs);
+    expect(sbHelp.full).toBe(false);
+    expect(sbHelp.specs).toContain('app/storyboard.spec.ts');
+    expect(sbHelp.specs).toContain('phone/storyboard-canvas.spec.ts');
+    expect(sbHelp.specs).toContain('app/help.spec.ts');
+    expect(sbHelp.specs).toContain('phone/help.spec.ts');
+    expect(sbHelp.specs).not.toContain('app/paragraphs.spec.ts');
+
+    const sb = affectedSpecs([
+      'src/lib/storyboard/sketch.ts',
+      'src/lib/components/storyboard/SketchCanvas.svelte',
+      'src/lib/ipc/types/PruneRoughsResult.ts',
+      'src/lib/ipc/types/SpreadSeed.ts',
+      'src/lib/ipc/types/UnusedRoughInfo.ts',
+    ], extendedSpecs);
+    expect(sb.full).toBe(false);
+    expect(sb.specs).toContain('app/storyboard.spec.ts');
+    expect(sb.specs).toContain('app/storyboard-canvas.spec.ts');
+    expect(sb.specs).toContain('phone/storyboard.spec.ts');
+    expect(sb.specs).toContain('tablet/storyboard-canvas.spec.ts');
+    expect(sb.specs).toContain('app/publish.spec.ts');
+    expect(sb.specs).toContain('app/conflicts.spec.ts');
+    expect(sb.specs).not.toContain('app/paragraphs.spec.ts');
+
+    const res = affectedSpecs(['src/lib/research/pdf.ts', 'src/lib/components/research/ClipSheet.svelte', 'src/dev/mock-research.ts'], extendedSpecs);
+    expect(res.full).toBe(false);
+    expect(res.specs).toContain('app/research.spec.ts');
+    expect(res.specs).toContain('app/clips.spec.ts');
+    expect(res.specs).toContain('phone/rooms-wave1.spec.ts');
+    expect(res.specs).toContain('phone/mobile.spec.ts');
+    expect(res.specs).toContain('tablet/tablet.spec.ts');
+    expect(res.specs).not.toContain('app/paragraphs.spec.ts');
+
+    const tl = affectedSpecs(['src/lib/timeline/tip.ts', 'src/lib/components/timeline/TimelineMap.svelte', 'src/dev/mock-timeline.ts', 'src/lib/ipc/types/CalendarConfig.ts'], extendedSpecs);
+    expect(tl.full).toBe(false);
+    expect(tl.specs).toContain('app/timeline-align.spec.ts');
+    expect(tl.specs).toContain('app/timeline-focus.spec.ts');
+    expect(tl.specs).toContain('app/dates.spec.ts');
+    expect(tl.specs).toContain('app/modal-isolation.spec.ts');
+    expect(tl.specs).toContain('phone/timeline-modal.spec.ts');
+    expect(tl.specs).toContain('tablet/tablet.spec.ts');
+    expect(tl.specs).not.toContain('app/paragraphs.spec.ts');
+
+    for (const seam of [
+      'src/lib/publish/hooks.ts',
+      'src/lib/publish/capabilities.svelte.ts',
+      'src/lib/publish-hooks.ts',
+      'src/lib/storyboard/index.ts',
+      'src/lib/storyboard/ast.ts',
+      'src/lib/storyboard/classify.ts',
+      'src/lib/storyboard/defaultMode.ts',
+      'src/lib/storyboard/engine.ts',
+      'src/lib/storyboard/mask.ts',
+      'src/lib/storyboard/sheet.ts',
+      'src/lib/components/storyboard/StoryboardHost.svelte',
+      'src/lib/components/storyboard/ComicMarginHost.svelte',
+      'src/lib/components/research/ResearchSection.svelte',
+      'src/lib/components/research/drop.ts',
+      'src/lib/research/opens.ts',
+      'src/lib/timeline/layout.ts',
+      'src/lib/timeline/text.ts',
+      'src/dev/mock-research-files.ts',
+    ]) {
+      expect(affectedSpecs([seam], extendedSpecs).full, `${seam} must fail closed`).toBe(true);
+    }
+  });
+
+  it('keeps static boot, mobile boot, and mock entrypoint import closures fail-closed except explicitly allowlisted seams', () => {
+    const repoRoot = process.cwd();
+    const resolveExts = ['', '.ts', '.svelte', '.js', '.json', '.css', '/index.ts', '/index.js'];
+    const aliases: Record<string, readonly string[]> = {
+      '$kalem-ai': ['src/lib/ai/hooks.ts', 'src/lib/ai-off/hooks.ts'],
+      '$kalem-ai-mock': ['src/dev/mock-ai.ts', 'src/dev/mock-ai-off.ts'],
+    };
+    const unresolved: string[] = [];
+    const resolveDep = (fromFile: string, spec: string): string[] => {
+      const cleaned = spec.split('?')[0];
+      if (cleaned in aliases) return [...aliases[cleaned]];
+      if (!cleaned.startsWith('.') && !cleaned.startsWith('$')) return [];
+      const base = resolve(dirname(resolve(repoRoot, fromFile)), cleaned);
+      for (const ext of resolveExts) {
+        const cand = base + ext;
+        if (existsSync(cand) && statSync(cand).isFile()) {
+          return [relative(repoRoot, cand).replace(/\\/g, '/')];
+        }
+      }
+      unresolved.push(`${fromFile} -> ${spec}`);
+      return [];
+    };
+    const valueImportsOf = (file: string): string[] => {
+      const raw = readFileSync(resolve(repoRoot, file), 'utf8');
+      const code = file.endsWith('.svelte')
+        ? [...raw.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join('\n')
+        : raw;
+      const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+      const out: string[] = [];
+      for (const stmt of sf.statements) {
+        if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
+          const clause = stmt.importClause;
+          if (clause) {
+            if (clause.isTypeOnly) continue;
+            if (!clause.name && clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+              const elts = clause.namedBindings.elements;
+              if (elts.length > 0 && elts.every((e) => e.isTypeOnly)) continue;
+            }
+          }
+          out.push(...resolveDep(file, stmt.moduleSpecifier.text));
+        } else if (ts.isExportDeclaration(stmt) && stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier)) {
+          if (stmt.isTypeOnly) continue;
+          if (stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+            const elts = stmt.exportClause.elements;
+            if (elts.length > 0 && elts.every((e) => e.isTypeOnly)) continue;
+          }
+          out.push(...resolveDep(file, stmt.moduleSpecifier.text));
+        }
+      }
+      return out;
+    };
+    const staticClosure = (entries: readonly string[]): string[] => {
+      const seen = new Set<string>();
+      const queue = [...entries];
+      while (queue.length > 0) {
+        const current = queue.shift()!;
+        if (seen.has(current)) continue;
+        seen.add(current);
+        if (!/\.(ts|svelte|js)$/.test(current)) continue;
+        for (const dep of valueImportsOf(current)) {
+          if (!seen.has(dep)) queue.push(dep);
+        }
+      }
+      return [...seen].sort();
+    };
+
+    const BOOT_ALLOWLIST: Record<string, string> = {
+      'src/lib/ai/hooks.ts': 'pre-existing AI hooks seam mapped via AI_PATH (runs all ai/ specs)',
+      'src/lib/components/titlebar/Titlebar.svelte': 'pre-existing explicit titlebarApp + all-AI + tablet mapping',
+      'src/lib/help/entries-publish.json': 'pre-existing help catalog mapped via PUBLISH_HELP_PATH',
+      'src/lib/help/entries-sync.json': 'pre-existing help catalog mapped via SYNC_HELP_PATH',
+      'src/lib/help/index.ts': 'pre-existing help index mapped via HELP_PATH',
+      'src/lib/help/show.ts': 'pre-existing help show-me helper mapped via HELP_PATH',
+      'src/lib/mobile/drafts.ts': 'pre-existing mobile draft state mapped via MOBILE_PATH',
+      'src/lib/names/family.ts': 'pre-existing names/family helper mapped via NAMES_PATH',
+      'src/lib/plot/beats.ts': 'pre-existing beat helpers mapped via PLOT_PATH',
+      'src/lib/plot/context.ts': 'pre-existing plot context helper mapped via PLOT_PATH',
+      'src/lib/sync/capabilities.svelte.ts': 'pre-existing sync capabilities store mapped via SYNC_PATH',
+      'src/lib/sync/hooks.ts': 'pre-existing sync hooks seam mapped via SYNC_PATH',
+    };
+
+    const MOCK_DELEGATE_ALLOWLIST: Record<string, string> = {
+      ...BOOT_ALLOWLIST,
+      'src-tauri/resources/ai/memory-prompt.v1.txt': 'pre-existing AI prompt fixture imported by mock-ai (AI_PATH runs all ai/ specs)',
+      'src-tauri/resources/beats.v1.json': 'pre-existing plot beat catalog imported by mock-plot',
+      'src-tauri/resources/family.v1.json': 'pre-existing family dataset imported by mock-family',
+      'src-tauri/resources/names.v1.json': 'pre-existing names dataset imported by mock-names',
+      'src/dev/mock-ai.ts': 'feature-isolated AI mock RPC delegate',
+      'src/dev/mock-family.ts': 'pre-existing feature-isolated family mock RPC delegate',
+      'src/dev/mock-names.ts': 'pre-existing feature-isolated names mock RPC delegate',
+      'src/dev/mock-plot.ts': 'pre-existing feature-isolated plot mock RPC delegate',
+      'src/dev/mock-publish.ts': 'feature-isolated Publish mock RPC delegate',
+      'src/dev/mock-research.ts': 'feature-isolated Research mock RPC delegate',
+      'src/dev/mock-sync.ts': 'pre-existing feature-isolated Sync mock RPC delegate',
+      'src/dev/mock-timeline.ts': 'feature-isolated Timeline mock RPC delegate',
+      'src/dev/sync-fixtures.json': 'pre-existing sync fixture catalog imported by mock-sync',
+      'src/dev/sync-state-fixtures.json': 'pre-existing sync state fixtures imported by mock-sync',
+      'src/lib/ai/endpoint.ts': 'pre-existing AI endpoint helper imported by mock-ai (AI_PATH runs all ai/ specs)',
+      'src/lib/ipc/sync-args.json': 'pre-existing sync command arg table imported by mock-sync',
+      'src/lib/ipc/types/ai-commands.ts': 'pre-existing AI command table imported by mock-ai (AI_PATH runs all ai/ specs)',
+      'src/lib/ipc/types/publish-commands.ts': 'feature-isolated publish command table imported by mock-publish',
+      'src/lib/ipc/types/sync-commands.ts': 'pre-existing sync command table imported by mock-sync',
+    };
+
+    const bootEntries = [
+      'src/main.ts',
+      'src/App.svelte',
+      'src/views/Write.svelte',
+      'src/lib/components/binder/Binder.svelte',
+    ];
+    const bootViolations = staticClosure(bootEntries).filter(
+      (file) => !affectedSpecs([file], extendedSpecs).full && !(file in BOOT_ALLOWLIST),
+    );
+    expect(bootViolations).toEqual([]);
+
+    const MOBILE_BOOT_ALLOWLIST: Record<string, string> = {
+      ...BOOT_ALLOWLIST,
+      'src/lib/plot/dyes.ts': 'pre-existing plot dye helper mapped via PLOT_PATH',
+      'src/lib/plot/grid.ts': 'pre-existing plot grid helper mapped via PLOT_PATH',
+      'src/lib/plot/gridNav.ts': 'pre-existing plot grid nav helper mapped via PLOT_PATH',
+      'src/lib/plot/slug.ts': 'pre-existing plot slug helper mapped via PLOT_PATH',
+    };
+
+    const mobileSpecs = extendedSpecs.filter((s) => s.startsWith('phone/') || s.startsWith('tablet/'));
+    const mobileBootViolations = staticClosure(['src/lib/mobile/bootstrap.ts']).filter((file) => {
+      const sel = affectedSpecs([file], extendedSpecs);
+      if (sel.full || file in MOBILE_BOOT_ALLOWLIST) return false;
+      const picked = new Set(sel.specs);
+      return !mobileSpecs.every((ms) => picked.has(ms));
+    });
+    expect(mobileBootViolations).toEqual([]);
+
+    const mockEntries = ['src/dev/mock-backend.ts', 'src/dev/mock-ipc.ts'];
+    const mockViolations = staticClosure(mockEntries).filter(
+      (file) => !affectedSpecs([file], extendedSpecs).full && !(file in MOCK_DELEGATE_ALLOWLIST),
+    );
+    expect(mockViolations).toEqual([]);
+    expect(unresolved).toEqual([]);
   });
 });
 

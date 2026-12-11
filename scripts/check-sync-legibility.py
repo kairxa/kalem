@@ -1357,6 +1357,16 @@ fn rogue_core(fs: &mut Fs) {
 
 
 def verify_prefilter_equivalence(*, include_repo: bool = True) -> int:
+    for invariant, guards in REGISTRY.items():
+        for guard in guards:
+            for req in guard.required_word_sets:
+                if not req:
+                    print(f"FAIL  prefilter invariant ({invariant}: empty required word set)")
+                    return 1
+                for word in req:
+                    if not word.isidentifier() or f"\\b{word}\\b" not in guard.pattern:
+                        print(f"FAIL  prefilter invariant ({invariant}: word {word!r} not word-bounded in pattern)")
+                        return 1
     synth = _synthetic_violation_sources()
     filtered_synth = check_guards(synth, prefilter=True)
     unfiltered_synth = check_guards(synth, prefilter=False)
