@@ -27,6 +27,20 @@ use crate::core::sync_model::{
     SyncVaultStatus, SyncWriteStop,
 };
 
+pub(crate) trait FromEngine<T> {
+    fn from_engine(value: T) -> Self;
+}
+
+pub(crate) trait IntoSync<T> {
+    fn into_sync(self) -> T;
+}
+
+impl<T, U: FromEngine<T>> IntoSync<U> for T {
+    fn into_sync(self) -> U {
+        U::from_engine(self)
+    }
+}
+
 pub trait SnapshotFacts {
     fn display_name(&self, key: &Key) -> Option<String>;
     fn node_id(&self, key: &Key) -> Option<String>;
@@ -88,23 +102,23 @@ pub fn status_parts(
     } = status;
     StatusParts {
         vault: SyncVaultStatus {
-            stage: (*stage).into(),
-            pause: pause.as_ref().map(SyncPause::from),
+            stage: (*stage).into_sync(),
+            pause: pause.as_ref().map(SyncPause::from_engine),
             state_not_saved: *state_not_saved,
             state_error: state_error.map(state_error_of),
             paused_410: *relist_paused || *epoch_held,
             flush_refused: None,
-            history_wait: history_wait.map(SyncHistoryWait::from),
+            history_wait: history_wait.map(SyncHistoryWait::from_engine),
             history_restart: (*history_can_restart).then_some(true),
             provisional: *provisional,
-            write_stop: write_stop.map(SyncWriteStop::from),
+            write_stop: write_stop.map(SyncWriteStop::from_engine),
             hidden_rows: *hidden_rows,
-            round_notices: notices.iter().map(SyncRoundNotice::from).collect(),
+            round_notices: notices.iter().map(SyncRoundNotice::from_engine).collect(),
             key_notices: key_notices.iter().map(|n| key_notice(n, facts)).collect(),
             counts: counts
                 .iter()
                 .map(|(home, n)| SyncHomeCount {
-                    home: (*home).into(),
+                    home: (*home).into_sync(),
                     n: *n,
                 })
                 .collect(),
@@ -115,19 +129,19 @@ pub fn status_parts(
             book_instance: None,
             binding_nonce: None,
             hosted_usage: None,
-            history_inventory: (*history_inventory).into(),
+            history_inventory: (*history_inventory).into_sync(),
             history_publication: history_publication_at(*history_publication, reading),
             thinning_until: thinning_until.map(|at| reading.display(at)),
             keys,
             keys_wait: None,
         },
-        stop: stopped.map(SyncStop::from),
-        notice_code: notice_code.as_ref().map(SyncNoticeCode::from),
+        stop: stopped.map(SyncStop::from_engine),
+        notice_code: notice_code.as_ref().map(SyncNoticeCode::from_engine),
     }
 }
 
-impl From<HistoryInventory> for SyncHistoryInventory {
-    fn from(
+impl FromEngine<HistoryInventory> for SyncHistoryInventory {
+    fn from_engine(
         HistoryInventory {
             freshness,
             bytes,
@@ -173,13 +187,13 @@ fn history_publication_at(
             until: pause.until.map(|at| reading.display(at)),
         }),
         first_blocked: first_blocked && (reserve.is_none() || active.is_some()),
-        exclusion: exclusion.map(SyncHistoryExclusion::from),
+        exclusion: exclusion.map(SyncHistoryExclusion::from_engine),
         ..Default::default()
     }
 }
 
-impl From<HistoryExclusion> for SyncHistoryExclusion {
-    fn from(summary: HistoryExclusion) -> Self {
+impl FromEngine<HistoryExclusion> for SyncHistoryExclusion {
+    fn from_engine(summary: HistoryExclusion) -> Self {
         use SyncHistoryExclusionReason::{Excluded, TooLarge, Unknown, Unsupported};
         let HistoryExclusion {
             too_large,
@@ -201,8 +215,8 @@ impl From<HistoryExclusion> for SyncHistoryExclusion {
     }
 }
 
-impl From<kalem_sync_engine::engine::HistoryWait> for SyncHistoryWait {
-    fn from(wait: kalem_sync_engine::engine::HistoryWait) -> Self {
+impl FromEngine<kalem_sync_engine::engine::HistoryWait> for SyncHistoryWait {
+    fn from_engine(wait: kalem_sync_engine::engine::HistoryWait) -> Self {
         use kalem_sync_engine::engine::HistoryWait;
         match wait {
             HistoryWait::NeedsUpdate => Self::NeedsUpdate,
@@ -213,8 +227,8 @@ impl From<kalem_sync_engine::engine::HistoryWait> for SyncHistoryWait {
     }
 }
 
-impl From<WriteStop> for SyncWriteStop {
-    fn from(stop: WriteStop) -> Self {
+impl FromEngine<WriteStop> for SyncWriteStop {
+    fn from_engine(stop: WriteStop) -> Self {
         match stop {
             WriteStop::ClockExhausted => Self::ClockExhausted,
         }
@@ -234,8 +248,8 @@ pub fn state_error_of(kind: std::io::ErrorKind) -> SyncStateError {
 pub fn key_notice(notice: &plan::Notice, facts: &dyn SnapshotFacts) -> SyncKeyNotice {
     let plan::Notice { key, kind, text: _ } = notice;
     SyncKeyNotice {
-        kind: (*kind).into(),
-        home: kind.home().into(),
+        kind: (*kind).into_sync(),
+        home: kind.home().into_sync(),
         name: key.as_ref().and_then(|key| facts.display_name(key)),
         node_id: key.as_ref().and_then(|key| facts.node_id(key)),
     }
@@ -302,21 +316,21 @@ pub fn account_view(view: &AccountView, checkout: bool) -> SyncAccountView {
         usage,
     } = view;
     SyncAccountView {
-        login_kind: (*login_kind).into(),
-        state: (*state).into(),
+        login_kind: (*login_kind).into_sync(),
+        state: (*state).into_sync(),
         trial_until: trial_until.as_u64(),
         paid_until: paid_until.map(|at| at.as_u64()),
         code_until: code_until.map(|at| at.as_u64()),
         delete_on: delete_on.as_u64(),
         notice: notice.as_ref().map(|notice| SyncAccountNotice {
-            code: SyncNoticeCode::from(&notice.code),
+            code: SyncNoticeCode::from_engine(&notice.code),
             day: notice.day.clone(),
             act_by: notice.act_by.clone(),
         }),
         paused: paused
             .iter()
             .map(|pause| SyncAccountPause {
-                scope: pause.scope.into(),
+                scope: pause.scope.into_sync(),
                 until: pause.until.as_u64(),
             })
             .collect(),
@@ -336,8 +350,8 @@ pub fn account_view(view: &AccountView, checkout: bool) -> SyncAccountView {
     }
 }
 
-impl From<LoginKind> for SyncLoginKind {
-    fn from(kind: LoginKind) -> Self {
+impl FromEngine<LoginKind> for SyncLoginKind {
+    fn from_engine(kind: LoginKind) -> Self {
         match kind {
             LoginKind::Username => Self::Username,
             LoginKind::Number => Self::Number,
@@ -345,8 +359,8 @@ impl From<LoginKind> for SyncLoginKind {
     }
 }
 
-impl From<AccountState> for SyncAccountStatus {
-    fn from(state: AccountState) -> Self {
+impl FromEngine<AccountState> for SyncAccountStatus {
+    fn from_engine(state: AccountState) -> Self {
         match state {
             AccountState::Trial => Self::Trial,
             AccountState::Active => Self::Active,
@@ -356,8 +370,8 @@ impl From<AccountState> for SyncAccountStatus {
     }
 }
 
-impl From<PauseScope> for SyncPauseScope {
-    fn from(scope: PauseScope) -> Self {
+impl FromEngine<PauseScope> for SyncPauseScope {
+    fn from_engine(scope: PauseScope) -> Self {
         match scope {
             PauseScope::Writes => Self::Writes,
             PauseScope::Reads => Self::Reads,
@@ -365,8 +379,8 @@ impl From<PauseScope> for SyncPauseScope {
     }
 }
 
-impl From<Platform> for SyncPlatform {
-    fn from(platform: Platform) -> Self {
+impl FromEngine<Platform> for SyncPlatform {
+    fn from_engine(platform: Platform) -> Self {
         match platform {
             Platform::Windows => Self::Windows,
             Platform::MacOs => Self::MacOs,
@@ -378,8 +392,8 @@ impl From<Platform> for SyncPlatform {
     }
 }
 
-impl From<StopKind> for SyncStop {
-    fn from(stop: StopKind) -> Self {
+impl FromEngine<StopKind> for SyncStop {
+    fn from_engine(stop: StopKind) -> Self {
         match stop {
             StopKind::Unauthorized => Self::Unauthorized,
             StopKind::ClientTooOld => Self::ClientTooOld,
@@ -389,8 +403,8 @@ impl From<StopKind> for SyncStop {
     }
 }
 
-impl From<&NoticeCode> for SyncNoticeCode {
-    fn from(code: &NoticeCode) -> Self {
+impl FromEngine<&NoticeCode> for SyncNoticeCode {
+    fn from_engine(code: &NoticeCode) -> Self {
         match code {
             NoticeCode::BreachWarning => Self::BreachWarning,
             NoticeCode::HeavyUse => Self::HeavyUse,
@@ -401,8 +415,8 @@ impl From<&NoticeCode> for SyncNoticeCode {
     }
 }
 
-impl From<RoundStage> for SyncStage {
-    fn from(stage: RoundStage) -> Self {
+impl FromEngine<RoundStage> for SyncStage {
+    fn from_engine(stage: RoundStage) -> Self {
         match stage {
             RoundStage::Fetch => Self::Fetch,
             RoundStage::Local => Self::Local,
@@ -412,8 +426,8 @@ impl From<RoundStage> for SyncStage {
     }
 }
 
-impl From<&Pause> for SyncPause {
-    fn from(pause: &Pause) -> Self {
+impl FromEngine<&Pause> for SyncPause {
+    fn from_engine(pause: &Pause) -> Self {
         match pause {
             Pause::BulkDelete { keys } => Self::BulkDelete {
                 n: keys.len() as u64,
@@ -428,8 +442,8 @@ impl From<&Pause> for SyncPause {
     }
 }
 
-impl From<Home> for SyncHome {
-    fn from(home: Home) -> Self {
+impl FromEngine<Home> for SyncHome {
+    fn from_engine(home: Home) -> Self {
         match home {
             Home::LogOnly => Self::LogOnly,
             Home::Row => Self::Row,
@@ -443,19 +457,19 @@ impl From<Home> for SyncHome {
     }
 }
 
-impl From<&RoundNotice> for SyncRoundNotice {
-    fn from(notice: &RoundNotice) -> Self {
+impl FromEngine<&RoundNotice> for SyncRoundNotice {
+    fn from_engine(notice: &RoundNotice) -> Self {
         let RoundNotice { kind, text } = notice;
         Self {
-            kind: (*kind).into(),
-            home: kind.home().into(),
+            kind: (*kind).into_sync(),
+            home: kind.home().into_sync(),
             text: text.clone(),
         }
     }
 }
 
-impl From<RoundKind> for SyncRoundKind {
-    fn from(kind: RoundKind) -> Self {
+impl FromEngine<RoundKind> for SyncRoundKind {
+    fn from_engine(kind: RoundKind) -> Self {
         match kind {
             RoundKind::StaleVersion => Self::StaleVersion,
             RoundKind::OldCopy => Self::OldCopy,
@@ -476,8 +490,8 @@ impl From<RoundKind> for SyncRoundKind {
     }
 }
 
-impl From<KeyKind> for SyncKeyKind {
-    fn from(kind: KeyKind) -> Self {
+impl FromEngine<KeyKind> for SyncKeyKind {
+    fn from_engine(kind: KeyKind) -> Self {
         match kind {
             KeyKind::HeldRewrite => Self::HeldRewrite,
             KeyKind::HeldRewriteOwn => Self::HeldRewriteOwn,
@@ -533,8 +547,8 @@ impl From<KeyKind> for SyncKeyKind {
     }
 }
 
-impl From<&AskId> for SyncAskId {
-    fn from(id: &AskId) -> Self {
+impl FromEngine<&AskId> for SyncAskId {
+    fn from_engine(id: &AskId) -> Self {
         match id {
             AskId::RemoteMissing(key) => Self::RemoteMissing {
                 key: key.as_str().to_owned(),
@@ -548,8 +562,8 @@ impl From<&AskId> for SyncAskId {
     }
 }
 
-impl From<Choice> for SyncChoice {
-    fn from(choice: Choice) -> Self {
+impl FromEngine<Choice> for SyncChoice {
+    fn from_engine(choice: Choice) -> Self {
         match choice {
             Choice::Reupload => Self::Reupload,
             Choice::UploadOlder => Self::UploadOlder,

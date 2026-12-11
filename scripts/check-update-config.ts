@@ -111,13 +111,25 @@ function runChecks(root: string, tracked: string[]): Row[] {
   const workspaceToml = read('Cargo.toml');
   const workspaceVersion = /^\[workspace\.package\][\s\S]*?^version = "([^"]+)"/m.exec(workspaceToml)?.[1];
   const srcTauriInherits = /^\[package\][\s\S]*?^version\.workspace\s*=\s*true\b/m.test(read('src-tauri/Cargo.toml'));
+  const lockText = read('Cargo.lock');
   const versions: Record<string, string | undefined> = {
     'package.json': json('package.json').version,
     'tauri.conf.json': conf.version,
     'Cargo.toml': workspaceVersion,
     'src-tauri/Cargo.toml': srcTauriInherits ? workspaceVersion : /^\[package\][\s\S]*?^version = "([^"]+)"/m.exec(read('src-tauri/Cargo.toml'))?.[1],
-    'Cargo.lock': /\[\[package\]\]\nname = "kalem"\nversion = "([^"]+)"/.exec(read('Cargo.lock'))?.[1],
+    'Cargo.lock': /\[\[package\]\]\nname = "kalem"\nversion = "([^"]+)"/.exec(lockText)?.[1],
   };
+  const membersBlock = /^\[workspace\][\s\S]*?^members\s*=\s*\[([\s\S]*?)\]/m.exec(workspaceToml)?.[1] ?? '';
+  for (const [, dir] of membersBlock.matchAll(/"([^"]+)"/g)) {
+    const manifestPath = join(root, dir!, 'Cargo.toml');
+    if (!existsSync(manifestPath)) continue;
+    const manifest = readFileSync(manifestPath, 'utf8');
+    if (!/^\[package\][\s\S]*?^version\.workspace\s*=\s*true\b/m.test(manifest)) continue;
+    const pkgName = /^\[package\][\s\S]*?^name\s*=\s*"([^"]+)"/m.exec(manifest)?.[1];
+    if (!pkgName || pkgName === 'kalem') continue;
+    const escaped = pkgName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    versions[`Cargo.lock (${pkgName})`] = new RegExp(`\\[\\[package\\]\\]\\nname = "${escaped}"\\nversion = "([^"]+)"`).exec(lockText)?.[1];
+  }
   const vals = [...new Set(Object.values(versions))];
   const oneVersion = vals.length === 1 && typeof vals[0] === 'string' && SEMVER.test(vals[0]);
   push('one version everywhere', oneVersion, Object.entries(versions).map(([k, v]) => `${k} ${v}`).join(', ') + (oneVersion ? '' : ' (bump with bun scripts/bump-version.ts <version>)'));

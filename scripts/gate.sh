@@ -63,13 +63,27 @@ require_idle_for_real_disk_timing() {
   echo "Real-disk timing tests: 1-minute load $load (limit $limit), I/O full avg10 ${pressure:-unavailable} (limit $pressure_limit%)."
 }
 
-real_disk_timing() {
-  require_idle_for_real_disk_timing || return $?
-  (cd src-tauri && cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 --nocapture timing_tests::real_disk::)
+run_cargo_test_nonzero() {
+  local label=$1; shift
+  local out rc=0 passed
+  out=$(cd src-tauri && "$@" 2>&1) || rc=$?
+  printf '%s\n' "$out"
+  [ "$rc" = 0 ] || return "$rc"
+  passed=$(awk '/^test result: ok\. [0-9]+ passed;/ { sum += $4 } END { print sum + 0 }' <<<"$out")
+  if [ "${passed:-0}" -le 0 ]; then
+    echo "$label: matched 0 tests (fail closed)" >&2
+    return 1
+  fi
 }
 
-BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-sync-(engine|crypto)/Cargo\.toml|crates/kalem-installer/|(\.cargo|src-tauri/\.cargo)/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|core/ai|mcp|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|scripts/(build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-staging\.sh|build-receipt\.ts|web-build\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
-ANDROID_PATHS='^(src-tauri/(gen/android/|src/mobile/|tauri\.android\.conf\.json$)|scripts/(android-[^/]+|web-build\.ts|build-android\.sh|sign-android\.sh|check-android[^/]+)$)'
+real_disk_timing() {
+  require_idle_for_real_disk_timing || return $?
+  run_cargo_test_nonzero "real-disk timing (kalem-core)" cargo test -p kalem-core --features sync --lib -- --ignored --test-threads=1 --nocapture timing_tests::real_disk:: || return $?
+  run_cargo_test_nonzero "real-disk timing (kalem)" cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 --nocapture timing_tests::real_disk::
+}
+
+BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-(core|sync-engine|sync-crypto)/Cargo\.toml|crates/kalem-installer/|\.cargo/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|core/ai|mcp|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|scripts/(build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-staging\.sh|build-receipt\.ts|web-build\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
+ANDROID_PATHS='^(src-tauri/(gen/android/|src/mobile/|tauri\.android\.conf\.json$)|crates/kalem-core/src/platform\.rs$|scripts/(android-[^/]+|web-build\.ts|build-android\.sh|sign-android\.sh|check-android[^/]+)$)'
 android_paths_changed() {
   local changed
   changed=$({ git diff --name-only --no-renames HEAD -- . && git ls-files -o --exclude-standard; }) || return 0
@@ -1018,88 +1032,51 @@ inputs_of() {
       printf '%s\n' .; return ;;
     "sync legibility")
       printf '%s\n' scripts/check-sync-legibility.py scripts/oracle-excuses.json \
-        crates/kalem-sync-engine/src crates/kalem-sync-crypto/src src-tauri/src/sync \
+        crates/kalem-sync-engine/src crates/kalem-sync-crypto/src crates/kalem-core/src \
+        src-tauri/src/sync src-tauri/src/core/ai src-tauri/src/commands \
         docs/sync-engine-map.md docs/sync-oracle-excuses.md clippy.toml "$SELF" ;;
     "cargo fmt --check")
-      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer package.json src/lib/ipc/sync-args.json "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer package.json src/lib/ipc/sync-args.json "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
     "cargo clippy"|"cargo clippy (Windows)")
-      # the backend package and the sync crates (a workspace member: fmt --all and clippy -p
-      # name it explicitly); clippy also compiles the include_str!s (package.json's version check);
-      # crates-level configs (a crates/rustfmt.toml or crates/clippy.toml applies to sync
-      # files: both tools search parent folders)
-      # (E4 2c-1: commands/sync.rs include_str!s src/lib/ipc/sync-args.json, the S7 table)
-      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer package.json src/lib/ipc/sync-args.json scripts/clippy-matrix.sh "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer package.json src/lib/ipc/sync-args.json scripts/clippy-matrix.sh "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
     "cargo clippy (Android)")
-      # scripts/check-android.sh clippy runs `cargo clippy --locked -p kalem --lib` (plain and
-      # --features sync): no tests, no dev-dependencies, and no `sim` feature, so src/sim/ is
-      # never compiled here.
-      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src/lib/ipc/sync-args.json scripts/check-android.sh \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src/lib/ipc/sync-args.json scripts/check-android.sh \
         scripts/android-env.sh scripts/disk-guard.sh "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "android gradle")
-      # Includes the Cargo check (`--lib`, no `sync`/`sim`) that regenerates the Gradle and Kotlin sources.
-      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client scripts/check-android.sh scripts/android-env.sh \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client scripts/check-android.sh scripts/android-env.sh \
         scripts/disk-guard.sh scripts/check-android-backup.py scripts/check-android-config.ts scripts/android-version.ts "$SELF" \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "cargo test"|"cargo test --features ai"|"ts-rs types clean")
-      # the app tests (src, tests, fixtures, resources via include_str!/CARGO_MANIFEST_DIR) plus the
-      # generated types the export tests read back (write_if_changed) and types clean compares;
-      # versions_agree reads package.json, research.rs reads src/lib/research/opens.ts, assets.rs
-      # reads e2e/fixtures/images, core/sync_model.rs reads src/dev/sync-fixtures.json.
-      # Sync- and Publish-gated modules (`src-tauri/src/{sync,publish}`, `src-tauri/src/commands/{sync,publish}.rs`)
-      # and their workspace crates are excluded: `no-sync deps` proves they never enter the shipped plain or
-      # `ai` graphs, and `cargo test (engine)` / `cargo test (sync)` / `cargo test (publish)` cover them.
-      printf '%s\n' src-tauri crates/kalem-installer src/lib/ipc/types package.json \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-installer src/lib/ipc/types package.json \
         src/lib/research/opens.ts src/dev/sync-fixtures.json \
         e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)src-tauri/src/sync' ':(exclude)src-tauri/src/commands/sync.rs' \
         ':(exclude)src-tauri/src/publish' ':(exclude)src-tauri/src/commands/publish.rs' ;;
     "cargo test (publish)")
-      printf '%s\n' src-tauri crates/kalem-publish-client src/lib/ipc/types package.json \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-publish-client src/lib/ipc/types package.json \
         src/lib/research/opens.ts e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)src-tauri/src/sync' ':(exclude)src-tauri/src/commands/sync.rs' ;;
     "cargo test (engine)")
-      # the sans-IO sync engine and crypto tests (`-p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors`),
-      # including src/sim/ and tests/vectors/.
       printf '%s\n' crates/kalem-sync-engine crates/kalem-sync-crypto src-tauri/Cargo.toml "$SELF" ;;
     "cargo test (sync)")
-      # the sync-gated app tests (`cargo test -p kalem --features sync --lib -- ...`), reading the
-      # sync driver, syncapply, sync commands, and the mock sync fixtures/transcripts/strength table.
-      # (E4 2c-3: src/dev/sync-fixtures.json; E4 3a-0: sync-state-fixtures.json, sync-transcripts/;
-      # E4 3a-3: sync-strength.json; E4 2c-1: src/lib/ipc/sync-args.json)
-      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
         src/lib/research/opens.ts src/lib/ipc/sync-args.json src/dev/sync-fixtures.json \
         src/dev/sync-state-fixtures.json src/dev/sync-transcripts src/dev/sync-strength.json e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' ;;
     "no openssl"|"updater deps")
-      # `cargo tree` resolves the dep graph from the manifests and the lock only; no .rs file can
-      # change it, but a cargo config [patch] or rustflags can (plus the common config dirs).
-      # The lock lives at the workspace root since M11 E0; the sync crates are in the
-      # same resolve (fail closed: their deps resolve with the app's), while src/sim/
-      # is excluded (gated behind cfg(test)/feature="sim", never read by cargo tree).
-      printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer \
+      printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer \
         .cargo/config.toml "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "no-AI deps")
-      # `cargo tree` for the plain graph plus the M9a #2 AI-boundary source scan over the
-      # sync/publish-gated modules excluded from `cargo test --features ai`.
-      printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client \
+      printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client \
         src-tauri/src/sync src-tauri/src/commands/sync.rs src-tauri/src/publish src-tauri/src/commands/publish.rs \
         .cargo/config.toml "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "sans-IO sync")
-      # Both sync dependency graphs and all their Rust sources, including engine src/sim/.
-      # The root Cargo files and both .cargo dirs come from the shared defaults below.
       printf '%s\n' crates/kalem-sync-engine crates/kalem-sync-crypto src-tauri/Cargo.toml "$SELF" ;;
     "sync wasm32")
-      # Both libraries build for wasm32-unknown-unknown without tests or the sim feature,
-      # so src/sim/ is never compiled here.
       printf '%s\n' crates/kalem-sync-engine crates/kalem-sync-crypto src-tauri/Cargo.toml "$SELF" \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "no-sync deps")
-      # `cargo tree` for the shipped feature sets (default and `ai`), plus the grep over
-      # the shipped build scripts and every src-tauri tauri* config (Tauri merges
-      # tauri.windows.conf.json-style files on its own) that must never enable `sync` (dev
-      # scripts and update-test overlays are excluded from the grep on purpose: sync work
-      # runs there; the overlays stay inputs, fail closed). src/sim/ is never read here.
-      printf '%s\n' crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src-tauri/Cargo.toml scripts/build-win.sh scripts/build-stub-win.sh \
+      printf '%s\n' crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src-tauri/Cargo.toml scripts/build-win.sh scripts/build-stub-win.sh \
         scripts/build-linux.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts \
         ':(glob)src-tauri/[tT]auri*' "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "svelte-check")
@@ -1119,28 +1096,23 @@ inputs_of() {
       # tokens.test.ts checks docs/themes.md, index.test.ts reads guide.rs, mock-import.test.ts the
       # import insta snapshots, the theme tests e2e/fixtures/themes, boot.test.ts index.html
       printf '%s\n' src public src-tauri/resources src-tauri/tests/fixtures docs/themes.md \
-        src-tauri/src/core/guide.rs src-tauri/src/core/tests/snapshots e2e/fixtures index.html \
+        src-tauri/src/core/guide.rs crates/kalem-core/src/tests/snapshots e2e/fixtures index.html \
         crates/kalem-publish-client/tests/fixtures/slugs.json \
         tools/packs/id-grammar-rules.json design-demos/3-designer.html vite.config.ts \
         svelte.config.js tsconfig.json package.json bun.lock "$SELF" ;;
     "i18n lint")
-      # the harness vitest (scripts/**, whose tests read src/ and the names/fixtures/tauri config;
-      # startup-trend.test.ts imports e2e/real/startup.js; check-noai.test.ts runs its --self-test,
-      # which reads the engine's marker from its lib.rs); e2e-gate.test.ts checks the map,
-      # risk order and shadow report. Also the .svelte scan of src/.
-      printf '%s\n' scripts src src-tauri/src src-tauri/resources src-tauri/tests/fixtures src-tauri/tauri.conf.json src-tauri/gen/android/gradle/wrapper \
+      printf '%s\n' scripts src src-tauri/src crates/kalem-core/src src-tauri/resources src-tauri/tests/fixtures src-tauri/tauri.conf.json src-tauri/gen/android/gradle/wrapper \
         e2e/real/startup.js e2e/affected-specs.ts e2e/risk-order.ts e2e/shadow-result.ts \
         crates/kalem-sync-engine/src/lib.rs crates/kalem-sync-crypto .oxlintrc.json tsconfig.json package.json bun.lock "$SELF" ;;
     "names dataset")
-      # the checker over the dataset file only (its test runs in `i18n lint`)
       printf '%s\n' scripts/check-names.ts src-tauri/resources/names.v1.json "$SELF" ;;
     "timing tests (Rust: core)")
-      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
         src/lib/research/opens.ts src/dev/sync-fixtures.json e2e/fixtures/images "$SELF" \
         ':(exclude)src-tauri/gen/android' ':(exclude)src-tauri/src/sync' ':(exclude)src-tauri/src/commands/sync.rs' \
         ':(exclude)src-tauri/src/publish' ':(exclude)src-tauri/src/commands/publish.rs' ;;
     "timing tests (Rust: sync)")
-      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
         src/lib/research/opens.ts src/lib/ipc/sync-args.json src/dev/sync-fixtures.json \
         src/dev/sync-state-fixtures.json src/dev/sync-transcripts src/dev/sync-strength.json e2e/fixtures/images "$SELF" \
         ':(exclude)src-tauri/gen/android' ':(exclude)src-tauri/src/publish' ':(exclude)src-tauri/src/commands/publish.rs' ;;
@@ -1175,33 +1147,25 @@ inputs_of() {
         src-tauri/resources/ai src-tauri/tests/fixtures/update crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client "$SELF" \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "staging build order")
-      # The order test verifies staging-flag env invalidation with a minimal fixture dist,
-      # independent of frontend src/ and public/ edits.
       printf '%s\n' scripts/build-staging.sh scripts/build-receipt.ts scripts/disk-guard.sh scripts/check-noai.ts scripts/release.ts \
-        src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src/lib/ipc/sync-args.json "$SELF" \
+        src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src/lib/ipc/sync-args.json "$SELF" \
         ':(exclude)src-tauri/gen/android' ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "build-win")
-      # the Tauri build: the frontend (as `web build`) plus the whole backend (code, resources,
-      # configs, capabilities, icons) and the engine crate it resolves with, driven by the script;
-      # release app builds never enable `sim` or compile tests, so src/sim/ is excluded
       printf '%s\n' scripts/build-win.sh scripts/build-stub-win.sh scripts/build-receipt.ts scripts/web-build.ts crates/kalem-installer \
-        src public index.html src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client vite.config.ts \
+        src public index.html src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client vite.config.ts \
         svelte.config.js tsconfig.json package.json bun.lock "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "build-linux")
-      # as build-win, driven by its script (which runs disk-guard.sh first); src/sim/ is excluded
-      printf '%s\n' src public index.html src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client vite.config.ts \
+      printf '%s\n' src public index.html src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client vite.config.ts \
         svelte.config.js tsconfig.json package.json bun.lock scripts/build-linux.sh scripts/build-receipt.ts scripts/web-build.ts \
         scripts/disk-guard.sh "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "xbuild-spike")
-      # its own workspace (a standalone crate) plus the gitattributes.txt its test includes
-      printf '%s\n' crates/xbuild-spike src-tauri/src/core/project/gitattributes.txt "$SELF" ;;
+      printf '%s\n' crates/xbuild-spike crates/kalem-core/src/project/gitattributes.txt "$SELF" ;;
     *) printf '%s\n' .; return ;;
   esac
-  # fail-safe defaults: every narrowed set (see the header above)
   printf '%s\n' ':(glob)*' ':(exclude)AGENTS.md' ':(exclude)CLAUDE.md' ':(exclude)CONTRIBUTING.md' ':(exclude)FEATURES.md' \
-    ':(exclude)LICENSE' ':(exclude)README.md' ':(exclude)SPEC.md' .cargo src-tauri/.cargo ':(glob).env*'
+    ':(exclude)LICENSE' ':(exclude)README.md' ':(exclude)SPEC.md' .cargo ':(glob).env*'
 }
 
 # every step the gate can run, in run order (the start-of-run keys, --plan, the self-test)
@@ -1814,6 +1778,10 @@ for f in rs_files:
         manifest = 'crates/kalem-sync-engine' if f.startswith('crates/kalem-sync-engine/') else 'crates/kalem-sync-crypto'
         inc_steps = 'cargo test (engine)|cargo test (sync)|timing tests (Rust: core)|timing tests (Rust: sync)|cargo clippy'
         md_steps = 'cargo test (engine)|cargo test (sync)|timing tests (Rust: core)|timing tests (Rust: sync)'
+    elif f.startswith('crates/kalem-core/'):
+        manifest = 'crates/kalem-core'
+        inc_steps = 'cargo test|cargo test (sync)|timing tests (Rust: core)|timing tests (Rust: sync)|cargo clippy'
+        md_steps = 'cargo test|cargo test (sync)|timing tests (Rust: core)|timing tests (Rust: sync)'
     elif f.startswith('crates/kalem-publish-client/'):
         manifest = 'crates/kalem-publish-client'
         inc_steps = 'cargo test (publish)|cargo clippy'
@@ -2008,7 +1976,7 @@ selftest_main() {
   # extensionless import in a step script (job 5)
   for want in \
     'src/dev/mock-mockup.test.ts|design-demos/3-designer.html' \
-    'src/dev/mock-import.test.ts|src-tauri/src/core/tests/snapshots' \
+    'src/dev/mock-import.test.ts|crates/kalem-core/src/tests/snapshots' \
     'src/App.test.ts|src/App.svelte' \
     'src/dev/mock-resources.ts|src-tauri/resources/beats.v1.json' \
     'src/lib/test/mock-adapter.ts|src-tauri/tests/fixtures/contract/import.json' \
@@ -2113,8 +2081,10 @@ src-tauri/src/sync/hosted_fake/floor-count
 src-tauri/src/publish/mod.rs
 src-tauri/src/net/tls.rs
 src-tauri/src/core/guide.rs
-src-tauri/src/core/tests/snapshots/s.snap
-src-tauri/src/core/project/gitattributes.txt
+crates/kalem-core/Cargo.toml
+crates/kalem-core/src/lib.rs
+crates/kalem-core/src/tests/snapshots/s.snap
+crates/kalem-core/src/project/gitattributes.txt
 src-tauri/Cargo.toml
 src-tauri/tauri.conf.json
 src-tauri/tauri.ai.conf.json
@@ -2341,8 +2311,17 @@ FILES
   t_round src-tauri/tests/fixtures/contract/c.json "web build" "names dataset"
   t_round design-demos/3-designer.html "vitest" "svelte-check"
   t_round public/theme-boot.js "vitest" "svelte-check"
+  t_round crates/kalem-core/src/lib.rs "cargo clippy" "names dataset"
+  t_round crates/kalem-core/src/lib.rs "cargo test" "names dataset"
+  t_round crates/kalem-core/src/lib.rs "cargo test (sync)" "names dataset"
+  t_round crates/kalem-core/Cargo.toml "no-sync deps" "names dataset"
+  while IFS= read -r ws_member; do
+    [ -n "$ws_member" ] || continue
+    t_round_untracked "$ws_member/src/ws_probe.rs" "cargo clippy" "names dataset"
+    t_round_untracked "$ws_member/src/ws_probe.rs" "cargo fmt --check" "names dataset"
+  done < <(python3 -c 'import re; text=open("Cargo.toml").read(); m=re.search(r"(?ms)^\[workspace\].*?^members\s*=\s*\[(.*?)\]", text); print("\n".join(re.findall(r"\"([^\"]+)\"", m.group(1)))) if m else None')
   t_round src-tauri/src/core/guide.rs "vitest" "svelte-check"
-  t_round src-tauri/src/core/tests/snapshots/s.snap "vitest" "names dataset"
+  t_round crates/kalem-core/src/tests/snapshots/s.snap "vitest" "names dataset"
   t_round e2e/fixtures/themes/t.json "vitest" "svelte-check"
   t_round e2e/fixtures/themes/t.json "timing tests (JS)" "timing tests (Rust: core)" "timing tests (Rust: sync)" "cargo clippy"
   t_round src/lib/other.ts "timing tests (JS)" "timing tests (Rust: core)" "timing tests (Rust: sync)"
@@ -2350,7 +2329,7 @@ FILES
   t_round e2e/fixtures/images/i.png "cargo test" "svelte-check"
   t_round e2e/real/startup.js "i18n lint" "svelte-check"
   t_round scripts/disk-guard.sh "build-linux" "build-win"
-  t_round src-tauri/src/core/project/gitattributes.txt "xbuild-spike" "exe + setup exist"
+  t_round crates/kalem-core/src/project/gitattributes.txt "xbuild-spike" "exe + setup exist"
   t_round crates/xbuild-spike/main.rs "xbuild-spike" "cargo clippy"
   t_round scripts/epubcheck.sh "epubcheck" "names dataset"
   t_round scripts/check-bundle.ts "bundle" "names dataset"
@@ -3895,11 +3874,13 @@ e2e_bg_start
 timing_prebuild_run() {
   local need_core=$1 need_sync=$2
   if [ "$need_core" = 1 ]; then
-    (cd src-tauri && cargo test --tests --no-run) || return 1
-    (cd src-tauri && cargo test --lib --features ai --no-run) || return 1
+    (cd src-tauri && cargo test -p kalem-core --lib --no-run) || return 1
+    (cd src-tauri && cargo test -p kalem --tests --no-run) || return 1
+    (cd src-tauri && cargo test -p kalem --lib --features ai --no-run) || return 1
     (cd src-tauri && cargo test -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors --tests --no-run) || return 1
   fi
   if [ "$need_sync" = 1 ]; then
+    (cd src-tauri && cargo test -p kalem-core --features sync --lib --no-run) || return 1
     (cd src-tauri && cargo test -p kalem --features sync --lib --no-run) || return 1
   fi
   return 0
@@ -3940,16 +3921,19 @@ sync_wasm32_cmd() {
 }
 cargo_test_plain_local() {
   rm -rf "$fixtures"
-  (cd src-tauri && cargo test && cargo test -p kalem-installer)
+  run_cargo_test_nonzero "cargo test (kalem-core)" cargo test -p kalem-core || return 1
+  run_cargo_test_nonzero "cargo test (kalem)" cargo test -p kalem || return 1
+  run_cargo_test_nonzero "cargo test (kalem-installer)" cargo test -p kalem-installer
 }
 cargo_test_plain() {
   : >"$regenerated"
   remote_build_dispatch "cargo test" "${build_local_key["cargo test"]}" cargo_test_plain_local
 }
 cargo_test_ai_local() {
-  local out rc
+  local out rc=0
   out=$(realpath -m "$logs/fixtures-ai")
-  (cd src-tauri && KALEM_COMPILE_FIXTURES_OUT="$out" cargo test --features ai && cargo test -p kalem-installer --no-default-features --features ai); rc=$?
+  run_cargo_test_nonzero "cargo test (kalem ai)" env KALEM_COMPILE_FIXTURES_OUT="$out" cargo test -p kalem --features ai &&
+    run_cargo_test_nonzero "cargo test (kalem-installer ai)" cargo test -p kalem-installer --no-default-features --features ai || rc=$?
   rm -rf "$out"
   return $rc
 }
@@ -4017,15 +4001,27 @@ no_ai_deps() {
       fi
     done
   done
-  hits=$(find src-tauri/src/sync src-tauri/src/commands/sync.rs src-tauri/src/publish src-tauri/src/commands/publish.rs -type f -name '*.rs' -print0 2>/dev/null |
-    LC_ALL=C sort -z | xargs -0 -r awk '
-      {
-        code = $0
-        sub(/\/\/.*/, "", code)
-        if (code ~ /(^|[^A-Za-z0-9_])(mod (ai|mcp)|(core|commands|crate|super)::(ai|mcp)|ai::|mcp::)([^A-Za-z0-9_]|$)/ || code ~ /\.complete\(/) {
-          printf "%s:%d: %s\n", FILENAME, FNR, $0
-        }
-      }' || true)
+  local scan_paths=(src-tauri/src/sync src-tauri/src/commands/sync.rs src-tauri/src/publish src-tauri/src/commands/publish.rs)
+  local sp
+  for sp in "${scan_paths[@]}"; do
+    if [ ! -e "$sp" ]; then
+      echo "missing no-AI scan path: $sp (fail closed)"
+      bad=1
+    fi
+  done
+  if [ "$bad" = 0 ]; then
+    hits=$(find "${scan_paths[@]}" -type f -name '*.rs' -print0 |
+      LC_ALL=C sort -z | xargs -0 -r awk '
+        {
+          code = $0
+          sub(/\/\/.*/, "", code)
+          if (code ~ /(^|[^A-Za-z0-9_])(mod (ai|mcp)|(core|commands|crate|super)::(ai|mcp)|ai::|mcp::)([^A-Za-z0-9_]|$)/ || code ~ /\.complete\(/) {
+            printf "%s:%d: %s\n", FILENAME, FNR, $0
+          }
+        }')
+  else
+    hits=""
+  fi
   if [ -n "$hits" ]; then
     echo "FOUND AI/MCP reference or .complete( in sync-gated sources (M9a #2 boundary):"; echo "$hits"; bad=1
   else
@@ -4113,6 +4109,19 @@ no_sync_deps() {
         echo "ok: no $crate ($target, features: sync)"
       fi
     done
+  done
+  for features in '' ai sync publish sync,ai sync,publish ai,publish sync,ai,publish; do
+    local args=(-e normal,features --prefix none)
+    [ -z "$features" ] || args+=(--features "$features")
+    if ! out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
+      echo "cargo tree failed (test-hooks check, features: ${features:-default}):"; echo "$out"; bad=1; continue
+    fi
+    if grep -qE 'test-hooks' <<<"$out"; then
+      echo "FOUND test-hooks feature in normal dependency graph (features: ${features:-default})"
+      bad=1
+    else
+      echo "ok: no test-hooks in normal graph (features: ${features:-default})"
+    fi
   done
   local hits
   if hits=$(grep -rnE -- "(--features|-f|-F)[\"', =]*[^#]*\\b(sync|publish)\\b|--all-features" scripts/build-win.sh scripts/build-stub-win.sh scripts/build-linux.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts); then
@@ -4474,12 +4483,14 @@ run_frontend_gates() {
 }
 
 timing_tests_rust_core() {
-  (cd src-tauri && cargo test --tests -- --ignored --test-threads=1) || return 1
-  (cd src-tauri && cargo test --lib --features ai -- --ignored --test-threads=1 core::ai::) || return 1
-  (cd src-tauri && cargo test -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors --tests -- --ignored --test-threads=1 --skip sim::) || return 1
+  run_cargo_test_nonzero "timing tests (Rust: kalem-core)" cargo test -p kalem-core --lib -- --ignored --test-threads=1 || return 1
+  run_cargo_test_nonzero "timing tests (Rust: kalem)" cargo test -p kalem --tests -- --ignored --test-threads=1 || return 1
+  run_cargo_test_nonzero "timing tests (Rust: ai)" cargo test -p kalem --lib --features ai -- --ignored --test-threads=1 core::ai:: || return 1
+  run_cargo_test_nonzero "timing tests (Rust: sync-engine)" cargo test -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors --tests -- --ignored --test-threads=1 --skip sim:: || return 1
 }
 timing_tests_rust_sync() {
-  (cd src-tauri && cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 core::project::syncapply sync:: --skip staging:: --skip timing_tests::real_disk:: --skip sync::tls::tests::live_) || return 1
+  run_cargo_test_nonzero "timing tests (Rust: syncapply)" cargo test -p kalem-core --features sync --lib -- --ignored --test-threads=1 project::syncapply --skip timing_tests::real_disk:: || return 1
+  run_cargo_test_nonzero "timing tests (Rust: sync)" cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 sync:: --skip staging:: --skip timing_tests::real_disk:: --skip sync::tls::tests::live_ || return 1
   if [ "$release" = 1 ]; then
     real_disk_timing || return $?
   fi
@@ -4526,14 +4537,23 @@ cargo_test_sync_local() {
   else
     echo "sibling: $sib (no HEAD to test: the live tree, as before)"
   fi
-  if [ -n "$wt" ]; then
-    (cd src-tauri && KALEM_SYNC_DIR="$wt" KALEM_SYNC_REQUIRE_FAKE=1 KALEM_SYNC_SEEN_FILE="$seen" cargo test -p kalem --features sync --lib -- core::fs core::project::syncapply core::project::tests_external core::tests::disk_hook core::tests::log_capture core::tests::conflicts sync:: core::guide core::tests::guide commands::project) 2>&1 | tee "$cap" || rc=$?
-  else
-    (cd src-tauri && KALEM_SYNC_REQUIRE_FAKE=1 KALEM_SYNC_SEEN_FILE="$seen" cargo test -p kalem --features sync --lib -- core::fs core::project::syncapply core::project::tests_external core::tests::disk_hook core::tests::log_capture core::tests::conflicts sync:: core::guide core::tests::guide commands::project) 2>&1 | tee "$cap" || rc=$?
+  run_cargo_test_nonzero "cargo test (sync: kalem-core)" cargo test -p kalem-core --features sync --lib -- fs project::syncapply project::tests_external tests::disk_hook tests::log_capture tests::conflicts || rc=$?
+  if [ "$rc" = 0 ]; then
+    if [ -n "$wt" ]; then
+      (cd src-tauri && KALEM_SYNC_DIR="$wt" KALEM_SYNC_REQUIRE_FAKE=1 KALEM_SYNC_SEEN_FILE="$seen" cargo test -p kalem --features sync --lib -- sync:: core::guide core::tests::guide commands::project) 2>&1 | tee "$cap" || rc=$?
+    else
+      (cd src-tauri && KALEM_SYNC_REQUIRE_FAKE=1 KALEM_SYNC_SEEN_FILE="$seen" cargo test -p kalem --features sync --lib -- sync:: core::guide core::tests::guide commands::project) 2>&1 | tee "$cap" || rc=$?
+    fi
   fi
   trap - RETURN
   if [ -n "$wt" ]; then sync_head_cleanup "$sib" "$wt"; echo "sibling: worktree removed"; fi
   [ "$rc" = 0 ] || return 1
+  local sync_passed
+  sync_passed=$(awk '/^test result: ok\. [0-9]+ passed;/ { sum += $4 } END { print sum + 0 }' "$cap")
+  if [ "${sync_passed:-0}" -le 0 ]; then
+    echo "cargo test (sync: kalem): matched 0 tests (fail closed)" >&2
+    return 1
+  fi
   check_sync_floor "$cap" "$seen"
 }
 cargo_test_sync() {

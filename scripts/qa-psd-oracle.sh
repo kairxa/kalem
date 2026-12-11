@@ -62,8 +62,8 @@ for line in Path("tools/qa-psd-oracle/requirements.txt").read_text(encoding="utf
 
 src_hasher = hashlib.sha256()
 for src_file in (
-    "src-tauri/src/core/storyboard/sketch_psd.rs",
-    "src-tauri/src/core/storyboard/sketch_render.rs",
+    "crates/kalem-core/src/storyboard/sketch_psd.rs",
+    "crates/kalem-core/src/storyboard/sketch_render.rs",
 ):
     src_hasher.update(src_file.encode("utf-8"))
     src_hasher.update(b"\0")

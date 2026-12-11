@@ -47,7 +47,7 @@ RUST_TOKEN_RE = re.compile(
     r'|\b(?:b|c)?r(?P<hashes>\#*)"'
     r'|"(?:\\[\s\S]|[^"\\])*"'
     r"|'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])'"
-    r"|#\[cfg\(\s*test\s*\)\]"
+    r'|#\[cfg\(\s*(?:test|any\(\s*test\s*,\s*feature\s*=\s*"test-hooks"\s*\)|all\(\s*any\(\s*test\s*,\s*feature\s*=\s*"test-hooks"\s*\)\s*,\s*feature\s*=\s*"sync"\s*\))\s*\)\]'
     r"|#\["
     r"|[{}();\[\]]"
 )
@@ -263,8 +263,10 @@ def scan_file_lines(root: Path) -> dict[str, int]:
             if count > SVELTE_LINE_CAP:
                 over_cap[rel] = count
 
-    rust_root = root / "src-tauri/src"
-    if rust_root.is_dir():
+    for rel_dir in ("src-tauri/src", "crates/kalem-core/src"):
+        rust_root = root / rel_dir
+        if not rust_root.is_dir():
+            continue
         for path in sorted(rust_root.rglob("*.rs")):
             rel = path.relative_to(root).as_posix()
             if rel.startswith("src-tauri/src/sync/") or RUST_TEST_PATH_RE.search(rel):

@@ -1,4 +1,5 @@
 use super::*;
+use crate::sync::snapshot::FromEngine as _;
 
 impl Worker {
     pub(super) fn note_vault_usage(
@@ -134,7 +135,7 @@ impl Worker {
         });
         snap.stop = stop_gov
             .as_ref()
-            .and_then(|gov| gov.lock().stopped().map(SyncStop::from));
+            .and_then(|gov| gov.lock().stopped().map(SyncStop::from_engine));
         snap.limits_now = stop_gov.as_ref().and_then(|gov| {
             let gov = gov.lock();
             let paused = gov.day_spent(now);

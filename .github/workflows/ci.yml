@@ -114,17 +114,20 @@ jobs:
       - name: cargo clippy (workspace, vectors, ai, sync, sync+ai)
         run: |
           cd src-tauri
-          cargo clippy --locked --all-targets -p kalem -p kalem-sync-engine -p kalem-sync-crypto -- -D warnings
+          cargo clippy --locked --lib -p kalem-core -p kalem -- -D warnings
+          cargo clippy --locked --lib -p kalem-core --features sync -- -D warnings
+          cargo clippy --locked --all-targets -p kalem-core -p kalem -p kalem-sync-engine -p kalem-sync-crypto -- -D warnings
+          cargo clippy --locked --all-targets -p kalem-core --features sync -- -D warnings
           cargo clippy --locked --all-targets -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors -- -D warnings
-          cargo clippy --locked --all-targets --features ai -- -D warnings
-          cargo clippy --locked --all-targets --features sync -- -D warnings
-          cargo clippy --locked --all-targets --features sync,ai -- -D warnings
+          cargo clippy --locked --all-targets -p kalem --features ai -- -D warnings
+          cargo clippy --locked --all-targets -p kalem --features sync -- -D warnings
+          cargo clippy --locked --all-targets -p kalem --features sync,ai -- -D warnings
       - name: cargo test (plain)
         working-directory: src-tauri
-        run: cargo test --locked
+        run: cargo test --locked -p kalem-core -p kalem
       - name: cargo test (ai)
         working-directory: src-tauri
-        run: KALEM_COMPILE_FIXTURES_OUT="${RUNNER_TEMP}/compile-fixtures-ai" cargo test --locked --features ai
+        run: KALEM_COMPILE_FIXTURES_OUT="${RUNNER_TEMP}/compile-fixtures-ai" cargo test --locked -p kalem --features ai
       - name: Verify generated IPC types are clean
         run: git diff --exit-code src/lib/ipc/types
       - name: cargo test (sync crates)
@@ -177,10 +180,10 @@ jobs:
             }
           }
           $changed = git diff --name-only "$base" HEAD -- `
-            src-tauri/src/core/storyboard `
-            src-tauri/src/core/fs.rs `
-            src-tauri/src/core/project/storyboard `
-            src-tauri/src/core/tests/storyboard_m2.rs
+            crates/kalem-core/src/storyboard `
+            crates/kalem-core/src/fs.rs `
+            crates/kalem-core/src/project/storyboard `
+            crates/kalem-core/src/tests/storyboard_m2.rs
           if ($changed) {
             "run=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           } else {
@@ -191,9 +194,9 @@ jobs:
         run: |
           rustup toolchain install 1.99.1 --profile minimal --component clippy
           rustup default 1.99.1
-      - name: cargo test (core::storyboard & storyboard_m2)
+      - name: cargo test (kalem-core storyboard & storyboard_m2)
         if: steps.filter.outputs.run == 'true'
         working-directory: src-tauri
         run: |
-          cargo test --locked --lib core::storyboard::
-          cargo test --locked --lib core::tests::storyboard_m2::
+          cargo test --locked -p kalem-core --lib storyboard::
+          cargo test --locked -p kalem-core --lib tests::storyboard_m2::

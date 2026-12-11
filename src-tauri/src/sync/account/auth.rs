@@ -357,7 +357,7 @@ pub(super) fn signin(
                 .iter()
                 .map(|row| SyncLimitDevice {
                     id: row.id.clone(),
-                    platform: row.platform.into(),
+                    platform: crate::sync::snapshot::FromEngine::from_engine(row.platform),
                     added_day: row.created_day.clone(),
                     seen_day: row.seen_day.clone(),
                 })
@@ -476,7 +476,7 @@ pub(super) fn signin_replace(
                 .iter()
                 .map(|row| SyncLimitDevice {
                     id: row.id.clone(),
-                    platform: row.platform.into(),
+                    platform: crate::sync::snapshot::FromEngine::from_engine(row.platform),
                     added_day: row.created_day.clone(),
                     seen_day: row.seen_day.clone(),
                 })

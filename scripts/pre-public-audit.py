@@ -50,11 +50,9 @@ LOCAL_PATH_SCAN_PREFIXES = (
     ".github/",
     "src/",
     "src-tauri/src/",
-    "crates/kalem-sync-engine/src/",
-    "crates/kalem-sync-crypto/src/",
-    "crates/kalem-publish-client/src/",
     "e2e/",
 )
+CRATES_SRC_RE = re.compile(r"^crates/[^/]+/src/")
 
 ALLOWED_TEST_FIXTURE_FILES = frozenset({
     "src-tauri/tests/fixtures/update/foreign.key",
@@ -160,7 +158,7 @@ def audit_tree(
             continue
 
         text = data.decode("utf-8", errors="replace")
-        check_local = rel.startswith(LOCAL_PATH_SCAN_PREFIXES)
+        check_local = rel.startswith(LOCAL_PATH_SCAN_PREFIXES) or bool(CRATES_SRC_RE.match(rel))
         errors.extend(scan_text(rel, text, check_local_paths=check_local))
 
     if screenshot_count > 0:

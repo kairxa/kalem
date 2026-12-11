@@ -382,7 +382,7 @@ pub(super) fn report_context(start: &Start, feed: &dyn Feed) -> Result<Reply, Ip
     let snap = feed.snapshot();
     Ok(Reply::ReportContext(SyncReportContext {
         version: start.version.clone(),
-        platform: start.platform.into(),
+        platform: crate::sync::snapshot::FromEngine::from_engine(start.platform),
         run: snap.run,
         stop: snap.stop,
         notice_code: snap.notice_code,

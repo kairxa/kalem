@@ -31,7 +31,7 @@ ai = ["dep:keyring", "dep:ring", "dep:rmcp", "dep:tokio", "windows-sys/Win32_UI_
 # reqwest/rustls are shared with the `ai` flavour and web clips, not new here.
 # Sync E4 commit P (docs/sync-e4.md D1.10): the shared TLS verifier and TCP keepalive,
 # plus the system-browser opener's Shell bits (as under `ai`).
-sync = ["dep:kalem-sync-engine", "dep:keyring", "dep:tungstenite", "dep:log", "dep:rustls-platform-verifier", "dep:socket2", "dep:gio", "windows-sys/Win32_NetworkManagement_IpHelper", "windows-sys/Win32_Networking_WinSock", "windows-sys/Win32_System_LibraryLoader", "windows-sys/Win32_System_Threading", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging"]
+sync = ["kalem-core/sync", "dep:kalem-sync-engine", "dep:keyring", "dep:tungstenite", "dep:log", "dep:rustls-platform-verifier", "dep:socket2", "dep:gio", "windows-sys/Win32_NetworkManagement_IpHelper", "windows-sys/Win32_Networking_WinSock", "windows-sys/Win32_System_LibraryLoader", "windows-sys/Win32_System_Threading", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging"]
 publish = ["dep:kalem-publish-client", "dep:keyring", "dep:rustls-platform-verifier", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging"]
 
 # M9a: the read-only MCP server of the AI flavour (src/bin/kalem-mcp.rs), shipped next to kalem.exe.
@@ -47,83 +47,29 @@ serde_json = "=1.0.154"
 json-patch = "=4.2.0"
 
 [dependencies]
+kalem-core = { path = "../crates/kalem-core" }
 tauri = { version = "=2.12.5", features = [] }
 tauri-plugin-dialog = "=2.8.3"
 tauri-plugin-store = "=2.5.0"
 ts-rs = { version = "=12.0.1", features = ["serde-json-impl", "no-serde-warnings"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
-serde-saphyr = "=1.3.0"
-notify = "=8.2.0"
-notify-debouncer-full = "=0.7.0"
 blake3 = "=1.8.7"
 rand = "=0.10.3"
 unicode-normalization = "=0.1.26"
-unicode-segmentation = "=1.13.3"
-# Local time for the stats CSV and "since midnight" sessions (already in the graph via tauri).
 chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
-thiserror = "=2.0.21"
-# M2: smart-collection text queries (one regex syntax everywhere, §8; M3 search reuses it).
 regex = "=1.13.1"
-# M3: history (ARCHITECTURE §7). Vendored libgit2; no `https` until a remote is wired
-# (it would pull OpenSSL on Linux). 0.21 has no default features.
 git2 = { version = "=0.21.0", default-features = false, features = ["vendored-libgit2"] }
-# M3: word/char compare (history, sync conflicts).
 similar = "=3.2.0"
-# P1: installed system font families for Settings › Writing (§14 #17). Pure Rust;
-# on Linux it reads fontconfig's config files (no libfontconfig link).
 fontdb = "=0.24.0"
-# M4: Codex mentions (§8): one automaton over every alias; hits post-filtered for case
-# and letter boundaries (contract § Codex linking).
-aho-corasick = "=1.1.5"
-# M5a: compile (ARCHITECTURE §9). comrak without its defaults (they pull the CLI and
-# syntect/onig, a C library).
-comrak = { version = "=0.57.0", default-features = false }
-docx-rs = "=0.4.22"
-# EPUB is written by hand (core/export/epub.rs) with the zip docx-rs already uses:
-# epub-builder 0.8.3 gives dc:language and dc:creator the same id (epubcheck error).
-zip = { version = "=8.6.0", default-features = false, features = ["deflate"] }
-# Embedded Typst for PDF (no network: typst-kit without `system-downloader`/packages).
-# typst-layout only to name `PagedDocument`. Fonts: Libertinus Serif's four faces are
-# vendored (resources/fonts, OFL-1.1) instead of typst-kit's `embedded-fonts` (~9.6 MB of
-# faces we don't use); `scan-fonts` adds the installed families.
-typst = "=0.15.1"
-typst-layout = "=0.15.1"
-typst-pdf = "=0.15.1"
-typst-kit = { version = "=0.15.1", default-features = false, features = ["scan-fonts"] }
-# M5b: illustrations (probe, convert, scale on insert; already in the graph through
-# docx-rs and Typst with these features), the asset bytes over IPC, Scrivener's XML and
-# RTF code pages (all already in the graph). RTF itself: our own tokenizer (§2).
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
-# 0.2.x Storyboard Canvas (ARCHITECTURE §14 #71): pure-Rust 1600px PNG export of `.ksketch.json`
-# (already in Cargo.lock with `png-format` via typst-pdf/krilla-svg/resvg; zero new crates).
-tiny-skia = "=0.12.0"
 base64 = "=0.22.1"
-roxmltree = "=0.21.1"
-encoding_rs = "=0.8.42"
-# P2: the Glass theme (§14 #20): Mica/Acrylic on Windows 11, vibrancy on macOS, nothing on
-# Linux (solid fallback). Apache-2.0 OR MIT; already in the graph through tauri 2.12.5.
 window-vibrancy = "=0.8.1"
-# M6b: web clips (§14 #9; not an AI dependency, §14 #12). reqwest rustls-only with **no**
-# crypto provider of its own (0.13's `rustls` feature pulls aws-lc-sys: cmake/nasm under
-# cargo-xwin); rustls with `ring` is installed as the process provider (core::research::net).
-# Blocking client: core stays sync, the command runs it on a blocking thread. OS proxy settings.
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "blocking", "system-proxy"] }
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
-ml-kem = { version = "=0.3.4", features = ["zeroize"] }
 zeroize = "=1.9.1"
-# M6b: the readable article (a port of Mozilla's Readability) and its Markdown, pure Rust
-# (html5ever through dom_query). MIT.
-dom_smoothie = "=0.18.2"
-# M10: what core::update needs of the same graph (no new crates): version precedence, the download
-# URL, and the signed trusted comment (`file:`) read after the plugin verified the signature.
 semver = "=1.0.28"
 url = "=2.5.8"
-minisign-verify = "=0.3.0"
-# Issue #30: the Timeline's real-world calendars (Japanese eras, Hijri, Chinese, Dangi, Hebrew,
-# Buddhist, Persian). Pure Rust ICU4X with baked data, no C or FFI; it shares the ICU 2.3 crates
-# already in the graph through the collator. Unicode-3.0.
-icu_calendar = { version = "=2.3.0", default-features = false, features = ["compiled_data"] }
 
 # ---- M9a: the AI flavour only (feature `ai`; nothing outside core/ai, commands/ai and mcp uses
 # them). reqwest + rustls above are shared with web clips, so they are not AI dependencies.
@@ -167,7 +113,6 @@ socket2 = { version = "=0.6.5", optional = true }
 
 # These window integrations and the signed updater are desktop-only.
 [target.'cfg(target_os = "android")'.dependencies]
-webpki-roots = "=1.0.11"
 jni = "=0.21.1"
 ndk-context = "=0.1.1"
 
@@ -198,6 +143,7 @@ windows-version = "=0.1.7"
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_UI_Input_KeyboardAndMouse"] }
 
 [dev-dependencies]
+kalem-core = { path = "../crates/kalem-core", features = ["test-hooks"] }
 # M10 #9: the updater plugin on Tauri's mock runtime (tests/update_plugin.rs). Builds tauri a second
 # time for tests (disk-guard first).
 tauri = { version = "=2.12.5", features = ["test"] }

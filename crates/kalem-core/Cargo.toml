@@ -1,0 +1,72 @@
+[package]
+name = "kalem-core"
+version.workspace = true
+description = "Core manuscript, project, export, import, git history, and domain logic for Kalem"
+license = "GPL-3.0-or-later"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[features]
+default = []
+sync = ["dep:kalem-sync-engine"]
+test-hooks = ["dep:tempfile"]
+
+[dependencies]
+ts-rs = { version = "=12.0.1", features = ["serde-json-impl", "no-serde-warnings"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+serde-saphyr = "=1.3.0"
+notify = "=8.2.0"
+notify-debouncer-full = "=0.7.0"
+blake3 = "=1.8.7"
+rand = "=0.10.3"
+unicode-normalization = "=0.1.26"
+unicode-segmentation = "=1.13.3"
+chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
+thiserror = "=2.0.21"
+regex = "=1.13.1"
+git2 = { version = "=0.21.0", default-features = false, features = ["vendored-libgit2"] }
+similar = "=3.2.0"
+fontdb = "=0.24.0"
+aho-corasick = "=1.1.5"
+comrak = { version = "=0.57.0", default-features = false }
+docx-rs = "=0.4.22"
+zip = { version = "=8.6.0", default-features = false, features = ["deflate"] }
+typst = "=0.15.1"
+typst-layout = "=0.15.1"
+typst-pdf = "=0.15.1"
+typst-kit = { version = "=0.15.1", default-features = false, features = ["scan-fonts"] }
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
+tiny-skia = "=0.12.0"
+base64 = "=0.22.1"
+roxmltree = "=0.21.1"
+encoding_rs = "=0.8.42"
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "blocking", "system-proxy"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+ml-kem = { version = "=0.3.4", features = ["zeroize"] }
+zeroize = "=1.9.1"
+dom_smoothie = "=0.18.2"
+semver = "=1.0.28"
+url = "=2.5.8"
+minisign-verify = "=0.3.0"
+icu_calendar = { version = "=2.3.0", default-features = false, features = ["compiled_data"] }
+kalem-sync-engine = { path = "../kalem-sync-engine", optional = true }
+tempfile = { version = "=3.27.0", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+webpki-roots = "=1.0.11"
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
+
+[target.'cfg(windows)'.dependencies]
+windows-version = "=0.1.7"
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Registry"] }
+
+[dev-dependencies]
+kalem-sync-engine = { path = "../kalem-sync-engine", features = ["tomb-proof-for-tests", "sim"] }
+tempfile = "=3.27.0"
+insta = { version = "=1.49.0", features = ["yaml"] }
+proptest = "=1.12.0"
+quick-xml = "=0.41.0"

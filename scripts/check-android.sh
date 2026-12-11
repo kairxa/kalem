@@ -22,10 +22,11 @@ export WRY_ANDROID_LIBRARY=kalem_lib
 export WRY_ANDROID_KOTLIN_FILES_OUT_DIR="$TAURI_ANDROID_PROJECT_PATH/app/src/main/java/ink/kalem/generated"
 mkdir -p "$WRY_ANDROID_KOTLIN_FILES_OUT_DIR"
 
-cargo_args=(--locked -p kalem --lib --target "$target")
+cargo_args=(--locked -p kalem -p kalem-core --lib --target "$target")
 if [[ "$1" == clippy ]]; then
     cargo clippy "${cargo_args[@]}" -- -D warnings
-    cargo clippy "${cargo_args[@]}" --features sync -- -D warnings
+    cargo clippy --locked -p kalem --lib --target "$target" --features sync -- -D warnings
+    cargo clippy --locked -p kalem-core --lib --target "$target" --features sync -- -D warnings
     exit
 fi
 cargo check "${cargo_args[@]}"

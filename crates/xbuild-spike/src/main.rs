@@ -79,7 +79,7 @@ mod tests {
 
     /// Kalem's `.gitattributes`: the very file `project_create` writes (format.rs
     /// `GITATTRIBUTES` includes it too), so the two can never drift apart.
-    const ATTRS: &[u8] = include_bytes!("../../../src-tauri/src/core/project/gitattributes.txt");
+    const ATTRS: &[u8] = include_bytes!("../../../crates/kalem-core/src/project/gitattributes.txt");
 
     /// A PNG-like file with CRLF pairs, no NUL byte and mostly printable bytes, so
     /// libgit2's binary sniffing calls it text: only the `binary` attribute can save it.

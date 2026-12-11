@@ -59,8 +59,8 @@ if not receipt_path.is_file():
 receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
 src_hasher = hashlib.sha256()
 for src_file in (
-    "src-tauri/src/core/storyboard/sketch_psd.rs",
-    "src-tauri/src/core/storyboard/sketch_render.rs",
+    "crates/kalem-core/src/storyboard/sketch_psd.rs",
+    "crates/kalem-core/src/storyboard/sketch_render.rs",
 ):
     src_hasher.update(src_file.encode("utf-8"))
     src_hasher.update(b"\0")
@@ -71,7 +71,7 @@ PY
 
 psd_pin_passes() {
   local out
-  out="$(cd src-tauri && cargo test --lib -- --exact core::storyboard::sketch_psd::tests::psd_oracle_blake3_byte_pin_matches_receipt 2>&1)" || return 1
+  out="$(cd src-tauri && cargo test -p kalem-core --lib -- --exact storyboard::sketch_psd::tests::psd_oracle_blake3_byte_pin_matches_receipt 2>&1)" || return 1
   grep -q 'test result: ok\. 1 passed;' <<<"$out"
 }
 

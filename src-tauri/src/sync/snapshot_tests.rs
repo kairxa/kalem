@@ -141,12 +141,12 @@ fn every_round_kind_converts_to_its_own_name_and_home() {
     ];
     let mut names = BTreeSet::new();
     for kind in all {
-        let notice = SyncRoundNotice::from(&RoundNotice {
+        let notice = SyncRoundNotice::from_engine(&RoundNotice {
             kind,
             text: "t".into(),
         });
         assert_eq!(wire(notice.kind), snake(&format!("{kind:?}")));
-        assert_eq!(notice.home, SyncHome::from(kind.home()));
+        assert_eq!(notice.home, SyncHome::from_engine(kind.home()));
         assert_eq!(notice.text, "t");
         names.insert(wire(notice.kind));
     }
@@ -211,7 +211,7 @@ fn every_key_kind_converts_to_its_own_name_and_home() {
     for (kind, name) in all {
         let notice = key_notice(&plan::Notice::new(None, kind, "t".into()), &Book);
         assert_eq!(wire(notice.kind), name);
-        assert_eq!(notice.home, SyncHome::from(kind.home()));
+        assert_eq!(notice.home, SyncHome::from_engine(kind.home()));
         names.insert(name);
     }
     assert_eq!(names.len(), all.len());
@@ -229,7 +229,7 @@ fn homes_stops_stages_and_notice_codes_keep_their_names() {
         (Home::PillAndScreen, "pill_and_screen"),
         (Home::FirstSyncLine, "first_sync_line"),
     ] {
-        assert_eq!(wire(SyncHome::from(home)), name);
+        assert_eq!(wire(SyncHome::from_engine(home)), name);
     }
     for stop in [
         StopKind::Unauthorized,
@@ -237,7 +237,10 @@ fn homes_stops_stages_and_notice_codes_keep_their_names() {
         StopKind::ReadOnly,
         StopKind::Held,
     ] {
-        assert_eq!(wire(SyncStop::from(stop)), snake(&format!("{stop:?}")));
+        assert_eq!(
+            wire(SyncStop::from_engine(stop)),
+            snake(&format!("{stop:?}"))
+        );
     }
     for (stage, name) in [
         (RoundStage::Fetch, "fetch"),
@@ -245,7 +248,7 @@ fn homes_stops_stages_and_notice_codes_keep_their_names() {
         (RoundStage::Execute, "execute"),
         (RoundStage::Idle, "idle"),
     ] {
-        assert_eq!(wire(SyncStage::from(stage)), name);
+        assert_eq!(wire(SyncStage::from_engine(stage)), name);
     }
     for (code, want) in [
         (NoticeCode::BreachWarning, SyncNoticeCode::BreachWarning),
@@ -259,7 +262,7 @@ fn homes_stops_stages_and_notice_codes_keep_their_names() {
             },
         ),
     ] {
-        assert_eq!(SyncNoticeCode::from(&code), want);
+        assert_eq!(SyncNoticeCode::from_engine(&code), want);
     }
 }
 
@@ -327,22 +330,22 @@ fn heavy_use_notice_mirrors_with_act_by() {
 
 #[test]
 fn every_pause_converts_and_the_bulk_keys_stay_in_rust() {
-    let bulk = SyncPause::from(&Pause::BulkDelete {
+    let bulk = SyncPause::from_engine(&Pause::BulkDelete {
         keys: vec![key(KEY_A), key(KEY_B)],
     });
     assert_eq!(bulk, SyncPause::BulkDelete { n: 2 });
     let wire_bulk = serde_json::to_string(&bulk).unwrap();
     assert!(!wire_bulk.contains("aaaa") && !wire_bulk.contains("bbbb"));
     assert_eq!(
-        SyncPause::from(&Pause::FirstSync { n: 7 }),
+        SyncPause::from_engine(&Pause::FirstSync { n: 7 }),
         SyncPause::FirstSync { n: 7 }
     );
     assert_eq!(
-        SyncPause::from(&Pause::DifferentBook),
+        SyncPause::from_engine(&Pause::DifferentBook),
         SyncPause::DifferentBook
     );
     assert_eq!(
-        SyncPause::from(&Pause::NoResend {
+        SyncPause::from_engine(&Pause::NoResend {
             status: 422,
             app: "0.1.0".into(),
         }),
@@ -589,8 +592,8 @@ fn write_stop_hidden_rows_and_older_copy_round_trip_and_reject_reupload() {
 
     for choice in [Choice::UploadOlder, Choice::Dismiss] {
         let id = AskId::OlderCopy(key(KEY_A));
-        let page_id = SyncAskId::from(&id);
-        let page_choice = SyncChoice::from(choice);
+        let page_id = SyncAskId::from_engine(&id);
+        let page_choice = SyncChoice::from_engine(choice);
         let Ok(Answer::Engine(back_id, back_choice)) = answer(&page_id, page_choice) else {
             panic!("older-copy pair did not round-trip");
         };
@@ -629,8 +632,8 @@ fn every_choice_and_ask_id_round_trips_through_the_page() {
     let n = pairs.len();
     let mut names = BTreeSet::new();
     for (id, choice) in pairs {
-        let page_id = SyncAskId::from(&id);
-        let page_choice = SyncChoice::from(choice);
+        let page_id = SyncAskId::from_engine(&id);
+        let page_choice = SyncChoice::from_engine(choice);
         names.insert(wire(page_choice));
         let Ok(Answer::Engine(back_id, back_choice)) = answer(&page_id, page_choice) else {
             panic!("the pair did not go back to the engine");

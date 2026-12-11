@@ -1,7 +1,30 @@
 use std::path::{Path, PathBuf};
 
 fn src() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("src")
+    kalem_core::workspace_root().join("src-tauri/src")
+}
+
+fn workspace_src_dirs() -> Vec<(String, PathBuf)> {
+    let root = kalem_core::workspace_root();
+    let mut dirs = vec![("src-tauri/src/".to_owned(), root.join("src-tauri/src"))];
+    for entry in std::fs::read_dir(root.join("crates")).unwrap().flatten() {
+        let p = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.starts_with("kalem-") {
+            continue;
+        }
+        let src_dir = p.join("src");
+        if src_dir.is_dir() {
+            dirs.push((format!("crates/{name}/src/"), src_dir));
+        }
+    }
+    dirs.sort_by(|a, b| a.0.cmp(&b.0));
+    assert!(
+        dirs.iter()
+            .any(|(prefix, _)| prefix == "crates/kalem-core/src/"),
+        "expected crates/kalem-core/src/ in boundary scan"
+    );
+    dirs
 }
 
 fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -52,26 +75,39 @@ pub fn violations(name: &str, text: &str, allowed: bool) -> Vec<String> {
 
 #[test]
 fn only_gated_lines_name_ai() {
-    let root = src();
-    let mut files = Vec::new();
-    rs_files(&root, &mut files);
     let mut bad = Vec::new();
-    for f in files {
-        let rel = f
-            .strip_prefix(&root)
-            .unwrap()
-            .to_string_lossy()
-            .replace('\\', "/");
-        if ["core/ai/", "commands/ai/", "mcp/", "bin/"]
-            .iter()
-            .any(|d| rel.starts_with(d))
-        {
-            continue;
+    let mut scanned = 0usize;
+    for (prefix, dir) in workspace_src_dirs() {
+        let mut files = Vec::new();
+        rs_files(&dir, &mut files);
+        for f in files {
+            scanned += 1;
+            let rel_in_dir = f
+                .strip_prefix(&dir)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            let rel = format!("{prefix}{rel_in_dir}");
+            if prefix == "src-tauri/src/"
+                && ["core/ai/", "commands/ai/", "mcp/", "bin/"]
+                    .iter()
+                    .any(|d| rel_in_dir.starts_with(d))
+            {
+                continue;
+            }
+            if prefix == "crates/kalem-ai/src/" {
+                continue;
+            }
+            let allowed = prefix == "src-tauri/src/"
+                && matches!(
+                    rel_in_dir.as_str(),
+                    "core/mod.rs" | "lib.rs" | "commands/mod.rs"
+                );
+            let text = std::fs::read_to_string(&f).unwrap();
+            bad.extend(violations(&rel, &text, allowed));
         }
-        let allowed = matches!(rel.as_str(), "core/mod.rs" | "lib.rs" | "commands/mod.rs");
-        let text = std::fs::read_to_string(&f).unwrap();
-        bad.extend(violations(&rel, &text, allowed));
     }
+    assert!(scanned > 100, "boundary scan saw too few files ({scanned})");
     assert!(
         bad.is_empty(),
         "AI named outside the AI modules:\n{}",
@@ -123,31 +159,33 @@ pub fn complete_callers(text: &str) -> Vec<String> {
 
 #[test]
 fn only_the_door_sends() {
-    let root = src();
-    let mut files = Vec::new();
-    rs_files(&root, &mut files);
     let allowed = [
-        ("core/ai/service.rs", "test"),
-        ("core/ai/memory.rs", "build"),
-        ("core/ai/tasks.rs", "run_task_at"),
+        ("src-tauri/src/core/ai/service.rs", "test"),
+        ("src-tauri/src/core/ai/memory.rs", "build"),
+        ("src-tauri/src/core/ai/tasks.rs", "run_task_at"),
     ];
     let mut bad = Vec::new();
     let mut found = Vec::new();
-    for f in files {
-        let rel = f
-            .strip_prefix(&root)
-            .unwrap()
-            .to_string_lossy()
-            .replace('\\', "/");
-        if rel.starts_with("core/ai/tests/") {
-            continue;
-        }
-        let text = std::fs::read_to_string(&f).unwrap();
-        for caller in complete_callers(&text) {
-            if allowed.contains(&(rel.as_str(), caller.as_str())) {
-                found.push((rel.clone(), caller));
-            } else {
-                bad.push(format!("{rel}: .complete( in fn {caller}"));
+    for (prefix, dir) in workspace_src_dirs() {
+        let mut files = Vec::new();
+        rs_files(&dir, &mut files);
+        for f in files {
+            let rel_in_dir = f
+                .strip_prefix(&dir)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            let rel = format!("{prefix}{rel_in_dir}");
+            if rel.starts_with("src-tauri/src/core/ai/tests/") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&f).unwrap();
+            for caller in complete_callers(&text) {
+                if allowed.contains(&(rel.as_str(), caller.as_str())) {
+                    found.push((rel.clone(), caller));
+                } else {
+                    bad.push(format!("{rel}: .complete( in fn {caller}"));
+                }
             }
         }
     }
@@ -174,7 +212,10 @@ fn placer_and_parser_use_plain_modules_only() {
 
 #[test]
 fn the_plain_placer_names_no_ai() {
-    let text = std::fs::read_to_string(src().join("core/project/apply.rs")).unwrap();
+    let text = std::fs::read_to_string(
+        kalem_core::workspace_root().join("crates/kalem-core/src/project/apply.rs"),
+    )
+    .unwrap();
     let re = regex::Regex::new(r"(?i)\bai\b").unwrap();
     let hits: Vec<&str> = text.lines().filter(|l| re.is_match(l)).collect();
     assert!(hits.is_empty(), "{hits:?}");

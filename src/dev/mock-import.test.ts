@@ -53,7 +53,7 @@ describe('mock import: the Scrivener fixture', () => {
 
   it("the saved report is Rust's text, line for line (the insta snapshots of core/tests/import.rs)", async () => {
     const snapReport = (name: string) => {
-      const snap = readFileSync(`src-tauri/src/core/tests/snapshots/kalem_lib__core__tests__import__${name}.snap`, 'utf8')
+      const snap = readFileSync(`crates/kalem-core/src/tests/snapshots/kalem_core__tests__import__${name}.snap`, 'utf8')
       const at = snap.indexOf('==== .kalem/import-report.md\n');
       expect(at, `${name}: the report in the snapshot`).toBeGreaterThan(0);
       const body = snap.slice(at + '==== .kalem/import-report.md\n'.length);

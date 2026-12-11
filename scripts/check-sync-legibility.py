@@ -11,12 +11,13 @@ ROOT = Path(__file__).resolve().parents[1]
 ENGINE = Path("crates/kalem-sync-engine/src")
 CRYPTO = Path("crates/kalem-sync-crypto/src")
 APP = Path("src-tauri/src/sync")
-CORE = Path("src-tauri/src/core")
+CORE = Path("crates/kalem-core/src")
+AI = Path("src-tauri/src/core/ai")
 COMMANDS = Path("src-tauri/src/commands")
 CHECKPOINT_SOURCES = tuple(CORE / path for path in (
     "git.rs", "git/checkpoint.rs", "git/checkpoint_key.rs", "git/staging.rs", "project/history.rs",
 ))
-BARRIER_SOURCES = (CORE / "fs.rs", CORE / "project", CORE / "ai", COMMANDS)
+BARRIER_SOURCES = (CORE / "fs.rs", CORE / "project", AI, COMMANDS)
 CORE_INVARIANTS = {
     "E6 history checkpoint signing", "I-export", "I-live-tree", "I-refuse", "I-capture", "I-order",
     "I-whole",
@@ -912,7 +913,7 @@ REGISTRY = {
                                   "app/most_synced.rs::*")),
     ),
     "E6 write stop": (
-        only("WriteStop::ClockExhausted", STATUS + "status", "app/snapshot.rs::SyncWriteStop::from"),
+        only("WriteStop::ClockExhausted", STATUS + "status", "app/snapshot.rs::SyncWriteStop::from_engine"),
         Guard(mutations("state.lamport"), ("engine/init.rs::new", COMPLETE_CONFIRM + "absorb",
               HISTORY_WALK + "lift_history_clock", PUSH_SEAL + "seal_pointer_inner")),
     ),
@@ -1077,18 +1078,30 @@ class Source:
         return f"{self.path}:{line_at(self.raw, offset)}"
 
 def read_sources():
-    paths = subprocess.check_output(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
-         "--", str(ENGINE), str(CRYPTO), str(APP), *map(str, CHECKPOINT_SOURCES),
-         *map(str, BARRIER_SOURCES)], cwd=ROOT,
-    ).decode().split("\0")
+    roots = (ENGINE, CRYPTO, APP, *CHECKPOINT_SOURCES, *BARRIER_SOURCES)
+    paths = []
+    for root_path in roots:
+        found = [
+            name for name in subprocess.check_output(
+                ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", str(root_path)],
+                cwd=ROOT,
+            ).decode().split("\0")
+            if name and Path(name).suffix == ".rs" and (ROOT / name).is_file()
+        ]
+        if not found:
+            raise RuntimeError(f"sync legibility root matched zero .rs files: {root_path}")
+        paths.extend(found)
     for name in sorted(set(paths)):
         path = Path(name)
-        if path.suffix != ".rs" or not (ROOT / path).is_file():
-            continue
         root, prefix = next(
-            (root, prefix) for root, prefix in ((ENGINE, ""), (CRYPTO, "crypto/"), (APP, "app/"), (CORE, "core/"),
-                                                (COMMANDS, "commands/"))
+            (root, prefix) for root, prefix in (
+                (ENGINE, ""),
+                (CRYPTO, "crypto/"),
+                (APP, "app/"),
+                (CORE, "core/"),
+                (AI, "core/ai/"),
+                (COMMANDS, "commands/"),
+            )
             if path.is_relative_to(root)
         )
         relative = path.relative_to(root)

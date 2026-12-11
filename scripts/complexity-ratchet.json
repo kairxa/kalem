@@ -54,14 +54,13 @@
     }
   },
   "file_lines": {
-    "src-tauri/src/core/fs.rs": 1112,
-    "src-tauri/src/core/git.rs": 1004,
-    "src-tauri/src/core/packs.rs": 1137,
-    "src-tauri/src/core/project/history.rs": 1170,
-    "src-tauri/src/core/project/mod.rs": 1745,
-    "src-tauri/src/core/project/syncapply/apply.rs": 1541,
-    "src-tauri/src/core/sync_model.rs": 1020,
-    "src-tauri/src/core/volatile_fs.rs": 1241,
+    "crates/kalem-core/src/fs.rs": 1103,
+    "crates/kalem-core/src/packs.rs": 1137,
+    "crates/kalem-core/src/project/history.rs": 1155,
+    "crates/kalem-core/src/project/mod.rs": 1737,
+    "crates/kalem-core/src/project/syncapply/apply.rs": 1541,
+    "crates/kalem-core/src/sync_model.rs": 1020,
+    "crates/kalem-core/src/volatile_fs.rs": 1241,
     "src/lib/ai/components/AiSettings.svelte": 1206
   }
 }

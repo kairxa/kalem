@@ -39,7 +39,7 @@ pub(super) fn devices(
         .iter()
         .map(|row| SyncDevice {
             id: row.id.clone(),
-            platform: row.platform.into(),
+            platform: crate::sync::snapshot::FromEngine::from_engine(row.platform),
             label: open_label(key.as_ref(), &current, row),
             added_day: row.created_day.clone(),
             seen_day: row.seen_day.clone(),
