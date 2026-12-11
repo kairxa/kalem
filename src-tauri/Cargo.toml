@@ -25,7 +25,7 @@ default = []
 # M9a (ARCHITECTURE §14 #12): the AI flavour. Off (the default) is the no-AI build: no AI
 # command is registered, no AI module or dependency is compiled. `bun tauri build --features ai
 # --config src-tauri/tauri.ai.conf.json` builds the AI flavour (scripts/build-win.sh --flavour ai).
-ai = ["dep:keyring", "dep:ring", "dep:rmcp", "dep:tokio", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging"]
+ai = ["dep:kalem-ai", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging"]
 # M11 E0 (docs/sync.md §5, §7 step 1; ARCHITECTURE §14 #51): Kalem Sync, off until
 # launch, then on in both editions (never a third edition). `keyring` and
 # reqwest/rustls are shared with the `ai` flavour and web clips, not new here.
@@ -51,7 +51,6 @@ kalem-core = { path = "../crates/kalem-core" }
 tauri = { version = "=2.12.5", features = [] }
 tauri-plugin-dialog = "=2.8.3"
 tauri-plugin-store = "=2.5.0"
-ts-rs = { version = "=12.0.1", features = ["serde-json-impl", "no-serde-warnings"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 blake3 = "=1.8.7"
@@ -71,19 +70,8 @@ zeroize = "=1.9.1"
 semver = "=1.0.28"
 url = "=2.5.8"
 
-# ---- M9a: the AI flavour only (feature `ai`; nothing outside core/ai, commands/ai and mcp uses
-# them). reqwest + rustls above are shared with web clips, so they are not AI dependencies.
-# OS keychain for API keys and refresh tokens (Windows Credential Manager, macOS Keychain, the
-# Secret Service on Linux through zbus with rust crypto: no OpenSSL). MIT OR Apache-2.0.
+kalem-ai = { path = "../crates/kalem-ai", optional = true }
 keyring = { version = "=4.2.0", optional = true }
-# PKCE S256, random state/nonce and the RS256 check of OpenAI's ID token (already in the graph
-# through rustls' `ring` provider). Apache-2.0 AND ISC.
-ring = { version = "=0.17.14", optional = true }
-# kalem-mcp: the official Rust MCP SDK, stdio server only (no HTTP transport, no auth, no
-# reqwest). Apache-2.0. 3.5.1 (2026-10-05) rather than 3.7.0 (3 days old at M9a start).
-rmcp = { version = "=3.5.1", default-features = false, features = ["server", "transport-io", "macros"], optional = true }
-# kalem-mcp's runtime (already in the graph through tauri).
-tokio = { version = "=1.54.0", features = ["rt", "macros", "io-std", "time"], optional = true }
 
 # ---- M11 E0: the sync flavour only (feature `sync`; docs/sync.md §1, §2) ----
 # The sans-IO engine (a workspace member, built into this target dir). Its own

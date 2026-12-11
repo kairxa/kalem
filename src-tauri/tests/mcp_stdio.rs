@@ -349,19 +349,31 @@ fn concurrent_writer() {
 
 #[test]
 fn no_network_in_reach() {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let src = manifest.join("src");
+    let ai_src = manifest.parent().unwrap().join("crates/kalem-ai/src");
     let allowed = ["view", "retrieve", "tokens", "book", "memfile", "model"];
     let mut scanned = Vec::new();
-    let used = regex::Regex::new(r"core::ai::(\w+)").unwrap();
-    for e in std::fs::read_dir(src.join("mcp")).unwrap().flatten() {
+    let used = regex::Regex::new(r"(?:crate|kalem_ai|core)::ai::(\w+)").unwrap();
+    let mut mcp_files = 0usize;
+    for e in std::fs::read_dir(ai_src.join("mcp")).unwrap().flatten() {
+        mcp_files += 1;
         let text = std::fs::read_to_string(e.path()).unwrap();
         for c in used.captures_iter(&text) {
-            assert!(allowed.contains(&&c[1]), "src/mcp uses core::ai::{}", &c[1]);
+            assert!(
+                allowed.contains(&&c[1]),
+                "crates/kalem-ai/src/mcp uses ai::{}",
+                &c[1]
+            );
         }
         scanned.push((e.path(), text));
     }
+    assert!(
+        mcp_files > 0,
+        "expected mcp files under crates/kalem-ai/src/mcp"
+    );
     for m in allowed {
-        let p = src.join(format!("core/ai/{m}.rs"));
+        let p = ai_src.join(format!("ai/{m}.rs"));
         scanned.push((p.clone(), std::fs::read_to_string(&p).unwrap()));
     }
     scanned.push((

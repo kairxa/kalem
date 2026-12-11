@@ -12,7 +12,7 @@ ENGINE = Path("crates/kalem-sync-engine/src")
 CRYPTO = Path("crates/kalem-sync-crypto/src")
 APP = Path("src-tauri/src/sync")
 CORE = Path("crates/kalem-core/src")
-AI = Path("src-tauri/src/core/ai")
+AI = Path("crates/kalem-ai/src/ai")
 COMMANDS = Path("src-tauri/src/commands")
 CHECKPOINT_SOURCES = tuple(CORE / path for path in (
     "git.rs", "git/checkpoint.rs", "git/checkpoint_key.rs", "git/staging.rs", "project/history.rs",

@@ -3425,6 +3425,7 @@ dependencies = [
  "insta",
  "jni 0.21.1",
  "json-patch",
+ "kalem-ai",
  "kalem-core",
  "kalem-publish-client",
  "kalem-sync-engine",
@@ -3437,8 +3438,6 @@ dependencies = [
  "rand 0.10.3",
  "regex",
  "reqwest",
- "ring",
- "rmcp",
  "rustls",
  "rustls-platform-verifier",
  "semver",
@@ -3455,8 +3454,6 @@ dependencies = [
  "tauri-plugin-window-state",
  "tauri-utils",
  "tempfile",
- "tokio",
- "ts-rs",
  "tungstenite",
  "unicode-normalization",
  "url",
@@ -3464,6 +3461,28 @@ dependencies = [
  "windows-sys 0.61.2",
  "windows-version",
  "zeroize",
+]
+
+[[package]]
+name = "kalem-ai"
+version = "0.1.0-beta.1"
+dependencies = [
+ "base64 0.22.1",
+ "blake3",
+ "chrono",
+ "git2",
+ "kalem-core",
+ "keyring",
+ "regex",
+ "reqwest",
+ "ring",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "ts-rs",
+ "unicode-normalization",
 ]
 
 [[package]]

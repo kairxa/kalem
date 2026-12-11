@@ -1,5 +1,5 @@
 #[cfg(feature = "ai")]
-pub mod ai;
+pub use kalem_ai::ai;
 pub mod export;
 pub mod guide;
 

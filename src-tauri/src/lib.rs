@@ -4,7 +4,7 @@ mod mobile;
 mod commands;
 pub mod core;
 #[cfg(feature = "ai")]
-pub mod mcp;
+pub use kalem_ai::mcp;
 #[cfg(desktop)]
 pub mod update_source;
 
