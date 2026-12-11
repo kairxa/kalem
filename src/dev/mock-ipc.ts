@@ -285,6 +285,7 @@ backend.syncOpenBinding = (root, projectId) => syncMock.bindingAtOpen(root, proj
 const makePublishMock = (cfg: MockConfig) =>
   new MockPublish(
     {
+      openProjectId: () => backend.open?.info.id ?? null,
       openProjectTitle: () => backend.open?.info.title ?? null,
       openProjectDocs: () => backend.publishDocs(),
       emit: (event, payload) => sendEvent(event, payload),
@@ -600,10 +601,14 @@ window.__kalemMock = {
     setSyncSignedIn: (on) => publishMock.controls().setSyncSignedIn(on),
     setTakenSlugs: (slugs) => publishMock.controls().setTakenSlugs(slugs),
     setNextRunClash: (clashes) => publishMock.controls().setNextRunClash(clashes),
+    setNextRunCleanRebase: (on) => publishMock.controls().setNextRunCleanRebase(on),
+    holdNextRun: () => publishMock.controls().holdNextRun(),
+    releaseHeldRun: () => publishMock.controls().releaseHeldRun(),
     setSiteState: (state) => publishMock.controls().setSiteState(state),
     setStudioNodeCount: (n, crosses) => publishMock.controls().setStudioNodeCount(n, crosses),
     markEdited: (docId) => publishMock.controls().markEdited(docId),
     studioOpened: () => publishMock.controls().studioOpened(),
+    cleanRebaseCount: () => publishMock.controls().cleanRebaseCount(),
     openedLiveUrls: () => publishMock.controls().openedLiveUrls(),
     calls: () => publishMock.controls().calls(),
   },

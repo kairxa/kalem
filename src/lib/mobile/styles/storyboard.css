@@ -287,3 +287,39 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-s
     max-height: min(50dvh, 62%);
   }
 }
+
+@media (max-width: 480px) {
+  html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] .sk-top {
+    padding: 4px 6px;
+    gap: 2px;
+  }
+
+  html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] :is(.sk-left, .sk-mid, .sk-right, .sk-nav) {
+    gap: 2px;
+    min-width: 0;
+  }
+
+  html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] .sk-folio {
+    min-width: 0;
+    padding: 0 2px;
+    font-size: 0.76rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] .sk-top .sk-btn {
+    padding: 4px 8px;
+    font-size: 0.76rem;
+  }
+}
+
+@media (max-width: 400px) {
+  html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] :is(.sk-top .sk-ghost, .sk-top .sk-ghost-icon) {
+    width: 34px;
+    min-width: 34px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+}

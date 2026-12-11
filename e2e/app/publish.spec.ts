@@ -186,4 +186,50 @@ test.describe('Publish capability on: wizard, weekly drop, undo, clash, offline,
     const opened = await page.evaluate(() => window.__kalemMock?.publish.studioOpened() ?? 0);
     expect(opened).toBe(1);
   });
+
+  test('keeps PublishSheet open on same-id metadata update and resets cleanly when switching projects mid-publish', async ({ page }) => {
+    await openSample(page);
+    await page.getByTestId('compile-open').click();
+    await page.getByTestId('publish-compile-cta').click();
+    await expect(page.getByTestId('publish-sheet')).toBeVisible();
+    await page.getByTestId('publish-signin-browser').click();
+    await page.getByTestId('publish-wizard-slug').fill('lantern-switch-test');
+    await page.getByTestId('publish-wizard-title').fill('Lantern Switch');
+    await page.getByTestId('publish-wizard-author').fill('Nadia Tan');
+    await page.getByTestId('publish-wizard-next-1').click();
+    await page.getByTestId('publish-wizard-next-2').click();
+    await page.getByTestId('publish-wizard-launch').click();
+    await expect(page.getByTestId('publish-weekly-drop')).toBeVisible();
+    await expect(page.getByTestId('publish-open')).toBeVisible();
+
+    await page.evaluate(async () => {
+      await window.__kalemMock!.app.project.setTargets({ project: 50_000, session: 500, unit: 'words' });
+    });
+    await expect(page.getByTestId('publish-sheet')).toBeVisible();
+    await expect(page.getByTestId('publish-weekly-drop')).toBeVisible();
+
+    await page.evaluate(() => {
+      window.__kalemMock!.publish.holdNextRun();
+    });
+    await page.getByTestId('publish-run-btn').click();
+    await expect(page.getByTestId('publish-progress')).toBeVisible();
+
+    await page.evaluate(async () => {
+      await window.__kalemMock!.app.project.create('/home/writer/kalem-projects/switch-target', 'Second Novel', 'novel');
+      window.__kalemMock!.publish.releaseHeldRun();
+    });
+
+    await expect(page.getByTestId('publish-sheet')).toHaveCount(0);
+    await expect(page.getByTestId('publish-open')).toHaveCount(0);
+    await expect(page.locator('[data-testid="binder-publish-cue"]')).toHaveCount(0);
+
+    await page.getByTestId('compile-open').click();
+    await page.getByTestId('publish-compile-cta').click();
+    await expect(page.getByTestId('publish-progress')).toHaveCount(0);
+    await expect(page.getByTestId('publish-receipt')).toHaveCount(0);
+    await expect(page.getByTestId('publish-error')).toHaveCount(0);
+    await expect(page.getByTestId('publish-wizard')).toHaveAttribute('data-step', '1');
+    await expect(page.getByTestId('publish-wizard-title')).toHaveValue('Second Novel');
+    await expect(page.getByTestId('publish-weekly-drop')).toHaveCount(0);
+  });
 });

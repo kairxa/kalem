@@ -4,7 +4,7 @@ import { expect, test } from '../fixtures';
 import { axe } from '../helpers/axe';
 import { MOCK_IMAGES } from '../helpers/images';
 import { mock } from '../helpers/ipc';
-import { openMobileScene } from '../helpers/mobile';
+import { openMobileScene, openMobileSettings } from '../helpers/mobile';
 import {
   attachSyntheticRough,
   drawViewBoxStroke,
@@ -183,5 +183,63 @@ test.describe('Phone 2.75x DPR Storyboard Canvas crosshair, swipe isolation, & A
     await expect(page.getByTestId('sketch-sheet')).toHaveCount(0);
     const merged = await readMockSketch(page, paths[0]);
     expect(merged?.strokes.length).toBe(4);
+  });
+
+  test('keeps SketchSheet top bar and Share button inside 360px compact phone viewport in EN and ID', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-platform', 'android');
+    const u = ui(page);
+    await expect(u.welcome).toBeVisible();
+    await page.getByTestId('welcome-template-comic').click();
+    await u.welcomeTitle.fill('Compact Phone');
+    await mock.dialog(page, '/home/writer/kalem-projects');
+    await u.welcomeCreate.click();
+    await openMobileScene(page, 'Chapter 1');
+
+    const checkTopBar = async () => {
+      await page.getByTestId('storyboard-mode-read').click();
+      await page.getByTestId('read-sketch-0').click();
+      await expect(page.getByTestId('sketch-sheet')).toBeVisible();
+      await drawViewBoxStroke(
+        page,
+        [
+          { vx: 180, vy: 240 },
+          { vx: 680, vy: 340 },
+        ],
+        { pointerType: 'touch', pointerId: 31 },
+      );
+      const panelsBox = await page.getByTestId('sketch-script-toggle').boundingBox();
+      const moreBtn = page.getByTestId('sketch-more-btn');
+      const moreBox = await moreBtn.boundingBox();
+      expect(panelsBox).not.toBeNull();
+      expect(moreBox).not.toBeNull();
+      expect(moreBox!.x).toBeGreaterThanOrEqual(panelsBox!.x + panelsBox!.width - 0.5);
+      expect(moreBox!.x + moreBox!.width).toBeLessThanOrEqual(360.5);
+      expect(moreBox!.height).toBeGreaterThanOrEqual(44);
+      await moreBtn.click();
+      await page.getByTestId('sketch-share-page').click();
+      await expect(page.getByTestId('sketch-share-sheet')).toBeVisible();
+      expect(await pressBack(page)).toBe(true);
+      await expect(page.getByTestId('sketch-share-sheet')).toHaveCount(0);
+      expect(await pressBack(page)).toBe(true);
+      await expect(page.getByTestId('sketch-sheet')).toHaveCount(0);
+      expect(await pressBack(page)).toBe(true);
+      await expect(page.getByTestId('storyboard-read')).toHaveCount(0);
+    };
+
+    await checkTopBar();
+    await openMobileSettings(page, 'general');
+    const idRadio = u.choice('language', 'id');
+    await idRadio.scrollIntoViewIfNeeded();
+    await idRadio.check();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'id');
+    expect(await pressBack(page)).toBe(true);
+    await expect(u.settingsSheet).toBeHidden();
+    if (await page.getByTestId('mobile-contents-scrim').isVisible()) {
+      expect(await pressBack(page)).toBe(true);
+      await expect(page.getByTestId('mobile-contents-scrim')).toBeHidden();
+    }
+    await checkTopBar();
   });
 });

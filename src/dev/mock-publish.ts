@@ -35,9 +35,21 @@ export interface MockPublishSeed {
 }
 
 export interface MockPublishHost {
+  openProjectId(): string | null;
   openProjectTitle(): string | null;
   openProjectDocs(): MockPublishDoc[];
   emit(event: string, payload: unknown): void;
+}
+
+interface ProjectPublishState {
+  site: PublishSiteLink | null;
+  meta: PublishBookMeta;
+  liveBodies: Map<string, string>;
+  editedOverride: Set<string>;
+  history: Array<Map<string, string>>;
+  nextRunClash: PublishClashChapter[] | null;
+  nextRunCleanRebase: boolean;
+  rollbackCrossesSource: boolean;
 }
 
 const PUBLISH_CMD_SET = new Set<string>(PUBLISH_COMMANDS);
@@ -82,15 +94,38 @@ function defaultMeta(title: string | null): PublishBookMeta {
   };
 }
 
+function buildSeededSite(seed: MockPublishSeed): PublishSiteLink | null {
+  if (!seed.site?.site_id || !seed.site?.slug) return null;
+  return {
+    site_id: seed.site.site_id,
+    slug: seed.site.slug,
+    kind: seed.site.kind ?? 'serial',
+    lang: seed.site.lang ?? 'en',
+    state: seed.site.state ?? 'published',
+    live_url: seed.site.live_url ?? `https://${seed.site.slug}.kalem.page`,
+    custom_domain: seed.site.custom_domain ?? null,
+    active_release_id: seed.site.active_release_id ?? 'rel_seed_1',
+    previous_release_id: seed.site.previous_release_id ?? null,
+    can_undo: seed.site.can_undo ?? false,
+    last_synced_at: seed.site.last_synced_at ?? Date.now(),
+    studio_node_count: seed.studioNodeCount ?? seed.site.studio_node_count ?? 0,
+    storage_bytes: seed.site.storage_bytes ?? 0,
+  };
+}
+
 export interface PublishMockControls {
   setSignedIn(on: boolean): void;
   setSyncSignedIn(on: boolean): void;
   setTakenSlugs(slugs: string[]): void;
   setNextRunClash(chapters: PublishClashChapter[]): void;
+  setNextRunCleanRebase(on: boolean): void;
+  holdNextRun(): void;
+  releaseHeldRun(): void;
   setSiteState(state: string): void;
   setStudioNodeCount(n: number, crossesRollback?: boolean): void;
   markEdited(docId: string): void;
   studioOpened(): number;
+  cleanRebaseCount(): number;
   openedLiveUrls(): string[];
   calls(): string[];
 }
@@ -101,18 +136,16 @@ export class MockPublish {
   private signedIn: boolean;
   private syncSignedIn: boolean;
   private account: PublishAccountView;
-  private site: PublishSiteLink | null = null;
-  private meta: PublishBookMeta;
-  private liveBodies = new Map<string, string>();
-  private editedOverride = new Set<string>();
-  private history: Array<Map<string, string>> = [];
+  private projects = new Map<string, ProjectPublishState>();
+  private pendingSeed: MockPublishSeed | null;
   private takenSlugs: Set<string>;
-  private nextRunClash: PublishClashChapter[] | null = null;
-  private rollbackCrossesSource: boolean;
   private releaseSeq = 0;
   private studioOpenCount = 0;
+  private cleanRebases = 0;
   private liveUrlsOpened: string[] = [];
   private callLog: string[] = [];
+  private holdRun = false;
+  private heldRunWaiters: Array<() => void> = [];
 
   constructor(host: MockPublishHost, seed?: MockPublishSeed, enabled = false) {
     this.host = host;
@@ -120,31 +153,50 @@ export class MockPublish {
     this.signedIn = seed?.signedIn ?? false;
     this.syncSignedIn = seed?.syncSignedIn ?? false;
     this.account = defaultAccount(seed);
-    this.meta = defaultMeta(host.openProjectTitle());
     this.takenSlugs = new Set(seed?.takenSlugs ?? []);
-    this.rollbackCrossesSource = seed?.rollbackCrossesSource ?? false;
+    this.pendingSeed = seed ?? null;
     if (seed?.site?.site_id && seed?.site?.slug) {
-      this.site = {
-        site_id: seed.site.site_id,
-        slug: seed.site.slug,
-        kind: seed.site.kind ?? 'serial',
-        lang: seed.site.lang ?? 'en',
-        state: seed.site.state ?? 'published',
-        live_url: seed.site.live_url ?? `https://${seed.site.slug}.kalem.page`,
-        custom_domain: seed.site.custom_domain ?? null,
-        active_release_id: seed.site.active_release_id ?? 'rel_seed_1',
-        previous_release_id: seed.site.previous_release_id ?? null,
-        can_undo: seed.site.can_undo ?? false,
-        last_synced_at: seed.site.last_synced_at ?? Date.now(),
-        studio_node_count: seed.studioNodeCount ?? seed.site.studio_node_count ?? 0,
-        storage_bytes: seed.site.storage_bytes ?? 0,
-      };
       this.account.sites_used = 1;
     }
   }
 
   isCommand(cmd: string): boolean {
     return this.enabled && PUBLISH_CMD_SET.has(cmd);
+  }
+
+  private currentProject(): ProjectPublishState | null {
+    const id = this.host.openProjectId();
+    if (!id) return null;
+    let st = this.projects.get(id);
+    if (!st) {
+      const seed = this.pendingSeed;
+      this.pendingSeed = null;
+      st = {
+        site: seed ? buildSeededSite(seed) : null,
+        meta: defaultMeta(this.host.openProjectTitle()),
+        liveBodies: new Map(),
+        editedOverride: new Set(),
+        history: [],
+        nextRunClash: null,
+        nextRunCleanRebase: false,
+        rollbackCrossesSource: seed?.rollbackCrossesSource ?? false,
+      };
+      this.projects.set(id, st);
+    } else {
+      const title = this.host.openProjectTitle();
+      if (title && st.meta.title === 'Untitled Book') {
+        st.meta = { ...st.meta, title };
+      }
+    }
+    return st;
+  }
+
+  private syncSitesUsed(): void {
+    let used = 0;
+    for (const st of this.projects.values()) {
+      if (st.site) used += 1;
+    }
+    this.account.sites_used = used;
   }
 
   controls(): PublishMockControls {
@@ -161,26 +213,44 @@ export class MockPublish {
         this.takenSlugs = new Set(slugs);
       },
       setNextRunClash: (chapters) => {
-        this.nextRunClash = chapters;
+        const st = this.currentProject();
+        if (st) st.nextRunClash = chapters;
+      },
+      setNextRunCleanRebase: (on) => {
+        const st = this.currentProject();
+        if (st) st.nextRunCleanRebase = on;
+      },
+      holdNextRun: () => {
+        this.holdRun = true;
+      },
+      releaseHeldRun: () => {
+        this.holdRun = false;
+        this.heldRunWaiters.splice(0).forEach((fn) => fn());
       },
       setSiteState: (state) => {
-        if (this.site) {
-          this.site = { ...this.site, state };
+        const st = this.currentProject();
+        if (st?.site) {
+          st.site = { ...st.site, state };
           this.emitState();
         }
       },
       setStudioNodeCount: (n, crossesRollback = true) => {
-        if (this.site) {
-          this.site = { ...this.site, studio_node_count: n };
-          this.rollbackCrossesSource = crossesRollback;
+        const st = this.currentProject();
+        if (st?.site) {
+          st.site = { ...st.site, studio_node_count: n };
+          st.rollbackCrossesSource = crossesRollback;
           this.emitState();
         }
       },
       markEdited: (docId) => {
-        this.editedOverride.add(docId);
-        this.emitState();
+        const st = this.currentProject();
+        if (st) {
+          st.editedOverride.add(docId);
+          this.emitState();
+        }
       },
       studioOpened: () => this.studioOpenCount,
+      cleanRebaseCount: () => this.cleanRebases,
       openedLiveUrls: () => [...this.liveUrlsOpened],
       calls: () => [...this.callLog],
     };
@@ -190,14 +260,14 @@ export class MockPublish {
     this.host.emit(PUBLISH_STATE, this.buildStatus());
   }
 
-  private buildCues(): Record<string, PublishNodeCue> {
+  private buildCues(st: ProjectPublishState | null): Record<string, PublishNodeCue> {
     const cues: Record<string, PublishNodeCue> = {};
-    if (!this.site) return cues;
+    if (!st?.site) return cues;
     for (const doc of this.host.openProjectDocs()) {
       if (doc.docType === 'comic') {
         cues[doc.id] = 'studio';
-      } else if (this.liveBodies.has(doc.id)) {
-        const dirty = this.editedOverride.has(doc.id) || this.liveBodies.get(doc.id) !== doc.body;
+      } else if (st.liveBodies.has(doc.id)) {
+        const dirty = st.editedOverride.has(doc.id) || st.liveBodies.get(doc.id) !== doc.body;
         cues[doc.id] = dirty ? 'edited' : 'live';
       }
     }
@@ -205,18 +275,15 @@ export class MockPublish {
   }
 
   private buildStatus(): PublishStatusSnapshot {
-    const title = this.host.openProjectTitle();
-    if (title && this.meta.title === 'Untitled Book') {
-      this.meta = { ...this.meta, title };
-    }
+    const st = this.currentProject();
     return {
       signed_in: this.signedIn,
       sync_signed_in: this.syncSignedIn,
       keychain_ok: true,
       account: this.signedIn ? { ...this.account } : null,
-      site: this.site ? { ...this.site } : null,
-      book_meta: title ? { ...this.meta } : null,
-      node_cues: this.buildCues(),
+      site: st?.site ? { ...st.site } : null,
+      book_meta: st ? { ...st.meta } : null,
+      node_cues: this.buildCues(st),
       busy: false,
       offline: false,
       last_error: null,
@@ -224,13 +291,14 @@ export class MockPublish {
   }
 
   private buildPlan(): PublishPlanSummary {
+    const st = this.currentProject();
     const docs = this.host.openProjectDocs();
     const chapters: PublishChapterItem[] = [];
     let nextUpId: string | null = null;
     let editedCount = 0;
     let unpublishedCount = 0;
     let liveUnchangedCount = 0;
-    let studioCount = this.site?.studio_node_count ?? 0;
+    let studioCount = st?.site?.studio_node_count ?? 0;
 
     for (const doc of docs) {
       if (doc.docType === 'comic') {
@@ -242,8 +310,8 @@ export class MockPublish {
       let state: PublishChapterState;
       let preselected = false;
       let diffSummary: string | null = null;
-      if (this.liveBodies.has(doc.id)) {
-        const dirty = this.editedOverride.has(doc.id) || this.liveBodies.get(doc.id) !== doc.body;
+      if (st?.liveBodies.has(doc.id)) {
+        const dirty = st.editedOverride.has(doc.id) || st.liveBodies.get(doc.id) !== doc.body;
         if (dirty) {
           state = 'edited';
           editedCount += 1;
@@ -290,13 +358,21 @@ export class MockPublish {
   }
 
   private createSite(input: PublishCreateSiteInput): PublishRunOutcome {
+    const st = this.currentProject();
+    if (!st) {
+      return {
+        kind: 'error',
+        error: { code: 'not_found', message: 'No open project.', retry_after_secs: null, chapter_titles: [], hard_stop: false },
+      };
+    }
     const slug = input.slug.trim().toLowerCase();
-    if (this.takenSlugs.has(slug)) {
+    const claimedElsewhere = [...this.projects.values()].some((p) => p !== st && p.site?.slug === slug);
+    if (this.takenSlugs.has(slug) || claimedElsewhere) {
       return { kind: 'slug_taken' };
     }
     this.host.emit(PUBLISH_PROGRESS, { stage: 'creating_site', done: 0, total: 1 });
-    this.meta = {
-      ...this.meta,
+    st.meta = {
+      ...st.meta,
       title: input.title,
       subtitle: input.subtitle,
       author: input.author,
@@ -309,7 +385,7 @@ export class MockPublish {
       cover_path: input.cover_path,
     };
     this.releaseSeq += 1;
-    this.site = {
+    st.site = {
       site_id: `site_mock_${this.releaseSeq}`,
       slug,
       kind: input.kind,
@@ -324,7 +400,7 @@ export class MockPublish {
       studio_node_count: 0,
       storage_bytes: 2048,
     };
-    this.account.sites_used = Math.max(this.account.sites_used, 1);
+    this.syncSitesUsed();
     return this.applyPublish({
       publish_node_ids: input.chapter_ids,
       remove_node_ids: [],
@@ -333,48 +409,57 @@ export class MockPublish {
   }
 
   private applyPublish(input: PublishRunInput): PublishRunOutcome {
-    if (!this.site) {
+    const st = this.currentProject();
+    if (!st?.site) {
       return {
         kind: 'error',
         error: { code: 'not_found', message: 'No linked site.', retry_after_secs: null, chapter_titles: [], hard_stop: false },
       };
     }
-    if (this.site.state === 'taken_down') {
+    if (st.site.state === 'taken_down') {
       return {
         kind: 'error',
         error: { code: 'taken_down', message: 'This site has been taken down.', retry_after_secs: null, chapter_titles: [], hard_stop: true },
       };
     }
-    if (this.site.state === 'unpublished' && !input.confirm_bring_online) {
+    if (st.site.state === 'unpublished' && !input.confirm_bring_online) {
       return { kind: 'offline_site_confirm', remote_state: 'unpublished' };
     }
-    if (this.nextRunClash) {
-      const chapters = this.nextRunClash;
-      this.nextRunClash = null;
-      return { kind: 'clash', chapters, metadata_changed: false, remote_state: this.site.state };
+    if (st.nextRunClash) {
+      const chapters = st.nextRunClash;
+      st.nextRunClash = null;
+      return { kind: 'clash', chapters, metadata_changed: false, remote_state: st.site.state };
+    }
+    if (st.nextRunCleanRebase) {
+      st.nextRunCleanRebase = false;
+      this.releaseSeq += 1;
+      this.cleanRebases += 1;
+      this.host.emit(PUBLISH_PROGRESS, { stage: 'syncing_snapshot', done: 0, total: 1 });
+      this.host.emit(PUBLISH_PROGRESS, { stage: 'preflight', done: 0, total: 1 });
+      this.host.emit(PUBLISH_PROGRESS, { stage: 'committing', done: 1, total: 1 });
     }
 
-    const prevRelease = this.site.active_release_id;
-    this.history.push(new Map(this.liveBodies));
+    const prevRelease = st.site.active_release_id;
+    st.history.push(new Map(st.liveBodies));
     const docsById = new Map(this.host.openProjectDocs().map((d) => [d.id, d]));
     let publishedCount = 0;
     for (const id of input.publish_node_ids) {
       const doc = docsById.get(id);
       if (!doc) continue;
       publishedCount += 1;
-      this.liveBodies.set(id, doc.body);
-      this.editedOverride.delete(id);
+      st.liveBodies.set(id, doc.body);
+      st.editedOverride.delete(id);
     }
     let removedCount = 0;
     for (const id of input.remove_node_ids) {
-      if (this.liveBodies.delete(id)) removedCount += 1;
-      this.editedOverride.delete(id);
+      if (st.liveBodies.delete(id)) removedCount += 1;
+      st.editedOverride.delete(id);
     }
     this.releaseSeq += 1;
     const releaseId = `rel_${this.releaseSeq}`;
-    const canUndo = this.history.length > 1;
-    this.site = {
-      ...this.site,
+    const canUndo = st.history.length > 1;
+    st.site = {
+      ...st.site,
       state: 'published',
       active_release_id: releaseId,
       previous_release_id: prevRelease,
@@ -385,7 +470,7 @@ export class MockPublish {
     return {
       kind: 'published',
       release_id: releaseId,
-      live_url: this.site.live_url,
+      live_url: st.site.live_url,
       published_count: publishedCount,
       removed_count: removedCount,
       can_undo: canUndo,
@@ -393,29 +478,64 @@ export class MockPublish {
   }
 
   private rollback(confirmWholeSite: boolean): PublishRollbackOutcome {
-    if (!this.site) {
+    const st = this.currentProject();
+    if (!st?.site) {
       return {
         kind: 'error',
         error: { code: 'not_found', message: 'No linked site.', retry_after_secs: null, chapter_titles: [], hard_stop: false },
       };
     }
-    if (this.rollbackCrossesSource && !confirmWholeSite) {
+    if (st.rollbackCrossesSource && !confirmWholeSite) {
       return { kind: 'confirm_whole_site' };
     }
-    const prev = this.history.pop();
-    if (prev) {
-      this.liveBodies = prev;
-    }
+    const prev = st.history.pop();
+    if (prev) st.liveBodies = prev;
     this.releaseSeq += 1;
     const releaseId = `rel_${this.releaseSeq}`;
-    this.site = {
-      ...this.site,
+    st.site = {
+      ...st.site,
       active_release_id: releaseId,
-      can_undo: this.history.length > 1,
+      can_undo: st.history.length > 1,
       last_synced_at: Date.now(),
     };
     this.emitState();
-    return { kind: 'rolled_back', release_id: releaseId, live_url: this.site.live_url };
+    return { kind: 'rolled_back', release_id: releaseId, live_url: st.site.live_url };
+  }
+
+  private updateMetadata(patch: PublishUpdateMetaInput): PublishBookMeta {
+    const st = this.currentProject();
+    if (!st) return defaultMeta(null);
+    st.meta = {
+      ...st.meta,
+      title: patch.title ?? st.meta.title,
+      subtitle: patch.subtitle !== undefined ? patch.subtitle : st.meta.subtitle,
+      author: patch.author ?? st.meta.author,
+      lang: patch.lang ?? st.meta.lang,
+      blurb: patch.blurb ?? st.meta.blurb,
+      kind: patch.kind ?? st.meta.kind,
+      status: patch.status ?? st.meta.status,
+      tags: patch.tags ?? st.meta.tags,
+      support_links: patch.support_links ?? st.meta.support_links,
+      cover_path: patch.cover_path !== undefined ? patch.cover_path : st.meta.cover_path,
+    };
+    this.emitState();
+    return { ...st.meta };
+  }
+
+  private unlinkCurrentSite(): PublishStatusSnapshot {
+    const st = this.currentProject();
+    if (st) {
+      st.site = null;
+      st.liveBodies.clear();
+      st.editedOverride.clear();
+      st.history = [];
+      st.nextRunClash = null;
+      st.nextRunCleanRebase = false;
+      st.rollbackCrossesSource = false;
+      this.syncSitesUsed();
+    }
+    this.emitState();
+    return this.buildStatus();
   }
 
   async handle(cmd: string, args: Record<string, unknown> = {}): Promise<unknown> {
@@ -442,49 +562,40 @@ export class MockPublish {
         return this.buildStatus();
       case 'publish_create_site':
         return this.createSite(args.input as PublishCreateSiteInput);
-      case 'publish_update_metadata': {
-        const patch = args.patch as PublishUpdateMetaInput;
-        this.meta = {
-          ...this.meta,
-          title: patch.title ?? this.meta.title,
-          subtitle: patch.subtitle !== undefined ? patch.subtitle : this.meta.subtitle,
-          author: patch.author ?? this.meta.author,
-          lang: patch.lang ?? this.meta.lang,
-          blurb: patch.blurb ?? this.meta.blurb,
-          kind: patch.kind ?? this.meta.kind,
-          status: patch.status ?? this.meta.status,
-          tags: patch.tags ?? this.meta.tags,
-          support_links: patch.support_links ?? this.meta.support_links,
-          cover_path: patch.cover_path !== undefined ? patch.cover_path : this.meta.cover_path,
-        };
-        this.emitState();
-        return { ...this.meta };
-      }
+      case 'publish_update_metadata':
+        return this.updateMetadata(args.patch as PublishUpdateMetaInput);
       case 'publish_plan':
         return this.buildPlan();
-      case 'publish_run':
+      case 'publish_run': {
+        if (this.holdRun) {
+          this.holdRun = false;
+          this.host.emit(PUBLISH_PROGRESS, { stage: 'uploading', done: 0, total: 1 });
+          await new Promise<void>((resolve) => {
+            this.heldRunWaiters.push(resolve);
+          });
+        }
         return this.applyPublish(args.input as PublishRunInput);
+      }
       case 'publish_rollback':
         return this.rollback(Boolean(args.confirmWholeSite));
-      case 'publish_unpublish':
-        if (this.site) this.site = { ...this.site, state: 'unpublished' };
+      case 'publish_unpublish': {
+        const st = this.currentProject();
+        if (st?.site) st.site = { ...st.site, state: 'unpublished' };
         this.emitState();
         return this.buildStatus();
+      }
       case 'publish_delete_site':
       case 'publish_unlink_site':
-        this.site = null;
-        this.liveBodies.clear();
-        this.editedOverride.clear();
-        this.history = [];
-        this.emitState();
-        return this.buildStatus();
+        return this.unlinkCurrentSite();
       case 'publish_studio_handoff':
         this.studioOpenCount += 1;
         return { opened: true, studio_base_url: 'https://studio.kalem.ink' } satisfies PublishStudioHandoffResult;
-      case 'publish_open_live_url':
+      case 'publish_open_live_url': {
+        const st = this.currentProject();
         if (typeof args.url === 'string') this.liveUrlsOpened.push(args.url);
-        else if (this.site) this.liveUrlsOpened.push(this.site.live_url);
+        else if (st?.site) this.liveUrlsOpened.push(st.site.live_url);
         return null;
+      }
       default:
         throw new Error(`unknown publish command ${cmd}`);
     }

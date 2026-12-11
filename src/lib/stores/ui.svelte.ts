@@ -300,6 +300,7 @@ class UiStore {
     this.thesaurusPopover = null;
     this.grammarPopover = null;
     this.compileOpen = false;
+    this.publishOpen = false;
     this.confirm = null;
     this.importOpen = false;
     this.reportOpen = false;

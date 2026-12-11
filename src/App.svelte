@@ -225,8 +225,9 @@
     if (!project.info && ui.focus) ui.setFocus(false);
   });
 
+  const publishProjectId = $derived(project.info?.id ?? null);
   $effect(() => {
-    void project.info?.id;
+    void publishProjectId;
     publishHooks.refresh();
   });
 

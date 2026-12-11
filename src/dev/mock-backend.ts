@@ -425,6 +425,8 @@ export interface MockDump {
   reopen?: MockReopen;
   openHeld?: boolean;
   packs?: MockPacksDump;
+  sketches?: [string, string][];
+  saveGeneration?: number;
 }
 
 interface Session {
@@ -1181,6 +1183,8 @@ export class MockBackend {
     this.hostResearch.clear();
     this.writeFault = null;
     this.aiState = null;
+    this.sketchStore.clear();
+    this.saveGeneration = 0;
     this.hist = new MockHistory(this.historyHost());
     this.idState = { s: 7 };
     this.latencyMs = config.latencyMs ?? 0;
@@ -1345,6 +1349,8 @@ export class MockBackend {
       reopen: this.reopen,
       openHeld: this.openHeld,
       packs: this.packs.dump(),
+      sketches: [...this.sketchStore],
+      saveGeneration: this.saveGeneration,
     });
   }
 
@@ -1375,6 +1381,8 @@ export class MockBackend {
     this.reopen = d.reopen ?? { last: null, trying: null };
     this.openHeld = d.openHeld ?? false;
     if (d.packs) this.packs.restore(d.packs);
+    this.sketchStore = new Map(d.sketches ?? []);
+    this.saveGeneration = d.saveGeneration ?? 0;
     return true;
   }
 
