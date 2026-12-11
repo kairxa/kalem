@@ -965,13 +965,15 @@ inputs_of() {
       printf '%s\n' scripts/check-sync-legibility.py scripts/oracle-excuses.json \
         crates/kalem-sync-engine/src crates/kalem-sync-crypto/src src-tauri/src/sync \
         docs/sync-engine-map.md docs/sync-oracle-excuses.md clippy.toml "$SELF" ;;
-    "cargo fmt --check"|"cargo clippy"|"cargo clippy (Windows)")
+    "cargo fmt --check")
+      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer package.json src/lib/ipc/sync-args.json "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
+    "cargo clippy"|"cargo clippy (Windows)")
       # the backend package and the sync crates (a workspace member: fmt --all and clippy -p
       # name it explicitly); clippy also compiles the include_str!s (package.json's version check);
       # crates-level configs (a crates/rustfmt.toml or crates/clippy.toml applies to sync
       # files: both tools search parent folders)
       # (E4 2c-1: commands/sync.rs include_str!s src/lib/ipc/sync-args.json, the S7 table)
-      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer package.json src/lib/ipc/sync-args.json "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
+      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer package.json src/lib/ipc/sync-args.json scripts/clippy-matrix.sh "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
     "cargo clippy (Android)")
       # scripts/check-android.sh clippy runs `cargo clippy --locked -p kalem --lib` (plain and
       # --features sync): no tests, no dev-dependencies, and no `sim` feature, so src/sim/ is
@@ -1997,6 +1999,7 @@ selftest_main() {
       printf 'x\n' >"$f"
     done <<'FILES'
 scripts/gate.sh
+scripts/clippy-matrix.sh
 scripts/other.sh
 scripts/check-names.ts
 scripts/epubcheck.sh
@@ -2213,7 +2216,10 @@ FILES
     [ "$bad" = 0 ] && ok "$ch changes on untracked $probe (by content); $un does not"
   }
 
+  t_round src-tauri/src/a.rs "cargo fmt --check" "no openssl"
   t_round src-tauri/src/a.rs "cargo clippy" "no openssl"
+  t_round scripts/clippy-matrix.sh "cargo clippy" "cargo fmt --check" "names dataset"
+  t_round scripts/clippy-matrix.sh "cargo clippy (Windows)" "cargo fmt --check" "names dataset"
   t_round src-tauri/src/a.rs "cargo clippy (Android)" "no openssl"
   for s in "cargo fmt --check" "cargo clippy (Android)" "cargo test" "timing tests (Rust)" "timing tests (JS)" "build-win" "build-linux"; do
     t_round src-tauri/gen/android/app/build.gradle.kts "android gradle" "$s"
@@ -2623,7 +2629,6 @@ FILES
     [ "${_spec_of[$1]}" = "${_spec_of[$2]}" ] && ok "$1 shares its inputs with $2" ||
       fail "$1 vs $2" "inputs differ"
   }
-  st_same "cargo fmt --check" "cargo clippy"
   st_same "cargo clippy (Windows)" "cargo clippy"
   st_same "cargo test --features ai" "cargo test"
   st_same "cargo test (engine)" "sans-IO sync"
@@ -3182,8 +3187,16 @@ RUNNER
     [ -z "$io_probe" ] && ok "io_full is empty without /proc/pressure/io" || fail "io_full" "got '$io_probe' without the file"
   fi
 
+  if [ -x scripts/clippy-matrix.sh ] &&
+     grep -q 'scripts/clippy-matrix\.sh linux' "$SELF" &&
+     grep -q 'scripts/clippy-matrix\.sh windows' "$SELF"; then
+    ok "gate.sh invokes executable scripts/clippy-matrix.sh for linux and windows"
+  else
+    fail "clippy-matrix" "scripts/clippy-matrix.sh missing, non-executable, or not invoked by $SELF"
+  fi
+
   # every known step maps to a proven set, with non-empty inputs
-  reps=("sync legibility" "cargo clippy" "cargo clippy (Android)" "android gradle" "no openssl" "no-AI deps" "cargo test" "cargo test (publish)" "cargo test (sync)" "update config" "svelte-check" "e2e typecheck"
+  reps=("sync legibility" "cargo fmt --check" "cargo clippy" "cargo clippy (Android)" "android gradle" "no openssl" "no-AI deps" "cargo test" "cargo test (publish)" "cargo test (sync)" "update config" "svelte-check" "e2e typecheck"
     "vitest" "i18n lint" "names dataset" "timing tests (Rust)" "exe + setup exist" "epubcheck"
     "playwright e2e" "web build" "bundle" "no-AI dist" "build-win" "build-linux" "xbuild-spike"
     "sans-IO sync" "sync wasm32" "no-sync deps" "staging build order")
@@ -3676,14 +3689,14 @@ e2e_bg_start
 # E1 crypto-skeptic fix #4: the engine's test-only `vectors` helpers lint under their own
 # feature (the `sync` runs above prove the app never enables it).
 step "cargo clippy"        remote_build_dispatch "cargo clippy" "${build_local_key["cargo clippy"]}" \
-  bash -c 'cd src-tauri && cargo clippy --all-targets -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-publish-client -p kalem-installer -- -D warnings && cargo clippy --all-targets -p kalem-installer --no-default-features --features ai -- -D warnings && cargo clippy --all-targets -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors -- -D warnings && cargo clippy --all-targets --features ai -- -D warnings && cargo clippy --all-targets --features sync -- -D warnings && cargo clippy --all-targets --features sync,ai -- -D warnings && cargo clippy --all-targets --features publish -- -D warnings && cargo clippy --all-targets --features sync,publish -- -D warnings && cargo clippy --all-targets --features ai,publish -- -D warnings && cargo clippy --all-targets --features sync,ai,publish -- -D warnings'
+  scripts/clippy-matrix.sh linux
 # The Windows side (§14 #31): code under #[cfg(windows)] (Mica, the updater, the pointer, the window) compiles only
 # for Windows, and the release build compiles no tests. A cross clippy catches both (warm ~1 s, cold ~3 min, no build).
 # M11 E0: the engine joins here too. Sync E3 commit G: the `sync` runs join too (the keyring, socket and file
 # code would otherwise compile for Windows only in a build-path commit; the shipped builds still never enable
 # it: "no-sync deps" proves that).
 step "cargo clippy (Windows)" remote_build_dispatch "cargo clippy (Windows)" "${build_local_key["cargo clippy (Windows)"]}" \
-  bash -c 'cd src-tauri && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-publish-client -p kalem-installer -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem-installer --no-default-features --features ai -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features ai -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features sync -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features sync,ai -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features publish -- -D warnings && cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets --features sync,publish -- -D warnings'
+  scripts/clippy-matrix.sh windows
 android_step "cargo clippy (Android)" clippy
 # M11 E0 / E1: the sans-IO sync engine and crypto tests (`vectors` enables the test-only seal helpers).
 # Split from `cargo test` (Issue #8) so Sync-only changes reuse the plain and AI app test PASSes.
