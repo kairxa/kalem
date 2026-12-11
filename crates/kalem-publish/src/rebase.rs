@@ -13,11 +13,11 @@ use super::engine::{
 };
 use super::http::{PublishHttp, SnapshotFetchResult};
 use super::state::{self, LocalPublishState, PendingPublishJournal};
-use crate::core::publish_model::{PublishClashChapter, PublishRollbackOutcome, PublishRunOutcome};
+use kalem_core::publish_model::{PublishClashChapter, PublishRollbackOutcome, PublishRunOutcome};
 
 const MAX_AUTO_REBASES: usize = 2;
 
-pub(crate) fn best_effort_abort(
+pub fn best_effort_abort(
     http: &PublishHttp,
     token: &Zeroizing<String>,
     project_root: &Path,
@@ -37,13 +37,13 @@ pub(crate) fn best_effort_abort(
     }
 }
 
-pub(crate) enum StaleBaseDecision {
+pub enum StaleBaseDecision {
     Retry,
     Done(PublishRunOutcome),
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn handle_stale_base(
+pub fn handle_stale_base(
     http: &PublishHttp,
     token: &Zeroizing<String>,
     project_root: &Path,
@@ -189,7 +189,7 @@ pub(crate) fn handle_stale_base(
     }
 }
 
-pub(crate) fn run_rollback(
+pub fn run_rollback(
     http: &PublishHttp,
     token: &Zeroizing<String>,
     project_root: &Path,

@@ -7,15 +7,15 @@ use kalem_publish_client::wire::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::core::export::publish_html::PUBLISH_COMPILER_VERSION;
-use crate::core::fs::{ProjectFs, StdFs, io_err};
-use crate::core::publish_model::PublishAuthMode;
-use crate::core::{Error, Result};
+use crate::publish_html::PUBLISH_COMPILER_VERSION;
+use kalem_core::fs::{ProjectFs, StdFs, io_err};
+use kalem_core::publish_model::PublishAuthMode;
+use kalem_core::{Error, Result};
 
 const PUBLISH_STATE_SCHEMA_V: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct LiveNodeCache {
+pub struct LiveNodeCache {
     pub node_id: String,
     pub parent_id: Option<String>,
     pub kind: String,
@@ -35,7 +35,7 @@ pub(crate) struct LiveNodeCache {
 
 impl LiveNodeCache {
     #[must_use]
-    pub(crate) fn to_manifest_upsert(&self) -> ManifestNodeUpsert {
+    pub fn to_manifest_upsert(&self) -> ManifestNodeUpsert {
         ManifestNodeUpsert {
             node_id: self.node_id.clone(),
             parent_id: self.parent_id.clone(),
@@ -58,7 +58,7 @@ impl LiveNodeCache {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct LocalPublishState {
+pub struct LocalPublishState {
     pub schema_v: u32,
     pub compiler_version: u32,
     pub site_id: String,
@@ -78,7 +78,7 @@ pub(crate) struct LocalPublishState {
 
 impl LocalPublishState {
     #[must_use]
-    pub(crate) fn from_snapshot(
+    pub fn from_snapshot(
         snap: &SiteSnapshotResponse,
         etag: Option<String>,
         now_ms: i64,
@@ -136,7 +136,7 @@ impl LocalPublishState {
     }
 
     #[must_use]
-    pub(crate) fn to_local_base_cache(&self) -> LocalBaseCache {
+    pub fn to_local_base_cache(&self) -> LocalBaseCache {
         LocalBaseCache {
             state: self.state.clone(),
             active_release_id: self.active_release_id.clone(),
@@ -151,7 +151,7 @@ impl LocalPublishState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct PendingPublishJournal {
+pub struct PendingPublishJournal {
     pub site_id: String,
     pub client_release_id: String,
     pub request_json: String,
@@ -162,7 +162,7 @@ pub(crate) struct PendingPublishJournal {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct LocalPublishAccount {
+pub struct LocalPublishAccount {
     pub account_id: String,
     pub device_id: String,
     pub auth_mode: PublishAuthMode,
@@ -170,7 +170,7 @@ pub(crate) struct LocalPublishAccount {
 }
 
 #[must_use]
-pub(crate) fn state_path(project_root: &Path) -> PathBuf {
+pub fn state_path(project_root: &Path) -> PathBuf {
     project_root
         .join(".kalem")
         .join("local")
@@ -178,7 +178,7 @@ pub(crate) fn state_path(project_root: &Path) -> PathBuf {
 }
 
 #[must_use]
-pub(crate) fn pending_path(project_root: &Path) -> PathBuf {
+pub fn pending_path(project_root: &Path) -> PathBuf {
     project_root
         .join(".kalem")
         .join("local")
@@ -186,7 +186,7 @@ pub(crate) fn pending_path(project_root: &Path) -> PathBuf {
 }
 
 #[must_use]
-pub(crate) fn account_path(app_data_dir: &Path) -> PathBuf {
+pub fn account_path(app_data_dir: &Path) -> PathBuf {
     if let Some(base_ov) = super::api_base_override() {
         let hash = blake3::hash(base_ov.as_bytes()).to_hex();
         return app_data_dir.join(format!("publish-account-{}.json", &hash[..8]));
@@ -208,11 +208,11 @@ fn read_json<T: for<'de> Deserialize<'de>>(
     }
 }
 
-pub(crate) fn read_state(project_root: &Path) -> Result<Option<LocalPublishState>> {
+pub fn read_state(project_root: &Path) -> Result<Option<LocalPublishState>> {
     read_state_with(&StdFs, project_root)
 }
 
-pub(crate) fn read_state_with(
+pub fn read_state_with(
     fs: &dyn ProjectFs,
     project_root: &Path,
 ) -> Result<Option<LocalPublishState>> {
@@ -234,11 +234,11 @@ pub(crate) fn read_state_with(
     Ok(Some(parsed))
 }
 
-pub(crate) fn write_state(project_root: &Path, state: &LocalPublishState) -> Result<()> {
+pub fn write_state(project_root: &Path, state: &LocalPublishState) -> Result<()> {
     write_state_with(&StdFs, project_root, state)
 }
 
-pub(crate) fn write_state_with(
+pub fn write_state_with(
     fs: &dyn ProjectFs,
     project_root: &Path,
     state: &LocalPublishState,
@@ -248,27 +248,27 @@ pub(crate) fn write_state_with(
     atomic_write(fs, &state_path(project_root), &bytes)
 }
 
-pub(crate) fn clear_state(project_root: &Path) {
+pub fn clear_state(project_root: &Path) {
     let _ = StdFs.remove_file(&state_path(project_root));
     let _ = StdFs.remove_file(&pending_path(project_root));
 }
 
-pub(crate) fn read_pending(project_root: &Path) -> Result<Option<PendingPublishJournal>> {
+pub fn read_pending(project_root: &Path) -> Result<Option<PendingPublishJournal>> {
     read_pending_with(&StdFs, project_root)
 }
 
-pub(crate) fn read_pending_with(
+pub fn read_pending_with(
     fs: &dyn ProjectFs,
     project_root: &Path,
 ) -> Result<Option<PendingPublishJournal>> {
     read_json(fs, &pending_path(project_root), "publish pending journal")
 }
 
-pub(crate) fn write_pending(project_root: &Path, journal: &PendingPublishJournal) -> Result<()> {
+pub fn write_pending(project_root: &Path, journal: &PendingPublishJournal) -> Result<()> {
     write_pending_with(&StdFs, project_root, journal)
 }
 
-pub(crate) fn write_pending_with(
+pub fn write_pending_with(
     fs: &dyn ProjectFs,
     project_root: &Path,
     journal: &PendingPublishJournal,
@@ -278,26 +278,26 @@ pub(crate) fn write_pending_with(
     atomic_write(fs, &pending_path(project_root), &bytes)
 }
 
-pub(crate) fn clear_pending(project_root: &Path) {
+pub fn clear_pending(project_root: &Path) {
     let _ = StdFs.remove_file(&pending_path(project_root));
 }
 
-pub(crate) fn read_account(app_data_dir: &Path) -> Result<Option<LocalPublishAccount>> {
+pub fn read_account(app_data_dir: &Path) -> Result<Option<LocalPublishAccount>> {
     read_account_with(&StdFs, app_data_dir)
 }
 
-pub(crate) fn read_account_with(
+pub fn read_account_with(
     fs: &dyn ProjectFs,
     app_data_dir: &Path,
 ) -> Result<Option<LocalPublishAccount>> {
     read_json(fs, &account_path(app_data_dir), "publish account")
 }
 
-pub(crate) fn write_account(app_data_dir: &Path, acct: &LocalPublishAccount) -> Result<()> {
+pub fn write_account(app_data_dir: &Path, acct: &LocalPublishAccount) -> Result<()> {
     write_account_with(&StdFs, app_data_dir, acct)
 }
 
-pub(crate) fn write_account_with(
+pub fn write_account_with(
     fs: &dyn ProjectFs,
     app_data_dir: &Path,
     acct: &LocalPublishAccount,
@@ -307,7 +307,7 @@ pub(crate) fn write_account_with(
     atomic_write(fs, &account_path(app_data_dir), &bytes)
 }
 
-pub(crate) fn delete_account(app_data_dir: &Path) {
+pub fn delete_account(app_data_dir: &Path) {
     let _ = StdFs.remove_file(&account_path(app_data_dir));
 }
 
@@ -356,9 +356,9 @@ mod tests {
     use kalem_publish_client::wire::AccountSnapshot;
 
     use super::*;
-    use crate::core::fs::TMP_SUFFIX;
-    use crate::core::fs::fault::FaultFs;
-    use crate::core::volatile_fs::VolatileFs;
+    use kalem_core::fs::TMP_SUFFIX;
+    use kalem_core::fs::fault::FaultFs;
+    use kalem_core::volatile_fs::VolatileFs;
 
     fn sample_state(site_id: &str, generation: u64) -> LocalPublishState {
         LocalPublishState {

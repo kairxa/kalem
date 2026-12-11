@@ -1,6 +1,6 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -22,14 +22,14 @@ use super::engine::{
 };
 use super::http::PublishHttp;
 use super::state::{self, PendingPublishJournal};
-use crate::core::model::{MetaPatch, NodeKind};
-use crate::core::project::Project;
-use crate::core::publish_model::{
+use crate::browser::check_studio_handoff;
+use kalem_core::model::{MetaPatch, NodeKind};
+use kalem_core::project::Project;
+use kalem_core::publish_model::{
     PublishAuthMode, PublishCreateSiteInput, PublishRollbackOutcome, PublishRunInput,
     PublishRunOutcome,
 };
-use crate::net::browser::check_studio_handoff;
-use crate::net::secret_store::MemorySecrets;
+use kalem_net::secret_store::MemorySecrets;
 
 fn resolve_kalem_publish_dir() -> PathBuf {
     if let Ok(env_dir) = std::env::var("KALEM_PUBLISH_DIR") {
@@ -53,10 +53,8 @@ fn resolve_kalem_publish_dir() -> PathBuf {
             }
         }
     }
-    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    manifest
+    kalem_core::workspace_root()
         .parent()
-        .and_then(Path::parent)
         .map(|p| p.join("kalem-publish"))
         .unwrap_or_else(|| PathBuf::from("../kalem-publish"))
 }
@@ -122,13 +120,17 @@ impl FakePublishServer {
 
     fn post_json(&self, path: &str, body: &Value, bearer: Option<&str>) -> (u16, Value) {
         let client = reqwest::blocking::Client::new();
-        let mut req = client.post(format!("{}{}", self.base_url, path)).json(body);
+        let mut req = client
+            .post(format!("{}{}", self.base_url, path))
+            .header("Content-Type", "application/json")
+            .body(serde_json::to_vec(body).expect("encode json"));
         if let Some(tok) = bearer {
             req = req.header("Authorization", format!("Bearer {tok}"));
         }
         let res = req.send().expect("post_json");
         let status = res.status().as_u16();
-        let json: Value = res.json().unwrap_or(Value::Null);
+        let bytes = res.bytes().unwrap_or_default();
+        let json: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
         (status, json)
     }
 }
@@ -1491,8 +1493,7 @@ fn corrupt_pending_journal_fails_closed_without_blind_publish() {
     assert!(matches!(first, PublishRunOutcome::Published { .. }));
 
     std::fs::write(state::pending_path(&project.root()), b"{corrupt json").unwrap();
-    let snap =
-        crate::core::export::publish_html::PublishProjectSnapshot::from_project(&project).unwrap();
+    let snap = crate::publish_html::PublishProjectSnapshot::from_project(&project).unwrap();
     let second = super::engine::run_publish_snapshot(
         &http,
         &fake.token,

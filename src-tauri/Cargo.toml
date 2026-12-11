@@ -31,8 +31,8 @@ ai = ["dep:kalem-ai", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_Window
 # reqwest/rustls are shared with the `ai` flavour and web clips, not new here.
 # Sync E4 commit P (docs/sync-e4.md D1.10): the shared TLS verifier and TCP keepalive,
 # plus the system-browser opener's Shell bits (as under `ai`).
-sync = ["kalem-core/sync", "dep:kalem-sync-engine", "dep:keyring", "dep:tungstenite", "dep:log", "dep:rustls-platform-verifier", "dep:socket2", "dep:gio", "windows-sys/Win32_NetworkManagement_IpHelper", "windows-sys/Win32_Networking_WinSock", "windows-sys/Win32_System_LibraryLoader", "windows-sys/Win32_System_Threading", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging"]
-publish = ["dep:kalem-publish-client", "dep:keyring", "dep:rustls-platform-verifier", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging"]
+sync = ["kalem-core/sync", "dep:kalem-net", "dep:kalem-sync-engine", "dep:tungstenite", "dep:log", "dep:socket2", "dep:gio", "windows-sys/Win32_NetworkManagement_IpHelper", "windows-sys/Win32_Networking_WinSock", "windows-sys/Win32_System_LibraryLoader", "windows-sys/Win32_System_Threading"]
+publish = ["dep:kalem-net", "dep:kalem-publish", "dep:kalem-publish-client"]
 
 # M9a: the read-only MCP server of the AI flavour (src/bin/kalem-mcp.rs), shipped next to kalem.exe.
 [[bin]]
@@ -59,7 +59,6 @@ unicode-normalization = "=0.1.26"
 chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
 regex = "=1.13.1"
 git2 = { version = "=0.21.0", default-features = false, features = ["vendored-libgit2"] }
-similar = "=3.2.0"
 fontdb = "=0.24.0"
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
 base64 = "=0.22.1"
@@ -71,7 +70,8 @@ semver = "=1.0.28"
 url = "=2.5.8"
 
 kalem-ai = { path = "../crates/kalem-ai", optional = true }
-keyring = { version = "=4.2.0", optional = true }
+kalem-net = { path = "../crates/kalem-net", optional = true }
+kalem-publish = { path = "../crates/kalem-publish", optional = true }
 
 # ---- M11 E0: the sync flavour only (feature `sync`; docs/sync.md §1, §2) ----
 # The sans-IO engine (a workspace member, built into this target dir). Its own
@@ -90,11 +90,6 @@ kalem-publish-client = { path = "../crates/kalem-publish-client", optional = tru
 # TRACE at the shared facade so no installed logger can receive that record.
 log = { version = "=0.4.34", features = ["max_level_debug"], optional = true }
 tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"], optional = true }
-# Sync E4 commit P (docs/sync-e4.md D1.10): the OS certificate verifier both sync
-# channels share (`sync/tls.rs` builds the one `ClientConfig` for the HTTP door and
-# the live socket). Already in the lock as reqwest 0.13's own verifier; no default
-# features, so no aws-lc (M6b's ring-only rule for cargo-xwin stands). MIT OR Apache-2.0.
-rustls-platform-verifier = { version = "=0.7.1", optional = true }
 # Sync E4 commit P (D1.10): TCP keepalive on the live channel's own `TcpStream`
 # (the 150 s pong grace stays the backstop). Already in the lock. MIT OR Apache-2.0.
 socket2 = { version = "=0.6.5", optional = true }

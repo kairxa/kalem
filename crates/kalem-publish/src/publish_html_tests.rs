@@ -1,5 +1,5 @@
 use super::*;
-use crate::core::project::Project;
+use kalem_core::project::Project;
 use std::path::PathBuf;
 
 #[test]
@@ -98,7 +98,7 @@ fn non_e2ee_compile_only_input_invariant() {
     project
         .doc_set_meta(
             &excluded.id,
-            &crate::core::model::MetaPatch {
+            &kalem_core::model::MetaPatch {
                 compile: Some(Some(false)),
                 ..Default::default()
             },
@@ -111,7 +111,7 @@ fn non_e2ee_compile_only_input_invariant() {
     project
         .doc_set_meta(
             &comic.id,
-            &crate::core::model::MetaPatch {
+            &kalem_core::model::MetaPatch {
                 doc_type: Some(Some("comic".into())),
                 ..Default::default()
             },
@@ -133,7 +133,7 @@ fn non_e2ee_compile_only_input_invariant() {
 
     project
         .codex_create(
-            crate::core::model::CodexKind::Character,
+            kalem_core::model::CodexKind::Character,
             "Secret Hero",
             &[],
             None,
@@ -154,7 +154,7 @@ fn non_e2ee_compile_only_input_invariant() {
         &[(kept.id.as_str(), None, body.as_str())],
         &published_ids,
         &plan,
-        &crate::core::fs::StdFs,
+        &kalem_core::fs::StdFs,
         &root,
         5_000_000,
         &mut cache,

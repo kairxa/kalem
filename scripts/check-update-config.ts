@@ -521,11 +521,62 @@ const SHIPPED_SOURCE = ['src', 'public', 'src-tauri/src', 'src-tauri/resources',
   'src-tauri/capabilities', 'src-tauri/icons', '.cargo', 'src-tauri/.cargo', 'crates'];
 const STAGING_CHECK = 'staging values stay in their source files';
 
+const STAGING_BUILD_RS_CHECK = 'staging crates declare build.rs cfg';
+
+function stagingBuildScripts(root: string): Row {
+  const dirs = ['src-tauri'];
+  const cratesDir = join(root, 'crates');
+  if (existsSync(cratesDir)) {
+    for (const entry of readdirSync(cratesDir, { withFileTypes: true })) {
+      if (entry.isDirectory()) dirs.push(`crates/${entry.name}`);
+    }
+  }
+  const walkRs = (dir: string): string[] => {
+    const abs = join(root, dir);
+    if (!existsSync(abs)) return [];
+    return readdirSync(abs, { withFileTypes: true }).flatMap((entry) => {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory() && !['target', 'node_modules'].includes(entry.name)) return walkRs(rel);
+      return !entry.isDirectory() && entry.name.endsWith('.rs') ? [rel] : [];
+    });
+  };
+  const bad: string[] = [];
+  let checked = 0;
+  for (const crateDir of dirs.sort()) {
+    const srcDir = `${crateDir}/src`;
+    const rsFiles = walkRs(srcDir);
+    const mentions = rsFiles.some((f) => readFileSync(join(root, f), 'utf8').includes(STAGING_SOURCE.cfg));
+    if (!mentions) continue;
+    checked++;
+    const buildRs = join(root, crateDir, 'build.rs');
+    if (!existsSync(buildRs)) {
+      bad.push(`${crateDir}/build.rs missing`);
+      continue;
+    }
+    const text = readFileSync(buildRs, 'utf8');
+    if (!text.includes(`rerun-if-env-changed=${STAGING_SOURCE.env}`)) {
+      bad.push(`${crateDir}/build.rs missing rerun-if-env-changed=${STAGING_SOURCE.env}`);
+    }
+    if (!text.includes(`rustc-cfg=${STAGING_SOURCE.cfg}`)) {
+      bad.push(`${crateDir}/build.rs missing rustc-cfg=${STAGING_SOURCE.cfg}`);
+    }
+  }
+  return {
+    check: STAGING_BUILD_RS_CHECK,
+    ok: bad.length === 0,
+    detail: bad.length ? bad.join('; ') : `${checked} crate(s) verified`,
+  };
+}
+
 function stagingSource(root: string, files: string[]): Row {
   const allowed = (file: string) => file.startsWith('src-tauri/src/sync/') ||
-    file === 'src-tauri/src/net/secret_store.rs' ||
-    file === 'src-tauri/src/publish/mod.rs' ||
+    file === 'crates/kalem-net/build.rs' ||
+    file === 'crates/kalem-net/src/lib.rs' ||
+    file === 'crates/kalem-net/src/secret_store.rs' ||
+    file === 'crates/kalem-publish/build.rs' ||
+    file === 'crates/kalem-publish/src/lib.rs' ||
     file === 'src-tauri/build.rs' || file === 'scripts/build-staging.sh';
+  const cfgOnlyAllowed = (file: string) => file === 'src-tauri/src/lib.rs';
   const walk = (dir: string): string[] => {
     if (!existsSync(join(root, dir))) return [];
     return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -547,7 +598,8 @@ function stagingSource(root: string, files: string[]): Row {
     const path = join(root, file);
     if (!existsSync(path)) continue;
     const contents = readFileSync(path);
-    const hits = needles.filter(({ narrow, wide }) => contents.includes(narrow) || contents.includes(wide))
+    const hits = needles
+      .filter(({ name, narrow, wide }) => !(cfgOnlyAllowed(file) && name === 'cfg') && (contents.includes(narrow) || contents.includes(wide)))
       .map(({ name }) => name);
     if (hits.length) holders.push(`${file} (${hits.join(', ')})`);
   }
@@ -670,7 +722,7 @@ function selfTest(root = '.'): number {
       }
       mutate?.(d);
       const files = [...COPY.filter((f) => existsSync(join(d, f))), ...extraTracked];
-      return [...runChecks(d, files), stagingSource(d, files)];
+      return [...runChecks(d, files), stagingSource(d, files), stagingBuildScripts(d)];
     };
     const editJson = (d: string, rel: string, f: (o: Record<string, any>) => void) => {
       const o = JSON.parse(readFileSync(join(d, rel), 'utf8'));
@@ -689,15 +741,41 @@ function selfTest(root = '.'): number {
     const sourceForms = ['URL', 'host', 'cfg', 'env'];
     for (const [i, value] of sourceControls.entries()) {
       const file = 'src-tauri/src/elsewhere.rs';
-      for (const allowed of ['src-tauri/src/sync/local.rs', 'src-tauri/build.rs', 'scripts/build-staging.sh', file]) {
+      for (const allowed of ['src-tauri/src/sync/local.rs', 'crates/kalem-net/build.rs', 'crates/kalem-publish/build.rs', 'src-tauri/build.rs', 'scripts/build-staging.sh', file]) {
         const rows = world((d) => {
           mkdirSync(dirname(join(d, allowed)), { recursive: true });
           writeFileSync(join(d, allowed), value);
+          if (allowed === 'src-tauri/src/sync/local.rs' && i === 2) {
+            writeFileSync(join(d, 'src-tauri/build.rs'), `rerun-if-env-changed=${sourceControls[3]}\nrustc-cfg=${sourceControls[2]}\n`);
+          }
         }, [allowed]);
         expect(`staging source value ${i + 1} in ${allowed}`, rows, allowed === file ? STAGING_CHECK : null,
           new RegExp(`[(, ]${sourceForms[i]}[,)]`));
       }
     }
+    expect('src-tauri/src/lib.rs allows cfg check with matching build.rs', world((d) => {
+      mkdirSync(join(d, 'src-tauri/src'), { recursive: true });
+      writeFileSync(join(d, 'src-tauri/src/lib.rs'), `const _: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'src-tauri/build.rs'), `rerun-if-env-changed=${sourceControls[3]}\nrustc-cfg=${sourceControls[2]}\n`);
+    }), null);
+    expect('src-tauri/src/lib.rs still rejects staging host', world((d) => {
+      mkdirSync(join(d, 'src-tauri/src'), { recursive: true });
+      writeFileSync(join(d, 'src-tauri/src/lib.rs'), sourceControls[1]);
+    }), STAGING_CHECK);
+    expect('crate using staging cfg without build.rs fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with incomplete build.rs fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with complete build.rs passes', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+    }), null);
     for (const file of ['public/public-asset.txt', 'src-tauri/nsis/local.nsh',
       '.cargo/config.local.toml', 'src-tauri/.cargo/config.toml']) {
       const value = file.includes('.cargo/') ? `[env]\n${sourceControls[3]} = "1"` : sourceControls[1];
@@ -828,5 +906,5 @@ if (import.meta.main) {
   if (args.includes('--self-test')) process.exit(selfTest());
   const files = tracked('.');
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
-  process.exit(report([...runChecks('.', files), stagingSource('.', [...files, ...untracked]), guideVersionBump('.')]));
+  process.exit(report([...runChecks('.', files), stagingSource('.', [...files, ...untracked]), stagingBuildScripts('.'), guideVersionBump('.')]));
 }

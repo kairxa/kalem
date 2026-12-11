@@ -19,32 +19,30 @@ use zeroize::Zeroizing;
 
 use super::http::PublishHttp;
 use super::state::{self, LocalPublishAccount};
-use crate::core::publish_model::{PublishAccountView, PublishAuthMode, PublishStudioHandoffResult};
 #[cfg(not(target_os = "android"))]
-use crate::net::browser::check_publish_connect;
-use crate::net::browser::{check_studio_handoff, launch_browser};
-use crate::net::secret_store::SecretStore;
+use crate::browser::check_publish_connect;
+use crate::browser::check_studio_handoff;
+use kalem_core::publish_model::{PublishAccountView, PublishAuthMode, PublishStudioHandoffResult};
+use kalem_net::browser::launch_browser;
+use kalem_net::secret_store::SecretStore;
 
-pub(crate) const TOKEN_KEYCHAIN_USER: &str = "kp1-token";
+pub const TOKEN_KEYCHAIN_USER: &str = "kp1-token";
 
-pub(crate) fn load_token(store: &dyn SecretStore) -> Result<Option<Zeroizing<String>>, String> {
+pub fn load_token(store: &dyn SecretStore) -> Result<Option<Zeroizing<String>>, String> {
     store.get(TOKEN_KEYCHAIN_USER).map_err(|e| e.to_string())
 }
 
-pub(crate) fn store_token(
-    store: &dyn SecretStore,
-    token: &Zeroizing<String>,
-) -> Result<(), String> {
+pub fn store_token(store: &dyn SecretStore, token: &Zeroizing<String>) -> Result<(), String> {
     store
         .set(TOKEN_KEYCHAIN_USER, token.as_str())
         .map_err(|e| e.to_string())
 }
 
-pub(crate) fn delete_token(store: &dyn SecretStore) -> Result<(), String> {
+pub fn delete_token(store: &dyn SecretStore) -> Result<(), String> {
     store.delete(TOKEN_KEYCHAIN_USER).map_err(|e| e.to_string())
 }
 
-pub(crate) fn exchange_assertion_and_store(
+pub fn exchange_assertion_and_store(
     http: &PublishHttp,
     store: &dyn SecretStore,
     app_data_dir: &Path,
@@ -67,7 +65,7 @@ pub(crate) fn exchange_assertion_and_store(
     Ok(local)
 }
 
-pub(crate) fn sign_out_fail_closed(
+pub fn sign_out_fail_closed(
     http: &PublishHttp,
     store: &dyn SecretStore,
     app_data_dir: &Path,
@@ -79,7 +77,7 @@ pub(crate) fn sign_out_fail_closed(
     delete_token(store)
 }
 
-pub(crate) fn request_studio_handoff_with_opener(
+pub fn request_studio_handoff_with_opener(
     http: &PublishHttp,
     token: &Zeroizing<String>,
     studio_host: &str,
@@ -99,7 +97,7 @@ pub(crate) fn request_studio_handoff_with_opener(
     })
 }
 
-pub(crate) fn request_studio_handoff(
+pub fn request_studio_handoff(
     http: &PublishHttp,
     token: &Zeroizing<String>,
     studio_host: &str,
@@ -108,7 +106,7 @@ pub(crate) fn request_studio_handoff(
 }
 
 #[must_use]
-pub(crate) fn account_to_view(
+pub fn account_to_view(
     local: &LocalPublishAccount,
     fresh: Option<&AccountSnapshot>,
 ) -> PublishAccountView {
@@ -129,7 +127,7 @@ pub(crate) fn account_to_view(
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
-pub(crate) fn browser_pkce_sign_in_with_opener(
+pub fn browser_pkce_sign_in_with_opener(
     http: &PublishHttp,
     store: &dyn SecretStore,
     app_data_dir: &Path,
@@ -174,7 +172,7 @@ pub(crate) fn browser_pkce_sign_in_with_opener(
 }
 
 #[cfg(any(target_os = "android", target_os = "ios"))]
-pub(crate) fn browser_pkce_sign_in_with_opener(
+pub fn browser_pkce_sign_in_with_opener(
     _http: &PublishHttp,
     _store: &dyn SecretStore,
     _app_data_dir: &Path,

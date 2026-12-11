@@ -114,9 +114,9 @@ jobs:
       - name: cargo clippy (workspace, vectors, ai, sync, sync+ai)
         run: |
           cd src-tauri
-          cargo clippy --locked --lib -p kalem-core -p kalem-ai -p kalem -- -D warnings
+          cargo clippy --locked --lib -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem -- -D warnings
           cargo clippy --locked --lib -p kalem-core --features sync -- -D warnings
-          cargo clippy --locked --all-targets -p kalem-core -p kalem-ai -p kalem -p kalem-sync-engine -p kalem-sync-crypto -- -D warnings
+          cargo clippy --locked --all-targets -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem -p kalem-sync-engine -p kalem-sync-crypto -- -D warnings
           cargo clippy --locked --all-targets -p kalem-core --features sync -- -D warnings
           cargo clippy --locked --all-targets -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors -- -D warnings
           cargo clippy --locked --all-targets -p kalem --features ai -- -D warnings

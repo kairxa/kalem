@@ -14,25 +14,25 @@ use super::plan::{
     CompiledBundle, build_preflight_request, compile_publish_bundle_snapshot,
     extra_node_ids_from_pending, upload_missing_blobs,
 };
-pub(crate) use super::rebase::run_rollback;
+pub use super::rebase::run_rollback;
 use super::rebase::{StaleBaseDecision, best_effort_abort, handle_stale_base};
 use super::state::{self, LocalPublishState, PendingPublishJournal};
-use crate::core::export::publish_html::PublishProjectSnapshot;
+use crate::publish_html::PublishProjectSnapshot;
 #[cfg(test)]
-use crate::core::project::Project;
-use crate::core::publish_model::{
+use kalem_core::project::Project;
+use kalem_core::publish_model::{
     PublishCreateSiteInput, PublishProgressEvent, PublishRunInput, PublishRunOutcome,
     PublishSiteLink, PublishUiError,
 };
 
-pub(crate) fn now_unix_ms() -> i64 {
+pub fn now_unix_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
 }
 
-pub(crate) fn live_url_for(slug: &str, custom_domain: Option<&str>) -> String {
+pub fn live_url_for(slug: &str, custom_domain: Option<&str>) -> String {
     if let Some(domain) = custom_domain.map(str::trim).filter(|d| !d.is_empty()) {
         format!("https://{domain}/")
     } else {
@@ -40,7 +40,7 @@ pub(crate) fn live_url_for(slug: &str, custom_domain: Option<&str>) -> String {
     }
 }
 
-pub(crate) fn ensure_contract_012(http: &PublishHttp) -> Result<(), PublishApiError> {
+pub fn ensure_contract_012(http: &PublishHttp) -> Result<(), PublishApiError> {
     let meta = http.get_meta()?;
     if !contract_supports_snapshot(&meta.contract) {
         return Err(PublishApiError::ContractMismatch {
@@ -50,7 +50,7 @@ pub(crate) fn ensure_contract_012(http: &PublishHttp) -> Result<(), PublishApiEr
     Ok(())
 }
 
-pub(crate) fn refresh_snapshot(
+pub fn refresh_snapshot(
     http: &PublishHttp,
     token: &Zeroizing<String>,
     project_root: &Path,
@@ -60,7 +60,7 @@ pub(crate) fn refresh_snapshot(
     let prev = match state::read_state(project_root) {
         Ok(st) => st.filter(|s| s.site_id == site_id),
         Err(e) => {
-            crate::core::log(&format!(
+            kalem_core::log(&format!(
                 "publish: ignoring unreadable local state during snapshot refresh: {e}"
             ));
             None
@@ -75,7 +75,7 @@ pub(crate) fn refresh_snapshot(
                     existing.etag = etag;
                 }
                 if let Err(e) = state::write_state(project_root, &existing) {
-                    crate::core::log(&format!(
+                    kalem_core::log(&format!(
                         "publish: failed to persist refreshed snapshot cache: {e}"
                     ));
                 }
@@ -86,9 +86,7 @@ pub(crate) fn refresh_snapshot(
                     let fresh =
                         LocalPublishState::from_snapshot(&snapshot, etag, now_unix_ms(), None);
                     if let Err(e) = state::write_state(project_root, &fresh) {
-                        crate::core::log(&format!(
-                            "publish: failed to persist snapshot cache: {e}"
-                        ));
+                        kalem_core::log(&format!("publish: failed to persist snapshot cache: {e}"));
                     }
                     Ok(fresh)
                 }
@@ -101,7 +99,7 @@ pub(crate) fn refresh_snapshot(
             let fresh =
                 LocalPublishState::from_snapshot(&snapshot, etag, now_unix_ms(), prev.as_ref());
             if let Err(e) = state::write_state(project_root, &fresh) {
-                crate::core::log(&format!(
+                kalem_core::log(&format!(
                     "publish: failed to persist updated snapshot cache: {e}"
                 ));
             }
@@ -110,7 +108,7 @@ pub(crate) fn refresh_snapshot(
     }
 }
 
-pub(crate) fn build_site_link(
+pub fn build_site_link(
     binding: &PublishYamlBlock,
     local_state: Option<&LocalPublishState>,
 ) -> PublishSiteLink {
@@ -144,16 +142,16 @@ pub(crate) fn build_site_link(
     }
 }
 
-pub(crate) struct ValidatedCreateSite {
-    pub(crate) slug: String,
-    pub(crate) title: String,
-    pub(crate) author: String,
-    pub(crate) lang: String,
-    pub(crate) kind: String,
-    pub(crate) cover_path: Option<String>,
+pub struct ValidatedCreateSite {
+    pub slug: String,
+    pub title: String,
+    pub author: String,
+    pub lang: String,
+    pub kind: String,
+    pub cover_path: Option<String>,
 }
 
-pub(crate) fn validate_create_site_input(
+pub fn validate_create_site_input(
     input: &PublishCreateSiteInput,
 ) -> Result<ValidatedCreateSite, PublishRunOutcome> {
     let slug = input.slug.trim().to_ascii_lowercase();
@@ -218,7 +216,7 @@ pub(crate) fn validate_create_site_input(
     })
 }
 
-pub(crate) fn create_site_remote(
+pub fn create_site_remote(
     http: &PublishHttp,
     token: &Zeroizing<String>,
     v: &ValidatedCreateSite,
@@ -263,7 +261,7 @@ pub(crate) fn create_site_remote(
     }
 }
 
-pub(crate) fn yaml_block_for_new_site(
+pub fn yaml_block_for_new_site(
     site: &SiteSummary,
     v: &ValidatedCreateSite,
     input: &PublishCreateSiteInput,
@@ -293,7 +291,7 @@ pub(crate) fn yaml_block_for_new_site(
 }
 
 #[cfg(test)]
-pub(crate) fn create_site_and_publish(
+pub fn create_site_and_publish(
     http: &PublishHttp,
     token: &Zeroizing<String>,
     project: &mut Project,
@@ -342,7 +340,7 @@ fn try_adopt_lost_201_draft(
 }
 
 #[cfg(test)]
-pub(crate) fn run_publish(
+pub fn run_publish(
     http: &PublishHttp,
     token: &Zeroizing<String>,
     project: &mut Project,
@@ -363,7 +361,7 @@ pub(crate) fn run_publish(
 
 fn input_has_unapplied_work(
     local_state: &LocalPublishState,
-    book_meta: &crate::core::publish_model::PublishBookMeta,
+    book_meta: &kalem_core::publish_model::PublishBookMeta,
     bundle: &CompiledBundle,
     input: &PublishRunInput,
 ) -> bool {
@@ -385,7 +383,7 @@ fn new_journal_for_input(
     root: &Path,
     site_id: &str,
     local_state: &LocalPublishState,
-    book_meta: &crate::core::publish_model::PublishBookMeta,
+    book_meta: &kalem_core::publish_model::PublishBookMeta,
     bundle: &CompiledBundle,
     input: &PublishRunInput,
 ) -> Result<PendingPublishJournal, PublishRunOutcome> {
@@ -407,7 +405,7 @@ fn new_journal_for_input(
     Ok(j)
 }
 
-pub(crate) fn run_publish_snapshot(
+pub fn run_publish_snapshot(
     http: &PublishHttp,
     token: &Zeroizing<String>,
     snap: &PublishProjectSnapshot,
@@ -451,7 +449,7 @@ pub(crate) fn run_publish_snapshot(
             };
         }
         Err(e) => {
-            crate::core::log(&format!(
+            kalem_core::log(&format!(
                 "publish: ignoring unreadable local state cache before refresh: {e}"
             ));
             None
@@ -981,14 +979,14 @@ fn finish_publish_state(
             }
         }
         if let Err(e) = state::write_state(project_root, &fresh) {
-            crate::core::log(&format!(
+            kalem_core::log(&format!(
                 "publish: failed to persist post-commit state cache: {e}"
             ));
         }
     }
 }
 
-pub(crate) fn new_client_release_id() -> String {
+pub fn new_client_release_id() -> String {
     let mut bytes = [0u8; 12];
     rand::rng().fill_bytes(&mut bytes);
     let mut out = String::from("rel_");
@@ -999,7 +997,7 @@ pub(crate) fn new_client_release_id() -> String {
     out
 }
 
-pub(crate) fn ui_error(code: &str, message: &str, hard_stop: bool) -> PublishUiError {
+pub fn ui_error(code: &str, message: &str, hard_stop: bool) -> PublishUiError {
     PublishUiError {
         code: code.to_string(),
         message: message.to_string(),
@@ -1009,10 +1007,7 @@ pub(crate) fn ui_error(code: &str, message: &str, hard_stop: bool) -> PublishUiE
     }
 }
 
-pub(crate) fn api_error_to_ui(
-    err: &PublishApiError,
-    chapter_titles: Vec<String>,
-) -> PublishUiError {
+pub fn api_error_to_ui(err: &PublishApiError, chapter_titles: Vec<String>) -> PublishUiError {
     let hard_stop = matches!(
         err,
         PublishApiError::Api { code, .. } if code.is_hard_stop()

@@ -263,7 +263,7 @@ def scan_file_lines(root: Path) -> dict[str, int]:
             if count > SVELTE_LINE_CAP:
                 over_cap[rel] = count
 
-    for rel_dir in ("src-tauri/src", "crates/kalem-core/src", "crates/kalem-ai/src"):
+    for rel_dir in ("src-tauri/src", "crates/kalem-core/src", "crates/kalem-ai/src", "crates/kalem-net/src", "crates/kalem-publish/src"):
         rust_root = root / rel_dir
         if not rust_root.is_dir():
             continue

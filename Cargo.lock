@@ -3427,9 +3427,10 @@ dependencies = [
  "json-patch",
  "kalem-ai",
  "kalem-core",
+ "kalem-net",
+ "kalem-publish",
  "kalem-publish-client",
  "kalem-sync-engine",
- "keyring",
  "libc",
  "log",
  "ndk-context",
@@ -3439,11 +3440,9 @@ dependencies = [
  "regex",
  "reqwest",
  "rustls",
- "rustls-platform-verifier",
  "semver",
  "serde",
  "serde_json",
- "similar 3.2.0",
  "socket2",
  "tauri",
  "tauri-build",
@@ -3558,6 +3557,39 @@ dependencies = [
  "tokio",
  "url",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "kalem-net"
+version = "0.1.0-beta.1"
+dependencies = [
+ "blake3",
+ "kalem-core",
+ "keyring",
+ "rustls",
+ "rustls-platform-verifier",
+ "windows-sys 0.61.2",
+ "zeroize",
+]
+
+[[package]]
+name = "kalem-publish"
+version = "0.1.0-beta.1"
+dependencies = [
+ "base64 0.22.1",
+ "blake3",
+ "image",
+ "kalem-core",
+ "kalem-net",
+ "kalem-publish-client",
+ "rand 0.10.3",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "similar 3.2.0",
+ "tempfile",
+ "url",
+ "zeroize",
 ]
 
 [[package]]

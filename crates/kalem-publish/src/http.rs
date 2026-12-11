@@ -19,7 +19,7 @@ use serde::Serialize;
 use zeroize::Zeroizing;
 
 #[derive(Debug, Clone)]
-pub(crate) enum SnapshotFetchResult {
+pub enum SnapshotFetchResult {
     Modified {
         snapshot: Box<SiteSnapshotResponse>,
         etag: Option<String>,
@@ -29,14 +29,14 @@ pub(crate) enum SnapshotFetchResult {
     },
 }
 
-pub(crate) struct PublishHttp {
+pub struct PublishHttp {
     base: String,
     client: Client,
     user_agent: String,
 }
 
 impl PublishHttp {
-    pub(crate) fn new(base: impl Into<String>) -> Self {
+    pub fn new(base: impl Into<String>) -> Self {
         let base_str = base.into().trim_end_matches('/').to_string();
         let client = build_client(Duration::from_secs(15), Duration::from_secs(60));
         let user_agent = format!("kalem/{} ({})", env!("CARGO_PKG_VERSION"), platform_name());
@@ -69,7 +69,7 @@ impl PublishHttp {
         r
     }
 
-    pub(crate) fn get_meta(&self) -> Result<MetaResponse, PublishApiError> {
+    pub fn get_meta(&self) -> Result<MetaResponse, PublishApiError> {
         let resp = self
             .apply_common_headers(self.client.get(self.url("/v1/meta")), None)
             .send()
@@ -77,7 +77,7 @@ impl PublishHttp {
         parse_json_response(resp, MAX_JSON_RESPONSE_BYTES)
     }
 
-    pub(crate) fn auth_exchange(
+    pub fn auth_exchange(
         &self,
         assertion: &Zeroizing<String>,
         code_verifier: Option<&Zeroizing<String>>,
@@ -110,7 +110,7 @@ impl PublishHttp {
         parse_json_secret_response(resp, MAX_JSON_RESPONSE_BYTES)
     }
 
-    pub(crate) fn auth_sign_out(&self, token: &Zeroizing<String>) -> Result<(), PublishApiError> {
+    pub fn auth_sign_out(&self, token: &Zeroizing<String>) -> Result<(), PublishApiError> {
         let resp = self
             .apply_common_headers(
                 self.client
@@ -133,7 +133,7 @@ impl PublishHttp {
         ))
     }
 
-    pub(crate) fn auth_studio_code(
+    pub fn auth_studio_code(
         &self,
         token: &Zeroizing<String>,
     ) -> Result<StudioCodeResponse, PublishApiError> {
@@ -147,7 +147,7 @@ impl PublishHttp {
         parse_json_secret_response(resp, MAX_JSON_RESPONSE_BYTES)
     }
 
-    pub(crate) fn get_account(
+    pub fn get_account(
         &self,
         token: &Zeroizing<String>,
     ) -> Result<AccountSnapshot, PublishApiError> {
@@ -159,7 +159,7 @@ impl PublishHttp {
         Ok(wrapped.account)
     }
 
-    pub(crate) fn list_sites(
+    pub fn list_sites(
         &self,
         token: &Zeroizing<String>,
     ) -> Result<Vec<SiteSummary>, PublishApiError> {
@@ -171,7 +171,7 @@ impl PublishHttp {
         Ok(wrapped.sites)
     }
 
-    pub(crate) fn create_site(
+    pub fn create_site(
         &self,
         token: &Zeroizing<String>,
         req: &CreateSiteRequest,
@@ -188,7 +188,7 @@ impl PublishHttp {
         Ok(wrapped.site)
     }
 
-    pub(crate) fn get_snapshot(
+    pub fn get_snapshot(
         &self,
         token: &Zeroizing<String>,
         site_id: &str,
@@ -221,7 +221,7 @@ impl PublishHttp {
         })
     }
 
-    pub(crate) fn preflight_release_raw(
+    pub fn preflight_release_raw(
         &self,
         token: &Zeroizing<String>,
         site_id: &str,
@@ -241,7 +241,7 @@ impl PublishHttp {
         parse_json_response(resp, MAX_SNAPSHOT_RESPONSE_BYTES)
     }
 
-    pub(crate) fn put_blob_once(
+    pub fn put_blob_once(
         &self,
         token: &Zeroizing<String>,
         site_id: &str,
@@ -278,7 +278,7 @@ impl PublishHttp {
         ))
     }
 
-    pub(crate) fn put_blob_with_retry(
+    pub fn put_blob_with_retry(
         &self,
         token: &Zeroizing<String>,
         site_id: &str,
@@ -301,7 +301,7 @@ impl PublishHttp {
         }
     }
 
-    pub(crate) fn commit_release(
+    pub fn commit_release(
         &self,
         token: &Zeroizing<String>,
         site_id: &str,
@@ -320,7 +320,7 @@ impl PublishHttp {
         parse_json_response(resp, MAX_JSON_RESPONSE_BYTES)
     }
 
-    pub(crate) fn abort_release(
+    pub fn abort_release(
         &self,
         token: &Zeroizing<String>,
         site_id: &str,
@@ -349,7 +349,7 @@ impl PublishHttp {
         ))
     }
 
-    pub(crate) fn rollback_site(
+    pub fn rollback_site(
         &self,
         token: &Zeroizing<String>,
         site_id: &str,
@@ -371,7 +371,7 @@ impl PublishHttp {
         parse_json_response(resp, MAX_JSON_RESPONSE_BYTES)
     }
 
-    pub(crate) fn unpublish_site(
+    pub fn unpublish_site(
         &self,
         token: &Zeroizing<String>,
         site_id: &str,
@@ -389,7 +389,7 @@ impl PublishHttp {
         Ok(wrapped.site)
     }
 
-    pub(crate) fn delete_site(
+    pub fn delete_site(
         &self,
         token: &Zeroizing<String>,
         site_id: &str,
@@ -418,9 +418,9 @@ impl PublishHttp {
 }
 
 fn build_client(connect_timeout: Duration, timeout: Duration) -> Client {
-    crate::core::research::net::install_crypto_provider();
+    kalem_core::research::net::install_crypto_provider();
     Client::builder()
-        .tls_backend_preconfigured(crate::net::tls::client_config())
+        .tls_backend_preconfigured(kalem_net::tls::client_config())
         .connect_timeout(connect_timeout)
         .timeout(timeout)
         .tcp_keepalive(Duration::from_secs(30))

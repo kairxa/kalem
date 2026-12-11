@@ -82,8 +82,8 @@ real_disk_timing() {
   run_cargo_test_nonzero "real-disk timing (kalem)" cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 --nocapture timing_tests::real_disk::
 }
 
-BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-(core|sync-engine|sync-crypto)/Cargo\.toml|crates/kalem-(ai|installer)/|\.cargo/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|scripts/(build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-staging\.sh|build-receipt\.ts|web-build\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
-ANDROID_PATHS='^(src-tauri/(gen/android/|src/mobile/|tauri\.android\.conf\.json$)|crates/kalem-core/src/platform\.rs$|scripts/(android-[^/]+|web-build\.ts|build-android\.sh|sign-android\.sh|check-android[^/]+)$)'
+BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-(core|net|publish|sync-engine|sync-crypto)/Cargo\.toml|crates/kalem-(ai|installer)/|\.cargo/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|scripts/(build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-staging\.sh|build-receipt\.ts|web-build\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
+ANDROID_PATHS='^(src-tauri/(gen/android/|src/mobile/|tauri\.android\.conf\.json$)|crates/kalem-core/src/platform\.rs$|crates/kalem-net/|scripts/(android-[^/]+|web-build\.ts|build-android\.sh|sign-android\.sh|check-android[^/]+)$)'
 android_paths_changed() {
   local changed
   changed=$({ git diff --name-only --no-renames HEAD -- . && git ls-files -o --exclude-standard; }) || return 0
@@ -1036,15 +1036,15 @@ inputs_of() {
         src-tauri/src/sync src-tauri/src/commands \
         docs/sync-engine-map.md docs/sync-oracle-excuses.md clippy.toml "$SELF" ;;
     "cargo fmt --check")
-      printf '%s\n' src-tauri crates/kalem-core crates/kalem-ai crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer package.json src/lib/ipc/sync-args.json "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-ai crates/kalem-net crates/kalem-publish crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer package.json src/lib/ipc/sync-args.json "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
     "cargo clippy"|"cargo clippy (Windows)")
-      printf '%s\n' src-tauri crates/kalem-core crates/kalem-ai crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer package.json src/lib/ipc/sync-args.json scripts/clippy-matrix.sh "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-ai crates/kalem-net crates/kalem-publish crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer package.json src/lib/ipc/sync-args.json scripts/clippy-matrix.sh "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' ;;
     "cargo clippy (Android)")
-      printf '%s\n' src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src/lib/ipc/sync-args.json scripts/check-android.sh \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-net crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src/lib/ipc/sync-args.json scripts/check-android.sh \
         scripts/android-env.sh scripts/disk-guard.sh "$SELF" ':(glob)crates/*' ':(exclude)src-tauri/gen/android' \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "android gradle")
-      printf '%s\n' src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client scripts/check-android.sh scripts/android-env.sh \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-net crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client scripts/check-android.sh scripts/android-env.sh \
         scripts/disk-guard.sh scripts/check-android-backup.py scripts/check-android-config.ts scripts/android-version.ts "$SELF" \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "cargo test"|"cargo test --features ai"|"ts-rs types clean")
@@ -1052,23 +1052,23 @@ inputs_of() {
         src/lib/research/opens.ts src/dev/sync-fixtures.json \
         e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)src-tauri/src/sync' ':(exclude)src-tauri/src/commands/sync.rs' \
-        ':(exclude)src-tauri/src/publish' ':(exclude)src-tauri/src/commands/publish.rs' ;;
+        ':(exclude)src-tauri/src/commands/publish.rs' ;;
     "cargo test (publish)")
-      printf '%s\n' src-tauri crates/kalem-core crates/kalem-publish-client src/lib/ipc/types package.json \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-net crates/kalem-publish crates/kalem-publish-client src/lib/ipc/types package.json \
         src/lib/research/opens.ts e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)src-tauri/src/sync' ':(exclude)src-tauri/src/commands/sync.rs' ;;
     "cargo test (engine)")
       printf '%s\n' crates/kalem-sync-engine crates/kalem-sync-crypto src-tauri/Cargo.toml "$SELF" ;;
     "cargo test (sync)")
-      printf '%s\n' src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-net crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
         src/lib/research/opens.ts src/lib/ipc/sync-args.json src/dev/sync-fixtures.json \
         src/dev/sync-state-fixtures.json src/dev/sync-transcripts src/dev/sync-strength.json e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' ;;
     "no openssl"|"updater deps")
-      printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-core crates/kalem-ai crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer \
+      printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-core crates/kalem-ai crates/kalem-net crates/kalem-publish crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer \
         .cargo/config.toml "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "no-AI deps")
-      printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-core crates/kalem-ai crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client \
-        src-tauri/src/sync src-tauri/src/commands/sync.rs src-tauri/src/publish src-tauri/src/commands/publish.rs \
+      printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-core crates/kalem-ai crates/kalem-net crates/kalem-publish crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client \
+        src-tauri/src/sync src-tauri/src/commands/sync.rs src-tauri/src/commands/publish.rs \
         .cargo/config.toml "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "sans-IO sync")
       printf '%s\n' crates/kalem-sync-engine crates/kalem-sync-crypto src-tauri/Cargo.toml "$SELF" ;;
@@ -1076,7 +1076,7 @@ inputs_of() {
       printf '%s\n' crates/kalem-sync-engine crates/kalem-sync-crypto src-tauri/Cargo.toml "$SELF" \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "no-sync deps")
-      printf '%s\n' crates/kalem-core crates/kalem-ai crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src-tauri/Cargo.toml scripts/build-win.sh scripts/build-stub-win.sh \
+      printf '%s\n' crates/kalem-core crates/kalem-ai crates/kalem-net crates/kalem-publish crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src-tauri/Cargo.toml scripts/build-win.sh scripts/build-stub-win.sh \
         scripts/build-linux.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts \
         ':(glob)src-tauri/[tT]auri*' "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "svelte-check")
@@ -1101,7 +1101,7 @@ inputs_of() {
         tools/packs/id-grammar-rules.json design-demos/3-designer.html vite.config.ts \
         svelte.config.js tsconfig.json package.json bun.lock "$SELF" ;;
     "i18n lint")
-      printf '%s\n' scripts src src-tauri/src crates/kalem-core/src crates/kalem-ai/src src-tauri/resources src-tauri/tests/fixtures src-tauri/tauri.conf.json src-tauri/gen/android/gradle/wrapper \
+      printf '%s\n' scripts src src-tauri/src crates/kalem-core/src crates/kalem-ai/src crates/kalem-net/src crates/kalem-publish/src src-tauri/resources src-tauri/tests/fixtures src-tauri/tauri.conf.json src-tauri/gen/android/gradle/wrapper \
         e2e/real/startup.js e2e/affected-specs.ts e2e/risk-order.ts e2e/shadow-result.ts \
         crates/kalem-sync-engine/src/lib.rs crates/kalem-sync-crypto .oxlintrc.json tsconfig.json package.json bun.lock "$SELF" ;;
     "names dataset")
@@ -1110,12 +1110,12 @@ inputs_of() {
       printf '%s\n' src-tauri crates/kalem-core crates/kalem-ai crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
         src/lib/research/opens.ts src/dev/sync-fixtures.json e2e/fixtures/images "$SELF" \
         ':(exclude)src-tauri/gen/android' ':(exclude)src-tauri/src/sync' ':(exclude)src-tauri/src/commands/sync.rs' \
-        ':(exclude)src-tauri/src/publish' ':(exclude)src-tauri/src/commands/publish.rs' ;;
+        ':(exclude)src-tauri/src/commands/publish.rs' ;;
     "timing tests (Rust: sync)")
-      printf '%s\n' src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
+      printf '%s\n' src-tauri crates/kalem-core crates/kalem-net crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
         src/lib/research/opens.ts src/lib/ipc/sync-args.json src/dev/sync-fixtures.json \
         src/dev/sync-state-fixtures.json src/dev/sync-transcripts src/dev/sync-strength.json e2e/fixtures/images "$SELF" \
-        ':(exclude)src-tauri/gen/android' ':(exclude)src-tauri/src/publish' ':(exclude)src-tauri/src/commands/publish.rs' ;;
+        ':(exclude)src-tauri/gen/android' ':(exclude)src-tauri/src/commands/publish.rs' ;;
     "exe + setup exist")
       # the ls of the flavour outputs is inline here (it judges build outputs through files_id,
       # not the tree, but keeps the fail-safe defaults like every narrowed set)
@@ -1148,15 +1148,15 @@ inputs_of() {
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "staging build order")
       printf '%s\n' scripts/build-staging.sh scripts/build-receipt.ts scripts/disk-guard.sh scripts/check-noai.ts scripts/release.ts \
-        src-tauri crates/kalem-core crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src/lib/ipc/sync-args.json "$SELF" \
+        src-tauri crates/kalem-core crates/kalem-net crates/kalem-publish crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src/lib/ipc/sync-args.json "$SELF" \
         ':(exclude)src-tauri/gen/android' ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "build-win")
       printf '%s\n' scripts/build-win.sh scripts/build-stub-win.sh scripts/build-receipt.ts scripts/web-build.ts crates/kalem-installer \
-        src public index.html src-tauri crates/kalem-core crates/kalem-ai crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client vite.config.ts \
+        src public index.html src-tauri crates/kalem-core crates/kalem-ai crates/kalem-net crates/kalem-publish crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client vite.config.ts \
         svelte.config.js tsconfig.json package.json bun.lock "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "build-linux")
-      printf '%s\n' src public index.html src-tauri crates/kalem-core crates/kalem-ai crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client vite.config.ts \
+      printf '%s\n' src public index.html src-tauri crates/kalem-core crates/kalem-ai crates/kalem-net crates/kalem-publish crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client vite.config.ts \
         svelte.config.js tsconfig.json package.json bun.lock scripts/build-linux.sh scripts/build-receipt.ts scripts/web-build.ts \
         scripts/disk-guard.sh "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
@@ -1786,6 +1786,14 @@ for f in rs_files:
         manifest = 'crates/kalem-ai'
         inc_steps = 'cargo test|cargo test --features ai|timing tests (Rust: core)|cargo clippy'
         md_steps = 'cargo test|cargo test --features ai|timing tests (Rust: core)'
+    elif f.startswith('crates/kalem-net/'):
+        manifest = 'crates/kalem-net'
+        inc_steps = 'cargo test (publish)|cargo test (sync)|timing tests (Rust: sync)|cargo clippy'
+        md_steps = 'cargo test (publish)|cargo test (sync)|timing tests (Rust: sync)'
+    elif f.startswith('crates/kalem-publish/'):
+        manifest = 'crates/kalem-publish'
+        inc_steps = 'cargo test (publish)|cargo clippy'
+        md_steps = 'cargo test (publish)'
     elif f.startswith('crates/kalem-publish-client/'):
         manifest = 'crates/kalem-publish-client'
         inc_steps = 'cargo test (publish)|cargo clippy'
@@ -1796,7 +1804,7 @@ for f in rs_files:
         manifest = 'src-tauri'
         inc_steps = 'cargo test (sync)|timing tests (Rust: sync)|cargo clippy'
         md_steps = 'cargo test (sync)|timing tests (Rust: sync)'
-    elif f.startswith('src-tauri/src/publish/') or f == 'src-tauri/src/commands/publish.rs':
+    elif f == 'src-tauri/src/commands/publish.rs':
         manifest = 'src-tauri'
         inc_steps = 'cargo test (publish)|cargo clippy'
         md_steps = 'cargo test (publish)'
@@ -2082,8 +2090,8 @@ design-demos/3-designer.html
 src-tauri/src/a.rs
 src-tauri/gen/android/app/build.gradle.kts
 src-tauri/src/sync/hosted_fake/floor-count
-src-tauri/src/publish/mod.rs
-src-tauri/src/net/tls.rs
+crates/kalem-publish/src/lib.rs
+crates/kalem-net/src/tls.rs
 src-tauri/src/core/guide.rs
 crates/kalem-core/Cargo.toml
 crates/kalem-core/src/lib.rs
@@ -2295,9 +2303,11 @@ FILES
   t_round crates/kalem-sync-crypto/Cargo.toml "sans-IO sync" "names dataset"
   t_round crates/kalem-publish-client/src/lib.rs "cargo clippy" "names dataset"
   t_round crates/kalem-publish-client/src/lib.rs "cargo test (publish)" "cargo test" "cargo test --features ai" "ts-rs types clean" "timing tests (Rust: core)" "timing tests (Rust: sync)" "names dataset"
-  t_round src-tauri/src/publish/mod.rs "cargo test (publish)" "cargo test" "cargo test --features ai" "timing tests (Rust: core)" "timing tests (Rust: sync)"
+  t_round crates/kalem-publish/src/lib.rs "cargo test (publish)" "cargo test" "cargo test --features ai" "timing tests (Rust: core)" "timing tests (Rust: sync)"
   t_round crates/kalem-installer/src/main.rs "cargo test" "timing tests (Rust: core)" "timing tests (Rust: sync)" "names dataset"
-  t_round src-tauri/src/net/tls.rs "cargo clippy" "no openssl"
+  t_round crates/kalem-net/src/tls.rs "cargo clippy" "names dataset"
+  t_round crates/kalem-net/src/tls.rs "cargo test (publish)" "cargo test"
+  t_round crates/kalem-net/src/tls.rs "cargo test (sync)" "cargo test"
   t_round scripts/build-win.sh "no-sync deps" "sans-IO sync"
   t_round scripts/build-mac.sh "no-sync deps" "names dataset"
   t_round scripts/release.ts "no-sync deps" "names dataset"
@@ -3918,7 +3928,11 @@ timing_prebuild_start() {
 }
 regenerated="$logs/.types-regenerated"
 cargo_test_publish_cmd() {
-  (cd src-tauri && cargo test -p kalem-publish-client && cargo check -p kalem-publish-client --target wasm32-unknown-unknown && cargo test -p kalem --features publish --lib -- core::export::publish_ publish:: core::guide::tests:: net::)
+  run_cargo_test_nonzero "cargo test (kalem-publish-client)" cargo test -p kalem-publish-client &&
+    (cd src-tauri && cargo check -p kalem-publish-client --target wasm32-unknown-unknown) &&
+    run_cargo_test_nonzero "cargo test (kalem-net)" cargo test -p kalem-net &&
+    run_cargo_test_nonzero "cargo test (kalem-publish)" cargo test -p kalem-publish &&
+    run_cargo_test_nonzero "cargo test (kalem publish guide)" cargo test -p kalem --features publish --lib -- core::guide::tests::
 }
 sync_wasm32_cmd() {
   (cd src-tauri && cargo check --target wasm32-unknown-unknown -p kalem-sync-engine -p kalem-sync-crypto)
@@ -4017,7 +4031,7 @@ no_ai_deps() {
       fi
     done
   done
-  local scan_paths=(src-tauri/src/sync src-tauri/src/commands/sync.rs src-tauri/src/publish src-tauri/src/commands/publish.rs)
+  local scan_paths=(src-tauri/src/sync src-tauri/src/commands/sync.rs crates/kalem-net/src crates/kalem-publish/src src-tauri/src/commands/publish.rs)
   local sp
   for sp in "${scan_paths[@]}"; do
     if [ ! -e "$sp" ]; then
@@ -4086,7 +4100,7 @@ no_sync_deps() {
       if ! out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
         echo "cargo tree failed ($target, features: ${features:-default}):"; echo "$out"; bad=1; continue
       fi
-      for crate in kalem-sync-engine kalem-sync-crypto kalem-publish-client argon2 chacha20poly1305 zxcvbn tungstenite jni ndk-context; do
+      for crate in kalem-sync-engine kalem-sync-crypto kalem-publish-client kalem-net kalem-publish argon2 chacha20poly1305 zxcvbn tungstenite jni ndk-context; do
         if grep -q "^$crate v" <<<"$out"; then
           echo "FOUND $crate in the ${features:-default} $target graph (sync/publish/android-only crates must stay out of desktop shipped builds)"
           bad=1
@@ -4117,7 +4131,7 @@ no_sync_deps() {
     if ! out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
       echo "cargo tree failed ($target, features: sync):"; echo "$out"; bad=1; continue
     fi
-    for crate in jni ndk-context; do
+    for crate in kalem-publish kalem-publish-client jni ndk-context; do
       if grep -q "^$crate v" <<<"$out"; then
         echo "FOUND $crate in the sync $target graph (android-only crates must stay out of desktop graphs)"
         bad=1

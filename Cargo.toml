@@ -6,7 +6,7 @@
 # `crates/xbuild-spike` stays standalone, with its own lockfile and target.
 [workspace]
 resolver = "3"
-members = ["src-tauri", "crates/kalem-core", "crates/kalem-ai", "crates/kalem-sync-engine", "crates/kalem-sync-crypto", "crates/kalem-publish-client", "crates/kalem-installer"]
+members = ["src-tauri", "crates/kalem-core", "crates/kalem-ai", "crates/kalem-net", "crates/kalem-publish", "crates/kalem-sync-engine", "crates/kalem-sync-crypto", "crates/kalem-publish-client", "crates/kalem-installer"]
 exclude = ["crates/xbuild-spike", "tools/packs/harper-wasm"]
 
 [workspace.package]

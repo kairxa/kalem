@@ -1,16 +1,13 @@
 use std::collections::HashMap;
-#[cfg(feature = "publish")]
-use std::sync::Arc;
 use std::sync::Mutex;
 
 use zeroize::Zeroizing;
 
-use crate::core::{Error, Result};
+use kalem_core::{Error, Result};
 
 pub const SHIPPED_IDENTIFIER: &str = "ink.kalem";
 
-#[cfg(feature = "sync")]
-pub(crate) const STAGING_IDENTIFIER: &str = "ink.kalem.staging";
+pub const STAGING_IDENTIFIER: &str = "ink.kalem.staging";
 
 #[must_use]
 pub fn service_for(
@@ -50,7 +47,7 @@ pub trait SecretStore: Send + Sync {
     fn delete(&self, user: &str) -> Result<()>;
 }
 
-pub(crate) fn keychain_err(what: &str, e: impl std::fmt::Display) -> Error {
+pub fn keychain_err(what: &str, e: impl std::fmt::Display) -> Error {
     let hint = if cfg!(target_os = "linux") {
         " (ensure a Secret Service daemon such as GNOME Keyring or KWallet is running)"
     } else {
@@ -193,31 +190,20 @@ impl SecretStore for AndroidKeyStore {
 
     fn get(&self, user: &str) -> Result<Option<Zeroizing<String>>> {
         let user = self.scoped_user(user);
-        crate::mobile::keystore_get(&self.service, &user).map_err(|e| keychain_err("read", e))
+        let bridge = crate::android::bridge().map_err(|e| keychain_err("read", e))?;
+        (bridge.keystore_get)(&self.service, &user).map_err(|e| keychain_err("read", e))
     }
 
     fn set(&self, user: &str, secret: &str) -> Result<()> {
         let user = self.scoped_user(user);
-        crate::mobile::keystore_set(&self.service, &user, secret)
-            .map_err(|e| keychain_err("write", e))
+        let bridge = crate::android::bridge().map_err(|e| keychain_err("write", e))?;
+        (bridge.keystore_set)(&self.service, &user, secret).map_err(|e| keychain_err("write", e))
     }
 
     fn delete(&self, user: &str) -> Result<()> {
         let user = self.scoped_user(user);
-        crate::mobile::keystore_delete(&self.service, &user).map_err(|e| keychain_err("delete", e))
-    }
-}
-
-#[must_use]
-#[cfg(feature = "publish")]
-pub(crate) fn platform_secret_store(service: &str) -> Arc<dyn SecretStore> {
-    #[cfg(target_os = "android")]
-    {
-        Arc::new(AndroidKeyStore::new(service))
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        Arc::new(KeyringStore::new(service))
+        let bridge = crate::android::bridge().map_err(|e| keychain_err("delete", e))?;
+        (bridge.keystore_delete)(&self.service, &user).map_err(|e| keychain_err("delete", e))
     }
 }
 

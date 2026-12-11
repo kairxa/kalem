@@ -1,6 +1,4 @@
 pub use kalem_core::export::*;
 
 #[cfg(feature = "publish")]
-pub mod publish_assets;
-#[cfg(feature = "publish")]
-pub mod publish_html;
+pub use kalem_publish::{publish_assets, publish_html};

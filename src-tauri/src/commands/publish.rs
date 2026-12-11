@@ -13,10 +13,10 @@ use crate::core::publish_model::{
     PublishStudioHandoffResult, PublishUpdateMetaInput,
 };
 use crate::core::{Error, IpcError, events};
-use crate::net::browser::{check_published_site, launch_browser};
-use crate::net::secret_store::platform_secret_store;
+use crate::net::browser::launch_browser;
+use crate::publish::browser::check_published_site;
 use crate::publish::http::PublishHttp;
-use crate::publish::{auth, config, engine, state};
+use crate::publish::{auth, config, engine, platform_secret_store, state};
 
 static ACTIVE_BOOK_OPS: LazyLock<Mutex<HashSet<PathBuf>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));

@@ -1,0 +1,21 @@
+[package]
+name = "kalem-net"
+version.workspace = true
+description = "Shared TLS, secret store, and browser launcher utilities for Kalem"
+license = "GPL-3.0-or-later"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+kalem-core = { path = "../kalem-core" }
+blake3 = "=1.8.7"
+zeroize = "=1.9.1"
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+keyring = "=4.2.0"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rustls-platform-verifier = "=0.7.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

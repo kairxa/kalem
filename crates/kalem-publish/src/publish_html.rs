@@ -8,11 +8,11 @@ use kalem_publish_client::sha256_hex;
 use kalem_publish_client::slug::{is_valid_strict_https_url, slugify_node_title};
 use kalem_publish_client::wire::ManifestAsset;
 
-use super::ir::{self, Block, Inline, Note};
-use super::publish_assets::{AssetRefusal, SanitizedAsset, sanitize_raster_asset};
-use crate::core::fs::ProjectFs;
-use crate::core::model::{BinderNode, NodeKind};
-use crate::core::project::Project;
+use crate::publish_assets::{AssetRefusal, SanitizedAsset, sanitize_raster_asset};
+use kalem_core::export::ir::{self, Block, Inline, Note};
+use kalem_core::fs::ProjectFs;
+use kalem_core::model::{BinderNode, NodeKind};
+use kalem_core::project::Project;
 
 pub const PUBLISH_COMPILER_VERSION: u32 = 1;
 
@@ -48,13 +48,13 @@ pub struct PublishPlan {
 #[derive(Debug, Clone)]
 pub struct PublishProjectSnapshot {
     pub root: PathBuf,
-    pub project_file: crate::core::project::format::ProjectFile,
+    pub project_file: kalem_core::project::format::ProjectFile,
     pub plan: PublishPlan,
     pub scene_docs: HashMap<String, (String, String)>,
 }
 
 impl PublishProjectSnapshot {
-    pub fn from_project(project: &Project) -> crate::core::Result<Self> {
+    pub fn from_project(project: &Project) -> kalem_core::Result<Self> {
         project.project_snapshot_with(|root, project_file, manuscript, read_doc| {
             let plan = PublishPlan::from_manuscript(manuscript);
             let mut scene_docs = HashMap::new();
@@ -76,7 +76,7 @@ impl PublishProjectSnapshot {
 }
 
 impl PublishPlan {
-    pub fn build(project: &mut Project) -> crate::core::Result<Self> {
+    pub fn build(project: &mut Project) -> kalem_core::Result<Self> {
         Ok(Self::from_manuscript(&project.binder_tree()?.manuscript))
     }
 

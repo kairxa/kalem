@@ -3,13 +3,13 @@ use kalem_publish_client::wire::{SiteMetadata, SupportLink};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 
-use crate::core::project::Project;
-use crate::core::project::format::ProjectFile;
-use crate::core::publish_model::{PublishBookMeta, PublishSupportLink, PublishUpdateMetaInput};
-use crate::core::{Error, Result};
+use kalem_core::project::Project;
+use kalem_core::project::format::ProjectFile;
+use kalem_core::publish_model::{PublishBookMeta, PublishSupportLink, PublishUpdateMetaInput};
+use kalem_core::{Error, Result};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct PublishYamlBlock {
+pub struct PublishYamlBlock {
     pub site_id: String,
     pub slug: String,
     pub kind: String,
@@ -28,12 +28,12 @@ pub(crate) struct PublishYamlBlock {
     pub cover_path: Option<String>,
 }
 
-pub(crate) fn read_binding(file: &ProjectFile) -> Option<PublishYamlBlock> {
+pub fn read_binding(file: &ProjectFile) -> Option<PublishYamlBlock> {
     let val = file.extra.get("publish")?;
     serde_json::from_value(val.clone()).ok()
 }
 
-pub(crate) fn read_book_meta(file: &ProjectFile) -> PublishBookMeta {
+pub fn read_book_meta(file: &ProjectFile) -> PublishBookMeta {
     let binding = read_binding(file);
     let author = file
         .extra
@@ -71,7 +71,7 @@ pub(crate) fn read_book_meta(file: &ProjectFile) -> PublishBookMeta {
     }
 }
 
-pub(crate) fn write_binding(
+pub fn write_binding(
     project: &mut Project,
     block: &PublishYamlBlock,
     title: Option<&str>,
@@ -91,13 +91,13 @@ pub(crate) fn write_binding(
     })
 }
 
-pub(crate) fn clear_binding(project: &mut Project) -> Result<()> {
+pub fn clear_binding(project: &mut Project) -> Result<()> {
     project.publish_update_project_file(|file| {
         file.extra.remove("publish");
     })
 }
 
-pub(crate) fn apply_meta_patch(
+pub fn apply_meta_patch(
     project: &mut Project,
     patch: &PublishUpdateMetaInput,
 ) -> Result<PublishBookMeta> {
@@ -197,7 +197,7 @@ pub(crate) fn apply_meta_patch(
 }
 
 #[must_use]
-pub(crate) fn to_wire_metadata(
+pub fn to_wire_metadata(
     meta: &PublishBookMeta,
     remote_live_meta: Option<&SiteMetadata>,
     local_cover_hash: Option<String>,
@@ -250,7 +250,7 @@ pub(crate) fn to_wire_metadata(
     }
 }
 
-pub(crate) fn validate_relative_cover_path(raw: &str) -> Result<String> {
+pub fn validate_relative_cover_path(raw: &str) -> Result<String> {
     use std::path::{Component, Path};
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.contains('\0') || trimmed.contains('\\') {

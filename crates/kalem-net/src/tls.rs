@@ -1,10 +1,10 @@
 #[cfg(not(target_os = "android"))]
 use std::sync::Arc;
 
-pub(crate) fn client_config() -> rustls::ClientConfig {
-    crate::core::research::net::install_crypto_provider();
+pub fn client_config() -> rustls::ClientConfig {
+    kalem_core::research::net::install_crypto_provider();
     #[cfg(target_os = "android")]
-    let mut config = crate::mobile::tls_config();
+    let mut config = kalem_core::platform::tls_config();
     #[cfg(not(target_os = "android"))]
     let mut config = platform_config();
     config.alpn_protocols = vec![b"http/1.1".to_vec()];
@@ -13,7 +13,7 @@ pub(crate) fn client_config() -> rustls::ClientConfig {
 
 #[cfg(not(target_os = "android"))]
 fn platform_config() -> rustls::ClientConfig {
-    let provider = Arc::new(crate::core::research::net::crypto_provider());
+    let provider = Arc::new(kalem_core::research::net::crypto_provider());
     let verifier = rustls_platform_verifier::Verifier::new(provider.clone())
         .expect("the platform verifier builds on the hybrid PQ provider");
     rustls::ClientConfig::builder_with_provider(provider)

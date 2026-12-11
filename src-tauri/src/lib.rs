@@ -9,12 +9,16 @@ pub use kalem_ai::mcp;
 pub mod update_source;
 
 #[cfg(any(feature = "sync", feature = "publish"))]
-mod net;
+pub use kalem_net as net;
+#[cfg(any(feature = "sync", feature = "publish"))]
+const _: () = assert!(cfg!(kalem_staging) == kalem_net::IS_STAGING);
 #[cfg(feature = "publish")]
 #[used]
 static PUBLISH_CLIENT_LINK: &[u8] = kalem_publish_client::KALEM_PUBLISH_CLIENT_MARKER;
 #[cfg(feature = "publish")]
-mod publish;
+pub use kalem_publish as publish;
+#[cfg(feature = "publish")]
+const _: () = assert!(cfg!(kalem_staging) == kalem_publish::IS_STAGING);
 #[cfg(feature = "sync")]
 #[used]
 static SYNC_ENGINE_LINK: &[u8] = kalem_sync_engine::KALEM_SYNC_ENGINE_MARKER;
@@ -54,6 +58,13 @@ fn valid_profile(p: &str) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(all(target_os = "android", any(feature = "sync", feature = "publish")))]
+    kalem_net::android::register_bridge(kalem_net::android::AndroidNetBridge {
+        keystore_get: mobile::keystore_get,
+        keystore_set: mobile::keystore_set,
+        keystore_delete: mobile::keystore_delete,
+        open_in_browser: mobile::open_in_browser,
+    });
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
     let profile = profile();

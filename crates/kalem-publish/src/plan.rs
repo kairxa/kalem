@@ -15,29 +15,29 @@ use super::config;
 use super::engine::{new_client_release_id, ui_error};
 use super::http::PublishHttp;
 use super::state::{self, LocalPublishState};
-use crate::core::export::publish_assets::sanitize_raster_asset;
-use crate::core::export::publish_html::{
+use crate::publish_assets::sanitize_raster_asset;
+use crate::publish_html::{
     AssetCompileCache, CompiledAssetBlob, CompiledChapter, PublishChapterPlan, PublishPlan,
     PublishProjectSnapshot, compile_chapter,
 };
-use crate::core::fs::StdFs;
-use crate::core::publish_model::{
+use kalem_core::fs::StdFs;
+use kalem_core::publish_model::{
     PublishBookMeta, PublishChapterItem, PublishChapterState, PublishNodeCue, PublishPlanSummary,
     PublishProgressEvent, PublishRunInput, PublishUiError,
 };
 
 const BLOB_UPLOAD_CONCURRENCY: usize = 3;
 
-pub(crate) struct CompiledBundle {
-    pub(crate) plan: PublishPlan,
-    pub(crate) chapters_by_id: HashMap<String, CompiledChapter>,
-    pub(crate) blobs: HashMap<String, (String, Vec<u8>)>,
-    pub(crate) assets: Vec<ManifestAsset>,
-    pub(crate) cover_hash: Option<String>,
-    pub(crate) touched_publish_count: u32,
+pub struct CompiledBundle {
+    pub plan: PublishPlan,
+    pub chapters_by_id: HashMap<String, CompiledChapter>,
+    pub blobs: HashMap<String, (String, Vec<u8>)>,
+    pub assets: Vec<ManifestAsset>,
+    pub cover_hash: Option<String>,
+    pub touched_publish_count: u32,
 }
 
-pub(crate) fn compute_plan_and_cues_snapshot(
+pub fn compute_plan_and_cues_snapshot(
     snap: &PublishProjectSnapshot,
     local_state: Option<&LocalPublishState>,
     book_meta: &PublishBookMeta,
@@ -265,7 +265,7 @@ fn summarize_chapter_diff(
     }
 }
 
-pub(crate) fn extra_node_ids_from_pending(request_json: &str) -> Vec<String> {
+pub fn extra_node_ids_from_pending(request_json: &str) -> Vec<String> {
     let Ok(req) = serde_json::from_str::<PublishPreflightRequest>(request_json) else {
         return Vec::new();
     };
@@ -277,7 +277,7 @@ pub(crate) fn extra_node_ids_from_pending(request_json: &str) -> Vec<String> {
         .collect()
 }
 
-pub(crate) fn compile_publish_bundle_snapshot(
+pub fn compile_publish_bundle_snapshot(
     snap: &PublishProjectSnapshot,
     book_meta: &PublishBookMeta,
     local_state: &LocalPublishState,
@@ -395,7 +395,7 @@ pub(crate) fn compile_publish_bundle_snapshot(
     })
 }
 
-pub(crate) fn read_cover_inside_root(
+pub fn read_cover_inside_root(
     root: &Path,
     cover_rel: &str,
     max_asset_bytes: u64,
@@ -461,7 +461,7 @@ pub(crate) fn read_cover_inside_root(
     Ok(raw)
 }
 
-pub(crate) fn build_preflight_request(
+pub fn build_preflight_request(
     local_state: &LocalPublishState,
     book_meta: &PublishBookMeta,
     bundle: &CompiledBundle,
@@ -584,7 +584,7 @@ pub(crate) fn build_preflight_request(
     }
 }
 
-pub(crate) fn upload_missing_blobs(
+pub fn upload_missing_blobs(
     http: &PublishHttp,
     token: &Zeroizing<String>,
     site_id: &str,
