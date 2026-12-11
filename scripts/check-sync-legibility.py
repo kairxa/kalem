@@ -110,6 +110,38 @@ CLIPPY_ALLOWANCES = {
 UNDOCUMENTED = set()
 UNREGISTERED = set()
 
+class Pattern(str):
+    word_sets: tuple[frozenset[str], ...]
+
+    def __new__(cls, text: str, word_sets: tuple[frozenset[str], ...] = ()):
+        obj = super().__new__(cls, text)
+        obj.word_sets = word_sets
+        return obj
+
+
+def _rust_word_sets(text: str) -> tuple[frozenset[str], ...]:
+    words = frozenset(p for p in re.findall(r"\w+|::|=>|[+|]=|[^\s]", text) if p.isidentifier())
+    return (words,) if words else ()
+
+
+def any_of(*patterns: str) -> str:
+    combined = "|".join(patterns)
+    sets: list[frozenset[str]] = []
+    for pat in patterns:
+        if isinstance(pat, Pattern) and pat.word_sets:
+            sets.extend(pat.word_sets)
+        else:
+            return combined
+    return Pattern(combined, tuple(sets))
+
+
+def excluding(lookahead: str, inner: str) -> str:
+    combined = lookahead + inner
+    if isinstance(inner, Pattern) and inner.word_sets:
+        return Pattern(combined, inner.word_sets)
+    return combined
+
+
 @dataclass(frozen=True)
 class Guard:
     """A pattern and its owners. An owner `file::*` names every function in
@@ -117,6 +149,11 @@ class Guard:
     pattern: str
     owners: tuple[str, ...]
     exceptions: tuple[tuple[str, int], ...] = ()
+    required_word_sets: tuple[frozenset[str], ...] = ()
+
+    def __post_init__(self):
+        if not self.required_word_sets and isinstance(self.pattern, Pattern):
+            object.__setattr__(self, "required_word_sets", self.pattern.word_sets)
 
     def owns(self, owner):
         if "::" in owner:
@@ -134,7 +171,7 @@ def rust(text):
     """Match Rust tokens across whitespace and stripped comments."""
     parts = re.findall(r"\w+|::|=>|[+|]=|[^\s]", text)
     pattern = r"\s*".join(rf"\b{p}\b" if p.isidentifier() else re.escape(p) for p in parts)
-    return pattern + (r"(?!=)" if parts[-1] == "=" else "")
+    return Pattern(pattern + (r"(?!=)" if parts[-1] == "=" else ""), _rust_word_sets(text))
 
 FS_RENAME = (r"\bfs\s*(?:\.|::)\s*rename(?:_once|_new|_new_once|_guarded)?\s*\("
              r"|\.\s*fs\s*\.\s*(?:rename|rename_once|rename_new|rename_new_once|rename_guarded)\s*\(")
@@ -147,25 +184,31 @@ ASSIGN = r"\s*(?:[-+*/%&|^]|<<|>>)?=(?![=>])"
 def mem_write(field):
     """`std::mem::{take,replace,swap}(&mut <receiver>field, ...)`."""
     receiver = r"(?:\w+(?:\s*\.\s*\w+)*)?" if field.startswith(".") else r"(?:\w+\s*\.\s*)*?"
-    return (r"(?<![.\w])(?:(?:std|core)\s*::\s*)?(?:mem\s*::\s*)?(?:take|replace|swap)\s*\("
-            r"(?:[^;()]|\([^()]*\))*?&\s*mut\s+(?:\*\s*)?" + receiver + rust(field) + r"\s*[,)]")
+    return Pattern(
+        r"(?<![.\w])(?:(?:std|core)\s*::\s*)?(?:mem\s*::\s*)?(?:take|replace|swap)\s*\("
+        r"(?:[^;()]|\([^()]*\))*?&\s*mut\s+(?:\*\s*)?" + receiver + rust(field) + r"\s*[,)]",
+        _rust_word_sets(field),
+    )
 
 def mutations(field, methods=None):
     """Every write to a field: assignment, a mutating method, or std::mem."""
     write = ASSIGN if methods is None else ASSIGN + r"|\s*\.\s*(?:" + methods + r")\s*\("
-    return rf"(?:{rust(field)}(?:{write})|{mem_write(field)})"
+    return Pattern(rf"(?:{rust(field)}(?:{write})|{mem_write(field)})", _rust_word_sets(field))
 
 def assigned_except(field, *literals):
     """Writes to a field other than plain assignment of the given literals."""
     allowed = "|".join(rust(f"{field} = {literal}") + r"\s*[;},]" for literal in literals)
-    return rf"(?!{allowed}){mutations(field, OPTION_MUTATORS)}"
+    return Pattern(rf"(?!{allowed}){mutations(field, OPTION_MUTATORS)}", _rust_word_sets(field))
 
 MATCHES = r"(?P<skip>\bmatches\s*!\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))"
 BRACED = r"\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}"
 
 def object_construction(variant, field, enum="RemoteObject"):
-    return (MATCHES + "|" + rust(f"{enum}::{variant}") + r"\s*(?=\{[^{}]*?\b" + field + r"\b)"
-            + BRACED + r"(?!\s*\)*\s*(?:=>|if\b|\||=(?![=>])))")
+    return Pattern(
+        MATCHES + "|" + rust(f"{enum}::{variant}") + r"\s*(?=\{[^{}]*?\b" + field + r"\b)"
+        + BRACED + r"(?!\s*\)*\s*(?:=>|if\b|\||=(?![=>])))",
+        (frozenset((enum, variant, field)),),
+    )
 
 MAP_MUTATORS = ("append|clear|clone_from|drain|entry|extend|extract_if|first_entry|get_mut|insert|"
                 "iter_mut|last_entry|pop|pop_first|pop_last|push|range_mut|remove|remove_entry|retain|"
@@ -474,16 +517,16 @@ REGISTRY = {
               (FINALISE, PAGE_FAULT, HISTORY + "arm_history_gap_relist", HISTORY + "poll_history",
                BLOB_MARKER + "arm_anchor_relist", BLOB_MARKER + "drop_anchor_relist",
                HISTORY_DAMAGE + "drop_damage_relist")),
-        Guard(r"(?!" + rust("self.fetch_forced = true") + r"\s*[;},])(?!" + rust("self.fetch_forced |=") + r")"
-              + mutations("self.fetch_forced"), (FINALISE,)),
+        Guard(excluding(r"(?!" + rust("self.fetch_forced = true") + r"\s*[;},])(?!" + rust("self.fetch_forced |=") + r")",
+                        mutations("self.fetch_forced")), (FINALISE,)),
         only("relist_410_pending"),
         only("take_history_gap_relist"),
         only("use_cached_after_failed_fetch"),
     ),
     "I-pace": (
         only(".page_fails = 0", FETCH_PAGE + "complete_page"),
-        Guard(r"(?!" + rust(".page_fails = 0") + r"\s*[;},])"
-              + mutations(".page_fails"), (FETCH_PAGE + "page_fault",)),
+        Guard(excluding(r"(?!" + rust(".page_fails = 0") + r"\s*[;},])",
+                        mutations(".page_fails")), (FETCH_PAGE + "page_fault",)),
         Guard(mutations(".restarts_left"), (FETCH + "take_restart",)),
         only("self.page_retry_after = Some", FETCH_PAGE + "defer_page_retry"),
         Guard(rust("self.page_retry_after") + r"\s*\.\s*(?:get_or_insert|get_or_insert_with|insert|replace)\s*\(",
@@ -499,7 +542,7 @@ REGISTRY = {
     "I-grant": (
         Guard(mutations("self.cursor_relist_at", OPTION_MUTATORS), (PAGE_FAULT,)),
         only(".bulk_grant_owed = true", PAGE_FAULT),
-        Guard(r"(?!" + rust(".bulk_grant_owed = true") + r"\s*[;},])" + mutations(".bulk_grant_owed"),
+        Guard(excluding(r"(?!" + rust(".bulk_grant_owed = true") + r"\s*[;},])", mutations(".bulk_grant_owed")),
               (STATUS + "take_bulk_grant",)),
         only(".add_day_allowance(", "engine/drive.rs::drive_bounded", "app/mod.rs::finish_proven_logged",
              "app/worker/book_enrollment.rs::enable_book", "app/worker/recovery.rs::admit_recovered_open",
@@ -641,9 +684,9 @@ REGISTRY = {
         only(".report_remote_result(", "app/worker/drive.rs::hand_get"),
     ),
     "I-reserve": (
-        Guard(mutations("self.download_headroom", "replace") + "|" + mutations("headroom.remaining")
-              + "|" + mutations("headroom.until") + "|" + mutations("download_headroom.remaining")
-              + "|" + mutations("download_headroom.until") + "|" + mutations(".exhausted"),
+        Guard(any_of(mutations("self.download_headroom", "replace"), mutations("headroom.remaining"),
+                     mutations("headroom.until"), mutations("download_headroom.remaining"),
+                     mutations("download_headroom.until"), mutations(".exhausted")),
               (ACCOUNT, "gov.rs::at", "gov/account.rs::adopt_usage",
                "gov/account.rs::note_download_exhausted", "gov/account.rs::download_headroom_at")),
         Guard(rust(".note_account_stamped(") + rf"(?={NOTE_ACCOUNT_UNDATED})", ("app/live.rs::run",)),
@@ -1022,6 +1065,7 @@ class Source:
     lines: int
     functions: list[tuple[str, int, int]]
     ends: dict[int, int]
+    words: frozenset[str] = frozenset()
 
     def owner_at(self, offset):
         for name, start, end in reversed(self.functions):
@@ -1071,9 +1115,10 @@ def read_sources():
             for line, text in enumerate(size_code.splitlines(), 1)
         )
         yield Source(path, label,
-                     raw, code, count, list(own_functions(code, ends)), ends)
+                     raw, code, count, list(own_functions(code, ends)), ends,
+                     frozenset(re.findall(r"\w+", code)))
 
-def check_guards(sources):
+def check_guards(sources, *, prefilter=True):
     failures = []
     guard_sources = [source for source in sources if not source.label.startswith("sim/")]
     owners = {
@@ -1095,6 +1140,9 @@ def check_guards(sources):
                 if (source.label.startswith(OUTSIDE_SYNC) and invariant not in CORE_INVARIANTS
                         and source.label not in OUTSIDE_FOR.get(invariant, ())):
                     continue
+                if prefilter and guard.required_word_sets:
+                    if not any(req <= source.words for req in guard.required_word_sets):
+                        continue
                 for match in pattern.finditer(source.code):
                     if match.groupdict().get("skip") is not None:
                         continue
@@ -1240,7 +1288,103 @@ def check_oracle_excuses():
                 failures.append(f"oracle excuse {sid}: unknown pin test {pin}")
     return failures
 
+def _make_synthetic_source(label: str, raw: str) -> Source:
+    code = mask_literals_and_comments(raw)
+    code, _ = production(code, delimiter_ends(code))
+    ends = delimiter_ends(code)
+    return Source(
+        Path(f"synthetic/{label}"),
+        label,
+        raw,
+        code,
+        len(raw.splitlines()),
+        list(own_functions(code, ends)),
+        ends,
+        frozenset(re.findall(r"\w+", code)),
+    )
+
+
+def _synthetic_violation_sources() -> list[Source]:
+    return [
+        _make_synthetic_source("engine/synth_only.rs", """
+fn rogue_calls(x: &mut Foo) {
+    let _ = parse_vaults(x);
+    x.remember_project(1);
+    let _ = SystemTime::now();
+}
+"""),
+        _make_synthetic_source("engine/synth_mutations.rs", """
+fn rogue_writes(&mut self, history: &mut Hist, headroom: &mut Headroom) {
+    self.relist_paused = maybe();
+    self.live_save_owed = other();
+    self.fetch_forced = false;
+    self.page_fails = 2;
+    self.bulk_grant_owed = false;
+    std::mem::take(&mut self.staged_counter);
+    core::mem::replace(&mut history.outbox, None);
+    headroom.remaining = 0;
+    self.download_headroom.replace(1);
+    self.exhausted = true;
+}
+"""),
+        _make_synthetic_source("engine/synth_object.rs", """
+fn rogue_objects(op: RemoteOp, obj: RemoteObject) {
+    let _ = matches!(obj, RemoteObject::Unknown { expected: _ });
+    let _a = RemoteOp::HistoryAppend { epoch: 1 };
+    let _b = RemoteObject::Unknown { expected: 2 };
+}
+"""),
+        _make_synthetic_source("engine/synth_split_tokens.rs", """
+fn rogue_multiline(&mut self) {
+    self
+        .epoch_held
+        =
+        other();
+    let _ = std::mem::swap(
+        &mut self
+            .stale_upload,
+        &mut None,
+    );
+}
+"""),
+        _make_synthetic_source("core/synth_core.rs", """
+fn rogue_core(fs: &mut Fs) {
+    fs.rename("a", "b");
+    fs.append("a", b"x");
+}
+"""),
+    ]
+
+
+def verify_prefilter_equivalence(*, include_repo: bool = True) -> int:
+    synth = _synthetic_violation_sources()
+    filtered_synth = check_guards(synth, prefilter=True)
+    unfiltered_synth = check_guards(synth, prefilter=False)
+    if filtered_synth != unfiltered_synth:
+        print("FAIL  prefilter equivalence (synthetic fixtures differ)")
+        return 1
+    violation_lines = [f for f in filtered_synth if "outside its owner" in f]
+    if len(violation_lines) < 12:
+        print(f"FAIL  prefilter equivalence (expected >=12 synthetic violations, got {len(violation_lines)})")
+        return 1
+    print(f"ok  prefilter equivalence (synthetic: {len(violation_lines)} violations matched identically)")
+    if include_repo:
+        sources = list(read_sources())
+        combined = sources + synth
+        filtered = check_guards(combined, prefilter=True)
+        unfiltered = check_guards(combined, prefilter=False)
+        if filtered != unfiltered:
+            print("FAIL  prefilter equivalence (repo + synthetic differ)")
+            return 1
+        print(f"ok  prefilter equivalence (full repo + synthetic: {len(filtered)} findings matched identically)")
+    return 0
+
+
 def main():
+    if len(sys.argv) == 2 and sys.argv[1] == "--self-test":
+        return verify_prefilter_equivalence(include_repo=True)
+    if len(sys.argv) == 2 and sys.argv[1] == "--self-test-synthetic":
+        return verify_prefilter_equivalence(include_repo=False)
     sources = list(read_sources())
     failed = False
     for name, check in (

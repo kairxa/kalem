@@ -663,16 +663,19 @@ remote_build_dispatch() {
     remote_build_init "$conf" "${run:-dispatch}" || true
   fi
   if [ "$REMOTE_BUILD_STATE" = "absent" ]; then
+    timing_prebuild_join
     "$@"
     return $?
   fi
   if [ "$REMOTE_BUILD_STATE" = "ok" ] && ! remote_build_supports "$id"; then
+    timing_prebuild_join
     "$@"
     return $?
   fi
   if [ "$REMOTE_BUILD_STATE" != "ok" ]; then
     echo "remote build: falling back to local ($REMOTE_BUILD_ERR)"
     printf '%s\n' "$local_key" >"$override"
+    timing_prebuild_join
     "$@"
     return $?
   fi
@@ -722,7 +725,15 @@ remote_build_dispatch() {
     return 1
   fi
   printf '%s\n' "$local_key" >"$override"
+  timing_prebuild_join
   "$@"
+}
+timing_prebuild_join() {
+  if [ -n "${timing_prebuild_pid:-}" ]; then
+    wait "$timing_prebuild_pid" 2>/dev/null || true
+    timing_prebuild_pid=""
+    timing_prebuild_done=1
+  fi
 }
 # ---- The sibling checkout (kalem-sync) beside this repo: the gate tests its HEAD ----
 # The sync tests run against the sibling's fake, so `cargo test (sync)` materialises the
@@ -733,7 +744,25 @@ remote_build_dispatch() {
 # sibling prints one loud line, never a failure. Defined up here (like burn_in_base):
 # --plan and the inputs self-test call them and exit before the steps are defined.
 sync_sibling() {
-  if [ -n "${KALEM_SYNC_DIR:-}" ]; then printf '%s\n' "$KALEM_SYNC_DIR"; else realpath -m "$PWD/../kalem-sync"; fi
+  if [ -n "${KALEM_SYNC_DIR:-}" ]; then
+    printf '%s\n' "$KALEM_SYNC_DIR"
+    return
+  fi
+  local direct common alt
+  direct=$(realpath -m "$PWD/../kalem-sync")
+  if [ -e "$direct" ] || [ -L "$direct" ]; then
+    printf '%s\n' "$direct"
+    return
+  fi
+  common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+  if [ -n "$common" ]; then
+    alt=$(realpath -m "$(dirname "$common")/../kalem-sync")
+    if [ -e "$alt" ] || [ -L "$alt" ]; then
+      printf '%s\n' "$alt"
+      return
+    fi
+  fi
+  printf '%s\n' "$direct"
 }
 # sibling_head: the sibling's HEAD sha, or nothing when there is no commit to test
 # (absent, not a repo, or no commit yet).
@@ -1079,11 +1108,16 @@ inputs_of() {
     "names dataset")
       # the checker over the dataset file only (its test runs in `i18n lint`)
       printf '%s\n' scripts/check-names.ts src-tauri/resources/names.v1.json "$SELF" ;;
-    "timing tests (Rust)")
-      # the ignored cargo timing tests (plain, ai, engine/crypto vectors, sync simulated + release real-disk)
-      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer src/lib/ipc/types package.json \
+    "timing tests (Rust: core)")
+      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
+        src/lib/research/opens.ts src/dev/sync-fixtures.json e2e/fixtures/images "$SELF" \
+        ':(exclude)src-tauri/gen/android' ':(exclude)src-tauri/src/sync' ':(exclude)src-tauri/src/commands/sync.rs' \
+        ':(exclude)src-tauri/src/publish' ':(exclude)src-tauri/src/commands/publish.rs' ;;
+    "timing tests (Rust: sync)")
+      printf '%s\n' src-tauri crates/kalem-sync-engine crates/kalem-sync-crypto src/lib/ipc/types package.json \
         src/lib/research/opens.ts src/lib/ipc/sync-args.json src/dev/sync-fixtures.json \
-        src/dev/sync-state-fixtures.json src/dev/sync-transcripts src/dev/sync-strength.json e2e/fixtures/images "$SELF" ':(exclude)src-tauri/gen/android' ;;
+        src/dev/sync-state-fixtures.json src/dev/sync-transcripts src/dev/sync-strength.json e2e/fixtures/images "$SELF" \
+        ':(exclude)src-tauri/gen/android' ':(exclude)src-tauri/src/publish' ':(exclude)src-tauri/src/commands/publish.rs' ;;
     "exe + setup exist")
       # the ls of the flavour outputs is inline here (it judges build outputs through files_id,
       # not the tree, but keeps the fail-safe defaults like every narrowed set)
@@ -1149,7 +1183,7 @@ FAST_STEPS=("step inputs self-test" "cargo fmt --check" "sync legibility" "comme
   "cargo clippy" "cargo clippy (Windows)" "cargo clippy (Android)"
   "cargo test (engine)" "cargo test (publish)" "cargo test" "cargo test --features ai" "no openssl" "no-AI deps" "sans-IO sync" "sync wasm32" "no-sync deps"
   "updater deps"
-  "ts-rs types clean" "svelte-check" "e2e typecheck" "vitest" "timing tests (Rust)" "timing tests (JS)")
+  "ts-rs types clean" "svelte-check" "e2e typecheck" "vitest" "timing tests (Rust: core)" "timing tests (Rust: sync)" "timing tests (JS)")
 # The first seven steps are quick checks. A red one stops the run unless --keep-going.
 COMMIT_ONLY_STEPS=("android gradle" "cargo test (sync)" "epubcheck" "playwright e2e" "playwright burn-in" "web build" "bundle" "no-AI dist")
 BUILD_STEPS=("build-win" "exe + setup exist" "no-AI gate")
@@ -1752,26 +1786,26 @@ for f in rs_files:
         manifest, inc_steps, md_steps = 'crates/xbuild-spike', 'xbuild-spike', 'xbuild-spike'
     elif f.startswith(('crates/kalem-sync-engine/', 'crates/kalem-sync-crypto/')):
         manifest = 'crates/kalem-sync-engine' if f.startswith('crates/kalem-sync-engine/') else 'crates/kalem-sync-crypto'
-        inc_steps = 'cargo test (engine)|cargo test (sync)|timing tests (Rust)|cargo clippy'
-        md_steps = 'cargo test (engine)|cargo test (sync)|timing tests (Rust)'
+        inc_steps = 'cargo test (engine)|cargo test (sync)|timing tests (Rust: core)|timing tests (Rust: sync)|cargo clippy'
+        md_steps = 'cargo test (engine)|cargo test (sync)|timing tests (Rust: core)|timing tests (Rust: sync)'
     elif f.startswith('crates/kalem-publish-client/'):
         manifest = 'crates/kalem-publish-client'
         inc_steps = 'cargo test (publish)|cargo clippy'
         md_steps = 'cargo test (publish)'
     elif f.startswith('crates/kalem-installer/'):
-        manifest, inc_steps, md_steps = 'crates/kalem-installer', 'cargo test|timing tests (Rust)|cargo clippy', 'cargo test|timing tests (Rust)'
+        manifest, inc_steps, md_steps = 'crates/kalem-installer', 'cargo test|cargo clippy', 'cargo test'
     elif f.startswith('src-tauri/src/sync/') or f == 'src-tauri/src/commands/sync.rs':
         manifest = 'src-tauri'
-        inc_steps = 'cargo test (sync)|timing tests (Rust)|cargo clippy'
-        md_steps = 'cargo test (sync)|timing tests (Rust)'
+        inc_steps = 'cargo test (sync)|timing tests (Rust: sync)|cargo clippy'
+        md_steps = 'cargo test (sync)|timing tests (Rust: sync)'
     elif f.startswith('src-tauri/src/publish/') or f == 'src-tauri/src/commands/publish.rs':
         manifest = 'src-tauri'
         inc_steps = 'cargo test (publish)|cargo clippy'
         md_steps = 'cargo test (publish)'
     else:
         manifest = 'src-tauri'
-        inc_steps = 'cargo test|timing tests (Rust)|cargo clippy'
-        md_steps = 'cargo test|timing tests (Rust)'
+        inc_steps = 'cargo test|timing tests (Rust: core)|timing tests (Rust: sync)|cargo clippy'
+        md_steps = 'cargo test|timing tests (Rust: core)|timing tests (Rust: sync)'
 
     md_lits: set[str] = set()
     for i, line in enumerate(lines):
@@ -1914,7 +1948,7 @@ selftest_main() {
   done
   ok "every distinct set lists its files, without the seven root docs (unless '.')"
   for probe in src-tauri/resources/guide/en/01-start-here.md src-tauri/resources/templates/en/character.md; do
-    for s in vitest "timing tests (Rust)" "timing tests (JS)" "playwright e2e" "build-win" "build-linux" "cargo test"; do
+    for s in vitest "timing tests (Rust: core)" "timing tests (Rust: sync)" "timing tests (JS)" "playwright e2e" "build-win" "build-linux" "cargo test"; do
       mapfile -t p < <(inputs_of "$s")
       grep -qx "$probe" < <(git -c core.quotepath=false ls-files -- "${p[@]}") ||
         fail "$s" "lost nested $probe (exclude misfire)"
@@ -2070,6 +2104,7 @@ crates/xbuild-spike/main.rs
 crates/kalem-sync-engine/Cargo.toml
 crates/kalem-sync-engine/src/lib.rs
 crates/kalem-publish-client/src/lib.rs
+crates/kalem-installer/src/main.rs
 crates/kalem-sync-engine/src/shared/mod.rs
 crates/kalem-sync-crypto/Cargo.toml
 crates/kalem-sync-crypto/src/lib.rs
@@ -2160,6 +2195,14 @@ FILES
       [[ $(with_tool_key 'no-AI gate' fixed) != "$(KALEM_7Z="$KALEM_7Z moved" with_tool_key 'no-AI gate' fixed)" ]]
   ) && ok "release keys detect in-place replacement and missing tools" ||
     fail "release tool keys" "tool replacement or removal did not change the key"
+  declare -A _base_tkey=() _base_tkey_spec=()
+  for s in "${ALL_STEPS[@]}"; do
+    spec=${_spec_of[$s]}
+    if [ -z "${_base_tkey_spec[$spec]:-}" ]; then
+      _base_tkey_spec[$spec]=$(t_key "$s")
+    fi
+    _base_tkey[$s]=${_base_tkey_spec[$spec]}
+  done
   # t_round <probe> <changed> <unchanged...>: the tracked probe is inside the changed set only
   # (checked via covered_by, the same logic the scanner uses); changing it changes that key
   # and no other; then it is checked out again.
@@ -2172,15 +2215,13 @@ FILES
       covered_by "$id" "$probe" && { fail "$ch round" "$probe is also in $id's inputs (bad control)"; return; }
     done
     local k0c k1c k1u
-    declare -A k0=()
-    k0c=$(t_key "$ch")
-    for id in "$@"; do k0[$id]=$(t_key "$id"); done
+    k0c=${_base_tkey[$ch]}
     printf 'probe\n' >>"$throw/$probe"
     k1c=$(t_key "$ch")
     [ "$k1c" != "$k0c" ] || { fail "$ch key" "unchanged after changing $probe"; bad=1; }
     for id in "$@"; do
       k1u=$(t_key "$id")
-      [ "$k1u" = "${k0[$id]}" ] || { fail "$id key" "changed after changing $probe (outside its inputs)"; bad=1; }
+      [ "$k1u" = "${_base_tkey[$id]}" ] || { fail "$id key" "changed after changing $probe (outside its inputs)"; bad=1; }
     done
     (cd "$throw" && git checkout -q -- "$probe") || { fail "$probe" "restore failed"; return; }
     [ "$bad" = 0 ] && ok "$ch changes on $probe; $* do not"
@@ -2190,7 +2231,7 @@ FILES
     local probe=$1 ch=$2 k0c k1c
     [ -f "$throw/$probe" ] || { fail "$ch round" "missing throwaway file $probe"; return; }
     covered_by "$ch" "$probe" || { fail "$ch round" "$probe is not in its inputs"; return; }
-    k0c=$(t_key "$ch")
+    k0c=${_base_tkey[$ch]}
     printf 'probe\n' >>"$throw/$probe"
     k1c=$(t_key "$ch")
     (cd "$throw" && git checkout -q -- "$probe") || { fail "$probe" "restore failed"; return; }
@@ -2203,7 +2244,7 @@ FILES
     [ -e "$throw/$probe" ] && { fail "$ch round" "$probe already exists"; return; }
     covered_by "$ch" "$probe" || { fail "$ch round" "$probe is not in its inputs"; return; }
     covered_by "$un" "$probe" && { fail "$ch round" "$probe is also in $un's inputs (bad control)"; return; }
-    k0c=$(t_key "$ch"); k0u=$(t_key "$un")
+    k0c=${_base_tkey[$ch]}; k0u=${_base_tkey[$un]}
     mkdir -p "$(dirname "$throw/$probe")"
     printf 'untracked one\n' >"$throw/$probe"
     k1c=$(t_key "$ch"); k1u=$(t_key "$un")
@@ -2221,7 +2262,7 @@ FILES
   t_round scripts/clippy-matrix.sh "cargo clippy" "cargo fmt --check" "names dataset"
   t_round scripts/clippy-matrix.sh "cargo clippy (Windows)" "cargo fmt --check" "names dataset"
   t_round src-tauri/src/a.rs "cargo clippy (Android)" "no openssl"
-  for s in "cargo fmt --check" "cargo clippy (Android)" "cargo test" "timing tests (Rust)" "timing tests (JS)" "build-win" "build-linux"; do
+  for s in "cargo fmt --check" "cargo clippy (Android)" "cargo test" "timing tests (Rust: core)" "timing tests (Rust: sync)" "timing tests (JS)" "build-win" "build-linux"; do
     t_round src-tauri/gen/android/app/build.gradle.kts "android gradle" "$s"
   done
   t_round scripts/build-android.sh "no-sync deps" "names dataset"
@@ -2245,16 +2286,18 @@ FILES
   for s in "sync legibility" "cargo fmt --check" "cargo clippy" "cargo clippy (Windows)" \
     "cargo clippy (Android)" "android gradle" "cargo test (engine)" \
     "cargo test (sync)" "no openssl" "no-AI deps" "updater deps" \
-    "sans-IO sync" "sync wasm32" "no-sync deps" "i18n lint" "timing tests (Rust)" \
+    "sans-IO sync" "sync wasm32" "no-sync deps" "i18n lint" "timing tests (Rust: core)" "timing tests (Rust: sync)" \
     "no-AI dist" "no-AI gate" "no-AI gate (Linux)" "build-win" "build-linux" "staging build order"; do
     t_round crates/kalem-sync-crypto/src/lib.rs "$s" "names dataset"
   done
-  t_round crates/kalem-sync-crypto/src/lib.rs "timing tests (Rust)" "timing tests (JS)"
+  t_round crates/kalem-sync-crypto/src/lib.rs "timing tests (Rust: core)" "timing tests (JS)"
+  t_round crates/kalem-sync-crypto/src/lib.rs "timing tests (Rust: sync)" "timing tests (JS)"
   t_round crates/kalem-sync-crypto/src/lib.rs "cargo test (engine)" "cargo test" "cargo test --features ai" "ts-rs types clean"
   t_round crates/kalem-sync-crypto/Cargo.toml "sans-IO sync" "names dataset"
   t_round crates/kalem-publish-client/src/lib.rs "cargo clippy" "names dataset"
-  t_round crates/kalem-publish-client/src/lib.rs "cargo test (publish)" "cargo test" "cargo test --features ai" "ts-rs types clean" "names dataset"
-  t_round src-tauri/src/publish/mod.rs "cargo test (publish)" "cargo test" "cargo test --features ai"
+  t_round crates/kalem-publish-client/src/lib.rs "cargo test (publish)" "cargo test" "cargo test --features ai" "ts-rs types clean" "timing tests (Rust: core)" "timing tests (Rust: sync)" "names dataset"
+  t_round src-tauri/src/publish/mod.rs "cargo test (publish)" "cargo test" "cargo test --features ai" "timing tests (Rust: core)" "timing tests (Rust: sync)"
+  t_round crates/kalem-installer/src/main.rs "cargo test" "timing tests (Rust: core)" "timing tests (Rust: sync)" "names dataset"
   t_round src-tauri/src/net/tls.rs "cargo clippy" "no openssl"
   t_round scripts/build-win.sh "no-sync deps" "sans-IO sync"
   t_round scripts/build-mac.sh "no-sync deps" "names dataset"
@@ -2276,8 +2319,8 @@ FILES
   t_round src-tauri/src/core/guide.rs "vitest" "svelte-check"
   t_round src-tauri/src/core/tests/snapshots/s.snap "vitest" "names dataset"
   t_round e2e/fixtures/themes/t.json "vitest" "svelte-check"
-  t_round e2e/fixtures/themes/t.json "timing tests (JS)" "timing tests (Rust)" "cargo clippy"
-  t_round src/lib/other.ts "timing tests (JS)" "timing tests (Rust)"
+  t_round e2e/fixtures/themes/t.json "timing tests (JS)" "timing tests (Rust: core)" "timing tests (Rust: sync)" "cargo clippy"
+  t_round src/lib/other.ts "timing tests (JS)" "timing tests (Rust: core)" "timing tests (Rust: sync)"
   t_round src/lib/research/opens.ts "cargo test" "cargo clippy"
   t_round e2e/fixtures/images/i.png "cargo test" "svelte-check"
   t_round e2e/real/startup.js "i18n lint" "svelte-check"
@@ -2301,7 +2344,7 @@ FILES
   t_round scripts/web-build.ts "build-win" "staging build order" "names dataset"
   t_round scripts/web-build.ts "build-linux" "staging build order" "names dataset"
   t_round docs/themes.md "vitest" "cargo clippy"
-  t_round docs/themes.md "timing tests (JS)" "timing tests (Rust)" "cargo clippy"
+  t_round docs/themes.md "timing tests (JS)" "timing tests (Rust: core)" "timing tests (Rust: sync)" "cargo clippy"
   t_round docs/sync.md "update config" "cargo clippy" "playwright e2e" "build-win"
   t_round AGENTS.md "update config" "exe + setup exist" "cargo clippy"
   t_round CLAUDE.md "update config" "exe + setup exist" "cargo clippy"
@@ -2322,7 +2365,13 @@ FILES
   t_round_untracked docs/probe.md "update config" "cargo clippy"
   t_round_untracked src/probe2.ts "svelte-check" "cargo clippy"
   t_round src-tauri/src/sync/hosted_fake/floor-count "cargo test (sync)" "cargo test" "cargo test --features ai" "ts-rs types clean" "names dataset"
+  t_round src-tauri/src/sync/hosted_fake/floor-count "timing tests (Rust: sync)" "timing tests (Rust: core)" "names dataset"
   t_round src-tauri/src/sync/hosted_fake/floor-count "no-AI deps" "no openssl" "names dataset"
+  if [ "$(t_key "update config")" = "${_base_tkey["update config"]}" ]; then
+    ok "throwaway repo baseline intact after all key rounds"
+  else
+    fail "throwaway baseline" "throwaway repo dirty after key rounds"
+  fi
 
   # The sync step's sibling key: the HEAD id plus the listed paths' content at that
   # commit. A throwaway kalem-sync-shaped repo under $TMPDIR stands in
@@ -3195,9 +3244,27 @@ RUNNER
     fail "clippy-matrix" "scripts/clippy-matrix.sh missing, non-executable, or not invoked by $SELF"
   fi
 
+  local wt_root wt_got
+  wt_root=$tmp/wt-sib
+  mkdir -p "$wt_root/kalem" "$wt_root/kalem-sync" "$wt_root/worktrees" || { fail "worktree sibling" "cannot make $wt_root"; return 1; }
+  ( cd "$wt_root/kalem" || exit 1
+    git init -q . || exit 1
+    git config user.email selftest@kalem.test
+    git config user.name selftest
+    printf 'x\n' >f && git add f || exit 1
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm init || exit 1
+    git worktree add -q --detach "$wt_root/worktrees/feat" HEAD || exit 1
+  ) || { fail "worktree sibling" "cannot init worktree"; return 1; }
+  wt_got=$(cd "$wt_root/worktrees/feat" && KALEM_SYNC_DIR="" sync_sibling)
+  if [ "$wt_got" = "$(realpath -m "$wt_root/kalem-sync")" ]; then
+    ok "sync_sibling resolves ../kalem-sync from a linked worktree via --git-common-dir"
+  else
+    fail "worktree sibling" "got '$wt_got', want '$(realpath -m "$wt_root/kalem-sync")'"
+  fi
+
   # every known step maps to a proven set, with non-empty inputs
   reps=("sync legibility" "cargo fmt --check" "cargo clippy" "cargo clippy (Android)" "android gradle" "no openssl" "no-AI deps" "cargo test" "cargo test (publish)" "cargo test (sync)" "update config" "svelte-check" "e2e typecheck"
-    "vitest" "i18n lint" "names dataset" "timing tests (Rust)" "exe + setup exist" "epubcheck"
+    "vitest" "i18n lint" "names dataset" "timing tests (Rust: core)" "timing tests (Rust: sync)" "exe + setup exist" "epubcheck"
     "playwright e2e" "web build" "bundle" "no-AI dist" "build-win" "build-linux" "xbuild-spike"
     "sans-IO sync" "sync wasm32" "no-sync deps" "staging build order")
   unmapped=0
@@ -3217,6 +3284,12 @@ RUNNER
   printf '%s\n' "${ALL_STEPS[@]}" | LC_ALL=C sort -u >"$tmp/listed"
   missing=$(comm -23 "$tmp/called" "$tmp/listed" | paste -sd' ' -)
   [ -z "$missing" ] && ok "every called step lists its inputs" || fail "steps without inputs" "$missing"
+
+  if [ "$(t_key "update config")" = "${_base_tkey["update config"]}" ]; then
+    ok "throwaway repo baseline intact at end of self-test"
+  else
+    fail "throwaway baseline end" "throwaway repo mutated before self-test finished"
+  fi
 
   [ "$fails" = 0 ] && echo "self-test: ok" || echo "self-test: $fails FAILED"
   return "$fails"
@@ -3261,23 +3334,31 @@ fi
 
 run=$(date -u +%Y%m%dT%H%M%SZ)-$$
 e2e_bg_pid=""
+quick_bg_pids=()
 fe_bg_pids=()
-cleanup_gate() {
+win_a_bg_pids=()
+pool1_bg_pid=""
+timing_prebuild_pid=""
+timing_prebuild_done=0
+_kill_bg_pids() {
   local pid
-  for pid in "${fe_bg_pids[@]}"; do
+  for pid in "$@"; do
     [ -n "$pid" ] || continue
     pkill -TERM -P "$pid" 2>/dev/null || true
     kill -TERM "$pid" 2>/dev/null || true
   done
-  for pid in "${fe_bg_pids[@]}"; do
+  for pid in "$@"; do
     [ -n "$pid" ] && wait "$pid" 2>/dev/null || true
   done
+}
+cleanup_gate() {
+  _kill_bg_pids "${quick_bg_pids[@]}" "${fe_bg_pids[@]}" "${win_a_bg_pids[@]}" "$pool1_bg_pid" "$timing_prebuild_pid" "$e2e_bg_pid"
+  quick_bg_pids=()
   fe_bg_pids=()
-  if [ -n "${e2e_bg_pid:-}" ]; then
-    kill -TERM "$e2e_bg_pid" 2>/dev/null || true
-    wait "$e2e_bg_pid" 2>/dev/null || true
-    e2e_bg_pid=""
-  fi
+  win_a_bg_pids=()
+  pool1_bg_pid=""
+  timing_prebuild_pid=""
+  e2e_bg_pid=""
   remote_session_end
   rm -f "$lockfile.owner"
 }
@@ -3491,7 +3572,7 @@ step() {
   printf 'RAN (%s)\n' "$reason" >"$log"
   ran[$name]=1
   case "$name" in
-    "playwright e2e"|"playwright burn-in"|"timing tests (Rust)"|"timing tests (JS)") io0=$(io_full) || io0="" ;;
+    "playwright e2e"|"playwright burn-in"|"timing tests (Rust: core)"|"timing tests (Rust: sync)"|"timing tests (JS)") io0=$(io_full) || io0="" ;;
   esac
   printf '== %-28s ' "$name"
   if [ "$verbose" = 1 ]; then
@@ -3510,7 +3591,7 @@ step() {
   if [ -n "${REMOTE_BUILD_ID[$name]:-}" ] && [ -s "$logs/.remote-build-key-${REMOTE_BUILD_ID[$name]}" ] && [ "$tree_changed" = 0 ]; then
     stepkey0[$name]=$(cat "$logs/.remote-build-key-${REMOTE_BUILD_ID[$name]}")
   fi
-  if [ "$rc" = 75 ] && [ "$name" = "timing tests (Rust)" ] && [ "$release" = 1 ] && [ "$tree_changed" = 0 ]; then
+  if [ "$rc" = 75 ] && [ "$name" = "timing tests (Rust: sync)" ] && [ "$release" = 1 ] && [ "$tree_changed" = 0 ]; then
     [ "$verbose" = 1 ] || { echo "DEFERRED (${dt}s)"; grep '^Real-disk timing tests deferred:' "$log"; }
     if [ "$failed" = 1 ]; then
       skip "$name" "real-disk measurement deferred"
@@ -3538,7 +3619,7 @@ step() {
     [ "$verbose" = 1 ] || tail -n 25 "$log" | sed 's/^/   | /'
   fi
   case "$name" in
-    "playwright e2e"|"playwright burn-in"|"timing tests (Rust)"|"timing tests (JS)")
+    "playwright e2e"|"playwright burn-in"|"timing tests (Rust: core)"|"timing tests (Rust: sync)"|"timing tests (JS)")
       io1=$(io_full) || io1=""
       if [ -n "$io0" ] && [ -n "$io1" ]; then
         stalled=$(awk -v a="$io0" -v b="$io1" 'BEGIN { printf "%.1f", (b - a) / 1000000 }')
@@ -3586,25 +3667,107 @@ android_step() {
   fi
 }
 
-# ---- the reuse mapping proves itself first: nothing is reused on a broken key ----
-step "step inputs self-test" selftest_inputs
-
-# ---- Rust gates ----
-# M11 E0: fmt --all (the sync engine is a second workspace member: a bare `cargo fmt`
-# from src-tauri covers the current package only and would never flag the engine).
-step "cargo fmt --check"   bash -c 'cd src-tauri && cargo fmt --all --check -- --color never'
-
-# ---- the quick checks (no build, about a minute): a red one stops the run unless --keep-going ----
-step "sync legibility"     python3 scripts/check-sync-legibility.py
-step "comment ratchet"     bash -c 'python3 scripts/check-comments.py --self-test && python3 scripts/check-comments.py'
-# M10 #1, #2: the shipped updater config, one version everywhere, no secret key in the repo (self-test first)
-step "update config"       bash -c 'bun scripts/check-update-config.ts --self-test && bun scripts/check-update-config.ts && bun scripts/check-android-config.ts && bun scripts/check-noai.ts --staging-self-test && bun scripts/release.ts --staging-self-test'
-# The lint's own self-test first, then the tree: no hard-coded UI text or emoji in .svelte files.
-step "i18n lint"           bash -c 'bun x vitest run --config scripts/vitest.config.ts && bun scripts/lint-i18n.ts'
-# M4 #28: the bundled name dataset: < 2 MB and the v1 schema (contract § Names), open licences only.
-step "names dataset"       bun scripts/check-names.ts
-# alpha-3 job 7b: no dead code (scripts/check-dead-code.sh: knip, cargo-machete, no opaque dynamic imports).
-step "dead code"           bash scripts/check-dead-code.sh
+run_quick_checks() {
+  local -a qc_names=(
+    "step inputs self-test"
+    "cargo fmt --check"
+    "sync legibility"
+    "comment ratchet"
+    "update config"
+    "i18n lint"
+    "names dataset"
+    "dead code"
+  )
+  local -A qc_cmd=(
+    ["step inputs self-test"]="selftest_inputs"
+    ["cargo fmt --check"]="bash -c 'cd src-tauri && cargo fmt --all --check -- --color never'"
+    ["sync legibility"]="python3 scripts/check-sync-legibility.py"
+    ["comment ratchet"]="bash -c 'python3 scripts/check-comments.py --self-test && python3 scripts/check-comments.py'"
+    ["update config"]="bash -c 'bun scripts/check-update-config.ts --self-test && bun scripts/check-update-config.ts && bun scripts/check-android-config.ts && bun scripts/check-noai.ts --staging-self-test && bun scripts/release.ts --staging-self-test'"
+    ["i18n lint"]="bash -c 'bun x vitest run --config scripts/vitest.config.ts && bun scripts/lint-i18n.ts'"
+    ["names dataset"]="bun scripts/check-names.ts"
+    ["dead code"]="bash scripts/check-dead-code.sh"
+  )
+  local n from reason log meta slug need_count=0
+  if [ "$verbose" = 0 ] && [ "$tree_changed" = 0 ] && [ "$quick_red" = 0 ]; then
+    for n in "${qc_names[@]}"; do
+      if [ "${STEP_NO_REUSE:-}" != 1 ] && from=$(can_reuse "$n"); then
+        continue
+      fi
+      need_count=$((need_count + 1))
+    done
+  fi
+  if [ "$verbose" = 1 ] || [ "$tree_changed" = 1 ] || [ "$quick_red" = 1 ] || [ "$need_count" -lt 2 ]; then
+    step "step inputs self-test" selftest_inputs
+    step "cargo fmt --check"   bash -c 'cd src-tauri && cargo fmt --all --check -- --color never'
+    step "sync legibility"     python3 scripts/check-sync-legibility.py
+    step "comment ratchet"     bash -c 'python3 scripts/check-comments.py --self-test && python3 scripts/check-comments.py'
+    step "update config"       bash -c 'bun scripts/check-update-config.ts --self-test && bun scripts/check-update-config.ts && bun scripts/check-android-config.ts && bun scripts/check-noai.ts --staging-self-test && bun scripts/release.ts --staging-self-test'
+    step "i18n lint"           bash -c 'bun x vitest run --config scripts/vitest.config.ts && bun scripts/lint-i18n.ts'
+    step "names dataset"       bun scripts/check-names.ts
+    step "dead code"           bash scripts/check-dead-code.sh
+    return 0
+  fi
+  local -A qc_pid=() qc_log=() qc_reason=() qc_meta=()
+  for n in "${qc_names[@]}"; do
+    if [ "${STEP_NO_REUSE:-}" != 1 ] && from=$(can_reuse "$n"); then
+      continue
+    fi
+    from=${from:-}
+    if [ "$full" = 1 ]; then reason="--full: every step runs"
+    elif [ -n "$from" ]; then reason="$from"
+    else reason=$(rerun_inputs_why "$n")
+    fi
+    slug=${n//[^a-zA-Z0-9_-]/_}
+    log="$logs/${slug}.log"
+    meta="$logs/.qc-${slug}.meta"
+    qc_log[$n]=$log
+    qc_reason[$n]=$reason
+    qc_meta[$n]=$meta
+    ran[$n]=1
+    printf '   (%s: not reused: %s)\n' "$n" "$reason"
+    printf 'RAN (%s; parallel quick)\n' "$reason" >"$log"
+    (
+      t_sub=$SECONDS
+      eval "${qc_cmd[$n]}" >>"$log" 2>&1
+      rc_sub=$?
+      printf '%s %s\n' "$rc_sub" "$((SECONDS - t_sub))" >"$meta"
+      exit "$rc_sub"
+    ) 9>&- &
+    qc_pid[$n]=$!
+    quick_bg_pids+=("$!")
+  done
+  for n in "${qc_names[@]}"; do
+    if [ -z "${qc_pid[$n]:-}" ]; then
+      step "$n" eval "${qc_cmd[$n]}"
+      continue
+    fi
+    local rc=0 dt=0
+    wait "${qc_pid[$n]}" || rc=$?
+    if [ -f "${qc_meta[$n]}" ]; then
+      read -r rc dt <"${qc_meta[$n]}"
+      rm -f "${qc_meta[$n]}"
+    fi
+    if [ "$tree_changed" = 1 ]; then
+      skip "$n" "the tree changed earlier in this run"
+      continue
+    fi
+    check_tree "$n"
+    names+=("$n") times+=("${dt}s") origins+=("")
+    printf '== %-28s ' "$n"
+    if [ "$rc" = 0 ]; then
+      ledger_add "$n" PASS "$dt" "$(files_id "$n")" "${qc_reason[$n]}"
+      results+=(PASS); echo "PASS (${dt}s; parallel)"
+    else
+      ledger_add "$n" FAIL "$dt" - "${qc_reason[$n]}"
+      results+=(FAIL); failed=1; echo "FAIL (${dt}s; parallel)  log: ${qc_log[$n]}"
+      tail -n 25 "${qc_log[$n]}" | sed 's/^/   | /'
+    fi
+    [ -z "$tree_msg" ] || { echo "$tree_msg"; tree_msg=""; }
+  done
+  quick_bg_pids=()
+}
+run_quick_checks
 if [ "$failed" = 1 ] && [ "$keep_going" = 0 ] && [ "$tree_changed" = 0 ]; then
   quick_red=1
   echo "   !! a quick check is red: the rest of the run is skipped (fix it, or pass --keep-going to run everything)"
@@ -3653,11 +3816,16 @@ e2e_bg_start() {
   printf 'RAN (%s; parallel remote)\n' "$e2e_bg_reason" >"$e2e_bg_log"
   printf '== %-28s STARTED in background (remote; overlaps local checks)\n' "playwright e2e"
   local file_id base_env fp_out ready_file
+  local -a e2e_bg_extra=()
   file_id=$(remote_e2e_file_id "$e2e_bg_runner")
   base_env="${env0}-remote-${file_id}"
   fp_out="$logs/remote-e2e-fingerprint.txt"
   ready_file="$logs/.e2e-snapshot-ready"
   rm -f "$fp_out" "$ready_file"
+  if [ -n "${run:-}" ] && remote_e2e_supports "$e2e_bg_runner" session; then
+    e2e_bg_extra+=(--session "$run")
+    : >"$logs/.remote-e2e-session"
+  fi
   printf 'remote e2e: running via %s (parallel)\n' "$e2e_bg_runner" >>"$e2e_bg_log"
   (
     exec "$e2e_bg_runner" run \
@@ -3672,6 +3840,7 @@ e2e_bg_start() {
       --historical "$historical" \
       --fp-out "$fp_out" \
       --snapshot-ready "$ready_file" \
+      "${e2e_bg_extra[@]}" \
       -- "${e2e_bg_scope[@]}"
   ) >>"$e2e_bg_log" 2>&1 9>&- &
   e2e_bg_pid=$!
@@ -3684,10 +3853,46 @@ e2e_bg_start() {
   done
 }
 e2e_bg_start
-# M11 E0: clippy names the engine (-p: same current-package rule) and runs the `sync`
-# feature sets too (sync, sync+ai). The crypto crate is linted alongside the engine.
-# E1 crypto-skeptic fix #4: the engine's test-only `vectors` helpers lint under their own
-# feature (the `sync` runs above prove the app never enables it).
+timing_prebuild_run() {
+  local need_core=$1 need_sync=$2
+  if [ "$need_core" = 1 ]; then
+    (cd src-tauri && cargo test --tests --no-run) || return 1
+    (cd src-tauri && cargo test --lib --features ai --no-run) || return 1
+    (cd src-tauri && cargo test -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors --tests --no-run) || return 1
+  fi
+  if [ "$need_sync" = 1 ]; then
+    (cd src-tauri && cargo test -p kalem --features sync --lib --no-run) || return 1
+  fi
+  return 0
+}
+timing_prebuild_start() {
+  [ "$timing_prebuild_done" = 0 ] && [ -z "${timing_prebuild_pid:-}" ] || return 0
+  [ "$tree_changed" = 0 ] && [ "$quick_red" = 0 ] && [ "${REMOTE_BUILD_STATE:-}" = "ok" ] || return 0
+  local has_remote=0 rs
+  for rs in "$@"; do
+    if remote_build_supports "${REMOTE_BUILD_ID[$rs]}" && ! can_reuse "$rs" >/dev/null 2>&1; then
+      has_remote=1
+      break
+    fi
+  done
+  [ "$has_remote" = 1 ] || return 0
+  local need_core=0 need_sync=0
+  if [ "${STEP_NO_REUSE:-}" = 1 ] || ! can_reuse "timing tests (Rust: core)" >/dev/null 2>&1; then
+    need_core=1
+  fi
+  if [ "${STEP_NO_REUSE:-}" = 1 ] || ! can_reuse "timing tests (Rust: sync)" >/dev/null 2>&1; then
+    need_sync=1
+  fi
+  if [ "$need_core" = 0 ] && [ "$need_sync" = 0 ]; then
+    timing_prebuild_done=1
+    return 0
+  fi
+  (
+    timing_prebuild_run "$need_core" "$need_sync"
+  ) >"$logs/.timing-prebuild.log" 2>&1 9>&- &
+  timing_prebuild_pid=$!
+}
+timing_prebuild_start "cargo clippy" "cargo clippy (Windows)" "cargo test (engine)"
 step "cargo clippy"        remote_build_dispatch "cargo clippy" "${build_local_key["cargo clippy"]}" \
   scripts/clippy-matrix.sh linux
 # The Windows side (§14 #31): code under #[cfg(windows)] (Mica, the updater, the pointer, the window) compiles only
@@ -3702,7 +3907,9 @@ android_step "cargo clippy (Android)" clippy
 # Split from `cargo test` (Issue #8) so Sync-only changes reuse the plain and AI app test PASSes.
 step "cargo test (engine)" remote_build_dispatch "cargo test (engine)" "${build_local_key["cargo test (engine)"]}" \
   bash -c 'cd src-tauri && cargo test -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors'
+timing_prebuild_join
 step "cargo test (publish)" bash -c 'cd src-tauri && cargo test -p kalem-publish-client && cargo check -p kalem-publish-client --target wasm32-unknown-unknown && cargo test -p kalem --features publish --lib -- core::export::publish_ publish:: core::guide::tests:: net::'
+timing_prebuild_start "cargo test" "cargo test --features ai"
 # Both cargo tests regenerate the types; each leaves a marker in this run's dir (a file, not a
 # shell variable: under --verbose a step runs in a pipeline subshell, which loses variables).
 regenerated="$logs/.types-regenerated"
@@ -3735,43 +3942,45 @@ cargo_test_ai() {
   remote_build_dispatch "cargo test --features ai" "${build_local_key["cargo test --features ai"]}" cargo_test_ai_local
 }
 step "cargo test --features ai" cargo_test_ai
+timing_prebuild_join
 
-# ---- M3: no OpenSSL / aws-lc in the graph (git2 is built without https; remote is later) ----
-# `cargo tree -i <crate>` fails with "did not match any packages" when the crate is absent: a pass.
-# M9a: for both flavour feature sets ('' = plain, 'ai' = AI: reqwest on rustls + ring, keyring native stores).
-# M11 E0: and the sync ones (`sync`, `sync,ai`): sync ships on in both editions, so a native-tls
-# swap (E3) must fail here, not at launch.
 no_openssl() {
   local bad=0 crate target out features
   for features in '' ai sync sync,ai publish sync,publish ai,publish sync,ai,publish; do
     for target in host x86_64-pc-windows-msvc aarch64-linux-android; do
       [[ "$target" != aarch64-linux-android || "$features" == sync || "$features" == publish || "$features" == sync,publish ]] || continue
+      local extra_args=()
+      [ "$target" = host ] || extra_args+=(--target "$target")
+      [ -z "$features" ] || extra_args+=(--features "$features")
+      if ! out=$(cd src-tauri && cargo tree --prefix none --format '{p}' "${extra_args[@]}" 2>&1); then
+        echo "cargo tree failed ($target, features: ${features:-none}):"; echo "$out"; bad=1; continue
+      fi
       for crate in openssl-sys openssl-src aws-lc-sys native-tls; do
-        local args=()
-        [ "$target" = host ] || args=(--target "$target")
-        [ -z "$features" ] || args+=(--features "$features")
-        if out=$(cd src-tauri && cargo tree -i "$crate" "${args[@]}" 2>&1); then
-          echo "FOUND $crate in the $target graph (features: ${features:-none}):"; echo "$out"; bad=1
-        elif grep -q 'did not match any packages' <<<"$out"; then
-          echo "ok: no $crate ($target, features: ${features:-none})"
+        if grep -q "^$crate v" <<<"$out"; then
+          echo "FOUND $crate in the $target graph (features: ${features:-none}):"
+          (cd src-tauri && cargo tree -i "$crate" "${extra_args[@]}" 2>&1) || true
+          bad=1
         else
-          echo "cargo tree failed for $crate ($target, features: ${features:-none}):"; echo "$out"; bad=1
+          echo "ok: no $crate ($target, features: ${features:-none})"
         fi
       done
     done
   done
   for features in '' ai; do
     for target in host x86_64-pc-windows-msvc; do
+      local extra_args=(-p kalem-installer)
+      [ "$target" = host ] || extra_args+=(--target "$target")
+      [ -z "$features" ] || extra_args+=(--no-default-features --features "$features")
+      if ! out=$(cd src-tauri && cargo tree --prefix none --format '{p}' "${extra_args[@]}" 2>&1); then
+        echo "cargo tree failed for kalem-installer ($target, features: ${features:-none}):"; echo "$out"; bad=1; continue
+      fi
       for crate in openssl-sys openssl-src aws-lc-sys native-tls; do
-        local args=(-p kalem-installer -i "$crate")
-        [ "$target" = host ] || args+=(--target "$target")
-        [ -z "$features" ] || args+=(--no-default-features --features "$features")
-        if out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
-          echo "FOUND $crate in kalem-installer $target graph (features: ${features:-none}):"; echo "$out"; bad=1
-        elif grep -q 'did not match any packages' <<<"$out"; then
-          echo "ok: no $crate (kalem-installer, $target, features: ${features:-none})"
+        if grep -q "^$crate v" <<<"$out"; then
+          echo "FOUND $crate in kalem-installer $target graph (features: ${features:-none}):"
+          (cd src-tauri && cargo tree -i "$crate" "${extra_args[@]}" 2>&1) || true
+          bad=1
         else
-          echo "cargo tree failed for kalem-installer $crate ($target, features: ${features:-none}):"; echo "$out"; bad=1
+          echo "ok: no $crate (kalem-installer, $target, features: ${features:-none})"
         fi
       done
     done
@@ -4085,10 +4294,12 @@ run_frontend_gates
 
 # ---- timing tests: the wall-clock budgets, alone (user, 2026-10-26; ARCHITECTURE §14 #24) ----
 # Split into Rust and JS so frontend-only commits reuse Rust timings and Rust-only commits reuse JS timings.
-timing_tests_rust() {
+timing_tests_rust_core() {
   (cd src-tauri && cargo test --tests -- --ignored --test-threads=1) || return 1
-  (cd src-tauri && cargo test --tests --features ai -- --ignored --test-threads=1) || return 1
+  (cd src-tauri && cargo test --lib --features ai -- --ignored --test-threads=1 core::ai::) || return 1
   (cd src-tauri && cargo test -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors --tests -- --ignored --test-threads=1 --skip sim::) || return 1
+}
+timing_tests_rust_sync() {
   (cd src-tauri && cargo test -p kalem --features sync --lib -- --ignored --test-threads=1 core::project::syncapply sync:: --skip staging:: --skip timing_tests::real_disk:: --skip sync::tls::tests::live_) || return 1
   if [ "$release" = 1 ]; then
     real_disk_timing || return $?
@@ -4101,8 +4312,12 @@ timing_tests_js() {
   # shellcheck disable=SC2086
   KALEM_TIMING=1 bun x vitest run --no-file-parallelism -t 'timing: ' $files
 }
-remote_session_end
-step "timing tests (Rust)" timing_tests_rust
+timing_prebuild_join
+if [ "$fast" = 1 ] || [ "$release" = 1 ]; then
+  remote_session_end
+fi
+step "timing tests (Rust: core)" timing_tests_rust_core
+step "timing tests (Rust: sync)" timing_tests_rust_sync
 step "timing tests (JS)"   timing_tests_js
 
 # ---- slow: e2e, the web build and its checks; the builds when the change needs them, and at release ----
@@ -4390,6 +4605,7 @@ else
   else
     for s in "build-linux" "no-AI gate (Linux)" "xbuild-spike" "staging build order"; do skip "$s" "release only"; done
   fi
+  remote_session_end
 fi
 
 # ---- summary ----
