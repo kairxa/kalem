@@ -11,9 +11,9 @@ const [headerFile, out, flag] = process.argv.slice(2);
 if (!headerFile || !out) throw new Error('usage: bun e2e/real/staging-http-probe.mjs <header file> <out-dir> [--traces-only]');
 const tracesOnly = flag === '--traces-only';
 const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const STAGING = readFileSync(join(repo, 'src-tauri/src/sync/http.rs'), 'utf8')
+const STAGING = readFileSync(join(repo, 'crates/kalem-sync-shell/src/http.rs'), 'utf8')
   .match(/^pub const STAGING_BASE_URL: &str = "(https:\/\/[^"]+)";$/m)?.[1];
-if (!STAGING) throw new Error('no STAGING_BASE_URL in src-tauri/src/sync/http.rs');
+if (!STAGING) throw new Error('no STAGING_BASE_URL in crates/kalem-sync-shell/src/http.rs');
 const sibling = join(repo, '../kalem-sync');
 const { runCase, describe } = await import(pathToFileURL(join(sibling, 'contract/conformance/run.ts')).href);
 const { parseCase } = await import(pathToFileURL(join(sibling, 'contract/conformance/format.ts')).href);

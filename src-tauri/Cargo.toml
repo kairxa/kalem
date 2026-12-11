@@ -31,7 +31,7 @@ ai = ["dep:kalem-ai", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_Window
 # reqwest/rustls are shared with the `ai` flavour and web clips, not new here.
 # Sync E4 commit P (docs/sync-e4.md D1.10): the shared TLS verifier and TCP keepalive,
 # plus the system-browser opener's Shell bits (as under `ai`).
-sync = ["kalem-core/sync", "dep:kalem-net", "dep:kalem-sync-engine", "dep:tungstenite", "dep:log", "dep:socket2", "dep:gio", "windows-sys/Win32_NetworkManagement_IpHelper", "windows-sys/Win32_Networking_WinSock", "windows-sys/Win32_System_LibraryLoader", "windows-sys/Win32_System_Threading"]
+sync = ["kalem-core/sync", "dep:kalem-net", "dep:kalem-sync-shell", "dep:kalem-sync-engine"]
 publish = ["dep:kalem-net", "dep:kalem-publish", "dep:kalem-publish-client"]
 
 # M9a: the read-only MCP server of the AI flavour (src/bin/kalem-mcp.rs), shipped next to kalem.exe.
@@ -51,11 +51,9 @@ kalem-core = { path = "../crates/kalem-core" }
 tauri = { version = "=2.12.5", features = [] }
 tauri-plugin-dialog = "=2.8.3"
 tauri-plugin-store = "=2.5.0"
-serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 blake3 = "=1.8.7"
 rand = "=0.10.3"
-unicode-normalization = "=0.1.26"
 chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
 regex = "=1.13.1"
 git2 = { version = "=0.21.0", default-features = false, features = ["vendored-libgit2"] }
@@ -63,8 +61,6 @@ fontdb = "=0.24.0"
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
 base64 = "=0.22.1"
 window-vibrancy = "=0.8.1"
-reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "blocking", "system-proxy"] }
-rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 zeroize = "=1.9.1"
 semver = "=1.0.28"
 url = "=2.5.8"
@@ -78,21 +74,9 @@ kalem-publish = { path = "../crates/kalem-publish", optional = true }
 # Cargo.toml pins its crypto dependencies (chacha20poly1305, argon2, zxcvbn, zeroize,
 # getrandom, miniz_oxide, sha2, serde_json, serde; blake3 and
 # unicode-normalization shared).
+kalem-sync-shell = { path = "../crates/kalem-sync-shell", optional = true }
 kalem-sync-engine = { path = "../crates/kalem-sync-engine", optional = true }
 kalem-publish-client = { path = "../crates/kalem-publish-client", optional = true }
-# `live.rs` (E3): the WebSocket client, rustls-only. No default features (no native-tls);
-# `handshake` builds the client request; `rustls-tls-webpki-roots` is rustls without a
-# crypto provider of its own (tungstenite's rustls dep is `default-features = false`), so
-# it uses the ring provider Kalem installs. E4 commit P passes its own connector with the
-# OS store instead of the bundled roots (sync/tls.rs, D1.10); the feature line stays as is.
-# MIT OR Apache-2.0.
-# Tungstenite logs serialized upgrades (including credentials) at TRACE. Disable
-# TRACE at the shared facade so no installed logger can receive that record.
-log = { version = "=0.4.34", features = ["max_level_debug"], optional = true }
-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"], optional = true }
-# Sync E4 commit P (D1.10): TCP keepalive on the live channel's own `TcpStream`
-# (the 150 s pong grace stays the backstop). Already in the lock. MIT OR Apache-2.0.
-socket2 = { version = "=0.6.5", optional = true }
 
 # These window integrations and the signed updater are desktop-only.
 [target.'cfg(target_os = "android")'.dependencies]
@@ -113,10 +97,6 @@ tauri-plugin-updater = { version = "=2.13.3", default-features = false, features
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.191"
 
-# GIO's desktop connectivity monitor already ships with the Linux webview.
-[target.'cfg(target_os = "linux")'.dependencies]
-gio = { version = "=0.18.4", optional = true }
-
 # P2: the Glass theme's OS facts on Windows (both already in the graph through
 # window-vibrancy / tauri): the build number (Mica needs 22000) and the "Transparency
 # effects" setting (HKCU …\Themes\Personalize EnableTransparency, read only).
@@ -127,6 +107,7 @@ windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Stor
 
 [dev-dependencies]
 kalem-core = { path = "../crates/kalem-core", features = ["test-hooks"] }
+kalem-sync-shell = { path = "../crates/kalem-sync-shell", features = ["test-hooks"] }
 # M10 #9: the updater plugin on Tauri's mock runtime (tests/update_plugin.rs). Builds tauri a second
 # time for tests (disk-guard first).
 tauri = { version = "=2.12.5", features = ["test"] }

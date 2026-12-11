@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = Path("crates/kalem-sync-engine/src")
 CRYPTO = Path("crates/kalem-sync-crypto/src")
-APP = Path("src-tauri/src/sync")
+APP = Path("crates/kalem-sync-shell/src")
 CORE = Path("crates/kalem-core/src")
 AI = Path("crates/kalem-ai/src/ai")
 COMMANDS = Path("src-tauri/src/commands")
@@ -33,12 +33,12 @@ FILE_CAP = 1000
 FILE_CEILINGS = {
     'plan/r5.rs': 1041,
 }
-CLIPPY_ROOTS = (ENGINE / "lib.rs", CRYPTO / "lib.rs", APP / "mod.rs")
+CLIPPY_ROOTS = (ENGINE / "lib.rs", CRYPTO / "lib.rs", APP / "lib.rs")
 CLIPPY_LEVEL = "#![cfg_attr(not(test), warn(clippy::too_many_lines, clippy::cognitive_complexity))]"
 CLIPPY_LINTS = r"clippy\s*::\s*(too_many_lines|cognitive_complexity)\b"
 CLIPPY_GROUPS = (r"\b(?:allow|expect)\s*\((?:[^()]|\([^()]*\))*?"
                  r"(?:\bclippy\s*::\s*(?:pedantic|nursery|all)\b|(?<!::)\bwarnings\b)")
-CLIPPY_MANIFESTS = (Path("crates/kalem-sync-engine"), Path("crates/kalem-sync-crypto"), Path("src-tauri"))
+CLIPPY_MANIFESTS = (Path("crates/kalem-sync-engine"), Path("crates/kalem-sync-crypto"), Path("crates/kalem-sync-shell"))
 CLIPPY_ALLOWANCES = {
     ('app/account/auth.rs', 'recover_finish', 'too_many_lines'): 1,
     ('app/http/wire.rs', 'wire_attempt', 'too_many_lines'): 1,
@@ -417,7 +417,7 @@ REGISTRY = {
     "E6 history consent": (
         Guard(mutations(".history", OPTION_MUTATORS.removeprefix("as_mut|")),
               (CONSENT_STORE + "set_history_consent", CONSENT_STORE + "bind_at",
-               CONSENT_STORE + "supersede_binding", "app/mod.rs::set_history_segments")),
+               CONSENT_STORE + "supersede_binding", "app/lib.rs::set_history_segments")),
         only(".history.as_mut(", CONSENT_STORE + "save_history_replay"),
         Guard(mutations(".history_grant", OPTION_MUTATORS),
               (CONSENT_WORKER + "set_history_grant", CONSENT_WORKER + "take_history_boundary")),
@@ -476,8 +476,8 @@ REGISTRY = {
     "I-History-log": (
         only("history_end_line(", "app/hosted/remote.rs::history_end_line",
              "app/hosted/remote.rs::end"),
-        only("log.end(", "app/mod.rs::finish_proven_logged", "app/worker/drive.rs::finish_logged"),
-        only(".finish_proven_logged(", "app/mod.rs::finish_proven", "app/worker/drive.rs::finish_logged"),
+        only("log.end(", "app/lib.rs::finish_proven_logged", "app/worker/drive.rs::finish_logged"),
+        only(".finish_proven_logged(", "app/lib.rs::finish_proven", "app/worker/drive.rs::finish_logged"),
         only("finish_logged(", "app/worker/drive.rs::finish_logged", "app/worker/drive.rs::turn"),
         only("note_history_reply(", "app/hosted/remote.rs::note_history_reply",
              "app/hosted/remote.rs::exchange"),
@@ -545,7 +545,7 @@ REGISTRY = {
         only(".bulk_grant_owed = true", PAGE_FAULT),
         Guard(excluding(r"(?!" + rust(".bulk_grant_owed = true") + r"\s*[;},])", mutations(".bulk_grant_owed")),
               (STATUS + "take_bulk_grant",)),
-        only(".add_day_allowance(", "engine/drive.rs::drive_bounded", "app/mod.rs::finish_proven_logged",
+        only(".add_day_allowance(", "engine/drive.rs::drive_bounded", "app/lib.rs::finish_proven_logged",
              "app/worker/book_enrollment.rs::enable_book", "app/worker/recovery.rs::admit_recovered_open",
              HARNESS + "::run_staged"),
         only("::add_day_allowance("),
@@ -697,7 +697,7 @@ REGISTRY = {
         only(".note_account_grant(", "gov/session.rs::authenticate", "app/hosted/account_calls.rs::redeem"),
         only("::note_account_grant("),
         only(".note_quota_delete(", "engine/drive.rs::drive_bounded",
-             "app/mod.rs::finish_proven_logged", HARNESS + "::run_staged"),
+             "app/lib.rs::finish_proven_logged", HARNESS + "::run_staged"),
         only("::note_quota_delete("),
         Guard(mutations("self.account_order.latest"), (ACCOUNT,)),
         Guard(mutations("self.account_order.usage_stamp", OPTION_MUTATORS), (ACCOUNT,)),

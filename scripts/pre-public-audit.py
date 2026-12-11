@@ -62,12 +62,12 @@ ALLOWED_TEST_FIXTURE_FILES = frozenset({
 ALLOWED_SYNTHETIC_SECRETS = frozenset({
     ("crates/kalem-ai/src/ai/tests/settings.rs", "anthropic-key", "sk-ant-CANARY-settings-0042"),
     (
-        "src-tauri/src/sync/hosted/tests_calls.rs",
+        "crates/kalem-sync-shell/src/hosted/tests_calls.rs",
         "kalem-sync-token",
         "ks1_" + "a" * 64,
     ),
     (
-        "src-tauri/src/sync/http/tests.rs",
+        "crates/kalem-sync-shell/src/http/tests.rs",
         "kalem-sync-token",
         "ks1_" + "a" * 64,
     ),

@@ -23,6 +23,8 @@ const _: () = assert!(cfg!(kalem_staging) == kalem_publish::IS_STAGING);
 #[used]
 static SYNC_ENGINE_LINK: &[u8] = kalem_sync_engine::KALEM_SYNC_ENGINE_MARKER;
 #[cfg(feature = "sync")]
+const _: () = assert!(cfg!(kalem_staging) == kalem_sync_shell::IS_STAGING);
+#[cfg(feature = "sync")]
 mod sync;
 
 use tauri::{Manager, WebviewWindowBuilder};
@@ -125,7 +127,14 @@ pub fn run() {
                 any(windows, target_os = "linux", target_os = "android")
             ))]
             if crate::sync::runtime_available(&app.config().identifier) {
-                crate::sync::connectivity::install(app);
+                let state = app.state::<commands::AppState>();
+                if let Some(guard) = kalem_sync_shell::connectivity::install(
+                    &state.sync,
+                    #[cfg(target_os = "android")]
+                    mobile::start_network_monitor,
+                ) {
+                    app.manage(guard);
+                }
             }
             #[cfg(desktop)]
             if core::update::disabled_here(preview_build()).is_none() {

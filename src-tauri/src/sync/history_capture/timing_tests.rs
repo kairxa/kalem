@@ -4,12 +4,12 @@ use std::time::{Duration, Instant};
 use git2::Oid;
 use tauri::Manager;
 
-use super::reader::{CaptureReader, Discovery, TreeTurn};
 use crate::commands::{AppState, doc_read, doc_write};
 use crate::core::git::checkpoint::CheckpointContext;
 use crate::core::git::checkpoint_key::{CheckpointBinding, prepare_checkpoint_key};
 use crate::core::model::{NodeKind, WriteResult};
 use crate::core::project::{HistoryConfig, Project};
+use crate::sync::history_capture::reader::{CaptureReader, Discovery, TreeTurn};
 use crate::sync::keys::MemorySecrets;
 
 #[test]
@@ -154,8 +154,8 @@ fn binding_rewrite(
     count: usize,
     mode: crate::sync::command_timing_tests::Mode,
 ) {
-    use super::replay::{Anchor, Replay};
     use crate::core::fs::{StdFs, fault::FaultFs};
+    use crate::sync::history_capture::replay::{Anchor, Replay};
     use crate::sync::store::{Binding, Bindings, HistoryConsent, SyncPaths, save_history_replay};
 
     use crate::sync::command_timing_tests::{Samples, WriteSample, latency, waits};

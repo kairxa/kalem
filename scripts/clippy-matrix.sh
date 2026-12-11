@@ -5,9 +5,9 @@ cd "$(dirname "$0")/../src-tauri"
 
 case "${1:-}" in
   linux)
-    cargo clippy --lib -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem -- -D warnings
+    cargo clippy --lib -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem-sync-shell -p kalem -- -D warnings
     cargo clippy --lib -p kalem-core --features sync -- -D warnings
-    cargo clippy --all-targets -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-publish-client -p kalem-installer -- -D warnings
+    cargo clippy --all-targets -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem-sync-shell -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-publish-client -p kalem-installer -- -D warnings
     cargo clippy --all-targets -p kalem-core --features sync -- -D warnings
     cargo clippy --all-targets -p kalem-installer --no-default-features --features ai -- -D warnings
     cargo clippy --all-targets -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors -- -D warnings
@@ -20,9 +20,9 @@ case "${1:-}" in
     cargo clippy --all-targets -p kalem --features sync,ai,publish -- -D warnings
     ;;
   windows)
-    cargo xwin clippy --target x86_64-pc-windows-msvc --lib -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem -- -D warnings
+    cargo xwin clippy --target x86_64-pc-windows-msvc --lib -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem-sync-shell -p kalem -- -D warnings
     cargo xwin clippy --target x86_64-pc-windows-msvc --lib -p kalem-core --features sync -- -D warnings
-    cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-publish-client -p kalem-installer -- -D warnings
+    cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem-sync-shell -p kalem -p kalem-sync-engine -p kalem-sync-crypto -p kalem-publish-client -p kalem-installer -- -D warnings
     cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem-core --features sync -- -D warnings
     cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem-installer --no-default-features --features ai -- -D warnings
     cargo xwin clippy --target x86_64-pc-windows-msvc --all-targets -p kalem --features ai -- -D warnings

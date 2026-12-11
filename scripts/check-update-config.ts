@@ -569,7 +569,8 @@ function stagingBuildScripts(root: string): Row {
 }
 
 function stagingSource(root: string, files: string[]): Row {
-  const allowed = (file: string) => file.startsWith('src-tauri/src/sync/') ||
+  const allowed = (file: string) => file.startsWith('crates/kalem-sync-shell/src/') ||
+    file === 'crates/kalem-sync-shell/build.rs' ||
     file === 'crates/kalem-net/build.rs' ||
     file === 'crates/kalem-net/src/lib.rs' ||
     file === 'crates/kalem-net/src/secret_store.rs' ||
@@ -741,12 +742,12 @@ function selfTest(root = '.'): number {
     const sourceForms = ['URL', 'host', 'cfg', 'env'];
     for (const [i, value] of sourceControls.entries()) {
       const file = 'src-tauri/src/elsewhere.rs';
-      for (const allowed of ['src-tauri/src/sync/local.rs', 'crates/kalem-net/build.rs', 'crates/kalem-publish/build.rs', 'src-tauri/build.rs', 'scripts/build-staging.sh', file]) {
+      for (const allowed of ['crates/kalem-sync-shell/src/local.rs', 'crates/kalem-sync-shell/build.rs', 'crates/kalem-net/build.rs', 'crates/kalem-publish/build.rs', 'src-tauri/build.rs', 'scripts/build-staging.sh', file]) {
         const rows = world((d) => {
           mkdirSync(dirname(join(d, allowed)), { recursive: true });
           writeFileSync(join(d, allowed), value);
-          if (allowed === 'src-tauri/src/sync/local.rs' && i === 2) {
-            writeFileSync(join(d, 'src-tauri/build.rs'), `rerun-if-env-changed=${sourceControls[3]}\nrustc-cfg=${sourceControls[2]}\n`);
+          if (allowed === 'crates/kalem-sync-shell/src/local.rs' && i === 2) {
+            writeFileSync(join(d, 'crates/kalem-sync-shell/build.rs'), `rerun-if-env-changed=${sourceControls[3]}\nrustc-cfg=${sourceControls[2]}\n`);
           }
         }, [allowed]);
         expect(`staging source value ${i + 1} in ${allowed}`, rows, allowed === file ? STAGING_CHECK : null,

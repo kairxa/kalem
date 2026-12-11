@@ -321,7 +321,7 @@ pub extern "system" fn Java_ink_kalem_KalemBridge_nativeOnNetworkChanged(
     available: jboolean,
 ) {
     #[cfg(feature = "sync")]
-    crate::sync::connectivity::note_android(available != 0);
+    kalem_sync_shell::connectivity::note_android(available != 0);
     #[cfg(not(feature = "sync"))]
     let _ = available;
 }

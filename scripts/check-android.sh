@@ -28,6 +28,7 @@ if [[ "$1" == clippy ]]; then
     cargo clippy --locked -p kalem --lib --target "$target" --features sync -- -D warnings
     cargo clippy --locked -p kalem-core --lib --target "$target" --features sync -- -D warnings
     cargo clippy --locked -p kalem-net --lib --target "$target" -- -D warnings
+    cargo clippy --locked -p kalem-sync-shell --lib --target "$target" -- -D warnings
     exit
 fi
 cargo check "${cargo_args[@]}"

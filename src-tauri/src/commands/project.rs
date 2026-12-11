@@ -759,7 +759,7 @@ mod tests {
             extra: Default::default(),
         };
         let fs = crate::core::fs::StdFs;
-        store::bind(
+        w::bind_for_test(
             &fs,
             &rig.host.paths,
             w::ACCOUNT,

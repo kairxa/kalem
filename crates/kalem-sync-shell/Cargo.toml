@@ -1,0 +1,48 @@
+[package]
+name = "kalem-sync-shell"
+version.workspace = true
+description = "Kalem Sync I/O shell, worker, account lane, and hosted transport"
+license = "GPL-3.0-or-later"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[features]
+default = []
+test-hooks = ["kalem-core/test-hooks", "kalem-sync-engine/sim", "dep:tempfile"]
+
+[dependencies]
+kalem-core = { path = "../kalem-core", features = ["sync"] }
+kalem-net = { path = "../kalem-net" }
+kalem-sync-engine = { path = "../kalem-sync-engine" }
+blake3 = "=1.8.7"
+chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
+git2 = { version = "=0.21.0", default-features = false, features = ["vendored-libgit2"] }
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
+log = { version = "=0.4.34", features = ["max_level_debug"] }
+rand = "=0.10.3"
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "blocking", "system-proxy"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+semver = "=1.0.28"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+socket2 = "=0.6.5"
+tempfile = { version = "=3.27.0", optional = true }
+tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+unicode-normalization = "=0.1.26"
+url = "=2.5.8"
+zeroize = "=1.9.1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gio = "=0.18.4"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_LibraryLoader", "Win32_System_Threading"] }
+
+[dev-dependencies]
+kalem-core = { path = "../kalem-core", features = ["sync", "test-hooks"] }
+kalem-sync-engine = { path = "../kalem-sync-engine", features = ["tomb-proof-for-tests", "sim"] }
+tempfile = "=3.27.0"
