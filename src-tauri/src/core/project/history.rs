@@ -475,9 +475,7 @@ impl Shared {
             return;
         }
         #[cfg(all(test, feature = "sync"))]
-        crate::sync::command_timing_tests::at_phase(
-            crate::sync::command_timing_tests::Phase::Close,
-        );
+        crate::core::timing_hooks::at_phase(crate::core::timing_hooks::Phase::Close);
         if let Err(e) = self.checkpoint_locked(&mut slot, CheckpointReason::Close) {
             log(&format!("close checkpoint failed: {e}"));
         }
@@ -536,7 +534,7 @@ impl Shared {
         let mut slot = self.store();
         let store = slot.on().ok()?;
         #[cfg(test)]
-        crate::sync::command_timing_tests::at_phase(crate::sync::command_timing_tests::Phase::Off);
+        crate::core::timing_hooks::at_phase(crate::core::timing_hooks::Phase::Off);
         store.set_checkpoint(None);
         store.head().map(|oid| oid.to_string())
     }
@@ -1230,8 +1228,9 @@ impl Project {
 mod checkpoint_tests {
     use super::*;
     use crate::core::git::checkpoint::{CheckpointContext, CheckpointProofError};
-    use crate::core::git::checkpoint_key::{CheckpointBinding, prepare_checkpoint_key};
-    use crate::sync::keys::MemorySecrets;
+    use crate::core::git::checkpoint_key::{
+        CheckpointBinding, MemorySecrets, prepare_checkpoint_key,
+    };
 
     #[test]
     fn l3_trailer_history_snapshot_starts_unknown_and_sync_off_stays_unsigned() {

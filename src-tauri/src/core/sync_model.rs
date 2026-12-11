@@ -1461,18 +1461,27 @@ mod tests {
         ];
         let mut sources = vec![include_str!("sync_model.rs").to_owned()];
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/ipc/types");
-        if let Ok(entries) = std::fs::read_dir(&dir) {
-            for entry in entries.flatten() {
-                let name = entry.file_name();
-                let name = name.to_string_lossy();
-                if !name.starts_with("Sync") || !name.ends_with(".ts") {
-                    continue;
-                }
-                if let Ok(text) = std::fs::read_to_string(entry.path()) {
-                    sources.push(text);
-                }
+        let entries = std::fs::read_dir(&dir)
+            .unwrap_or_else(|e| panic!("failed to read IPC types dir {}: {e}", dir.display()));
+        let mut ts_files = 0usize;
+        for entry in entries {
+            let entry = entry.expect("IPC types dir entry");
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if !name.starts_with("Sync") || !name.ends_with(".ts") {
+                continue;
             }
+            ts_files += 1;
+            sources.push(
+                std::fs::read_to_string(entry.path())
+                    .unwrap_or_else(|e| panic!("failed to read {}: {e}", entry.path().display())),
+            );
         }
+        assert!(
+            ts_files > 0,
+            "expected at least one Sync*.ts file in {}",
+            dir.display()
+        );
         for (n, source) in sources.iter().enumerate() {
             for field in fields_of(source) {
                 assert!(

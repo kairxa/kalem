@@ -53,6 +53,28 @@ pub struct PublishProjectSnapshot {
     pub scene_docs: HashMap<String, (String, String)>,
 }
 
+impl PublishProjectSnapshot {
+    pub fn from_project(project: &Project) -> crate::core::Result<Self> {
+        project.project_snapshot_with(|root, project_file, manuscript, read_doc| {
+            let plan = PublishPlan::from_manuscript(manuscript);
+            let mut scene_docs = HashMap::new();
+            for ch in &plan.chapters {
+                for sid in &ch.scene_ids {
+                    if let Some(doc) = read_doc(sid) {
+                        scene_docs.insert(sid.clone(), doc);
+                    }
+                }
+            }
+            Self {
+                root: root.to_path_buf(),
+                project_file,
+                plan,
+                scene_docs,
+            }
+        })
+    }
+}
+
 impl PublishPlan {
     pub fn build(project: &mut Project) -> crate::core::Result<Self> {
         Ok(Self::from_manuscript(&project.binder_tree()?.manuscript))

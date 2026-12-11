@@ -415,7 +415,7 @@ impl Doors for TestDoors {
     ) -> Option<crate::core::git::checkpoint_key::CheckpointKey> {
         self.keychain_ok.load(Ordering::SeqCst).then_some(())?;
         crate::core::git::checkpoint_key::prepare_checkpoint_key(
-            &self.history_secrets,
+            &crate::sync::keys::CheckpointSecrets(&self.history_secrets),
             binding,
             expected,
         )

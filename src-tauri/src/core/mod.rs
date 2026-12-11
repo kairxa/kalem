@@ -34,6 +34,8 @@ pub mod sync_model;
 pub mod themes;
 pub mod thesaurus;
 pub mod timeline;
+#[cfg(all(test, feature = "sync"))]
+pub mod timing_hooks;
 pub mod update;
 #[cfg(test)]
 pub(crate) mod volatile_fs;

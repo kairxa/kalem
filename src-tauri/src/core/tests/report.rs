@@ -49,10 +49,14 @@ fn the_install_id_is_made_once_and_kept() {
     assert!(report::is_uuid(&b));
     assert_ne!(a, b);
     assert_eq!(report::install_id(dir.path()), b);
-    let d = report::details(dir.path(), "1.2.3");
+    let d = report::details(dir.path(), "1.2.3", Flavour::Plain);
     assert_eq!(d.install_id, b);
     assert_eq!(d.version, "1.2.3");
-    assert_eq!(d.edition, Flavour::current());
+    assert_eq!(d.edition, Flavour::Plain);
+    assert_eq!(
+        report::details(dir.path(), "1.2.3", Flavour::Ai).edition,
+        Flavour::Ai
+    );
     assert!(!d.os_version.is_empty() && !d.arch.is_empty());
 }
 
@@ -299,7 +303,10 @@ fn sync_states_and_crash_log_are_sanitized_in_payload() {
 #[test]
 fn crash_log_keeps_only_sanitized_location_and_static_category() {
     let dir = tempfile::tempdir().unwrap();
-    assert_eq!(report::details(dir.path(), "0.1.0").crash_log, None);
+    assert_eq!(
+        report::details(dir.path(), "0.1.0", Flavour::Plain).crash_log,
+        None
+    );
     let loc =
         report::sanitize_panic_location("/home/alice/kalem/src-tauri/src/core/report.rs", 42, 7);
     assert_eq!(loc, "src-tauri/src/core/report.rs:42:7");
@@ -323,7 +330,7 @@ fn crash_log_keeps_only_sanitized_location_and_static_category() {
     assert_eq!(path_kind, "other");
     let entry = report::format_crash_entry(1700000000, "0.1.0", &loc, slice_kind);
     report::append_crash_log(dir.path(), &entry);
-    let loaded = report::details(dir.path(), "0.1.0")
+    let loaded = report::details(dir.path(), "0.1.0", Flavour::Plain)
         .crash_log
         .expect("crash log present");
     assert_eq!(

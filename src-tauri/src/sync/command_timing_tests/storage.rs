@@ -84,7 +84,7 @@ fn near_limit_blob(mode: Mode) -> Result<(), String> {
                 let mut capture = Publication::open(&reader, front, MAX_FILE, false).unwrap();
                 for _ in 0..128 {
                     let turn = capture.turn(Millis::from_u64(0), &mut engine, false);
-                    if PAUSE.with_borrow(Option::is_none) {
+                    if crate::core::timing_hooks::is_unarmed() {
                         assert!(matches!(turn, PublishTurn::More));
                         return;
                     }

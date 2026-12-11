@@ -5,7 +5,7 @@ import { androidVersionCode } from './android-version';
 export const VERSION_FILES = [
   'package.json',
   'src-tauri/tauri.conf.json',
-  'src-tauri/Cargo.toml',
+  'Cargo.toml',
   'Cargo.lock',
   'src-tauri/tauri.android.conf.json',
 ] as const;
@@ -18,14 +18,42 @@ function replaceOnce(text: string, pattern: RegExp, replacement: string, file: s
   return text.replace(pattern, replacement);
 }
 
+function workspaceVersionedPackages(root: string, workspaceToml: string): string[] {
+  const membersBlock = /^\[workspace\][\s\S]*?^members\s*=\s*\[([\s\S]*?)\]/m.exec(workspaceToml)?.[1];
+  if (!membersBlock) return ['kalem'];
+  const members = [...membersBlock.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+  const names: string[] = [];
+  for (const dir of members) {
+    const manifest = join(root, dir, 'Cargo.toml');
+    if (!existsSync(manifest)) continue;
+    const text = readFileSync(manifest, 'utf8');
+    if (!/^\[package\][\s\S]*?^version\.workspace\s*=\s*true\b/m.test(text)) continue;
+    const name = /^\[package\][\s\S]*?^name\s*=\s*"([^"]+)"/m.exec(text)?.[1];
+    if (name) names.push(name);
+  }
+  return names.length > 0 ? names : ['kalem'];
+}
+
 export function bumpVersion(root: string, version: string): { file: string; value: string }[] {
   const code = androidVersionCode(version);
   const read = (f: string) => readFileSync(join(root, f), 'utf8');
+  const workspaceToml = read('Cargo.toml');
+  const lockPackages = workspaceVersionedPackages(root, workspaceToml);
+  let nextLock = read('Cargo.lock');
+  for (const pkg of lockPackages) {
+    const escaped = pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    nextLock = replaceOnce(
+      nextLock,
+      new RegExp(`(\\[\\[package\\]\\]\\nname = "${escaped}"\\nversion = )"[^"]*"`),
+      `$1"${version}"`,
+      `Cargo.lock (${pkg})`,
+    );
+  }
   const next: Record<string, string> = {
     'package.json': replaceOnce(read('package.json'), /^(\s*"version": )"[^"]*"/m, `$1"${version}"`, 'package.json'),
     'src-tauri/tauri.conf.json': replaceOnce(read('src-tauri/tauri.conf.json'), /^(\s*"version": )"[^"]*"/m, `$1"${version}"`, 'tauri.conf.json'),
-    'src-tauri/Cargo.toml': replaceOnce(read('src-tauri/Cargo.toml'), /^(\[package\][\s\S]*?^version = )"[^"]*"/m, `$1"${version}"`, 'Cargo.toml'),
-    'Cargo.lock': replaceOnce(read('Cargo.lock'), /(\[\[package\]\]\nname = "kalem"\nversion = )"[^"]*"/, `$1"${version}"`, 'Cargo.lock'),
+    'Cargo.toml': replaceOnce(workspaceToml, /^(\[workspace\.package\][\s\S]*?^version = )"[^"]*"/m, `$1"${version}"`, 'Cargo.toml'),
+    'Cargo.lock': nextLock,
     'src-tauri/tauri.android.conf.json': replaceOnce(read('src-tauri/tauri.android.conf.json'), /("versionCode": )\d+/, `$1${code}`, 'tauri.android.conf.json'),
   };
   const generated = join(root, GENERATED_ANDROID_PROPERTIES);

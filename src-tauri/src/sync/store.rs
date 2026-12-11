@@ -15,6 +15,8 @@ mod durable;
 pub use durable::write_confirmed as write_vault;
 use durable::{kind_of, write, write_confirmed, write_pointer};
 mod recovery;
+#[cfg(test)]
+mod timing_tests;
 pub use recovery::ProjectSeal;
 pub(super) use recovery::{
     Recovery, RecoveryTarget, finish_recovery, read_recovery, read_recovery_for_write,

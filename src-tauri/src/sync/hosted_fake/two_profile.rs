@@ -1485,7 +1485,8 @@ fn the_canary_finds_no_marker_on_any_worker_surface() {
     }
     super::canary::assert_panics_clean(|message| assert_clean("panic output", message.as_bytes()));
 
-    let details = crate::core::report::details(w.tmp.path(), "D5.3");
+    let details =
+        crate::core::report::details(w.tmp.path(), "D5.3", crate::core::update::Flavour::Plain);
     let report = crate::core::report::ReportDraft {
         story: "Sync asked a question.".into(),
         email: None,

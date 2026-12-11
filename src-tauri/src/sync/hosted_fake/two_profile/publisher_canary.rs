@@ -345,7 +345,11 @@ fn assert_clean(surface: &str, markers: &[Marker], text: &str) {
 }
 
 fn check_report(data: &Path, markers: &[Marker], recent_error: String) {
-    let details = report::details(data, env!("CARGO_PKG_VERSION"));
+    let details = report::details(
+        data,
+        env!("CARGO_PKG_VERSION"),
+        crate::core::update::Flavour::Plain,
+    );
     assert!(
         data.join("report.json").is_file(),
         "Help opens the profile's report file"

@@ -46,9 +46,7 @@ impl CheckpointContext {
     pub(super) fn wake_worker(&self) {
         if let Some(wake) = &self.wake {
             #[cfg(test)]
-            crate::sync::command_timing_tests::at_phase(
-                crate::sync::command_timing_tests::Phase::Wake,
-            );
+            crate::core::timing_hooks::at_phase(crate::core::timing_hooks::Phase::Wake);
             wake();
         }
     }
@@ -67,7 +65,7 @@ impl CheckpointContext {
         valid_metadata(version.message)?;
         same_project(repo, version.tree, &self.binding).then_some(())?;
         #[cfg(test)]
-        crate::sync::command_timing_tests::at_phase(crate::sync::command_timing_tests::Phase::Sign);
+        crate::core::timing_hooks::at_phase(crate::core::timing_hooks::Phase::Sign);
         let facts = CheckpointFacts {
             origin: origin.number(),
             omissions: omissions.clone(),
@@ -301,10 +299,11 @@ fn valid_metadata(message: &str) -> Option<Option<&str>> {
 mod tests {
     use super::*;
     use crate::core::git::Store;
-    use crate::core::git::checkpoint_key::{prepare_checkpoint_key, test_binding};
+    use crate::core::git::checkpoint_key::{
+        CheckpointSecretStore, MemorySecrets, prepare_checkpoint_key, test_binding,
+    };
     use crate::core::git::l3_tests::{local_store, snapshot};
     use crate::core::model::CheckpointReason;
-    use crate::sync::keys::{MemorySecrets, SecretStore};
 
     fn context(binding: CheckpointBinding) -> CheckpointContext {
         let secrets = MemorySecrets::new("profile");

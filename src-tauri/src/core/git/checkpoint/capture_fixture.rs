@@ -4,9 +4,10 @@ use git2::{ObjectType, Oid, Repository, Time};
 use kalem_sync_engine::crypto::encoding::to_b64url;
 
 use super::{CheckpointContext, Omissions, VersionEvidence, version_signature};
-use crate::core::git::checkpoint_key::{CheckpointBinding, prepare_checkpoint_key, test_binding};
+use crate::core::git::checkpoint_key::{
+    CheckpointBinding, CheckpointSecretStore, MemorySecrets, prepare_checkpoint_key, test_binding,
+};
 use crate::core::git::{Counts, LocalOrigin, checkpoint_repository, l3_tests::snapshot, message};
-use crate::sync::keys::{MemorySecrets, SecretStore};
 
 pub(crate) struct Fixture {
     pub repo: Repository,

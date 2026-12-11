@@ -350,7 +350,7 @@ pub(crate) fn run_publish(
     max_asset_bytes: u64,
     emit: &mut dyn FnMut(PublishProgressEvent),
 ) -> PublishRunOutcome {
-    let snap = match project.publish_project_snapshot() {
+    let snap = match PublishProjectSnapshot::from_project(project) {
         Ok(s) => s,
         Err(e) => {
             return PublishRunOutcome::Error {

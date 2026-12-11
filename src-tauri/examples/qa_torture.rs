@@ -67,11 +67,13 @@ fn make_underlay_jpeg() -> Vec<u8> {
 
 #[cfg(feature = "publish")]
 fn run_publish_html_batch(project: &mut Project) -> (usize, usize, u64) {
-    use kalem_lib::core::export::publish_html::{AssetCompileCache, compile_chapter};
+    use kalem_lib::core::export::publish_html::{
+        AssetCompileCache, PublishProjectSnapshot, compile_chapter,
+    };
     use std::collections::{BTreeMap, HashSet};
 
     let t0 = Instant::now();
-    let snap = project.publish_project_snapshot().unwrap();
+    let snap = PublishProjectSnapshot::from_project(project).unwrap();
     let published_ids: HashSet<String> = snap
         .plan
         .chapters

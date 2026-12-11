@@ -100,14 +100,18 @@ fn run(answer: Answer) -> (Result<Option<Vec<u8>>, UpdateFailure>, usize) {
             .version_comparator(|cur, rel| update::is_newer(&cur, &rel.version))
             .no_proxy()
             .build()
-            .map_err(|e| update::failure_of(&e))?;
-        let Some(found) = updater.check().await.map_err(|e| update::failure_of(&e))? else {
+            .map_err(|e| kalem_lib::update_source::failure_of(&e))?;
+        let Some(found) = updater
+            .check()
+            .await
+            .map_err(|e| kalem_lib::update_source::failure_of(&e))?
+        else {
             return Ok(None);
         };
         let bytes = found
             .download(|_, _| {}, || {})
             .await
-            .map_err(|e| update::download_failure_of(&e))?;
+            .map_err(|e| kalem_lib::update_source::download_failure_of(&e))?;
         Ok(Some(bytes))
     });
     (out, setups.load(Ordering::SeqCst))
@@ -170,14 +174,18 @@ fn run_on(
             .version_comparator(|cur, rel| update::is_newer(&cur, &rel.version))
             .no_proxy()
             .build()
-            .map_err(|e| update::failure_of(&e))?;
-        let Some(found) = updater.check().await.map_err(|e| update::failure_of(&e))? else {
+            .map_err(|e| kalem_lib::update_source::failure_of(&e))?;
+        let Some(found) = updater
+            .check()
+            .await
+            .map_err(|e| kalem_lib::update_source::failure_of(&e))?
+        else {
             return Ok(None);
         };
         let bytes = found
             .download(|_, _| {}, || {})
             .await
-            .map_err(|e| update::download_failure_of(&e))?;
+            .map_err(|e| kalem_lib::update_source::download_failure_of(&e))?;
         Ok(Some(bytes))
     });
     (out, setups.load(Ordering::SeqCst))
@@ -280,7 +288,7 @@ fn a_refused_connection_is_offline() {
             .check()
             .await
             .map(|_| ())
-            .map_err(|e| update::failure_of(&e))
+            .map_err(|e| kalem_lib::update_source::failure_of(&e))
     });
     assert_eq!(out, Err(UpdateFailure::Offline));
 }

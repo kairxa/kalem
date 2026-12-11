@@ -384,7 +384,7 @@ pub struct AppState {
     pub(crate) sync: Arc<crate::sync::worker::Slot>,
     #[cfg(all(test, feature = "sync"))]
     pub(crate) write_timing:
-        Mutex<Option<std::sync::mpsc::Sender<crate::sync::command_timing_tests::waits::Breakdown>>>,
+        Mutex<Option<std::sync::mpsc::Sender<crate::core::timing_hooks::waits::Breakdown>>>,
 }
 
 const PENDING_CLOSE_WAIT: Duration = Duration::from_secs(15);
@@ -445,7 +445,7 @@ impl AppState {
 
     fn lock(&self) -> MutexGuard<'_, Option<Project>> {
         #[cfg(all(test, feature = "sync"))]
-        let _wait = crate::sync::command_timing_tests::waits::Wait::AppLock.measure();
+        let _wait = crate::core::timing_hooks::waits::Wait::AppLock.measure();
         self.project
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())

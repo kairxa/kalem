@@ -357,9 +357,7 @@ impl Store {
         #[cfg(feature = "sync")]
         if let Some((checkpoint, origin)) = self.checkpoint.as_mut().zip(signed_origin) {
             #[cfg(test)]
-            crate::sync::command_timing_tests::at_phase(
-                crate::sync::command_timing_tests::Phase::Origin,
-            );
+            crate::core::timing_hooks::at_phase(crate::core::timing_hooks::Phase::Origin);
             checkpoint.captured.record(origin);
         }
         Ok(Some((id, staging)))
@@ -409,7 +407,7 @@ impl Store {
             pb.insert_object(*id, None)?;
         }
         #[cfg(all(test, feature = "sync"))]
-        crate::sync::command_timing_tests::at_phase(crate::sync::command_timing_tests::Phase::Pack);
+        crate::core::timing_hooks::at_phase(crate::core::timing_hooks::Phase::Pack);
         pb.write(&self.git_dir.join("objects/pack"), 0)?;
         let odb = self.repo.odb()?;
         odb.refresh()?;

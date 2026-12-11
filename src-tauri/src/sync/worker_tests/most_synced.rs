@@ -169,7 +169,7 @@ fn saved_activity(host: &Host, account: &str, rpid: &str, title: &str) {
 
 #[test]
 fn a_read_held_across_an_account_change_is_refused() {
-    use crate::sync::command_timing_tests::{Phase, during_phase};
+    use crate::core::timing_hooks::{Phase, during_phase};
     use crate::sync::most_synced::{Refused, for_session};
 
     let rig = rig(RigOpts::default());
@@ -253,7 +253,7 @@ fn a_read_finished_before_an_account_change_is_refused_where_it_answers() {
 
 #[test]
 fn a_read_across_a_replaced_worker_is_refused() {
-    use crate::sync::command_timing_tests::{Phase, during_phase};
+    use crate::core::timing_hooks::{Phase, during_phase};
     use crate::sync::most_synced::{Refused, for_session, still_current};
 
     let rig = rig(RigOpts::default());

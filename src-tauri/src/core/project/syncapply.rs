@@ -436,6 +436,11 @@ pub fn in_scope(path: &str) -> bool {
 }
 
 #[cfg(feature = "sync")]
+pub fn id_line_ident(path: &str, bytes: &[u8]) -> Option<Ident> {
+    id_line(path, bytes).and_then(|id| Ident::parse(&id))
+}
+
+#[cfg(feature = "sync")]
 pub fn id_line(path: &str, bytes: &[u8]) -> Option<String> {
     let yaml = if path.rsplit('/').next().unwrap_or(path) == FOLDER_FILE {
         bytes
@@ -789,7 +794,7 @@ mod scan_tests;
 #[cfg(test)]
 mod test_helpers;
 #[cfg(test)]
-mod timing_tests;
+pub(crate) mod timing_tests;
 #[cfg(test)]
 mod titles_tests;
 #[cfg(test)]

@@ -105,9 +105,9 @@ async fn build_status_snapshot(
     let sync_signed_in = sync_signed_in_hint(app, app_state);
     let maybe_snap = {
         let guard = app_state.lock();
-        guard
-            .as_ref()
-            .and_then(|project| project.publish_project_snapshot().ok())
+        guard.as_ref().and_then(|project| {
+            crate::core::export::publish_html::PublishProjectSnapshot::from_project(project).ok()
+        })
     };
 
     tauri::async_runtime::spawn_blocking(move || {
@@ -421,7 +421,7 @@ pub async fn publish_create_site(
             Some(&validated.title),
             Some(&validated.author),
         )?;
-        project.publish_project_snapshot()
+        crate::core::export::publish_html::PublishProjectSnapshot::from_project(project)
     })?;
 
     let http = PublishHttp::new(crate::publish::api_base_url());
@@ -475,7 +475,9 @@ pub async fn publish_plan(
             5_000_000
         }
     };
-    let snap = state.with_project(|project| project.publish_project_snapshot())?;
+    let snap = state.with_project(|project| {
+        crate::core::export::publish_html::PublishProjectSnapshot::from_project(project)
+    })?;
     let summary = tauri::async_runtime::spawn_blocking(move || {
         let binding = config::read_binding(&snap.project_file);
         let meta = config::read_book_meta(&snap.project_file);
@@ -519,7 +521,9 @@ pub async fn publish_run(
             5_000_000
         }
     };
-    let snap = state.with_project(|project| project.publish_project_snapshot())?;
+    let snap = state.with_project(|project| {
+        crate::core::export::publish_html::PublishProjectSnapshot::from_project(project)
+    })?;
     let _book_guard = BookPublishGuard::acquire(&snap.root)?;
     let http = PublishHttp::new(crate::publish::api_base_url());
     let app_for_emit = app.clone();

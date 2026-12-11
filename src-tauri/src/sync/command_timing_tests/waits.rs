@@ -1,138 +1,27 @@
-use std::cell::Cell;
-use std::time::{Duration, Instant};
-
-#[derive(Clone, Copy)]
-pub(crate) enum Wait {
-    AppLock,
-    ProjectLock,
-    FileFlush,
-    DirectoryFlush,
-    StatsAppendFlush,
-}
-
-impl Wait {
-    pub(crate) fn measure(self) -> Measurement {
-        Measurement {
-            site: self,
-            started: MEASURE.with(|active| active.get().map(|_| Instant::now())),
-        }
-    }
-
-    const ALL: [Self; 5] = [
-        Self::AppLock,
-        Self::ProjectLock,
-        Self::FileFlush,
-        Self::DirectoryFlush,
-        Self::StatsAppendFlush,
-    ];
-
-    fn label(self) -> &'static str {
-        match self {
-            Self::AppLock => "AppState lock",
-            Self::ProjectLock => "project lock",
-            Self::FileFlush => "temporary file fsync",
-            Self::DirectoryFlush => "directory fsync",
-            Self::StatsAppendFlush => "stats append fsync",
-        }
-    }
-}
-
-const COUNT: usize = Wait::ALL.len();
-#[derive(Clone, Copy, Default)]
-struct Calls {
-    elapsed: Duration,
-    count: usize,
-}
-
-#[derive(Clone, Copy, Default)]
-pub(crate) struct Breakdown([Calls; COUNT]);
-
-impl Breakdown {
-    pub(crate) fn flush_time(self) -> Duration {
-        [
-            Wait::FileFlush,
-            Wait::DirectoryFlush,
-            Wait::StatsAppendFlush,
-        ]
-        .into_iter()
-        .map(|site| self.0[site as usize].elapsed)
-        .sum()
-    }
-
-    pub(crate) fn assert_flushes(self, file: usize, directory: usize, stats: usize) {
-        assert_eq!(
-            self.0[Wait::FileFlush as usize].count,
-            file,
-            "file flush count"
-        );
-        assert_eq!(
-            self.0[Wait::DirectoryFlush as usize].count,
-            directory,
-            "directory flush count"
-        );
-        assert_eq!(
-            self.0[Wait::StatsAppendFlush as usize].count,
-            stats,
-            "stats append flush count"
-        );
-    }
-}
-
-thread_local! {
-    static MEASURE: Cell<Option<Breakdown>> = const { Cell::new(None) };
-}
-
-pub(crate) struct Measurement {
-    site: Wait,
-    started: Option<Instant>,
-}
-
-impl Drop for Measurement {
-    fn drop(&mut self) {
-        if let Some(started) = self.started {
-            MEASURE.with(|active| {
-                let mut durations = active.get().unwrap();
-                let calls = &mut durations.0[self.site as usize];
-                calls.elapsed += started.elapsed();
-                calls.count += 1;
-                active.set(Some(durations));
-            });
-        }
-    }
-}
-
-pub(crate) fn capture<T>(run: impl FnOnce() -> T) -> (T, Breakdown) {
-    MEASURE.with(|active| {
-        assert!(active.replace(Some(Breakdown::default())).is_none());
-        let value = run();
-        (value, active.take().unwrap())
-    })
-}
+pub(crate) use crate::core::timing_hooks::waits::{Breakdown, Wait, capture};
 
 pub(crate) fn report(label: &str, samples: &[Breakdown]) {
     for site in Wait::ALL {
-        let mut values: Vec<_> = samples
-            .iter()
-            .map(|sample| sample.0[site as usize].elapsed)
-            .collect();
+        let mut values: Vec<_> = samples.iter().map(|sample| sample.elapsed(site)).collect();
         super::latency(&format!("{label} {}", site.label()), &mut values);
     }
 }
 
 pub(crate) fn report_slowest(label: &str, sample: Breakdown) {
     for site in Wait::ALL {
-        let calls = sample.0[site as usize];
         println!(
             "{label} wall max: {} {:.3} ms ({} calls)",
             site.label(),
-            super::ms(calls.elapsed),
-            calls.count
+            super::ms(sample.elapsed(site)),
+            sample.count(site)
         );
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
     use crate::sync::command_timing_tests::{
         Mode, REAL_DISK_RUNS, Samples, WriteSample, judge_p99_medians,
@@ -140,8 +29,8 @@ mod tests {
 
     fn sample(wall_ms: u64, flush_ms: u64, lock_ms: u64) -> WriteSample {
         let mut breakdown = Breakdown::default();
-        breakdown.0[Wait::FileFlush as usize].elapsed = Duration::from_millis(flush_ms);
-        breakdown.0[Wait::ProjectLock as usize].elapsed = Duration::from_millis(lock_ms);
+        breakdown.set_elapsed(Wait::FileFlush, Duration::from_millis(flush_ms));
+        breakdown.set_elapsed(Wait::ProjectLock, Duration::from_millis(lock_ms));
         WriteSample {
             elapsed: Duration::from_millis(wall_ms),
             breakdown,

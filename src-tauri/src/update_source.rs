@@ -8,10 +8,7 @@ use tauri_plugin_updater::UpdaterExt;
 use url::Url;
 
 use crate::core::log;
-use crate::core::update::{
-    self, DOWNLOAD_CAP, Found, Source, TARGET, USER_AGENT, UpdateFailure, download_failure_of,
-    failure_of,
-};
+use crate::core::update::{self, DOWNLOAD_CAP, Found, Source, TARGET, USER_AGENT, UpdateFailure};
 
 pub const READ_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -158,5 +155,37 @@ impl<R: Runtime> Source for PluginSource<R> {
             .and_then(|e| e.as_str())
             .and_then(|e| Url::parse(e).ok())
             .unwrap_or_else(|| Url::parse("https://updates.kalem.ink/").expect("a valid url"))
+    }
+}
+
+pub fn failure_of(e: &tauri_plugin_updater::Error) -> UpdateFailure {
+    use tauri_plugin_updater::Error as E;
+    match e {
+        E::Minisign(_)
+        | E::Base64(_)
+        | E::SignatureUtf8(_)
+        | E::SignedVersionMismatch { .. }
+        | E::MissingSignedVersion => UpdateFailure::BadSignature,
+        E::ReleaseNotFound => UpdateFailure::Server,
+        E::Serialization(_)
+        | E::Semver(_)
+        | E::UrlParse(_)
+        | E::TargetNotFound(_)
+        | E::TargetsNotFound(_)
+        | E::InvalidUpdaterFormat => UpdateFailure::BadManifest,
+        E::Reqwest(r) if r.is_decode() => UpdateFailure::BadManifest,
+        E::Reqwest(r) if r.is_connect() || r.is_timeout() => UpdateFailure::Offline,
+        E::Reqwest(_) | E::Network(_) => UpdateFailure::Download,
+        E::Io(_) => UpdateFailure::Io,
+        _ => UpdateFailure::Server,
+    }
+}
+
+pub fn download_failure_of(e: &tauri_plugin_updater::Error) -> UpdateFailure {
+    use tauri_plugin_updater::Error as E;
+    match e {
+        E::Reqwest(r) if r.is_connect() || r.is_timeout() => UpdateFailure::Offline,
+        E::Reqwest(_) | E::Network(_) => UpdateFailure::Download,
+        other => failure_of(other),
     }
 }

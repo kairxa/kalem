@@ -402,12 +402,12 @@ impl SyncSink for File {
     }
     fn sink_sync_data(&mut self) -> io::Result<()> {
         #[cfg(all(test, feature = "sync"))]
-        let _wait = crate::sync::command_timing_tests::waits::Wait::FileFlush.measure();
+        let _wait = crate::core::timing_hooks::waits::Wait::FileFlush.measure();
         self.sync_data()
     }
     fn sink_sync_all(&mut self) -> io::Result<()> {
         #[cfg(all(test, feature = "sync"))]
-        let _wait = crate::sync::command_timing_tests::waits::Wait::FileFlush.measure();
+        let _wait = crate::core::timing_hooks::waits::Wait::FileFlush.measure();
         self.sync_all()
     }
 }
@@ -785,7 +785,7 @@ impl ProjectFs for StdFs {
         {
             let file = std::fs::File::open(dir).map_err(dir_open_error)?;
             #[cfg(all(test, feature = "sync"))]
-            let _wait = crate::sync::command_timing_tests::waits::Wait::DirectoryFlush.measure();
+            let _wait = crate::core::timing_hooks::waits::Wait::DirectoryFlush.measure();
             file.sync_all()?;
         }
         #[cfg(not(unix))]
@@ -804,7 +804,7 @@ impl ProjectFs for StdFs {
             .open(path)?;
         f.write_all(data)?;
         #[cfg(all(test, feature = "sync"))]
-        let _wait = crate::sync::command_timing_tests::waits::Wait::StatsAppendFlush.measure();
+        let _wait = crate::core::timing_hooks::waits::Wait::StatsAppendFlush.measure();
         f.sync_all()
     }
 

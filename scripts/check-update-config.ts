@@ -108,10 +108,14 @@ function runChecks(root: string, tracked: string[]): Row[] {
   }
   push('test overlays keep their own identifier', overlayProblems.length === 0, overlayProblems.length ? overlayProblems.join('; ') : `${overlays.length} overlay(s)`);
 
+  const workspaceToml = read('Cargo.toml');
+  const workspaceVersion = /^\[workspace\.package\][\s\S]*?^version = "([^"]+)"/m.exec(workspaceToml)?.[1];
+  const srcTauriInherits = /^\[package\][\s\S]*?^version\.workspace\s*=\s*true\b/m.test(read('src-tauri/Cargo.toml'));
   const versions: Record<string, string | undefined> = {
     'package.json': json('package.json').version,
     'tauri.conf.json': conf.version,
-    'Cargo.toml': /^\[package\][\s\S]*?^version = "([^"]+)"/m.exec(read('src-tauri/Cargo.toml'))?.[1],
+    'Cargo.toml': workspaceVersion,
+    'src-tauri/Cargo.toml': srcTauriInherits ? workspaceVersion : /^\[package\][\s\S]*?^version = "([^"]+)"/m.exec(read('src-tauri/Cargo.toml'))?.[1],
     'Cargo.lock': /\[\[package\]\]\nname = "kalem"\nversion = "([^"]+)"/.exec(read('Cargo.lock'))?.[1],
   };
   const vals = [...new Set(Object.values(versions))];
@@ -632,7 +636,7 @@ function report(rows: Row[]): number {
 const CSP_SHA256 = 'fa8f85d8175249c65cf48cb4d1fad160ad3f0e2f86e09259d58301c034202af5';
 const UPDATE_COMMANDS = ['update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart'];
 
-const COPY = ['package.json', 'src-tauri/tauri.conf.json', 'src-tauri/tauri.ai.conf.json', 'src-tauri/tauri.update-test.conf.json', 'src/lib/ipc/types/commands.ts', 'src/lib/ipc/types/ai-commands.ts', 'src-tauri/Cargo.toml', 'Cargo.lock', `src-tauri/${AI_HOOK}`, STUB_CONFIG, UPDATE_STORE, UPDATE_SMOKE_MJS, ...TEST_KEYS.map((k) => `${k}.pub`), ...TEST_KEYS];
+const COPY = ['package.json', 'Cargo.toml', 'src-tauri/tauri.conf.json', 'src-tauri/tauri.ai.conf.json', 'src-tauri/tauri.update-test.conf.json', 'src/lib/ipc/types/commands.ts', 'src/lib/ipc/types/ai-commands.ts', 'src-tauri/Cargo.toml', 'Cargo.lock', `src-tauri/${AI_HOOK}`, STUB_CONFIG, UPDATE_STORE, UPDATE_SMOKE_MJS, ...TEST_KEYS.map((k) => `${k}.pub`), ...TEST_KEYS];
 
 function selfTest(root = '.'): number {
   const tmp = mkdtempSync(join(tmpdir(), 'kalem-update-config-'));

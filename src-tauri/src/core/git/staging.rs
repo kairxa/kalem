@@ -3,7 +3,7 @@ use std::path::Path;
 use git2::{Delta, DiffOptions, Index, Repository};
 
 #[cfg(all(test, feature = "sync"))]
-use crate::sync::command_timing_tests::{Phase, at_phase};
+use crate::core::timing_hooks::{Phase, at_phase};
 
 use super::{GitResult, MAX_FILE, Store, log, other};
 

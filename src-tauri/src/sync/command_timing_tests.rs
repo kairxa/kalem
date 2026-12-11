@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, SyncSender};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use git2::Oid;
@@ -12,6 +12,7 @@ use crate::core::git::checkpoint::CheckpointContext;
 use crate::core::git::checkpoint_key::{CheckpointBinding, prepare_checkpoint_key};
 use crate::core::model::{DocRead, NodeKind, WriteResult};
 use crate::core::project::{HistoryConfig, Project, Shared};
+pub(crate) use crate::core::timing_hooks::{ENTER_TIMEOUT, Phase};
 use crate::sync::history_capture::reader::CaptureReader;
 use crate::sync::keys::MemorySecrets;
 use crate::sync::local::Waker;
@@ -22,39 +23,8 @@ pub(crate) mod waits;
 const BUDGET: Duration = Duration::from_millis(100);
 const P99_CAP: Duration = Duration::from_millis(30);
 pub(crate) const REAL_DISK_RUNS: usize = 3;
-const ENTER_TIMEOUT: Duration = Duration::from_secs(10);
-const PAUSE_TIMEOUT: Duration = Duration::from_millis(500);
-const MOST_SYNCED_PAUSE_TIMEOUT: Duration = Duration::from_secs(5);
-
-fn pause_timeout(phase: Phase) -> Duration {
-    match phase {
-        Phase::MostSynced => MOST_SYNCED_PAUSE_TIMEOUT,
-        _ => PAUSE_TIMEOUT,
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Phase {
-    Stage,
-    Sign,
-    Origin,
-    Pack,
-    Blob(usize),
-    Wake,
-    Rewrite,
-    Off,
-    Close,
-    MostSynced,
-}
-
-struct Pause {
-    phase: Phase,
-    entered: SyncSender<()>,
-    released: Receiver<()>,
-}
 
 thread_local! {
-    static PAUSE: RefCell<Option<Pause>> = const { RefCell::new(None) };
     static P99S: RefCell<std::collections::BTreeMap<String, Vec<Duration>>> =
         const { RefCell::new(std::collections::BTreeMap::new()) };
 }
@@ -108,51 +78,6 @@ pub(crate) fn judge_p99_medians(expected: &[&str]) -> Vec<String> {
         }
     }
     failures
-}
-
-#[cfg_attr(
-    not(unix),
-    allow(dead_code, reason = "the model pins run on Unix only")
-)]
-pub(crate) fn during_phase<T: Send>(
-    phase: Phase,
-    during: impl FnOnce(),
-    work: impl FnOnce() -> T + Send,
-) -> T {
-    std::thread::scope(|scope| {
-        let (entered, ready) = mpsc::sync_channel(0);
-        let (release, released) = mpsc::sync_channel(0);
-        let worker = scope.spawn(move || {
-            PAUSE.set(Some(Pause {
-                phase,
-                entered,
-                released,
-            }));
-            let result = work();
-            assert!(PAUSE.take().is_none(), "{phase:?} never entered");
-            result
-        });
-        ready.recv_timeout(ENTER_TIMEOUT).unwrap();
-        during();
-        release.send(()).expect("the work waits at the phase");
-        worker.join().unwrap()
-    })
-}
-
-pub(crate) fn at_phase(phase: Phase) {
-    let pause = PAUSE.with_borrow_mut(|armed| {
-        armed
-            .as_ref()
-            .is_some_and(|pause| pause.phase == phase)
-            .then(|| armed.take().unwrap())
-    });
-    if let Some(pause) = pause {
-        pause.entered.send(()).unwrap();
-        assert!(
-            pause.released.recv_timeout(pause_timeout(phase)).is_ok(),
-            "{phase:?} outlasted the overlap window"
-        );
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -397,13 +322,12 @@ impl Editor {
             let (entered, ready) = mpsc::sync_channel(0);
             let (release, released) = mpsc::sync_channel(0);
             let worker = scope.spawn(move || {
-                PAUSE.set(Some(Pause {
-                    phase,
-                    entered,
-                    released,
-                }));
+                crate::core::timing_hooks::arm_phase(phase, entered, released);
                 let result = work();
-                assert!(PAUSE.take().is_none(), "{phase:?} never entered");
+                assert!(
+                    crate::core::timing_hooks::take_armed_is_none(),
+                    "{phase:?} never entered"
+                );
                 result
             });
             ready.recv_timeout(ENTER_TIMEOUT).unwrap();
@@ -437,8 +361,10 @@ fn sign(project: &Project, wake: Option<Waker>) -> impl Fn() -> CheckpointContex
         interval: 1,
     };
     let secrets = MemorySecrets::new("command-path-timing");
-    let signing = prepare_checkpoint_key(&secrets, &binding, None).unwrap();
-    let reading = prepare_checkpoint_key(&secrets, &binding, Some(signing.id())).unwrap();
+    let checkpoint_secrets = crate::sync::keys::CheckpointSecrets(&secrets);
+    let signing = prepare_checkpoint_key(&checkpoint_secrets, &binding, None).unwrap();
+    let reading =
+        prepare_checkpoint_key(&checkpoint_secrets, &binding, Some(signing.id())).unwrap();
     let mut start = None;
     shared
         .install_checkpoint(&binding.repository, (), |tip| {

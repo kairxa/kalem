@@ -1077,13 +1077,13 @@ inputs_of() {
       # same resolve (fail closed: their deps resolve with the app's), while src/sim/
       # is excluded (gated behind cfg(test)/feature="sim", never read by cargo tree).
       printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client crates/kalem-installer \
-        src-tauri/.cargo/config.toml "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+        .cargo/config.toml "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "no-AI deps")
       # `cargo tree` for the plain graph plus the M9a #2 AI-boundary source scan over the
       # sync/publish-gated modules excluded from `cargo test --features ai`.
       printf '%s\n' src-tauri/Cargo.toml Cargo.lock crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client \
         src-tauri/src/sync src-tauri/src/commands/sync.rs src-tauri/src/publish src-tauri/src/commands/publish.rs \
-        src-tauri/.cargo/config.toml "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+        .cargo/config.toml "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "sans-IO sync")
       # Both sync dependency graphs and all their Rust sources, including engine src/sim/.
       # The root Cargo files and both .cargo dirs come from the shared defaults below.
@@ -2124,7 +2124,6 @@ src-tauri/resources/names.v1.json
 src-tauri/resources/ai/p.txt
 src-tauri/tests/fixtures/contract/c.json
 src-tauri/tests/fixtures/update/k.key.pub
-src-tauri/.cargo/config.toml
 .cargo/config.toml
 crates/xbuild-spike/main.rs
 crates/kalem-sync-engine/Cargo.toml
@@ -2382,7 +2381,7 @@ FILES
   t_round_changes Cargo.toml "sans-IO sync"
   t_round_changes Cargo.lock "no openssl"
   t_round_changes Cargo.lock "no-sync deps"
-  t_round_changes src-tauri/.cargo/config.toml "no openssl"
+  t_round_changes .cargo/config.toml "no openssl"
   t_round_changes .cargo/config.toml "exe + setup exist"
   t_round_changes .env "exe + setup exist"
   t_round_changes scripts/gate.sh "cargo clippy"

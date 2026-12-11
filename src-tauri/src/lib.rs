@@ -23,6 +23,25 @@ mod sync;
 
 use tauri::{Manager, WebviewWindowBuilder};
 
+pub fn current_flavour() -> crate::core::update::Flavour {
+    if cfg!(feature = "ai") {
+        crate::core::update::Flavour::Ai
+    } else {
+        crate::core::update::Flavour::Plain
+    }
+}
+
+pub const fn preview_build() -> bool {
+    #[cfg(feature = "sync")]
+    {
+        crate::sync::preview_build()
+    }
+    #[cfg(not(feature = "sync"))]
+    {
+        false
+    }
+}
+
 pub fn profile() -> Option<String> {
     std::env::var("KALEM_PROFILE")
         .ok()
@@ -98,7 +117,7 @@ pub fn run() {
                 crate::sync::connectivity::install(app);
             }
             #[cfg(desktop)]
-            if core::update::disabled_here().is_none() {
+            if core::update::disabled_here(preview_build()).is_none() {
                 let name = app.package_info().name.clone();
                 std::thread::spawn(move || {
                     let n = core::update::prune_temp(

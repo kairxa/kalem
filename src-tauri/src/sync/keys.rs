@@ -12,6 +12,18 @@ pub use crate::net::secret_store::MemorySecrets;
 pub(super) use crate::net::secret_store::STAGING_IDENTIFIER;
 pub use crate::net::secret_store::{SHIPPED_IDENTIFIER, SecretStore};
 
+pub struct CheckpointSecrets<'a>(pub &'a dyn SecretStore);
+
+impl crate::core::git::checkpoint_key::CheckpointSecretStore for CheckpointSecrets<'_> {
+    fn get(&self, user: &str) -> crate::core::Result<Option<Zeroizing<String>>> {
+        self.0.get(user)
+    }
+
+    fn set(&self, user: &str, secret: &str) -> crate::core::Result<()> {
+        self.0.set(user, secret)
+    }
+}
+
 #[must_use]
 pub fn service_for(identifier: &str, profile: Option<&str>) -> String {
     crate::net::secret_store::service_for("kalem-sync", identifier, profile, None)

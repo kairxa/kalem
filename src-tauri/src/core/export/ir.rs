@@ -458,10 +458,7 @@ impl Cx {
     }
 }
 
-#[cfg(feature = "publish")]
-pub(crate) fn parse_chapter_scenes(
-    scenes: &[(&str, Option<&str>, &str)],
-) -> (Vec<Scene>, Vec<Note>) {
+pub fn parse_chapter_scenes(scenes: &[(&str, Option<&str>, &str)]) -> (Vec<Scene>, Vec<Note>) {
     let mut cx = Cx {
         chapter_level: 2,
         numbers: HashMap::new(),

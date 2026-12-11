@@ -99,10 +99,10 @@ pub enum ReportResult {
     Failed { failure: ReportFailure },
 }
 
-pub fn details(dir: &Path, version: &str) -> ReportDetails {
+pub fn details(dir: &Path, version: &str, edition: Flavour) -> ReportDetails {
     ReportDetails {
         version: version.to_string(),
-        edition: Flavour::current(),
+        edition,
         os: if cfg!(windows) {
             ReportOs::Windows
         } else if cfg!(target_os = "macos") {

@@ -8,14 +8,12 @@ use tauri::{AppHandle, Emitter, Manager};
 #[cfg(desktop)]
 use super::AppState;
 use crate::core::error::ErrorKind;
-use crate::core::update::{
-    self, Engine, Flavour, UpdateRestart, UpdateSettingsPatch, UpdateStatus,
-};
 #[cfg(desktop)]
-use crate::core::update::{Source, failure_of};
+use crate::core::update::Source;
+use crate::core::update::{self, Engine, UpdateRestart, UpdateSettingsPatch, UpdateStatus};
 use crate::core::{IpcError, events, log};
 #[cfg(desktop)]
-use crate::update_source::{EXITING, LAST, PluginSource};
+use crate::update_source::{EXITING, LAST, PluginSource, failure_of};
 
 static ENGINE: OnceLock<Arc<Engine>> = OnceLock::new();
 
@@ -43,8 +41,8 @@ fn engine(app: &AppHandle) -> Arc<Engine> {
                 Arc::new(crate::core::fs::StdFs),
                 dir(app),
                 running(app),
-                Flavour::current(),
-                update::disabled_here(),
+                crate::current_flavour(),
+                update::disabled_here(crate::preview_build()),
                 Box::new(chrono::Utc::now),
                 Box::new(move |status: &UpdateStatus| {
                     if handle.emit(events::UPDATE_CHANGED, status).is_err() {

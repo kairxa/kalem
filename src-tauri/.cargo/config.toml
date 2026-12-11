@@ -1,7 +1,0 @@
-[env]
-# ts-rs writes generated IPC types here when `cargo test` runs.
-TS_RS_EXPORT_DIR = { value = "../src/lib/ipc/types", relative = true }
-
-[target.x86_64-pc-windows-msvc]
-# lld-link: the MSVC CRT ships without PDBs; silence the flood of LNK4099 warnings.
-rustflags = ["-C", "link-arg=/ignore:4099"]

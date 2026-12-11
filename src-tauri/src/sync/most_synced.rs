@@ -88,9 +88,7 @@ pub fn for_session(
         wall,
     );
     #[cfg(test)]
-    crate::sync::command_timing_tests::at_phase(
-        crate::sync::command_timing_tests::Phase::MostSynced,
-    );
+    crate::core::timing_hooks::at_phase(crate::core::timing_hooks::Phase::MostSynced);
     if handle.account_session() != session {
         return Err(Refused::AccountChanged);
     }

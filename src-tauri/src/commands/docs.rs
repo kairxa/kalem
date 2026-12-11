@@ -27,7 +27,7 @@ pub async fn doc_write(
     {
         let timing = state.write_timing.lock().unwrap().take();
         if let Some(timing) = timing {
-            let (result, breakdown) = crate::sync::command_timing_tests::waits::capture(write);
+            let (result, breakdown) = crate::core::timing_hooks::waits::capture(write);
             timing.send(breakdown).unwrap();
             return result;
         }

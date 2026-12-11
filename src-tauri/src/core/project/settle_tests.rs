@@ -381,7 +381,7 @@ fn a_pass_begun_while_a_rename_is_in_flight_never_settles() {
 #[cfg(feature = "sync")]
 #[test]
 fn p10_a_rename_during_staging_is_pinned_before_the_version() {
-    use crate::sync::command_timing_tests::{Phase, during_phase};
+    use crate::core::timing_hooks::{Phase, during_phase};
     let tmp = tempfile::tempdir().unwrap();
     let (project, fs, _folder) = book(tmp.path());
     syncs(&project);

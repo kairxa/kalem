@@ -39,8 +39,8 @@ function stagingHeader() {
 }
 
 const header = stagingHeader();
-const version = readFileSync(join(repo, 'src-tauri/Cargo.toml'), 'utf8').match(/^version = "([^"]+)"/m)?.[1];
-if (!version) throw new Error('no package version in src-tauri/Cargo.toml');
+const version = readFileSync(join(repo, 'Cargo.toml'), 'utf8').match(/^\[workspace\.package\][\s\S]*?^version = "([^"]+)"/m)?.[1];
+if (!version) throw new Error('no workspace package version in Cargo.toml');
 const current = `kalem/${version} (linux)`;
 
 async function stagingFetch(path, init = {}) {

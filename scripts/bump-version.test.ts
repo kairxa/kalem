@@ -13,7 +13,7 @@ afterEach(() => {
 const FIXTURES: string[] = [
   '{\n  "name": "kalem",\n  "private": true,\n  "version": "0.1.0-alpha.5",\n  "type": "module"\n}\n',
   '{\n  "productName": "Kalem",\n  "version": "0.1.0-alpha.5",\n  "identifier": "ink.kalem"\n}\n',
-  '[package]\nname = "kalem"\nversion = "0.1.0-alpha.5"\nedition = "2024"\n\n[dependencies]\nserde = { version = "1" }\n',
+  '[workspace]\nresolver = "3"\nmembers = ["src-tauri"]\n\n[workspace.package]\nversion = "0.1.0-alpha.5"\n',
   '[[package]]\nname = "kalem"\nversion = "0.1.0-alpha.5"\n\n[[package]]\nname = "serde"\nversion = "1.0.0"\n',
   '{\n  "bundle": {\n    "android": {\n      "versionCode": 100005,\n      "minSdkVersion": 30\n    }\n  }\n}\n',
 ];
@@ -25,6 +25,11 @@ function world(): string {
     mkdirSync(dirname(join(root, f)), { recursive: true });
     writeFileSync(join(root, f), FIXTURES[i]!);
   });
+  mkdirSync(join(root, 'src-tauri'), { recursive: true });
+  writeFileSync(
+    join(root, 'src-tauri', 'Cargo.toml'),
+    '[package]\nname = "kalem"\nversion.workspace = true\nedition = "2024"\n',
+  );
   return root;
 }
 
@@ -35,9 +40,36 @@ describe('bumpVersion', () => {
     const [pkg, conf, toml, lock, android] = VERSION_FILES.map((f) => readFileSync(join(root, f), 'utf8'));
     expect(JSON.parse(pkg!).version).toBe('0.1.0-alpha.77');
     expect(JSON.parse(conf!).version).toBe('0.1.0-alpha.77');
-    expect(toml).toMatch(/^\[package\][\s\S]*?^version = "0\.1\.0-alpha\.77"/m);
+    expect(toml).toMatch(/^\[workspace\.package\][\s\S]*?^version = "0\.1\.0-alpha\.77"/m);
     expect(lock).toMatch(/\[\[package\]\]\nname = "kalem"\nversion = "0\.1\.0-alpha\.77"/);
     expect(JSON.parse(android!).bundle.android.versionCode).toBe(androidVersionCode('0.1.0-alpha.77'));
+  });
+
+  it('bumps every workspace member inheriting version.workspace = true in Cargo.lock', () => {
+    const root = world();
+    writeFileSync(
+      join(root, 'Cargo.toml'),
+      '[workspace]\nresolver = "3"\nmembers = ["src-tauri", "crates/pkg-a", "crates/pkg-b"]\n\n[workspace.package]\nversion = "0.1.0-alpha.5"\n',
+    );
+    mkdirSync(join(root, 'crates', 'pkg-a'), { recursive: true });
+    writeFileSync(
+      join(root, 'crates', 'pkg-a', 'Cargo.toml'),
+      '[package]\nname = "pkg-a"\nversion.workspace = true\n',
+    );
+    mkdirSync(join(root, 'crates', 'pkg-b'), { recursive: true });
+    writeFileSync(
+      join(root, 'crates', 'pkg-b', 'Cargo.toml'),
+      '[package]\nname = "pkg-b"\nversion = "0.1.0"\n',
+    );
+    writeFileSync(
+      join(root, 'Cargo.lock'),
+      '[[package]]\nname = "kalem"\nversion = "0.1.0-alpha.5"\n\n[[package]]\nname = "pkg-a"\nversion = "0.1.0-alpha.5"\n\n[[package]]\nname = "pkg-b"\nversion = "0.1.0"\n',
+    );
+    bumpVersion(root, '0.1.0-beta.9');
+    const lock = readFileSync(join(root, 'Cargo.lock'), 'utf8');
+    expect(lock).toContain('name = "kalem"\nversion = "0.1.0-beta.9"');
+    expect(lock).toContain('name = "pkg-a"\nversion = "0.1.0-beta.9"');
+    expect(lock).toContain('name = "pkg-b"\nversion = "0.1.0"');
   });
 
   it('changes only the version fields', () => {

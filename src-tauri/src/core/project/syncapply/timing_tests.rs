@@ -29,10 +29,10 @@ use crate::core::project::{Project, Shared};
 const BUDGET: Duration = Duration::from_millis(100);
 const BIG: usize = 200 * 1024 * 1024;
 const COLD_READ: Duration = Duration::from_millis(300);
-static HEAVY: Mutex<()> = Mutex::new(());
+pub(crate) static HEAVY: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Mode {
+pub(crate) enum Mode {
     RealDisk,
     Simulated,
     Batch,
@@ -42,7 +42,7 @@ enum Mode {
     LockedConflict,
 }
 
-struct SlowFs {
+pub(crate) struct SlowFs {
     mode: Mode,
     project: OnceLock<Weak<Shared>>,
     big_read: AtomicU64,
@@ -234,7 +234,7 @@ fn payload(mode: Mode, size: usize, seed: u64) -> Vec<u8> {
     data
 }
 
-fn book(
+pub(crate) fn book(
     mode: Mode,
     setup: impl FnOnce(&Path),
 ) -> (tempfile::TempDir, PathBuf, Project, Arc<SlowFs>, String) {
@@ -273,7 +273,7 @@ fn book(
     (tmp, root, project, fs, scene.id)
 }
 
-struct Report {
+pub(crate) struct Report {
     op: Duration,
     read_max: Duration,
     reads: usize,
@@ -462,7 +462,7 @@ impl Report {
         }
     }
 
-    fn assert_within(&self, name: &str) {
+    pub(crate) fn assert_within(&self, name: &str) {
         self.print(name);
         assert!(
             self.within_budget(),
@@ -481,7 +481,7 @@ impl Report {
     }
 }
 
-fn measure(
+pub(crate) fn measure(
     project: &mut Project,
     fs: &SlowFs,
     scene: &str,
@@ -877,47 +877,4 @@ mod simulated {
             "T3 first-sync smaller replacement",
         );
     }
-}
-
-#[test]
-#[ignore = "timing: saving 200,000 History floors keeps editor commands under 100 ms"]
-fn history_large_vault_state_save() {
-    use crate::sync::{store, worker};
-    use kalem_sync_engine::model::{DeviceId, Stamp};
-
-    let _heavy = HEAVY.lock().unwrap_or_else(|p| p.into_inner());
-    let (tmp, _root, mut project, fs, writer) = book(Mode::Simulated, |_| {});
-    let device = DeviceId::parse("daaaaaaa").unwrap();
-    let mut state = worker::fresh_state(device.clone());
-    state.history.floors = (0_u128..200_000)
-        .map(|key| {
-            (
-                key.to_be_bytes(),
-                Stamp {
-                    counter: key as u64,
-                    device: device.clone(),
-                },
-            )
-        })
-        .collect();
-    let target = tmp.path().join("sync/account/vault.json");
-    let report = measure(&mut project, &fs, &writer, |_| {
-        let bytes = state.to_json();
-        assert!(
-            (8_500_000..8_600_000).contains(&bytes.len()),
-            "encoded {} bytes",
-            bytes.len()
-        );
-        store::write_vault(fs.as_ref(), &target, bytes.as_bytes()).expect("vault save");
-    });
-    assert_eq!(
-        store::read_vault(fs.as_ref(), &target)
-            .unwrap()
-            .unwrap()
-            .history
-            .floors
-            .len(),
-        200_000
-    );
-    report.assert_within("History vault state save (200,000 floors)");
 }

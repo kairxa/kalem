@@ -14,7 +14,7 @@ pub fn install_panic_hook(app: &AppHandle) {
 pub async fn report_details(app: AppHandle) -> Result<ReportDetails, IpcError> {
     let dir = super::update::dir(&app);
     let version = app.package_info().version.to_string();
-    blocking(move || Ok(report::details(&dir, &version))).await
+    blocking(move || Ok(report::details(&dir, &version, crate::current_flavour()))).await
 }
 
 #[tauri::command]
@@ -28,7 +28,10 @@ pub async fn report_send(app: AppHandle, report: ReportDraft) -> Result<ReportRe
     let dir = super::update::dir(&app);
     let version = app.package_info().version.to_string();
     blocking(move || {
-        let body = report::payload(&report, &report::details(&dir, &version))?;
+        let body = report::payload(
+            &report,
+            &report::details(&dir, &version, crate::current_flavour()),
+        )?;
         Ok(report::send(&report::endpoint(), &body, true))
     })
     .await

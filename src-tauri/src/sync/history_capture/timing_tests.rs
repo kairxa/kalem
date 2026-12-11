@@ -32,8 +32,10 @@ fn l3_c2a_timing_stalled_git_turn_leaves_doc_read_and_write_within_budget() {
         interval: 1,
     };
     let secrets = MemorySecrets::new("reader-timing");
-    let signing_key = prepare_checkpoint_key(&secrets, &binding, None).unwrap();
-    let reader_key = prepare_checkpoint_key(&secrets, &binding, Some(signing_key.id())).unwrap();
+    let checkpoint_secrets = crate::sync::keys::CheckpointSecrets(&secrets);
+    let signing_key = prepare_checkpoint_key(&checkpoint_secrets, &binding, None).unwrap();
+    let reader_key =
+        prepare_checkpoint_key(&checkpoint_secrets, &binding, Some(signing_key.id())).unwrap();
     let mut start = None;
     shared
         .install_checkpoint(&binding.repository, (), |tip| {

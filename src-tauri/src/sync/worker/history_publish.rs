@@ -115,9 +115,9 @@ impl Archive {
             };
             let identity = &self.tree.files[&path].identity;
             #[cfg(test)]
-            crate::sync::command_timing_tests::at_phase(
-                crate::sync::command_timing_tests::Phase::Blob(bytes.len()),
-            );
+            crate::core::timing_hooks::at_phase(crate::core::timing_hooks::Phase::Blob(
+                bytes.len(),
+            ));
             let Ok((row, sealed_size)) = engine.history_archive_row(&path, identity, &bytes) else {
                 return PublishTurn::Hold;
             };

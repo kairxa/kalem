@@ -89,14 +89,6 @@ pub enum Flavour {
 }
 
 impl Flavour {
-    pub fn current() -> Flavour {
-        if cfg!(feature = "ai") {
-            Flavour::Ai
-        } else {
-            Flavour::Plain
-        }
-    }
-
     pub fn setup_prefix(self) -> &'static str {
         match self {
             Flavour::Plain => "kalem_",
@@ -268,9 +260,8 @@ pub fn disabled_reason(profile_set: bool, debug: bool, windows: bool) -> Option<
     }
 }
 
-pub fn disabled_here() -> Option<UpdateDisabled> {
-    #[cfg(feature = "sync")]
-    if crate::sync::preview_build() {
+pub fn disabled_here(preview_build: bool) -> Option<UpdateDisabled> {
+    if preview_build {
         return Some(UpdateDisabled::Platform);
     }
     disabled_reason(
@@ -741,40 +732,6 @@ pub fn prune_temp(temp: &Path, app_name: &str, min_age: std::time::Duration) -> 
         }
     }
     removed
-}
-
-#[cfg(desktop)]
-pub fn failure_of(e: &tauri_plugin_updater::Error) -> UpdateFailure {
-    use tauri_plugin_updater::Error as E;
-    match e {
-        E::Minisign(_)
-        | E::Base64(_)
-        | E::SignatureUtf8(_)
-        | E::SignedVersionMismatch { .. }
-        | E::MissingSignedVersion => UpdateFailure::BadSignature,
-        E::ReleaseNotFound => UpdateFailure::Server,
-        E::Serialization(_)
-        | E::Semver(_)
-        | E::UrlParse(_)
-        | E::TargetNotFound(_)
-        | E::TargetsNotFound(_)
-        | E::InvalidUpdaterFormat => UpdateFailure::BadManifest,
-        E::Reqwest(r) if r.is_decode() => UpdateFailure::BadManifest,
-        E::Reqwest(r) if r.is_connect() || r.is_timeout() => UpdateFailure::Offline,
-        E::Reqwest(_) | E::Network(_) => UpdateFailure::Download,
-        E::Io(_) => UpdateFailure::Io,
-        _ => UpdateFailure::Server,
-    }
-}
-
-#[cfg(desktop)]
-pub fn download_failure_of(e: &tauri_plugin_updater::Error) -> UpdateFailure {
-    use tauri_plugin_updater::Error as E;
-    match e {
-        E::Reqwest(r) if r.is_connect() || r.is_timeout() => UpdateFailure::Offline,
-        E::Reqwest(_) | E::Network(_) => UpdateFailure::Download,
-        other => failure_of(other),
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -34,7 +34,7 @@ fn write_with_parent(
 
 pub fn write_confirmed(fs: &dyn ProjectFs, path: &Path, state: &[u8]) -> Result<(), StoreError> {
     #[cfg(test)]
-    crate::sync::command_timing_tests::at_phase(crate::sync::command_timing_tests::Phase::Rewrite);
+    crate::core::timing_hooks::at_phase(crate::core::timing_hooks::Phase::Rewrite);
     match write(fs, path, state) {
         Ok(()) => Ok(()),
         Err(error) => {

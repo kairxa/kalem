@@ -7,7 +7,9 @@ use kalem_sync_engine::local::Outcome;
 use kalem_sync_engine::local::{
     ApplyOp, HistoryIo, Local, LocalError, LocalEvent, LocalOp, LocalReply,
 };
-use kalem_sync_engine::model::{Ident, Origin};
+#[cfg(test)]
+use kalem_sync_engine::model::Ident;
+use kalem_sync_engine::model::Origin;
 
 use crate::core::log;
 #[cfg(test)]
@@ -15,10 +17,7 @@ use crate::core::project::Project;
 use crate::core::project::syncapply::ScanCache;
 use crate::core::project::{DiskHook, Shared};
 
-#[must_use]
-pub fn id_line_ident(path: &str, bytes: &[u8]) -> Option<Ident> {
-    crate::core::project::syncapply::id_line(path, bytes).and_then(|id| Ident::parse(&id))
-}
+pub use crate::core::project::syncapply::id_line_ident;
 
 #[cfg(test)]
 #[derive(Clone)]

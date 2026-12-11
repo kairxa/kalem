@@ -447,7 +447,11 @@ impl Doors for HostedDoors {
         binding: &CheckpointBinding,
         expected: Option<blake3::Hash>,
     ) -> Option<CheckpointKey> {
-        prepare_checkpoint_key(self.secrets.as_ref(), binding, expected)
+        prepare_checkpoint_key(
+            &crate::sync::keys::CheckpointSecrets(self.secrets.as_ref()),
+            binding,
+            expected,
+        )
     }
 
     fn governor(&self) -> SharedGovernor {

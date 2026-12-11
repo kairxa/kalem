@@ -2367,7 +2367,7 @@ fn planner_copies_keep_their_bytes_and_provenance_through_sync_apply() {
         1,
         "1.0.0".into(),
         super::in_scope,
-        crate::sync::id_line_ident,
+        super::id_line_ident,
         1_000_000,
         None,
     );
@@ -2402,7 +2402,28 @@ fn planner_copies_keep_their_bytes_and_provenance_through_sync_apply() {
         let (_tmp, root) = copy_fixture("en-id");
         put_bytes(&root, original, mine);
         let project = Project::open(&root).unwrap();
-        let mut state = crate::sync::worker::fresh_state(writer.clone());
+        let mut state = kalem_sync_engine::state::SyncState {
+            device: writer.clone(),
+            lamport: 0,
+            lease: 0,
+            entries: BTreeMap::new(),
+            pending: BTreeMap::new(),
+            applying: BTreeMap::new(),
+            parked: BTreeMap::new(),
+            strays: BTreeMap::new(),
+            cursor: None,
+            pause: None,
+            bulk_keep: std::collections::BTreeSet::new(),
+            opaque_hold: std::collections::BTreeSet::new(),
+            first_sync: None,
+            first_sync_cleanup: Default::default(),
+            remote_missing: Default::default(),
+            adopted_reports: BTreeMap::new(),
+            eol_forms: BTreeMap::new(),
+            activity: Default::default(),
+            history: Default::default(),
+            provisional: false,
+        };
         let stamp = Stamp {
             counter: if doubted { 5 } else { 1 },
             device: writer.clone(),

@@ -1491,7 +1491,8 @@ fn corrupt_pending_journal_fails_closed_without_blind_publish() {
     assert!(matches!(first, PublishRunOutcome::Published { .. }));
 
     std::fs::write(state::pending_path(&project.root()), b"{corrupt json").unwrap();
-    let snap = project.publish_project_snapshot().unwrap();
+    let snap =
+        crate::core::export::publish_html::PublishProjectSnapshot::from_project(&project).unwrap();
     let second = super::engine::run_publish_snapshot(
         &http,
         &fake.token,

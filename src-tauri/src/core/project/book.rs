@@ -16,42 +16,38 @@ impl Project {
         Ok(g.snapshot().project)
     }
 
-    #[cfg(feature = "publish")]
     pub fn publish_project_file(&mut self) -> Result<super::format::ProjectFile> {
         let g = self.lock();
         let raw = g.disk.read(PROJECT_FILE)?;
         parse_config(&g.disk, &raw)
     }
 
-    #[cfg(feature = "publish")]
-    pub fn publish_project_snapshot(
+    pub fn project_snapshot_with<T>(
         &self,
-    ) -> Result<crate::core::export::publish_html::PublishProjectSnapshot> {
+        build: impl FnOnce(
+            &std::path::Path,
+            super::format::ProjectFile,
+            &crate::core::model::BinderNode,
+            &dyn Fn(&str) -> Option<(String, String)>,
+        ) -> T,
+    ) -> Result<T> {
         let g = self.lock();
         let raw = g.disk.read(PROJECT_FILE)?;
         let project_file = parse_config(&g.disk, &raw)?;
         let tree = g.store.tree();
-        let plan =
-            crate::core::export::publish_html::PublishPlan::from_manuscript(&tree.manuscript);
-        let mut scene_docs = std::collections::HashMap::new();
-        for ch in &plan.chapters {
-            for sid in &ch.scene_ids {
-                if let Ok(node) = g.store.get(sid)
-                    && let Ok(doc) = node.doc()
-                {
-                    scene_docs.insert(sid.clone(), (node.path.clone(), doc.body.clone()));
-                }
-            }
-        }
-        Ok(crate::core::export::publish_html::PublishProjectSnapshot {
-            root: g.disk.root.clone(),
+        let read_doc = |id: &str| {
+            let node = g.store.get(id).ok()?;
+            let doc = node.doc().ok()?;
+            Some((node.path.clone(), doc.body.clone()))
+        };
+        Ok(build(
+            &g.disk.root,
             project_file,
-            plan,
-            scene_docs,
-        })
+            &tree.manuscript,
+            &read_doc,
+        ))
     }
 
-    #[cfg(feature = "publish")]
     pub fn publish_update_project_file(
         &mut self,
         mutate: impl FnOnce(&mut super::format::ProjectFile),

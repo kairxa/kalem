@@ -3,7 +3,66 @@ use kalem_sync_engine::crypto::{
     secret::{Zeroizing, random_array},
 };
 
-use crate::sync::keys::SecretStore;
+pub trait CheckpointSecretStore: Send + Sync {
+    fn get(&self, user: &str) -> crate::core::Result<Option<Zeroizing<String>>>;
+    fn set(&self, user: &str, secret: &str) -> crate::core::Result<()>;
+}
+
+#[cfg(test)]
+pub(crate) struct MemorySecrets {
+    map: std::sync::Mutex<std::collections::HashMap<String, Zeroizing<String>>>,
+}
+
+#[cfg(test)]
+impl MemorySecrets {
+    #[must_use]
+    pub fn new(_service: &str) -> Self {
+        Self {
+            map: std::sync::Mutex::new(std::collections::HashMap::new()),
+        }
+    }
+
+    pub fn delete(&self, user: &str) -> crate::core::Result<()> {
+        self.map
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(user);
+        Ok(())
+    }
+
+    #[must_use]
+    pub fn all(&self) -> Vec<(String, String)> {
+        let mut v: Vec<_> = self
+            .map
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .iter()
+            .map(|(k, v)| (k.clone(), (**v).clone()))
+            .collect();
+        v.sort();
+        v
+    }
+}
+
+#[cfg(test)]
+impl CheckpointSecretStore for MemorySecrets {
+    fn get(&self, user: &str) -> crate::core::Result<Option<Zeroizing<String>>> {
+        Ok(self
+            .map
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(user)
+            .cloned())
+    }
+
+    fn set(&self, user: &str, secret: &str) -> crate::core::Result<()> {
+        self.map
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(user.to_string(), Zeroizing::new(secret.to_string()));
+        Ok(())
+    }
+}
 
 const ROOT_USER: &str = "history-checkpoint-root-v1";
 
@@ -54,7 +113,7 @@ impl CheckpointKey {
 }
 
 pub fn prepare_checkpoint_key(
-    secrets: &dyn SecretStore,
+    secrets: &dyn CheckpointSecretStore,
     binding: &CheckpointBinding,
     expected_id: Option<blake3::Hash>,
 ) -> Option<CheckpointKey> {
@@ -95,7 +154,6 @@ pub(super) fn test_binding() -> CheckpointBinding {
 mod tests {
     use super::*;
     use crate::core::git::l3_tests::{local_store, snapshot};
-    use crate::sync::keys::MemorySecrets;
 
     #[test]
     fn l3_binding_key_derivation_vector_and_reopen() {
@@ -119,11 +177,7 @@ mod tests {
 
     struct LockedSecrets;
 
-    impl SecretStore for LockedSecrets {
-        fn service(&self) -> &str {
-            "locked"
-        }
-
+    impl CheckpointSecretStore for LockedSecrets {
         fn get(&self, _: &str) -> crate::core::Result<Option<Zeroizing<String>>> {
             Err(crate::core::Error::Io {
                 path: "keychain".into(),
@@ -133,10 +187,6 @@ mod tests {
 
         fn set(&self, _: &str, _: &str) -> crate::core::Result<()> {
             panic!("a locked keyring must not be overwritten");
-        }
-
-        fn delete(&self, _: &str) -> crate::core::Result<()> {
-            panic!("a locked keyring must not be changed");
         }
     }
 

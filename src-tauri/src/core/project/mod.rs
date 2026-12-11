@@ -975,7 +975,7 @@ impl Project {
 
 fn lock(m: &Mutex<Inner>) -> MutexGuard<'_, Inner> {
     #[cfg(all(test, feature = "sync"))]
-    let _wait = crate::sync::command_timing_tests::waits::Wait::ProjectLock.measure();
+    let _wait = crate::core::timing_hooks::waits::Wait::ProjectLock.measure();
     m.lock().unwrap_or_else(|poisoned| {
         #[allow(unused_mut)]
         let mut g = poisoned.into_inner();
