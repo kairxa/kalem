@@ -902,6 +902,10 @@ check_sync_floor() {
   have=$(grep -c '^test hosted_fake::.* ok$' "$cap" 2>/dev/null || true)
   have=${have:-0}
   if [ ! -f "$dir/floor-count" ] && [ ! -f "$dir/floor.tsv" ] && [ "$have" = 0 ]; then
+    if [ "${KALEM_SYNC_REQUIRE_FAKE:-0}" = 1 ] || [ "$dir" = "crates/kalem-sync-shell/src/hosted_fake" ]; then
+      echo "floor: floor-count and floor.tsv missing in $dir (fail closed)"
+      return 1
+    fi
     echo "floor: none yet (E3 commit 5)"
     return 0
   fi
@@ -911,15 +915,26 @@ check_sync_floor() {
       echo "floor: $dir/floor-count holds '${want:-<empty>}', not a number"; return 1 ;;
     esac
   else
-    want=0
+    echo "floor: $dir/floor-count missing (fail closed)"
+    return 1
+  fi
+  if [ "$want" -le 0 ]; then
+    echo "floor: $dir/floor-count must be positive (got $want)"
+    return 1
   fi
   if [ "$have" != "$want" ]; then
     echo "floor: $have hosted_fake tests ok, floor-count says $want"
     return 1
   fi
   echo "floor: $have/$want hosted_fake tests ok"
-  [ -f "$dir/floor.tsv" ] || { echo "floor: no floor.tsv (no rows to check)"; return 0; }
-  seen_norm=$(sed -e 's/[[:space:]]*$//' "$seen" 2>/dev/null)
+  if [ ! -r "$dir/floor.tsv" ]; then
+    echo "floor: $dir/floor.tsv missing or unreadable (fail closed)"
+    return 1
+  fi
+  if ! seen_norm=$(sed -e 's/[[:space:]]*$//' "$seen" 2>/dev/null); then
+    echo "floor: $seen unreadable (fail closed)"
+    return 1
+  fi
   while IFS= read -r row || [ -n "$row" ]; do
     norm=$(sed -e 's/[[:space:]]*$//' <<<"$row")
     [ -z "$norm" ] && continue
@@ -927,6 +942,10 @@ check_sync_floor() {
     total=$((total + 1))
     grep -qxF -- "$norm" <<<"$seen_norm" || { echo "floor: row not seen: $norm"; bad=1; }
   done <"$dir/floor.tsv"
+  if [ "$total" -le 0 ]; then
+    echo "floor: $dir/floor.tsv has 0 required rows (fail closed)"
+    return 1
+  fi
   [ "$bad" = 0 ] && echo "floor: $total/$total floor.tsv rows seen"
   return "$bad"
 }
@@ -2631,6 +2650,13 @@ FILES
   else
     ok "the floor check fails closed when the floor directory is missing"
   fi
+  mkdir -p "$fl_repo/no-tsv"
+  printf '2\n' >"$fl_repo/no-tsv/floor-count"
+  if fl_out=$(check_sync_floor "$fl_repo/cap" "$fl_repo/seen" "$fl_repo/no-tsv" 2>&1); then
+    fail "floor check" "a missing floor.tsv with positive floor-count did not fail closed"
+  else
+    ok "the floor check fails closed when floor.tsv is missing"
+  fi
 
   # files_id rounds: each step hashes only its own files on disk (never the real target/:
   # the KALEM_* overrides stand in, so no real PASS is voided; fast=0, because in --fast
@@ -3438,7 +3464,7 @@ trap 'exit 129' HUP
 if [ "$real_disk_only" = 1 ]; then
   require_idle_for_real_disk_timing || exit $?
   scripts/disk-guard.sh || exit 1
-  (cd src-tauri && cargo test -p kalem --features sync --lib --no-run) || exit 1
+  (cd src-tauri && cargo test -p kalem-core --features sync --lib --no-run && cargo test -p kalem --features sync-test-hooks --lib --no-run) || exit 1
   real_disk_timing
   exit $?
 fi
@@ -4195,34 +4221,45 @@ no_sync_deps() {
   for features in '' ai sync publish sync,ai sync,publish ai,publish sync,ai,publish; do
     for target in host x86_64-pc-windows-msvc aarch64-linux-android; do
       [[ "$target" != aarch64-linux-android || "$features" == '' || "$features" == sync || "$features" == publish || "$features" == sync,publish ]] || continue
-      local args=(-e normal,features --prefix none)
+      local args=(-e no-dev --prefix none --format '{p} [{f}]')
       [ "$target" = host ] || args+=(--target "$target")
       [ -z "$features" ] || args+=(--features "$features")
       if ! out=$(cd src-tauri && cargo tree "${args[@]}" 2>&1); then
         echo "cargo tree failed (test-hooks check, $target, features: ${features:-default}):"; echo "$out"; bad=1; continue
       fi
-      if grep -qE 'test-hooks' <<<"$out"; then
-        echo "FOUND test-hooks feature in normal dependency graph ($target, features: ${features:-default})"
+      if grep -qE '\[([^\]]*,)?(test-hooks|sync-test-hooks|tomb-proof-for-tests|sim)(,[^\]]*)?\]' <<<"$out"; then
+        echo "FOUND test-only feature in normal dependency graph ($target, features: ${features:-default})"
         bad=1
       else
-        echo "ok: no test-hooks in normal graph ($target, features: ${features:-default})"
+        echo "ok: no test-only feature in normal graph ($target, features: ${features:-default})"
       fi
     done
   done
-  local hits
-  if hits=$(grep -rnE -- "(--features|-f|-F)[\"', =]*[^#]*\\b(sync|publish|test-hooks|sync-test-hooks)\\b|--all-features" scripts/build-win.sh scripts/build-stub-win.sh scripts/build-linux.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts); then
+  local hits grep_rc
+  local -a build_scripts=(scripts/build-win.sh scripts/build-stub-win.sh scripts/build-linux.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts)
+  grep_rc=0
+  hits=$(grep -rnE -- "(--features|-f|-F)[\"', =]*[^#]*\\b(sync|publish|test-hooks|sync-test-hooks)\\b|--all-features" "${build_scripts[@]}" 2>&1) || grep_rc=$?
+  if [ "$grep_rc" = 0 ]; then
     echo "a shipped build enables the sync, publish, or test-hooks feature:"; echo "$hits"; bad=1
-  else
+  elif [ "$grep_rc" = 1 ]; then
     echo "ok: no shipped build enables the sync, publish, or test-hooks feature"
+  else
+    echo "shipped build script scan failed (grep rc=$grep_rc):"; echo "$hits"; bad=1
   fi
   local -a cfgs
   mapfile -t cfgs < <(git ls-files 'src-tauri/[tT]auri*' 2>/dev/null | grep -v 'update-test' || true)
   if [ "${#cfgs[@]}" -eq 0 ]; then
     echo "no shipped Tauri config found (git ls-files failed?)"; bad=1
-  elif hits=$(grep -rnE -- '\b(sync|publish|test-hooks|sync-test-hooks)\b' "${cfgs[@]}"); then
-    echo "a shipped Tauri config names the sync, publish, or test-hooks feature:"; echo "$hits"; bad=1
   else
-    echo "ok: no shipped Tauri config names the sync, publish, or test-hooks feature"
+    grep_rc=0
+    hits=$(grep -rnE -- '\b(sync|publish|test-hooks|sync-test-hooks)\b' "${cfgs[@]}" 2>&1) || grep_rc=$?
+    if [ "$grep_rc" = 0 ]; then
+      echo "a shipped Tauri config names the sync, publish, or test-hooks feature:"; echo "$hits"; bad=1
+    elif [ "$grep_rc" = 1 ]; then
+      echo "ok: no shipped Tauri config names the sync, publish, or test-hooks feature"
+    else
+      echo "shipped Tauri config scan failed (grep rc=$grep_rc):"; echo "$hits"; bad=1
+    fi
   fi
   return $bad
 }

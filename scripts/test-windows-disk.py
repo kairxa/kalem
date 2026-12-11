@@ -26,7 +26,7 @@ APPLY = "project::syncapply"
 MTIME = f"{APPLY}::scan::an_mtime_at_the_end_of_time_is_never_trusted_and_never_panics"
 RUNS = [
     ("kalem-core", (APPLY, "--skip", MTIME)),
-    ("kalem-sync-shell", ("store",)),
+    ("kalem-sync-shell", ("store::",)),
     ("kalem-sync-shell", ("history_capture",)),
     ("kalem-sync-shell", ("worker::history_consent",)),
     ("kalem-core", ("git::checkpoint",)),

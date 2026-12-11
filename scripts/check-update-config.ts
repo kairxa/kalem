@@ -527,6 +527,21 @@ function stripRustComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 }
 
+function extractFnMainBody(code: string): string | null {
+  const m = /\bfn\s+main\s*\(\s*\)\s*(?:->[^{]+)?\{/.exec(code);
+  if (!m) return null;
+  let depth = 0;
+  for (let i = m.index + m[0].length - 1; i < code.length; i++) {
+    const ch = code[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return code.slice(m.index + m[0].length, i);
+    }
+  }
+  return null;
+}
+
 function stagingBuildScripts(root: string): Row {
   const dirs = ['src-tauri'];
   const cratesDir = join(root, 'crates');
@@ -552,26 +567,43 @@ function stagingBuildScripts(root: string): Row {
     const mentions = rsFiles.some((f) => stripRustComments(readFileSync(join(root, f), 'utf8')).includes(STAGING_SOURCE.cfg));
     if (!mentions) continue;
     checked++;
+    let buildRel = 'build.rs';
     const manifestPath = join(root, crateDir, 'Cargo.toml');
     if (existsSync(manifestPath)) {
-      const manifestNoComments = readFileSync(manifestPath, 'utf8').replace(/#[^\n]*/g, '');
-      if (/^\s*build\s*=\s*false\b/m.test(manifestNoComments)) {
-        bad.push(`${crateDir}/Cargo.toml disables build.rs (build = false)`);
+      let parsed: Record<string, any>;
+      try {
+        parsed = Bun.TOML.parse(readFileSync(manifestPath, 'utf8')) as Record<string, any>;
+      } catch (err) {
+        bad.push(`${crateDir}/Cargo.toml failed to parse: ${String(err)}`);
+        continue;
+      }
+      const pkgBuild = parsed?.package?.build;
+      if (pkgBuild === false) {
+        bad.push(`${crateDir}/Cargo.toml disables build script (package.build = false)`);
+        continue;
+      }
+      if (typeof pkgBuild === 'string' && pkgBuild.trim().length > 0) {
+        buildRel = pkgBuild.trim();
       }
     }
-    const buildRs = join(root, crateDir, 'build.rs');
+    const buildRs = join(root, crateDir, buildRel);
     if (!existsSync(buildRs)) {
-      bad.push(`${crateDir}/build.rs missing`);
+      bad.push(`${crateDir}/${buildRel} missing`);
       continue;
     }
     const code = stripRustComments(readFileSync(buildRs, 'utf8'));
-    const envNeedle = `"cargo:rerun-if-env-changed=${STAGING_SOURCE.env}"`;
-    const cfgNeedle = `"cargo:rustc-cfg=${STAGING_SOURCE.cfg}"`;
-    if (!code.includes(envNeedle)) {
-      bad.push(`${crateDir}/build.rs missing ${envNeedle}`);
+    const mainBody = extractFnMainBody(code);
+    if (mainBody === null) {
+      bad.push(`${crateDir}/${buildRel} missing fn main()`);
+      continue;
     }
-    if (!code.includes(cfgNeedle)) {
-      bad.push(`${crateDir}/build.rs missing ${cfgNeedle}`);
+    const envNeedle = `println!("cargo:rerun-if-env-changed=${STAGING_SOURCE.env}")`;
+    const cfgNeedle = `println!("cargo:rustc-cfg=${STAGING_SOURCE.cfg}")`;
+    if (!mainBody.includes(envNeedle)) {
+      bad.push(`${crateDir}/${buildRel} fn main() missing ${envNeedle}`);
+    }
+    if (!mainBody.includes(cfgNeedle)) {
+      bad.push(`${crateDir}/${buildRel} fn main() missing ${cfgNeedle}`);
     }
   }
   return {
@@ -795,6 +827,24 @@ function selfTest(root = '.'): number {
       writeFileSync(join(d, 'crates/kalem-net/Cargo.toml'), '[package]\nname = "kalem-net"\nbuild = false\n');
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
       writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with quoted "build" = false fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/Cargo.toml'), '[package]\nname = "kalem-net"\n"build" = false\n');
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with custom build script pointing elsewhere fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/Cargo.toml'), '[package]\nname = "kalem-net"\nbuild = "other.rs"\n');
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+      writeFileSync(join(d, 'crates/kalem-net/other.rs'), 'fn main() {}\n');
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with directives only in dead fn fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() {}\nfn dead() { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
     }), STAGING_BUILD_RS_CHECK);
     expect('crate using staging cfg with complete build.rs passes', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });

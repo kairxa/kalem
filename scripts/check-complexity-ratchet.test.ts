@@ -14,7 +14,9 @@ function makeFixture() {
   const dir = mkdtempSync(join(tmpdir(), 'kalem-complexity-fixture-'));
   const root = join(dir, 'repo');
   mkdirSync(join(root, 'src'), { recursive: true });
-  mkdirSync(join(root, 'src-tauri/src/core'), { recursive: true });
+  for (const rel of ['src-tauri/src/core', 'crates/kalem-core/src', 'crates/kalem-ai/src', 'crates/kalem-net/src', 'crates/kalem-publish/src']) {
+    mkdirSync(join(root, rel), { recursive: true });
+  }
   const oxlintPath = join(dir, 'oxlint.json');
   const ratchetPath = join(dir, 'ratchet.json');
   const writeRepoFile = (rel: string, content: string) => {
@@ -201,6 +203,20 @@ describe('check-complexity-ratchet.py', () => {
         oxlint: Record<string, Record<string, number>>;
       };
       expect(updated.oxlint['src/lib/a.ts']['eslint(complexity)']).toBe(1);
+    } finally {
+      fx.cleanup();
+    }
+  });
+
+  it('fails closed when a configured Rust source root is missing', () => {
+    const fx = makeFixture();
+    try {
+      fx.writeOxlint({ number_of_files: 1, diagnostics: [] });
+      fx.writeRatchet({ oxlint: {}, file_lines: {} });
+      rmSync(join(fx.root, 'crates/kalem-ai/src'), { recursive: true, force: true });
+      const res = fx.check();
+      expect(res.status).toBe(1);
+      expect(res.stderr).toContain('missing Rust root directory crates/kalem-ai/src');
     } finally {
       fx.cleanup();
     }

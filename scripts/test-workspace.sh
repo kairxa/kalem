@@ -1,29 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/../src-tauri"
-
-run_nonzero() {
-  local label=$1 require_ts=$2
-  shift 2
-  local tmp rc=0 passed ts_passed
-  tmp=$(mktemp)
-  "$@" 2>&1 | tee "$tmp" || rc=$?
-  passed=$(awk '/^test result: ok\. [0-9]+ passed;/ { sum += $4 } END { print sum + 0 }' "$tmp")
-  ts_passed=$(grep -c '^test .*export_bindings_.* ok$' "$tmp" 2>/dev/null || true)
-  ts_passed=${ts_passed:-0}
-  rm -f "$tmp"
-  [ "$rc" = 0 ] || return "$rc"
-  if [ "${passed:-0}" -le 0 ]; then
-    echo "$label: matched 0 tests (fail closed)" >&2
-    return 1
-  fi
-  if [ "$require_ts" = 1 ] && [ "${ts_passed:-0}" -le 0 ]; then
-    echo "$label: matched 0 export_bindings_ tests (fail closed)" >&2
-    return 1
-  fi
-}
-
 mode=${1:-}
 shift || true
 
@@ -33,34 +10,77 @@ seen_out=""
 sync_dir=""
 no_fake=0
 
+resolve_opt_path() {
+  local raw=$1
+  if [ -z "$raw" ]; then
+    printf '%s' ""
+  else
+    realpath -m "$raw"
+  fi
+}
+
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --fixtures) fixtures=$2; shift 2 ;;
-    --cap-out) cap_out=$2; shift 2 ;;
-    --seen-out) seen_out=$2; shift 2 ;;
-    --sync-dir) sync_dir=$2; shift 2 ;;
+    --fixtures) fixtures=$(resolve_opt_path "$2"); shift 2 ;;
+    --cap-out) cap_out=$(resolve_opt_path "$2"); shift 2 ;;
+    --seen-out) seen_out=$(resolve_opt_path "$2"); shift 2 ;;
+    --sync-dir) sync_dir=$(resolve_opt_path "$2"); shift 2 ;;
     --no-fake) no_fake=1; shift ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
 
+cd "$(dirname "$0")/../src-tauri"
+
+run_checked() {
+  local label=$1 required_patterns=$2
+  shift 2
+  local tmp rc=0 passed pat count
+  tmp=$(mktemp)
+  "$@" 2>&1 | tee "$tmp" || rc=$?
+  passed=$(awk '/^test result: ok\. [0-9]+ passed;/ { sum += $4 } END { print sum + 0 }' "$tmp")
+  if [ "$rc" != 0 ]; then
+    rm -f "$tmp"
+    return "$rc"
+  fi
+  if [ "${passed:-0}" -le 0 ]; then
+    rm -f "$tmp"
+    echo "$label: matched 0 tests (fail closed)" >&2
+    return 1
+  fi
+  if [ -n "$required_patterns" ]; then
+    local -a pats=()
+    IFS='|' read -r -a pats <<<"$required_patterns"
+    for pat in "${pats[@]}"; do
+      count=$(grep -cE "$pat" "$tmp" 2>/dev/null || true)
+      count=${count:-0}
+      if [ "$count" -le 0 ]; then
+        rm -f "$tmp"
+        echo "$label: required test pattern '$pat' matched 0 passing tests (fail closed)" >&2
+        return 1
+      fi
+    done
+  fi
+  rm -f "$tmp"
+}
+
 case "$mode" in
   plain)
-    run_nonzero "cargo test (kalem-core)" 1 cargo test -p kalem-core
-    run_nonzero "cargo test (kalem)" 0 cargo test -p kalem
-    run_nonzero "cargo test (kalem-installer)" 0 cargo test -p kalem-installer
+    run_checked "cargo test (kalem-core)" '^test .*export_bindings_.* ok$|^test events::tests::.* ok$' cargo test -p kalem-core
+    run_checked "cargo test (kalem)" '^test commands::.* ok$' cargo test -p kalem
+    run_checked "cargo test (kalem-installer)" '' cargo test -p kalem-installer
     ;;
   ai)
-    run_nonzero "cargo test (kalem-ai)" 1 cargo test -p kalem-ai
+    run_checked "cargo test (kalem-ai)" '^test .*export_bindings_.* ok$|^test ai::events::tests::.* ok$' cargo test -p kalem-ai
     if [ -n "$fixtures" ]; then
-      run_nonzero "cargo test (kalem ai)" 0 env KALEM_COMPILE_FIXTURES_OUT="$fixtures" cargo test -p kalem --features ai
+      run_checked "cargo test (kalem ai)" '^test commands::.* ok$' env KALEM_COMPILE_FIXTURES_OUT="$fixtures" cargo test -p kalem --features ai
     else
-      run_nonzero "cargo test (kalem ai)" 0 cargo test -p kalem --features ai
+      run_checked "cargo test (kalem ai)" '^test commands::.* ok$' cargo test -p kalem --features ai
     fi
-    run_nonzero "cargo test (kalem-installer ai)" 0 cargo test -p kalem-installer --no-default-features --features ai
+    run_checked "cargo test (kalem-installer ai)" '' cargo test -p kalem-installer --no-default-features --features ai
     ;;
   sync)
-    run_nonzero "cargo test (sync: kalem-core)" 0 cargo test -p kalem-core --features sync --lib -- fs:: project::syncapply project::tests_external tests::disk_hook tests::log_capture tests::conflicts
+    run_checked "cargo test (sync: kalem-core)" '^test project::syncapply::.* ok$|^test fs::.* ok$' cargo test -p kalem-core --features sync --lib -- fs:: project::syncapply project::tests_external tests::disk_hook tests::log_capture tests::conflicts
     shell_tmp=${cap_out:-$(mktemp)}
     rc=0
     if [ "$no_fake" = 1 ]; then
@@ -79,7 +99,7 @@ case "$mode" in
       echo "cargo test (sync: kalem-sync-shell): matched 0 tests (fail closed)" >&2
       exit 1
     fi
-    run_nonzero "cargo test (sync: kalem)" 0 cargo test -p kalem --features sync-test-hooks --lib -- core::guide core::tests::guide commands::project commands::sync sync::command_timing_tests
+    run_checked "cargo test (sync: kalem)" '^test sync::command_timing_tests::.* ok$|^test commands::sync::.* ok$|^test commands::project::.* ok$|^test core::guide::tests::.* ok$' cargo test -p kalem --features sync-test-hooks --lib -- core::guide core::tests::guide commands::project commands::sync sync::command_timing_tests
     ;;
   *)
     echo "usage: $0 <plain|ai|sync> [options]" >&2
