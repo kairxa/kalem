@@ -679,6 +679,7 @@ function main(argv: string[]): number {
     }
     outStage = null;
     console.log(`release ${a.version}: ${out}`);
+    console.log('Hand QA smoke before upload: docs/release/hand-qa-smoke.md');
     return 0;
   } finally {
     if (outStage) rmSync(outStage, { recursive: true, force: true });

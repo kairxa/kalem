@@ -662,8 +662,15 @@ async function main(argv: string[]): Promise<number> {
     const localManifests = Object.fromEntries(MANIFESTS.map((m) => [m, readFileSync(join(snap, m))]));
     await assertMonotonicLiveChannel(version, localManifests, allowDowngrade);
     const rl = createInterface({ input: process.stdin, output: process.stdout });
-    const typed = (await rl.question(`Type the version to upload (${version}): `)).trim();
-    rl.close();
+    let smoke = '';
+    let typed = '';
+    try {
+      smoke = (await rl.question('Hand QA smoke passed (docs/release/hand-qa-smoke.md)? [y/N]: ')).trim().toLowerCase();
+      if (smoke !== 'y' && smoke !== 'yes') throw new Error('hand QA smoke not confirmed: nothing was sent');
+      typed = (await rl.question(`Type the version to upload (${version}): `)).trim();
+    } finally {
+      rl.close();
+    }
     if (typed !== version) throw new Error('the typed version differs: nothing was sent');
     const env = { ...process.env, ...rcloneEnv(join(homedir(), '.config/kalem/release.env')) };
     const bucket = env.KALEM_R2_BUCKET as string;

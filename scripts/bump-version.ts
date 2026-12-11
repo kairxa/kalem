@@ -50,4 +50,5 @@ if (import.meta.main) {
   }
   for (const { file, value } of bumpVersion(process.cwd(), version)) console.log(`${file}: ${value}`);
   console.log('Next: scripts/gate.sh (a release also runs --release).');
+  console.log('Hand QA smoke before upload: docs/release/hand-qa-smoke.md');
 }
