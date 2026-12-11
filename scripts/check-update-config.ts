@@ -523,48 +523,264 @@ const STAGING_CHECK = 'staging values stay in their source files';
 
 const STAGING_BUILD_RS_CHECK = 'staging crates declare build.rs cfg';
 
-function stripRustComments(text: string): string {
-  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+type RustToken = { kind: 'ident' | 'str' | 'punct' | 'other'; text: string };
+
+function tokenizeRust(code: string): RustToken[] {
+  const tokens: RustToken[] = [];
+  const n = code.length;
+  let i = 0;
+  while (i < n) {
+    const ch = code[i];
+    if (ch <= ' ') {
+      i++;
+      continue;
+    }
+    if (ch === '/' && code[i + 1] === '/') {
+      i += 2;
+      while (i < n && code[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '/' && code[i + 1] === '*') {
+      i += 2;
+      let depth = 1;
+      while (i < n && depth > 0) {
+        if (code[i] === '/' && code[i + 1] === '*') {
+          depth++;
+          i += 2;
+        } else if (code[i] === '*' && code[i + 1] === '/') {
+          depth--;
+          i += 2;
+        } else {
+          i++;
+        }
+      }
+      continue;
+    }
+    if (ch === 'r' || ((ch === 'b' || ch === 'c') && code[i + 1] === 'r')) {
+      let j = ch === 'r' ? i + 1 : i + 2;
+      let hashes = 0;
+      while (j < n && code[j] === '#') {
+        hashes++;
+        j++;
+      }
+      if (j < n && code[j] === '"') {
+        j++;
+        while (j < n) {
+          if (code[j] === '"') {
+            let k = 0;
+            while (k < hashes && j + 1 + k < n && code[j + 1 + k] === '#') k++;
+            if (k === hashes) {
+              j += 1 + hashes;
+              break;
+            }
+          }
+          j++;
+        }
+        tokens.push({ kind: 'other', text: 'raw_str' });
+        i = j;
+        continue;
+      }
+    }
+    if ((ch === 'b' || ch === 'c') && code[i + 1] === '"') {
+      i += 2;
+      while (i < n) {
+        if (code[i] === '\\') i += 2;
+        else if (code[i] === '"') {
+          i++;
+          break;
+        } else i++;
+      }
+      tokens.push({ kind: 'other', text: 'bstr' });
+      continue;
+    }
+    if (ch === 'b' && code[i + 1] === "'") {
+      i += 2;
+      while (i < n) {
+        if (code[i] === '\\') i += 2;
+        else if (code[i] === "'") {
+          i++;
+          break;
+        } else i++;
+      }
+      tokens.push({ kind: 'other', text: 'bchar' });
+      continue;
+    }
+    if (ch === '"') {
+      i++;
+      const start = i;
+      while (i < n) {
+        if (code[i] === '\\') i += 2;
+        else if (code[i] === '"') break;
+        else i++;
+      }
+      tokens.push({ kind: 'str', text: code.slice(start, i) });
+      if (i < n) i++;
+      continue;
+    }
+    if (ch === "'") {
+      if (i + 1 < n && code[i + 1] === '\\') {
+        i += 2;
+        while (i < n && code[i] !== "'") i++;
+        if (i < n) i++;
+        tokens.push({ kind: 'other', text: 'char' });
+        continue;
+      }
+      const cp = code.codePointAt(i + 1);
+      const step = cp !== undefined && cp > 0xffff ? 2 : 1;
+      if (i + 1 + step < n && code[i + 1 + step] === "'") {
+        i += 2 + step;
+        tokens.push({ kind: 'other', text: 'char' });
+        continue;
+      }
+      i++;
+      while (i < n && /[A-Za-z0-9_]/.test(code[i])) i++;
+      tokens.push({ kind: 'other', text: 'lifetime' });
+      continue;
+    }
+    if (ch === 'r' && code[i + 1] === '#' && /[A-Za-z_]/.test(code[i + 2] ?? '')) {
+      const start = i;
+      i += 2;
+      while (i < n && /[A-Za-z0-9_]/.test(code[i])) i++;
+      tokens.push({ kind: 'ident', text: code.slice(start, i) });
+      continue;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      const start = i;
+      while (i < n && /[A-Za-z0-9_]/.test(code[i])) i++;
+      tokens.push({ kind: 'ident', text: code.slice(start, i) });
+      continue;
+    }
+    if (/[0-9]/.test(ch)) {
+      const start = i;
+      while (i < n && /[A-Za-z0-9_]/.test(code[i])) i++;
+      tokens.push({ kind: 'other', text: code.slice(start, i) });
+      continue;
+    }
+    tokens.push({ kind: 'punct', text: ch });
+    i++;
+  }
+  return tokens;
 }
 
-function stripNestedDeadBlocks(body: string): string {
-  let out = body.replace(/r(#*)"[\s\S]*?"\1/g, '""');
-  const stripBlock = (re: RegExp) => {
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(out)) !== null) {
-      let depth = 0;
-      let end = -1;
-      for (let i = m.index + m[0].length - 1; i < out.length; i++) {
-        if (out[i] === '{') depth++;
-        else if (out[i] === '}') {
-          depth--;
-          if (depth === 0) {
-            end = i + 1;
+function skipBalancedTokens(tokens: RustToken[], openIdx: number, open: string, close: string): number {
+  let depth = 0;
+  for (let i = openIdx; i < tokens.length; i++) {
+    if (tokens[i].kind === 'punct') {
+      if (tokens[i].text === open) depth++;
+      else if (tokens[i].text === close) {
+        depth--;
+        if (depth === 0) return i;
+      }
+    }
+  }
+  return tokens.length;
+}
+
+function extractMainLivePrintlns(code: string): Set<string> | null {
+  const tokens = tokenizeRust(code);
+  let mainTokens: RustToken[] | null = null;
+  let depth = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok.kind === 'punct') {
+      if (tok.text === '{') depth++;
+      else if (tok.text === '}') depth = Math.max(0, depth - 1);
+      continue;
+    }
+    if (
+      depth === 0 &&
+      tok.kind === 'ident' &&
+      tok.text === 'fn' &&
+      tokens[i + 1]?.kind === 'ident' &&
+      tokens[i + 1].text === 'main' &&
+      tokens[i + 2]?.kind === 'punct' &&
+      tokens[i + 2].text === '('
+    ) {
+      const closeParen = skipBalancedTokens(tokens, i + 2, '(', ')');
+      let j = closeParen + 1;
+      let parenDepth = 0;
+      let bracketDepth = 0;
+      while (j < tokens.length) {
+        const t = tokens[j];
+        if (t.kind === 'punct') {
+          if (t.text === '(') parenDepth++;
+          else if (t.text === ')') parenDepth = Math.max(0, parenDepth - 1);
+          else if (t.text === '[') bracketDepth++;
+          else if (t.text === ']') bracketDepth = Math.max(0, bracketDepth - 1);
+          else if (parenDepth === 0 && bracketDepth === 0 && t.text === '{') break;
+          else if (parenDepth === 0 && bracketDepth === 0 && t.text === ';') {
+            j = tokens.length;
             break;
           }
         }
+        j++;
       }
-      if (end === -1) break;
-      out = out.slice(0, m.index) + out.slice(end);
-    }
-  };
-  stripBlock(/\b(?:pub(?:\s*\([^)]*\))?\s+)?(?:const\s+|async\s+|unsafe\s+)*fn\s+[A-Za-z_][A-Za-z0-9_]*\s*(?:<[^>]*>)?\s*\([^)]*\)\s*(?:->[^{]+)?\{/);
-  stripBlock(/\bif\s+false\s*\{/);
-  return out;
-}
-function extractFnMainBody(code: string): string | null {
-  const m = /\bfn\s+main\s*\(\s*\)\s*(?:->[^{]+)?\{/.exec(code);
-  if (!m) return null;
-  let depth = 0;
-  for (let i = m.index + m[0].length - 1; i < code.length; i++) {
-    const ch = code[i];
-    if (ch === '{') depth++;
-    else if (ch === '}') {
-      depth--;
-      if (depth === 0) return stripNestedDeadBlocks(code.slice(m.index + m[0].length, i));
+      if (j < tokens.length && tokens[j].kind === 'punct' && tokens[j].text === '{') {
+        const bodyEnd = skipBalancedTokens(tokens, j, '{', '}');
+        if (bodyEnd < tokens.length) {
+          mainTokens = tokens.slice(j + 1, bodyEnd);
+          break;
+        }
+      }
     }
   }
-  return null;
+  if (!mainTokens) return null;
+  const emitted = new Set<string>();
+  for (let i = 0; i < mainTokens.length; i++) {
+    const tok = mainTokens[i];
+    if (tok.kind === 'ident' && tok.text === 'fn' && mainTokens[i + 1]?.kind === 'ident') {
+      let j = i + 2;
+      let parenDepth = 0;
+      let bracketDepth = 0;
+      while (j < mainTokens.length) {
+        const t = mainTokens[j];
+        if (t.kind === 'punct') {
+          if (t.text === '(') parenDepth++;
+          else if (t.text === ')') parenDepth = Math.max(0, parenDepth - 1);
+          else if (t.text === '[') bracketDepth++;
+          else if (t.text === ']') bracketDepth = Math.max(0, bracketDepth - 1);
+          else if (parenDepth === 0 && bracketDepth === 0 && (t.text === '{' || t.text === ';')) break;
+        }
+        j++;
+      }
+      if (j < mainTokens.length && mainTokens[j].kind === 'punct' && mainTokens[j].text === '{') {
+        i = skipBalancedTokens(mainTokens, j, '{', '}');
+      } else {
+        i = j;
+      }
+      continue;
+    }
+    if (
+      tok.kind === 'ident' &&
+      (tok.text === 'if' || tok.text === 'while') &&
+      mainTokens[i + 1]?.kind === 'ident' &&
+      mainTokens[i + 1].text === 'false' &&
+      mainTokens[i + 2]?.kind === 'punct' &&
+      mainTokens[i + 2].text === '{'
+    ) {
+      i = skipBalancedTokens(mainTokens, i + 2, '{', '}');
+      continue;
+    }
+    if (
+      tok.kind === 'ident' &&
+      tok.text === 'println' &&
+      mainTokens[i + 1]?.kind === 'punct' &&
+      mainTokens[i + 1].text === '!' &&
+      mainTokens[i + 2]?.kind === 'punct' &&
+      mainTokens[i + 2].text === '(' &&
+      mainTokens[i + 3]?.kind === 'str'
+    ) {
+      const after = mainTokens[i + 4];
+      const afterComma = mainTokens[i + 5];
+      if (
+        (after?.kind === 'punct' && after.text === ')') ||
+        (after?.kind === 'punct' && after.text === ',' && afterComma?.kind === 'punct' && afterComma.text === ')')
+      ) {
+        emitted.add(mainTokens[i + 3].text);
+      }
+    }
+  }
+  return emitted;
 }
 
 function stagingBuildScripts(root: string): Row {
@@ -589,7 +805,9 @@ function stagingBuildScripts(root: string): Row {
   for (const crateDir of dirs.sort()) {
     const srcDir = `${crateDir}/src`;
     const rsFiles = walkRs(srcDir);
-    const mentions = rsFiles.some((f) => stripRustComments(readFileSync(join(root, f), 'utf8')).includes(STAGING_SOURCE.cfg));
+    const mentions = rsFiles.some((f) =>
+      tokenizeRust(readFileSync(join(root, f), 'utf8')).some((t) => t.kind === 'ident' && t.text === STAGING_SOURCE.cfg)
+    );
     if (!mentions) continue;
     checked++;
     let buildRel = 'build.rs';
@@ -616,19 +834,18 @@ function stagingBuildScripts(root: string): Row {
       bad.push(`${crateDir}/${buildRel} missing`);
       continue;
     }
-    const code = stripRustComments(readFileSync(buildRs, 'utf8'));
-    const mainBody = extractFnMainBody(code);
-    if (mainBody === null) {
+    const emitted = extractMainLivePrintlns(readFileSync(buildRs, 'utf8'));
+    if (emitted === null) {
       bad.push(`${crateDir}/${buildRel} missing fn main()`);
       continue;
     }
-    const envNeedle = `println!("cargo:rerun-if-env-changed=${STAGING_SOURCE.env}")`;
-    const cfgNeedle = `println!("cargo:rustc-cfg=${STAGING_SOURCE.cfg}")`;
-    if (!mainBody.includes(envNeedle)) {
-      bad.push(`${crateDir}/${buildRel} fn main() missing ${envNeedle}`);
+    const envDir = `cargo:rerun-if-env-changed=${STAGING_SOURCE.env}`;
+    const cfgDir = `cargo:rustc-cfg=${STAGING_SOURCE.cfg}`;
+    if (!emitted.has(envDir)) {
+      bad.push(`${crateDir}/${buildRel} fn main() missing println!("${envDir}")`);
     }
-    if (!mainBody.includes(cfgNeedle)) {
-      bad.push(`${crateDir}/${buildRel} fn main() missing ${cfgNeedle}`);
+    if (!emitted.has(cfgDir)) {
+      bad.push(`${crateDir}/${buildRel} fn main() missing println!("${cfgDir}")`);
     }
   }
   return {
@@ -886,6 +1103,31 @@ function selfTest(root = '.'): number {
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
       writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { let _ = r#"println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}");"#; }\n`);
     }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with nested dead fn taking fn() param fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead(_: fn()) { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with nested dead fn with where clause fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { fn dead<T>() where T: Copy { println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with brace literal inside if false block fails', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { if false { let _ = "}"; println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); } }\n`);
+    }), STAGING_BUILD_RS_CHECK);
+    expect('crate using staging cfg with string ending in r before directives passes', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { let _ = "error"; println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+    }), null);
+    expect('crate using staging cfg with raw string containing closing brace before directives passes', world((d) => {
+      mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
+      writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
+      writeFileSync(join(d, 'crates/kalem-net/build.rs'), `fn main() { let _ = r#"}"#; println!("cargo:rerun-if-env-changed=${sourceControls[3]}"); println!("cargo:rustc-cfg=${sourceControls[2]}"); }\n`);
+    }), null);
     expect('crate using staging cfg with complete build.rs passes', world((d) => {
       mkdirSync(join(d, 'crates/kalem-net/src'), { recursive: true });
       writeFileSync(join(d, 'crates/kalem-net/src/lib.rs'), `pub const X: bool = cfg!(${sourceControls[2]});\n`);
