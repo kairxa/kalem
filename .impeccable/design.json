@@ -1,0 +1,483 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T14:37:00Z",
+  "title": "Design System: Kalem",
+  "extensions": {
+    "colorMeta": {
+      "lantern-amber": {
+        "role": "primary",
+        "displayName": "Lantern Amber",
+        "canonical": "oklch(0.8 0.125 68)",
+        "tonalRamp": [
+          "oklch(0.18 0.04 65)",
+          "oklch(0.28 0.065 65)",
+          "oklch(0.4 0.095 62)",
+          "oklch(0.51 0.115 60)",
+          "oklch(0.66 0.125 65)",
+          "oklch(0.8 0.125 68)",
+          "oklch(0.88 0.08 72)",
+          "oklch(0.95 0.03 76)"
+        ]
+      },
+      "red-pencil": {
+        "role": "secondary",
+        "displayName": "Red Pencil",
+        "canonical": "oklch(0.71 0.13 32)",
+        "tonalRamp": [
+          "oklch(0.18 0.045 30)",
+          "oklch(0.3 0.08 31)",
+          "oklch(0.42 0.12 32)",
+          "oklch(0.54 0.15 32)",
+          "oklch(0.63 0.14 32)",
+          "oklch(0.71 0.13 32)",
+          "oklch(0.84 0.075 34)",
+          "oklch(0.95 0.025 36)"
+        ]
+      },
+      "persimmon-ink": {
+        "role": "secondary",
+        "displayName": "Persimmon Ink",
+        "canonical": "oklch(0.77 0.09 52)",
+        "tonalRamp": [
+          "oklch(0.18 0.035 50)",
+          "oklch(0.3 0.06 50)",
+          "oklch(0.42 0.085 50)",
+          "oklch(0.535 0.105 50)",
+          "oklch(0.65 0.1 51)",
+          "oklch(0.77 0.09 52)",
+          "oklch(0.87 0.055 54)",
+          "oklch(0.95 0.02 58)"
+        ]
+      },
+      "moss-ink": {
+        "role": "secondary",
+        "displayName": "Moss Ink",
+        "canonical": "oklch(0.76 0.075 140)",
+        "tonalRamp": [
+          "oklch(0.18 0.03 140)",
+          "oklch(0.29 0.055 140)",
+          "oklch(0.4 0.075 140)",
+          "oklch(0.515 0.09 140)",
+          "oklch(0.64 0.085 140)",
+          "oklch(0.76 0.075 140)",
+          "oklch(0.87 0.045 140)",
+          "oklch(0.95 0.018 140)"
+        ]
+      },
+      "draft-indigo": {
+        "role": "secondary",
+        "displayName": "Draft Indigo",
+        "canonical": "oklch(0.73 0.075 240)",
+        "tonalRamp": [
+          "oklch(0.18 0.03 245)",
+          "oklch(0.29 0.055 245)",
+          "oklch(0.4 0.075 245)",
+          "oklch(0.505 0.09 245)",
+          "oklch(0.62 0.085 242)",
+          "oklch(0.73 0.075 240)",
+          "oklch(0.85 0.045 240)",
+          "oklch(0.95 0.015 240)"
+        ]
+      },
+      "wisteria-ink": {
+        "role": "secondary",
+        "displayName": "Wisteria Ink",
+        "canonical": "oklch(0.77 0.07 310)",
+        "tonalRamp": [
+          "oklch(0.18 0.03 310)",
+          "oklch(0.3 0.055 310)",
+          "oklch(0.41 0.075 310)",
+          "oklch(0.515 0.09 310)",
+          "oklch(0.64 0.08 310)",
+          "oklch(0.77 0.07 310)",
+          "oklch(0.87 0.045 310)",
+          "oklch(0.95 0.015 310)"
+        ]
+      },
+      "ochre-folder": {
+        "role": "secondary",
+        "displayName": "Ochre Folder",
+        "canonical": "oklch(0.77 0.07 85)",
+        "tonalRamp": [
+          "oklch(0.18 0.025 80)",
+          "oklch(0.3 0.05 80)",
+          "oklch(0.41 0.07 80)",
+          "oklch(0.525 0.08 80)",
+          "oklch(0.65 0.075 82)",
+          "oklch(0.77 0.07 85)",
+          "oklch(0.88 0.04 85)",
+          "oklch(0.95 0.015 85)"
+        ]
+      },
+      "celadon-ink": {
+        "role": "secondary",
+        "displayName": "Celadon Ink",
+        "canonical": "oklch(0.76 0.06 190)",
+        "tonalRamp": [
+          "oklch(0.18 0.025 195)",
+          "oklch(0.29 0.045 195)",
+          "oklch(0.4 0.06 195)",
+          "oklch(0.5 0.07 195)",
+          "oklch(0.63 0.065 192)",
+          "oklch(0.76 0.06 190)",
+          "oklch(0.87 0.035 190)",
+          "oklch(0.95 0.012 190)"
+        ]
+      },
+      "slate-neutral": {
+        "role": "secondary",
+        "displayName": "Slate Neutral",
+        "canonical": "oklch(0.67 0.01 75)",
+        "tonalRamp": [
+          "oklch(0.18 0.006 72)",
+          "oklch(0.3 0.008 74)",
+          "oklch(0.42 0.01 75)",
+          "oklch(0.52 0.01 75)",
+          "oklch(0.6 0.01 75)",
+          "oklch(0.67 0.01 75)",
+          "oklch(0.82 0.008 78)",
+          "oklch(0.94 0.006 80)"
+        ]
+      },
+      "charcoal-rail": {
+        "role": "neutral",
+        "displayName": "Charcoal Rail",
+        "canonical": "oklch(0.138 0.005 70)",
+        "tonalRamp": [
+          "oklch(0.138 0.005 70)",
+          "oklch(0.2 0.007 72)",
+          "oklch(0.32 0.009 74)",
+          "oklch(0.48 0.01 75)",
+          "oklch(0.64 0.01 76)",
+          "oklch(0.78 0.012 78)",
+          "oklch(0.88 0.013 80)",
+          "oklch(0.93 0.014 80)"
+        ]
+      },
+      "charcoal-ground": {
+        "role": "neutral",
+        "displayName": "Charcoal Ground",
+        "canonical": "oklch(0.158 0.006 70)",
+        "tonalRamp": [
+          "oklch(0.158 0.006 70)",
+          "oklch(0.24 0.008 72)",
+          "oklch(0.36 0.01 74)",
+          "oklch(0.5 0.01 76)",
+          "oklch(0.66 0.011 78)",
+          "oklch(0.8 0.012 80)",
+          "oklch(0.9 0.012 81)",
+          "oklch(0.96 0.012 82)"
+        ]
+      },
+      "charcoal-drawer": {
+        "role": "neutral",
+        "displayName": "Charcoal Drawer",
+        "canonical": "oklch(0.18 0.007 72)",
+        "tonalRamp": [
+          "oklch(0.18 0.007 72)",
+          "oklch(0.26 0.008 74)",
+          "oklch(0.38 0.01 75)",
+          "oklch(0.52 0.011 76)",
+          "oklch(0.68 0.011 78)",
+          "oklch(0.82 0.012 79)",
+          "oklch(0.9 0.013 80)",
+          "oklch(0.945 0.013 80)"
+        ]
+      },
+      "charcoal-raised": {
+        "role": "neutral",
+        "displayName": "Charcoal Raised",
+        "canonical": "oklch(0.212 0.008 74)",
+        "tonalRamp": [
+          "oklch(0.212 0.008 74)",
+          "oklch(0.29 0.009 74)",
+          "oklch(0.41 0.01 76)",
+          "oklch(0.55 0.011 76)",
+          "oklch(0.7 0.012 78)",
+          "oklch(0.82 0.012 79)",
+          "oklch(0.89 0.013 79)",
+          "oklch(0.935 0.013 79)"
+        ]
+      },
+      "charcoal-hover": {
+        "role": "neutral",
+        "displayName": "Charcoal Hover",
+        "canonical": "oklch(0.24 0.009 74)",
+        "tonalRamp": [
+          "oklch(0.24 0.009 74)",
+          "oklch(0.32 0.01 74)",
+          "oklch(0.44 0.01 76)",
+          "oklch(0.58 0.011 76)",
+          "oklch(0.72 0.012 77)",
+          "oklch(0.82 0.013 78)",
+          "oklch(0.88 0.014 78)",
+          "oklch(0.92 0.014 78)"
+        ]
+      },
+      "hairline-soft": {
+        "role": "neutral",
+        "displayName": "Hairline Soft",
+        "canonical": "oklch(0.228 0.007 72)",
+        "tonalRamp": [
+          "oklch(0.228 0.007 72)",
+          "oklch(0.32 0.008 74)",
+          "oklch(0.44 0.009 75)",
+          "oklch(0.56 0.01 76)",
+          "oklch(0.68 0.01 78)",
+          "oklch(0.78 0.011 79)",
+          "oklch(0.85 0.012 80)",
+          "oklch(0.895 0.012 80)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(0.285 0.008 72)",
+        "tonalRamp": [
+          "oklch(0.285 0.008 72)",
+          "oklch(0.37 0.009 74)",
+          "oklch(0.47 0.01 75)",
+          "oklch(0.58 0.011 76)",
+          "oklch(0.68 0.011 77)",
+          "oklch(0.76 0.012 78)",
+          "oklch(0.81 0.013 78)",
+          "oklch(0.85 0.013 78)"
+        ]
+      },
+      "paper-ink": {
+        "role": "neutral",
+        "displayName": "Paper Ink",
+        "canonical": "oklch(0.91 0.016 82)",
+        "tonalRamp": [
+          "oklch(0.25 0.012 70)",
+          "oklch(0.36 0.012 72)",
+          "oklch(0.48 0.013 74)",
+          "oklch(0.6 0.014 76)",
+          "oklch(0.72 0.015 78)",
+          "oklch(0.82 0.015 80)",
+          "oklch(0.91 0.016 82)",
+          "oklch(0.96 0.012 82)"
+        ]
+      },
+      "secondary-ink": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "oklch(0.77 0.012 78)",
+        "tonalRamp": [
+          "oklch(0.28 0.011 70)",
+          "oklch(0.38 0.012 72)",
+          "oklch(0.48 0.012 74)",
+          "oklch(0.58 0.012 76)",
+          "oklch(0.68 0.012 77)",
+          "oklch(0.77 0.012 78)",
+          "oklch(0.86 0.011 80)",
+          "oklch(0.94 0.01 82)"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(0.64 0.01 75)",
+        "tonalRamp": [
+          "oklch(0.26 0.01 72)",
+          "oklch(0.36 0.011 74)",
+          "oklch(0.475 0.012 75)",
+          "oklch(0.56 0.011 75)",
+          "oklch(0.64 0.01 75)",
+          "oklch(0.74 0.01 77)",
+          "oklch(0.84 0.009 79)",
+          "oklch(0.93 0.008 80)"
+        ]
+      },
+      "receded-ink": {
+        "role": "neutral",
+        "displayName": "Receded Ink",
+        "canonical": "oklch(0.625 0.008 72)",
+        "tonalRamp": [
+          "oklch(0.25 0.008 72)",
+          "oklch(0.36 0.009 73)",
+          "oklch(0.515 0.01 75)",
+          "oklch(0.57 0.009 74)",
+          "oklch(0.625 0.008 72)",
+          "oklch(0.73 0.008 75)",
+          "oklch(0.84 0.008 78)",
+          "oklch(0.93 0.007 80)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "room-title": {
+        "displayName": "Room Title",
+        "purpose": "Primary h1 across Write, Board, Plot, Codex, Names, History, and Plan."
+      },
+      "sheet-title": {
+        "displayName": "Sheet Title",
+        "purpose": "Right-docked dialog and confirmation drawer headings."
+      },
+      "prose": {
+        "displayName": "Manuscript Prose",
+        "purpose": "Long-form drafting column on the Write desk and Focus mode."
+      },
+      "ui-body": {
+        "displayName": "UI Body",
+        "purpose": "Binder rows, settings copy, tables, and dialog paragraphs."
+      },
+      "ui-control": {
+        "displayName": "UI Control",
+        "purpose": "Buttons, RoomSwitch tabs, menus, and toast copy."
+      },
+      "label-caps": {
+        "displayName": "Label Caps",
+        "purpose": "Room kickers, section headers, and Inspector field labels."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sheet-edge-right",
+        "value": "-12px 0 32px -24px var(--shadow)",
+        "purpose": "Right-docked sliding sheets (Confirm, Settings, Compile) over dimmed scrims."
+      },
+      {
+        "name": "drawer-edge-left",
+        "value": "12px 0 32px -24px var(--shadow)",
+        "purpose": "Narrow-desktop (<900px) overlay Contents drawer."
+      },
+      {
+        "name": "popover-toast",
+        "value": "0 14px 30px -18px var(--shadow)",
+        "purpose": "Floating Toasts, Select popups, and RowMenu context menus."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-utsuwa",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "Primary deceleration curve for sheet slides, Focus column glide, and panel reveals."
+      },
+      {
+        "name": "focus-ring",
+        "value": "2px solid color-mix(in oklch, var(--akari) 85%, transparent)",
+        "purpose": "Keyboard focus visibility across all controls and Show me spotlights."
+      },
+      {
+        "name": "theme-switch",
+        "value": "0s (instant via data-theme-switching)",
+        "purpose": "Eliminates muddy color cross-fades when changing themes or honoring reduced motion."
+      }
+    ],
+    "breakpoints": [
+      { "name": "ai-dock", "value": "1740px" },
+      { "name": "margin-fold", "value": "1180px" },
+      { "name": "plot-stack", "value": "1060px" },
+      { "name": "narrow-overlay", "value": "900px" },
+      { "name": "compact-titlebar", "value": "760px" },
+      { "name": "narrow-spine", "value": "520px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Action Button",
+      "kind": "button",
+      "refersTo": "button-action",
+      "description": "Hairline Lantern Amber primary action for sheets and dialogs.",
+      "html": "<button type=\"button\" class=\"ds-btn-action\">Compile manuscript</button>",
+      "css": ".ds-btn-action { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border: 1px solid color-mix(in oklch, oklch(0.8 0.125 68) 55%, transparent); border-radius: 6px; background: transparent; color: oklch(0.8 0.125 68); font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; line-height: 1.4; cursor: pointer; transition: background-color 0.2s, color 0.2s; } .ds-btn-action:hover, .ds-btn-action:focus-visible { background: color-mix(in oklch, oklch(0.8 0.125 68) 12%, transparent); color: oklch(0.91 0.016 82); } .ds-btn-action:focus-visible { outline: 2px solid color-mix(in oklch, oklch(0.8 0.125 68) 85%, transparent); outline-offset: 1px; } .ds-btn-action:active { opacity: 0.85; }"
+    },
+    {
+      "name": "Danger Action Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Hairline Red Pencil button for irreversible confirmations.",
+      "html": "<button type=\"button\" class=\"ds-btn-danger\">Delete permanently</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border: 1px solid color-mix(in oklch, oklch(0.71 0.13 32) 55%, transparent); border-radius: 6px; background: transparent; color: oklch(0.71 0.13 32); font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; line-height: 1.4; cursor: pointer; transition: background-color 0.2s, color 0.2s; } .ds-btn-danger:hover, .ds-btn-danger:focus-visible { background: color-mix(in oklch, oklch(0.71 0.13 32) 12%, transparent); color: oklch(0.91 0.016 82); } .ds-btn-danger:focus-visible { outline: 2px solid color-mix(in oklch, oklch(0.8 0.125 68) 85%, transparent); outline-offset: 1px; } .ds-btn-danger:active { opacity: 0.85; }"
+    },
+    {
+      "name": "Cancel Button",
+      "kind": "button",
+      "refersTo": "button-cancel",
+      "description": "Default-focused borderless cancel button placed left of sheet actions.",
+      "html": "<button type=\"button\" class=\"ds-btn-cancel\">Cancel</button>",
+      "css": ".ds-btn-cancel { display: inline-flex; align-items: center; padding: 5px 10px; border: 0; border-radius: 6px; background: transparent; color: oklch(0.77 0.012 78); font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; line-height: 1.4; cursor: pointer; } .ds-btn-cancel:hover { color: oklch(0.91 0.016 82); background: oklch(0.212 0.008 74); } .ds-btn-cancel:focus-visible { outline: 2px solid color-mix(in oklch, oklch(0.8 0.125 68) 85%, transparent); outline-offset: 1px; } .ds-btn-cancel:active { opacity: 0.85; }"
+    },
+    {
+      "name": "Room Switch",
+      "kind": "nav",
+      "refersTo": "room-switch",
+      "description": "Dot-separated inline sub-view switch with Lantern Amber underline on the active page.",
+      "html": "<div class=\"ds-switch\" role=\"group\" aria-label=\"Board view\"><button type=\"button\" class=\"ds-switch-opt ds-on\" aria-current=\"page\">Corkboard</button><span class=\"ds-switch-dot\" aria-hidden=\"true\">·</span><button type=\"button\" class=\"ds-switch-opt\">Outliner</button></div>",
+      "css": ".ds-switch { display: inline-flex; align-items: baseline; gap: 9px; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; } .ds-switch-dot { color: oklch(0.64 0.01 75); } .ds-switch-opt { position: relative; padding: 2px 0; border: 0; background: transparent; color: oklch(0.64 0.01 75); font: inherit; cursor: pointer; } .ds-switch-opt:hover { color: oklch(0.91 0.016 82); } .ds-switch-opt.ds-on { color: oklch(0.91 0.016 82); } .ds-switch-opt.ds-on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; border-radius: 2px; background: oklch(0.8 0.125 68); } .ds-switch-opt:focus-visible { outline: 2px solid color-mix(in oklch, oklch(0.8 0.125 68) 85%, transparent); outline-offset: 2px; border-radius: 4px; }"
+    },
+    {
+      "name": "Index Card",
+      "kind": "card",
+      "refersTo": "card-index",
+      "description": "Crisp 3px stationery card for Corkboard scenes and Codex cast entries.",
+      "html": "<article class=\"ds-card\"><header class=\"ds-card-head\"><span class=\"ds-card-num\">1.1</span><span class=\"ds-card-st\"><i class=\"ds-card-dot\" aria-hidden=\"true\"></i>Done</span></header><h3 class=\"ds-card-title\">Platform at Dusk</h3><div class=\"ds-card-rule\"></div><p class=\"ds-card-syn\">Mara waits for the last ferry. Kai never shows.</p></article>",
+      "css": ".ds-card { width: 240px; padding: 14px 16px; background: oklch(0.18 0.007 72); border: 1px solid oklch(0.228 0.007 72); border-radius: 3px; color: oklch(0.91 0.016 82); font-family: 'IBM Plex Sans', system-ui, sans-serif; transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1), border-color 0.2s; } .ds-card:hover { transform: translateY(-3px); border-color: oklch(0.285 0.008 72); } .ds-card-head { display: flex; justify-content: space-between; font-size: 12px; color: oklch(0.64 0.01 75); font-variant-numeric: tabular-nums; } .ds-card-st { display: inline-flex; align-items: center; gap: 5px; } .ds-card-dot { width: 6px; height: 6px; border-radius: 999px; background: oklch(0.76 0.075 140); display: inline-block; } .ds-card-title { margin: 8px 0 0; font-family: 'Literata Variable', Georgia, serif; font-weight: 400; font-size: 18px; line-height: 1.25; } .ds-card-rule { height: 1px; margin: 10px 0; background: oklch(0.76 0.075 140); opacity: 0.7; } .ds-card-syn { margin: 0; font-size: 13px; line-height: 1.5; color: oklch(0.77 0.012 78); }"
+    },
+    {
+      "name": "Inline Input",
+      "kind": "input",
+      "refersTo": "input-inline",
+      "description": "Compact hairline input for Inspector metadata and inline renaming.",
+      "html": "<input type=\"text\" class=\"ds-input\" value=\"Shiomi Harbour\" aria-label=\"Location\" />",
+      "css": ".ds-input { width: 220px; padding: 4px 8px; border: 1px solid oklch(0.285 0.008 72); border-radius: 4px; background: oklch(0.158 0.006 70); color: oklch(0.91 0.016 82); font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 1.45; } .ds-input:hover { border-color: oklch(0.64 0.01 75); } .ds-input:focus-visible { outline: 2px solid color-mix(in oklch, oklch(0.8 0.125 68) 85%, transparent); outline-offset: 2px; border-color: oklch(0.8 0.125 68); }"
+    },
+    {
+      "name": "Toast Notification",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Pausable recovery toast with semantic dot and inline Undo action.",
+      "html": "<div class=\"ds-toast\" role=\"status\"><span class=\"ds-toast-dot\" aria-hidden=\"true\"></span><p class=\"ds-toast-text\">Moved Platform at Dusk to Trash.</p><button type=\"button\" class=\"ds-toast-act\">Undo</button></div>",
+      "css": ".ds-toast { display: inline-flex; align-items: center; gap: 10px; padding: 11px 12px 11px 14px; background: oklch(0.212 0.008 74); border: 1px solid oklch(0.285 0.008 72); border-radius: 8px; box-shadow: 0 14px 30px -18px #000; color: oklch(0.91 0.016 82); font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; } .ds-toast-dot { width: 6px; height: 6px; border-radius: 50%; background: oklch(0.8 0.125 68); flex: none; } .ds-toast-text { margin: 0; line-height: 1.45; } .ds-toast-act { border: 0; background: transparent; color: oklch(0.8 0.125 68); font: inherit; cursor: pointer; padding: 2px 6px; border-radius: 4px; } .ds-toast-act:hover { background: oklch(0.24 0.009 74); color: oklch(0.91 0.016 82); } .ds-toast-act:focus-visible { outline: 2px solid color-mix(in oklch, oklch(0.8 0.125 68) 85%, transparent); outline-offset: 1px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Bookmaker's Table",
+    "overview": "Kalem is designed like an uncluttered writing and bookmaking table: warm paper and dark charcoal surfaces, plain hairline stationery, crisp index cards, and readable book type that hold long-form novels and manga storyboards without competing with the draft. Controls sit quietly at the edges until called upon, then step back as soon as the writer returns to typing.\n\nEvery visual decision serves sustained reading and drafting rather than dashboard spectacle. Kalem explicitly rejects filled blue SaaS call-to-action buttons, neon status pills, thick decorative sidebars on rounded cards, developer/IDE chrome, and gratuitous animations. Light and dark appearances share one calibrated warm neutral ladder (charcoal ink on dark, warm paper on light) so switching themes changes the lighting on the table without changing its layout or voice.",
+    "keyCharacteristics": [
+      "Warm OKLCH neutral ladder (`hue 70–82`) across both default dark charcoal and warm paper light themes.",
+      "Strict color discipline: Lantern Amber marks only where you are, while muted editorial inks classify story statuses, codex kinds, and revision rounds.",
+      "Optical-sized book serif (`Literata Variable`) for manuscript prose and room titles paired with clean `IBM Plex Sans` for quiet UI chrome.",
+      "Unified spatial grammar: one 68 px left Spine for rooms, one consistent room header offset (`44 px` desktop, `32 px` narrow), and tonal layering with hairlines instead of heavy drop shadows."
+    ],
+    "rules": [
+      {
+        "name": "The One-Location Rule",
+        "body": "Reserve Lantern Amber strictly for \"where you are\" (active room bar, open scene, editor caret, focus ring, progress filament, and primary hairline sheet confirmations). Never use Lantern Amber for decorative icons, secondary categories, or general marketing badges.",
+        "section": "colors"
+      },
+      {
+        "name": "The Hairline-Over-Fill Rule",
+        "body": "Primary actions use a 1 px tinted hairline (`55%` Lantern Amber or Red Pencil border on a transparent fill) that washes gently to `12%` with full Paper Ink text on hover/focus (`≥ 4.5:1` across every built-in theme). Never ship solid bright-blue or saturated filled buttons.",
+        "section": "colors"
+      },
+      {
+        "name": "The Instant Theme Rule",
+        "body": "Switching themes (`:root[data-theme-switching]`) disables transitions for two frames so colors snap cleanly without muddy cross-fades across neutrals.",
+        "section": "colors"
+      },
+      {
+        "name": "The No-Glow-Halo Rule",
+        "body": "Focus visibility uses crisp `2px` outlines (`--focus-ring-width: 2px solid var(--focus-ring)`) with `1px–4px` offset rather than blurry neon drop shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do reserve Lantern Amber (`--akari`) strictly for location, focus, caret, progress, and primary hairline sheet actions.",
+      "Do use Kalem's OKLCH tokens (`tokens.css`) for every color, keeping all inks ≥ 4.5:1 on `--bg` and `--bg-drawer` across both dark and light themes (`tokens.test.ts` enforces this automatically).",
+      "Do keep every room aligned to the shared `.room-head` / `.room-kicker` (`22px`) / `.room-title` (`38px` Literata, `14px` below kicker) and `--room-top` (`44px` desktop, `32px` narrow) offsets.",
+      "Do keep `2px` `--focus-ring` visible on every focusable control, honor `prefers-reduced-motion` with instant state switches, and ensure touch targets reach `≥ 44px` on Android.",
+      "Do pause timed recovery toasts on hover and keyboard focus, default destructive `ConfirmSheet` focus to `Cancel`, and keep `main.desk` `inert` behind modal sheets and narrow overlay drawers.",
+      "Do use plain, calm writer language in both English and Indonesian with zero git or raw backend error jargon in visible chrome."
+    ],
+    "donts": [
+      "Don't introduce filled bright-blue buttons, neon badges, thick left accent bars on rounded cards, or hardcoded hex/rgb colors outside `tokens.css`.",
+      "Don't suppress `:focus-visible` with bare `outline: none` without an explicit `2px` `--focus-ring` replacement.",
+      "Don't nest interactive inputs or buttons inside `<button>` elements (swap to a non-interactive container during inline editing).",
+      "Don't let narrow desktop (`< 900px`) transient drawer toggles overwrite the user's saved desktop `settings.contentsOpen` preference.",
+      "Don't re-introduce horizontal top-bar view tabs or split room navigation across multiple bars.",
+      "Don't animate color transitions during theme switches (`data-theme-switching` snaps instantaneously)."
+    ]
+  }
+}
