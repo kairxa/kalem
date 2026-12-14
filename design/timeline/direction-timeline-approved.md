@@ -31,3 +31,7 @@
 
 - **Phase 1:** Canonical `(day, minute, precision)` coordinate + `icu_calendar` (real-world calendars) + custom fantasy engine in `kalem.yaml`; scene `meta.when`/`when_end` (auto-syncing `story_date`/`story_sort`), Codex `born`/`died`/`date`, and `timeline.yaml`; standalone Timeline room with compressed-gap horizontal swimlanes (desktop/tablet), vertical rail (phone), switchable lanes, character lifespan bars + auto-ages + continuity badges, form-based Date Ledger, and Calendar Sheet.
 - **Phase 2:** Canvas direct manipulation (drag-to-reschedule and drag-edge span resizing), simultaneous Dual Calendar Ruler (when a second calendar is opted in), and Story-vs-Manuscript jump/flashback cross-links.
+
+## Copy amendment (2026-12-14, Utsuwa UX refinement F10/F22)
+
+- Writer-facing copy replaces internal file and frontmatter syntax in the Margin Overview, Event drawer, and slip badges: `Scene frontmatter when:` → **From scenes**, `timeline.yaml` / `yaml` → **Story events** / **Event**, and `qy.` carries an accessible `Continuity query` tooltip (`<abbr>` + `use:tip`) without duplicating `"Continuity"`. The Horizon summary singularizes `1 era` vs `{n} eras`.

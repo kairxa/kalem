@@ -1,6 +1,5 @@
 <script lang="ts">
   import { t } from '../../i18n';
-  import { isMobileOs } from '../../platform';
   import { notes } from '../../stores/notes.svelte';
   import { revision } from '../../stores/revision.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -38,7 +37,7 @@
   {:else}
     <span class="label" data-testid="margin-header-label">{t('margin.header')}</span>
   {/if}
-  <RevisionPill {scene} idleLabel={isMobileOs() ? t('mobile.startRevision') : undefined} />
+  <RevisionPill {scene} />
 </div>
 
 <style>

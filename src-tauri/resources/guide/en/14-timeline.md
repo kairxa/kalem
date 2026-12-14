@@ -10,6 +10,6 @@ Turn on Lifespans to see how old everyone is in each scene. Characters get their
 
 On a narrow window or a tablet, the Margin slides in from the right when you pick a slip, and Esc or × puts it away. On a tablet, close markers along the Horizon gather under a numbered button; tap it to open a picker for the scenes or events there.
 
-Things that happen off the page, like a storm or a funeral, can go on the map too: choose Add event. They live in a small timeline.yaml file beside your book. Scenes without a date wait under Unscheduled until you give them one.
+Things that happen off the page, like a storm or a funeral, can go on the map too: choose Add event. They are kept in Story events (stored as timeline.yaml beside your book). Scenes without a date wait under Unscheduled until you give them one.
 
 You can ignore this until you need it.

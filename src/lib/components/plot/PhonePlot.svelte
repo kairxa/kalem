@@ -7,6 +7,7 @@
   import type { Dye } from '../../plot/dyes';
   import { NO_PLOTLINE, rowsOf, type Column, type GridModel } from '../../plot/grid';
   import { spanLabel } from '../../plot/pacing';
+  import { trashBinderWithUndo } from '../../app/trashUndo';
   import { binder } from '../../stores/binder.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { listValue } from '../../stores/fields';
@@ -237,7 +238,7 @@
       onPlaceBeat: (beatId, sceneId, st) => void plot.placeBeat(beatId, sceneId, st),
       onClearBeat: (sceneId, st) => void plot.clearBeat(sceneId, st),
       onMoveOrder: (id, row, dir) => void plot.keyMove({ id, row }, dir),
-      onTrash: (id) => void binder.trash(id),
+      onTrash: (id) => void trashBinderWithUndo(id),
     });
   }
 

@@ -4,6 +4,7 @@ import type { BinderNode } from '../../ipc';
 import { binder } from '../../stores/binder.svelte';
 import { codex } from '../../stores/codex.svelte';
 import { history } from '../../stores/history.svelte';
+import { project } from '../../stores/project.svelte';
 import { ui, type ConfirmItem } from '../../stores/ui.svelte';
 
 export const CONFIRM_MAX = 8;
@@ -31,10 +32,12 @@ export function confirmItem(node: BinderNode): ConfirmItem {
 }
 
 export async function confirmTrashDelete(id: string | null): Promise<void> {
+  const session = project.session;
   const trash = binder.tree?.trash ?? [];
   const nodes = id === null ? trash : trash.filter((n) => n.id === id);
   if (!nodes.length) return;
   const enabled = await history.checkEnabled();
+  if (project.session !== session) return;
   const items = nodes.map(confirmItem);
   const one = nodes.length === 1 && nodes[0].kind !== 'folder';
   ui.confirm = {
@@ -43,6 +46,9 @@ export async function confirmTrashDelete(id: string | null): Promise<void> {
     more: Math.max(0, items.length - CONFIRM_MAX),
     note: enabled === false ? t('confirm.noteNoHistory') : t(one ? 'confirm.noteHistory1' : 'confirm.noteHistory'),
     ok: id === null ? t('trash.empty') : t('trash.delete'),
-    run: () => (id === null ? binder.emptyTrash() : binder.deleteForever(id)),
+    run: () => {
+      if (project.session !== session || project.busy) return Promise.resolve(false);
+      return id === null ? binder.emptyTrash() : binder.deleteForever(id);
+    },
   };
 }

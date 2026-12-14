@@ -1,6 +1,6 @@
 # Manga and comic storyboards
 
-When you create a new project, choose Manga / Comic to start with a storyboard chapter, comic statuses, and manga right-to-left defaults. You can also turn any chapter into a comic chapter later from Document type in Margin's Details.
+When you create a new project, choose Manga / Comic to start with a storyboard chapter, comic statuses, and manga right-to-left defaults. You can also turn any chapter into a comic chapter later from Document type in Margin › Details › Advanced.
 
 On desktop, manga and Western comic chapters open directly in a side-by-side Studio: facing spreads on the left and live editable Panel cards on the right. Select any page card to edit its label, page-turn reveal flag, and panel beats or dialogue right in place without raw ## Page, ### Panel, or rough link markup. Press Ctrl+Enter inside a card (or click + Add panel) to append a new panel immediately, reorder or remove panels from each card's header, and undo panel edits or board actions with Ctrl+Z.
 

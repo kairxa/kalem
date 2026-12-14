@@ -49,7 +49,7 @@ export const TOKENS: readonly TokenSpec[] = [
   c('glow-focus', false, 'The same light in focus mode.', true),
   c('glow-welcome', false, 'The same light on the Welcome screen.', true),
   c('selection', false, 'The selection wash (default: akari at 26 %).', true, 'derived'),
-  c('focus-ring', false, 'The keyboard focus ring (default: akari at 70 %).', true, 'derived'),
+  c('focus-ring', false, 'The keyboard focus ring (default: akari at 85 %).', true, 'derived'),
   c('ins-bg', false, 'Compare: the wash under inserted text (default: koke at 16 %).', true, 'derived'),
   c('ins-line', false, 'Compare: the underline of inserted text (default: koke).', false, 'derived'),
   c('del-ink', false, 'Compare: deleted text (default: nezumi).', false, 'derived'),

@@ -247,13 +247,14 @@
     ui.settingsOpen = false;
     ui.openReport(null, () => {
       ui.openSettings?.('help');
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const btn = document.querySelector<HTMLElement>('[data-testid="help-report"]');
-          if (btn?.isConnected) btn.focus();
-          else (document.querySelector<HTMLElement>('[data-testid="settings-open"]') ?? document.querySelector<HTMLElement>('[data-testid="contents-toggle"]'))?.focus();
-        });
-      });
+      let tries = 0;
+      const focusReturn = () => {
+        if (!ui.settingsOpen || ui.settingsPage !== 'help') return;
+        const btn = document.querySelector<HTMLElement>('[data-testid="help-report"]');
+        if (btn?.isConnected) return btn.focus();
+        if (++tries < 20) requestAnimationFrame(focusReturn);
+      };
+      requestAnimationFrame(focusReturn);
     });
   }
 </script>

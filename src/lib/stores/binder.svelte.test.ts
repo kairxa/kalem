@@ -176,7 +176,8 @@ describe('binder store', () => {
   it('shows errors as toasts', async () => {
     await binder.renameFile('missing');
     expect(ui.toasts.at(-1)).toMatchObject({ kind: 'error' });
-    expect(ui.toasts.at(-1)?.text).toContain('not found: missing');
+    expect(ui.toasts.at(-1)?.rawError).toContain('not found: missing');
+    expect(ui.toasts.at(-1)?.text).not.toContain('not found: missing');
   });
 });
 

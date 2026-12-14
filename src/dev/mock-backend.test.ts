@@ -1038,12 +1038,16 @@ describe('mock backend: one-line metadata writes (§ Metadata writes)', () => {
 });
 
 describe('mock backend: doc types and external metadata edits', () => {
-  it('the sample marks one VN scene; its siblings inherit nothing', async () => {
-    const { snap } = await opened();
+  it('the sample starts without VN scenes; an explicit type: vn marks only that scene', async () => {
+    const { b, call, snap } = await opened();
     const docs = allNodes(snap.tree).filter((n) => n.kind === 'doc');
-    expect(docs.filter((d) => d.doc_type === 'vn').map((d) => d.title)).toEqual(['Kai Returns']);
-    expect(docs.filter((d) => d.doc_type !== null && d.doc_type !== 'vn')).toEqual([]);
-    expect(fileOf((await opened()).b, '/Kai Returns.md')).toMatch(/^---\nid: \w{8}\ntitle: "Kai Returns"\ntype: vn\n/);
+    expect(docs.filter((d) => d.doc_type !== null)).toEqual([]);
+    const kai = b.findId('Kai Returns')!;
+    b.externalMetaEdit(kai, { type: 'vn' });
+    const next = allNodes(await call<BinderTree>('binder_tree')).filter((n) => n.kind === 'doc');
+    expect(next.filter((d) => d.doc_type === 'vn').map((d) => d.title)).toEqual(['Kai Returns']);
+    expect(next.filter((d) => d.doc_type !== null && d.doc_type !== 'vn')).toEqual([]);
+    expect(fileOf(b, '/Kai Returns.md')).toMatch(/^---\nid: \w{8}\ntitle: "Kai Returns"\ntype: vn\n/);
   });
 
   it('a folder default_type reaches the docs below it unless they have their own type', async () => {

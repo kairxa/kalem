@@ -271,6 +271,7 @@ test.describe('screenshots', () => {
 
   test('corkboard: Part One, two chapter bands, four statuses, the VN badge, the open card', async ({ page }) => {
     const u = await partBoard(page);
+    await mock.externalMetaEdit(page, (await mock.findId(page, 'Kai Returns'))!, { type: 'vn' });
     await expect(u.bands).toHaveCount(2);
     expect(new Set(await u.cards.evaluateAll((cs) => cs.map((c) => c.getAttribute('data-status'))))).toEqual(
       new Set(['todo', 'draft', 'revised', 'done']),
@@ -975,6 +976,8 @@ test.describe('motion', { tag: '@motion' }, () => {
 
   test('compare pane fade-in frame strip (M3)', async ({ page }, testInfo) => {
     const u = await openHistory(page, 'Platform at Dusk');
+    await u.historyScope('project').check();
+    await expect(u.compareView).toHaveCount(0);
     await settle(page);
     await startProbe(
       page,

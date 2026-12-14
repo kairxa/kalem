@@ -731,6 +731,7 @@
   :global([data-focus='true']) .titlebar {
     background: transparent;
     border-color: transparent;
+    pointer-events: none;
   }
   :global([data-focus='true']) .lead {
     opacity: 0;
@@ -738,6 +739,7 @@
   }
   :global([data-focus='true']) .wc {
     opacity: 0.35;
+    pointer-events: auto;
   }
   :global([data-focus='true']) .wc:hover,
   :global([data-focus='true']) .wc:focus-within {

@@ -1,6 +1,6 @@
 # Manga and comic storyboards
 
-When you create a new project, choose Manga / Comic to start with a storyboard chapter and comic statuses. You can also switch any chapter to a comic script from Document type in Margin's Details.
+When you create a new project, choose Manga / Comic to start with a storyboard chapter and comic statuses. You can also switch any chapter to a comic script from Document type in Margin › Details › Advanced.
 
 On landscape Android tablets, manga and Western comic chapters open directly in a side-by-side Studio: facing page spreads on the left and live editable Panel cards on the right. Tap any page card to edit its label, panel beats, dialogue, and Page-turn reveal, add or reorder pages and panels, adjust chapter Layout, or tap Sketch to draw directly. Use Chapter notes → or Full script → in the Studio footer (or Full script in the chapter bar) whenever you want continuous ## Page / ### Panel Markdown, inline comments, Revision colors, or Margin's Page · Notes tabs, then tap ← Pages to return. Webtoon chapters stay in Script mode.
 

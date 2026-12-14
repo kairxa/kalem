@@ -61,10 +61,12 @@ export async function onlyCulture(page: Page, code: string): Promise<GeneratedNa
   const n = ui(page).names;
   const only = (e: { args?: unknown }) => JSON.stringify((e.args as { filter: { cultures: string[] } }).filter.cultures) === JSON.stringify([code]);
   const before = await ipcMark(page);
+  if ((await n.culturesToggle.getAttribute('aria-expanded')) !== 'true') await n.culturesToggle.click();
   const pressed = await n.cultures.evaluateAll((els) => els.filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.getAttribute('data-culture')));
   let changed = false;
   for (const c of pressed) if (c !== code) (await n.culture(c!).click(), (changed = true));
   if ((await n.culture(code).getAttribute('aria-pressed')) !== 'true') (await n.culture(code).click(), (changed = true));
+  await n.culturesToggle.click();
   if (changed) await waitForIpc(page, 'names_generate', { since: before, match: only });
   const mark = await ipcMark(page);
   await n.generate.click();

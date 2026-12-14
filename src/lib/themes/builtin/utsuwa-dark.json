@@ -35,6 +35,6 @@
     "glow": "oklch(0.8 0.125 68 / 0.028)",
     "glow-focus": "oklch(0.8 0.125 68 / 0.045)",
     "glow-welcome": "oklch(0.8 0.125 68 / 0.035)",
-    "focus-ring-width": "1px"
+    "focus-ring-width": "2px"
   }
 }

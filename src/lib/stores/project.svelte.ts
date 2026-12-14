@@ -294,6 +294,7 @@ class ProjectStore {
       await binder.settleMeta();
       this.#nextSession();
       this.openContext = null;
+      ui.clearTransientToasts();
       try {
         await ipc.projectClose();
       } catch (e) {
@@ -314,7 +315,7 @@ class ProjectStore {
       revision.reset();
       research.reset();
       packs.resetProject();
-      this.#resetProjectUi();
+      this.#resetProjectUi(false);
       ui.view = 'welcome';
     } finally {
       this.busy = false;
@@ -322,7 +323,9 @@ class ProjectStore {
     await this.loadRecent();
   }
 
-  #resetProjectUi(): void {
+  #resetProjectUi(clearToasts = true): void {
+    if (clearToasts) ui.clearTransientToasts();
+    ui.confirm = null;
     ui.codexTab = 'cast';
     ui.codexSub = 'cast';
     ui.plotSub = 'plot';

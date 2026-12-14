@@ -6,7 +6,7 @@
 
 <div class="toasts" class:in-history={ui.view === 'history'} role="status" aria-live="polite" data-testid="toasts">
   {#each ui.toasts as toast (toast.id)}
-    <div class="toast {toast.kind}" data-testid="toast" data-toast-id={toast.id} data-chrome="toast" data-kind={toast.kind}>
+    <div class="toast {toast.kind}" data-testid="toast" data-toast-id={toast.id} data-chrome="toast" data-kind={toast.kind} data-raw-error={toast.rawError}>
       <span class="dot" aria-hidden="true"></span>
       <div class="body">
         <p title={toast.title}>{toast.text}</p>

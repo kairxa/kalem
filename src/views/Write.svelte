@@ -1,6 +1,5 @@
 <script lang="ts">
   import RowMenu from '../lib/components/binder/RowMenu.svelte';
-  import { tagGroup } from '../lib/components/binder/tagMenu';
   import CodexCard from '../lib/components/codex/CodexCard.svelte';
   import CodexCreate from '../lib/components/codex/CodexCreate.svelte';
   import CodexPortrait from '../lib/components/codex/CodexPortrait.svelte';
@@ -15,18 +14,17 @@
   import Inspector from '../lib/components/inspector/Inspector.svelte';
   import MarginNote from '../lib/components/margin/MarginNote.svelte';
   import MarginNotes from '../lib/components/margin/MarginNotes.svelte';
-  import BeatChip from '../lib/components/plot/BeatChip.svelte';
   import ContextStack from '../lib/components/plot/ContextStack.svelte';
   import MarginHeader from '../lib/components/revision/MarginHeader.svelte';
-  import FocusProgress from '../lib/components/targets/FocusProgress.svelte';
   import ComicMarginHost from '../lib/components/storyboard/ComicMarginHost.svelte';
   import StoryboardHost from '../lib/components/storyboard/StoryboardHost.svelte';
   import TargetMeter from '../lib/components/targets/TargetMeter.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
+  import FocusExit from '../lib/components/write/FocusExit.svelte';
+  import WriteHeader from '../lib/components/write/WriteHeader.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import type { Transaction } from '@codemirror/state';
-  import { entryKey } from '../lib/codex/kinds';
-  import { autosize } from '../lib/actions/autosize';
+  import { trashCodexWithUndo } from '../lib/app/trashUndo';
   import { formatIsoDate } from '../lib/i18n/dates';
   import { codemirror, editorView } from '../lib/editor/codemirror';
   import { formatMenuItems } from '../lib/editor/formatItems';
@@ -37,7 +35,7 @@
   import { setWritingTarget } from '../lib/editor/extensions/grammar';
   import { getLocale, t } from '../lib/i18n';
   import { binder } from '../lib/stores/binder.svelte';
-  import { codex, inkOf } from '../lib/stores/codex.svelte';
+  import { codex } from '../lib/stores/codex.svelte';
   import { editorSession } from '../lib/stores/editorSession.svelte';
   import { besideRoom, deskRoom, SETTINGS_SIDE, TEXT_MIN, wideDesk } from '../lib/stores/media.svelte';
   import { project } from '../lib/stores/project.svelte';
@@ -47,11 +45,11 @@
   import { search } from '../lib/stores/search.svelte';
   import { settings } from '../lib/stores/settings.svelte';
   import { mobile } from '../lib/mobile/hooks.svelte';
-  import { findTag, tagName } from '../lib/stores/tags';
+  import { findTag } from '../lib/stores/tags';
   import { ui } from '../lib/stores/ui.svelte';
   import { update } from '../lib/update/update.svelte';
 
-  let { visible }: { visible: boolean } = $props();
+  let { visible, onExitFocus }: { visible: boolean; onExitFocus?: () => void } = $props();
 
   const activeId = $derived(editorSession.activeId);
   const bookEmpty = $derived(binder.tree !== null && binder.tree.manuscript.children.length === 0);
@@ -121,8 +119,6 @@
   let titleEl = $state<HTMLElement>();
   let titleInputEl = $state<HTMLElement>();
   let headEl = $state<HTMLElement>();
-  let statusMenu = $state(false);
-  let chip = $state<HTMLButtonElement>();
   let inspector = $state<ReturnType<typeof Inspector>>();
 
   let editingTitle = $state(false);
@@ -351,16 +347,34 @@
   }
 
   async function trashPhoneEntry(id: string): Promise<void> {
-    const ok = await codex.trash(id);
+    const ok = await trashCodexWithUndo(id);
     if (ok && ui.codexReturn) {
       ui.codexReturn = false;
       ui.view = 'codex';
     }
   }
+
+  function canRenameWithF2(target: EventTarget | null): boolean {
+    if (!visible || ui.focus || !activeId || editingTitle || ui.modalOpen()) return false;
+    if ((!doc && !entry && !note) || !titleEl || titleEl.offsetParent === null) return false;
+    if (!(target instanceof Element) || !target.closest('.textcol')) return false;
+    if (target.closest('.margin, .inspector, [role="menu"], [role="dialog"], input, textarea, select')) return false;
+    const btn = target.closest('button');
+    return !btn || titleEl.contains(btn);
+  }
+
+  function onDeskKeydown(e: KeyboardEvent): void {
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'F2') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (!canRenameWithF2(e.target)) return;
+    e.preventDefault();
+    editingTitle = true;
+  }
 </script>
 
 <svelte:window oncontextmenu={onWindowContextmenu} />
 
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions (desk-scoped F2 rename shortcut) -->
 <section
   class="write desk glow"
   class:hidden={!visible}
@@ -371,6 +385,7 @@
   data-testid="write-view"
   data-desk={desk}
   bind:this={sectionEl}
+  onkeydown={onDeskKeydown}
 >
   <StoryboardHost {doc} />
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (mouse convenience only) -->
@@ -379,93 +394,22 @@
     <div class="sheet" onclick={focusEditor}>
       <div class="textcol">
         <div class="head" bind:this={headEl}>
-          {#if activeId && entry}
-            <div class="kicker entry c-{inkOf(entry)}" data-testid="entry-kicker">
-              <button
-                class="kicker-link"
-                data-testid="entry-back-cast"
-                aria-label={t('codex.backToCast')}
-                title={t('codex.backToCast')}
-                onclick={(e) => {
-                  e.stopPropagation();
-                  ui.codexReturn = false;
-                  ui.view = 'codex';
-                }}
-              >
-                <span class="chev" aria-hidden="true">‹</span>{t('codex.title')}
-              </button>
-              <span class="dot" aria-hidden="true"></span>
-              <span>{codex.labelFor(entryKey(entry))}</span>
-            </div>
-          {:else if activeId && note}
-            <div class="kicker research" data-testid="research-kicker">{t(note.source ? 'research.kickerClip' : 'research.kickerNote')}</div>
-          {:else if activeId}
-            <div class="kicker">
-              {#if folder}<span>{folder.title}</span>{:else}<span>{t('binder.manuscript')}</span>{/if}
-              {#if at && at.node.kind === 'doc'}
-                <span class="dot" aria-hidden="true"></span>
-                <span class="chip-wrap">
-                  <button
-                    class="chip c-{status?.color ?? 'nezumi'}"
-                    class:unset={!status}
-                    bind:this={chip}
-                    data-testid="status-chip"
-                    data-status={at.node.status ?? undefined}
-                    aria-haspopup="menu"
-                    aria-expanded={statusMenu}
-                    title={t('editor.status', { status: status ? tagName(status, 'status') : t('status.none') })}
-                    onclick={() => (statusMenu = !statusMenu)}
-                  >
-                    <i aria-hidden="true"></i>
-                    {status ? tagName(status, 'status') : t('status.none')}
-                  </button>
-                  {#if statusMenu}
-                    <RowMenu
-                      label={t('binder.status')}
-                      testid="status-menu"
-                      align="left"
-                      open="status"
-                      items={[tagGroup(at.node.id, 'status', at.node.status), tagGroup(at.node.id, 'label', at.node.label)]}
-                      onclose={(reason) => {
-                        statusMenu = false;
-                        if (reason !== 'scroll') chip?.focus();
-                      }}
-                    />
-                  {/if}
-                </span>
-                <BeatChip node={at.node} />
-              {/if}
-            </div>
-          {/if}
+          <WriteHeader
+            {activeId}
+            {at}
+            {folder}
+            {status}
+            {doc}
+            {entry}
+            {note}
+            bind:editingTitle
+            bind:titleEl
+            bind:titleInputEl
+            {focusEnd}
+            {onTitleKey}
+            onCommitTitle={commitTitle}
+          />
           {#if activeId}
-            {#if editingTitle && (doc || entry || note)}
-              <textarea
-                bind:this={titleInputEl}
-                class="scene title-edit"
-                rows="1"
-                data-testid="scene-title-input"
-                aria-label={t('editor.titleLabel')}
-                value={entry?.title ?? note?.title ?? doc?.title}
-                use:autosize
-                use:focusEnd
-                onkeydown={onTitleKey}
-                onblur={(e) => commitTitle(e.currentTarget.value)}
-              ></textarea>
-            {:else}
-              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (F2 in the binder is the keyboard path) -->
-              <h1
-                bind:this={titleEl}
-                class="scene"
-                class:renamable={!!doc || !!entry || !!note}
-                data-testid="scene-title"
-                title={doc || entry || note ? t('editor.titleHint') : undefined}
-                onclick={() => {
-                  if ((doc || entry || note) && !ui.focus) editingTitle = true;
-                }}
-              >
-                {editorSession.active?.title ?? ''}
-              </h1>
-            {/if}
             {#if doc}
               <Colophon node={doc} onedit={(key) => { ui.comicMarginTab = 'notes'; void tick().then(() => inspector?.focusField(key)); }} />
             {:else if entry && !fieldsRoom && mobile.active}
@@ -609,12 +553,9 @@
   {#if ui.focus}
     {#if mobile.FocusBar}
       {@const MobileFocusBar = mobile.FocusBar}
-      <MobileFocusBar onexit={() => ui.setFocus(false)} />
+      <MobileFocusBar onexit={() => (onExitFocus ? onExitFocus() : ui.setFocus(false))} />
     {:else}
-      <div class="fhint" data-testid="focus-hint"><kbd>{t('focus.exitKey')}</kbd>{t('focus.exitHint')}</div>
-      <div class="fprog-slot">
-        <FocusProgress />
-      </div>
+      <FocusExit onexit={() => (onExitFocus ? onExitFocus() : ui.setFocus(false))} />
     {/if}
   {/if}
 </section>
@@ -683,9 +624,6 @@
   }
   .ctx :global(.menu) {
     top: 0;
-  }
-  .kicker.research {
-    color: var(--ai);
   }
   .source {
     font-size: 13px;
@@ -758,36 +696,6 @@
   .src-copy:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 1px;
-  }
-  .kicker.entry {
-    color: var(--c);
-  }
-  .kicker.entry .dot {
-    background: var(--c);
-  }
-  .kicker-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font: inherit;
-    letter-spacing: inherit;
-    text-transform: inherit;
-    color: inherit;
-    padding: 0;
-    border-radius: var(--radius-sm);
-  }
-  .kicker-link .chev {
-    font-size: 14px;
-    line-height: 1;
-    opacity: 0.72;
-  }
-  .kicker-link:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-  .kicker-link:focus-visible {
-    outline: var(--focus-ring-width) solid var(--focus-ring);
-    outline-offset: 2px;
   }
   .phone-folio-lead {
     display: grid;
@@ -952,93 +860,6 @@
       pointer-events: auto;
     }
   }
-  .kicker {
-    font-size: 12px;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--ink-3);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 22px;
-  }
-  .kicker .dot {
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: var(--ink-3);
-  }
-  .chip-wrap {
-    position: relative;
-  }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 1px 9px 1px 7px;
-    margin: -2px 0;
-    border: 1px solid color-mix(in oklch, var(--c) 40%, transparent);
-    border-radius: var(--radius-pill);
-    color: var(--c);
-    letter-spacing: 0.04em;
-    text-transform: none;
-    font-size: 12px;
-  }
-  .chip:hover,
-  .chip[aria-expanded='true'] {
-    border-color: var(--c);
-  }
-  .chip i {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--c);
-  }
-  .chip.unset {
-    color: var(--ink-3);
-    border-color: var(--line);
-  }
-  .chip.unset i {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px var(--ink-3);
-  }
-  h1.scene,
-  textarea.scene {
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: 38px;
-    line-height: 1.12;
-    letter-spacing: -0.012em;
-    margin: 14px 0 30px;
-    color: var(--ink);
-    font-variation-settings: 'opsz' 60;
-    overflow-wrap: anywhere;
-  }
-  h1.scene.renamable {
-    cursor: text;
-  }
-  h1.scene.renamable:hover {
-    color: var(--ink);
-    text-decoration: underline dotted var(--line) 1px;
-    text-underline-offset: 8px;
-  }
-  textarea.title-edit {
-    display: block;
-    width: 100%;
-    resize: none;
-    overflow: hidden;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    outline: none;
-    caret-color: var(--akari);
-  }
-  .scene.title-edit:has(+ :global(.colophon)),
-  .scene.title-edit:has(+ :global(.colophon-edit)),
-  h1.scene:has(+ :global(.colophon)),
-  h1.scene:has(+ :global(.colophon-edit)) {
-    margin-bottom: 18px;
-  }
   .empty {
     position: absolute;
     left: 50%;
@@ -1129,26 +950,6 @@
   .host[hidden] {
     display: none;
   }
-
-  .fhint {
-    position: absolute;
-    top: 18px;
-    left: 28px;
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    font-size: 12px;
-    color: var(--ink-3);
-    animation: fade-in 0.45s var(--ease);
-  }
-  .fprog-slot {
-    position: absolute;
-    bottom: 26px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 180px;
-    animation: fade-in 0.45s var(--ease);
-  }
   :global([data-focus='true']) .write {
     --text-w: var(--focus-w);
     --sheet-span: var(--focus-w);
@@ -1185,8 +986,6 @@
       padding-top: max(24px, calc(16vh - 46px));
     }
   }
-  :global([data-focus='true']) .kicker,
-  :global([data-focus='true']) h1.scene,
   :global([data-focus='true']) .textcol :global(.colophon),
   :global([data-focus='true']) .textcol :global(.colophon-edit),
   :global([data-focus='true']) .entry-narrow,
@@ -1214,15 +1013,8 @@
       transform: translateY(4px);
     }
   }
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
-    :global(.settling) .textcol,
-    .fhint,
-    .fprog-slot {
+    :global(.settling) .textcol {
       animation: none;
     }
   }

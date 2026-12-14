@@ -32,6 +32,7 @@
     onopen,
     onclose,
     onstructure,
+    onhideoverview,
   }: {
     model: GridModel;
     structure: PlotStructure | null;
@@ -52,6 +53,7 @@
     onopen: (scene: string) => void;
     onclose: () => void;
     onstructure: () => void;
+    onhideoverview?: () => void;
   } = $props();
 
   const uid = $props.id();
@@ -246,6 +248,16 @@
       <div class="headcol">
         <div class="top">
           <span class="kick">{t('plot.margin.noStructure')}</span>
+          {#if onhideoverview}
+            <button
+              type="button"
+              class="ov-close"
+              data-testid="plot-overview-close"
+              aria-label={t('plot.margin.overviewHide')}
+              data-tip={t('plot.margin.overviewHide')}
+              onclick={onhideoverview}
+            >×</button>
+          {/if}
         </div>
         <h2 class="title" id="{uid}-h">{t('plot.margin.overview')}</h2>
         <p class="sub">{t('plot.margin.bookSub', { scenes: formatNumber(model.scenes.length), count: formatCount(words, stats.unit), chapters: formatNumber(chapters) })}</p>
@@ -312,6 +324,25 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+  }
+  .ov-close {
+    width: 22px;
+    height: 22px;
+    margin: -3px -4px -3px 0;
+    border-radius: var(--radius-sm);
+    display: inline-grid;
+    place-items: center;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--ink-3);
+  }
+  .ov-close:hover {
+    background: var(--bg-hover);
+    color: var(--ink);
+  }
+  .ov-close:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 1px;
   }
   .kick,
   .sh,

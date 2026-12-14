@@ -61,7 +61,7 @@ describe('the token list (P2 #1)', () => {
         expect(values[name], `${base} ${name}`).toBe(want);
       }
     }
-    expect(dark['focus-ring-width']).toBe('1px');
+    expect(dark['focus-ring-width']).toBe('2px');
   });
 
   it('the focus ring, ::selection and the editor selection use the tokens', () => {

@@ -6,8 +6,8 @@ Untuk membuat, pakai tombol Adegan baru dan Folder baru di samping Naskah di bag
 
 Untuk memindah, seret ke tempat yang kamu mau. Jatuhkan adegan ke bab lain, atau susun ulang urutan bab. Teksnya ikut pindah, dan tidak ada yang berubah selain itu.
 
-Untuk mengganti judul, buka menunya (… atau klik kanan) lalu pilih Ganti nama. Judul adalah nama yang tampil di Daftar Isi, dan bisa kamu ubah kapan saja. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan. Mengganti judul adegan juga mengganti nama filenya. Matikan kalau kamu ingin menamai file sendiri.
+Untuk mengganti judul, klik judulnya di halaman (atau tekan F2), atau buka menunya (… atau klik kanan) lalu pilih Ganti nama. Judul adalah nama yang tampil di Daftar Isi, dan bisa kamu ubah kapan saja. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan. Mengganti judul adegan juga mengganti nama filenya. Matikan kalau kamu ingin menamai file sendiri.
 
-Salah hapus? Buka Sampah di bagian bawah Daftar Isi. Pilih Pulihkan, dan adeganmu kembali. Sampah menyimpan semuanya sampai kamu memilih Kosongkan Sampah atau Hapus permanen, dan Riwayat pun biasanya masih menyimpan salinannya.
+Salah hapus? Klik Urungkan di notifikasi saat itu juga, atau buka Sampah di bagian bawah Daftar Isi lalu pilih Pulihkan. Sampah menyimpan semuanya sampai kamu memilih Kosongkan Sampah atau Hapus permanen, dan Riwayat pun biasanya masih menyimpan salinannya.
 
 Bagian ini boleh kamu lewati sampai kamu butuh.

@@ -11,6 +11,8 @@
     onaddcolumn,
     onsynopses,
     ontimeline,
+    overviewOpen = null,
+    onoverview,
     bare = false,
   }: {
     order: PlotOrder;
@@ -20,6 +22,8 @@
     onaddcolumn: () => void;
     onsynopses: () => void;
     ontimeline: () => void;
+    overviewOpen?: boolean | null;
+    onoverview?: () => void;
     bare?: boolean;
   } = $props();
 
@@ -72,6 +76,18 @@
         <button class="tool link" data-testid="plot-open-timeline" data-tip={t('plot.timelineTip')} onclick={ontimeline}>{t('plot.openTimeline')}</button>
       {:else}
         <button class="tool" data-testid="plot-add-column" aria-label={t('plot.addColumnLabel')} data-tip={t('plot.addColumnTip')} onclick={onaddcolumn}><Icon name="plus" size={12} />{t('plot.addColumn')}</button>
+      {/if}
+      {#if onoverview && overviewOpen !== null}
+        <span class="sep" aria-hidden="true"></span>
+        <button
+          class="tool"
+          aria-pressed={overviewOpen}
+          data-testid="plot-overview-toggle"
+          data-tip={overviewOpen ? t('plot.margin.overviewHide') : t('plot.margin.overviewShow')}
+          onclick={onoverview}
+        >
+          <Icon name="aside" size={13} />{t('plot.margin.overviewToggle')}
+        </button>
       {/if}
     </div>
   {/if}

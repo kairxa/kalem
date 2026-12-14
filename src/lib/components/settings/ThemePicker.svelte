@@ -5,6 +5,7 @@
   import { glass } from '../../themes/glass.svelte';
   import { settings } from '../../stores/settings.svelte';
   import { cardLabel, problemText, themeName, themes, type ThemeCard } from '../../stores/themes.svelte';
+  import { ui } from '../../stores/ui.svelte';
   import { BASE_TOKENS } from '../../themes/validate';
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
@@ -40,6 +41,17 @@
 
   function choose(card: ThemeCard) {
     if (card.theme) settings.set('theme', card.theme.id);
+  }
+
+  async function copyThemeDir() {
+    if (!themes.dir) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(themes.dir);
+      ui.toast(t('settings.themeFolderCopied'), 'info', { key: 'theme-folder-copy' });
+    } catch {
+      ui.toast(t('settings.themeFolder', { dir: themes.dir }), 'info', { key: 'theme-folder-copy' });
+    }
   }
 
   function onkeydown(e: KeyboardEvent, card: ThemeCard) {
@@ -231,7 +243,13 @@
     <div class="files">
       <button type="button" class="add" data-testid="theme-add" onclick={() => void themes.add()}>{t('settings.themeAdd')}</button>
       {#if themes.dir}
-        <p class="folder" data-testid="theme-folder">{t('settings.themeFolder', { dir: themes.dir })}</p>
+        <details class="folder-box" data-testid="theme-folder-box">
+          <summary class="folder-sum" data-testid="theme-folder-toggle">{t('settings.themeFolderToggle')}</summary>
+          <div class="folder-body">
+            <p class="folder" data-testid="theme-folder">{t('settings.themeFolder', { dir: themes.dir })}</p>
+            <button type="button" class="copy-dir" data-testid="theme-folder-copy" onclick={() => void copyThemeDir()}>{t('settings.themeFolderCopy')}</button>
+          </div>
+        </details>
       {/if}
     </div>
   {/if}
@@ -389,12 +407,71 @@
     background: var(--bg-raise);
     color: var(--ink);
   }
+  .folder-box {
+    margin-top: 8px;
+  }
+  .folder-sum {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--ink-3);
+    cursor: pointer;
+    list-style: none;
+  }
+  .folder-sum::-webkit-details-marker {
+    display: none;
+  }
+  .folder-sum::before {
+    content: '▸';
+    font-size: 10px;
+    transition: transform 0.16s var(--ease);
+  }
+  .folder-box[open] .folder-sum::before {
+    transform: rotate(90deg);
+  }
+  .folder-sum:hover {
+    color: var(--ink-2);
+  }
+  .folder-sum:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  .folder-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+    margin-top: 6px;
+    padding: 7px 10px;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-card);
+    background: var(--bg-drawer);
+  }
   .folder {
-    margin: 8px 0 0;
+    margin: 0;
+    flex: 1 1 200px;
     font-size: 12px;
     color: var(--ink-3);
     overflow-wrap: anywhere;
     user-select: text;
+  }
+  .copy-dir {
+    flex: none;
+    padding: 2px 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-btn);
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
+  .copy-dir:hover {
+    background: var(--bg-raise);
+    color: var(--ink);
+  }
+  .copy-dir:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 1px;
   }
   @media (prefers-reduced-motion: reduce) {
     .cell {

@@ -157,7 +157,7 @@ test('a guide that fails to open reports the error and keeps the sheet open', as
   await openSettings(page, 'help');
   await mock.failNext(page, 'guide_open', 'io', 'disk full');
   await page.getByTestId('help-guide-open').click();
-  const toast = u.toasts.filter({ hasText: 'Something went wrong: guide_open: disk full' });
+  const toast = u.toasts.filter({ hasText: 'Your disk is full. Free up space and try again.' });
   await expect(toast).toBeVisible();
   await expect(u.settingsSheet).toBeVisible();
   await toast.getByTestId('toast-dismiss').click();

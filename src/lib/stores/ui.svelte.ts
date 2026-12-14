@@ -1,6 +1,6 @@
 import { untrack } from 'svelte';
 import { KalemError, type GeneratedName } from '../ipc';
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 import { setFullscreen } from '../components/titlebar/window';
 import type { IconName } from '../components/ui/icons';
 import type { ContentsSection } from './spine';
@@ -36,6 +36,7 @@ interface Toast {
   key?: string;
   action?: ToastAction;
   title?: string;
+  rawError?: string;
   onDismiss?: (hadFocus: boolean) => void;
   onClose?: () => void;
 }
@@ -107,6 +108,28 @@ export interface FamilyPanelRequest {
 }
 
 const TOAST_MS = 7000;
+
+const ERROR_KIND_KEYS: Record<string, MessageKey> = {
+  busy: 'toast.err.busy',
+  not_found: 'toast.err.notFound',
+  already_exists: 'toast.err.alreadyExists',
+  conflict: 'toast.err.conflict',
+  not_a_project: 'toast.err.notProject',
+  no_project: 'toast.err.noProject',
+};
+
+function describeError(e: unknown): { raw: string; text: string; key: string; expected: boolean; persist: boolean; ctx: string | null } {
+  const raw = e instanceof KalemError ? e.message : e instanceof Error ? e.message : String(e);
+  const kind = e instanceof KalemError ? e.kind : null;
+  const ctx = e instanceof KalemError ? `${e.cmd}:${e.kind}` : null;
+  const stripCmd = e instanceof KalemError ? raw.replace(new RegExp(`^${e.cmd.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\s*`), '') : raw;
+  const key = `err:${ctx ?? stripCmd}`;
+  if (/disk is full|disk full|no space left/i.test(raw)) return { raw, text: t('toast.err.diskFull'), key, expected: true, persist: true, ctx };
+  if (/permission denied|access is denied|read-only file system/i.test(raw)) return { raw, text: t('toast.err.permission'), key, expected: true, persist: true, ctx };
+  if (kind && ERROR_KIND_KEYS[kind]) return { raw, text: t(ERROR_KIND_KEYS[kind]), key, expected: true, persist: false, ctx };
+  if (kind === 'invalid') return { raw, text: stripCmd, key, expected: true, persist: false, ctx };
+  return { raw, text: t('toast.error', { message: stripCmd }), key, expected: false, persist: true, ctx };
+}
 
 class UiStore {
   #view = $state<View>('welcome');
@@ -248,10 +271,21 @@ class UiStore {
     void setFullscreen(on);
   }
 
-  toast(text: string, kind: ToastKind = 'info', opts: { key?: string; ms?: number; action?: ToastAction; title?: string; onDismiss?: Toast['onDismiss']; onClose?: Toast['onClose'] } = {}): number {
+  toast(
+    text: string,
+    kind: ToastKind = 'info',
+    opts: { key?: string; ms?: number; action?: ToastAction; title?: string; rawError?: string; onDismiss?: Toast['onDismiss']; onClose?: Toast['onClose'] } = {},
+  ): number {
     const id = this.#next++;
-    const rest = opts.key ? this.toasts.filter((x) => x.key !== opts.key) : this.toasts;
-    this.toasts = [...rest, { id, kind, text, key: opts.key, action: opts.action, title: opts.title, onDismiss: opts.onDismiss, onClose: opts.onClose }];
+    if (opts.key) this.dismissKey(opts.key);
+    if (kind === 'error' && opts.key?.startsWith('err:')) {
+      const errIds = this.toasts.filter((x) => x.kind === 'error' && x.key?.startsWith('err:')).map((x) => x.id);
+      for (const dropId of errIds.slice(0, Math.max(0, errIds.length - 2))) this.dismiss(dropId);
+    }
+    this.toasts = [
+      ...this.toasts,
+      { id, kind, text, key: opts.key, action: opts.action, title: opts.title, rawError: opts.rawError, onDismiss: opts.onDismiss, onClose: opts.onClose },
+    ];
     const ms = opts.ms ?? TOAST_MS;
     if (ms > 0) setTimeout(() => this.dismiss(id), ms);
     return id;
@@ -268,33 +302,34 @@ class UiStore {
     for (const toast of this.toasts) if (toast.key === key) this.dismiss(toast.id);
   }
 
+  clearTransientToasts(): void {
+    for (const toast of [...this.toasts]) {
+      if (toast.key?.startsWith('trash-undo:') || toast.key?.startsWith('err:')) this.dismiss(toast.id);
+    }
+  }
+
   report(e: unknown): void {
-    const message = e instanceof KalemError ? e.message : e instanceof Error ? e.message : String(e);
     console.warn('[kalem]', e);
-    const expectedKinds = new Set(['no_project', 'not_a_project', 'not_found', 'already_exists', 'invalid', 'busy', 'conflict']);
-    const isExpected =
-      (e instanceof KalemError && expectedKinds.has(e.kind)) ||
-      /disk is full|no space left|permission denied|access is denied|read-only file system/i.test(message);
-    const ctx = e instanceof KalemError ? `${e.cmd}:${e.kind}` : null;
-    this.toast(
-      t('toast.error', { message }),
-      'error',
-      this.reportOpen || this.hasLockedViewModal || isExpected
-        ? {}
-        : {
-            ms: 14_000,
-            action: {
-              label: t('report.this'),
-              run: () => {
-                if (this.hasLockedViewModal) return;
-                const active = document.activeElement;
-                const prev = active instanceof HTMLElement && active !== document.body ? active : null;
-                this.settingsOpen = false;
-                this.openReport(prev, prev ? null : () => this.focusView?.(), ctx);
-              },
-            },
-          },
-    );
+    const { raw, text, key, expected, persist, ctx } = describeError(e);
+    if (this.reportOpen || this.hasLockedViewModal || expected) {
+      this.toast(text, 'error', { key, ms: persist ? 0 : undefined, rawError: raw });
+      return;
+    }
+    this.toast(text, 'error', {
+      key,
+      ms: 0,
+      rawError: raw,
+      action: {
+        label: t('report.this'),
+        run: () => {
+          if (this.hasLockedViewModal) return;
+          const active = document.activeElement;
+          const prev = active instanceof HTMLElement && active !== document.body ? active : null;
+          this.settingsOpen = false;
+          this.openReport(prev, prev ? null : () => this.focusView?.(), ctx);
+        },
+      },
+    });
   }
 
   reset(): void {

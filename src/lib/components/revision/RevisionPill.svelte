@@ -10,14 +10,12 @@
     testid = 'revision-pill',
     inert = false,
     compact = false,
-    idleLabel,
     beforeOpen,
   }: {
     scene: boolean;
     testid?: string;
     inert?: boolean;
     compact?: boolean;
-    idleLabel?: string;
     beforeOpen?: (button: HTMLElement) => Promise<void>;
   } = $props();
 
@@ -26,7 +24,7 @@
   let pill = $state<HTMLButtonElement>();
   const n = $derived(revision.status.current);
   const show = $derived(settings.revisionMarks);
-  const label = $derived(n !== null ? t('revision.pill', { n }) : (idleLabel ?? t('revision.pillNone')));
+  const label = $derived(n !== null ? t('revision.pill', { n }) : t('revision.pillNone'));
 
   function items(): MenuItem[] {
     const round = n;

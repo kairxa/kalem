@@ -76,12 +76,15 @@
   const blank = (v: unknown) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && v.length === 0);
   let added = $state<string[]>([]);
   let adding = $state(false);
+  let advancedOpen = $state(false);
   $effect(() => {
     const now = fields.filter((f) => !blank(node.meta[f.key])).map((f) => f.key);
     const more = now.filter((k) => !untrack(() => added).includes(k));
     if (more.length) added = [...untrack(() => added), ...more];
   });
   const shownFields = $derived(fields.filter((f) => !blank(node.meta[f.key]) || added.includes(f.key)));
+  const primaryShownFields = $derived(shownFields.filter((f) => f.key !== 'story_sort'));
+  const storySortField = $derived(shownFields.find((f) => f.key === 'story_sort') ?? null);
   const hiddenFields = $derived(fields.filter((f) => !shownFields.includes(f)));
 
   async function addField(key: string) {
@@ -95,9 +98,10 @@
 
   export async function focusField(key: string): Promise<boolean> {
     if (!settings.detailsOpen) settings.set('detailsOpen', true);
+    if (key === 'story_sort' || key === 'doc_type') advancedOpen = true;
     if (key !== 'keywords' && fields.some((f) => f.key === key) && !added.includes(key)) added = [...added, key];
     await tick();
-    const el = document.getElementById(key === 'keywords' ? `${uid}-kwi` : `${uid}-f-${key}`);
+    const el = document.getElementById(key === 'keywords' ? `${uid}-kwi` : key === 'doc_type' ? `${uid}-doctype-ctl` : `${uid}-f-${key}`);
     if (!el) return false;
     el.focus({ preventScroll: true });
     setTimeout(() => el.isConnected && el.scrollIntoView?.({ block: 'nearest' }), UNFOLD_MS + 20);
@@ -163,7 +167,7 @@
         </section>
 
         <section class="part fields">
-          {#each shownFields as def (def.key)}
+          {#each primaryShownFields as def (def.key)}
             {@const inputId = `${uid}-f-${def.key}`}
             <div class="field" data-testid="inspector-field" data-key={def.key} data-type={def.type}>
               {#if def.type === 'plotlines'}
@@ -206,25 +210,61 @@
           {/if}
         </section>
 
-        <section class="part">
-          <div class="nh" id="{uid}-doctype">{t('inspector.docType')}</div>
-          {#if node.doc_type && node.doc_type !== 'comic' && node.doc_type !== 'prose'}
-            <div class="ro" data-testid="inspector-doc-type-readonly">
-              <span class="val">{node.doc_type}</span>
+        <section class="part adv">
+          <button
+            type="button"
+            class="adv-tog"
+            class:open={advancedOpen}
+            data-testid="inspector-advanced-toggle"
+            aria-expanded={advancedOpen}
+            aria-controls="{uid}-adv"
+            onclick={() => (advancedOpen = !advancedOpen)}
+          >
+            <Icon name="chev" size={8} class="chev" />
+            <span>{t('inspector.advanced')}</span>
+          </button>
+          {#if advancedOpen}
+            <div class="adv-body" id="{uid}-adv" data-testid="inspector-advanced">
+              {#if storySortField}
+                {@const def = storySortField}
+                {@const inputId = `${uid}-f-${def.key}`}
+                <div class="field" data-testid="inspector-field" data-key={def.key} data-type={def.type}>
+                  <label class="nh" for={inputId} id="{inputId}-l">{fieldName(def)}</label>
+                  <FieldControl
+                    {def}
+                    value={node.meta[def.key]}
+                    {plotlines}
+                    {inputId}
+                    labelledby="{inputId}-l"
+                    kept={kept.get(def.key)}
+                    onkeep={keep(def.key)}
+                    oncommit={(v) => setField(def.key, v)}
+                  />
+                </div>
+              {/if}
+              <div class="field">
+                <div class="nh" id="{uid}-doctype">{t('inspector.docType')}</div>
+                {#if node.doc_type && node.doc_type !== 'comic' && node.doc_type !== 'prose'}
+                  <div class="ro" data-testid="inspector-doc-type-readonly">
+                    <span class="val">{node.doc_type}</span>
+                  </div>
+                {:else}
+                  <Select
+                    id="{uid}-doctype-ctl"
+                    labelledby="{uid}-doctype"
+                    testid="inspector-doc-type"
+                    value={node.doc_type === 'comic' ? 'comic' : 'prose'}
+                    options={[
+                      { value: 'prose', label: t('inspector.docTypeProse') },
+                      { value: 'comic', label: t('inspector.docTypeComic') },
+                    ]}
+                    onchange={(next) => {
+                      void binder.setMeta(id, { doc_type: next === 'comic' ? 'comic' : null });
+                    }}
+                  />
+                {/if}
+              </div>
             </div>
-          {:else}
-            <Select
-              labelledby="{uid}-doctype"
-              testid="inspector-doc-type"
-              value={node.doc_type === 'comic' ? 'comic' : 'prose'}
-              options={[
-                { value: 'prose', label: t('inspector.docTypeProse') },
-                { value: 'comic', label: t('inspector.docTypeComic') },
-              ]}
-              onchange={(next) => {
-                void binder.setMeta(id, { doc_type: next === 'comic' ? 'comic' : null });
-              }}
-            />
           {/if}
         </section>
       </div>
@@ -256,8 +296,42 @@
   .dtog.open {
     color: var(--ink-2);
   }
-  .dtog:focus-visible {
+  .dtog:focus-visible,
+  .adv-tog:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
+  }
+  .adv {
+    border-top: 1px solid var(--line-soft);
+    padding-top: 10px;
+  }
+  .adv-tog {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 -6px;
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    transition: color 0.18s;
+  }
+  .adv-tog:hover,
+  .adv-tog.open {
+    color: var(--ink-2);
+  }
+  .adv-tog :global(.chev) {
+    transition: transform 0.2s var(--ease);
+  }
+  .adv-tog.open :global(.chev) {
+    transform: rotate(90deg);
+  }
+  .adv-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 10px;
   }
   .dtog :global(.chev) {
     transition: transform 0.2s var(--ease);

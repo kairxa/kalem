@@ -508,7 +508,7 @@
         <h2>{t('margin.header')}</h2>
         <div class="m-head-acts">
           {#if doc}
-            <RevisionPill testid="mobile-margin-revision" scene={true} idleLabel={t('mobile.startRevision')} />
+            <RevisionPill testid="mobile-margin-revision" scene={true} />
           {/if}
           {#if mobile.kbOpen}
             <button
@@ -565,12 +565,15 @@
           <button
             type="button"
             class="m-add-inline"
+            class:hint={!canAddComment}
             disabled={!canAddComment}
             data-testid="mobile-margin-add-comment"
             title={canAddComment ? t('mobile.addComment') : t('mobile.selectWordsFirst')}
             onclick={addNewComment}
           >
-            <Glyph name="comment" size={14} />
+            {#if canAddComment}
+              <Glyph name="comment" size={14} />
+            {/if}
             <span>{canAddComment ? t('mobile.addComment') : t('mobile.selectWordsFirst')}</span>
           </button>
         {/if}
@@ -897,6 +900,12 @@
     color: var(--ink-3);
     opacity: 1;
     cursor: default;
+  }
+  .m-add-inline.hint {
+    font-size: 12px;
+    font-style: italic;
+    padding-right: 0;
+    margin-right: 0;
   }
   .m-land-foot {
     flex: none;

@@ -380,7 +380,9 @@ test.describe('data safety', () => {
     const u = await openSample(page);
     await mock.busyRead(page, 1);
     await u.node('Cap Pos').click();
-    await expect(u.toasts.filter({ hasText: 'file is busy' })).toBeVisible();
+    const toast = u.toasts.filter({ hasText: 'Another file operation is still finishing. Try again in a moment.' });
+    await expect(toast).toBeVisible();
+    await expect(toast).toHaveAttribute('data-raw-error', /file is busy/);
     await u.node('Cap Pos').click();
     await expect(u.sceneTitle).toHaveText('Cap Pos');
   });

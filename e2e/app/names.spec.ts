@@ -28,10 +28,12 @@ async function onlyCulture(page: Page, code: string): Promise<GeneratedName[]> {
   const n = ui(page).names;
   const only = (e: { args?: unknown }) => JSON.stringify((e.args as { filter: { cultures: string[] } }).filter.cultures) === JSON.stringify([code]);
   const before = await ipcMark(page);
+  if ((await n.culturesToggle.getAttribute('aria-expanded')) !== 'true') await n.culturesToggle.click();
   const pressed = await n.cultures.evaluateAll((els) => els.filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.getAttribute('data-culture')));
   let changed = false;
   for (const c of pressed) if (c !== code) (await n.culture(c!).click(), (changed = true));
   if ((await n.culture(code).getAttribute('aria-pressed')) !== 'true') (await n.culture(code).click(), (changed = true));
+  await n.culturesToggle.click();
   if (changed) await waitForIpc(page, 'names_generate', { since: before, match: only });
   const mark = await ipcMark(page);
   await n.generate.click();
@@ -49,10 +51,17 @@ test.describe('the Names view (M4 #21)', () => {
     await expect(u.names.view).toContainText('Codex');
     await expect(u.names.view.getByRole('heading', { name: 'Names' })).toBeVisible();
     const info = (await page.evaluate(() => window.__kalemMock!.backend.handle('names_info', {}))) as { cultures: { code: string; name: string }[] };
+    await u.names.culturesToggle.click();
     await expect(u.names.cultures).toHaveCount(info.cultures.length);
     await expect(u.names.culture('ja')).toHaveText(/Japanese/);
+    await u.names.cultureSearch.fill('jap');
+    await expect(u.names.cultures).toHaveCount(1);
+    await u.names.cultureSearch.fill('');
+    await u.names.culturesToggle.click();
+    await u.names.filtersToggle.click();
     await expect(u.names.gender('any')).toBeChecked();
     await expect(u.names.commonness('any')).toBeChecked();
+    await u.names.filtersToggle.click();
     await expect(u.names.generate).toHaveText(/New list/);
     await expect(u.names.rows).toHaveCount(20);
     const first = u.names.rows.first();
@@ -188,13 +197,17 @@ test.describe('the Names view (M4 #21)', () => {
     const u = await openSample(page);
     await openNames(page);
     await onlyCulture(page, 'ja');
+    await u.names.filtersToggle.click();
     await expect(u.names.mix).toBeDisabled();
+    await u.names.culturesToggle.click();
     await u.names.culture('id').click();
+    await u.names.filtersToggle.click();
     await expect(u.names.mix).toBeEnabled();
     await u.names.mix.click();
     await expect(u.names.mix).toHaveAttribute('aria-pressed', 'true');
     await u.names.gender('f').check();
     await u.names.commonness('rare').check();
+    await u.names.filtersToggle.click();
     const mark = await ipcMark(page);
     await u.names.generate.click();
     const call = await waitForIpc(page, 'names_generate', { since: mark });
@@ -204,6 +217,9 @@ test.describe('the Names view (M4 #21)', () => {
     await page.reload();
     await openSample(page);
     await openNames(page);
+    await expect(u.names.activeCulture('ja')).toBeVisible();
+    await expect(u.names.activeCulture('id')).toBeVisible();
+    await u.names.filtersToggle.click();
     await expect(u.names.gender('f')).toBeChecked();
     await expect(u.names.commonness('rare')).toBeChecked();
     await expect(u.names.mix).toHaveAttribute('aria-pressed', 'true');
@@ -215,6 +231,7 @@ test.describe('the Names view (M4 #21)', () => {
   test('review fix: a filter change brings a new list by itself (no "New list" click)', async ({ page }) => {
     const u = await openSample(page);
     await openNames(page);
+    await u.names.culturesToggle.click();
     const pressed = await u.names.cultures.evaluateAll((els) => els.filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.getAttribute('data-culture')));
     for (const c of pressed) await u.names.culture(c!).click();
     let mark = await ipcMark(page);
@@ -223,6 +240,7 @@ test.describe('the Names view (M4 #21)', () => {
     const got = call.result as GeneratedName[];
     await expect(u.names.rows.first()).toHaveAttribute('data-display', got[0].display);
     expect(await u.names.rows.evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('data-culture')))])).toEqual(['ja']);
+    await u.names.filtersToggle.click();
     mark = await ipcMark(page);
     await u.names.gender('f').check();
     const female = await waitForIpc(page, 'names_generate', { since: mark });
@@ -292,19 +310,18 @@ test.describe('the Names view (M4 #21)', () => {
     await page.keyboard.press('ArrowLeft');
     expect(await u.names.rows.nth(0).evaluate((el) => el.contains(document.activeElement))).toBe(true);
     const want = [
-      'names-culture', 'names-gender', 'names-commonness', 'names-mix', 'names-generate',
+      'names-cultures-toggle', 'names-filters-toggle',
       'name-row', 'name-part-lock', 'name-reroll', 'name-copy', 'name-star', 'name-create-entry',
       'shortlist-row', 'shortlist-copy', 'shortlist-create-entry', 'shortlist-remove',
     ];
     const reached: string[] = [];
-    await u.names.culture('ja').focus();
+    await u.names.generate.focus();
     for (let i = 0; i < 80 && !want.every((t) => reached.includes(t)); i++) {
       await page.keyboard.press('Tab');
       reached.push(await page.evaluate(() => document.activeElement?.closest('[data-testid]')?.getAttribute('data-testid') ?? ''));
     }
     for (const t of want) expect(reached, `Tab reaches ${t}`).toContain(t);
-    const fromGenerate = reached.slice(reached.indexOf('names-generate'));
-    expect(fromGenerate.indexOf('shortlist-row'), fromGenerate.join(', ')).toBeLessThanOrEqual(12);
+    expect(reached.indexOf('shortlist-row'), reached.join(', ')).toBeLessThanOrEqual(16);
     expect(await axe(page, '[data-testid="names-view"]')).toEqual([]);
     await page.emulateMedia({ colorScheme: 'light' });
     expect(await axe(page, '[data-testid="names-view"]')).toEqual([]);
@@ -320,9 +337,12 @@ test.describe('Indonesian (M4 #21, #25)', () => {
     await openNames(page);
     await expect(u.names.view).toContainText('Kodeks');
     await expect(u.names.view.getByRole('heading', { name: 'Nama' })).toBeVisible();
+    await u.names.culturesToggle.click();
     await expect(u.names.culture('ja')).toHaveText(/Jepang/);
     await expect(u.names.culture('id')).toHaveText(/Indonesia/);
+    await u.names.culturesToggle.click();
     await expect(u.names.generate).toHaveText(/Daftar baru/);
+    await u.names.filtersToggle.click();
     await expect(u.names.gender('m').locator('xpath=..')).toContainText('Laki-laki');
   });
 });

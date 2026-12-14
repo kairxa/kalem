@@ -336,6 +336,22 @@
   });
   const ghost = $derived(armedBeat && hoverScene && model?.nodes.has(hoverScene) ? percentOf(starts.get(hoverScene) ?? 0) : null);
   const ruler = $derived(!!structure && scenes > 0);
+  let plotWidth = $state(0);
+  let overviewPref = $state<boolean | null>(null);
+  const hasMarginData = $derived(!!model && (scenes > 0 || !!structure || plotlines.length > 0));
+  const isOverview = $derived(!selectedNode && !structure);
+  const overviewOpen = $derived(overviewPref ?? (plotWidth === 0 || plotWidth >= 1060));
+  const marginShown = $derived(hasMarginData && (!isOverview || overviewOpen));
+
+  function toggleOverview() {
+    overviewPref = !overviewOpen;
+  }
+
+  async function hideOverview() {
+    overviewPref = false;
+    await tick();
+    root?.querySelector<HTMLElement>('[data-testid="plot-overview-toggle"]')?.focus();
+  }
 
   function chooseStructure() {
     const el = document.querySelector<HTMLElement>('[data-testid="plot-structure"]');
@@ -356,6 +372,7 @@
   data-order={order}
   data-armed={plot.armed ?? undefined}
   bind:this={root}
+  bind:clientWidth={plotWidth}
   in:viewFade|global
   out:viewFade|global
 >
@@ -416,10 +433,12 @@
       onaddcolumn={() => void grid?.addColumn()}
       onsynopses={() => settings.set('plotSynopses', !settings.plotSynopses)}
       ontimeline={timeline}
+      overviewOpen={hasMarginData && isOverview ? overviewOpen : null}
+      onoverview={hasMarginData && isOverview ? toggleOverview : undefined}
       {bare}
     />
   </header>
-  <div class="body" class:none={!model}>
+  <div class="body" class:none={!model} class:wide={!!model && !marginShown}>
     <!-- svelte-ignore a11y_no_static_element_interactions (hover only feeds the armed beat's drift preview) -->
     <div class="loom" onpointerover={onHover} onfocusin={onHover}>
       {#if !scenes}
@@ -478,7 +497,7 @@
         />
       {/if}
     </div>
-    {#if model && (scenes || structure || plotlines.length)}
+    {#if model && marginShown}
       <Margin
         {model}
         {structure}
@@ -503,6 +522,7 @@
           if (id) void grid?.reveal(id);
         }}
         onstructure={chooseStructure}
+        onhideoverview={isOverview ? () => void hideOverview() : undefined}
       />
     {/if}
   </div>
@@ -538,7 +558,7 @@
   .ht {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 24px;
+    column-gap: 16px;
     align-items: center;
   }
   .ht > .room-title {
@@ -551,6 +571,7 @@
   }
   .kicker {
     min-width: 0;
+    white-space: nowrap;
   }
   .dot {
     width: 3px;
@@ -648,6 +669,9 @@
     min-height: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--plot-margin-w, 330px);
+  }
+  .body.wide {
+    grid-template-columns: minmax(0, 1fr);
   }
   .body.none {
     display: block;

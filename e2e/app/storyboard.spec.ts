@@ -75,14 +75,17 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await expect(page.getByTestId('card-comic')).toHaveCount(1);
 
     await openSample(page);
+    await mock.externalMetaEdit(page, (await mock.findId(page, 'Kai Returns'))!, { type: 'vn' });
     await openScene(page, 'Kai Returns');
     await expect(page.getByTestId('storyboard-bar')).toHaveCount(0);
     await page.getByTestId('margin-details-toggle').click();
+    await page.getByTestId('inspector-advanced-toggle').click();
     await expect(page.getByTestId('inspector-doc-type-readonly')).toHaveText('vn');
     await expect(page.getByTestId('inspector-doc-type')).toHaveCount(0);
 
     await openScene(page, 'Platform at Dusk');
     await expect(page.getByTestId('storyboard-bar')).toHaveCount(0);
+    await page.getByTestId('inspector-advanced-toggle').click();
     const sel = page.getByTestId('inspector-doc-type');
     await sel.click();
     await page.getByRole('option', { name: /Comic/i }).click();
@@ -111,6 +114,8 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await expect(u.editor).toBeFocused();
 
     await page.getByTestId('margin-tab-notes').click();
+    const adv = page.getByTestId('inspector-advanced-toggle');
+    if ((await adv.getAttribute('aria-expanded')) !== 'true') await adv.click();
     await sel.click();
     await page.getByRole('option', { name: /Prose/i }).click();
     await expect(page.getByTestId('storyboard-bar')).toHaveCount(0);

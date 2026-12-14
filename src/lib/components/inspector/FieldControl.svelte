@@ -9,7 +9,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { isImeKey } from '../../editor/ime';
   import { t } from '../../i18n';
-  import { formatIsoDate, splitIso } from '../../i18n/dates';
+  import { formatIsoDate, formatSortKey, splitIso } from '../../i18n/dates';
   import type { FieldDef, JsonValue, PlotlineDef } from '../../ipc';
   import { fieldValueLabel } from '../../plot/beats';
   import { project } from '../../stores/project.svelte';
@@ -63,6 +63,7 @@
   // svelte-ignore state_referenced_locally (read once: a handed-over draft)
   const handed = kept;
   let draft = $state(handed ?? '');
+  const sortPreview = $derived(def.type === 'sort-key' ? formatSortKey(draft) : null);
   let editing = $state(false);
   let invalid = $state(handed !== undefined && !parseInput(untrack(() => def.type), handed).ok);
   let dirty = handed !== undefined;
@@ -256,6 +257,9 @@
       {/each}
     </datalist>
   {/if}
+  {#if sortPreview}
+    <span class="sort-preview" data-testid="inspector-sort-preview">{sortPreview}</span>
+  {/if}
   {#if invalid}
     <span class="err" id="{inputId}-err" aria-live="polite" data-testid="inspector-error">
       {t('inspector.invalidNumber')}
@@ -294,6 +298,13 @@
   }
   .ctl.invalid {
     border-color: color-mix(in oklch, var(--shu) 70%, transparent);
+  }
+  .sort-preview {
+    display: block;
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
   }
   .box,
   .sel {

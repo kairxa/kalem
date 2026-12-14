@@ -194,22 +194,22 @@
   "show": "trash",
   "en": {
    "q": "How do I undo a delete?",
-   "a": "Open Trash in Contents and choose Restore. If you already chose Delete permanently or Empty trash, look in History for a copy.",
-   "where": "Contents: Trash, then Restore; or History",
+   "a": "Click Undo on the toast right away, or open Trash in Contents and choose Restore. If you already chose Delete permanently or Empty trash, look in History for a copy.",
+   "where": "Undo toast; or Contents: Trash, then Restore; or History",
    "keys": "",
    "android": {
-    "a": "Open Contents, scroll to Trash, and choose Restore. If you already chose Delete permanently or Empty trash, open History to restore an earlier version.",
-    "where": "Contents: Trash, then Restore; or History"
+    "a": "Tap Undo on the toast right away, or open Contents, scroll to Trash, and choose Restore. If you already chose Delete permanently or Empty trash, open History to restore an earlier version.",
+    "where": "Undo toast; or Contents: Trash, then Restore; or History"
    }
   },
   "id": {
    "q": "Bagaimana cara mengembalikan yang terhapus?",
-   "a": "Buka Sampah di Daftar Isi lalu pilih Pulihkan. Kalau sudah Hapus permanen atau Kosongkan Sampah, cari salinannya di Riwayat.",
-   "where": "Daftar Isi: Sampah, lalu Pulihkan; atau Riwayat",
+   "a": "Klik Urungkan di notifikasi saat itu juga, atau buka Sampah di Daftar Isi lalu pilih Pulihkan. Kalau sudah Hapus permanen atau Kosongkan Sampah, cari salinannya di Riwayat.",
+   "where": "Notifikasi Urungkan; atau Daftar Isi: Sampah, lalu Pulihkan; atau Riwayat",
    "keys": "",
    "android": {
-    "a": "Buka Daftar Isi, gulir ke Sampah, lalu pilih Pulihkan. Kalau sudah Hapus permanen atau Kosongkan Sampah, buka Riwayat untuk memulihkan versi sebelumnya.",
-    "where": "Daftar Isi: Sampah, lalu Pulihkan; atau Riwayat"
+    "a": "Ketuk Urungkan di notifikasi saat itu juga, atau buka Daftar Isi, gulir ke Sampah, lalu pilih Pulihkan. Kalau sudah Hapus permanen atau Kosongkan Sampah, buka Riwayat untuk memulihkan versi sebelumnya.",
+    "where": "Notifikasi Urungkan; atau Daftar Isi: Sampah, lalu Pulihkan; atau Riwayat"
    }
   }
  },
@@ -652,7 +652,7 @@
   "show": "focus",
   "en": {
    "q": "How do I write without distractions?",
-   "a": "Turn on Focus mode. Only your scene stays on screen; press Esc to return to the desk.",
+   "a": "Turn on Focus mode. Only your scene stays on screen; press Esc or click the hint at the top left to return to the desk.",
    "where": "Focus mode",
    "keys": "Ctrl .",
    "android": {
@@ -663,7 +663,7 @@
   },
   "id": {
    "q": "Bagaimana cara menulis tanpa gangguan?",
-   "a": "Nyalakan Mode fokus. Hanya adeganmu yang tampil di layar; tekan Esc untuk kembali ke meja.",
+   "a": "Nyalakan Mode fokus. Hanya adeganmu yang tampil di layar; tekan Esc atau klik petunjuk di kiri atas untuk kembali ke meja.",
    "where": "Mode fokus",
    "keys": "Ctrl .",
    "android": {
@@ -843,31 +843,31 @@
   "topic": 8,
   "en": {
    "q": "How do I write and pace a manga or comic chapter?",
-   "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. On desktop, manga and Western comic chapters open directly in a side-by-side Studio: facing spreads on the left and live editable Panel cards on the right. Add pages, spreads, or blanks on the board, edit panel beats and dialogue directly in each card (Ctrl+Enter adds a panel), mark page-turn payoffs with Page-turn reveal, or click Preview to flip through spreads full screen. Use Chapter notes → or Full script → in the Studio footer whenever you want continuous ## Page / ### Panel Markdown, Codex shortcuts, inline comments, Revision colors, or the Margin's Page · Notes tabs (click ← Pages to return). Webtoon chapters remain continuous Script chapters.",
+   "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details › Advanced. On desktop, manga and Western comic chapters open directly in a side-by-side Studio: facing spreads on the left and live editable Panel cards on the right. Add pages, spreads, or blanks on the board, edit panel beats and dialogue directly in each card (Ctrl+Enter adds a panel), mark page-turn payoffs with Page-turn reveal, or click Preview to flip through spreads full screen. Use Chapter notes → or Full script → in the Studio footer whenever you want continuous ## Page / ### Panel Markdown, Codex shortcuts, inline comments, Revision colors, or the Margin's Page · Notes tabs (click ← Pages to return). Webtoon chapters remain continuous Script chapters.",
    "where": "Welcome: Manga / Comic; Studio: Pages + Panel cards · Preview; Footer: Chapter notes → / Full script →",
    "keys": "Ctrl+Enter",
    "android": {
-    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. On phones and portrait tablets, write pages with ## Page and spreads with ## Spread in Script mode, use the collapsible companion strip to sketch, and tap Preview to swipe through spreads and open the Dialogue drawer. Turn an Android tablet to landscape (and tap ← Pages if a chapter is already open) to use the side-by-side Pages Studio with live editable Panel cards.",
+    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details › Advanced. On phones and portrait tablets, write pages with ## Page and spreads with ## Spread in Script mode, use the collapsible companion strip to sketch, and tap Preview to swipe through spreads and open the Dialogue drawer. Turn an Android tablet to landscape (and tap ← Pages if a chapter is already open) to use the side-by-side Pages Studio with live editable Panel cards.",
     "where": "Welcome: Manga / Comic; Chapter bar: Script · Preview (landscape tablets: Pages + Panel cards)",
     "keys": ""
    },
    "androidTopBar": {
-    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details. In tablet landscape, manga and Western comic chapters open directly in a side-by-side Studio: facing spreads on the left and live editable Panel cards on the right. Add pages, spreads, or blanks on the board, edit panel beats and dialogue directly in each card, mark page-turn payoffs with Page-turn reveal, adjust Layout, or tap Preview to flip through spreads full screen. Use Chapter notes → or Full script → in the Studio footer (or Full script in the chapter bar) whenever you want continuous ## Page / ### Panel Markdown, inline comments, Revision colors, or the Margin's Page · Notes tabs, then tap ← Pages to return. Webtoon chapters stay in Script mode.",
+    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details › Advanced. In tablet landscape, manga and Western comic chapters open directly in a side-by-side Studio: facing spreads on the left and live editable Panel cards on the right. Add pages, spreads, or blanks on the board, edit panel beats and dialogue directly in each card, mark page-turn payoffs with Page-turn reveal, adjust Layout, or tap Preview to flip through spreads full screen. Use Chapter notes → or Full script → in the Studio footer (or Full script in the chapter bar) whenever you want continuous ## Page / ### Panel Markdown, inline comments, Revision colors, or the Margin's Page · Notes tabs, then tap ← Pages to return. Webtoon chapters stay in Script mode.",
     "where": "Welcome: Manga / Comic; Studio: Pages + Panel cards · Preview · Layout; Footer: Chapter notes → / Full script →"
    }
   },
   "id": {
    "q": "Bagaimana cara menulis dan mengatur ritme bab manga atau komik?",
-   "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Di desktop, bab manga dan komik Barat terbuka langsung di Studio berdampingan: bentangan halaman di kiri dan kartu Panel yang bisa langsung disunting di kanan. Tambah halaman, bentangan, atau halaman kosong di papan, sunting aksi dan dialog panel langsung di tiap kartu (Ctrl+Enter menambah panel), tandai kejutan balik halaman dengan Reveal balik halaman, atau klik Pratinjau untuk membalik bentangan layar penuh. Gunakan Catatan bab → atau Naskah lengkap → di bagian bawah Studio kapan pun kamu butuh Markdown ## Page / ### Panel penuh, pintasan Kodeks, komentar baris, warna Revisi, atau tab Halaman · Catatan di Margin (klik ← Halaman untuk kembali). Bab Webtoon tetap menggunakan mode Naskah penuh.",
+   "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail › Lanjutan. Di desktop, bab manga dan komik Barat terbuka langsung di Studio berdampingan: bentangan halaman di kiri dan kartu Panel yang bisa langsung disunting di kanan. Tambah halaman, bentangan, atau halaman kosong di papan, sunting aksi dan dialog panel langsung di tiap kartu (Ctrl+Enter menambah panel), tandai kejutan balik halaman dengan Reveal balik halaman, atau klik Pratinjau untuk membalik bentangan layar penuh. Gunakan Catatan bab → atau Naskah lengkap → di bagian bawah Studio kapan pun kamu butuh Markdown ## Page / ### Panel penuh, pintasan Kodeks, komentar baris, warna Revisi, atau tab Halaman · Catatan di Margin (klik ← Halaman untuk kembali). Bab Webtoon tetap menggunakan mode Naskah penuh.",
    "where": "Beranda: Manga / Komik; Studio: Halaman + Kartu panel · Pratinjau; Bawah: Catatan bab → / Naskah lengkap →",
    "keys": "Ctrl+Enter",
    "android": {
-    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Di ponsel dan tablet potret, tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, pakai bilah pendamping untuk menggambar sketsa, lalu ketuk Pratinjau untuk mengusap bentangan dan membuka laci Dialog. Putar tablet Android ke lanskap (lalu ketuk ← Halaman jika bab sudah terbuka) untuk memakai Studio Halaman berdampingan dengan kartu Panel yang bisa langsung disunting.",
+    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail › Lanjutan. Di ponsel dan tablet potret, tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, pakai bilah pendamping untuk menggambar sketsa, lalu ketuk Pratinjau untuk mengusap bentangan dan membuka laci Dialog. Putar tablet Android ke lanskap (lalu ketuk ← Halaman jika bab sudah terbuka) untuk memakai Studio Halaman berdampingan dengan kartu Panel yang bisa langsung disunting.",
     "where": "Beranda: Manga / Komik; Bilah bab: Naskah · Pratinjau (tablet lanskap: Halaman + Kartu panel)",
     "keys": ""
    },
    "androidTopBar": {
-    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail. Di tablet lanskap, bab manga dan komik Barat terbuka langsung di Studio berdampingan: bentangan halaman di kiri dan kartu Panel yang bisa langsung disunting di kanan. Tambah halaman, bentangan, atau halaman kosong di papan, sunting aksi dan dialog panel langsung di tiap kartu, tandai kejutan balik halaman dengan Reveal balik halaman, atur Tata letak, atau ketuk Pratinjau untuk membalik bentangan layar penuh. Gunakan Catatan bab → atau Naskah lengkap → di bagian bawah Studio (atau Naskah lengkap di bilah bab) kapan pun kamu butuh Markdown ## Page / ### Panel penuh, komentar baris, warna Revisi, atau tab Halaman · Catatan di Margin, lalu ketuk ← Halaman untuk kembali. Bab Webtoon tetap menggunakan mode Naskah penuh.",
+    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail › Lanjutan. Di tablet lanskap, bab manga dan komik Barat terbuka langsung di Studio berdampingan: bentangan halaman di kiri dan kartu Panel yang bisa langsung disunting di kanan. Tambah halaman, bentangan, atau halaman kosong di papan, sunting aksi dan dialog panel langsung di tiap kartu, tandai kejutan balik halaman dengan Reveal balik halaman, atur Tata letak, atau ketuk Pratinjau untuk membalik bentangan layar penuh. Gunakan Catatan bab → atau Naskah lengkap → di bagian bawah Studio (atau Naskah lengkap di bilah bab) kapan pun kamu butuh Markdown ## Page / ### Panel penuh, komentar baris, warna Revisi, atau tab Halaman · Catatan di Margin, lalu ketuk ← Halaman untuk kembali. Bab Webtoon tetap menggunakan mode Naskah penuh.",
     "where": "Beranda: Manga / Komik; Studio: Halaman + Kartu panel · Pratinjau · Tata letak; Bawah: Catatan bab → / Naskah lengkap →"
    }
   }

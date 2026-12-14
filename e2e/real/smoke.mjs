@@ -2556,6 +2556,7 @@ async function main() {
     await step('M7b #29: the Names view (ja), name-family on row 1, + Father and + Mother chosen, Create all: three new files in codex\\characters\\, each with a family: line naming the other two (smoke-family.png)', async () => {
       await page.keyboard.press('Control+1');
       await openNamesView();
+      await page.locator('[data-testid="names-cultures-toggle"]').click();
       const chips = page.locator(UI.namesCulture);
       for (let i = 0; i < (await chips.count()); i++) {
         const chip = chips.nth(i);
@@ -2563,6 +2564,7 @@ async function main() {
         const ja = (await chip.getAttribute('data-culture')) === 'ja';
         if (on !== ja) await chip.click();
       }
+      await page.locator('[data-testid="names-cultures-toggle"]').click();
       await poll(async () => (await page.locator(UI.nameRow).count()) > 0 && (await page.locator(UI.nameRow).first().getAttribute('data-culture')) === 'ja', { what: 'a ja list' });
       const row = page.locator(UI.nameRow).first();
       await row.hover();

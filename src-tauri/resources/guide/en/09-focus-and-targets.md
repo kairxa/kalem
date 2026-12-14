@@ -1,6 +1,6 @@
 # Focus and targets
 
-Docs fills your screen with menus. When you want just words, turn on Focus mode. Everything else falls away, and only your scene stays. Press Esc to return to the desk when you are done.
+Docs fills your screen with menus. When you want just words, turn on Focus mode. Everything else falls away, and only your scene stays. Press Esc, or click the hint at the top left, to return to the desk when you are done.
 
 Targets work like a gentle promise. Set a Project target for the whole book, a Session target for today, or both. Choose to count Words or Characters, and choose what a session means: since Kalem opened, or since midnight. A small meter shows your progress as you write.
 

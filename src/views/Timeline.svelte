@@ -12,6 +12,8 @@
   import UnscheduledTray from '../lib/components/timeline/UnscheduledTray.svelte';
   import PlanSwitch from '../lib/components/plot/PlanSwitch.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
+  import Select from '../lib/components/ui/Select.svelte';
+  import type { SelectOption } from '../lib/components/ui/select';
   import { getLocale, t, type MessageKey } from '../lib/i18n';
   import { isMobileOs } from '../lib/platform';
   import { mobile } from '../lib/mobile/hooks.svelte';
@@ -49,6 +51,7 @@
     { id: 'type', key: 'timeline.mode.type' },
     { id: 'one', key: 'timeline.mode.one' },
   ];
+  const modeOptions = $derived<SelectOption[]>(MODES.map((m) => ({ value: m.id, label: t(m.key) })));
 
   let scroller = $state<HTMLDivElement>();
   let room = $state<HTMLElement>();
@@ -431,12 +434,17 @@
       {:else}
         <div class="ctl-row">
           <div class="ctl-left">
-            <div class="ctl-grp" role="group" aria-labelledby="{uid}-by">
+            <div class="ctl-grp">
               <span class="by" id="{uid}-by">{t('timeline.arrangedBy')}</span>
-              {#each MODES as m, i (m.id)}
-                {#if i > 0}<span class="dot" aria-hidden="true">·</span>{/if}
-                <button type="button" class="ed-opt" aria-pressed={timeline.laneMode === m.id} data-testid="timeline-mode-{m.id}" onclick={() => (timeline.laneMode = m.id)}><span class="u">{t(m.key)}</span></button>
-              {/each}
+              <Select
+                testid="timeline-mode-select"
+                labelledby="{uid}-by"
+                width="auto"
+                class="quiet-mode"
+                value={timeline.laneMode}
+                options={modeOptions}
+                onchange={(v) => (timeline.laneMode = v as LaneMode)}
+              />
             </div>
             <button type="button" class="ed-chk" aria-pressed={timeline.lifespans} data-testid="timeline-lifespans" use:tip={t('timeline.livesTip')} onclick={() => (timeline.lifespans = !timeline.lifespans)}><span class="silk" aria-hidden="true"></span><span class="u">{t('timeline.lives')}</span></button>
           </div>
@@ -728,7 +736,7 @@
   .ctl-row .by {
     margin-right: 0;
   }
-  .ctl-row :is(.ed-opt, .ed-chk, .t-btn) {
+  .ctl-row :is(.ed-chk, .t-btn) {
     font-size: 13px;
   }
   .ctl-row .ed-chk {
@@ -745,9 +753,26 @@
   }
   .ctl-grp {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     flex-wrap: wrap;
     gap: 2px 7px;
+  }
+  .ctl-grp :global(.quiet-mode) {
+    display: inline-flex;
+    align-items: center;
+    height: auto;
+    min-height: 28px;
+    padding: 0 2px 1px;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .ctl-grp :global(.quiet-mode:hover),
+  .ctl-grp :global(.quiet-mode[aria-expanded='true']) {
+    border-bottom-color: var(--akari);
   }
   .by {
     font-family: var(--serif);
@@ -756,10 +781,6 @@
     color: var(--ink-3);
     margin-right: 4px;
   }
-  .dot {
-    color: var(--ink-3);
-  }
-  .ed-opt,
   .ed-chk,
   .t-btn,
   .o-act {
@@ -770,16 +791,11 @@
     color: var(--ink-3);
     transition: color 0.15s var(--ease);
   }
-  .ed-opt:hover,
   .ed-chk:hover,
   .t-btn:hover,
   .o-act:hover {
     color: var(--ink);
   }
-  .ed-opt[aria-pressed='true'] {
-    color: var(--ink);
-  }
-  .ed-opt[aria-pressed='true'] .u,
   .t-btn[aria-expanded='true'] .u {
     border-bottom-color: var(--akari);
   }
@@ -1009,15 +1025,14 @@
   .tl.phone .o-act {
     min-height: 44px;
   }
-  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ed-opt,
   :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ed-chk,
   :global(:is([data-platform='android'], [data-platform='ios'])) .tl .t-btn,
   :global(:is([data-platform='android'], [data-platform='ios'])) .tl .o-act,
   :global(:is([data-platform='android'], [data-platform='ios'])) .tl .cal-trigger,
-  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .proof-jump {
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .proof-jump,
+  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ctl-grp :global(.quiet-mode) {
     min-height: 44px;
   }
-  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ed-opt,
   :global(:is([data-platform='android'], [data-platform='ios'])) .tl .t-btn {
     min-width: 44px;
     justify-content: center;
@@ -1028,10 +1043,7 @@
     row-gap: 0;
   }
   :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ctl-grp {
-    column-gap: 0;
-  }
-  :global(:is([data-platform='android'], [data-platform='ios'])) .tl .ctl-grp .ed-opt {
-    padding-inline: 8px;
+    column-gap: 6px;
   }
   @media (max-width: 900px) {
     .room {
@@ -1055,7 +1067,6 @@
     pointer-events: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    .ed-opt,
     .ed-chk,
     .t-btn,
     .o-act {

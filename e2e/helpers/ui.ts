@@ -302,6 +302,12 @@ export const ui = (page: Page) => {
     menuNewFromTemplate: tid('menu-new-from-template'),
     names: {
       view: tid('names-view'),
+      culturesToggle: tid('names-cultures-toggle'),
+      culturesPopover: tid('names-cultures-popover'),
+      cultureSearch: tid('names-culture-search'),
+      filtersToggle: tid('names-filters-toggle'),
+      filtersPopover: tid('names-filters-popover'),
+      activeCulture: (code: string) => page.locator(`[data-testid="names-active-culture"][data-culture="${code}"]`),
       culture: (code: string) => page.locator(`[data-testid="names-culture"][data-culture="${code}"]`),
       cultures: tid('names-culture'),
       gender: (v: 'any' | 'm' | 'f') => tid('names-gender').locator(`input[type="radio"][value="${v}"]`),
@@ -538,8 +544,13 @@ export async function settled(page: Page, timeout?: number): Promise<void> {
 export async function openSample(page: Page): Promise<Ui> {
   const u = await gotoWelcome(page);
   await u.recent(SAMPLE_TITLE).click();
-  await expect(u.tree).toBeVisible();
-  await expect(u.node('Platform at Dusk')).toBeVisible();
+  if ((page.viewportSize()?.width ?? 1440) >= 900) {
+    await expect(u.tree).toBeVisible();
+    await expect(u.node('Platform at Dusk')).toBeVisible();
+  } else {
+    await expect(u.welcome).toBeHidden();
+    await expect(page.getByTestId('titlebar')).toBeVisible();
+  }
   await settled(page);
   return u;
 }
@@ -838,6 +849,10 @@ export async function openDetails(page: Page, { every = true }: { every?: boolea
       if ((await add.getAttribute('aria-expanded')) !== 'true') await add.click();
       await u.details.getByTestId('inspector-add-field-choice').first().click();
       added = true;
+    }
+    const adv = u.details.getByTestId('inspector-advanced-toggle');
+    if ((await adv.isVisible()) && (await adv.getAttribute('aria-expanded')) !== 'true') {
+      await adv.click();
     }
     if (added) {
       await page.waitForTimeout(UNFOLD_SETTLE_MS);

@@ -150,6 +150,9 @@ export class EditorSession {
   get openingId(): string | null {
     return this.#openingId;
   }
+  get openSeq(): number {
+    return this.#openToken;
+  }
   #openingId: string | null = null;
 
   cancelHeldInput(): void {

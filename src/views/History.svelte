@@ -37,10 +37,35 @@
   const unit = $derived(stats.unit);
   const compareTitle = $derived(history.compareDoc ? (binder.find(history.compareDoc)?.node.title ?? '') : '');
   let changesEl = $state<HTMLElement>();
+  let alive = true;
+  let autoTried = false;
+
+  async function loadHistory(key: string, sess: number): Promise<void> {
+    await history.load();
+    if (autoTried) return;
+    autoTried = true;
+    if (
+      !alive ||
+      project.session !== sess ||
+      ui.view !== 'history' ||
+      mobile.isPhone ||
+      history.key !== key ||
+      history.tab !== 'versions' ||
+      history.scope !== 'scene' ||
+      history.selectedId ||
+      !history.versions.length
+    ) {
+      return;
+    }
+    const initial = history.versions.find((v) => v.kind === 'snapshot') ?? history.versions[0];
+    void history.select(initial.id);
+  }
 
   $effect(() => {
-    void history.key;
-    untrack(() => void history.load());
+    const key = history.key;
+    untrack(() => {
+      if (project.info) void loadHistory(key, project.session);
+    });
   });
 
   $effect(() => {
@@ -48,6 +73,7 @@
   });
 
   onDestroy(() => {
+    alive = false;
     history.confirming = false;
   });
 

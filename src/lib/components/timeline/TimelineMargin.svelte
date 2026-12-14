@@ -15,6 +15,7 @@
   import { timeline } from '../../stores/timeline.svelte';
   import { ui } from '../../stores/ui.svelte';
   import { calendarName, issueText, itemTitle, reason, sourceName, tintOf } from '../../timeline/text';
+  import { tip } from '../../timeline/tip';
   import { openEntry } from '../codex/open';
   import Select from '../ui/Select.svelte';
 
@@ -424,13 +425,13 @@
         {#if it}
           {@const [a, b, c] = words(issueText(issue, it), issue)}
           <div class="qy-box" data-testid="timeline-qy-overview">
-            <div class="qy-head"><span class="qy">{t('timeline.mark.qy')}</span><span>{t('timeline.qy.kind')}</span></div>
+            <div class="qy-head"><span class="qy" aria-hidden="true" use:tip={t('timeline.qy.abbr')}>{t('timeline.mark.qy')}</span><span class="visually-hidden">{t('timeline.qy.abbr')}: </span><span>{t('timeline.qy.kind')}</span></div>
             <p class="qy-body">{a}<span class="ul">{b}</span>{c}</p>
             <div class="qy-acts"><button type="button" class="qy-act" data-testid="timeline-qy-show" onclick={() => onselect(issue.item)}><span class="u">{t('timeline.qy.show')}</span></button></div>
           </div>
         {/if}
       {:else}
-        <div class="qy-box calm"><div class="qy-head"><span class="qy">{t('timeline.mark.qy')}</span><span>{t('timeline.qy.none')}</span></div></div>
+        <div class="qy-box calm"><div class="qy-head"><span class="qy" aria-hidden="true" use:tip={t('timeline.qy.abbr')}>{t('timeline.mark.qy')}</span><span>{t('timeline.qy.none')}</span></div></div>
       {/each}
     </section>
     <section class="m-sec" aria-labelledby="{uid}-live">
@@ -441,8 +442,8 @@
         <h2 class="m-sec-h" id="{uid}-live"><span>{t('timeline.margin.where')}</span><span class="m-cals">{calendarName(snap.calendar)}</span></h2>
       {/if}
       <div class="m-tally" data-testid="timeline-tally">
-        <span>{t('timeline.margin.scenes')} <code>{t('timeline.code.when')}</code></span><span class="t-n">{snap.counts.scenes}</span>
-        <code>{t('timeline.code.file')}</code><span class="t-n">{snap.counts.events}</span>
+        <span>{t('timeline.margin.scenes')}</span><span class="t-n">{snap.counts.scenes}</span>
+        <span>{t('timeline.margin.events')}</span><span class="t-n">{snap.counts.events}</span>
         <span>{t('timeline.margin.codex')}</span><span class="t-n">{snap.counts.codex}</span>
         <button type="button" data-testid="timeline-tally-unscheduled" onclick={() => (timeline.drawer = 'unscheduled')}><span class="u">{t('timeline.margin.unscheduled')}</span></button><span class="t-n">{snap.counts.unscheduled}</span>
       </div>
@@ -454,7 +455,7 @@
   {:else}
     <div class="m-top">
       <span class="m-kicker">{t('timeline.margin.ledger')}</span>
-      <span class="m-src c-{tintOf(item)}">{item.source === 'event' ? 'timeline.yaml' : sourceName(item.source)}</span>
+      <span class="m-src c-{tintOf(item)}">{sourceName(item.source)}</span>
       <span class="m-acts">
         {#if !phone}
           <button type="button" class="m-ov-btn" data-testid="timeline-overview" onclick={() => onselect(null)}>{t('timeline.margin.back')}{#if !onclose}&nbsp;<span aria-hidden="true">×</span>{/if}</button>
@@ -475,7 +476,7 @@
     {#each issues as issue (issue.entry)}
       {@const [a, b, c] = words(issueText(issue, item), issue)}
       <div class="qy-box" data-testid="timeline-qy">
-        <div class="qy-head"><span class="qy">{t('timeline.mark.qy')}</span><span>{t('timeline.qy.kind')}</span></div>
+        <div class="qy-head"><span class="qy" aria-hidden="true" use:tip={t('timeline.qy.abbr')}>{t('timeline.mark.qy')}</span><span class="visually-hidden">{t('timeline.qy.abbr')}: </span><span>{t('timeline.qy.kind')}</span></div>
         <p class="qy-body">{a}<span class="ul">{b}</span>{c}</p>
         <div class="qy-acts">
           {#if item.source !== 'codex'}
@@ -791,6 +792,8 @@
     font-style: italic;
     font-size: 15px;
     line-height: 1;
+    text-decoration: none;
+    cursor: help;
   }
   .qy-box.calm .qy-head {
     color: var(--ink-3);
@@ -877,11 +880,6 @@
     font-size: 12.5px;
     color: var(--ink-2);
     align-items: baseline;
-  }
-  .m-tally code {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
-    font-size: 11.5px;
-    color: var(--ink);
   }
   .t-n {
     font-variant-numeric: tabular-nums;

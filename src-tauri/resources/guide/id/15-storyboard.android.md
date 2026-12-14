@@ -1,6 +1,6 @@
 # Storyboard manga dan komik
 
-Saat membuat proyek baru, pilih Manga / Komik untuk memulai dengan bab storyboard dan status komik. Kamu juga bisa mengubah bab mana saja menjadi naskah komik lewat Jenis dokumen di bagian Detail Margin.
+Saat membuat proyek baru, pilih Manga / Komik untuk memulai dengan bab storyboard dan status komik. Kamu juga bisa mengubah bab mana saja menjadi naskah komik lewat Jenis dokumen di Margin › Detail › Lanjutan.
 
 Di tablet Android lanskap, bab manga dan komik Barat terbuka langsung di Studio berdampingan: bentangan halaman di kiri dan kartu Panel yang bisa langsung disunting di kanan. Ketuk kartu halaman mana saja untuk menyunting judul halaman, aksi dan dialog panel, serta Reveal balik halaman, menambah atau mengatur ulang halaman dan panel, mengatur Tata letak bab, atau mengetuk Sketsa untuk langsung menggambar. Gunakan Catatan bab → atau Naskah lengkap → di bagian bawah Studio (atau Naskah lengkap di bilah bab) kapan pun kamu butuh Markdown ## Page / ### Panel penuh, komentar baris, warna Revisi, atau tab Halaman · Catatan di Margin, lalu ketuk ← Halaman untuk kembali. Bab Webtoon tetap menggunakan mode Naskah penuh.
 

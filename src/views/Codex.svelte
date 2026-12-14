@@ -19,6 +19,7 @@
   import type { CodexEntry } from '../lib/ipc';
   import { mobile } from '../lib/mobile/hooks.svelte';
   import { assets } from '../lib/stores/assets.svelte';
+  import { trashCodexWithUndo } from '../lib/app/trashUndo';
   import { codex, inkOf } from '../lib/stores/codex.svelte';
   import { formatNumber } from '../lib/stores/stats.svelte';
   import { ui } from '../lib/stores/ui.svelte';
@@ -122,7 +123,7 @@
       onRename: startRename,
       onChangeKind: (id, kind) => void codex.set(id, kindPatch(kind)),
       onSaveTemplate: (id, title) => void codex.saveTemplate(id, title),
-      onTrash: (id) => void codex.trash(id),
+      onTrash: (id) => void trashCodexWithUndo(id),
     });
   }
 

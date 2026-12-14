@@ -188,6 +188,7 @@
             <button data-testid="recent-item" title={item.path} disabled={project.busy} onclick={async () => (await project.open(item.path)) && void update.markNoteSeen()}>
               <span class="rt">{item.title}</span>
               <span class="rd">{when(item.opened_at)}</span>
+              <span class="rchev" aria-hidden="true">›</span>
               <span class="rp">{item.path}</span>
             </button>
           </li>
@@ -440,29 +441,55 @@
     margin: 0;
     padding: 0;
     list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   li button {
-    width: calc(100% + 20px);
+    width: 100%;
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0 12px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 2px 10px;
     text-align: left;
-    padding: 8px 10px;
-    margin: 0 -10px;
-    border-radius: var(--radius-btn);
+    padding: 10px 12px;
+    margin: 0;
+    background: var(--bg-drawer);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-card);
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
   }
   li button:hover:not(:disabled) {
     background: var(--bg-raise);
+    border-color: var(--line);
   }
   .rt {
     font-family: var(--serif);
     font-size: 16px;
     color: var(--ink);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .rd {
     font-size: 12px;
     color: var(--ink-3);
     align-self: center;
+  }
+  .rchev {
+    font-size: 15px;
+    line-height: 1;
+    color: var(--ink-3);
+    transition:
+      color 0.15s,
+      transform 0.15s var(--ease);
+  }
+  li button:hover:not(:disabled) .rchev {
+    color: var(--ink-2);
+    transform: translateX(2px);
   }
   .rp {
     grid-column: 1 / -1;
@@ -482,9 +509,7 @@
       padding: 32px 16px;
     }
     li button {
-      width: 100%;
-      margin: 0;
-      padding: 10px 8px;
+      padding: 10px 10px;
     }
   }
   @media (max-width: 390px) {

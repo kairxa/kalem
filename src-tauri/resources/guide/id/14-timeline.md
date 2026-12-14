@@ -10,6 +10,6 @@ Nyalakan Rentang hidup untuk melihat umur setiap tokoh di tiap adegan. Tokoh men
 
 Di jendela sempit atau tablet, Margin muncul dari kanan saat kamu memilih slip, dan Esc atau × menutupnya lagi. Di tablet, penanda yang berdekatan di Cakrawala menyatu ke tombol bernomor; ketuk tombol itu untuk membuka daftar adegan atau peristiwa di sana.
 
-Kejadian di luar halaman, seperti badai atau pemakaman, juga bisa masuk peta: pilih Tambah peristiwa. Semuanya tinggal di file kecil timeline.yaml di samping bukumu. Adegan tanpa tanggal menunggu di Belum dijadwalkan sampai kamu memberinya tanggal.
+Kejadian di luar halaman, seperti badai atau pemakaman, juga bisa masuk peta: pilih Tambah peristiwa. Semuanya disimpan di Peristiwa cerita (tersimpan sebagai timeline.yaml di samping bukumu). Adegan tanpa tanggal menunggu di Belum dijadwalkan sampai kamu memberinya tanggal.
 
 Bagian ini boleh kamu lewati sampai kamu butuh.

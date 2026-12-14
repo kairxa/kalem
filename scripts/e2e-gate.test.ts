@@ -9,7 +9,7 @@ import { changedPaths, omittedFailures, shadowLedgerRow } from '../e2e/shadow-re
 
 const specs = [
   ...[
-    'alpha2', 'beats', 'codex', 'codex-cast', 'codex-boards', 'conflicts', 'context', 'family', 'flows', 'focus', 'fonts', 'format', 'glass',
+    'alpha2', 'batch3-polish', 'beats', 'codex', 'codex-cast', 'codex-boards', 'conflicts', 'context', 'family', 'flows', 'focus', 'fonts', 'format', 'glass',
     'help', 'history', 'inspector', 'names', 'noai', 'outliner', 'paragraphs', 'plan', 'plan-walk', 'platform',
     'plot', 'plot-first', 'polish', 'settings', 'spine', 'sync-account', 'sync-attention', 'sync-capability',
     'sync-notices', 'sync-pill', 'themes', 'titlebar', 'ui-batch', 'updates', 'views', 'visual', 'writing',
@@ -117,7 +117,7 @@ describe('affected specs', () => {
     const selection = affectedSpecs(['src/lib/components/titlebar/Titlebar.svelte'], specs);
     expect(selection.full).toBe(false);
     expect(selection.specs).toEqual(specs.filter((file) => ![
-      'app/beats.spec.ts', 'app/codex.spec.ts', 'app/codex-cast.spec.ts', 'app/codex-boards.spec.ts', 'app/conflicts.spec.ts', 'app/context.spec.ts',
+      'app/batch3-polish.spec.ts', 'app/beats.spec.ts', 'app/codex.spec.ts', 'app/codex-cast.spec.ts', 'app/codex-boards.spec.ts', 'app/conflicts.spec.ts', 'app/context.spec.ts',
       'app/family.spec.ts', 'app/format.spec.ts', 'app/help.spec.ts', 'app/history.spec.ts',
       'app/inspector.spec.ts', 'app/names.spec.ts', 'app/outliner.spec.ts', 'app/paragraphs.spec.ts',
       'app/plan.spec.ts', 'app/plan-walk.spec.ts', 'app/plot.spec.ts', 'app/plot-first.spec.ts',

@@ -49,15 +49,25 @@
     font-size: 24px;
     line-height: 1.42;
     letter-spacing: -0.004em;
-    margin: 0 -8px;
-    width: calc(100% + 16px);
+    margin: 0;
+    width: 100%;
+    padding: 12px 14px;
+    min-height: calc(2lh + 24px);
+    background: var(--bg-drawer);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-card);
   }
   :global(.pf.paragraph) {
     font-family: var(--serif);
     font-size: 18px;
     line-height: 1.62;
-    margin: 0 -8px;
-    width: calc(100% + 16px);
+    margin: 0;
+    width: 100%;
+    padding: 12px 14px;
+    min-height: calc(3lh + 24px);
+    background: var(--bg-drawer);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-card);
   }
   .words {
     margin: 10px 0 0;

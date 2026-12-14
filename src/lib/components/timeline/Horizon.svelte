@@ -188,7 +188,7 @@
         {/each}
       </div>
     </div>
-    <span class="macro-hint">{t('timeline.horizonHint', { n: clusters.length })}</span>
+    <span class="macro-hint">{clusters.length === 1 ? t('timeline.horizonHint1') : t('timeline.horizonHint', { n: clusters.length })}</span>
   </div>
   <div class="macro-track" class:no-lives={!lives.length} style:height={lives.length ? `${32 + lives.length * 12}px` : undefined} bind:clientWidth={trackW}>
     <div class="macro-axis"></div>

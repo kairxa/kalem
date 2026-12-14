@@ -6,6 +6,7 @@
   import type { BinderNode, PlotStructure } from '../../../ipc';
   import { roman, type Dye } from '../../../plot/dyes';
   import { NO_PLOTLINE, cellOf, gridNav, resolveFocus, sameFocus, type Column, type Focus, type GridModel, type MoveKey } from '../../../plot/grid';
+  import { trashBinderWithUndo } from '../../../app/trashUndo';
   import { binder } from '../../../stores/binder.svelte';
   import { editorSession } from '../../../stores/editorSession.svelte';
   import { plot } from '../../../stores/plot.svelte';
@@ -253,7 +254,7 @@
       onTogglePlotline: toggleScenePlotline,
       onSetBeat: (id, beat) => void binder.setMeta(id, { meta: { beat } }),
       onMoveByKey: (id, r, key) => void moveByKey({ id, row: r }, key),
-      onTrash: (id) => void binder.trash(id),
+      onTrash: (id) => void trashBinderWithUndo(id),
     });
   }
 
@@ -761,12 +762,12 @@
     right: var(--sb, 0px);
     bottom: var(--sbh, 0px);
     z-index: 4;
-    width: 30px;
+    width: 44px;
     display: flex;
     justify-content: flex-end;
     padding-top: 28px;
-    padding-right: 4px;
-    background: linear-gradient(to right, transparent, var(--bg));
+    padding-right: 6px;
+    background: linear-gradient(to right, transparent, color-mix(in oklch, var(--bg) 90%, transparent) 70%, var(--bg));
     font-size: 16px;
     line-height: 1;
     color: var(--ink-2);

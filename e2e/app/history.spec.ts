@@ -161,6 +161,8 @@ test.describe('the History view', () => {
     await expect(u.historyList.locator('[tabindex="0"]')).toHaveCount(1);
     await u.historyTab('versions').focus();
     for (let i = 0; i < 4 && !(await u.historyList.evaluate((el) => el.contains(document.activeElement))); i++) await page.keyboard.press('Tab');
+    await expect(u.versionsOf('snapshot').filter({ hasText: ROOFTOP })).toBeFocused();
+    await page.keyboard.press('ArrowUp');
     await expect(u.versionDayToggle.nth(0)).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(u.versionsOf('snapshot').filter({ hasText: ROOFTOP })).toBeFocused();

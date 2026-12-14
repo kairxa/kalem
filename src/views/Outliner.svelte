@@ -531,11 +531,13 @@
       opacity 0.18s,
       transform 0.2s var(--ease);
   }
-  .sort:hover .arrow {
-    opacity: 0.35;
+  .sort:hover .arrow,
+  .sort:focus-visible .arrow {
+    opacity: 0.45;
   }
   .arrow.on,
-  .sort:hover .arrow.on {
+  .sort:hover .arrow.on,
+  .sort:focus-visible .arrow.on {
     opacity: 1;
   }
   .arrow.desc {

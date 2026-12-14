@@ -7,6 +7,7 @@
   import type { CodexEntry, Ink } from '../../ipc';
   import { customId, entryKey, isBuiltin, KIND_INKS, type KindKey } from '../../codex/kinds';
   import { assets } from '../../stores/assets.svelte';
+  import { trashCodexWithUndo } from '../../app/trashUndo';
   import { codex } from '../../stores/codex.svelte';
   import { project } from '../../stores/project.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
@@ -132,7 +133,7 @@
           },
         })),
       },
-      { id: 'trash', label: t('codex.trash'), run: () => void codex.trash(e.id), danger: true, separator: true },
+      { id: 'trash', label: t('codex.trash'), run: () => void trashCodexWithUndo(e.id), danger: true, separator: true },
     ];
   }
 
@@ -161,7 +162,7 @@
     const i = rows.indexOf(e.currentTarget as HTMLElement);
     if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) menuFor = entry.id;
     else if (e.key === 'F2') codex.renamingId = entry.id;
-    else if (e.key === 'Delete') void codex.trash(entry.id);
+    else if (e.key === 'Delete') void trashCodexWithUndo(entry.id);
     else if (e.key === 'ArrowDown') rows[i + 1]?.focus();
     else if (e.key === 'ArrowUp') rows[i - 1]?.focus();
     else return;

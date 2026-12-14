@@ -76,11 +76,9 @@ async function auditTabletNamesTouch(page: Page) {
     if (!view) return { tooSmall: [{ label: 'names-view missing', width: 0, height: 0 }], overlaps: [] };
     const selector = [
       '[data-testid="codex-tab-cast"]',
-      '[data-testid="names-culture-all"]',
-      '[data-testid="names-culture"]',
-      '[data-testid="names-gender"] label.opt',
-      '[data-testid="names-commonness"] label.opt',
-      '[data-testid="names-mix"]',
+      '[data-testid="names-cultures-toggle"]',
+      '[data-testid="names-filters-toggle"]',
+      '[data-testid="names-active-culture"]',
       '[data-testid="names-shortlist-jump"]',
       '[data-testid="names-generate"]',
       '[data-testid="name-part-lock"]',

@@ -315,12 +315,20 @@ class BinderStore {
   }
 
   async restore(id: string): Promise<boolean> {
+    const session = project.session;
+    if (project.busy) return false;
     const entry = !!this.tree?.trash.find((n) => n.id === id)?.trashed_from?.startsWith('codex-');
     const ok = await this.#run(async () => {
-      this.setTree(await ipc.nodeRestore(id));
+      if (session !== project.session || project.busy) return false;
+      const tree = await ipc.nodeRestore(id);
+      if (session !== project.session) return false;
+      this.setTree(tree);
       return true;
     });
-    if (ok && entry) await codex.refresh();
+    if (ok && session === project.session) {
+      ui.dismissKey(`trash-undo:${id}`);
+      if (entry) await codex.refresh();
+    }
     return ok ?? false;
   }
 
@@ -344,7 +352,10 @@ class BinderStore {
       }
       const result = await call();
       this.setTree(result.tree);
-      for (const id of result.removed) editorSession.close(id, { discard: true });
+      for (const id of result.removed) {
+        editorSession.close(id, { discard: true });
+        ui.dismissKey(`trash-undo:${id}`);
+      }
       const n = result.unused_assets.length;
       const unused = n ? ' ' + (n === 1 ? t('trash.unusedImages1') : t('trash.unusedImages', { count: n })) : '';
       const k = result.kept.length;

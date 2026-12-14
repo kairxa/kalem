@@ -213,12 +213,15 @@ describe('History view', () => {
   it('arrow keys move through the list (one tab stop), Enter chooses', async () => {
     const stops = () => qa(`${tid('history-list')} [tabindex="0"]`);
     expect(stops()).toHaveLength(1);
-    const first = stops()[0];
-    first.focus();
-    await fireEvent.keyDown(first, { key: 'ArrowDown' });
+    const start = stops()[0];
+    start.focus();
+    await fireEvent.keyDown(start, { key: 'ArrowUp' });
     await settle();
-    expect(document.activeElement).not.toBe(first);
+    expect(document.activeElement).not.toBe(start);
     expect(stops()).toEqual([document.activeElement]);
+    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    await settle();
+    expect(document.activeElement).toBe(start);
     (document.activeElement as HTMLElement).click();
     await settle();
     expect(history.selectedId).not.toBeNull();

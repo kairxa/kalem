@@ -304,8 +304,9 @@ describe('mock compile: the command', () => {
     expect(b.disk()).toEqual(before);
   });
 
-  it('counts: the sample leaves its VN doc out; md bytes are UTF-8 of the text; others are deterministic; warnings', async () => {
+  it('counts: compile leaves legacy VN docs out; md bytes are UTF-8 of the text; others are deterministic; warnings', async () => {
     const { b, call } = await sample();
+    b.externalMetaEdit(b.findId('Kai Returns')!, { type: 'vn' });
     const r = await call<CompileResult>('compile', { preset: { ...defaultPreset('md'), front_matter: false }, path: '/o/a.md' });
     const ids = b.compiled[0].docIds;
     const bodies = ids.map((id) => (b.disk() && b.open!.nodes.get(id)!.body));

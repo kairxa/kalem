@@ -14,6 +14,7 @@
   import { isImeKey } from '../lib/editor/ime';
   import { t } from '../lib/i18n';
   import type { BinderNode } from '../lib/ipc';
+  import { trashBinderWithUndo } from '../lib/app/trashUndo';
   import { binder } from '../lib/stores/binder.svelte';
   import {
     bandIds,
@@ -244,7 +245,7 @@
       const cid = collection.id;
       items.push({ id: 'remove', label: t('collections.removeFrom'), run: () => void collections.toggleMember(cid, id) });
     }
-    items.push({ id: 'trash', label: t('binder.moveToTrash'), danger: true, run: () => void binder.trash(id) });
+    items.push({ id: 'trash', label: t('binder.moveToTrash'), danger: true, run: () => void trashBinderWithUndo(id) });
     return items;
   }
 </script>

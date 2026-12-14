@@ -53,7 +53,6 @@ test.describe('corkboard of the sample (DoD 7)', () => {
       expect(digits(await card.getByTestId('card-count').textContent())).toBe(n.counts.words);
       await expect(card.getByTestId('card-vn')).toHaveCount(n.doc_type === 'vn' ? 1 : 0);
     }
-    await expect(u.card('Kai Returns').getByTestId('card-vn')).toBeVisible();
     await expect(page.locator('[data-testid="card"][data-open="true"]')).toHaveCount(1);
     await expect(u.card('Lanterns on the Water')).toHaveAttribute('data-open', 'true');
     await expect(u.card('Lanterns on the Water').getByTestId('card-open-tag')).toBeVisible();
@@ -64,6 +63,7 @@ test.describe('corkboard of the sample (DoD 7)', () => {
 
   test('VN scenes: the binder row uses the script glyph, the card a VN badge (DoD 21)', async ({ page }) => {
     const u = await openSample(page);
+    await mock.externalMetaEdit(page, (await mock.findId(page, 'Kai Returns'))!, { type: 'vn' });
     await expect(u.node('Kai Returns').locator('[data-icon]').first()).toHaveAttribute('data-icon', 'script');
     for (const title of ['Cap Pos', 'Platform at Dusk']) {
       await expect(u.node(title).locator('[data-icon]').first()).not.toHaveAttribute('data-icon', 'script');

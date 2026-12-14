@@ -129,6 +129,7 @@ test.describe('the sheet (#25)', () => {
   });
 
   test('the scope count: scenes included and left out, for the manuscript, a folder and a collection', async ({ page }) => {
+    await mock.externalMetaEdit(page, (await mock.findId(page, 'Kai Returns'))!, { type: 'vn' });
     const u = await openCompile(page);
     const tree = await mock.tree(page);
     const all = compileWalk(tree);

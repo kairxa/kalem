@@ -365,7 +365,7 @@
                   {#if s.item.source === 'scene' && cueText(s.item)}
                     <span class="c-sig" class:fb={s.flashback}>{s.flashback ? `${t('timeline.mark.flashback')} ` : ''}{cueText(s.item)}</span>
                   {:else if s.item.source === 'event'}
-                    <span class="c-sig">{t('timeline.code.yaml')}</span>
+                    <span class="c-sig">{t('timeline.source.event')}</span>
                   {:else if s.item.source === 'codex'}
                     <span class="c-sig">{t('timeline.source.codex')}</span>
                   {/if}

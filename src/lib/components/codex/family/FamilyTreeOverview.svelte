@@ -23,7 +23,7 @@
         onclick={() => onSelectCluster(cl.id)}
       >
         <div class="cb-head">
-          <h2 class="cb-name">{cl.name}</h2>
+          <h2 class="cb-name"><i class="cb-dot" aria-hidden="true"></i>{cl.name}</h2>
           <span class="cb-count">{t('familyTree.membersCount', { n: formatNumber(cl.memberIds.length) })}</span>
         </div>
         <div class="cb-meta">{t('familyTree.gensCount', { n: formatNumber(cl.generationCount) })}</div>
@@ -64,10 +64,9 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
-    padding: 18px;
-    border-radius: 10px;
-    border: 1px solid var(--line);
-    border-top: 3px solid var(--kaki);
+    padding: 16px 18px;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--line-soft);
     background: var(--bg-raise);
     color: var(--ink);
     text-align: left;
@@ -87,12 +86,24 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line-soft);
   }
   .cb-name {
     margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     font-family: var(--serif);
     font-size: 18px;
     font-weight: 500;
+  }
+  .cb-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--kaki);
+    flex: none;
   }
   .cb-count,
   .cb-meta {

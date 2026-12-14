@@ -127,17 +127,24 @@ describe('Inspector', () => {
     await settle();
     expect(settings.detailsOpen).toBe(true);
     expect(document.activeElement).toBe(input('location'));
+    expect(await inspector.focusField('story_sort')).toBe(true);
+    expect(screen.getByTestId('inspector-advanced-toggle').getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(input('story_sort'));
     expect(await inspector.focusField('keywords')).toBe(true);
     expect(document.activeElement).toBe(screen.getByTestId('inspector-keyword-input'));
     expect(await inspector.focusField('nope')).toBe(false);
   });
 
   it('shows the synopsis, keywords, one typed control per field and read-only extra keys', async () => {
-    await unfoldDetails();
+    await unfoldDetails(false);
+    expect(screen.getByTestId('inspector-advanced-toggle').getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('[data-testid="inspector-field"][data-key="story_sort"]')).toBeNull();
+    await unfoldDetails(true);
+    expect(screen.getByTestId('inspector-advanced-toggle').getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByTestId<HTMLTextAreaElement>('inspector-synopsis').value).toBe('Mara waits.');
     expect(screen.getAllByTestId('inspector-keyword').map((c) => c.textContent?.trim())).toEqual(['night', 'rain']);
-    const types = [...document.querySelectorAll('[data-testid="inspector-field"]')].map((f) => `${f.getAttribute('data-key')}:${f.getAttribute('data-type')}`);
-    expect(types).toEqual(['pov:codex-ref', 'story_date:text', 'story_sort:sort-key', 'location:text', 'plotlines:plotlines', 'mood:choice', 'tension:number', 'revised_on:date']);
+    const allTypes = [...document.querySelectorAll('[data-testid="inspector-field"]')].map((f) => `${f.getAttribute('data-key')}:${f.getAttribute('data-type')}`);
+    expect(allTypes).toEqual(['pov:codex-ref', 'story_date:text', 'location:text', 'plotlines:plotlines', 'mood:choice', 'tension:number', 'revised_on:date', 'story_sort:sort-key']);
     expect(input('pov').value).toBe('Mara');
     expect(input('tension').value).toBe('3');
     expect(input('revised_on').type).toBe('text');

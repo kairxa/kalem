@@ -141,12 +141,18 @@ test.describe('glass on a Mica window', () => {
     await expect(html(page)).toHaveAttribute('data-glass', 'on');
     await expect(page.locator('#mock-desktop')).toBeVisible();
     await expect.poll(() => noRunningTransitions(page)).toBe(true);
-    for (const sel of CHROME_REGIONS) expect(await axeOnGlass(page, sel), sel).toEqual([]);
+    expect(await axeOnGlass(page, '[data-testid=settings-sheet]'), '[data-testid=settings-sheet]').toEqual([]);
+    await closeSettings(page);
+    await expect.poll(() => noRunningTransitions(page)).toBe(true);
+    for (const sel of CHROME_REGIONS.filter((s) => s !== '[data-testid=settings-sheet]')) {
+      expect(await axeOnGlass(page, sel), sel).toEqual([]);
+    }
   });
 
   test('control: over the gradient wallpaper axe measures nothing on the chrome; over a solid ground dim text fails', async ({ page }) => {
     await glassOn(page);
     await expect(html(page)).toHaveAttribute('data-glass', 'on');
+    await closeSettings(page);
     await expect.poll(() => noRunningTransitions(page)).toBe(true);
     const blind = await contrastScan(page, '[data-testid=contents]');
     expect(blind.passes + blind.violations.length, 'measured over the gradient').toBe(0);

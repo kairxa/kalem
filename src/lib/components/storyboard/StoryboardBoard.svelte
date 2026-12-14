@@ -986,7 +986,7 @@
       width: clamp(330px, 38%, 420px);
     }
   }
-  @container sb-wrap (max-width: 919px) {
+  @container sb-wrap (max-width: 911px) {
     .narrow-bar {
       display: flex;
     }

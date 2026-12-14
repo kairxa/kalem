@@ -111,8 +111,11 @@ test.describe('Codex Slice 1 review captures (dark)', () => {
     await expect(u.names.rows.nth(2).getByTestId('name-copy')).toHaveCSS('opacity', '1');
     await shot(page, '15-names-hover-dark', true);
 
+    await u.names.culturesToggle.click();
     await u.names.culture('ja').click();
+    await u.names.filtersToggle.click();
     await expect(page.getByTestId('names-mix')).toBeDisabled();
+    await u.names.filtersToggle.click();
     await expect(u.names.rows.first()).toHaveAttribute('data-culture', 'ja');
     const jaClash = u.names.rows.filter({ has: page.getByTestId('name-clash') }).first();
     await starName(page, jaClash);
@@ -140,8 +143,10 @@ test.describe('Codex Slice 1 review captures (dark)', () => {
     await expect(shortClash.getByTestId('shortlist-clash-confirm')).toHaveCount(0);
     await expect(shortCreate).toBeFocused();
 
+    await u.names.culturesToggle.click();
     await u.names.culture('ja').click();
     await u.names.culture('ar').click();
+    await u.names.culturesToggle.click();
     await expect(u.names.rows.first()).toHaveAttribute('data-culture', 'ar');
     const arFirst = u.names.rows.filter({ has: page.locator('.native') }).first();
     const arName = (await arFirst.getAttribute('data-display')) ?? '';
@@ -282,7 +287,9 @@ test.describe('Codex Slice 1 review captures (tablet portrait)', () => {
     await page.locator('[data-testid="names-view"] .scroller').evaluate((el) => {
       el.scrollTop = 0;
     });
+    await ui(page).names.culturesToggle.click();
     await ui(page).names.culture('ar').click();
+    await ui(page).names.culturesToggle.click();
     await expect(ui(page).names.rows.first()).toHaveAttribute('data-culture', 'ar');
     const tabAr = ui(page).names.rows.filter({ has: page.locator('.native') }).first();
     const tabArName = (await tabAr.getAttribute('data-display')) ?? '';

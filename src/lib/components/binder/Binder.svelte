@@ -35,6 +35,7 @@
   import RowMenu, { type MenuCloseReason, type MenuItem } from './RowMenu.svelte';
   import { tagGroup } from './tagMenu';
   import { confirmTrashDelete } from './trashConfirm';
+  import { confirmTrashFolder, trashBinderWithUndo } from '../../app/trashUndo';
 
   let { onopen }: { onopen?: (id: string) => void } = $props();
 
@@ -206,7 +207,7 @@
     }
     if ((row.node.kind === 'folder' || !settings.fileNamesFollowTitles) && !fileMatchesTitle(row.node)) items.push({ id: 'rename-file', label: t('binder.renameFile'), run: () => void binder.renameFile(id) });
     items.push(...publishHooks.binderMenuItems(row.node));
-    items.push({ id: 'trash', label: t('binder.moveToTrash'), run: () => void binder.trash(id), danger: true, separator: true });
+    items.push({ id: 'trash', label: t('binder.moveToTrash'), run: () => void trashBinderWithUndo(id), danger: true, separator: true });
     return items;
   }
 
@@ -239,7 +240,15 @@
   async function trashRowFromKeyboard(row: Row, i: number): Promise<string | null> {
     const after = rows.slice(i + 1).find((r) => r.depth <= row.depth);
     const land = after?.node.id ?? rows[i - 1]?.node.id ?? null;
-    return (await binder.trash(row.node.id)) && land ? land : null;
+    if (row.node.kind === 'folder' && row.node.children.length > 0) {
+      confirmTrashFolder(row.node, () => {
+        if (!land) return;
+        void selectRow(land);
+        void focusRow(land);
+      });
+      return null;
+    }
+    return (await trashBinderWithUndo(row.node.id)) && land ? land : null;
   }
 
   async function moveRowBy(id: string, delta: -1 | 1) {
@@ -857,15 +866,22 @@
     font-size: 12px;
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
-    transition: opacity 0.15s;
+    transition:
+      opacity 0.15s,
+      margin-right 0.15s;
   }
   .row.is-selected .wcount {
     color: var(--akari);
   }
-  .wrap:hover .wcount,
-  .row:has(.more.shown) .wcount,
-  .row:has(.more:focus-visible) .wcount {
+  .wrap:hover .row:not(.is-selected):not(.is-open) .wcount,
+  .row:not(.is-selected):not(.is-open):has(.more.shown) .wcount,
+  .row:not(.is-selected):not(.is-open):has(.more:focus-visible) .wcount {
     opacity: 0;
+  }
+  .wrap:hover .row:is(.is-selected, .is-open) .wcount,
+  .row:is(.is-selected, .is-open):has(.more.shown) .wcount,
+  .row:is(.is-selected, .is-open):has(.more:focus-visible) .wcount {
+    margin-right: 22px;
   }
   .lmark {
     flex: none;

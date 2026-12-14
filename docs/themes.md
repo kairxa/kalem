@@ -118,7 +118,7 @@ colours (for example the selection is your `akari` at 26 %).
 | `glow-focus` | color | no | yes | base | The same light in focus mode. |
 | `glow-welcome` | color | no | yes | base | The same light on the Welcome screen. |
 | `selection` | color | no | yes | derived | The selection wash (default: akari at 26 %). |
-| `focus-ring` | color | no | yes | derived | The keyboard focus ring (default: akari at 70 %). |
+| `focus-ring` | color | no | yes | derived | The keyboard focus ring (default: akari at 85 %). |
 | `ins-bg` | color | no | yes | derived | Compare: the wash under inserted text (default: koke at 16 %). |
 | `ins-line` | color | no | no | derived | Compare: the underline of inserted text (default: koke). |
 | `del-ink` | color | no | no | derived | Compare: deleted text (default: nezumi). |
@@ -128,8 +128,8 @@ colours (for example the selection is your `akari` at 26 %).
 | `rev-4` | color | no | no | derived | Revision marks: text added in rounds 4, 8, 12… (default: kaki). |
 | `focus-ring-width` | length | no | no | base | The focus ring width in px. |
 
-`focus-ring-width` takes 1 to 3 px (default 1 px). On a light base the default focus ring
-is `akari` at 75 %, so it keeps 3:1 against a raised surface.
+`focus-ring-width` takes 1 to 3 px (default 2 px). Both dark and light bases default
+the focus ring to `akari` at 85 %, keeping ≥ 3:1 against raised surfaces.
 
 The four `rev-*` colours (M6b) paint text added during a revision round, with a thin
 underline of the same colour at 45 %. They must read at 4.5:1 on `bg`, and at 3:1 on the

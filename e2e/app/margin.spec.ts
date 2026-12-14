@@ -35,6 +35,8 @@ test.describe('Details is folded by default (P1 #6)', () => {
     await expect(u.detailsToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(u.details).toBeVisible();
     await expect(u.details).toHaveAttribute('id', (await u.detailsToggle.getAttribute('aria-controls'))!);
+    await expect(page.getByTestId('inspector-field')).toHaveCount(7);
+    await page.getByTestId('inspector-advanced-toggle').click();
     await expect(page.getByTestId('inspector-field')).toHaveCount(8);
     await expect(u.keywordChips).toHaveText(['night', 'rain']);
     await expect(u.fieldInput('pov')).toHaveValue('Mara');

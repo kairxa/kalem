@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { reducedMotion } from '../lib/actions/motion';
-  import { t, type MessageKey } from '../lib/i18n';
-  import type { Commonness, GenderFilter } from '../lib/ipc';
+  import { t } from '../lib/i18n';
   import { mobile } from '../lib/mobile/hooks.svelte';
   import { familyCultures, names } from '../lib/stores/names.svelte';
   import { ui } from '../lib/stores/ui.svelte';
@@ -10,7 +9,8 @@
   import { hasPendingSwitchFocus } from '../lib/components/ui/RoomSwitch.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
   import NameRow from '../lib/components/names/NameRow.svelte';
-  import { clashAria, clashAskText, clashBadge, createFromName, cultureLabel, cultureName, nameClash, rowKeys } from '../lib/components/names/names';
+  import NamesFilters from '../lib/components/names/NamesFilters.svelte';
+  import { clashAria, clashAskText, clashBadge, createFromName, cultureLabel, nameClash, rowKeys } from '../lib/components/names/names';
 
   const uid = $props.id();
   let list = $state<HTMLElement>();
@@ -24,17 +24,6 @@
     const row = (e.target as Element).closest('[data-row]');
     return row && el ? [...el.querySelectorAll('[data-row]')].indexOf(row) : -1;
   };
-
-  const GENDERS: [GenderFilter, MessageKey][] = [
-    ['any', 'names.gender.any'],
-    ['m', 'names.gender.m'],
-    ['f', 'names.gender.f'],
-  ];
-  const COMMON: [Commonness, MessageKey][] = [
-    ['common', 'names.common.common'],
-    ['any', 'names.common.any'],
-    ['rare', 'names.common.rare'],
-  ];
 
   const filter = $derived(names.filter);
   const cultures = $derived(names.info?.cultures ?? []);
@@ -103,55 +92,13 @@
           {/snippet}
         </CodexRoomHead>
 
-        <div class="filters">
-          <div class="cultures" role="group" aria-label={t('names.cultures')} title={filter.cultures.length ? undefined : t('names.culturesAll')}>
-            <button
-              class="chip"
-              data-testid="names-culture-all"
-              aria-pressed={filter.cultures.length === 0}
-              onclick={() => names.setFilter({ cultures: [] })}
-            >
-              {t('codex.allKinds')}
-            </button>
-            {#each cultures as c (c.code)}
-              <button class="chip" data-testid="names-culture" data-culture={c.code} aria-pressed={filter.cultures.includes(c.code)} onclick={() => names.toggleCulture(c.code)}>
-                {cultureName(c.code, c.name)}
-              </button>
-            {/each}
-          </div>
-          <div class="line">
-            <fieldset class="radios" data-testid="names-gender">
-              <legend class="visually-hidden">{t('names.gender')}</legend>
-              <span class="group-lbl" aria-hidden="true">{t('names.gender')}</span>
-              {#each GENDERS as [value, key] (value)}
-                <label class="opt">
-                  <input type="radio" name="{uid}-g" {value} checked={filter.gender === value} onchange={() => names.setFilter({ gender: value })} />
-                  <span>{t(key)}</span>
-                </label>
-              {/each}
-            </fieldset>
-            <span class="sep" aria-hidden="true"></span>
-            <fieldset class="radios" data-testid="names-commonness">
-              <legend class="visually-hidden">{t('names.commonness')}</legend>
-              <span class="group-lbl" aria-hidden="true">{t('names.commonLabel')}</span>
-              {#each COMMON as [value, key] (value)}
-                <label class="opt">
-                  <input type="radio" name="{uid}-c" {value} checked={filter.commonness === value} onchange={() => names.setFilter({ commonness: value })} />
-                  <span>{t(key)}</span>
-                </label>
-              {/each}
-            </fieldset>
-            <span class="sep" aria-hidden="true"></span>
-            <button
-              class="chip mix"
-              data-testid="names-mix"
-              aria-pressed={filter.mix && canMix}
-              disabled={!canMix}
-              title={canMix ? t('names.mixHint') : t('names.mixOff')}
-              onclick={() => names.setFilter({ mix: !filter.mix })}>{t('names.mix')}</button
-            >
-          </div>
-        </div>
+        <NamesFilters
+          {cultures}
+          {filter}
+          {canMix}
+          onSetFilter={(patch) => names.setFilter(patch)}
+          onToggleCulture={(code) => names.toggleCulture(code)}
+        />
 
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions (↑/↓ move between the rows) -->
         <ul
@@ -309,134 +256,11 @@
     position: sticky;
     top: var(--room-top);
   }
-  .filters {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding-bottom: 16px;
-    margin-bottom: 14px;
-    border-bottom: 1px solid var(--line-soft);
-  }
-  .cultures,
-  .line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-  .chip {
-    padding: 1px 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    font-size: 13px;
-    color: var(--ink-2);
-  }
-  .chip.mix {
-    border-color: var(--line-soft);
-    color: var(--ink-3);
-  }
-  .chip:hover:not(:disabled) {
-    color: var(--ink);
-    border-color: var(--ink-3);
-  }
-  .chip.mix:hover:not(:disabled) {
-    border-color: var(--line);
-  }
-  .chip[aria-pressed='true'] {
-    color: var(--ink);
-    font-weight: 500;
-    border-color: color-mix(in oklch, var(--kaki) 65%, transparent);
-    background: color-mix(in oklch, var(--kaki) 12%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--kaki) 35%, transparent);
-  }
-  .chip:disabled {
-    color: var(--ink-3);
-    border-color: transparent;
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-  .cultures {
-    gap: 1px;
-    margin-left: -6px;
-  }
-  .cultures .chip {
-    padding: 1px 6px;
-    font-size: 12.5px;
-    border-color: transparent;
-    color: var(--ink-3);
-    box-shadow: none;
-  }
-  .cultures .chip:hover {
-    color: var(--ink);
-    border-color: transparent;
-  }
-  .cultures .chip[aria-pressed='true'] {
-    color: var(--ink);
-    font-weight: 500;
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
-    text-decoration: underline;
-    text-decoration-color: var(--kaki);
-    text-underline-offset: 4px;
-    text-decoration-thickness: 1.5px;
-  }
-  .chip:focus-visible,
   .shortlist-jump:focus-visible,
   .generate:focus-visible,
   .tool:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 1px;
-  }
-  .radios {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    border: 0;
-    margin: 0;
-    padding: 0;
-  }
-  .group-lbl {
-    font-size: 12px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink-3);
-    margin-right: 4px;
-    white-space: nowrap;
-  }
-  .opt {
-    position: relative;
-    padding: 1px 7px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-pill);
-    font-size: 13px;
-    color: var(--ink-3);
-    cursor: pointer;
-  }
-  .opt input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .opt:hover {
-    color: var(--ink);
-  }
-  .opt:has(input:checked) {
-    color: var(--ink);
-    font-weight: 500;
-    background: var(--bg-raise);
-    border-color: var(--line);
-  }
-  .opt:has(input:focus-visible) {
-    outline: var(--focus-ring-width) solid var(--focus-ring);
-  }
-  .sep {
-    width: 1px;
-    height: 14px;
-    background: var(--line);
-    margin: 0 4px;
   }
   .line-actions {
     margin-left: auto;
@@ -668,15 +492,6 @@
     }
     .panel {
       position: static;
-    }
-  }
-  @container names (max-width: 660px) {
-    .cultures {
-      margin-left: -4px;
-      column-gap: 0;
-    }
-    .cultures .chip {
-      padding-inline: 4px;
     }
   }
   @container names (max-width: 580px) {

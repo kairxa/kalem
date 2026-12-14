@@ -6,8 +6,8 @@ To make one, use the New scene and New folder buttons beside Manuscript at the t
 
 To move one, drag it where you want it. Drop a scene into another chapter, or drag chapters into a new order. Your text goes with it, and nothing else changes.
 
-To rename one, open its menu (… or right-click) and choose Rename. The title is what you see in Contents, and you can change it any time. In Settings › Writing, Keep file names matching scene titles is on by default. Renaming a scene renames its file too. Turn this off to name files yourself.
+To rename one, click its title on the page (or press F2), or open its menu (… or right-click) and choose Rename. The title is what you see in Contents, and you can change it any time. In Settings › Writing, Keep file names matching scene titles is on by default. Renaming a scene renames its file too. Turn this off to name files yourself.
 
-Deleted something by mistake? Open Trash at the bottom of Contents. Choose Restore, and your scene comes back. Trash keeps things until you choose Empty trash or Delete permanently, and even then History usually keeps a copy.
+Deleted something by mistake? Click Undo on the toast right away, or open Trash at the bottom of Contents and choose Restore. Trash keeps things until you choose Empty trash or Delete permanently, and even then History usually keeps a copy.
 
 You can ignore this until you need it.

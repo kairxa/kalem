@@ -160,12 +160,11 @@
   --rev-3: var(--kuchiba);
   --rev-4: var(--kaki);
   --selection: color-mix(in oklch, var(--akari) 26%, transparent);
-  --focus-ring: color-mix(in oklch, var(--akari) 70%, transparent);
-  --focus-ring-width: 1px;
+  --focus-ring: color-mix(in oklch, var(--akari) 85%, transparent);
+  --focus-ring-width: 2px;
 }
-/* on paper the ring needs a little more ink to keep 3:1 against a raised surface */
 :root[data-theme='light'] {
-  --focus-ring: color-mix(in oklch, var(--akari) 75%, transparent);
+  --focus-ring: color-mix(in oklch, var(--akari) 85%, transparent);
 }
 
 @media (max-width: 520px) {

@@ -83,6 +83,13 @@ describe('Binder keyboard', () => {
 
     await fireEvent.keyDown(row('ch1'), { key: 'Delete' });
     await settle();
+    expect(ui.confirm).not.toBeNull();
+    expect(order()).toEqual(['ch1', 's2', 'ch2', 's3', 's4']);
+    const pending = ui.confirm!;
+    ui.confirm = null;
+    await pending.run();
+    pending.afterRun?.();
+    await settle();
     await settle();
     expect(order()).toEqual(['ch2', 's3', 's4']);
     expect(document.activeElement).toBe(row('ch2'));

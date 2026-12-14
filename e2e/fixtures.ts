@@ -143,7 +143,16 @@ export const test = base.extend<Fixtures>({
     const rejected = page.isClosed() ? [] : await page.evaluate(() => (window.__kalemIpcLog ?? []).filter((e) => e.type === 'invoke' && e.error !== undefined)).catch(() => []);
     for (const e of rejected) guard.add({ type: 'ipc-error', text: `${e.cmd} rejected: ${JSON.stringify(e.error)}` });
     if (!page.isClosed()) {
-      const toasts = await page.locator('[data-testid="toast"][data-kind="error"]').allInnerTexts().catch(() => []);
+      const toasts = await page
+        .locator('[data-testid="toast"][data-kind="error"]')
+        .evaluateAll((els) =>
+          els.map((el) => {
+            const text = (el as HTMLElement).innerText;
+            const raw = el.getAttribute('data-raw-error');
+            return raw && !text.includes(raw) ? `${text} [${raw}]` : text;
+          }),
+        )
+        .catch(() => []);
       for (const text of toasts) guard.add({ type: 'error-toast', text });
     }
 

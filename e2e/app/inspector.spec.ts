@@ -38,12 +38,20 @@ test.describe('the Inspector shows the open scene (DoD 5)', () => {
     const { u } = await inspect(page);
     await expect(u.inspectorSynopsis).toHaveValue('Mara waits for the last ferry. Kai never shows.');
     await expect(u.keywordChips).toHaveText(['night', 'rain']);
+    const primary = await page
+      .getByTestId('inspector-field')
+      .evaluateAll((els) => els.map((e) => `${e.getAttribute('data-key')}:${e.getAttribute('data-type')}`));
+    expect(primary).toEqual([
+      'pov:codex-ref', 'story_date:text', 'location:text', 'plotlines:plotlines',
+      'mood:choice', 'tension:number', 'revised_on:date',
+    ]);
+    await page.getByTestId('inspector-advanced-toggle').click();
     const types = await page
       .getByTestId('inspector-field')
       .evaluateAll((els) => els.map((e) => `${e.getAttribute('data-key')}:${e.getAttribute('data-type')}`));
     expect(types).toEqual([
-      'pov:codex-ref', 'story_date:text', 'story_sort:sort-key', 'location:text', 'plotlines:plotlines',
-      'mood:choice', 'tension:number', 'revised_on:date',
+      'pov:codex-ref', 'story_date:text', 'location:text', 'plotlines:plotlines',
+      'mood:choice', 'tension:number', 'revised_on:date', 'story_sort:sort-key',
     ]);
     await expect(u.fieldInput('pov')).toHaveValue('Mara');
     await expect(u.fieldInput('story_date')).toHaveValue('14 Aug 1989, dusk');
@@ -379,9 +387,10 @@ test.describe('in-place updates and external edits (DoD 6)', () => {
 test.describe('keyboard (DoD 20)', () => {
   test('Tab walks through every Inspector control', async ({ page }) => {
     const { u } = await inspect(page);
+    await page.getByTestId('inspector-advanced-toggle').click();
     await u.inspectorSynopsis.focus();
     const seen: string[] = [];
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 24; i++) {
       const at = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
         const field = el?.closest('[data-testid="inspector-field"]');

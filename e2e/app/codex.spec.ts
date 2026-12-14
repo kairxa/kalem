@@ -446,6 +446,8 @@ test.describe('the Entry desk (M4 #15)', () => {
     await showView(page, 'corkboard');
     await expect(u.boardTitle).toContainText(/Manuscript|Kapal Lentera/);
     await showView(page, 'write');
+    await expect(u.deskScene).toBeVisible();
+    await openEntry(page, 'Kai Asano');
     await expect(u.deskEntry).toBeVisible();
     await page.keyboard.press('Control+.');
     await expect(u.app).toHaveAttribute('data-focus', 'true');

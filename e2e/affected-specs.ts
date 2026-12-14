@@ -19,10 +19,10 @@ const researchApp = ['research', 'clips', 'visual'];
 const researchAi = ['a11y', 'visual'];
 const timelineApp = ['timeline-align', 'timeline-focus', 'dates', 'modal-isolation', 'visual'];
 const timelineAi = ['a11y', 'visual'];
-const namesApp = ['names', 'family', 'codex', 'codex-cast', 'codex-boards', 'plan', 'themes', 'format', 'glass', 'visual', 'polish', 'ui-batch'];
+const namesApp = ['names', 'family', 'codex', 'codex-cast', 'codex-boards', 'plan', 'themes', 'format', 'glass', 'visual', 'polish', 'ui-batch', 'batch3-polish'];
 const plotApp = [
   'beats', 'plot', 'plot-first', 'plan', 'plan-walk', 'context', 'inspector', 'spine', 'outliner',
-  'visual', 'polish', 'ui-batch',
+  'visual', 'polish', 'ui-batch', 'batch3-polish',
 ];
 const themeApp = ['themes', 'glass', 'visual', 'polish', 'settings'];
 const titlebarApp = [

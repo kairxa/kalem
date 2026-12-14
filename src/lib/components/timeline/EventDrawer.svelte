@@ -88,7 +88,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="sub-drawer" aria-labelledby="{uid}-h" data-testid="timeline-add-drawer" bind:this={root} onkeydown={keys}>
-  <h2 class="sd-h" id="{uid}-h">{t('timeline.add.title')} <code>{t('timeline.code.file')}</code></h2>
+  <h2 class="sd-h" id="{uid}-h">{t('timeline.add.title')}</h2>
   <div class="form">
     <div class="f wide">
       <label for="{uid}-t">{t('timeline.ledger.name')}</label>
@@ -148,12 +148,6 @@
     font-family: var(--serif);
     font-size: 15px;
     color: var(--ink);
-  }
-  .sd-h code {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
-    font-size: 11.5px;
-    color: var(--ink-3);
-    margin-left: 6px;
   }
   .form {
     display: grid;

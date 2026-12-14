@@ -825,7 +825,6 @@ const SAMPLE_TREE: SeedFolder[] = [
           {
             title: 'Kai Returns',
             status: 'todo',
-            type: 'vn',
             synopsis: 'Kai comes back to Shiomi and goes straight to the harbour.',
             meta: { pov: 'Kai' },
             body: '',

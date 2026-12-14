@@ -13,7 +13,7 @@ const INKS = ['akari', 'shu', 'kaki', 'koke', 'ai', 'fuji', 'kuchiba', 'nezumi',
 
 export const DERIVED: Record<string, { from: string; pct: Record<'dark' | 'light', number> }> = {
   selection: { from: 'akari', pct: { dark: 26, light: 26 } },
-  'focus-ring': { from: 'akari', pct: { dark: 70, light: 75 } },
+  'focus-ring': { from: 'akari', pct: { dark: 85, light: 85 } },
   'ins-bg': { from: 'koke', pct: { dark: 16, light: 16 } },
   'ins-line': { from: 'koke', pct: { dark: 100, light: 100 } },
   'del-ink': { from: 'nezumi', pct: { dark: 100, light: 100 } },
@@ -51,7 +51,7 @@ function appendHighContrastChecks(theme: Theme, rgb: (n: string) => Rgb, ring: R
   for (const g of GROUNDS) check('HC', `ink on ${g}`, rgb('ink'), rgb(g), 7);
   for (const g of ['bg', 'bg-drawer']) check('HC', `ink-2 on ${g}`, rgb('ink-2'), rgb(g), 7);
   for (const n of ['ink-3', 'ink-dim', ...INKS]) for (const g of GROUNDS) check('HC', `${n} on ${g}`, rgb(n), rgb(g), 4.5);
-  const width = parseFloat(theme.tokens['focus-ring-width'] ?? '1px');
+  const width = parseFloat(theme.tokens['focus-ring-width'] ?? '2px');
   out.push({ rule: 'HC', what: 'focus-ring-width ≥ 2px', ratio: width, min: 2 });
   check('HC', 'focus-ring against bg (AA text)', ring, rgb('bg'), 4.5);
   check('HC', 'line against bg', rgb('line'), rgb('bg'), 3);
