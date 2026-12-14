@@ -109,7 +109,15 @@ export interface FamilyPanelRequest {
 const TOAST_MS = 7000;
 
 class UiStore {
-  view = $state<View>('welcome');
+  #view = $state<View>('welcome');
+  viewSeq = 0;
+  get view(): View {
+    return this.#view;
+  }
+  set view(next: View) {
+    if (this.#view !== next) this.viewSeq++;
+    this.#view = next;
+  }
   codexReturn = $state(false);
   toasts = $state<Toast[]>([]);
   perfOverlay = $state(false);
@@ -125,10 +133,16 @@ class UiStore {
   viewModalCount = $state(0);
   viewModalLockedCount = $state(0);
   focus = $state(false);
+  narrowContentsOpen = $state(false);
+  titlebarMoreOpen = $state(false);
   settingsOpen = $state(false);
   openConflict: ((id: string, instance?: string) => void) | null = null;
   modalOpen: () => boolean = () => false;
   focusView: (() => void) | null = null;
+
+  closeNarrowContents(): void {
+    this.narrowContentsOpen = false;
+  }
 
   get hasViewModal(): boolean {
     return this.viewModalCount > 0;
@@ -318,6 +332,8 @@ class UiStore {
     this.comicScriptIntent = null;
     this.contentsSection = 'manuscript';
     this.contentsPin = null;
+    this.narrowContentsOpen = false;
+    this.titlebarMoreOpen = false;
     this.plotSub = 'plot';
     this.codexSub = 'cast';
   }

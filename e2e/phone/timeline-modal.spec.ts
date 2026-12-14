@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures';
-import { openMobileSample, openMobileScene } from '../helpers/mobile';
+import { openMobileSample, openMobileScene, openMobileView } from '../helpers/mobile';
 
 type MobileWindow = Window & {
   __kalemAndroidBack?: { press: () => boolean; isRegistered: () => boolean };
@@ -8,14 +8,14 @@ type MobileWindow = Window & {
 test.describe('Phone Timeline modal isolation', () => {
   test('detail sheet guards competing spine controls, toggles closed, and does not reopen on return', async ({ page }) => {
     await openMobileSample(page);
-    await page.getByTestId('mobile-timeline-toggle').click();
+    await openMobileView(page, 'timeline');
     await expect(page.getByTestId('timeline-view')).toBeVisible();
     await expect(page.getByTestId('timeline-rail-card').first()).toBeVisible();
 
     await page.getByTestId('timeline-rail-card').first().click();
     await expect(page.getByTestId('timeline-phone-sheet')).toBeVisible();
 
-    for (const id of ['contents-toggle', 'mobile-timeline-toggle', 'focus-toggle']) {
+    for (const id of ['contents-toggle', 'mobile-codex-toggle', 'focus-toggle']) {
       const inert = await page.getByTestId(id).evaluate((el) => !!el.closest('[inert]'));
       expect(inert, `${id} inert while phone detail sheet open`).toBe(true);
     }
@@ -31,7 +31,7 @@ test.describe('Phone Timeline modal isolation', () => {
     await openMobileScene(page, 'Platform at Dusk');
     await expect(page.getByTestId('editor-host')).toBeVisible();
 
-    await page.getByTestId('mobile-timeline-toggle').click();
+    await openMobileView(page, 'timeline');
     await expect(page.getByTestId('timeline-view')).toBeVisible();
     await expect(page.getByTestId('timeline-rail-card').first()).toBeVisible();
     await expect(page.getByTestId('timeline-phone-sheet')).toHaveCount(0);
@@ -39,7 +39,7 @@ test.describe('Phone Timeline modal isolation', () => {
 
   test('navigating from an open detail sheet unmounts cleanly without reopening on return', async ({ page }) => {
     await openMobileSample(page);
-    await page.getByTestId('mobile-timeline-toggle').click();
+    await openMobileView(page, 'timeline');
     await expect(page.getByTestId('timeline-rail-card').first()).toBeVisible();
 
     const sceneCard = page.getByTestId('timeline-rail-card').filter({ hasText: 'Platform at Dusk' }).first();
@@ -55,7 +55,7 @@ test.describe('Phone Timeline modal isolation', () => {
     const contentsInertInWrite = await page.getByTestId('contents-toggle').evaluate((el) => !!el.closest('[inert]'));
     expect(contentsInertInWrite).toBe(false);
 
-    await page.getByTestId('mobile-timeline-toggle').click();
+    await openMobileView(page, 'timeline');
     await expect(page.getByTestId('timeline-view')).toBeVisible();
     await expect(page.getByTestId('timeline-rail-card').first()).toBeVisible();
     await expect(page.getByTestId('timeline-phone-sheet')).toHaveCount(0);
@@ -63,7 +63,7 @@ test.describe('Phone Timeline modal isolation', () => {
 
   test('Android Back arms for and dismisses Timeline phone detail and Calendar sheets, then returns to Write', async ({ page }) => {
     await openMobileSample(page);
-    await page.getByTestId('mobile-timeline-toggle').click();
+    await openMobileView(page, 'timeline');
     await expect(page.getByTestId('timeline-rail-card').first()).toBeVisible();
 
     await expect.poll(() => page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.isRegistered() ?? false)).toBe(true);

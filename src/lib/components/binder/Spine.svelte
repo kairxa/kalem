@@ -14,9 +14,21 @@
   import Icon from '../ui/Icon.svelte';
   import { spineTiles } from './spineTiles';
 
-  let { inert = false, onroom }: { inert?: boolean; onroom?: (room: Room) => void } = $props();
+  let {
+    inert = false,
+    contentsOpen = settings.contentsOpen,
+    ontoggleContents,
+    onsearch,
+    onroom,
+  }: {
+    inert?: boolean;
+    contentsOpen?: boolean;
+    ontoggleContents?: () => void;
+    onsearch?: () => void;
+    onroom?: (room: Room) => void;
+  } = $props();
 
-  const searching = $derived(search.open && settings.contentsOpen);
+  const searching = $derived(search.open && contentsOpen);
   const codexDesk = $derived(ui.view === 'write' && codex.isEntry(editorSession.activeId));
   const room = $derived(activeRoom({ view: ui.view, codexDesk }));
   const badge = $derived(conflicts.count ? (conflicts.count === 1 ? t('conflict.badge1') : t('conflict.badge', { n: formatNumber(conflicts.count) })) : null);
@@ -26,13 +38,13 @@
   <button
     type="button"
     class="sp-btn"
-    class:on={settings.contentsOpen}
+    class:on={contentsOpen}
     title={t('binder.toggle')}
     aria-label={t('binder.toggle')}
-    aria-expanded={settings.contentsOpen}
+    aria-expanded={contentsOpen}
     aria-controls="contents"
     data-testid="contents-toggle"
-    onclick={() => settings.toggleContents()}
+    onclick={() => (ontoggleContents ? ontoggleContents() : settings.toggleContents())}
   >
     <Icon name="binder" size={16} />
     <span class="sp-lbl" aria-hidden="true">{t('nav.contents')}</span>
@@ -126,6 +138,7 @@
       data-testid="spine-search"
       onclick={() => {
         if (searching) search.hide();
+        else if (onsearch) onsearch();
         else {
           if (!settings.contentsOpen) settings.set('contentsOpen', true);
           search.show();
@@ -178,6 +191,17 @@
   :global([data-focus='true']) .spine {
     visibility: hidden;
     transition-delay: 0.45s;
+  }
+  @media (max-width: 520px) {
+    .sp-btn {
+      width: 44px;
+      min-height: 40px;
+      padding: 4px 2px;
+    }
+    .sp-lbl,
+    .sp-title {
+      display: none;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .spine,

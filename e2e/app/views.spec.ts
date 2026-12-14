@@ -299,7 +299,7 @@ test.describe('the title bar at real window sizes (review fix)', () => {
         if (getComputedStyle(el).overflow !== 'visible' && (save.left < r.left - 0.5 || save.right > r.right + 0.5)) clipped = true;
       }
       const tools = Object.fromEntries(
-        ['project-menu-open', 'format-menu-open', 'compile-open', 'help-open', 'settings-open', 'save-state', 'titlebar-revision'].map((id) => {
+        ['project-menu-open', 'format-menu-open', 'compile-open', 'help-open', 'titlebar-more', 'settings-open', 'save-state', 'titlebar-revision'].map((id) => {
           const el = document.querySelector(`[data-testid="${id}"]`);
           if (!el) return [id, null];
           const r = el.getBoundingClientRect();
@@ -311,13 +311,16 @@ test.describe('the title bar at real window sizes (review fix)', () => {
 
   const expectToolsFit = (m: Awaited<ReturnType<typeof measure>>, width: number) => {
     const { tools } = m;
-    for (const id of ['format-menu-open', 'compile-open', 'help-open', 'settings-open']) {
+    const required = width < 760
+      ? ['titlebar-more', 'settings-open']
+      : ['format-menu-open', 'compile-open', 'help-open', 'settings-open'];
+    for (const id of required) {
       const b = tools[id];
       expect(b, `${id} is in the title bar`).not.toBeNull();
       expect(b!.left, `${id} left`).toBeGreaterThanOrEqual(0);
       expect(b!.right, `${id} right`).toBeLessThanOrEqual(width);
     }
-    const ids = ['project-menu-open', 'save-state', 'titlebar-revision', 'format-menu-open', 'compile-open', 'help-open', 'settings-open'];
+    const ids = ['project-menu-open', 'save-state', 'titlebar-revision', 'format-menu-open', 'compile-open', 'help-open', 'titlebar-more', 'settings-open'];
     for (let i = 0; i < ids.length; i++) {
       for (let j = i + 1; j < ids.length; j++) {
         const a = tools[ids[i]];
@@ -370,9 +373,9 @@ test.describe('the title bar at real window sizes (review fix)', () => {
 
   for (const width of [720, 760, 1000, 1200, 1330]) {
     test(`${width} px wide: the book header fits the window with no overlap`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 700 });
       const u = await openSample(page);
       await openScene(page, 'Toko Alat Tulis Kisaragi');
+      await page.setViewportSize({ width, height: 700 });
       await expect(u.saveState).toBeVisible();
       const m = await measure(page);
       expect(m.clipped, JSON.stringify(m)).toBe(false);
@@ -380,10 +383,18 @@ test.describe('the title bar at real window sizes (review fix)', () => {
       expect((await page.getByTestId('titlebar').boundingBox())!.width).toBeLessThanOrEqual(width);
       expectToolsFit(m, width);
       await expect(page.getByTestId('settings-open')).toBeInViewport({ ratio: 1 });
-      const compileText = page.getByTestId('compile-open').locator('.txt');
-      if (width > 1100) await expect(compileText).toBeVisible();
-      else await expect(compileText).toBeHidden();
-      await expect(page.getByTestId('compile-open')).toHaveAccessibleName('Compile');
+      if (width < 760) {
+        await expect(page.getByTestId('titlebar-more')).toBeVisible();
+        await page.getByTestId('titlebar-more').click();
+        await expect(page.getByTestId('titlebar-more-menu')).toBeVisible();
+        await expect(page.getByTestId('titlebar-more-compile')).toBeVisible();
+        await expect(page.getByTestId('titlebar-more-help')).toBeVisible();
+      } else {
+        const compileText = page.getByTestId('compile-open').locator('.txt');
+        if (width > 1100) await expect(compileText).toBeVisible();
+        else await expect(compileText).toBeHidden();
+        await expect(page.getByTestId('compile-open')).toHaveAccessibleName('Compile');
+      }
     });
   }
 });

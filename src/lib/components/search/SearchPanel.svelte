@@ -78,6 +78,10 @@
     const key = hitKey(docId, h);
     stop = key;
     opened = { key, results: search.results, jumpToken };
+    if (ui.narrowContentsOpen) {
+      ui.closeNarrowContents();
+      search.hide();
+    }
     if (ui.view !== 'write') ui.view = 'write';
     await tick();
     if (!search.isJumpCurrent(jumpToken)) return;

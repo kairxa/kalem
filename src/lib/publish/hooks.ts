@@ -16,6 +16,10 @@ export const publishHooks: PublishHooks = {
   get settingsLabel(): string | null {
     return publishCapabilities.enabled ? 'Publish' : null;
   },
+  get titlebarLabel(): string | null {
+    if (!publishCapabilities.enabled) return null;
+    return publishCapabilities.titlebarLabel?.() ?? 'Publish';
+  },
   get titlebarButton(): Component<{ inert?: boolean; tabindex?: number }> | null {
     return publishCapabilities.enabled ? publishCapabilities.titlebarBtn : null;
   },
@@ -36,6 +40,9 @@ export const publishHooks: PublishHooks = {
   binderMenuItems(node: BinderNode): MenuItem[] {
     if (!publishCapabilities.enabled || !publishCapabilities.binderMenu) return [];
     return publishCapabilities.binderMenu(node);
+  },
+  openSheet(): void {
+    if (publishCapabilities.enabled) publishCapabilities.openSheet?.();
   },
   refresh(): void {
     publishCapabilities.refresh?.();

@@ -1,10 +1,17 @@
+import { tick } from 'svelte';
 import type { BinderNode } from '../ipc';
+import { mobile } from '../mobile/hooks.svelte';
 import { binder } from '../stores/binder.svelte';
 import { board } from '../stores/board.svelte';
 import { codex } from '../stores/codex.svelte';
+import { collections } from '../stores/collections.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
 import { history } from '../stores/history.svelte';
+import { clip } from '../stores/research.svelte';
+import { revision } from '../stores/revision.svelte';
+import { search } from '../stores/search.svelte';
+import { settings } from '../stores/settings.svelte';
 import type { Room } from '../stores/spine';
 import { ui, type TabView } from '../stores/ui.svelte';
 
@@ -24,7 +31,7 @@ export function isLocalQuestionOwner(): boolean {
   return !!document.querySelector('[role="menu"], [role="dialog"], [data-chrome="popover"]');
 }
 
-function firstManuscriptDoc(node: BinderNode | null | undefined): string | null {
+export function firstManuscriptDoc(node: BinderNode | null | undefined): string | null {
   if (!node) return null;
   if (node.kind === 'doc') return node.id;
   for (const child of node.children) {
@@ -40,11 +47,14 @@ export function resetLastScene(): void {
   lastSceneId = null;
 }
 
-export function rememberActiveScene(): void {
+export function rememberActiveScene(projectId: string | null = null): void {
   const id = editorSession.activeId;
   if (!id) return;
   const hit = binder.find(id);
-  if (hit && !hit.inTrash && hit.node.kind === 'doc') lastSceneId = id;
+  if (hit && !hit.inTrash && hit.node.kind === 'doc') {
+    lastSceneId = id;
+    if (projectId) settings.setLastScene(projectId, id);
+  }
 }
 
 export function syncRoomSubs(): void {
@@ -112,5 +122,87 @@ export function dispatchRoom(room: Room, deps: RoomNavDeps): Promise<void> | voi
     case 'history':
       if (conflicts.count) history.tab = 'conflicts';
       return deps.showView('history');
+  }
+}
+
+export function hasNonSettingsModal(): boolean {
+  return (
+    ui.snapshotOpen ||
+    !!collections.editing ||
+    !!ui.templatePicker ||
+    ui.compileOpen ||
+    ui.publishOpen ||
+    !!ui.confirm ||
+    ui.importOpen ||
+    clip.open ||
+    !!revision.compare ||
+    !!ui.familyPanel ||
+    ui.reportOpen ||
+    !!ui.codexKindSheet ||
+    ui.hasViewModal
+  );
+}
+
+export function toggleContentsShortcut(
+  e: KeyboardEvent,
+  opts: { hasProject: boolean; narrowContents: boolean; contentsOpen: boolean; giveKeysToView: () => void },
+): void {
+  if (!opts.hasProject || ui.focus) return;
+  e.preventDefault();
+  if (mobile.isCompact) {
+    if (mobile.contentsOpen) mobile.closeContents();
+    else mobile.openContents('manuscript');
+    return;
+  }
+  const wasOpen = opts.contentsOpen;
+  const hadFocus = !!document.getElementById('contents')?.contains(document.activeElement);
+  if (opts.narrowContents) {
+    if (search.open) search.hide();
+    ui.narrowContentsOpen = !ui.narrowContentsOpen;
+  } else {
+    settings.toggleContents();
+  }
+  if (wasOpen && hadFocus) {
+    void tick().then(() => opts.giveKeysToView());
+  }
+}
+
+export function dismissNarrowContents(giveKeysToView: () => void): void {
+  const hadFocus = !!document.getElementById('contents')?.contains(document.activeElement);
+  ui.narrowContentsOpen = false;
+  if (search.open) search.hide();
+  if (hadFocus) void tick().then(() => giveKeysToView());
+}
+
+export function handleEscapeKey(
+  e: KeyboardEvent,
+  opts: { narrowContents: boolean; closeSettings: () => Promise<void>; exitFocus: () => Promise<void>; giveKeysToView: () => void },
+): void {
+  if (!e.defaultPrevented && ui.view === 'write' && ui.comicDialogClose) {
+    e.preventDefault();
+    ui.comicDialogClose();
+    return;
+  }
+  const otherModal = hasNonSettingsModal();
+  if (ui.settingsOpen && !otherModal) {
+    if (!e.defaultPrevented) {
+      e.preventDefault();
+      void opts.closeSettings();
+    }
+    return;
+  }
+  if (!e.defaultPrevented && !otherModal && ui.view === 'write' && ui.comicReadExit) {
+    e.preventDefault();
+    ui.comicReadExit();
+    return;
+  }
+  if (!e.defaultPrevented && !otherModal && !ui.focus && opts.narrowContents && ui.narrowContentsOpen) {
+    e.preventDefault();
+    dismissNarrowContents(opts.giveKeysToView);
+    return;
+  }
+  if (ui.focus && !e.defaultPrevented) {
+    e.preventDefault();
+    void opts.exitFocus();
   }
 }

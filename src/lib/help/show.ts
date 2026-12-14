@@ -125,7 +125,7 @@ export function showTargetFor(place: ShowPlace, compact: CompactKind): ShowTarge
     return { ...base, selector: '[data-testid="mobile-spine"]', focus: false, focusSelector: undefined };
   }
   if (compact === 'tablet' && place === 'corkboard') {
-    return { ...base, selector: '[data-testid="view-tab-corkboard"]', focus: true };
+    return { ...base, selector: '[data-testid="view-tab-board"]', focus: true };
   }
   if (compact === 'tablet' && place === 'history') {
     return { ...base, selector: '[data-testid="view-tab-history"]', focus: true };

@@ -6,7 +6,7 @@ import { SAMPLE_TITLE, TIMELINE_BREAK_SCENE, TIMELINE_FLASHBACK } from '../../sr
 import { expect, test } from '../fixtures';
 import { axe } from '../helpers/axe';
 import { mock } from '../helpers/ipc';
-import { openMobileSample } from '../helpers/mobile';
+import { openMobileSample, openMobileView } from '../helpers/mobile';
 import { gotoWelcome, settled } from '../helpers/ui';
 import { reviewOutput } from './shot';
 
@@ -339,7 +339,7 @@ test.describe('Issue #30: Timeline Android tablet portrait (825x1318)', () => {
   test('tablet timeline from the spine', async ({ page }) => {
     await openMobileSample(page);
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet');
-    await page.getByTestId('view-tab-timeline').tap();
+    await openMobileView(page, 'timeline');
     await expect(page.getByTestId('timeline-view')).toBeVisible();
     await expect(page.getByTestId('timeline-slip').first()).toBeVisible();
     await expect(page.locator('.leg-note')).toContainText('Tap a slip');
@@ -375,7 +375,7 @@ for (const scheme of ['dark', 'light'] as const) {
 
     test(`phone rail and sheet (${scheme})`, async ({ page }) => {
       await openMobileSample(page);
-      await page.getByTestId('mobile-timeline-toggle').tap();
+      await openMobileView(page, 'timeline');
       await expect(page.getByTestId('timeline-view')).toBeVisible();
       await expect(page.getByTestId('timeline-rail')).toBeVisible();
       await expect(page.getByTestId('timeline-rail-gap').first()).toBeVisible();

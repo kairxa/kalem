@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures';
-import { openMobileContents, openMobileSample, openMobileScene } from '../helpers/mobile';
+import { axe } from '../helpers/axe';
+import { openMobileContents, openMobileSample, openMobileScene, openMobileView } from '../helpers/mobile';
 import { childTitles, selectText } from '../helpers/ui';
 
 test.describe('Android tablet layouts', () => {
@@ -11,9 +12,10 @@ test.describe('Android tablet layouts', () => {
     await expect(page.getByTestId('titlebar')).toHaveCount(0);
     await expect(page.getByTestId('tablet-spine-views')).toBeVisible();
 
-    for (const view of ['write', 'corkboard', 'outliner', 'plot', 'names', 'plan', 'history']) {
+    for (const view of ['write', 'board', 'plot', 'codex', 'history']) {
       await expect(page.getByTestId(`view-tab-${view}`)).toBeVisible();
     }
+    expect(await axe(page, '[data-testid="mobile-spine"]'), 'tablet portrait spine axe (unique landmarks)').toEqual([]);
 
     await openMobileScene(page, 'Platform at Dusk');
     const mention = page.locator('[data-testid="editor-host"] .cm-codex-mention').first();
@@ -32,10 +34,10 @@ test.describe('Android tablet layouts', () => {
     await expect(page.getByTestId('notes-inline-toggle')).toBeVisible();
     await page.getByTestId('mobile-margin-close').tap();
 
-    await page.getByTestId('view-tab-names').tap();
+    await openMobileView(page, 'names');
     await expect(page.getByTestId('names-view')).toBeVisible();
 
-    await page.getByTestId('view-tab-plan').tap();
+    await openMobileView(page, 'plan');
     await expect(page.getByTestId('plan-view')).toBeVisible();
 
     await page.getByTestId('view-tab-history').tap();
@@ -50,7 +52,7 @@ test.describe('Android tablet layouts', () => {
     await expect(page.getByTestId('snapshot-sheet')).toBeHidden();
     await expect(page.getByTestId('version-row').filter({ hasText: 'Tablet portrait check' }).first()).toBeVisible();
 
-    await page.getByTestId('view-tab-outliner').tap();
+    await openMobileView(page, 'outliner');
     await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
     await expect(page.getByTestId('outliner')).toBeVisible();
     await expect(page.getByTestId('outliner-mobile-list')).toBeVisible();
@@ -65,7 +67,7 @@ test.describe('Android tablet layouts', () => {
     expect(outlinerOverflow.doc).toBeLessThanOrEqual(1);
     expect(outlinerOverflow.view).toBeLessThanOrEqual(1);
 
-    await page.getByTestId('view-tab-corkboard').tap();
+    await openMobileView(page, 'corkboard');
     await expect(u.corkboard).toBeVisible();
     await expect(page.locator('[data-testid="card"] [data-sortable-handle]').first()).toBeVisible();
     await u.card('Platform at Dusk').getByTestId('card-title').tap();
@@ -130,7 +132,7 @@ test.describe('Android tablet layouts', () => {
         ['plan', 'plan-view'],
         ['history', 'history-view'],
       ] as const) {
-        await page.getByTestId(`view-tab-${tab}`).tap();
+        await openMobileView(page, tab);
         await assertReachesSpine(testid);
       }
 
@@ -241,7 +243,7 @@ test.describe('Android tablet layouts', () => {
       expect(syncBox.x + syncBox.width).toBeLessThanOrEqual(focusBox.x + 1);
       expect(focusBox.x + focusBox.width).toBeLessThanOrEqual(600);
 
-      await spine.getByTestId('view-tab-outliner').tap();
+      await openMobileView(page, 'outliner');
       await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
       await expect(page.getByTestId('outliner-mobile-list')).toBeVisible();
       const narrowOverflow = await page.evaluate(() => {
@@ -274,7 +276,7 @@ test.describe('Android tablet layouts', () => {
         expect(box!.height, `${id} height >= 44`).toBeGreaterThanOrEqual(44);
       }
 
-      await page.getByTestId('view-tab-timeline').tap();
+      await openMobileView(page, 'timeline');
       await expect(page.getByTestId('timeline-view')).toBeVisible();
       await expect(page.getByTestId('timeline-horizon')).toBeVisible();
       for (const id of ['timeline-era-all', 'timeline-era']) {

@@ -13,6 +13,7 @@
   import { board } from '../../stores/board.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { history } from '../../stores/history.svelte';
+  import { wideHeader } from '../../stores/media.svelte';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
   import { update } from '../../update/update.svelte';
@@ -228,7 +229,13 @@
       if (place === 'plot' && !isNotYetPlace(place, compactKind)) ui.plotShowSeq++;
     }
     await tick();
-    const el = await waitForTarget(target.selector);
+    const overflowed = !compactKind && !wideHeader.matches && (place === 'format' || place === 'focus');
+    if (overflowed) {
+      ui.titlebarMoreOpen = true;
+      await tick();
+    }
+    const selector = overflowed ? `[data-testid="titlebar-more-${place}"]` : target.selector;
+    const el = await waitForTarget(selector);
     if (!el) {
       focusSettingsTab(target.settingsPage);
       return;

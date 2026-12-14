@@ -4,6 +4,7 @@ import { editorSession } from '../../stores/editorSession.svelte';
 import { ui } from '../../stores/ui.svelte';
 
 export async function openEntry(id: string, { focus = true } = {}): Promise<void> {
+  if (focus) ui.closeNarrowContents();
   ui.codexReturn = ui.view === 'codex';
   if (ui.view !== 'write') ui.view = 'write';
   await editorSession.open(id, { holdInput: focus });

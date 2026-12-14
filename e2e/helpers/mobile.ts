@@ -42,6 +42,67 @@ export async function openMobileComicScene(page: Page, title: string): Promise<U
   return u;
 }
 
+export type MobileTargetView =
+  | 'write'
+  | 'corkboard'
+  | 'outliner'
+  | 'plot'
+  | 'plan'
+  | 'timeline'
+  | 'codex'
+  | 'names'
+  | 'history'
+  | 'research';
+
+async function openMobileRoom(page: Page, room: 'write' | 'board' | 'plot' | 'codex' | 'history'): Promise<void> {
+  const form = await page.locator('html').getAttribute('data-mobile-form');
+  if (form === 'tablet') {
+    await page.getByTestId('tablet-spine-views').getByTestId(`view-tab-${room}`).click();
+    return;
+  }
+  await openMobileContents(page);
+  await page.getByTestId('mobile-view-row').getByTestId(`view-tab-${room}`).click();
+}
+
+export async function openMobileView(page: Page, view: MobileTargetView): Promise<void> {
+  if (view === 'write' || view === 'history') {
+    await openMobileRoom(page, view);
+    return;
+  }
+  if (view === 'research') {
+    await openMobileContents(page);
+    await page.getByTestId('research-open').click();
+    return;
+  }
+  if (view === 'corkboard' || view === 'outliner') {
+    await openMobileRoom(page, 'board');
+    const target = page.getByTestId(`board-switch-${view}`);
+    await expect(target).toBeVisible();
+    if ((await target.getAttribute('aria-current')) !== 'page') await target.click();
+    return;
+  }
+  if (view === 'plot' || view === 'plan' || view === 'timeline') {
+    await openMobileRoom(page, 'plot');
+    if (view === 'plot') {
+      const gridBtn = page.getByTestId('plan-close');
+      if (await gridBtn.isVisible()) await gridBtn.click();
+    } else if (view === 'plan') {
+      const planBtn = page.getByTestId('plot-plan');
+      await expect(planBtn).toBeVisible();
+      if ((await planBtn.getAttribute('aria-current')) !== 'page') await planBtn.click();
+    } else {
+      const tlBtn = page.getByTestId('plot-timeline');
+      await expect(tlBtn).toBeVisible();
+      if ((await tlBtn.getAttribute('aria-current')) !== 'page') await tlBtn.click();
+    }
+    return;
+  }
+  await openMobileRoom(page, 'codex');
+  const codexTarget = page.getByTestId(view === 'names' ? 'cast-names-open' : 'codex-tab-cast');
+  await expect(codexTarget).toBeVisible();
+  if ((await codexTarget.getAttribute('aria-current')) !== 'page') await codexTarget.click();
+}
+
 export async function openMobileSettings(
   page: Page,
   tab: 'general' | 'ai' | 'sync' | 'help' | 'about' = 'general',

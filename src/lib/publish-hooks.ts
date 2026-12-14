@@ -8,12 +8,14 @@ export interface PublishHooks {
   readonly enabled: boolean;
   readonly isLinked: boolean;
   readonly settingsLabel: string | null;
+  readonly titlebarLabel: string | null;
   readonly titlebarButton: Component<{ inert?: boolean; tabindex?: number }> | null;
   readonly compileDiscoveryCard: Component<{ onopen: () => void }> | null;
   readonly storyboardMenuItem: Component<{ onclose: () => void }> | null;
   settingsSection(): Promise<Component> | null;
   nodeCue(id: string): PublishNodeCue | null;
   binderMenuItems(node: BinderNode): MenuItem[];
+  openSheet(): void;
   refresh(): void;
   start(): Promise<void>;
 }

@@ -213,6 +213,8 @@
   }
   .vessel {
     width: min(460px, 100%);
+    max-width: 100%;
+    min-width: 0;
   }
   h1 {
     margin: 0;
@@ -284,6 +286,7 @@
     margin-bottom: 10px;
   }
   .tpl-btn {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -332,6 +335,7 @@
   }
   .secondaries {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
   .secondary {
@@ -472,5 +476,23 @@
     margin: 0;
     font-size: 13px;
     color: var(--ink-3);
+  }
+  @media (max-width: 520px) {
+    .welcome {
+      padding: 32px 16px;
+    }
+    li button {
+      width: 100%;
+      margin: 0;
+      padding: 10px 8px;
+    }
+  }
+  @media (max-width: 390px) {
+    .tpl-row {
+      grid-template-columns: 1fr;
+    }
+    .line {
+      flex-wrap: wrap;
+    }
   }
 </style>

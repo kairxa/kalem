@@ -108,7 +108,10 @@
             data-kind={c.kind}
             aria-current={shownId === c.id ? 'true' : undefined}
             title={c.kind === 'smart' ? t('collections.smart') : t('collections.manual')}
-            onclick={() => board.open({ kind: 'collection', id: c.id })}
+            onclick={() => {
+              ui.closeNarrowContents();
+              board.open({ kind: 'collection', id: c.id });
+            }}
             onkeydown={(e) => onRowKey(e, c)}
             oncontextmenu={(e) => {
               e.preventDefault();

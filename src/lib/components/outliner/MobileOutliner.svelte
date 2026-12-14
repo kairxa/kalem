@@ -36,6 +36,7 @@
     onclearsort: () => void;
   } = $props();
 
+  const uid = $props.id();
   let expandedIds = $state.raw<ReadonlySet<string>>(new Set());
   let editing = $state<{ row: string; col: string } | null>(null);
   let addingIn = $state<string | null>(null);
@@ -241,7 +242,6 @@
             type="button"
             class="mo-open"
             data-testid="outliner-mobile-open"
-            aria-label={t('outliner.mobile.openScene', { title: node.title })}
             onclick={() => onopen(node.id)}
           >
             <span class="mo-title" data-testid="outliner-row-title">{node.title}</span>
@@ -281,8 +281,10 @@
             {#each drawerCols as col (col)}
               {@const isEditing = editing?.row === node.id && editing.col === col && editable(col)}
               {@const value = cellText(node, col)}
+              {@const lblId = `${uid}-lbl-${node.id}-${col}`}
+              {@const btnId = `${uid}-btn-${node.id}-${col}`}
               <div class="mo-field" data-testid="outliner-drawer-field" data-col={col}>
-                <span class="mo-flbl">{colName(col)}</span>
+                <span class="mo-flbl" id={lblId}>{colName(col)}</span>
                 <div class="mo-fval">
                   {#if isEditing}
                     <CellEditor
@@ -295,11 +297,12 @@
                   {:else}
                     <button
                       type="button"
+                      id={btnId}
                       class="mo-fbtn"
                       class:empty={col !== 'status' && col !== 'label' && !value}
                       data-testid="outliner-drawer-edit"
                       data-col={col}
-                      aria-label={t('outliner.mobile.editField', { field: colName(col), title: node.title })}
+                      aria-labelledby="{lblId} {btnId}"
                       onclick={() => startEdit(node.id, col)}
                     >
                       {#if col === 'status'}

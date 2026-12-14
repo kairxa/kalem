@@ -16,6 +16,7 @@ import { themes } from './themes.svelte';
 
 export type BoardViews = Record<string, Record<string, BoardView>>;
 export type OutlinerColumns = Record<string, string[]>;
+export type LastScenes = Record<string, string>;
 
 export type ThemeSetting = 'auto' | (string & {});
 export type Theme = 'dark' | 'light';
@@ -76,6 +77,7 @@ export interface Settings {
   showTargets: boolean;
   boardViews: BoardViews;
   outlinerColumns: OutlinerColumns;
+  lastSceneByProject: LastScenes;
   detailsOpen: boolean;
   editorFont: EditorFont;
   editorSize: number;
@@ -124,6 +126,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showTargets: true,
   boardViews: {},
   outlinerColumns: {},
+  lastSceneByProject: {},
   detailsOpen: false,
   ...TYPOGRAPHY_DEFAULTS,
   namesFilter: DEFAULT_NAMES_FILTER,
@@ -152,6 +155,8 @@ const isEditorFont = (v: unknown): v is EditorFont =>
   typeof v === 'string' && ((BUNDLED_FONTS as readonly string[]).includes(v) || /^system:\S.{0,199}$/s.test(v));
 const isColumns = (v: unknown): v is OutlinerColumns =>
   isRecord(v) && Object.values(v).every((cols) => Array.isArray(cols) && cols.every((c) => typeof c === 'string'));
+const isLastScenes = (v: unknown): v is LastScenes =>
+  isRecord(v) && Object.values(v).every((id) => typeof id === 'string' && id.length > 0);
 
 const isNamesFilter = (v: unknown): v is NamesFilterSetting =>
   isRecord(v) &&
@@ -182,6 +187,7 @@ const VALID: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
   showTargets: (v): v is boolean => typeof v === 'boolean',
   boardViews: isBoardViews,
   outlinerColumns: isColumns,
+  lastSceneByProject: isLastScenes,
   detailsOpen: (v): v is boolean => typeof v === 'boolean',
   editorFont: isEditorFont,
   editorSize: inRange(TYPE_RANGES.editorSize),
@@ -220,6 +226,7 @@ export class SettingsStore {
   showTargets = $state(DEFAULT_SETTINGS.showTargets);
   boardViews = $state.raw<BoardViews>(DEFAULT_SETTINGS.boardViews);
   outlinerColumns = $state.raw<OutlinerColumns>(DEFAULT_SETTINGS.outlinerColumns);
+  lastSceneByProject = $state.raw<LastScenes>(DEFAULT_SETTINGS.lastSceneByProject);
   detailsOpen = $state(DEFAULT_SETTINGS.detailsOpen);
   editorFont = $state<EditorFont>(DEFAULT_SETTINGS.editorFont);
   editorSize = $state(DEFAULT_SETTINGS.editorSize);
@@ -334,6 +341,15 @@ export class SettingsStore {
 
   setColumns(projectId: string, columns: string[]): void {
     this.set('outlinerColumns', { ...this.outlinerColumns, [projectId]: [...columns] });
+  }
+
+  lastScene(projectId: string): string | null {
+    return this.lastSceneByProject[projectId] ?? null;
+  }
+
+  setLastScene(projectId: string, sceneId: string): void {
+    if (this.lastScene(projectId) === sceneId) return;
+    this.set('lastSceneByProject', { ...this.lastSceneByProject, [projectId]: sceneId });
   }
 
   toggleContents(): void {

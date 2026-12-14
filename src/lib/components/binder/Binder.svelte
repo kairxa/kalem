@@ -137,7 +137,10 @@
 
   async function chooseOnBoard(id: string, node: NonNullable<ReturnType<typeof binder.find>>['node'], open: boolean) {
     binder.selectedId = id;
-    if (node.kind === 'folder') return board.open({ kind: 'folder', id });
+    if (node.kind === 'folder') {
+      ui.closeNarrowContents();
+      return board.open({ kind: 'folder', id });
+    }
     if (!open) return board.reveal(id);
     await binder.select(id, { holdInput: true });
     if (editorSession.activeId !== id && binder.selectedId !== id) return;
@@ -386,7 +389,7 @@
   }}
   onkeydown={(e) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    if (binder.renamingId || menuFor || trashMenuFor) return;
+    if (binder.renamingId || menuFor || trashMenuFor || ui.narrowContentsOpen || mobile.contentsOpen) return;
     if (!binder.selectedId) return;
     binder.selectedId = null;
     e.preventDefault();

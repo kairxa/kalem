@@ -13,6 +13,8 @@ class PublishCapabilities {
   storyboardItem = $state.raw<Component<{ onclose: () => void }> | null>(null);
   nodeCue: ((id: string) => PublishNodeCue | null) | null = null;
   binderMenu: ((node: BinderNode) => MenuItem[]) | null = null;
+  titlebarLabel: (() => string) | null = null;
+  openSheet: (() => void) | null = null;
   refresh: (() => void) | null = null;
   #asked = false;
 
@@ -37,6 +39,8 @@ class PublishCapabilities {
     this.storyboardItem = null;
     this.nodeCue = null;
     this.binderMenu = null;
+    this.titlebarLabel = null;
+    this.openSheet = null;
     this.refresh = null;
   }
 }

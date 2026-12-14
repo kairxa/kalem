@@ -76,7 +76,7 @@ describe('Android Help overrides', () => {
     expect(isNotYetPlace('corkboard', 'phone')).toBe(false);
     expect(isNotYetPlace('corkboard', 'tablet')).toBe(false);
     expect(showTargetFor('corkboard', 'phone').selector).toBe('[data-testid="corkboard"]');
-    expect(showTargetFor('corkboard', 'tablet').selector).toBe('[data-testid="view-tab-corkboard"]');
+    expect(showTargetFor('corkboard', 'tablet').selector).toBe('[data-testid="view-tab-board"]');
     expect(isNotYetPlace('history', 'phone')).toBe(false);
     expect(showTargetFor('history', 'phone').selector).toBe('[data-testid="history-view"]');
     expect(isNotYetPlace('names', 'phone')).toBe(false);

@@ -5,21 +5,22 @@
   import SearchPanel from '../components/search/SearchPanel.svelte';
   import Icon from '../components/ui/Icon.svelte';
   import { t, type MessageKey } from '../i18n';
+  import { codex } from '../stores/codex.svelte';
   import { editorSession } from '../stores/editorSession.svelte';
   import { project } from '../stores/project.svelte';
-  import { research } from '../stores/research.svelte';
   import { search } from '../stores/search.svelte';
-  import { ui, type TabView } from '../stores/ui.svelte';
+  import { activeRoom, type Room } from '../stores/spine';
+  import { ui, type SettingsPage } from '../stores/ui.svelte';
   import { mobile } from './hooks.svelte';
 
   let {
     onsettings,
-    onview,
+    onroom,
     oncloseSearch,
     onescapeSearch,
   }: {
-    onsettings: () => void;
-    onview: (view: TabView) => void;
+    onsettings: (page?: SettingsPage) => void;
+    onroom: (room: Room) => void;
     oncloseSearch: () => void;
     onescapeSearch: () => void;
   } = $props();
@@ -82,20 +83,16 @@
   let dragging = false;
   let opener: HTMLElement | null = null;
 
-  type PhoneRoom = TabView | 'plan' | 'names' | 'timeline' | 'codex' | 'research';
-
-  const PHONE_VIEWS: { id: PhoneRoom; label: MessageKey }[] = [
+  const PHONE_VIEWS: { id: Room; label: MessageKey }[] = [
     { id: 'write', label: 'view.write' },
-    { id: 'corkboard', label: 'view.corkboard' },
-    { id: 'plan', label: 'plan.title' },
-    { id: 'history', label: 'view.history' },
-    { id: 'names', label: 'names.title' },
-    { id: 'research', label: 'research.title' },
-    { id: 'timeline', label: 'timeline.title' },
-    { id: 'codex', label: 'codex.title' },
+    { id: 'board', label: 'nav.board' },
     { id: 'plot', label: 'view.plot' },
-    { id: 'outliner', label: 'view.outliner' },
+    { id: 'codex', label: 'codex.title' },
+    { id: 'history', label: 'view.history' },
   ];
+
+  const codexDesk = $derived(ui.view === 'write' && codex.isEntry(editorSession.activeId));
+  const currentRoom = $derived(activeRoom({ view: ui.view, codexDesk }));
 
   $effect(() => {
     if (mobile.contentsOpen) {
@@ -103,6 +100,8 @@
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       void tick().then(() => {
         const firstFocus =
+          sheetEl?.querySelector<HTMLElement>('[data-testid="mobile-view-row"] button[aria-current="page"]') ??
+          sheetEl?.querySelector<HTMLElement>('[data-testid="binder-node"]') ??
           sheetEl?.querySelector<HTMLElement>('[data-testid="mobile-search-toggle"]') ??
           sheetEl?.querySelector<HTMLElement>('button:not([disabled])');
         (firstFocus ?? sheetEl)?.focus({ preventScroll: true });
@@ -148,30 +147,11 @@
     }
   }
 
-  function chooseView(view: PhoneRoom): void {
+  function chooseRoom(room: Room): void {
     opener = null;
     mobile.closeContents();
     mobile.closeNotYet();
-    if (view === 'plan' || view === 'names' || view === 'codex') {
-      if (ui.view !== view) editorSession.cancelHeldInput();
-      ui.view = view;
-      return;
-    }
-    if (view === 'timeline') {
-      if (ui.view !== 'timeline') editorSession.cancelHeldInput();
-      ui.openTimeline();
-      return;
-    }
-    if (view === 'research') {
-      if (ui.view !== 'research') editorSession.cancelHeldInput();
-      if (!research.currentItem) {
-        const firstFile = research.items.find((i) => i.kind !== 'note');
-        if (firstFile) research.current = firstFile.path;
-      }
-      ui.view = 'research';
-      return;
-    }
-    onview(view);
+    onroom(room);
   }
 
   function openSnapshotFromContents(): void {
@@ -180,11 +160,11 @@
     ui.snapshotOpen = true;
   }
 
-  function openSettingsFromContents(): void {
+  function openSettingsFromContents(page?: SettingsPage): void {
     opener = null;
     mobile.settingsFromContents = true;
     mobile.closeContents();
-    onsettings();
+    onsettings(page);
   }
 
   function closeProject(): void {
@@ -268,26 +248,6 @@
         <button
           type="button"
           class="m-icon"
-          class:on={search.open}
-          aria-label={t('search.open')}
-          aria-pressed={search.open}
-          data-testid="mobile-search-toggle"
-          onclick={() => (search.open ? search.hide() : search.show())}
-        >
-          <Icon name="search" size={16} />
-        </button>
-        <button
-          type="button"
-          class="m-icon"
-          aria-label={t('settings.title')}
-          data-testid="settings-open"
-          onclick={openSettingsFromContents}
-        >
-          <Icon name="settings" size={16} />
-        </button>
-        <button
-          type="button"
-          class="m-icon"
           aria-label={t('mobile.closeSheet')}
           data-testid="mobile-contents-close"
           onclick={() => mobile.closeContents()}
@@ -309,13 +269,14 @@
         data-testid="mobile-view-row"
       >
         {#each PHONE_VIEWS as v (v.id)}
+          {@const on = currentRoom === v.id && !mobile.notYetView}
           <button
             type="button"
             class="m-vchip"
-            class:on={ui.view === v.id && !mobile.notYetView}
-            aria-current={ui.view === v.id && !mobile.notYetView ? 'page' : undefined}
+            class:on
+            aria-current={on ? 'page' : undefined}
             data-testid="view-tab-{v.id}"
-            onclick={() => chooseView(v.id)}
+            onclick={() => chooseRoom(v.id)}
           >
             {t(v.label)}
           </button>
@@ -354,6 +315,38 @@
         </div>
       {/if}
     </div>
+
+    <footer class="m-foot" data-testid="mobile-contents-footer">
+      <button
+        type="button"
+        class="m-foot-btn"
+        class:on={search.open}
+        aria-pressed={search.open}
+        data-testid="mobile-search-toggle"
+        onclick={() => (search.open ? search.hide() : search.show())}
+      >
+        <Icon name="search" size={15} />
+        <span>{t('search.title')}</span>
+      </button>
+      <button
+        type="button"
+        class="m-foot-btn"
+        data-testid="help-open"
+        onclick={() => openSettingsFromContents('help')}
+      >
+        <Icon name="help" size={15} />
+        <span>{t('settings.pageHelp')}</span>
+      </button>
+      <button
+        type="button"
+        class="m-foot-btn"
+        data-testid="settings-open"
+        onclick={() => openSettingsFromContents()}
+      >
+        <Icon name="settings" size={15} />
+        <span>{t('settings.title')}</span>
+      </button>
+    </footer>
   </div>
 {/if}
 
@@ -462,10 +455,6 @@
     display: grid;
     place-items: center;
     color: var(--ink-2);
-  }
-  .m-icon.on {
-    background: var(--bg-raise);
-    color: var(--ink);
   }
   .m-vrow {
     flex: none;
@@ -588,6 +577,44 @@
     color: var(--ink-2);
     border-radius: var(--radius-lg);
     text-align: left;
+  }
+  .m-foot {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px 8px;
+    border-top: 1px solid var(--line-soft);
+    background: var(--bg-rail);
+  }
+  .m-foot-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 6px;
+    border-radius: var(--radius-lg);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .m-foot-btn span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .m-foot-btn.on {
+    background: var(--bg-raise);
+    color: var(--ink);
+  }
+  @media (max-width: 340px) {
+    .m-foot-btn {
+      font-size: 11.5px;
+      gap: 4px;
+      padding: 0 4px;
+    }
   }
   @keyframes m-scrim-in {
     from { opacity: 0; }

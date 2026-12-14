@@ -6,7 +6,7 @@
   import { editorSession, SAVE_HINT } from '../../stores/editorSession.svelte';
   import { binder } from '../../stores/binder.svelte';
   import { collections } from '../../stores/collections.svelte';
-  import { deskRoom, wideDesk } from '../../stores/media.svelte';
+  import { deskRoom, wideDesk, wideHeader } from '../../stores/media.svelte';
   import { project } from '../../stores/project.svelte';
   import { clip, research } from '../../stores/research.svelte';
   import { revision } from '../../stores/revision.svelte';
@@ -37,18 +37,23 @@
   } = $props();
 
   const formatShown = $derived(!!project.info && ui.view === 'write' && !!editorSession.activeId && !ui.focus);
+  const compactBar = $derived(!!project.info && !ui.focus && !wideHeader.matches && !isMobileOs());
   const sceneAt = $derived(formatShown && (!wideDesk.matches || deskRoom.tight) && editorSession.activeId ? binder.find(editorSession.activeId) : null);
   const revInBar = $derived(sceneAt?.node.kind === 'doc');
   let formatOpen = $state(false);
   let formatBtn = $state<HTMLButtonElement>();
   let projectMenuOpen = $state(false);
   let projectBtn = $state<HTMLButtonElement>();
+  let moreBtn = $state<HTMLButtonElement>();
 
   $effect(() => {
     if (!formatShown) formatOpen = false;
   });
   $effect(() => {
     if (!project.info || ui.focus || otherModal) projectMenuOpen = false;
+  });
+  $effect(() => {
+    if (!compactBar || otherModal) ui.titlebarMoreOpen = false;
   });
 
   function onGear(e: MouseEvent) {
@@ -77,6 +82,54 @@
       run: () => void project.close(),
     },
   ];
+
+  const moreMenuItems = (): MenuItem[] => {
+    const items: MenuItem[] = [];
+    if (formatShown) {
+      items.push({
+        id: 'format',
+        label: t('format.title'),
+        testid: 'titlebar-more-format',
+        run: () => {
+          ui.titlebarMoreOpen = false;
+          formatOpen = true;
+        },
+      });
+    }
+    if (project.info && !ui.focus && !isMobileOs()) {
+      if (publishHooks.isLinked) {
+        items.push({
+          id: 'publish',
+          label: publishHooks.titlebarLabel ?? publishHooks.settingsLabel ?? 'Publish',
+          testid: 'titlebar-more-publish',
+          run: () => {
+            publishHooks.openSheet();
+          },
+        });
+      }
+      items.push({
+        id: 'compile',
+        label: t('compile.open'),
+        testid: 'titlebar-more-compile',
+        run: () => oncompile?.(),
+      });
+    }
+    if (project.info) {
+      items.push({
+        id: 'focus',
+        label: t('focus.label'),
+        testid: 'titlebar-more-focus',
+        run: () => onfocus?.(),
+      });
+    }
+    items.push({
+      id: 'help',
+      label: t('help.open'),
+      testid: 'titlebar-more-help',
+      run: () => onhelp?.(),
+    });
+    return items;
+  };
 
   const otherModal = $derived(
     ui.snapshotOpen ||
@@ -143,7 +196,7 @@
   const maxLabel = $derived(t(maximized ? 'window.restore' : 'window.maximize'));
 </script>
 
-<header class="titlebar" data-tauri-drag-region="deep" data-testid="titlebar" data-chrome="bar">
+<header class="titlebar" class:menu-open={projectMenuOpen || ui.titlebarMoreOpen || formatOpen} data-tauri-drag-region="deep" data-testid="titlebar" data-chrome="bar">
   <div class="lead" class:has-rev={revInBar} data-tauri-drag-region="deep" inert={ui.focus}>
     <div class="titles" data-tauri-drag-region="deep">
       <div class="mark">Kalem<b>.</b></div>
@@ -178,7 +231,13 @@
               aria-haspopup="menu"
               aria-expanded={projectMenuOpen}
               onmousedown={keepSheetFocus}
-              onclick={(e) => void runTool(e, () => (projectMenuOpen = !projectMenuOpen))}
+              onclick={(e) =>
+                void runTool(e, () => {
+                  const next = !projectMenuOpen;
+                  if (next) ui.closeNarrowContents();
+                  projectMenuOpen = next;
+                })
+              }
             >
               <strong>{project.info.title}</strong><Icon name="chev" size={10} class="book-chev" />
             </button>
@@ -232,86 +291,135 @@
         <span class="rev"><RevisionPill testid="titlebar-revision" scene={!sceneAt.inTrash} inert={otherModal}
           beforeOpen={ui.settingsOpen ? closeSettings : undefined} compact /></span>
       {/if}
-      {#if formatShown}
+      {#if compactBar}
         <span class="menu-wrap">
           <button
+            type="button"
             class="tb-icon"
-            bind:this={formatBtn}
-            data-testid="format-menu-open"
+            bind:this={moreBtn}
+            data-testid="titlebar-more"
             inert={otherModal}
             tabindex={ui.settingsOpen ? -1 : undefined}
-            title={t('format.menuOpen')}
-            aria-label={t('format.menuOpen')}
+            title={t('titlebar.more')}
+            aria-label={t('titlebar.more')}
             aria-haspopup="menu"
-            aria-expanded={formatOpen}
+            aria-expanded={ui.titlebarMoreOpen}
             onmousedown={keepSheetFocus}
-            onclick={(e) => void runTool(e, () => (formatOpen = !formatOpen))}
+            onclick={(e) =>
+              void runTool(e, () => {
+                const next = !ui.titlebarMoreOpen;
+                if (next) ui.closeNarrowContents();
+                ui.titlebarMoreOpen = next;
+              })
+            }
           >
-            <Icon name="format" size={15} />
+            <Icon name="more" size={15} />
           </button>
-          {#if formatOpen}
+          {#if ui.titlebarMoreOpen}
+            <RowMenu
+              label={t('titlebar.more')}
+              testid="titlebar-more-menu"
+              items={moreMenuItems()}
+              onclose={() => {
+                ui.titlebarMoreOpen = false;
+                moreBtn?.focus();
+              }}
+            />
+          {/if}
+          {#if formatOpen && formatShown}
             <RowMenu
               label={t('format.title')}
               testid="format-menu"
               items={formatMenuItems(editorView, { before: (view) => view.focus(), groups: FORMAT_MENU })}
               onclose={() => {
                 formatOpen = false;
-                formatBtn?.focus();
+                moreBtn?.focus();
               }}
             />
           {/if}
         </span>
-      {/if}
-      {#if project.info && !ui.focus && !isMobileOs()}
-        {#if publishHooks.titlebarButton}
-          {@const PublishBtn = publishHooks.titlebarButton}
-          <PublishBtn inert={otherModal} tabindex={ui.settingsOpen ? -1 : undefined} />
+      {:else}
+        {#if formatShown}
+          <span class="menu-wrap">
+            <button
+              class="tb-icon"
+              bind:this={formatBtn}
+              data-testid="format-menu-open"
+              inert={otherModal}
+              tabindex={ui.settingsOpen ? -1 : undefined}
+              title={t('format.menuOpen')}
+              aria-label={t('format.menuOpen')}
+              aria-haspopup="menu"
+              aria-expanded={formatOpen}
+              onmousedown={keepSheetFocus}
+              onclick={(e) => void runTool(e, () => (formatOpen = !formatOpen))}
+            >
+              <Icon name="format" size={15} />
+            </button>
+            {#if formatOpen}
+              <RowMenu
+                label={t('format.title')}
+                testid="format-menu"
+                items={formatMenuItems(editorView, { before: (view) => view.focus(), groups: FORMAT_MENU })}
+                onclose={() => {
+                  formatOpen = false;
+                  formatBtn?.focus();
+                }}
+              />
+            {/if}
+          </span>
+        {/if}
+        {#if project.info && !ui.focus && !isMobileOs()}
+          {#if publishHooks.titlebarButton}
+            {@const PublishBtn = publishHooks.titlebarButton}
+            <PublishBtn inert={otherModal} tabindex={ui.settingsOpen ? -1 : undefined} />
+          {/if}
+          <button
+            class="tb-btn compile"
+            data-testid="compile-open"
+            inert={otherModal}
+            tabindex={ui.settingsOpen ? -1 : undefined}
+            title={t('compile.open')}
+            aria-label={t('compile.open')}
+            aria-haspopup="dialog"
+            aria-expanded={ui.compileOpen}
+            onmousedown={keepSheetFocus}
+            onclick={(e) => void runTool(e, () => oncompile?.())}
+          >
+            <Icon name="compile" size={14} /><span class="txt">{t('compile.open')}</span>
+          </button>
+        {/if}
+        {#if project.info}
+          <button
+            class="tb-icon"
+            data-testid="focus-toggle"
+            inert={otherModal}
+            tabindex={ui.settingsOpen ? -1 : undefined}
+            title={t('focus.toggle')}
+            aria-label={t('focus.toggle')}
+            aria-pressed={ui.focus}
+            onmousedown={keepSheetFocus}
+            onclick={(e) => void runTool(e, () => onfocus?.())}
+          >
+            <Icon name="focus" size={15} />
+          </button>
         {/if}
         <button
-          class="tb-btn compile"
-          data-testid="compile-open"
-          inert={otherModal}
-          tabindex={ui.settingsOpen ? -1 : undefined}
-          title={t('compile.open')}
-          aria-label={t('compile.open')}
-          aria-haspopup="dialog"
-          aria-expanded={ui.compileOpen}
-          onmousedown={keepSheetFocus}
-          onclick={(e) => void runTool(e, () => oncompile?.())}
-        >
-          <Icon name="compile" size={14} /><span class="txt">{t('compile.open')}</span>
-        </button>
-      {/if}
-      {#if project.info}
-        <button
           class="tb-icon"
-          data-testid="focus-toggle"
+          data-testid="help-open"
           inert={otherModal}
           tabindex={ui.settingsOpen ? -1 : undefined}
-          title={t('focus.toggle')}
-          aria-label={t('focus.toggle')}
-          aria-pressed={ui.focus}
+          title={t('help.openKey')}
+          aria-label={t('help.open')}
+          aria-keyshortcuts="F1"
+          aria-haspopup="dialog"
+          aria-expanded={ui.settingsOpen && ui.settingsPage === 'help'}
           onmousedown={keepSheetFocus}
-          onclick={(e) => void runTool(e, () => onfocus?.())}
+          onclick={onHelp}
         >
-          <Icon name="focus" size={15} />
+          <Icon name="help" size={15} />
         </button>
       {/if}
-      <button
-        class="tb-icon"
-        data-testid="help-open"
-        inert={otherModal}
-        tabindex={ui.settingsOpen ? -1 : undefined}
-        title={t('help.openKey')}
-        aria-label={t('help.open')}
-        aria-keyshortcuts="F1"
-        aria-haspopup="dialog"
-        aria-expanded={ui.settingsOpen && ui.settingsPage === 'help'}
-        onmousedown={keepSheetFocus}
-        onclick={onHelp}
-      >
-        <Icon name="help" size={15} />
-      </button>
       <button
         class="tb-icon"
         data-testid="settings-open"
@@ -368,6 +476,10 @@
     transition:
       background-color 0.45s var(--ease),
       border-color 0.45s var(--ease);
+  }
+  .titlebar.menu-open,
+  .titlebar:has([aria-expanded='true']) {
+    z-index: 38;
   }
   .lead {
     flex: 1;

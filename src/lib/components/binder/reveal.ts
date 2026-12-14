@@ -1,5 +1,6 @@
 import { tick } from 'svelte';
 import { binder } from '../../stores/binder.svelte';
+import { besideRoom } from '../../stores/media.svelte';
 import { search } from '../../stores/search.svelte';
 import { settings } from '../../stores/settings.svelte';
 import { mobile } from '../../mobile/hooks.svelte';
@@ -12,6 +13,8 @@ async function showContents(): Promise<HTMLElement | null> {
   search.hide();
   if (mobile.isCompact) {
     if (!mobile.contentsOpen) mobile.openContents();
+  } else if (!besideRoom.matches) {
+    ui.narrowContentsOpen = true;
   } else if (!settings.contentsOpen) {
     settings.set('contentsOpen', true);
   }

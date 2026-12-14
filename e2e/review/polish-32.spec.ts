@@ -6,7 +6,7 @@ import { SAMPLE_COLLECTIONS } from '../../src/dev/mock-backend';
 import { expect, test } from '../fixtures';
 import { axe } from '../helpers/axe';
 import { mock } from '../helpers/ipc';
-import { openMobileSample, openMobileScene } from '../helpers/mobile';
+import { openMobileSample, openMobileScene, openMobileView } from '../helpers/mobile';
 import { pickOption } from '../helpers/select';
 import { openCardMenu, openSample, openScene, settled, showView } from '../helpers/ui';
 import { reviewOutput } from './shot';
@@ -398,7 +398,7 @@ test.describe('Issue #32: Tablet portrait (825x1318)', () => {
     await expect(page.locator('html')).toHaveAttribute('data-platform', 'android');
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet');
     await openMobileScene(page, 'Lanterns on the Water');
-    await page.getByTestId('view-tab-corkboard').tap();
+    await openMobileView(page, 'corkboard');
     await expect(u.corkboard).toBeVisible();
     await expect(u.cards).toHaveCount(5);
     await capture(page, 'polish-32-corkboard-tablet-port');

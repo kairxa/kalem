@@ -294,8 +294,8 @@
    "where": "Corkboard or Outliner view",
    "keys": "Ctrl 2",
    "android": {
-    "a": "Open Corkboard for index cards or Outliner for a compact chapter-and-scene list, from Contents on a phone or from the bottom bar on a tablet. Tap a scene to write it, or expand a row in Outliner to edit its synopsis and fields.",
-    "where": "Phone: Contents › Corkboard or Outliner; Tablet: bottom bar › Corkboard or Outliner",
+    "a": "Open Board from Contents on a phone or from the bottom bar on a tablet, then switch between Corkboard for index cards and Outliner for a compact chapter-and-scene list. Tap a scene to write it, or expand a row in Outliner to edit its synopsis and fields.",
+    "where": "Phone: Contents › Board (Corkboard / Outliner); Tablet: bottom bar › Board",
     "keys": ""
    }
   },
@@ -305,8 +305,8 @@
    "where": "Tampilan Papan atau Kerangka",
    "keys": "Ctrl 2",
    "android": {
-    "a": "Buka Papan untuk kartu indeks atau Kerangka untuk daftar bab dan adegan yang ringkas, dari Daftar Isi di ponsel atau dari bilah bawah di tablet. Ketuk adegan untuk menulisnya, atau bentangkan baris di Kerangka untuk mengubah sinopsis dan kolomnya.",
-    "where": "Ponsel: Daftar Isi › Papan atau Kerangka; Tablet: bilah bawah › Papan atau Kerangka",
+    "a": "Buka Susun dari Daftar Isi di ponsel atau dari bilah bawah di tablet, lalu pindah antara Papan untuk kartu indeks dan Kerangka untuk daftar bab dan adegan yang ringkas. Ketuk adegan untuk menulisnya, atau bentangkan baris di Kerangka untuk mengubah sinopsis dan kolomnya.",
+    "where": "Ponsel: Daftar Isi › Susun (Papan / Kerangka); Tablet: bilah bawah › Susun",
     "keys": ""
    }
   }
@@ -346,8 +346,8 @@
    "where": "Codex: Cast & world, Family tree, or Pin-board; or select text, then Create Codex entry",
    "keys": "Ctrl Shift E",
    "android": {
-    "a": "Open Contents at the bottom left and tap the grid button or New under Codex, or select a name in your scene and choose Create Codex entry in the bottom bar. Open any entry to add a portrait and adjust its framing, or switch tabs to view Family tree and Pin-board.",
-    "where": "Contents: Codex (Cast & world, Family tree, Pin-board); or select text in the scene",
+    "a": "Tap Codex in the bottom bar (or open Contents and tap New under Codex), or select a name in your scene and choose Create Codex entry in the bottom bar. Open any entry to add a portrait and adjust its framing, or switch at the top to view Family tree, Pin-board, and Names.",
+    "where": "Bottom bar: Codex (Cast & world · Family tree · Pin-board · Names); or select text in the scene",
     "keys": ""
    }
   },
@@ -357,8 +357,8 @@
    "where": "Kodeks: Tokoh & dunia, Silsilah, atau Papan pin; atau pilih teks, lalu Buat entri Kodeks",
    "keys": "Ctrl Shift E",
    "android": {
-    "a": "Buka Daftar Isi di kiri bawah lalu ketuk tombol kisi atau Baru di bawah Kodeks, atau pilih nama di adeganmu lalu pilih Buat entri Kodeks di bilah bawah. Buka entri mana saja untuk menambahkan potret dan mengatur bingkainya, atau pindah tab untuk melihat Silsilah dan Papan pin.",
-    "where": "Daftar Isi: Kodeks (Tokoh & dunia, Silsilah, Papan pin); atau pilih teks di adegan",
+    "a": "Ketuk Kodeks di bilah bawah (atau buka Daftar Isi lalu ketuk Baru di bawah Kodeks), atau pilih nama di adeganmu lalu pilih Buat entri Kodeks di bilah bawah. Buka entri mana saja untuk menambahkan potret dan mengatur bingkainya, atau pindah di bagian atas untuk melihat Silsilah, Papan pin, dan Nama.",
+    "where": "Bilah bawah: Kodeks (Tokoh & dunia · Silsilah · Papan pin · Nama); atau pilih teks di adegan",
     "keys": ""
    }
   }
@@ -397,8 +397,8 @@
    "where": "Codex: Name generator",
    "keys": "",
    "android": {
-    "a": "Open Names from Contents (or under Codex) on a phone, or from the bottom bar on a tablet, pick the cultures you like, and tap a name to copy, shortlist, or turn it into a Codex entry.",
-    "where": "Contents: Names (or under Codex); Tablet: bottom bar › Names"
+    "a": "Tap Codex in the bottom bar and switch to Names at the top (or tap Names under Codex in Contents), pick the cultures you like, and tap a name to copy, shortlist, or turn it into a Codex entry.",
+    "where": "Bottom bar: Codex › Names (or Contents › Codex › Names)"
    }
   },
   "id": {
@@ -407,8 +407,8 @@
    "where": "Kodeks: Pembuat nama",
    "keys": "",
    "android": {
-    "a": "Buka Nama dari Daftar Isi (atau di bawah Kodeks) di ponsel, atau dari bilah bawah di tablet, pilih budaya yang kamu suka, lalu ketuk nama untuk menyalin, menandai, atau menjadikannya entri Kodeks.",
-    "where": "Daftar Isi: Nama (atau di bawah Kodeks); Tablet: bilah bawah › Nama"
+    "a": "Ketuk Kodeks di bilah bawah lalu pindah ke Nama di bagian atas (atau ketuk Nama di bawah Kodeks dalam Daftar Isi), pilih budaya yang kamu suka, lalu ketuk nama untuk menyalin, menandai, atau menjadikannya entri Kodeks.",
+    "where": "Bilah bawah: Kodeks › Nama (atau Daftar Isi › Kodeks › Nama)"
    }
   }
  },
@@ -606,8 +606,8 @@
    "where": "Plot: Grid · Plan · Timeline; or Or start with one sentence",
    "keys": "P",
    "android": {
-    "a": "Open Plan from Contents on a phone, or from the bottom bar on a tablet, for seven steps from One sentence to Scene notes.",
-    "where": "Phone: Contents › Plan; Tablet: bottom bar › Plan"
+    "a": "Open Plot from Contents on a phone or from the bottom bar on a tablet, then switch to Plan at the top for seven steps from One sentence to Scene notes.",
+    "where": "Plot: Grid · Plan · Timeline"
    }
   },
   "id": {
@@ -616,8 +616,8 @@
    "where": "Alur: Tabel · Rencana · Lini masa; atau Atau mulai dari satu kalimat",
    "keys": "P",
    "android": {
-    "a": "Buka Rencana dari Daftar Isi di ponsel, atau dari bilah bawah di tablet, untuk tujuh langkah dari Satu kalimat sampai Catatan adegan.",
-    "where": "Ponsel: Daftar Isi › Rencana; Tablet: bilah bawah › Rencana"
+    "a": "Buka Alur dari Daftar Isi di ponsel atau dari bilah bawah di tablet, lalu pindah ke Rencana di bagian atas untuk tujuh langkah dari Satu kalimat sampai Catatan adegan.",
+    "where": "Alur: Tabel · Rencana · Lini masa"
    }
   }
  },
@@ -631,8 +631,8 @@
    "where": "Plot: Grid · Plan · Timeline",
    "keys": "Ctrl Shift T",
    "android": {
-    "a": "Open the Timeline from the bottom bar. On a phone the scenes run down a rail by story time; tap one to set its year, month, day, and time in the sheet. On a tablet, the Margin slides in from the right, and close markers on the Horizon gather under a numbered button that opens a picker.",
-    "where": "Bottom bar: Timeline"
+    "a": "Open Plot from Contents on a phone or from the bottom bar on a tablet, then switch to Timeline at the top. On a phone the scenes run down a rail by story time; tap one to set its year, month, day, and time in the sheet. On a tablet, the Margin slides in from the right, and close markers on the Horizon gather under a numbered button that opens a picker.",
+    "where": "Plot: Grid · Plan · Timeline"
    }
   },
   "id": {
@@ -641,8 +641,8 @@
    "where": "Alur: Tabel · Rencana · Lini masa",
    "keys": "Ctrl Shift T",
    "android": {
-    "a": "Buka Lini masa dari bilah bawah. Di ponsel, adegan berjajar di rel menurut waktu cerita; ketuk salah satunya untuk mengatur tahun, bulan, tanggal, dan jamnya di lembar bawah. Di tablet, Margin muncul dari kanan, dan penanda yang berdekatan di Cakrawala menyatu ke tombol bernomor untuk membuka daftar pilihan.",
-    "where": "Bilah bawah: Lini masa"
+    "a": "Buka Alur dari Daftar Isi di ponsel atau dari bilah bawah di tablet, lalu pindah ke Lini masa di bagian atas. Di ponsel, adegan berjajar di rel menurut waktu cerita; ketuk salah satunya untuk mengatur tahun, bulan, tanggal, dan jamnya di lembar bawah. Di tablet, Margin muncul dari kanan, dan penanda yang berdekatan di Cakrawala menyatu ke tombol bernomor untuk membuka daftar pilihan.",
+    "where": "Alur: Tabel · Rencana · Lini masa"
    }
   }
  },

@@ -52,6 +52,8 @@ export async function startPublishRuntime(caps: typeof PublishCapabilitiesType):
   caps.storyboardItem = PublishStoryboardMenuItem as Component<{ onclose: () => void }>;
   caps.nodeCue = (id: string) => publishStore.nodeCue(id);
   caps.binderMenu = binderItemsFor;
+  caps.titlebarLabel = () => tp('publish.titlebar.label');
+  caps.openSheet = () => publishStore.openSheet();
   caps.refresh = () => publishStore.onProjectChanged();
   $effect.root(() => {
     $effect(() => {

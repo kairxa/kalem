@@ -30,6 +30,7 @@
   import { codex } from './lib/stores/codex.svelte';
   import { collections } from './lib/stores/collections.svelte';
   import { project } from './lib/stores/project.svelte';
+  import { besideRoom } from './lib/stores/media.svelte';
   import { packs } from './lib/stores/packs.svelte';
   import { conflicts } from './lib/stores/conflicts.svelte';
   import { history } from './lib/stores/history.svelte';
@@ -38,7 +39,19 @@
   import { search } from './lib/stores/search.svelte';
   import { settings } from './lib/stores/settings.svelte';
   import { themes } from './lib/stores/themes.svelte';
-  import { dispatchRoom, isEditableTarget, isLocalQuestionOwner, leaveCodexEntry, rememberActiveScene, resetLastScene, syncRoomSubs } from './lib/app/navigation';
+  import {
+    dismissNarrowContents,
+    dispatchRoom,
+    handleEscapeKey,
+    hasNonSettingsModal,
+    isEditableTarget,
+    isLocalQuestionOwner,
+    leaveCodexEntry,
+    rememberActiveScene,
+    resetLastScene,
+    syncRoomSubs,
+    toggleContentsShortcut,
+  } from './lib/app/navigation';
   import { matchGlobalShortcut, type GlobalShortcut } from './lib/app/shortcuts';
   import type { Room } from './lib/stores/spine';
   import { ui, type SettingsPage, type TabView } from './lib/stores/ui.svelte';
@@ -189,7 +202,8 @@
   editorMode.isComic = (id) =>
     untrack(() => Boolean(id && binder.find(id)?.node.doc_type === 'comic'));
 
-  const contentsOpen = $derived(!!project.info && settings.contentsOpen);
+  const narrowContents = $derived(!mobile.isCompact && !besideRoom.matches);
+  const contentsOpen = $derived(!!project.info && (narrowContents ? ui.narrowContentsOpen : settings.contentsOpen));
   const focus = $derived(ui.focus && !!project.info);
   const activeDocType = $derived(
     editorSession.activeId ? (binder.find(editorSession.activeId)?.node.doc_type ?? null) : null,
@@ -233,21 +247,25 @@
     publishHooks.refresh();
   });
 
-  const nonSettingsModal = () =>
-    ui.snapshotOpen || !!collections.editing || !!ui.templatePicker || ui.compileOpen || ui.publishOpen || !!ui.confirm || ui.importOpen || clip.open || !!revision.compare || !!ui.familyPanel || ui.reportOpen || !!ui.codexKindSheet || ui.hasViewModal;
+  const nonSettingsModal = () => hasNonSettingsModal();
   const modal = () => ui.settingsOpen || nonSettingsModal();
 
   $effect(() => {
     void project.session;
     resetLastScene();
+    ui.narrowContentsOpen = false;
   });
   $effect(() => {
-    rememberActiveScene();
+    if (!narrowContents && ui.narrowContentsOpen) ui.narrowContentsOpen = false;
+  });
+  $effect(() => {
+    rememberActiveScene(project.info?.id ?? null);
     syncRoomSubs();
   });
 
   async function showView(view: TabView) {
     if (!project.info || modal() || ui.focus) return;
+    if (narrowContents) ui.closeNarrowContents();
     if (mobile.notYetView) mobile.closeNotYet();
     if (ui.view !== view) editorSession.cancelHeldInput();
     if (view === 'plot') {
@@ -280,6 +298,7 @@
 
   async function setFocus(on: boolean) {
     if (on === ui.focus || (on && !project.info) || modal()) return;
+    if (on && narrowContents) ui.closeNarrowContents();
     if (on && ui.view !== 'write') ui.view = 'write';
     ui.setFocus(on);
     settling = true;
@@ -306,6 +325,7 @@
 
   function openTimeline() {
     if (!project.info || modal() || ui.focus) return;
+    if (narrowContents) ui.closeNarrowContents();
     if (mobile.notYetView) mobile.closeNotYet();
     if (ui.view !== 'timeline') editorSession.cancelHeldInput();
     ui.openTimeline();
@@ -318,7 +338,8 @@
       search.show();
       return;
     }
-    if (!settings.contentsOpen) settings.set('contentsOpen', true);
+    if (narrowContents) ui.narrowContentsOpen = true;
+    else if (!settings.contentsOpen) settings.set('contentsOpen', true);
     search.show();
   }
 
@@ -364,46 +385,6 @@
     ui.settingsOpen = true;
   }
 
-  function toggleContentsFromShortcut(e: KeyboardEvent) {
-    if (!project.info || ui.focus) return;
-    e.preventDefault();
-    if (mobile.isCompact) {
-      if (mobile.contentsOpen) mobile.closeContents();
-      else mobile.openContents('manuscript');
-      return;
-    }
-    const wasOpen = settings.contentsOpen;
-    settings.toggleContents();
-    if (wasOpen && document.getElementById('contents')?.contains(document.activeElement)) {
-      if (isBoardView(ui.view) || ui.view === 'plot' || ui.view === 'plan' || ui.view === 'timeline') giveKeysToView();
-      else editorSession.focus();
-    }
-  }
-
-  function handleEscapeShortcut(e: KeyboardEvent) {
-    if (!e.defaultPrevented && ui.view === 'write' && ui.comicDialogClose) {
-      e.preventDefault();
-      ui.comicDialogClose();
-      return;
-    }
-    if (ui.settingsOpen && !nonSettingsModal()) {
-      if (!e.defaultPrevented) {
-        e.preventDefault();
-        void closeSettings();
-      }
-      return;
-    }
-    if (!e.defaultPrevented && !nonSettingsModal() && ui.view === 'write' && ui.comicReadExit) {
-      e.preventDefault();
-      ui.comicReadExit();
-      return;
-    }
-    if (ui.focus && !e.defaultPrevented) {
-      e.preventDefault();
-      void setFocus(false);
-    }
-  }
-
   function handleQuestionHelp(e: KeyboardEvent): void {
     if (e.defaultPrevented || nonSettingsModal() || isEditableTarget(e.target) || isLocalQuestionOwner()) return;
     e.preventDefault();
@@ -429,8 +410,8 @@
     if (s.kind === 'help' && s.via === 'question') return handleQuestionHelp(e);
     if (nonSettingsModal() && s.modalBlocked) return e.preventDefault();
     if (ui.settingsOpen && s.settingsBlocked) return e.preventDefault();
-    if (s.kind === 'contents') return toggleContentsFromShortcut(e);
-    if (s.kind === 'escape') return handleEscapeShortcut(e);
+    if (s.kind === 'contents') return toggleContentsShortcut(e, { hasProject: !!project.info, narrowContents, contentsOpen, giveKeysToView });
+    if (s.kind === 'escape') return handleEscapeKey(e, { narrowContents, closeSettings, exitFocus: () => setFocus(false), giveKeysToView });
     e.preventDefault();
     runShortcut(s);
   }
@@ -554,7 +535,9 @@
 <div
   class="app"
   class:has-project={!!project.info}
-  class:contents-open={contentsOpen}
+  class:contents-open={contentsOpen && !narrowContents}
+  class:narrow-contents={narrowContents}
+  class:narrow-contents-open={narrowContents && contentsOpen}
   class:settling
   data-view={ui.view}
   data-focus={focus ? 'true' : 'false'}
@@ -568,17 +551,53 @@
   {/if}
   <div class="main">
     {#if project.info && !mobile.isCompact}
-      <Spine inert={modal()} onroom={(r) => void openRoom(r)} />
-      <nav class="drawer" id="contents" aria-label={t('binder.contents')} data-testid="contents" data-chrome="contents" inert={!contentsOpen || focus}>
+      <Spine
+        inert={modal()}
+        {contentsOpen}
+        ontoggleContents={() => {
+          if (!narrowContents) return settings.toggleContents();
+          if (ui.narrowContentsOpen && search.open) return search.hide();
+          if (!ui.narrowContentsOpen && search.open) search.hide();
+          ui.narrowContentsOpen = !ui.narrowContentsOpen;
+        }}
+        onsearch={openSearch}
+        onroom={(r) => {
+          if (narrowContents) ui.closeNarrowContents();
+          void openRoom(r);
+        }}
+      />
+      {#if narrowContents && contentsOpen && !focus}
+        <div class="drawer-scrim" role="presentation" data-testid="narrow-contents-scrim" onclick={() => dismissNarrowContents(giveKeysToView)}></div>
+      {/if}
+      <nav class="drawer" class:overlay={narrowContents} id="contents" aria-label={t('binder.contents')} data-testid="contents" data-chrome="contents" inert={!contentsOpen || focus || modal()}>
         <div class="drawer-in" class:away={search.open} inert={search.open} data-sortable-scroll use:contentsSection>
-          <Binder onopen={() => editorSession.focus()} />
+          <Binder
+            onopen={() => {
+              if (narrowContents && ui.narrowContentsOpen) {
+                ui.closeNarrowContents();
+                void tick().then(() => editorSession.focus());
+                return;
+              }
+              editorSession.focus();
+            }}
+          />
         </div>
         <div class="drawer-in drawer-search" class:away={!search.open} inert={!search.open}>
-          <SearchPanel onclose={closeSearch} onescape={giveKeysToView} />
+          <SearchPanel
+            onclose={closeSearch}
+            onescape={() => {
+              if (narrowContents && ui.narrowContentsOpen) {
+                search.hide();
+                void tick().then(() => document.querySelector<HTMLElement>('#contents [data-testid="binder-node"]')?.focus());
+                return;
+              }
+              giveKeysToView();
+            }}
+          />
         </div>
       </nav>
     {/if}
-    <main class="desk" data-page inert={!!mobile.commentComposer || (mobile.isCompact && ((mobile.marginOpen && !mobile.marginDocked) || mobile.contentsOpen || !!mobile.codexCard))}>
+    <main class="desk" data-page inert={(narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (mobile.isCompact && ((mobile.marginOpen && !mobile.marginDocked) || mobile.contentsOpen || !!mobile.codexCard))}>
       <Write visible={ui.view === 'write'} />
       {#if ui.view === 'corkboard' && project.info}
         <Corkboard />
@@ -631,9 +650,9 @@
     {@const MobileShell = mobile.Shell}
     <MobileShell
       syncPill={capabilities.pill}
-      onsettings={() => openSettings()}
+      onsettings={(page) => openSettings(page)}
       onfocus={() => void setFocus(!ui.focus)}
-      onview={(v) => void showView(v)}
+      onroom={(r) => openRoom(r)}
       oncloseSearch={closeSearch}
       onescapeSearch={giveKeysToView}
     />
@@ -752,8 +771,37 @@
     z-index: 2;
     box-shadow: 12px 0 32px -24px var(--shadow);
   }
-  .app:not(.contents-open) .drawer {
+  .app:not(.contents-open):not(.narrow-contents-open) .drawer {
     border-right-color: transparent;
+  }
+  .drawer-scrim {
+    position: fixed;
+    inset: var(--titlebar-h) 0 0 var(--spine-w);
+    z-index: 19;
+    background: color-mix(in srgb, var(--bg) 45%, transparent);
+  }
+  .drawer.overlay {
+    position: fixed;
+    top: var(--titlebar-h);
+    bottom: 0;
+    left: var(--spine-w);
+    width: min(var(--sheet-w), calc(100vw - var(--spine-w)));
+    z-index: 20;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.22s var(--ease),
+      visibility 0s 0.22s;
+  }
+  .narrow-contents-open .drawer.overlay {
+    transform: translateX(0);
+    visibility: visible;
+    transition:
+      transform 0.22s var(--ease),
+      visibility 0s;
+  }
+  .drawer.overlay .drawer-in {
+    width: 100%;
   }
   .drawer-in {
     width: var(--sheet-w);
@@ -801,9 +849,17 @@
     transition: visibility 0s 0.45s;
   }
 
+  @media (max-width: 520px) {
+    :global(html:not([data-platform='android']):not([data-platform='ios'])) :global(.write .sheet) {
+      width: min(100% - 6px, var(--text-w));
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .app,
     .main,
+    .drawer.overlay,
+    .narrow-contents-open .drawer.overlay,
     .drawer-in,
     .drawer-in.away {
       transition: none;

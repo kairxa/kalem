@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { openMobileContents, openMobileSample, openMobileScene } from '../helpers/mobile';
+import { axe } from '../helpers/axe';
+import { openMobileContents, openMobileSample, openMobileScene, openMobileView } from '../helpers/mobile';
 
 type MobileWindow = Window & {
   __kalemAndroidBack?: {
@@ -155,8 +156,7 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
     const u = await openMobileSample(page);
     await openMobileScene(page, 'Platform at Dusk');
 
-    await openMobileContents(page);
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-outliner').click();
+    await openMobileView(page, 'outliner');
 
     await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
     await expect(page.getByTestId('outliner')).toBeVisible();
@@ -165,6 +165,7 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
     await expect(page.getByTestId('outliner-row').first()).toBeVisible();
     await expect(page.getByTestId('outliner-row-words').first()).toBeVisible();
     await expectNoHorizontalOverflow(page, '[data-testid="outliner"]');
+    expect(await axe(page, '[data-testid="outliner"]'), 'phone outliner collapsed axe').toEqual([]);
 
     const spineBox = await page.getByTestId('mobile-spine').boundingBox();
     const outlinerBox = await page.getByTestId('outliner').boundingBox();
@@ -178,6 +179,7 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
     await firstRow.getByTestId('outliner-row-expand').click();
     await expect(firstRow.getByTestId('outliner-row-drawer')).toBeVisible();
     await expectNoHorizontalOverflow(page, '[data-testid="outliner"]');
+    expect(await axe(page, '[data-testid="outliner"]'), 'phone outliner expanded axe').toEqual([]);
 
     const synEdit = firstRow.locator('[data-testid="outliner-drawer-edit"][data-col="synopsis"]');
     await synEdit.click();
@@ -226,8 +228,7 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
     await expect(u.editor).toBeVisible();
     await expect(u.sceneTitle).toHaveText('Platform at Dusk');
 
-    await openMobileContents(page);
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-outliner').click();
+    await openMobileView(page, 'outliner');
     await expect(page.getByTestId('outliner')).toBeVisible();
     expect(await pressBack(page)).toBe(true);
     await expect(u.app).toHaveAttribute('data-view', 'write');
@@ -243,8 +244,7 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
       ['outliner', 'Platform at Dusk'],
       ['history', 'Toko Alat Tulis Kisaragi'],
     ] as const) {
-      await openMobileContents(page);
-      await page.getByTestId('mobile-view-row').getByTestId(`view-tab-${tab}`).click();
+      await openMobileView(page, tab);
       await expect(u.app).toHaveAttribute('data-view', tab);
 
       await openMobileContents(page);
@@ -270,8 +270,7 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
       await expect(page.getByTestId('plot-synopses')).toContainText('Sinopsis');
       await expectNoHorizontalOverflow(page, '[data-testid="plot-phone"]');
 
-      await openMobileContents(page);
-      await page.getByTestId('mobile-view-row').getByTestId('view-tab-outliner').click();
+      await openMobileView(page, 'outliner');
       await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
       await expect(page.getByTestId('outliner-mobile-list')).toBeVisible();
       await expect(page.getByTestId('outliner-columns')).toContainText('Kolom');

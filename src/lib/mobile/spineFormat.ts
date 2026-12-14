@@ -3,6 +3,7 @@ import { activeFormats } from '../editor/format';
 import { itemEnabled, type FormatItem } from '../editor/formatItems';
 import type { MessageKey } from '../i18n';
 import { editorSession } from '../stores/editorSession.svelte';
+import type { Room } from '../stores/spine';
 import { openThesaurusPopover } from '../components/format/open';
 import { mobile } from './hooks.svelte';
 
@@ -13,17 +14,12 @@ export const SAVE_LABEL: Record<string, MessageKey> = {
   unsaved: 'save.unsaved',
 };
 
-export type TabletViewId = 'write' | 'corkboard' | 'outliner' | 'plot' | 'names' | 'plan' | 'timeline' | 'history';
-
-export const TABLET_VIEWS: { id: TabletViewId; label: MessageKey }[] = [
-  { id: 'write', label: 'view.write' },
-  { id: 'corkboard', label: 'view.corkboard' },
-  { id: 'outliner', label: 'view.outliner' },
-  { id: 'plot', label: 'view.plot' },
-  { id: 'names', label: 'names.title' },
-  { id: 'plan', label: 'plan.title' },
-  { id: 'timeline', label: 'timeline.title' },
-  { id: 'history', label: 'view.history' },
+export const TABLET_VIEWS: { id: Room; label: MessageKey }[] = [
+  { id: 'write', label: 'nav.write' },
+  { id: 'board', label: 'nav.board' },
+  { id: 'plot', label: 'nav.plot' },
+  { id: 'codex', label: 'nav.codex' },
+  { id: 'history', label: 'nav.history' },
 ];
 
 const OVERFLOW_PRIORITY = ['link', 'codex', 'quote', 'heading'] as const;

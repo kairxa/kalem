@@ -19,6 +19,8 @@ export const deskRoom = $state<{ tight: boolean; column: number | null; settings
 });
 
 export const besideRoom = new MediaState('(min-width: 900px)', true);
+export const aiDockedRoom = new MediaState('(min-width: 1020px)', true);
+export const wideHeader = new MediaState('(min-width: 760px)', true);
 export const SETTINGS_SIDE = 380;
 
 export const TEXT_MIN = 420;

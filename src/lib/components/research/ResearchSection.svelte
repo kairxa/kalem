@@ -6,6 +6,7 @@
   import { t } from '../../i18n';
   import type { ResearchItem } from '../../ipc';
   import { isMobileOs } from '../../platform';
+  import { mobile } from '../../mobile/hooks.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { clip, iconOf, research, tagOf, urlOf } from '../../stores/research.svelte';
   import { formatNumber } from '../../stores/stats.svelte';
@@ -34,6 +35,17 @@
     const f = research.focus;
     if (f) void focusRow(f.path);
   });
+
+  function openResearchRoom() {
+    if (ui.view !== 'research') editorSession.cancelHeldInput();
+    if (!research.currentItem) {
+      const firstFile = research.items.find((i) => i.kind !== 'note');
+      if (firstFile) research.current = firstFile.path;
+    }
+    mobile.closeContents();
+    mobile.closeNotYet();
+    ui.view = 'research';
+  }
 
   function addItems(): MenuItem[] {
     const items: MenuItem[] = [
@@ -135,6 +147,18 @@
         >{/if}</span
     >
     <span class="tools">
+      {#if mobile.isCompact}
+        <button
+          type="button"
+          title={t('research.openRoom')}
+          aria-label={t('research.openRoom')}
+          aria-current={ui.view === 'research' ? 'page' : undefined}
+          data-testid="research-open"
+          onclick={openResearchRoom}
+        >
+          <Icon name="arrow" size={13} />
+        </button>
+      {/if}
       <button
         bind:this={addButton}
         title={t('research.add')}

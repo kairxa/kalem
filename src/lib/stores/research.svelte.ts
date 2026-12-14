@@ -102,7 +102,10 @@ class ResearchStore {
   }
 
   async open(item: ResearchItem, { focus = true } = {}): Promise<void> {
-    if (focus && mobile.contentsOpen) mobile.closeContents();
+    if (focus) {
+      ui.closeNarrowContents();
+      if (mobile.contentsOpen) mobile.closeContents();
+    }
     if (mobile.notYetView) mobile.closeNotYet();
     if (item.kind === 'note' && item.id) {
       if (ui.view !== 'write') ui.view = 'write';

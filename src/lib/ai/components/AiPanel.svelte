@@ -9,6 +9,8 @@
   import { aiTasks, THINKS, type Scope } from '../tasks.svelte';
   import { editorView } from '../../editor/codemirror';
   import { settings } from '../../stores/settings.svelte';
+  import { ui } from '../../stores/ui.svelte';
+  import { aiDockedRoom } from '../../stores/media.svelte';
   import AiHome from './AiHome.svelte';
   import { shouldFold } from '../layout';
   import AskAnswer from './AskAnswer.svelte';
@@ -183,14 +185,30 @@
   const failedTitles = $derived((answer?.failed ?? []).map((f) => aiTasks.title(f.id)).join(', '));
 
   $effect(() => {
-    if (!aiTasks.open) return;
+    if (!aiTasks.open || !aiDockedRoom.matches) return;
     const root = document.documentElement.style;
     root.setProperty('--aside-w', 'min(360px, 100vw)');
     return () => root.removeProperty('--aside-w');
   });
 
   $effect(() => {
-    if (!aiTasks.open) return;
+    if (!aiTasks.open || aiDockedRoom.matches) return;
+    ui.closeNarrowContents();
+    const onWinKey = (ev: KeyboardEvent) => {
+      if (ev.isComposing || ev.keyCode === 229) return;
+      if (ev.key === 'Escape' && !ev.defaultPrevented && !ui.modalOpen()) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        close();
+      }
+    };
+    window.addEventListener('keydown', onWinKey, true);
+    return () => window.removeEventListener('keydown', onWinKey, true);
+  });
+
+  $effect(() => {
+    const docked = aiDockedRoom.matches;
+    if (!aiTasks.open || !docked) return;
     untrack(() => {
       if (settings.contentsOpen && shouldFold(window.innerWidth)) {
         settings.hold('contentsOpen', false);
@@ -223,6 +241,9 @@
 </script>
 
 {#if aiTasks.open}
+  {#if !aiDockedRoom.matches}
+    <div class="scrim" role="presentation" data-testid="ai-panel-scrim" onclick={close}></div>
+  {/if}
   <div
     class="panel"
     role="region"
@@ -451,6 +472,12 @@
     .estimate.refreshing {
       transition: none;
     }
+  }
+  .scrim {
+    position: fixed;
+    inset: var(--titlebar-h) 0 0 0;
+    z-index: 34;
+    background: color-mix(in srgb, var(--bg) 45%, transparent);
   }
   .panel:focus {
     outline: none;

@@ -6,6 +6,6 @@ Di ponsel, bab tersusun rapi ke bawah dengan chip filter jalur cerita di bagian 
 
 Kamu bisa menambah jalur cerita dan bab rencana sebelum satu adegan pun ada, lalu mengisinya dengan urutan bebas. Kalau kamu memakai struktur seperti Tiga Babak atau Save the Cat, ketuk Tempo & beat di ponsel (atau Telusuri penanda tempo di tablet) untuk melihat di mana tiap beat seharusnya jatuh dan di mana ia benar-benar jatuh. Ketuk beat, lalu ketuk kartu adegan untuk menaruhnya.
 
-Lebih suka pertanyaan daripada tabel? Pindah dari Tabel ke Rencana di atas tampilan. Ia menuntunmu lewat tujuh langkah, dari Satu kalimat sampai Catatan adegan, menanyakan satu hal dalam satu waktu. Setiap jawaban menjadi bagian bukumu yang sebenarnya: ringkasan, bab, adegan, dan sinopsis.
+Lebih suka pertanyaan daripada tabel, atau ingin melihat adegan menurut waktu cerita? Pindah antara Tabel, Rencana, dan Lini masa di bagian atas tampilan. Rencana menuntunmu lewat tujuh langkah, dari Satu kalimat sampai Catatan adegan, menanyakan satu hal dalam satu waktu. Setiap jawaban menjadi bagian bukumu yang sebenarnya: ringkasan, bab, adegan, dan sinopsis.
 
 Bagian ini boleh kamu lewati sampai kamu butuh.

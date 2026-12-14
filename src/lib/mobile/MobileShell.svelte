@@ -16,7 +16,8 @@
   import { revision } from '../stores/revision.svelte';
   import { search } from '../stores/search.svelte';
   import { settings } from '../stores/settings.svelte';
-  import { ui, type TabView } from '../stores/ui.svelte';
+  import type { Room } from '../stores/spine';
+  import { ui, type SettingsPage } from '../stores/ui.svelte';
   import { createBackController, isBackLayerOpen } from './back';
   import { mobile } from './hooks.svelte';
   import {
@@ -36,14 +37,14 @@
     syncPill,
     onsettings,
     onfocus,
-    onview,
+    onroom,
     oncloseSearch,
     onescapeSearch,
   }: {
     syncPill: Component | null;
-    onsettings: () => void;
+    onsettings: (page?: SettingsPage) => void;
     onfocus: () => void;
-    onview: (view: TabView) => void;
+    onroom: (room: Room) => void;
     oncloseSearch: () => void;
     onescapeSearch: () => void;
   } = $props();
@@ -357,15 +358,15 @@
         class="m-wgear"
         aria-label={t('settings.title')}
         data-testid="settings-open"
-        onclick={onsettings}
+        onclick={() => onsettings()}
       >
         <Icon name="settings" size={18} />
       </button>
     </header>
   {:else}
     <MobileNotYet />
-    <MobileSpine {syncPill} {onfocus} {onview} />
-    <MobileContentsSheet {onsettings} {onview} {oncloseSearch} {onescapeSearch} />
+    <MobileSpine {syncPill} {onfocus} {onroom} />
+    <MobileContentsSheet {onsettings} {onroom} {oncloseSearch} {onescapeSearch} />
     <MobileMarginSheet />
     <MobileCodexCard />
     <MobileCommentComposer {syncPill} />

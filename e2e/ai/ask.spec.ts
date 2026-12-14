@@ -79,3 +79,28 @@ test('a project change clears the answer', async ({ page }) => {
   await expect(page.getByTestId('ai-ask-answer')).toHaveCount(0);
   await expect(page.getByTestId('ai-ask-input')).toHaveValue('');
 });
+
+test('below 1020px desktop width, AI panel opens as an overlay with backdrop, preserves docked Contents, and closes on Esc or scrim', async ({ page }) => {
+  await openSceneWithModel(page, 'Platform at Dusk');
+  await page.setViewportSize({ width: 960, height: 820 });
+  await expect(ui(page).tree).toBeVisible();
+  await openTask(page, 'ai-ask', 'key');
+  await expect(page.getByTestId('ai-panel')).toBeVisible();
+  await expect(page.getByTestId('ai-panel-scrim')).toBeVisible();
+  const asideW = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--aside-w').trim());
+  expect(asideW).toBe('');
+  await expect(ui(page).tree).toBeVisible();
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('ai-panel')).toHaveCount(0);
+
+  await page.setViewportSize({ width: 860, height: 820 });
+  const deskBefore = (await page.locator('main.desk').boundingBox())!;
+  await openTask(page, 'ai-ask', 'key');
+  await expect(page.getByTestId('ai-panel-scrim')).toBeVisible();
+  const deskWithAi = (await page.locator('main.desk').boundingBox())!;
+  expect(Math.abs(deskWithAi.width - deskBefore.width)).toBeLessThanOrEqual(2);
+  await page.getByTestId('ai-panel-scrim').click({ position: { x: 100, y: 300 } });
+  await expect(page.getByTestId('ai-panel')).toHaveCount(0);
+});

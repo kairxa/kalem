@@ -1,6 +1,8 @@
 import type { ProjectOpenContext } from '../ipc/types/ProjectOpenContext';
 import { tick } from 'svelte';
 import { ipc, onOpenProgress, type BookPatch, type FieldDef, type ImportKind, type ImportResult, type PlotConfig, type PlotlineDef, type ProjectInfo, type ProjectSnapshot, type RecentProject, type OpenProgress, type StartupProject, type Targets, type CodexKindMove, type CodexKindPatch, type Ink } from '../ipc';
+import { firstManuscriptDoc } from '../app/navigation';
+import { mobile } from '../mobile/hooks.svelte';
 import { assets } from './assets.svelte';
 import { binder } from './binder.svelte';
 import { board } from './board.svelte';
@@ -16,6 +18,7 @@ import { history } from './history.svelte';
 import { search } from './search.svelte';
 import { flushSketch } from './sketchFlush';
 import { editorSession } from './editorSession.svelte';
+import { settings } from './settings.svelte';
 import { stats } from './stats.svelte';
 import { ui } from './ui.svelte';
 import type { ProjectTemplate } from '../ipc/types/ProjectTemplate';
@@ -108,7 +111,9 @@ class ProjectStore {
       }),
     ];
     try {
-      return await this.#load(() => ipc.projectOpen(path), opts);
+      const ok = await this.#load(() => ipc.projectOpen(path), opts);
+      if (ok) await this.#autoOpenMobileScene();
+      return ok;
     } finally {
       timers.forEach((cancel) => cancel());
       off?.();
@@ -345,6 +350,44 @@ class ProjectStore {
     } finally {
       conflicts.endOpen();
       this.busy = false;
+    }
+  }
+
+  async #autoOpenMobileScene(): Promise<void> {
+    if (!mobile.isCompact || !this.info) return;
+    const session = this.session;
+    const navSeq = ui.viewSeq;
+    const canApply = (id?: string) => {
+      if (
+        this.session !== session ||
+        ui.viewSeq !== navSeq ||
+        !mobile.isCompact ||
+        ui.view !== 'write' ||
+        editorSession.activeId ||
+        mobile.contentsOpen ||
+        mobile.marginOpen ||
+        ui.settingsOpen
+      ) {
+        return false;
+      }
+      if (!id) return true;
+      const live = binder.find(id);
+      return !!live && !live.inTrash && live.node.kind === 'doc';
+    };
+    if (!canApply()) return;
+    const saved = settings.lastScene(this.info.id);
+    const savedHit = saved ? binder.find(saved) : null;
+    const target =
+      savedHit && !savedHit.inTrash && savedHit.node.kind === 'doc'
+        ? saved
+        : firstManuscriptDoc(binder.tree?.manuscript);
+    if (!target) {
+      mobile.openContents('manuscript');
+      return;
+    }
+    await editorSession.open(target, { shouldApply: () => canApply(target) });
+    if (this.session === session && editorSession.activeId === target) {
+      binder.selectedId = target;
     }
   }
 

@@ -114,7 +114,7 @@ test.describe('Apple macOS desktop titlebar clearance', () => {
 test.describe('Apple iPhone layouts (402px portrait & landscape)', () => {
   test.use({ userAgent: IPHONE_UA, hasTouch: true, isMobile: true });
 
-  test('402px iPhone Format bar keeps every visible target >= 44x44 inside viewport and Contents shows all 10 mobile rooms with 44px chips', async ({ page }) => {
+  test('402px iPhone Format bar keeps every visible target >= 44x44 inside viewport and Contents shows all 5 unified rooms with 44px chips', async ({ page }) => {
     const safe = { top: 62, right: 0, bottom: 34, left: 0 };
     await page.setViewportSize({ width: 402, height: 874 });
     await initApple(page, { os: 'ios', safe, touchPoints: 5 });
@@ -131,8 +131,8 @@ test.describe('Apple iPhone layouts (402px portrait & landscape)', () => {
         minH: Math.min(...chips.map((r) => r.height)),
       };
     });
-    expect(vrow.count).toBe(10);
-    expect(vrow.hasFadeR).toBe(true);
+    expect(vrow.count).toBe(5);
+    expect(vrow.hasFadeR).toBe(false);
     expect(vrow.minW).toBeGreaterThanOrEqual(44);
     expect(vrow.minH).toBeGreaterThanOrEqual(44);
     await page.getByTestId('mobile-contents-close').click();
@@ -357,7 +357,7 @@ test.describe('Apple folding Duo & iPad layouts', () => {
       };
     });
     expect(probes.syncH).toBeGreaterThanOrEqual(44);
-    expect(probes.tabCount).toBe(8);
+    expect(probes.tabCount).toBe(5);
     expect(probes.minTabW).toBeGreaterThanOrEqual(44);
     expect(probes.minTabH).toBeGreaterThanOrEqual(44);
     expect(probes.hitAbove).not.toBe('sync-state');
@@ -444,10 +444,10 @@ test.describe('Apple folding Duo & iPad layouts', () => {
     });
     expect(sheetMetrics.sheetRight).toBeLessThanOrEqual(383);
     expect(sheetMetrics.sheetBottom).toBe(678);
-    expect(sheetMetrics.chipCount).toBe(10);
+    expect(sheetMetrics.chipCount).toBe(5);
     expect(sheetMetrics.minChipW).toBeGreaterThanOrEqual(44);
     expect(sheetMetrics.minChipH).toBeGreaterThanOrEqual(44);
-    expect(sheetMetrics.hasFadeR).toBe(true);
+    expect(sheetMetrics.hasFadeR).toBe(false);
     await page.getByTestId('contents-toggle').click();
 
     await page.evaluate(() => {
@@ -554,7 +554,8 @@ test.describe('Apple folding Duo & iPad layouts', () => {
     expect(leading.maxCenterDelta).toBeLessThanOrEqual(1.5);
 
     await page.getByTestId('contents-toggle').click();
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-names').click();
+    await page.getByTestId('mobile-view-row').getByTestId('view-tab-codex').click();
+    await page.getByTestId('cast-names-open').click();
     await expect(page.getByTestId('names-view')).toBeVisible();
     const duoLeadingNames = await page.evaluate(() => {
       const view = document.querySelector<HTMLElement>('[data-testid="names-view"]')!.getBoundingClientRect();

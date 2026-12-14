@@ -1,6 +1,7 @@
 import type { Component } from 'svelte';
 import { isMobileOs } from '../platform';
-import type { TabView } from '../stores/ui.svelte';
+import type { Room } from '../stores/spine';
+import type { SettingsPage } from '../stores/ui.svelte';
 import {
   anchorChanged,
   loadProjectDrafts,
@@ -24,9 +25,9 @@ interface MobileCodexCardState {
 
 interface MobileShellProps {
   syncPill: Component | null;
-  onsettings: () => void;
+  onsettings: (page?: SettingsPage) => void;
   onfocus: () => void;
-  onview: (view: TabView) => void;
+  onroom: (room: Room) => void;
   oncloseSearch: () => void;
   onescapeSearch: () => void;
 }

@@ -1,7 +1,8 @@
+import { SAMPLE_TITLE } from '../../src/dev/mock-backend';
 import { expect, test } from '../fixtures';
 import { MOCK_SCRIV_SOURCE } from '../helpers/importOutline';
 import { ipcMark, mock, waitForIpc } from '../helpers/ipc';
-import { openMobileContents, openMobileSample, openMobileScene, openMobileSettings } from '../helpers/mobile';
+import { openMobileContents, openMobileSample, openMobileScene, openMobileSettings, openMobileView } from '../helpers/mobile';
 import { gotoWelcome, selectText } from '../helpers/ui';
 
 type MobileWindow = Window & {
@@ -20,8 +21,8 @@ test.describe('Android phone layout and touch flows', () => {
     await expect(spine).toBeVisible();
     await expect(spine).toHaveAttribute('data-mode', 'bar');
 
-    await expect(page.getByTestId('mobile-codex-toggle')).toHaveCount(0);
-    for (const id of ['contents-toggle', 'mobile-timeline-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
+    await expect(page.getByTestId('mobile-timeline-toggle')).toHaveCount(0);
+    for (const id of ['contents-toggle', 'mobile-codex-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box, `${id} bounding box`).not.toBeNull();
       expect(box!.width, `${id} width >= 44`).toBeGreaterThanOrEqual(44);
@@ -641,7 +642,7 @@ test.describe('Android phone layout and touch flows', () => {
 
     await page.getByTestId('contents-toggle').tap();
     await expect(page.getByTestId('contents')).toBeVisible();
-    await expect(page.getByTestId('mobile-search-toggle')).toBeFocused();
+    await expect(page.getByTestId('mobile-view-row').getByTestId('view-tab-write')).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     const inContents = await page.evaluate(() => !!document.activeElement?.closest('[data-testid="contents"]'));
     expect(inContents).toBe(true);
@@ -706,8 +707,7 @@ test.describe('Android phone layout and touch flows', () => {
       ['plot', 'plot-view'],
       ['outliner', 'outliner'],
     ] as const) {
-      await openMobileContents(page);
-      await page.getByTestId('mobile-view-row').getByTestId(`view-tab-${view}`).click();
+      await openMobileView(page, view);
       await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
       await expect(page.getByTestId(testid)).toBeVisible();
       expect(await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press() ?? false)).toBe(true);
@@ -758,8 +758,8 @@ test.describe('Android phone layout and touch flows', () => {
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'phone-land');
     await page.evaluate(() => (window as MobileWindow).__kalemOnImeInset?.(240, false));
     await expect(page.locator('html')).toHaveAttribute('data-kb', 'open');
-    await expect(page.getByTestId('mobile-codex-toggle')).toHaveCount(0);
-    for (const id of ['contents-toggle', 'mobile-timeline-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
+    await expect(page.getByTestId('mobile-timeline-toggle')).toHaveCount(0);
+    for (const id of ['contents-toggle', 'mobile-codex-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box, `${id} visible above landscape keyboard`).not.toBeNull();
       expect(box!.y, `${id} top >= 0`).toBeGreaterThanOrEqual(0);
@@ -924,13 +924,61 @@ test.describe('Android phone non-Write view bottom geometry', () => {
       ['plan', 'plan-view'],
       ['history', 'history-view'],
     ] as const) {
-      await openMobileContents(page);
-      await page.getByTestId('mobile-view-row').getByTestId(`view-tab-${tab}`).click();
+      await openMobileView(page, tab);
       await assertReachesSpine(testid);
     }
 
     await openMobileContents(page);
     await page.getByTestId('research-row').first().click();
     await assertReachesSpine('research-view');
+  });
+
+  test('phone auto-opens last/first scene without IME focus, falls back on trash, and opens Help from Contents footer', async ({ page }) => {
+    const u = await openMobileSample(page);
+    await expect(u.sceneTitle).toHaveText('Platform at Dusk');
+    await expect(u.editor).toBeVisible();
+    const editorFocused = await page.evaluate(() => !!document.activeElement?.closest('.cm-content'));
+    expect(editorFocused, 'auto-open must not focus editor / open Android IME').toBe(false);
+
+    await openMobileScene(page, 'Toko Alat Tulis Kisaragi');
+    await openMobileContents(page);
+    await expect(page.getByTestId('mobile-view-row').locator('button')).toHaveCount(5);
+    await page.getByTestId('mobile-contents-footer').getByTestId('help-open').click();
+    await expect(u.settingsSheet).toBeVisible();
+    await expect(page.getByTestId('settings-page')).toHaveAttribute('data-page', 'help');
+    await page.getByTestId('settings-close').click();
+
+    await openMobileContents(page);
+    await page.getByTestId('project-close').click();
+    await expect(u.welcome).toBeVisible();
+
+    await u.recent(SAMPLE_TITLE).click();
+    await expect(u.sceneTitle).toHaveText('Toko Alat Tulis Kisaragi');
+    const editorFocusedAfterReopen = await page.evaluate(() => !!document.activeElement?.closest('.cm-content'));
+    expect(editorFocusedAfterReopen, 'reopen last scene must not focus editor / open Android IME').toBe(false);
+
+    await openMobileContents(page);
+    await u.nodeMenu('Toko Alat Tulis Kisaragi').click();
+    await page.getByTestId('binder-menu-trash').click();
+    await page.getByTestId('mobile-contents-close').click();
+    await expect(page.getByTestId('mobile-margin-toggle')).toBeDisabled();
+
+    await openMobileView(page, 'timeline');
+    await expect(page.getByTestId('timeline-view')).toBeVisible();
+    await expect(page.getByTestId('mobile-margin-toggle')).toBeEnabled();
+
+    await openMobileContents(page);
+    await page.getByTestId('project-close').click();
+    await expect(u.welcome).toBeVisible();
+    await u.recent(SAMPLE_TITLE).click();
+    await expect(u.sceneTitle).toHaveText('Platform at Dusk');
+
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.evaluate(() => document.documentElement.style.setProperty('--safe-bottom-eff', '24px'));
+    const safeCheck = await page.evaluate(() => {
+      const btn = document.querySelector<HTMLElement>('[data-testid="focus-toggle"]')!.getBoundingClientRect();
+      return { btnBottom: Math.round(btn.bottom), limit: window.innerHeight - 24 };
+    });
+    expect(safeCheck.btnBottom, '360px labeled button clears bottom safe area').toBeLessThanOrEqual(safeCheck.limit + 1);
   });
 });

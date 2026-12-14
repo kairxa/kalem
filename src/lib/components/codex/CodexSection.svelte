@@ -186,6 +186,7 @@
         data-testid="codex-browse"
         onclick={() => {
           ui.view = 'codex';
+          ui.closeNarrowContents();
           if (mobile.contentsOpen) mobile.closeContents();
         }}
       >
@@ -358,6 +359,7 @@
       data-testid="names-open"
       aria-current={ui.view === 'names' ? 'page' : undefined}
       onclick={() => {
+        ui.closeNarrowContents();
         if (mobile.contentsOpen) mobile.closeContents();
         if (mobile.notYetView) mobile.closeNotYet();
         ui.view = 'names';

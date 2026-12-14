@@ -7,7 +7,7 @@ import { axe } from '../helpers/axe';
 import { addSlot, chooseCandidate, onlyCulture, openFamilyFromRow, panel as familyPanel } from '../helpers/family';
 import { MOCK_MD_SOURCE, MOCK_SCRIV_SOURCE } from '../helpers/importOutline';
 import { mock } from '../helpers/ipc';
-import { openMobileContents, openMobileSample } from '../helpers/mobile';
+import { openMobileContents, openMobileSample, openMobileView } from '../helpers/mobile';
 import {
   gotoWelcome,
   openCompile,
@@ -725,7 +725,7 @@ test.describe('Issue #34: Tablet Portrait (825x1318)', () => {
     const u = await openMobileSample(page);
     await expect(page.locator('html')).toHaveAttribute('data-platform', 'android');
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet');
-    await page.getByTestId('view-tab-names').tap();
+    await openMobileView(page, 'names');
     await expect(u.names.view).toBeVisible();
     await expect(u.names.rows).toHaveCount(20);
     await starName(page, u.names.rows.nth(1));

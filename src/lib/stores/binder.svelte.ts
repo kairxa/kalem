@@ -142,6 +142,7 @@ class BinderStore {
   async #openCreatedScene(id: string): Promise<void> {
     await this.select(id, { holdInput: true });
     if (editorSession.activeId !== id || this.selectedId !== id) return;
+    ui.closeNarrowContents();
     ui.view = 'write';
     await tick();
     if (ui.view === 'write' && editorSession.activeId === id && this.selectedId === id) editorSession.focus();

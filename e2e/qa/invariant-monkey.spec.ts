@@ -2,7 +2,7 @@ import type { Page, TestInfo } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { mock, nodeIn } from '../helpers/ipc';
-import { openMobileContents, openMobileSample, openMobileScene, openMobileSettings } from '../helpers/mobile';
+import { openMobileContents, openMobileSample, openMobileScene, openMobileSettings, openMobileView } from '../helpers/mobile';
 import { chooseTheme, openAppearance } from '../helpers/themes';
 import { cmDoc, digits, frames, openNames, openSample, openScene, openSettings, openWriting, setCaret, settled, ui } from '../helpers/ui';
 
@@ -918,24 +918,23 @@ test.describe('Android phone seeded invariant monkey', () => {
         return;
       }
       if (room === 'timeline') {
-        await page.getByTestId('mobile-timeline-toggle').click();
+        await openMobileView(page, 'timeline');
         await expect(u.app).toHaveAttribute('data-view', 'timeline');
         await expect(page.locator('[data-timeline-room]')).toBeVisible();
         return;
       }
-      await openMobileContents(page);
       if (room === 'corkboard') {
-        await page.getByTestId('mobile-view-row').getByTestId('view-tab-corkboard').click();
+        await openMobileView(page, 'corkboard');
         await expect(u.corkboard).toBeVisible();
         return;
       }
       if (room === 'outliner') {
-        await page.getByTestId('mobile-view-row').getByTestId('view-tab-outliner').click();
+        await openMobileView(page, 'outliner');
         await expect(page.getByTestId('outliner-mobile-list')).toBeVisible();
         return;
       }
       if (room === 'plot') {
-        await page.getByTestId('mobile-view-row').getByTestId('view-tab-plot').click();
+        await openMobileView(page, 'plot');
         await expect(page.getByTestId('plot-phone')).toBeVisible();
         await expect(page.getByTestId('plot-grid')).toHaveCount(0);
         const synToggle = page.getByTestId('plot-synopses');
@@ -943,7 +942,7 @@ test.describe('Android phone seeded invariant monkey', () => {
         return;
       }
       if (room === 'plan') {
-        await page.getByTestId('mobile-view-row').getByTestId('view-tab-plan').click();
+        await openMobileView(page, 'plan');
         await expect(page.getByTestId('plan-view')).toBeVisible();
         const stepNo = 1 + Math.floor(rng() * 7);
         await page.locator(`[data-testid="plan-step"][data-step="${stepNo}"]`).click();
@@ -951,12 +950,13 @@ test.describe('Android phone seeded invariant monkey', () => {
         return;
       }
       if (room === 'history') {
-        await page.getByTestId('mobile-view-row').getByTestId('view-tab-history').click();
+        await openMobileView(page, 'history');
         await expect(u.historyView).toBeVisible();
         const tab = pick(rng, ['history-tab-versions', 'history-tab-writing', 'history-tab-conflicts'] as const);
         await page.getByTestId(tab).click();
         return;
       }
+      await openMobileContents(page);
       if (room === 'names') {
         await page.getByTestId('names-open').click();
         await expect(page.getByTestId('names-view')).toBeVisible();

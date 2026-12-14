@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { mock } from '../helpers/ipc';
-import { openMobileContents, openMobileSample, openMobileScene } from '../helpers/mobile';
+import { openMobileContents, openMobileSample, openMobileScene, openMobileView } from '../helpers/mobile';
 
 type MobileWindow = Window & {
   __kalemAndroidBack?: {
@@ -42,8 +42,7 @@ test.describe('Phone Wave 1 rooms parity (Corkboard, Names, History + Snapshots,
     const u = await openMobileSample(page);
     await openMobileScene(page, 'Platform at Dusk');
 
-    await openMobileContents(page);
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-corkboard').click();
+    await openMobileView(page, 'corkboard');
 
     await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
     await expect(u.corkboard).toBeVisible();
@@ -72,8 +71,7 @@ test.describe('Phone Wave 1 rooms parity (Corkboard, Names, History + Snapshots,
     expect(await pressBack(page)).toBe(true);
     await expect(u.editor).toBeVisible();
 
-    await openMobileContents(page);
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-corkboard').click();
+    await openMobileView(page, 'corkboard');
     await expect(u.corkboard).toBeVisible();
     await u.card('Platform at Dusk').getByTestId('card-title').click();
     await expect(u.sceneTitle).toHaveText('Platform at Dusk');
@@ -195,8 +193,7 @@ test.describe('Phone Wave 1 rooms parity (Corkboard, Names, History + Snapshots,
     await page.setViewportSize({ width: 360, height: 740 });
     const u = await openMobileSample(page);
 
-    await openMobileContents(page);
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-plan').click();
+    await openMobileView(page, 'plan');
 
     await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
     await expect(page.getByTestId('plan-view')).toBeVisible();
@@ -253,7 +250,7 @@ test.describe('Phone Wave 1 rooms parity (Corkboard, Names, History + Snapshots,
       });
       await expect(page.getByTestId('research-row').filter({ hasText: 'harbour-note' })).toBeVisible();
 
-      await page.getByTestId('mobile-view-row').getByTestId('view-tab-research').click();
+      await page.getByTestId('research-open').click();
       await expect(page.getByTestId('research-view')).toBeVisible();
       expect(await pressBack(page)).toBe(true);
       await expect(u.app).toHaveAttribute('data-view', 'write');
@@ -268,8 +265,7 @@ test.describe('Phone Wave 1 rooms parity (Corkboard, Names, History + Snapshots,
       await openMobileSample(page);
 
       for (const room of ['corkboard', 'names', 'history', 'plan', 'research'] as const) {
-        await openMobileContents(page);
-        await page.getByTestId('mobile-view-row').getByTestId(`view-tab-${room}`).click();
+        await openMobileView(page, room);
         await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
         await expectNoHorizontalOverflow(page);
       }

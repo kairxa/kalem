@@ -167,3 +167,9 @@
 :root[data-theme='light'] {
   --focus-ring: color-mix(in oklch, var(--akari) 75%, transparent);
 }
+
+@media (max-width: 520px) {
+  :root:not([data-platform='android']):not([data-platform='ios']) {
+    --spine-w: 54px;
+  }
+}
