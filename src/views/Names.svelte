@@ -263,7 +263,6 @@
     outline-offset: 1px;
   }
   .line-actions {
-    margin-left: auto;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -346,11 +345,8 @@
     scroll-margin-bottom: 24px;
     border-radius: 3px;
     background: var(--bg-raise);
-    border: 1px solid color-mix(in oklch, var(--akari) 36%, var(--line-soft));
-    border-top: 1px solid var(--akari);
-    box-shadow:
-      inset 0 1px 0 color-mix(in oklch, var(--akari) 60%, transparent),
-      0 8px 18px -16px var(--shadow);
+    border: 1px solid color-mix(in oklch, var(--akari) 45%, var(--line-soft));
+    box-shadow: 0 8px 18px -16px var(--shadow);
     outline: none;
     transition: border-color 0.15s, background-color 0.15s;
   }
@@ -358,7 +354,6 @@
   .srow:focus-within {
     background: var(--bg-hover);
     border-color: color-mix(in oklch, var(--akari) 55%, var(--line));
-    border-top-color: var(--akari);
   }
   .srow:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);

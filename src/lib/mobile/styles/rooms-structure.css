@@ -287,8 +287,10 @@ html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='
 }
 
 html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .top {
-  width: calc(100% - var(--mobile-pad-x) * 2);
-  margin: 0 auto 14px;
+  width: 100%;
+  max-width: none;
+  margin: 0 0 14px;
+  padding: 0 var(--mobile-pad-x);
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .top {
@@ -297,7 +299,10 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phon
 }
 
 html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .row {
-  width: calc(100% - var(--mobile-pad-x) * 2);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 var(--mobile-pad-x);
   grid-template-columns: minmax(0, 1fr);
 }
 

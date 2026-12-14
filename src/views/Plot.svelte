@@ -414,15 +414,22 @@
   {:else}
   <header class="phead room-head">
     <div class="ht">
-      <div class="kicker room-kicker">
-        <span>{t('binder.manuscript')}</span>
-        <span class="dot" aria-hidden="true"></span>
-        <span>{t('view.plot')}</span>
-        {#if tree}<span class="dot" aria-hidden="true"></span><span class="stat" data-testid="plot-total">{totalText(scenes, tree.manuscript.counts)}</span>{/if}
-      </div>
-      <div class="rooms">
-        <PlanSwitch room="grid" onswitch={openPlan} ontimeline={timeline} />
-        <button class="help" data-testid="plot-guide-open" aria-label={t('plot.guide.open')} aria-expanded={plot.guide} data-tip={t('plot.guide.tip')} onclick={() => (plot.guide = !plot.guide)}>?</button>
+      <div class="kicker-row">
+        <div class="kicker room-kicker">
+          <span>{t('binder.manuscript')}</span>
+          <span class="dot" aria-hidden="true"></span>
+          <span>{t('view.plot')}</span>
+        </div>
+        <div class="rooms">
+          <PlanSwitch room="grid" onswitch={openPlan} ontimeline={timeline} />
+          <button class="help" data-testid="plot-guide-open" aria-label={t('plot.guide.open')} aria-expanded={plot.guide} data-tip={t('plot.guide.tip')} onclick={() => (plot.guide = !plot.guide)}>?</button>
+        </div>
+        {#if tree}
+          <span class="k-meta">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="stat" data-testid="plot-total">{totalText(scenes, tree.manuscript.counts)}</span>
+          </span>
+        {/if}
       </div>
       <h1 class="room-title" id="{uid}-title">{info?.title ?? ''}</h1>
       {#if !bare}
@@ -567,18 +574,33 @@
     padding-bottom: 12px;
   }
   .ht {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 16px;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-start;
+    column-gap: 24px;
+    row-gap: 8px;
+  }
+  .kicker-row {
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    min-height: 22px;
+    margin-bottom: 6px;
+  }
+  .k-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
   }
   .ht > .room-title {
-    grid-column: 1;
+    margin: 0;
   }
   .ht > .struct {
-    grid-column: 2;
-    align-self: end;
-    padding-bottom: 6px;
+    padding-bottom: 0;
   }
   .kicker {
     min-width: 0;
@@ -602,9 +624,8 @@
   .rooms {
     display: inline-flex;
     align-items: center;
-    justify-self: end;
     gap: 12px;
-    height: 22px;
+    min-height: 22px;
   }
   .help {
     position: relative;
@@ -810,7 +831,7 @@
       padding-bottom: 84px;
     }
     :global(:is([data-platform='android'], [data-platform='ios'])) .ht {
-      row-gap: 20px;
+      gap: 12px;
     }
   }
   @media (max-width: 900px) {

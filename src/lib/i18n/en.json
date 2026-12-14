@@ -1966,7 +1966,7 @@
   "pinboard.removeEdge": "Remove tie",
   "pinboard.removeItem": "Remove",
   "pinboard.emptyTitle": "Start a story pin-board",
-  "pinboard.emptyBody": "Pin characters, places, clues, and faction frames on a saved JSON Canvas board under codex/boards/.",
+  "pinboard.emptyBody": "Pin characters, places, clues, and faction frames on a visual story board.",
   "pinboard.emptyBoardHint": "Pin entries from the tray, or add a note or group frame.",
   "pinboard.conflictBanner": "This board changed on disk or in another device. Reload to avoid overwriting those changes.",
   "pinboard.conflictCopyNote": "A sync conflict copy exists for this board in Conflicts.",

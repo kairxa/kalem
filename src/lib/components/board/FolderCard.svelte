@@ -59,7 +59,6 @@
     outline: none;
     color: var(--ink-3);
     box-shadow:
-      inset 0 2px 0 color-mix(in oklch, var(--kuchiba) 42%, transparent),
       0 1px 1px color-mix(in oklch, var(--shadow) 35%, transparent),
       0 5px 0 -2px var(--bg-drawer),
       0 5px 0 -1px color-mix(in oklch, var(--kuchiba) 26%, var(--line)),
@@ -75,7 +74,6 @@
     background: color-mix(in oklch, var(--kuchiba) 8%, var(--bg-hover));
     border-color: color-mix(in oklch, var(--kuchiba) 55%, var(--line));
     box-shadow:
-      inset 0 2px 0 color-mix(in oklch, var(--kuchiba) 62%, transparent),
       0 2px 2px color-mix(in oklch, var(--shadow) 30%, transparent),
       0 6px 0 -2px var(--bg-drawer),
       0 6px 0 -1px color-mix(in oklch, var(--kuchiba) 38%, var(--line)),
@@ -90,7 +88,6 @@
     background: color-mix(in oklch, var(--kuchiba) 6%, color-mix(in oklch, var(--bg) 56%, white));
     border-color: color-mix(in oklch, var(--kuchiba) 38%, var(--line));
     box-shadow:
-      inset 0 2px 0 color-mix(in oklch, var(--kuchiba) 46%, transparent),
       0 1px 2px color-mix(in oklch, var(--shadow) 20%, transparent),
       0 5px 0 -2px color-mix(in oklch, var(--bg) 72%, white),
       0 5px 0 -1px color-mix(in oklch, var(--kuchiba) 30%, var(--line)),

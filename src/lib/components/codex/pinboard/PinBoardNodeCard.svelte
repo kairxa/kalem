@@ -277,9 +277,8 @@
     flex-direction: column;
     gap: 6px;
     padding: 10px 12px 12px;
-    border-radius: 4px;
-    border: 1px solid color-mix(in oklch, var(--kuchiba) 34%, var(--line));
-    border-top: 2px solid var(--kuchiba);
+    border-radius: var(--radius-card);
+    border: 1px solid color-mix(in oklch, var(--kuchiba) 45%, var(--line));
     background: color-mix(in oklch, var(--kuchiba) 7%, var(--bg-raise));
     color: var(--ink);
     box-shadow: 0 10px 22px -15px var(--shadow);
@@ -289,12 +288,10 @@
   }
   .pb-note.is-selected {
     border-color: var(--akari);
-    border-top-color: var(--akari);
   }
   .pb-note.is-dim {
     background: var(--bg);
     border-color: var(--line-soft);
-    border-top-color: var(--line);
     box-shadow: none;
   }
   .pb-note.is-dim .note-kicker,

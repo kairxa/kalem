@@ -137,25 +137,12 @@
 
 <section class="history" aria-labelledby="{uid}-title" data-testid="history-view" in:viewFade out:viewFade>
   <header class="hhead">
-    <div class="name">
-      <div class="kicker room-kicker">
-        <span>{t('history.kicker')}</span>
-        <span class="dot" aria-hidden="true"></span>
-        <span>{t(scoped && scope === 'scene' ? 'history.scopeScene' : 'history.scopeProject')}</span>
-      </div>
-      <h1 class="room-title" id="{uid}-title">{title}</h1>
-      {#if history.trouble}
-        <p class="trouble" role="status" data-testid="history-store-trouble">
-          {history.trouble.kind === 'sync_paused'
-            ? t('history.storeTroubleSyncPaused')
-            : history.trouble.kind === 'folder_unopenable'
-              ? (history.trouble.folder
-                ? t('history.storeTroubleFolder', { folder: history.trouble.folder })
-                : t('history.storeTroubleFolderUnknown'))
-              : t('history.storeTrouble')}
-        </p>
-      {/if}
+    <div class="kicker room-kicker">
+      <span>{t('history.kicker')}</span>
+      <span class="dot" aria-hidden="true"></span>
+      <span>{t(scoped && scope === 'scene' ? 'history.scopeScene' : 'history.scopeProject')}</span>
     </div>
+    <h1 class="room-title" id="{uid}-title">{title}</h1>
     <div class="tools">
       <fieldset class="seg" data-testid="history-scope" hidden={!scoped}>
         <legend class="visually-hidden">{t('history.scope')}</legend>
@@ -177,6 +164,17 @@
         <Icon name="snapshot" size={14} />{t('snapshot.take')}
       </button>
     </div>
+    {#if history.trouble}
+      <p class="trouble" role="status" data-testid="history-store-trouble">
+        {history.trouble.kind === 'sync_paused'
+          ? t('history.storeTroubleSyncPaused')
+          : history.trouble.kind === 'folder_unopenable'
+            ? (history.trouble.folder
+              ? t('history.storeTroubleFolder', { folder: history.trouble.folder })
+              : t('history.storeTroubleFolderUnknown'))
+            : t('history.storeTrouble')}
+      </p>
+    {/if}
   </header>
 
   <div class="tabs" role="tablist" aria-label={t('history.kicker')}>
@@ -326,15 +324,18 @@
   }
   .hhead {
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: flex-start;
     flex-wrap: wrap;
-    gap: 16px 32px;
+    column-gap: 24px;
+    row-gap: 8px;
   }
-  .name {
-    min-width: 0;
+  .hhead > .kicker {
+    flex: 1 0 100%;
+    margin-bottom: 6px;
   }
   .trouble {
+    flex: 1 0 100%;
     margin: 10px 0 0;
     font-size: 13px;
     color: var(--ink-3);
@@ -353,6 +354,7 @@
     background: var(--ink-3);
   }
   h1 {
+    margin: 0;
     overflow-wrap: anywhere;
     text-wrap: balance;
   }
@@ -661,7 +663,8 @@
   }
   @container history (max-width: 860px) {
     .hhead {
-      gap: 12px 20px;
+      column-gap: 20px;
+      row-gap: 8px;
     }
     .tabs {
       margin: 20px 0 0;

@@ -104,7 +104,7 @@
 <style>
   .switch {
     display: inline-flex;
-    align-items: baseline;
+    align-items: center;
     flex-wrap: wrap;
     gap: 4px 9px;
     text-transform: none;
@@ -120,7 +120,7 @@
     display: inline-flex;
     align-items: baseline;
     gap: 5px;
-    padding: 0 0 3px;
+    padding: 2px 0;
     color: var(--ink-3);
     line-height: 1.25;
     white-space: nowrap;

@@ -32,7 +32,22 @@
     oncancel();
   }
 
+  function clampHorizontal() {
+    if (!form) return;
+    form.style.left = '';
+    if (getComputedStyle(form).position !== 'absolute') return;
+    const r = form.getBoundingClientRect();
+    const room = form.closest<HTMLElement>('.outliner')?.getBoundingClientRect();
+    const minLeft = (room?.left ?? 0) + 8;
+    const maxRight = (room?.right ?? window.innerWidth) - 8;
+    if (r.right > maxRight) {
+      const shift = Math.max(minLeft - r.left, maxRight - r.right);
+      form.style.left = `${Math.round(shift)}px`;
+    }
+  }
+
   onMount(() => {
+    clampHorizontal();
     form.querySelector<HTMLInputElement>('input')?.focus();
     const outside = (e: PointerEvent) => {
       const target = e.target as Element;
@@ -45,7 +60,11 @@
       }
     };
     window.addEventListener('pointerdown', outside, true);
-    return () => window.removeEventListener('pointerdown', outside, true);
+    window.addEventListener('resize', clampHorizontal);
+    return () => {
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('resize', clampHorizontal);
+    };
   });
 
   async function save(e: SubmitEvent) {
@@ -121,7 +140,7 @@
   .form {
     position: absolute;
     top: calc(100% + 4px);
-    right: 0;
+    left: 0;
     z-index: 21;
     width: 280px;
     padding: 14px 16px 12px;

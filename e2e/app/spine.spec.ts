@@ -100,7 +100,7 @@ test.describe('the lantern mark (P1 #10)', () => {
     expect(await appCalls(page, mark)).toEqual([]);
   });
 
-  test('active spine room follows the desk; Research leaves no room marked and Search is independent', async ({ page }) => {
+  test('active spine room follows the desk; Research leaves no room marked and room switches close Search', async ({ page }) => {
     const u = await openSample(page);
     await openScene(page, 'Platform at Dusk');
     await expect(u.spineRoom('write')).toHaveAttribute('aria-current', 'page');
@@ -111,8 +111,12 @@ test.describe('the lantern mark (P1 #10)', () => {
     await showView(page, 'history');
     await expect(u.spineRoom('history')).toHaveAttribute('aria-current', 'page');
     await expect(u.spineCurrentRoom).toHaveCount(1);
+    await expect(u.search.panel).toBeHidden();
+    await expect(u.spineSearch).toHaveAttribute('aria-pressed', 'false');
     await showView(page, 'write');
     await expect(u.spineRoom('write')).toHaveAttribute('aria-current', 'page');
+    await openSearch(page);
+    await expect(u.search.panel).toBeVisible();
     await u.spineSearch.click();
     await expect(u.search.panel).toBeHidden();
     await u.collectionRow('Needs revision').click();

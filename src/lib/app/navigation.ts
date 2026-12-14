@@ -20,6 +20,62 @@ export interface RoomNavDeps {
   openTimeline: () => void;
 }
 
+let pendingCodexFocus = false;
+let prevContentsVisible = false;
+
+export function syncSearchDrawerVisibility(open: boolean): void {
+  if (open && !prevContentsVisible && search.open) search.show(true);
+  else if (!open && prevContentsVisible && search.open) search.confirming = false;
+  prevContentsVisible = open;
+}
+
+export function consumePendingCodexFocus(): boolean {
+  if (!pendingCodexFocus) return false;
+  pendingCodexFocus = false;
+  return true;
+}
+
+export function focusWriteDesk(): void {
+  if (editorSession.activeId) editorSession.focus();
+  else document.querySelector<HTMLElement>('[data-testid="editor-empty-book"] button')?.focus();
+}
+
+export function focusRoomFallback(): void {
+  if (ui.view === 'codex' || ui.view === 'names') {
+    const el = document.querySelector<HTMLElement>('[data-testid="codex-view"] button, main.desk section.names button');
+    if (el) {
+      pendingCodexFocus = false;
+      el.focus();
+      return;
+    }
+    if (ui.view === 'codex') {
+      pendingCodexFocus = true;
+      return;
+    }
+  }
+  pendingCodexFocus = false;
+  const history = document.querySelector('[data-testid="history-view"]');
+  const target =
+    history?.querySelector<HTMLElement>('[data-testid="history-list"] [tabindex="0"]') ??
+    history?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+  if (target) target.focus();
+  else (document.activeElement as HTMLElement | null)?.blur();
+}
+
+export async function leaveSearchForNav(run: () => void | Promise<void>, onReturnFocus: () => void): Promise<void> {
+  const fromSearch = search.open && (document.querySelector('[data-testid="search-panel"]')?.contains(document.activeElement) ?? false);
+  pendingCodexFocus = false;
+  search.invalidateJump();
+  if (search.open) search.hide();
+  await run();
+  if (!fromSearch) return;
+  await tick();
+  const active = document.activeElement;
+  if (!active || active === document.body || document.querySelector('[data-testid="search-panel"]')?.contains(active)) {
+    onReturnFocus();
+  }
+}
+
 export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return !!target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], .cm-editor');

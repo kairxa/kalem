@@ -221,7 +221,7 @@
       {#if showReplace}
         {#if search.confirming}
           <button class="quiet" onclick={() => (search.confirming = false)}>{t('search.cancel')}</button>
-          <button class="act primary" data-testid="search-replace-confirm" bind:this={confirmEl} disabled={search.busy} onclick={() => void replaceAll()}>
+          <button class="act primary" data-testid="search-replace-confirm" bind:this={confirmEl} disabled={search.busy || search.searching} onclick={() => void replaceAll()}>
             {#if results?.truncated}
               {t('search.replaceConfirmTruncated', { n: formatNumber(search.total) })}
             {:else}
@@ -232,7 +232,7 @@
             {/if}
           </button>
         {:else}
-          <button class="act" data-testid="search-replace-all" disabled={search.busy} onclick={() => void askAll()}>{t('search.replaceAll')}</button>
+          <button class="act" data-testid="search-replace-all" disabled={search.busy || search.searching} onclick={() => void askAll()}>{t('search.replaceAll')}</button>
         {/if}
       {/if}
       {#if search.undo}
@@ -276,7 +276,7 @@
                     tabindex={key === current ? 0 : -1}
                     title={t('search.replaceOne')}
                     aria-label={t('search.replaceOneIn', { title: d.title })}
-                    disabled={search.busy}
+                    disabled={search.busy || search.searching}
                     onclick={() => void search.replace([{ doc: d.id, field: h.field, start: h.start, end: h.end }])}
                   >
                     <Icon name="replace" size={12} />

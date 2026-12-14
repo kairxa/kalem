@@ -102,9 +102,9 @@
   .tools {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     flex-wrap: wrap;
-    gap: 6px 18px;
+    gap: 6px 22px;
     margin-top: 12px;
     padding-top: 8px;
     border-top: 1px solid var(--line-soft);
@@ -112,7 +112,7 @@
     color: var(--ink-3);
   }
   .tools[data-bare] {
-    justify-content: flex-end;
+    justify-content: flex-start;
   }
   .left,
   .right {

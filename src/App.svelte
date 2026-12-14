@@ -42,14 +42,18 @@
   import {
     dismissNarrowContents,
     dispatchRoom,
+    focusRoomFallback,
+    focusWriteDesk,
     handleEscapeKey,
     hasNonSettingsModal,
     isEditableTarget,
     isLocalQuestionOwner,
     leaveCodexEntry,
+    leaveSearchForNav,
     rememberActiveScene,
     resetLastScene,
     syncRoomSubs,
+    syncSearchDrawerVisibility,
     toggleContentsShortcut,
   } from './lib/app/navigation';
   import { matchGlobalShortcut, type GlobalShortcut } from './lib/app/shortcuts';
@@ -258,6 +262,7 @@
   $effect(() => {
     if (!narrowContents && ui.narrowContentsOpen) ui.narrowContentsOpen = false;
   });
+  $effect(() => syncSearchDrawerVisibility(contentsOpen));
   $effect(() => {
     rememberActiveScene(project.info?.id ?? null);
     syncRoomSubs();
@@ -265,36 +270,40 @@
 
   async function showView(view: TabView) {
     if (!project.info || modal() || ui.focus) return;
-    if (narrowContents) ui.closeNarrowContents();
-    if (mobile.notYetView) mobile.closeNotYet();
-    if (ui.view !== view) editorSession.cancelHeldInput();
-    if (view === 'plot') {
-      ui.plotSub = 'plot';
-      ui.view = 'plot';
-      ui.plotShowSeq++;
-      return;
-    }
-    if (view === 'history') {
-      ui.view = 'history';
-      return;
-    }
-    if (view !== 'write') return board.show(view);
-    if (await leaveCodexEntry()) {
+    await leaveSearchForNav(async () => {
+      if (narrowContents) ui.closeNarrowContents();
+      if (mobile.notYetView) mobile.closeNotYet();
+      if (ui.view !== view) editorSession.cancelHeldInput();
+      if (view === 'plot') {
+        ui.plotSub = 'plot';
+        ui.view = 'plot';
+        ui.plotShowSeq++;
+        return;
+      }
+      if (view === 'history') {
+        ui.view = 'history';
+        return;
+      }
+      if (view !== 'write') return board.show(view);
+      if (await leaveCodexEntry()) {
+        await tick();
+        editorSession.focus();
+        return;
+      }
+      if (ui.view === 'write') return;
+      ui.view = 'write';
       await tick();
       editorSession.focus();
-      return;
-    }
-    if (ui.view === 'write') return;
-    ui.view = 'write';
-    await tick();
-    editorSession.focus();
+    }, giveKeysToView);
   }
 
   function openRoom(room: Room) {
     if (!project.info || modal() || ui.focus) return;
-    if (narrowContents) ui.closeNarrowContents();
-    if (mobile.notYetView) mobile.closeNotYet();
-    void dispatchRoom(room, { showView, openTimeline });
+    void leaveSearchForNav(() => {
+      if (narrowContents) ui.closeNarrowContents();
+      if (mobile.notYetView) mobile.closeNotYet();
+      return dispatchRoom(room, { showView, openTimeline });
+    }, giveKeysToView);
   }
 
   async function setFocus(on: boolean) {
@@ -332,22 +341,26 @@
 
   function openTimeline() {
     if (!project.info || modal() || ui.focus) return;
-    if (narrowContents) ui.closeNarrowContents();
-    if (mobile.notYetView) mobile.closeNotYet();
-    if (ui.view !== 'timeline') editorSession.cancelHeldInput();
-    ui.openTimeline();
+    void leaveSearchForNav(() => {
+      if (narrowContents) ui.closeNarrowContents();
+      if (mobile.notYetView) mobile.closeNotYet();
+      if (ui.view !== 'timeline') editorSession.cancelHeldInput();
+      ui.openTimeline();
+    }, giveKeysToView);
   }
 
   function openSearch() {
     if (!project.info || modal() || ui.focus) return;
     if (mobile.isCompact) {
+      const wasHidden = !mobile.contentsOpen || !search.open;
       mobile.openContents();
-      search.show();
+      search.show(wasHidden);
       return;
     }
+    const wasHidden = !contentsOpen || !search.open;
     if (narrowContents) ui.narrowContentsOpen = true;
     else if (!settings.contentsOpen) settings.set('contentsOpen', true);
-    search.show();
+    search.show(wasHidden);
   }
 
   async function closeFamily() {
@@ -425,7 +438,7 @@
   }
 
   function giveKeysToView() {
-    if (ui.view === 'write') return editorSession.focus();
+    if (ui.view === 'write') return focusWriteDesk();
     if (isBoardView(ui.view)) {
       (document.activeElement as HTMLElement | null)?.blur();
       board.showSeq++;
@@ -445,12 +458,7 @@
       (panel?.querySelector<HTMLElement>('[data-plan-field]') ?? panel)?.focus();
       return;
     }
-    const history = document.querySelector('[data-testid="history-view"]');
-    const target =
-      history?.querySelector<HTMLElement>('[data-testid="history-list"] [tabindex="0"]') ??
-      history?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (target) target.focus();
-    else (document.activeElement as HTMLElement | null)?.blur();
+    focusRoomFallback();
   }
 
   function closeSearch() {

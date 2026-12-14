@@ -24,7 +24,7 @@ test.describe('corkboard of the sample (DoD 7)', () => {
     const tree = await mock.tree(page);
     const part = nodeIn(tree, PART);
     await expect(u.corkboard).toHaveAttribute('data-scope', `folder:${part.id}`);
-    await expect(u.boardKicker).toContainText('Corkboard');
+    await expect(u.boardKicker).toContainText('Board');
     await expect(u.boardTitle).toHaveText(PART);
     await expect(u.boardTotal).toContainText('5 scenes');
     expect(digits((await u.boardTotal.textContent())!.split('·')[1])).toBe(part.counts.words);
@@ -346,7 +346,7 @@ test.describe('Bahasa Indonesia (DoD 19)', () => {
     await expect(u.boardSwitch('corkboard')).toContainText('Papan');
     await expect(u.spineRoom('write')).toContainText('Tulis');
     await expect(u.boardSwitch('outliner')).toContainText('Kerangka');
-    await expect(u.boardKicker).toContainText('Papan');
+    await expect(u.boardKicker).toContainText('Susun');
     expect(nodeIn(await mock.tree(page), CH1).counts.chars).toBeGreaterThan(1000);
     await mock.externalProjectChange(page, { targets: { project: 2000, session: 1000, unit: 'chars' } });
     await expect(u.band(CH1).getByTestId('board-band-total')).toContainText(/\d\.\d{3}/);

@@ -86,8 +86,7 @@
     padding: 18px 24px 22px;
     background: var(--bg-drawer);
     border: 1px solid var(--line);
-    border-top: 2px solid var(--akari);
-    border-radius: 4px;
+    border-radius: var(--radius-lg);
     box-shadow: 0 24px 48px -28px var(--shadow);
     z-index: 41;
   }

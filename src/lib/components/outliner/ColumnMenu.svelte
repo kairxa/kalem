@@ -21,14 +21,33 @@
   let menu: HTMLDivElement;
   const items = () => [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
 
+  function clampHorizontal() {
+    if (!menu) return;
+    menu.style.left = '';
+    if (getComputedStyle(menu).position !== 'absolute') return;
+    const r = menu.getBoundingClientRect();
+    const room = menu.closest<HTMLElement>('.outliner')?.getBoundingClientRect();
+    const minLeft = (room?.left ?? 0) + 8;
+    const maxRight = (room?.right ?? window.innerWidth) - 8;
+    if (r.right > maxRight) {
+      const shift = Math.max(minLeft - r.left, maxRight - r.right);
+      menu.style.left = `${Math.round(shift)}px`;
+    }
+  }
+
   onMount(() => {
+    clampHorizontal();
     items()[0]?.focus();
     const outside = (e: PointerEvent) => {
       const target = e.target as Element;
       if (!menu.contains(target) && !target.closest?.('[data-testid="outliner-columns"]')) onclose();
     };
     window.addEventListener('pointerdown', outside, true);
-    return () => window.removeEventListener('pointerdown', outside, true);
+    window.addEventListener('resize', clampHorizontal);
+    return () => {
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('resize', clampHorizontal);
+    };
   });
 
   function onkeydown(e: KeyboardEvent) {
@@ -71,7 +90,7 @@
   .menu {
     position: absolute;
     top: calc(100% + 4px);
-    right: 0;
+    left: 0;
     z-index: 20;
     min-width: 220px;
     max-height: 60vh;

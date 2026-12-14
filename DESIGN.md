@@ -178,10 +178,15 @@ Kalem uses a warm neutral foundation paired with nine restrained editorial inks 
 
 **The Instant Theme Rule.** Switching themes (`:root[data-theme-switching]`) disables transitions for two frames so colors snap cleanly without muddy cross-fades across neutrals.
 
+**The No-Curly-Inset Rule.** Never apply a one-sided colored inset shadow (`box-shadow: inset ...` on left, right, top, or bottom) or thick curved side/bottom border to any rounded element (`border-radius ≥ 2px`), nor a thick top border (`≥ 2px`) on elements with `border-radius ≥ 4px` (flat `2px` plotline-dye top edges are permitted only on crisp `≤ 3px` index slips). Mechanically enforced by [uiInvariants.test.ts](src/lib/themes/uiInvariants.test.ts) and [wide-desktop.spec.ts](e2e/app/wide-desktop.spec.ts).
+
+**The Left-Anchored Room Header Rule.** Every multi-view room places its `RoomSwitch` directly beside `.room-kicker` on the left at `--room-x`, keeping sub-view tabs locked to the same `(x, y)` with zero jump and keeping primary room actions/toolbars left-anchored near the heading rather than stranded across `1920px+` screens via `justify-content: space-between`. Switching Spine rooms automatically closes Search so two primary navigation contexts never appear active at once. Mechanically enforced by [uiInvariants.test.ts](src/lib/themes/uiInvariants.test.ts) and [wide-desktop.spec.ts](e2e/app/wide-desktop.spec.ts).
+
 ## Typography
 
 **Display & Manuscript Font:** `Literata Variable` (bundled; fallback `'Literata', 'Noto Serif', Georgia, 'Times New Roman', serif`) sets all room titles, scene headings, card titles, and manuscript prose with optical sizing enabled.
 **UI Chrome Font:** `IBM Plex Sans` (bundled; fallback `'Segoe UI', system-ui, -apple-system, 'Noto Sans', sans-serif`) handles navigation, labels, tables, controls, and numeric readouts with `font-variant-numeric: tabular-nums` and `font-synthesis: none`.
+**Keyboard & Code Font:** `IBM Plex Mono` (fallback `ui-monospace, monospace`) sets `<kbd>` shortcut badges and monospace references.
 
 ### Hierarchy
 

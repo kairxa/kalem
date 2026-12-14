@@ -1966,7 +1966,7 @@
   "pinboard.removeEdge": "Hapus tautan",
   "pinboard.removeItem": "Hapus",
   "pinboard.emptyTitle": "Mulai papan pin cerita",
-  "pinboard.emptyBody": "Pin tokoh, tempat, petunjuk, dan bingkai faksi ke berkas JSON Canvas di codex/boards/.",
+  "pinboard.emptyBody": "Pin tokoh, tempat, petunjuk, dan bingkai faksi di papan cerita visual.",
   "pinboard.emptyBoardHint": "Pin entri dari baki, atau tambahkan catatan atau bingkai kelompok.",
   "pinboard.conflictBanner": "Papan ini berubah di disk atau perangkat lain. Muat ulang agar perubahan tidak tertimpa.",
   "pinboard.conflictCopyNote": "Ada salinan konflik sinkronisasi untuk papan ini di Konflik.",

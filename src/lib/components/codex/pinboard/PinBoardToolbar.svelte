@@ -289,13 +289,16 @@
   .pb-bar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 10px 14px;
     flex-wrap: wrap;
     padding: 8px var(--room-x-end) 8px var(--room-x);
     border-bottom: 1px solid var(--line-soft);
     background: var(--bg);
     flex-shrink: 0;
+  }
+  .pb-bar-right:empty {
+    display: none;
   }
   .pb-bar-left,
   .pb-bar-right {

@@ -321,12 +321,8 @@
     border-color: var(--line);
   }
   .row.starred {
-    border-top: 1px solid var(--akari);
-    border-color: color-mix(in oklch, var(--akari) 45%, var(--line-soft));
-    border-top-color: var(--akari);
-    box-shadow:
-      inset 0 1px 0 var(--akari),
-      0 8px 18px -16px var(--shadow);
+    border-color: color-mix(in oklch, var(--akari) 55%, var(--line-soft));
+    box-shadow: 0 8px 18px -16px var(--shadow);
   }
   .row.starred .spine-col {
     box-shadow: inset 1px 0 0 var(--line-soft);

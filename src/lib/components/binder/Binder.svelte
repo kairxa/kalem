@@ -693,22 +693,24 @@
   .jump-btn {
     flex: 1;
     height: 28px;
+    border: 1px solid transparent;
     border-radius: var(--radius-sm);
     display: grid;
     place-items: center;
     color: var(--ink-3);
     transition:
       color 0.15s var(--ease),
-      background-color 0.15s var(--ease);
+      background-color 0.15s var(--ease),
+      border-color 0.15s var(--ease);
   }
   .jump-btn:hover {
     color: var(--ink-2);
     background: var(--bg-raise);
   }
   .jump-btn[aria-current='true'] {
-    color: var(--ink);
+    color: var(--akari);
     background: var(--bg-raise);
-    box-shadow: inset 0 -1.5px 0 var(--akari);
+    border-color: color-mix(in oklch, var(--akari) 34%, var(--line));
   }
   :global(#contents .sec[data-flash]) {
     border-radius: var(--radius-btn);

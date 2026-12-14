@@ -121,14 +121,14 @@
 
 <svelte:window {onkeydown} />
 
-<section class="plan glow" data-testid="plan-view" data-page="plan" data-step={step} aria-labelledby="{uid}-k" bind:this={main} in:viewFade|global out:viewFade|global>
+<section class="plan glow" data-testid="plan-view" data-page="plan" data-step={step} aria-label={t('plan.title')} bind:this={main} in:viewFade|global out:viewFade|global>
   <div class="scroller">
     <div class="sheet">
       <header class="top room-head">
-        <div class="kicker room-kicker" id="{uid}-k">
+        <div class="kicker room-kicker">
           <span>{t('binder.manuscript')}</span>
           <span class="dot" aria-hidden="true"></span>
-          <span>{t('plan.title')}</span>
+          <span>{t('view.plot')}</span>
         </div>
         <div class="rooms">
           <PlanSwitch room="plan" onswitch={toGrid} />
@@ -234,12 +234,15 @@
   .top {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    min-height: 22px;
     margin-bottom: 30px;
   }
   .row {
-    width: min(100% - 48px, calc(var(--text-w) + 248px));
-    margin: 0 auto;
+    max-width: calc(var(--text-w) + 248px + var(--room-x) + var(--room-x-end));
+    padding: 0 var(--room-x-end) 0 var(--room-x);
     display: grid;
     grid-template-columns: 200px 48px minmax(0, var(--text-w));
   }

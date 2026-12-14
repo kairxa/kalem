@@ -57,68 +57,76 @@
 </script>
 
 <header class="bhead">
-  <div class="name">
-    <div class="kicker-row">
-      <div class="kicker room-kicker" data-testid="board-kicker">
-        {#if parent && parentName}
-          <button class="up" data-testid="board-up" title={t('board.up', { title: parentName })} onclick={() => board.open({ kind: 'folder', id: parent.id })}>
-            <Icon name="chev" size={10} class="back" />{parentName}
-          </button>
-        {:else}
-          <span>{collection ? t('collections.title') : t('binder.manuscript')}</span>
-        {/if}
-        <span class="dot" aria-hidden="true"></span>
-        <span>{t(view === 'corkboard' ? 'view.corkboard' : 'view.outliner')}</span>
-      </div>
-      <RoomSwitch label={t('board.switch')} testid="room-switch-board" options={boardOptions} />
+  <div class="kicker-row">
+    <div class="kicker room-kicker" data-testid="board-kicker">
+      {#if parent && parentName}
+        <button class="up" data-testid="board-up" title={t('board.up', { title: parentName })} onclick={() => board.open({ kind: 'folder', id: parent.id })}>
+          <Icon name="chev" size={10} class="back" />{parentName}
+        </button>
+      {:else}
+        <span>{collection ? t('collections.title') : t('binder.manuscript')}</span>
+      {/if}
+      <span class="dot" aria-hidden="true"></span>
+      <span>{t('nav.board')}</span>
     </div>
-    <h1 class="room-title" id={titleId} data-testid="board-title">{title}</h1>
-    {#if collection?.kind === 'smart' && collections.error}
-      <p class="err" role="status" data-testid="board-search-error">
-        {t(collections.errorKind === 'invalid' ? 'smart.badRegex' : 'board.searchFailed')}
-      </p>
-    {/if}
+    <RoomSwitch label={t('board.switch')} testid="room-switch-board" options={boardOptions} />
+    <span class="k-meta">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="tot" data-testid="board-total">{totalText(scenes, counts)}</span>
+    </span>
   </div>
-  <div class="legend">
-    <span class="tot" data-testid="board-total">{totalText(scenes, counts)}</span>
-    {#if view === 'corkboard' && scenes > 0}
-      <ul class="keys" aria-label={t('board.legend')}>
-        {#each project.info?.statuses ?? [] as def (def.id)}
-          <li><i class="c-{def.color}" aria-hidden="true"></i>{tagName(def, 'status')}</li>
-        {/each}
-      </ul>
-    {/if}
-    {#if showEditSearch || extra}
-      <div class="extra">
-        {#if showEditSearch && collection}
-          <button class="edit" data-testid="board-edit-search" onclick={() => collections.openEditor(collection)}>
-            <Icon name="research" size={13} />{t('collections.editSearch')}
-          </button>
-        {/if}
-        {@render extra?.()}
-      </div>
-    {/if}
-  </div>
+  <h1 class="room-title" id={titleId} data-testid="board-title">{title}</h1>
+  {#if (view === 'corkboard' && scenes > 0) || showEditSearch || extra}
+    <div class="legend">
+      {#if view === 'corkboard' && scenes > 0}
+        <ul class="keys" aria-label={t('board.legend')}>
+          {#each project.info?.statuses ?? [] as def (def.id)}
+            <li><i class="c-{def.color}" aria-hidden="true"></i>{tagName(def, 'status')}</li>
+          {/each}
+        </ul>
+      {/if}
+      {#if showEditSearch || extra}
+        <div class="extra" class:has-keys={view === 'corkboard' && scenes > 0}>
+          {#if showEditSearch && collection}
+            <button class="edit" data-testid="board-edit-search" onclick={() => collections.openEditor(collection)}>
+              <Icon name="research" size={13} />{t('collections.editSearch')}
+            </button>
+          {/if}
+          {@render extra?.()}
+        </div>
+      {/if}
+    </div>
+  {/if}
+  {#if collection?.kind === 'smart' && collections.error}
+    <p class="err" role="status" data-testid="board-search-error">
+      {t(collections.errorKind === 'invalid' ? 'smart.badRegex' : 'board.searchFailed')}
+    </p>
+  {/if}
 </header>
 
 <style>
   .bhead {
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: flex-start;
     flex-wrap: wrap;
-    gap: 16px 32px;
+    column-gap: 24px;
+    row-gap: 8px;
     margin-bottom: 34px;
   }
-  .name {
-    min-width: 0;
-  }
   .kicker-row {
+    flex: 1 0 100%;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 4px 20px;
     min-height: 22px;
+    margin-bottom: 6px;
+  }
+  .k-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
   }
   .dot {
     width: 3px;
@@ -157,9 +165,11 @@
     transform: rotate(180deg);
   }
   h1 {
+    margin: 0;
     overflow-wrap: anywhere;
   }
   .err {
+    flex: 1 0 100%;
     margin: 12px 0 0;
     padding-left: 10px;
     border-left: 2px solid var(--shu);
@@ -176,8 +186,10 @@
     flex-wrap: wrap;
   }
   .tot {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 13px;
     color: var(--ink-2);
-    font-size: 14px;
     font-variant-numeric: tabular-nums;
   }
   .keys {
@@ -185,8 +197,7 @@
     flex-wrap: wrap;
     gap: 8px 18px;
     margin: 0;
-    padding: 0 0 0 20px;
-    border-left: 1px solid var(--line);
+    padding: 0;
     list-style: none;
   }
   .keys li {
@@ -205,6 +216,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+  .extra.has-keys {
     padding-left: 18px;
     border-left: 1px solid var(--line);
   }
@@ -236,11 +249,12 @@
   @container (max-width: 780px) {
     .bhead {
       margin-bottom: 24px;
-      gap: 12px 20px;
+      column-gap: 20px;
+      row-gap: 8px;
     }
   }
   @container (max-width: 520px) {
-    .keys {
+    .extra.has-keys {
       padding-left: 0;
       border-left: 0;
     }

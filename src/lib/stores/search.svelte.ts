@@ -46,6 +46,7 @@ class SearchStore {
   #timer: (() => void) | null = null;
   #token = 0;
   #refreshing = false;
+  #dirty = false;
 
   focusSeq = $state(0);
   jumpToken = $state(0);
@@ -62,9 +63,16 @@ class SearchStore {
     this.jumpToken++;
   }
 
-  show(): void {
+  show(forceRefresh = false): void {
+    const wasOpen = this.open;
     this.open = true;
     this.focusSeq++;
+    if ((!wasOpen || forceRefresh || this.#dirty) && this.text && !this.busy) {
+      this.#dirty = false;
+      this.confirming = false;
+      this.results = null;
+      void this.run();
+    }
   }
 
   hide(): void {
@@ -82,8 +90,12 @@ class SearchStore {
     }
   }
 
-  onSaved(id: string): void {
-    if (this.open && !this.busy && !this.#refreshing && this.results?.docs.some((d) => d.id === id)) this.schedule();
+  onSaved(_id: string): void {
+    if (!this.open) {
+      this.#dirty = true;
+      return;
+    }
+    if (!this.busy && !this.#refreshing && this.text) this.schedule();
   }
 
   get query(): SearchQuery {
@@ -155,6 +167,7 @@ class SearchStore {
       editorSession.clearSearchSelection();
       return;
     }
+    this.#dirty = false;
     this.searching = true;
     try {
       if (query.regex) {
@@ -189,7 +202,7 @@ class SearchStore {
   }
 
   async replace(hits: HitRef[] | null): Promise<boolean> {
-    if (!this.text || this.busy || this.error) return false;
+    if (!this.text || this.busy || this.searching || this.error) return false;
     this.busy = true;
     this.confirming = false;
     try {
@@ -268,6 +281,7 @@ class SearchStore {
     this.#timer = null;
     this.#token++;
     this.#refreshing = false;
+    this.#dirty = false;
     this.invalidateJump();
     this.open = false;
     this.text = '';

@@ -69,12 +69,14 @@
   <div class="kicker-row">
     <div class="room-kicker kicker">
       <span>{t('codex.title')}</span>
-      {#if count}
-        <span class="k-dot" aria-hidden="true"></span>
-        <span class="k-count" data-testid="cast-count">{count}</span>
-      {/if}
     </div>
     <RoomSwitch label={t('codex.tabsLabel')} testid="codex-switch" {options} />
+    {#if count}
+      <span class="k-meta">
+        <span class="k-dot" aria-hidden="true"></span>
+        <span class="k-count" data-testid="cast-count">{count}</span>
+      </span>
+    {/if}
   </div>
   <div class="title-row">
     <h1 id={titleId} class="room-title">{title}</h1>
@@ -97,21 +99,31 @@
     background: transparent;
   }
   .codex-head.compact {
-    padding-top: 20px;
     padding-bottom: 12px;
     border-bottom: 1px solid var(--line-soft);
   }
+  .codex-head.compact .title-row {
+    margin-top: 6px;
+  }
   .codex-head.compact .room-title {
     font-size: 26px;
-    margin-top: 4px;
   }
   .kicker-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     flex-wrap: wrap;
     gap: 4px 20px;
     min-height: 22px;
+  }
+  .k-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-3);
   }
   .k-dot {
     width: 3px;
@@ -124,15 +136,18 @@
   }
   .title-row {
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: flex-start;
     flex-wrap: wrap;
-    gap: 12px 20px;
+    gap: 10px 24px;
+    margin-top: 14px;
+  }
+  .title-row .room-title {
+    margin: 0;
   }
   .head-actions {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-left: auto;
   }
 </style>

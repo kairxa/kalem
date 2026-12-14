@@ -359,6 +359,7 @@
 {/snippet}
 
 {#snippet toolStrip()}
+  {@const hasFolds = layout.segments.some((s) => s.kind === 'fold')}
   <div class="tool-strip" role="toolbar" aria-label={t('timeline.tools')}>
     <div class="tools">
       <button type="button" class="t-btn" aria-expanded={timeline.drawer === 'filter'} data-testid="timeline-filter-toggle" use:tip={t('timeline.filterTip')} onclick={() => setDrawer('filter')}>
@@ -371,22 +372,31 @@
       <span class="t-sep" aria-hidden="true"></span>
       <button type="button" class="t-btn accent" aria-expanded={timeline.drawer === 'add'} data-testid="timeline-add-toggle" use:tip={t('timeline.addTip')} onclick={() => setDrawer('add')}><span class="u"><Icon name="plus" size={13} />{t('timeline.addEvent')}</span></button>
     </div>
-    {#if !phone}<span class="t-sep grp" aria-hidden="true"></span>{/if}
-    <div class="tools">
-      {#if timeline.canUndo}
-        <button type="button" class="t-btn" data-testid="timeline-undo" use:tip={t('timeline.undoTip', { what: timeline.undoLabel ?? '' })} onclick={() => void timeline.undo()}><span class="u"><Icon name="restore" size={13} />{t('timeline.undo')}</span></button>
-        {#if !phone}<span class="t-sep" aria-hidden="true"></span>{/if}
-      {/if}
-      {#if !phone && layout.segments.some((s) => s.kind === 'fold')}
-        <button type="button" class="t-btn" data-testid="timeline-unfold-all" onclick={() => (timeline.unfolded.size ? timeline.foldAll() : (timeline.unfolded = new Set(layout.segments.filter((s) => s.kind === 'fold').map((s) => s.id))))}><span class="u">{timeline.unfolded.size ? t('timeline.foldEmpty') : t('timeline.unfoldAll')}</span></button>
-        <span class="t-sep" aria-hidden="true"></span>
-      {/if}
-      {#if slide}
-        <button type="button" class="t-btn" aria-expanded={ui.timelineSheet} data-testid="timeline-margin-toggle" use:tip={t('timeline.margin.toggleTip')} onclick={() => (ui.timelineSheet ? closeMargin() : (ui.timelineSheet = true))}><span class="u"><Icon name="aside" size={13} />{t('timeline.margin.toggle')}</span></button>
-        <span class="t-sep" aria-hidden="true"></span>
-      {/if}
-      {#if !phone}{@render guideButton()}{/if}
-    </div>
+    {#if !phone && (timeline.canUndo || hasFolds || slide)}
+      <span class="t-sep grp" aria-hidden="true"></span>
+      <div class="tools">
+        {#if timeline.canUndo}
+          <button type="button" class="t-btn" data-testid="timeline-undo" use:tip={t('timeline.undoTip', { what: timeline.undoLabel ?? '' })} onclick={() => void timeline.undo()}><span class="u"><Icon name="restore" size={13} />{t('timeline.undo')}</span></button>
+          {#if hasFolds || slide}<span class="t-sep" aria-hidden="true"></span>{/if}
+        {/if}
+        {#if hasFolds}
+          <button type="button" class="t-btn" data-testid="timeline-unfold-all" onclick={() => (timeline.unfolded.size ? timeline.foldAll() : (timeline.unfolded = new Set(layout.segments.filter((s) => s.kind === 'fold').map((s) => s.id))))}><span class="u">{timeline.unfolded.size ? t('timeline.foldEmpty') : t('timeline.unfoldAll')}</span></button>
+          {#if slide}<span class="t-sep" aria-hidden="true"></span>{/if}
+        {/if}
+        {#if slide}
+          <button type="button" class="t-btn" aria-expanded={ui.timelineSheet} data-testid="timeline-margin-toggle" use:tip={t('timeline.margin.toggleTip')} onclick={() => (ui.timelineSheet ? closeMargin() : (ui.timelineSheet = true))}><span class="u"><Icon name="aside" size={13} />{t('timeline.margin.toggle')}</span></button>
+        {/if}
+      </div>
+    {:else if phone && (timeline.canUndo || slide)}
+      <div class="tools">
+        {#if timeline.canUndo}
+          <button type="button" class="t-btn" data-testid="timeline-undo" use:tip={t('timeline.undoTip', { what: timeline.undoLabel ?? '' })} onclick={() => void timeline.undo()}><span class="u"><Icon name="restore" size={13} />{t('timeline.undo')}</span></button>
+        {/if}
+        {#if slide}
+          <button type="button" class="t-btn" aria-expanded={ui.timelineSheet} data-testid="timeline-margin-toggle" use:tip={t('timeline.margin.toggleTip')} onclick={() => (ui.timelineSheet ? closeMargin() : (ui.timelineSheet = true))}><span class="u"><Icon name="aside" size={13} />{t('timeline.margin.toggle')}</span></button>
+        {/if}
+      </div>
+    {/if}
   </div>
 {/snippet}
 
@@ -410,16 +420,27 @@
       <div class="tl-top">
         <div class="room-kicker kicker">
           <span class="k-ico" aria-hidden="true"><Icon name="timeline" size={13} /></span>
-          <span>{t('timeline.title')}</span>
-          {#if span}<span class="k-dot" aria-hidden="true"></span><span class="k-span">{span}</span>{/if}
-          {#if snap}<span class="k-dot" aria-hidden="true"></span><span class="k-n">{t('timeline.dated', { n: dated })}</span>{/if}
-          {#if issueCount}
-            <button type="button" class="proof-jump" aria-label={phone ? `${t('timeline.mark.qy')} ${t('timeline.queries', { n: issueCount })}` : undefined} data-testid="timeline-proof-jump" use:tip={t('timeline.proofTip')} onclick={() => void select(snap?.issues[0]?.item ?? null)}>
-              <span class="pj-in"><span class="qy">{t('timeline.mark.qy')}</span> <span class="pj-t">{phone ? issueCount : t('timeline.queries', { n: issueCount })}</span> <span aria-hidden="true">{t('timeline.mark.jump')}</span></span>
-            </button>
+          <span>{t('binder.manuscript')}</span>
+          <span class="k-dot" aria-hidden="true"></span>
+          <span>{t('view.plot')}</span>
+        </div>
+        <div class="rooms">
+          <PlanSwitch room="timeline" />
+          {#if !phone}
+            <button type="button" class="help" aria-haspopup="dialog" aria-label={t('timeline.guide')} aria-expanded={timeline.sheet === 'guide'} data-testid="timeline-guide-toggle" use:tip={t('timeline.guideTip')} onclick={() => (timeline.sheet = 'guide')}>?</button>
           {/if}
         </div>
-        <PlanSwitch room="timeline" />
+        {#if span || snap || issueCount}
+          <div class="k-meta">
+            {#if span}<span class="k-dot" aria-hidden="true"></span><span class="k-span">{span}</span>{/if}
+            {#if snap}<span class="k-dot" aria-hidden="true"></span><span class="k-n">{t('timeline.dated', { n: dated })}</span>{/if}
+            {#if issueCount}
+              <button type="button" class="proof-jump" aria-label={phone ? `${t('timeline.mark.qy')} ${t('timeline.queries', { n: issueCount })}` : undefined} data-testid="timeline-proof-jump" use:tip={t('timeline.proofTip')} onclick={() => void select(snap?.issues[0]?.item ?? null)}>
+                <span class="pj-in"><span class="qy">{t('timeline.mark.qy')}</span> <span class="pj-t">{phone ? issueCount : t('timeline.queries', { n: issueCount })}</span> <span aria-hidden="true">{t('timeline.mark.jump')}</span></span>
+              </button>
+            {/if}
+          </div>
+        {/if}
       </div>
       <div class="title-row">
         <h1 class="room-title" id="{uid}-title">{#if halves}{#each halves as h, i (i)}{#if i > 0}{' · '}{/if}<span class="keep">{h}</span>{/each}{:else}{heading}{/if}</h1>
@@ -541,10 +562,63 @@
   }
   .tl-top {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: flex-start;
     flex-wrap: wrap;
-    gap: 8px 20px;
+    gap: 4px 20px;
+    min-height: 22px;
+  }
+  .rooms {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 22px;
+  }
+  .help {
+    position: relative;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 12.5px;
+    color: var(--ink-3);
+    transition:
+      border-color 0.15s var(--ease),
+      color 0.15s var(--ease);
+  }
+  .help:hover,
+  .help[aria-expanded='true'] {
+    border-color: var(--akari);
+    color: var(--akari);
+  }
+  .help:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  :global(:is([data-platform='android'], [data-platform='ios'])) .help {
+    width: 32px;
+    height: 32px;
+    min-width: 0;
+    min-height: 0;
+  }
+  :global(:is([data-platform='android'], [data-platform='ios'])) .help::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+  .k-meta {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 12px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-3);
   }
   .margin {
     min-height: 0;
@@ -624,7 +698,6 @@
   }
   .proof-jump {
     position: relative;
-    margin-left: auto;
     display: inline-flex;
     align-items: center;
     min-height: 22px;
@@ -658,14 +731,16 @@
   }
   .title-row {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: 14px;
     padding-bottom: 4px;
     border-bottom: 1px solid var(--line-soft);
   }
   .title-row h1 {
-    margin-bottom: 0;
+    margin: 0;
     font-size: clamp(26px, 4cqi, 38px);
     text-wrap: balance;
     overflow-wrap: anywhere;
@@ -709,9 +784,9 @@
   .ctl-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     flex-wrap: wrap;
-    gap: 2px 6px;
+    gap: 4px 18px;
     padding: 2px 0;
     border-bottom: 1px solid var(--line-soft);
   }

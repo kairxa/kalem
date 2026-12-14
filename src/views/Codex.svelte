@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount, tick } from 'svelte';
   import { focusSelect } from '../lib/actions/focusSelect';
   import { longPress } from '../lib/actions/longPress';
   import { isBuiltin, type KindKey } from '../lib/codex/kinds';
@@ -19,6 +20,7 @@
   import type { CodexEntry } from '../lib/ipc';
   import { mobile } from '../lib/mobile/hooks.svelte';
   import { assets } from '../lib/stores/assets.svelte';
+  import { consumePendingCodexFocus } from '../lib/app/navigation';
   import { trashCodexWithUndo } from '../lib/app/trashUndo';
   import { codex, inkOf } from '../lib/stores/codex.svelte';
   import { formatNumber } from '../lib/stores/stats.svelte';
@@ -27,7 +29,15 @@
   import CodexPortrait from '../lib/components/codex/CodexPortrait.svelte';
   import CodexRoomHead from '../lib/components/codex/CodexRoomHead.svelte';
   import { openEntry } from '../lib/components/codex/open';
+  import { hasPendingSwitchFocus } from '../lib/components/ui/RoomSwitch.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
+
+  onMount(() => {
+    if (!consumePendingCodexFocus()) return;
+    void tick().then(() => {
+      if (!hasPendingSwitchFocus()) newButton?.focus();
+    });
+  });
 
   const uid = $props.id();
   const roomTitle = $derived(
@@ -191,6 +201,7 @@
             <RowMenu
               label={t('codex.new')}
               testid="cast-new-menu"
+              align="left"
               items={newItems()}
               onclose={() => {
                 newMenu = false;
@@ -593,8 +604,8 @@
   .toolbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    justify-content: flex-start;
+    gap: 10px 18px;
     flex-wrap: wrap;
     padding: 12px 0 18px;
     border-bottom: 1px solid var(--line-soft);
@@ -639,7 +650,6 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-left: auto;
   }
   .search-box {
     display: flex;
@@ -720,7 +730,7 @@
     display: flex;
     flex-direction: row;
     align-items: baseline;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 10px;
   }
   .band-k {

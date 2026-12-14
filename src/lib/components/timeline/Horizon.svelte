@@ -621,7 +621,6 @@
     padding: 4px;
     background: var(--bg-raise);
     border: 1px solid var(--line);
-    border-top: 2px solid var(--akari);
     border-radius: var(--radius-lg);
     box-shadow:
       0 16px 36px -14px var(--shadow),

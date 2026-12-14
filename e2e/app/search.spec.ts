@@ -354,6 +354,61 @@ test('Esc in the panel from History gives the keys back to History, not the hidd
   expect(await u.historyView.evaluate((el) => el.contains(document.activeElement))).toBe(true);
 });
 
+test('reopening Search after switching rooms and editing refreshes Replace All preview counts before replace can run', async ({ page }) => {
+  const u = await openSample(page);
+  await openScene(page, PD);
+  await openSearch(page);
+  await typeQuery(page, 'ferry');
+  await u.search.replace.click();
+  await typeQuery(page, 'boat', 'replace_preview');
+  await expect(u.search.summary).toHaveText('2 matches in 2 scenes');
+
+  await u.spineRoom('write').click();
+  await expect(u.search.panel).toBeHidden();
+  await u.editor.click();
+  await page.keyboard.press('Control+End');
+  const writeMark = await ipcMark(page);
+  await page.keyboard.type(' Another ferry waited.');
+  await waitForIpc(page, 'doc_write', { since: writeMark });
+
+  const reopenMark = await ipcMark(page);
+  await u.spineSearch.click();
+  await waitForIpc(page, 'replace_preview', { since: reopenMark });
+  await expect(u.search.summary).toHaveText('3 matches in 2 scenes');
+  await u.search.replaceAll.click();
+  await expect(u.search.confirm).toHaveText('Replace 3 matches in 2 scenes?');
+
+  await page.keyboard.press('Control+Backslash');
+  await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
+  await u.editor.click();
+  await page.keyboard.press('Control+End');
+  const writeMark2 = await ipcMark(page);
+  await page.keyboard.type(' Fourth ferry.');
+  await waitForIpc(page, 'doc_write', { since: writeMark2 });
+
+  const reopenMark2 = await ipcMark(page);
+  await u.spineSearch.click();
+  await waitForIpc(page, 'replace_preview', { since: reopenMark2 });
+  await expect(u.search.summary).toHaveText('4 matches in 2 scenes');
+  await u.search.replaceAll.click();
+  await expect(u.search.confirm).toHaveText('Replace 4 matches in 2 scenes?');
+
+  await page.keyboard.press('Control+Backslash');
+  await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
+  await timers.hold(page, 'editor.autosave');
+  await u.editor.click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' Fifth ferry.');
+  const reopenMark3 = await ipcMark(page);
+  await page.keyboard.press('Control+Backslash');
+  await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'true');
+  await waitForIpc(page, 'replace_preview', { since: reopenMark3 });
+  await timers.release(page, 'editor.autosave');
+  await expect(u.search.summary).toHaveText('5 matches in 2 scenes');
+  await u.search.replaceAll.click();
+  await expect(u.search.confirm).toHaveText('Replace 5 matches in 2 scenes?');
+});
+
 test.describe('many matches', () => {
   test.use({ mockConfig: { seed: 'perf' } });
   test('a truncated list never claims a count in the Replace all confirmation', async ({ page }) => {

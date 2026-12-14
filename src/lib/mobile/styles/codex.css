@@ -347,15 +347,20 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phon
   mask-image: linear-gradient(90deg, var(--ink) calc(100% - 20px), transparent);
 }
 
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='pinboard-view'] .pb-bar-left {
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='pinboard-view'] .pb-bar {
+  justify-content: space-between;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='pinboard-view'] .pb-bar-left {
   flex: 1 1 auto;
   min-width: 0;
   flex-wrap: nowrap;
   gap: 6px;
 }
 
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='pinboard-view'] .pb-bar-right {
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='pinboard-view'] .pb-bar-right {
   flex: none;
+  margin-left: auto;
   flex-wrap: nowrap;
   gap: 6px;
 }
