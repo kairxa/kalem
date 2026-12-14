@@ -494,10 +494,10 @@
   }
   .vhead {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
+    justify-content: flex-start;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 12px 24px;
+    gap: 12px 28px;
     margin-bottom: 22px;
   }
   .vtitle h2 {
@@ -641,19 +641,19 @@
   }
   .empty,
   .hint {
-    margin: 8px 10px;
+    margin: 0;
     font-family: var(--serif);
     font-style: italic;
     font-size: 16px;
     color: var(--ink-3);
     max-width: 44ch;
   }
+  .list-col > .empty {
+    margin: 0 10px;
+  }
   .empty.small {
     margin: 0 0 22px;
     font-size: 15px;
-  }
-  .hint {
-    margin-top: 12vh;
   }
   @media (max-width: 900px) {
     .versions {

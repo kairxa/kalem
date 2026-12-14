@@ -1021,8 +1021,39 @@
   .empty-actions {
     display: flex;
     justify-content: center;
+    align-items: center;
     gap: 10px;
     flex-wrap: wrap;
+  }
+  .empty-state .primary-btn {
+    height: 30px;
+    padding: 0 12px;
+    border-color: color-mix(in oklch, var(--akari) 58%, transparent);
+    color: var(--akari);
+    font-weight: 500;
+  }
+  .empty-state .primary-btn:hover,
+  .empty-state .primary-btn:focus-visible {
+    background: color-mix(in oklch, var(--akari) 16%, transparent);
+    border-color: color-mix(in oklch, var(--akari) 72%, transparent);
+    color: var(--ink);
+  }
+  .quiet-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 11px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-btn);
+    background: var(--bg-raise);
+    color: var(--ink-2);
+    font-size: 13px;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+  }
+  .quiet-link:hover {
+    color: var(--ink);
+    border-color: var(--ink-3);
   }
   @media (max-width: 900px) {
     .band {
@@ -1092,7 +1123,8 @@
   @media (prefers-reduced-motion: reduce) {
     .codex-room,
     .card,
-    .list-row {
+    .list-row,
+    .quiet-link {
       animation: none;
       transition: none;
     }

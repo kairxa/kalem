@@ -1188,9 +1188,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     text-align: center;
-    padding: 36px 24px;
+    padding: 72px 24px 48px;
     gap: 10px;
   }
   .empty-stage h2 {

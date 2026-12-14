@@ -651,7 +651,7 @@
     font-weight: 500;
   }
   .empty-book {
-    margin: auto;
+    margin: 48px auto 0;
     max-width: 440px;
     text-align: center;
     display: flex;

@@ -1070,15 +1070,15 @@
   }
   .empty,
   .hint {
-    margin: 8px 0;
+    margin: 0;
     font-family: var(--serif);
     font-style: italic;
     font-size: 16px;
     color: var(--ink-3);
     max-width: 46ch;
   }
-  .hint {
-    margin-top: 12vh;
+  .list-col > .empty {
+    margin: 0 10px;
   }
   @container history (max-width: 860px) {
     .conflicts {

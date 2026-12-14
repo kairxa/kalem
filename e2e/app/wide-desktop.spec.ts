@@ -115,6 +115,52 @@ async function checkHeaderAlignment(page: Page, scopeTestId: string, switchTestI
   }
 }
 
+async function checkIconButtonsAligned(page: Page, where: string) {
+  const offenders = await page.evaluate(() => {
+    const main = document.querySelector('main');
+    if (!main) return [];
+    const bad: string[] = [];
+    for (const btn of main.querySelectorAll<HTMLButtonElement>('button')) {
+      const st = getComputedStyle(btn);
+      if (st.display === 'none' || st.visibility === 'hidden') continue;
+      const br = btn.getBoundingClientRect();
+      if (br.width === 0 || br.height === 0) continue;
+      if (st.flexDirection === 'column' || st.flexDirection === 'column-reverse') continue;
+      const svg = btn.querySelector('svg');
+      if (!svg) continue;
+      const sr = svg.getBoundingClientRect();
+      if (sr.width === 0 || sr.height === 0) continue;
+      const walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
+      let textRect: DOMRect | null = null;
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        const t = node.textContent?.trim();
+        if (!t) continue;
+        const parent = node.parentElement;
+        if (parent?.closest('.visually-hidden')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const r = range.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          textRect = r;
+          break;
+        }
+      }
+      if (!textRect) continue;
+      const svgMid = sr.top + sr.height / 2;
+      const txtMid = textRect.top + textRect.height / 2;
+      const dy = Math.abs(svgMid - txtMid);
+      const gap = sr.right <= textRect.left + 1 ? textRect.left - sr.right : textRect.right <= sr.left + 1 ? sr.left - textRect.right : 99;
+      if (dy > 3 || gap < 3) {
+        const label = (btn.textContent || btn.dataset.testid || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        bad.push(`button[data-testid="${btn.dataset.testid ?? ''}"] "${label}" dy=${dy.toFixed(1)}px gap=${gap.toFixed(1)}px`);
+      }
+    }
+    return bad;
+  });
+  expect(offenders, `${where}: icon+text buttons have vertically centered icons and >=3px gap`).toEqual([]);
+}
+
 async function boxOf(page: Page, testid: string) {
   const el = page.getByTestId(testid);
   await expect(el).toBeVisible();
@@ -251,6 +297,9 @@ test.describe('wide desktop (1920x1080) and empty-book ergonomics', () => {
     const newEntry = await boxOf(page, 'cast-new');
     expect(newEntry.x - mainLeft, 'Codex + New entry stays near title').toBeLessThan(650);
     await checkHeaderAlignment(page, 'codex-view', 'codex-switch', 'cast-new');
+    const castEmptyY = (await page.locator('[data-testid="cast-empty"] p').boundingBox())!.y;
+    expect(castEmptyY, 'Cast & world empty state stays near top below toolbar').toBeLessThan(340);
+    await checkIconButtonsAligned(page, 'empty codex cast');
     await checkNoCurlyInsetShadows(page, 'empty codex cast');
     await checkNoStrandedHeaderControls(page, 'empty codex cast');
 
@@ -262,6 +311,9 @@ test.describe('wide desktop (1920x1080) and empty-book ergonomics', () => {
     await checkHeaderAlignment(page, 'codex-view', 'codex-switch', 'cast-new');
     const ftMode = await boxOf(page, 'ft-mode-canvas');
     expect(ftMode.x - mainLeft, 'Family tree toolbar stays left-anchored').toBeLessThan(650);
+    const ftEmptyY = (await page.locator('[data-testid="ft-empty"] h2').boundingBox())!.y;
+    expect(Math.abs(ftEmptyY - castEmptyY), 'Family tree empty state aligns vertically with Cast & world').toBeLessThanOrEqual(24);
+    await checkIconButtonsAligned(page, 'empty family tree');
     await checkNoStrandedHeaderControls(page, 'empty family tree');
 
     await page.getByTestId('codex-tab-pinboard').click();
@@ -272,6 +324,9 @@ test.describe('wide desktop (1920x1080) and empty-book ergonomics', () => {
     await checkHeaderAlignment(page, 'codex-view', 'codex-switch', 'cast-new');
     const pbNew = await boxOf(page, 'pb-new-board');
     expect(pbNew.x - mainLeft, 'Pin-board + New board stays left-anchored').toBeLessThan(420);
+    const pbEmptyY = (await page.locator('[data-testid="pb-empty"] h2').boundingBox())!.y;
+    expect(Math.abs(pbEmptyY - castEmptyY), 'Pin-board empty state aligns vertically with Cast & world').toBeLessThanOrEqual(24);
+    await checkIconButtonsAligned(page, 'empty pin-board');
     await checkNoStrandedHeaderControls(page, 'empty pin-board');
 
     await page.getByTestId('cast-names-open').click();
@@ -311,6 +366,24 @@ test.describe('wide desktop (1920x1080) and empty-book ergonomics', () => {
     await expect(page.getByTestId('codex-view')).toBeVisible();
     const layoutGrid = await boxOf(page, 'cast-layout-grid');
     expect(layoutGrid.x - mainLeft, 'Codex layout toggle stays beside filter pills').toBeLessThan(950);
+    await checkIconButtonsAligned(page, 'populated codex');
     await checkNoCurlyInsetShadows(page, 'populated codex');
+
+    await u.spineRoom('history').click();
+    await expect(u.historyView).toBeVisible();
+    const dayHead = u.historyView.locator('.dayh').first();
+    await expect(dayHead).toBeVisible();
+    const dayBox = (await dayHead.boundingBox())!;
+    const hint = u.historyView.locator('.compare-col > .hint');
+    if (await hint.isVisible()) {
+      const hintBox = (await hint.boundingBox())!;
+      expect(Math.abs(hintBox.y - dayBox.y), 'History choose-version hint aligns with first date header y').toBeLessThanOrEqual(4);
+    }
+    const restoreBtn = page.getByTestId('restore-version');
+    if (await restoreBtn.isVisible()) {
+      const rBox = (await restoreBtn.boundingBox())!;
+      expect(rBox.x - mainLeft, 'History Restore button stays near version heading').toBeLessThan(950);
+    }
+    await checkIconButtonsAligned(page, 'populated history');
   });
 });
