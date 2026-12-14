@@ -338,16 +338,26 @@
   const ruler = $derived(!!structure && scenes > 0);
   let plotWidth = $state(0);
   let overviewPref = $state<boolean | null>(null);
+  let hadStructure = false;
+  $effect(() => {
+    const has = !!structure;
+    if (has !== hadStructure) {
+      hadStructure = has;
+      overviewPref = null;
+    }
+  });
   const hasMarginData = $derived(!!model && (scenes > 0 || !!structure || plotlines.length > 0));
-  const isOverview = $derived(!selectedNode && !structure);
-  const overviewOpen = $derived(overviewPref ?? (plotWidth === 0 || plotWidth >= 1060));
-  const marginShown = $derived(hasMarginData && (!isOverview || overviewOpen));
+  const canHideMargin = $derived(!selectedNode);
+  const overviewOpen = $derived(overviewPref ?? (!!structure || plotWidth === 0 || plotWidth >= 1060));
+  const marginShown = $derived(hasMarginData && (!canHideMargin || overviewOpen));
 
   function toggleOverview() {
+    if (overviewOpen && plot.armed) plot.armed = null;
     overviewPref = !overviewOpen;
   }
 
   async function hideOverview() {
+    if (plot.armed) plot.armed = null;
     overviewPref = false;
     await tick();
     root?.querySelector<HTMLElement>('[data-testid="plot-overview-toggle"]')?.focus();
@@ -433,8 +443,9 @@
       onaddcolumn={() => void grid?.addColumn()}
       onsynopses={() => settings.set('plotSynopses', !settings.plotSynopses)}
       ontimeline={timeline}
-      overviewOpen={hasMarginData && isOverview ? overviewOpen : null}
-      onoverview={hasMarginData && isOverview ? toggleOverview : undefined}
+      overviewOpen={hasMarginData && canHideMargin ? overviewOpen : null}
+      overviewMode={structure ? 'pacing' : 'overview'}
+      onoverview={hasMarginData && canHideMargin ? toggleOverview : undefined}
       {bare}
     />
   </header>
@@ -522,7 +533,7 @@
           if (id) void grid?.reveal(id);
         }}
         onstructure={chooseStructure}
-        onhideoverview={isOverview ? () => void hideOverview() : undefined}
+        onhideoverview={canHideMargin ? () => void hideOverview() : undefined}
       />
     {/if}
   </div>

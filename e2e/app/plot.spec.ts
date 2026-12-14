@@ -496,7 +496,7 @@ test.describe('keyboard (#11)', () => {
     await plot(page);
     await expect(page.locator('[data-testid="plot-grid"] [tabindex="0"]')).toHaveCount(1);
     await expect(page.locator('[data-testid="plot-beat-ruler"] [tabindex="0"]')).toHaveCount(1);
-    await tid(page, 'plot-add-column').focus();
+    await tid(page, 'plot-overview-toggle').focus();
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="plot-beat-ruler"]'))).toBe(true);
     await page.keyboard.press('Tab');

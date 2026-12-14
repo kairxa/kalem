@@ -5,7 +5,9 @@
   import { t, type MessageKey } from '../../i18n';
   import { editorSession, SAVE_HINT } from '../../stores/editorSession.svelte';
   import { binder } from '../../stores/binder.svelte';
+  import { board } from '../../stores/board.svelte';
   import { collections } from '../../stores/collections.svelte';
+  import { history } from '../../stores/history.svelte';
   import { deskRoom, wideDesk, wideHeader } from '../../stores/media.svelte';
   import { project } from '../../stores/project.svelte';
   import { clip, research } from '../../stores/research.svelte';
@@ -166,12 +168,54 @@
   const active = $derived(editorSession.active);
   let maximized = $state(false);
 
+  function boardCrumbTitle(): string {
+    const scope = board.current;
+    if (scope?.kind === 'collection') {
+      return collections.list.find((c) => c.id === scope.id)?.name ?? t(ui.view === 'outliner' ? 'view.outliner' : 'view.corkboard');
+    }
+    if (scope?.kind === 'folder') {
+      const rootId = binder.tree?.manuscript.id;
+      if (scope.id !== rootId) {
+        const hit = binder.find(scope.id);
+        if (hit && !hit.inTrash) return hit.node.title;
+      }
+    }
+    return t(ui.view === 'outliner' ? 'view.outliner' : 'view.corkboard');
+  }
+
+  const VIEW_CRUMB: Record<string, MessageKey> = {
+    names: 'names.title',
+    plot: 'view.plot',
+    plan: 'plan.title',
+    timeline: 'timeline.title',
+  };
+
+  function resolveRoomCrumb(): string | null {
+    const v = ui.view;
+    if (v === 'codex') {
+      const key = ui.codexTab === 'family' ? 'codex.tab.family' : ui.codexTab === 'pinboard' ? 'codex.tab.pinboard' : 'codex.browseTitle';
+      return t(key);
+    }
+    if (v === 'research') return research.currentItem?.title ?? null;
+    if (v === 'corkboard' || v === 'outliner') return boardCrumbTitle();
+    if (v === 'history') return history.tab === 'versions' && history.scope === 'scene' && active ? active.title : t('view.history');
+    return VIEW_CRUMB[v] ? t(VIEW_CRUMB[v]) : (active?.title ?? null);
+  }
+
+  const roomCrumb = $derived(resolveRoomCrumb());
+
+  const showSave = $derived(!!active && (ui.view === 'write' || active.save !== 'saved'));
+
   const SAVE_LABEL: Record<string, MessageKey> = {
     saved: 'save.saved',
     dirty: 'save.dirty',
     saving: 'save.saving',
     unsaved: 'save.unsaved',
   };
+
+  const unsavedLabel = $derived(
+    active?.save === 'unsaved' ? `${t(SAVE_LABEL.unsaved)} — ${t(SAVE_HINT[active.error ?? 'locked'])} ${t('save.retry')}` : undefined,
+  );
 
   onMount(() => {
     if (!win) return;
@@ -254,30 +298,38 @@
               />
             {/if}
           </span>
-          {#if ui.view === 'codex'}
-            {@const codexCrumb = ui.codexTab === 'family' ? t('codex.tab.family') : ui.codexTab === 'pinboard' ? t('codex.tab.pinboard') : t('codex.browseTitle')}
+          {#if roomCrumb}
             <span class="sep"></span>
-            <span class="scene" data-testid="crumb-scene" title={codexCrumb}>{codexCrumb}</span>
-          {:else if ui.view === 'names'}
-            <span class="sep"></span>
-            <span class="scene" data-testid="crumb-scene" title={t('names.title')}>{t('names.title')}</span>
-          {:else if ui.view === 'research'}
-            {#if research.currentItem}
-              <span class="sep"></span>
-              <span class="scene" data-testid="crumb-scene" title={research.currentItem.title}>{research.currentItem.title}</span>
+            <span class="scene" data-testid="crumb-scene" title={roomCrumb}>{roomCrumb}</span>
+          {/if}
+          {#if showSave && active}
+            {#if active.save === 'unsaved' && !active.orphan}
+              <button
+                type="button"
+                class="save save-retry"
+                data-state="unsaved"
+                data-testid="save-state"
+                data-error={active.error ?? undefined}
+                inert={otherModal}
+                tabindex={ui.settingsOpen ? -1 : undefined}
+                title={unsavedLabel}
+                aria-label={unsavedLabel}
+                onmousedown={keepSheetFocus}
+                onclick={(e) => void runTool(e, () => void editorSession.flushAll())}
+              >
+                <i></i><span>{t(SAVE_LABEL.unsaved)}</span>
+              </button>
+            {:else}
+              <span
+                class="save"
+                data-state={active.save}
+                data-testid="save-state"
+                data-error={active.error ?? undefined}
+                title={active.save === 'unsaved' ? t(SAVE_HINT[active.error ?? 'locked']) : undefined}
+              >
+                <i></i><span>{t(SAVE_LABEL[active.save])}</span>
+              </span>
             {/if}
-          {:else if active}
-            <span class="sep"></span>
-            <span class="scene" data-testid="crumb-scene" title={active.title}>{active.title}</span>
-            <span
-              class="save"
-              data-state={active.save}
-              data-testid="save-state"
-              data-error={active.error ?? undefined}
-              title={active.save === 'unsaved' ? t(SAVE_HINT[active.error ?? 'locked']) : undefined}
-            >
-              <i></i><span>{t(SAVE_LABEL[active.save])}</span>
-            </span>
           {/if}
           {#if capabilities.pill}
             {@const Pill = capabilities.pill}
@@ -639,6 +691,20 @@
   }
   .save[data-state='unsaved'] i {
     background: var(--shu);
+  }
+  .save-retry {
+    padding: 2px 6px;
+    margin-left: 2px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color 0.14s var(--ease);
+  }
+  .save-retry:hover {
+    background: color-mix(in oklch, var(--shu) 12%, transparent);
+  }
+  .save-retry:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .rev {
     display: flex;

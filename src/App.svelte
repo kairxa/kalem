@@ -292,6 +292,7 @@
 
   function openRoom(room: Room) {
     if (!project.info || modal() || ui.focus) return;
+    if (narrowContents) ui.closeNarrowContents();
     if (mobile.notYetView) mobile.closeNotYet();
     void dispatchRoom(room, { showView, openTimeline });
   }
@@ -316,6 +317,12 @@
     if (editorSession.activeId) return editorSession.focus();
     const trash = document.querySelector<HTMLElement>('[data-testid="binder-trash"]');
     (trash?.querySelector<HTMLElement>('[data-testid="binder-trash-menu"]') ?? trash)?.focus();
+  }
+
+  let roomRetry = $state(0);
+
+  function retryRoom(): void {
+    roomRetry += 1;
   }
 
   function openSnapshot() {
@@ -393,6 +400,7 @@
 
   function runShortcut(s: GlobalShortcut): void {
     if (s.kind === 'view') void showView(s.view);
+    else if (s.kind === 'codex') openRoom('codex');
     else if (s.kind === 'help') showSettingsPage('help');
     else if (s.kind === 'snapshot') openSnapshot();
     else if (s.kind === 'search') openSearch();
@@ -605,41 +613,63 @@
       {#if ui.view === 'outliner' && project.info}
         <Outliner />
       {/if}
-      {#if ui.view === 'history' && project.info}
-        {#await loadHistory() then mod}
-          <mod.default />
-        {/await}
-      {/if}
-      {#if ui.view === 'codex' && project.info}
-        {#await loadCodex() then mod}
-          <mod.default />
-        {/await}
-      {/if}
-      {#if ui.view === 'names' && project.info}
-        {#await loadNames() then mod}
-          <mod.default />
-        {/await}
-      {/if}
-      {#if ui.view === 'plot' && project.info}
-        {#await loadPlot() then mod}
-          <mod.default />
-        {/await}
-      {/if}
-      {#if ui.view === 'timeline' && project.info}
-        {#await loadTimeline() then mod}
-          <mod.default />
-        {/await}
-      {/if}
-      {#if ui.view === 'plan' && project.info}
-        {#await loadPlan() then mod}
-          <mod.default />
-        {/await}
-      {/if}
-      {#if ui.view === 'research' && project.info}
-        {#await loadResearch() then mod}
-          <mod.default />
-        {/await}
-      {/if}
+      {#key roomRetry}
+        {#if ui.view === 'history' && project.info}
+          {#await loadHistory() then mod}
+            <mod.default />
+          {:catch}
+            {@render roomError()}
+          {/await}
+        {/if}
+        {#if ui.view === 'codex' && project.info}
+          {#await loadCodex() then mod}
+            <mod.default />
+          {:catch}
+            {@render roomError()}
+          {/await}
+        {/if}
+        {#if ui.view === 'names' && project.info}
+          {#await loadNames() then mod}
+            <mod.default />
+          {:catch}
+            {@render roomError()}
+          {/await}
+        {/if}
+        {#if ui.view === 'plot' && project.info}
+          {#await loadPlot() then mod}
+            <mod.default />
+          {:catch}
+            {@render roomError()}
+          {/await}
+        {/if}
+        {#if ui.view === 'timeline' && project.info}
+          {#await loadTimeline() then mod}
+            <mod.default />
+          {:catch}
+            {@render roomError()}
+          {/await}
+        {/if}
+        {#if ui.view === 'plan' && project.info}
+          {#await loadPlan() then mod}
+            <mod.default />
+          {:catch}
+            {@render roomError()}
+          {/await}
+        {/if}
+        {#if ui.view === 'research' && project.info}
+          {#await loadResearch() then mod}
+            <mod.default />
+          {:catch}
+            {@render roomError()}
+          {/await}
+        {/if}
+      {/key}
+      {#snippet roomError()}
+        <div class="room-fail" role="alert" data-testid="room-load-error">
+          <p>{t('room.loadFailed')}</p>
+          <button type="button" class="btn-action" data-testid="room-load-retry" onclick={retryRoom}>{t('room.retry')}</button>
+        </div>
+      {/snippet}
       {#if ui.view === 'welcome' && (!project.starting || project.startShown)}
         <Welcome />
       {/if}
@@ -836,6 +866,21 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
+  }
+  .room-fail {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    color: var(--ink-2);
+    font-size: 14px;
+  }
+  .room-fail p {
+    margin: 0;
   }
 
   .app[data-focus='true'] {

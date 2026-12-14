@@ -90,6 +90,8 @@
     });
   }
 
+  let subRetry = $state(0);
+
   function startRename(e: CodexEntry) {
     renamingId = e.id;
     renameDraft = e.title;
@@ -466,13 +468,27 @@
     </div>
   </div>
       {:else if ui.codexTab === 'family'}
-        {#await import('../lib/components/codex/FamilyTreeView.svelte') then m}
-          <m.default />
-        {/await}
+        {#key subRetry}
+          {#await import('../lib/components/codex/FamilyTreeView.svelte') then m}
+            <m.default />
+          {:catch}
+            <div class="sub-fail" role="alert" data-testid="room-load-error">
+              <p>{t('room.loadFailed')}</p>
+              <button type="button" class="btn-action" data-testid="room-load-retry" onclick={() => (subRetry += 1)}>{t('room.retry')}</button>
+            </div>
+          {/await}
+        {/key}
       {:else if ui.codexTab === 'pinboard'}
-        {#await import('../lib/components/codex/PinBoardView.svelte') then m}
-          <m.default />
-        {/await}
+        {#key subRetry}
+          {#await import('../lib/components/codex/PinBoardView.svelte') then m}
+            <m.default />
+          {:catch}
+            <div class="sub-fail" role="alert" data-testid="room-load-error">
+              <p>{t('room.loadFailed')}</p>
+              <button type="button" class="btn-action" data-testid="room-load-retry" onclick={() => (subRetry += 1)}>{t('room.retry')}</button>
+            </div>
+          {/await}
+        {/key}
       {/if}
     </div>
   </div>
@@ -485,6 +501,19 @@
     --glow-at: ellipse 680px 720px at 42% 36%;
     --glow-tint: var(--glow);
     animation: view-in 0.35s var(--ease);
+  }
+  .sub-fail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 48px 24px;
+    color: var(--ink-2);
+    font-size: 14px;
+  }
+  .sub-fail p {
+    margin: 0;
   }
   .scroller {
     flex: 1 1 auto;
@@ -601,6 +630,10 @@
   .search-box:focus-within {
     border-color: color-mix(in oklch, var(--akari) 55%, var(--line));
     color: var(--ink-2);
+  }
+  .search-box:has(input:focus-visible) {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .search-box input {
     border: 0;

@@ -207,7 +207,27 @@
     }
     if ((row.node.kind === 'folder' || !settings.fileNamesFollowTitles) && !fileMatchesTitle(row.node)) items.push({ id: 'rename-file', label: t('binder.renameFile'), run: () => void binder.renameFile(id) });
     items.push(...publishHooks.binderMenuItems(row.node));
-    items.push({ id: 'trash', label: t('binder.moveToTrash'), run: () => void trashBinderWithUndo(id), danger: true, separator: true });
+    items.push({
+      id: 'trash',
+      label: t('binder.moveToTrash'),
+      run: () => {
+        if (row.node.kind === 'folder' && row.node.children.length > 0) {
+          const i = rows.findIndex((r) => r.node.id === id);
+          const after = i >= 0 ? rows.slice(i + 1).find((r) => r.depth <= row.depth) : undefined;
+          const land = after?.node.id ?? (i > 0 ? rows[i - 1]?.node.id : null) ?? null;
+          treeEl?.querySelector<HTMLElement>(`[role="treeitem"][data-node-id="${CSS.escape(id)}"]`)?.focus();
+          confirmTrashFolder(
+            row.node,
+            () => landAfterTrash(land),
+            () => void focusRow(id),
+          );
+        } else {
+          void trashBinderWithUndo(id);
+        }
+      },
+      danger: true,
+      separator: true,
+    });
     return items;
   }
 
@@ -237,15 +257,24 @@
     return undefined;
   }
 
+  function landAfterTrash(land: string | null) {
+    if (land) {
+      void selectRow(land);
+      void focusRow(land);
+      return;
+    }
+    treeEl?.parentElement?.querySelector<HTMLElement>('[data-testid="new-scene"]')?.focus();
+  }
+
   async function trashRowFromKeyboard(row: Row, i: number): Promise<string | null> {
     const after = rows.slice(i + 1).find((r) => r.depth <= row.depth);
     const land = after?.node.id ?? rows[i - 1]?.node.id ?? null;
     if (row.node.kind === 'folder' && row.node.children.length > 0) {
-      confirmTrashFolder(row.node, () => {
-        if (!land) return;
-        void selectRow(land);
-        void focusRow(land);
-      });
+      confirmTrashFolder(
+        row.node,
+        () => landAfterTrash(land),
+        () => void focusRow(row.node.id),
+      );
       return null;
     }
     return (await trashBinderWithUndo(row.node.id)) && land ? land : null;
@@ -558,7 +587,7 @@
                   // the menu closes before its item runs; "Rename" then keeps the keys in the rename box
                   if (reason !== 'scroll') {
                     void tick().then(() => {
-                      if (binder.renamingId !== id) void focusRow(id);
+                      if (binder.renamingId !== id && !ui.confirm) void focusRow(id);
                     });
                   }
                 }}

@@ -98,8 +98,9 @@
     <button
       type="button"
       class="sp-btn room"
-      title={t('nav.codex')}
+      title="{t('nav.codex')} ({t('view.codexKey')})"
       aria-label={t('nav.codex')}
+      aria-keyshortcuts={ariaKeys('Control+6')}
       aria-current={room === 'codex' ? 'page' : undefined}
       data-testid="spine-codex"
       onclick={() => onroom?.('codex')}

@@ -29,7 +29,7 @@ interface ToastAction {
   keepOpen?: boolean;
 }
 
-interface Toast {
+export interface Toast {
   id: number;
   kind: ToastKind;
   text: string;
@@ -257,6 +257,7 @@ class UiStore {
   #rereadSection: (() => void) | null = null;
   #next = 1;
   #viewModalEpoch = 0;
+  #timers = new Map<number, { handle: ReturnType<typeof setTimeout> | null; remaining: number; startedAt: number; hover: boolean; focus: boolean }>();
 
   openTimeline(sceneId?: string): void {
     this.timelineFocus = sceneId ?? null;
@@ -287,11 +288,44 @@ class UiStore {
       { id, kind, text, key: opts.key, action: opts.action, title: opts.title, rawError: opts.rawError, onDismiss: opts.onDismiss, onClose: opts.onClose },
     ];
     const ms = opts.ms ?? TOAST_MS;
-    if (ms > 0) setTimeout(() => this.dismiss(id), ms);
+    if (ms > 0) {
+      const entry = {
+        handle: setTimeout(() => this.dismiss(id), ms),
+        remaining: ms,
+        startedAt: Date.now(),
+        hover: false,
+        focus: false,
+      };
+      this.#timers.set(id, entry);
+    }
     return id;
   }
 
+  setToastPause(id: number, source: 'hover' | 'focus', active: boolean): void {
+    const entry = this.#timers.get(id);
+    if (!entry) return;
+    const wasPaused = entry.hover || entry.focus;
+    entry[source] = active;
+    const paused = entry.hover || entry.focus;
+    if (paused === wasPaused) return;
+    if (paused) {
+      if (entry.handle !== null) {
+        clearTimeout(entry.handle);
+        entry.handle = null;
+      }
+      entry.remaining = Math.max(1000, entry.remaining - (Date.now() - entry.startedAt));
+    } else {
+      entry.startedAt = Date.now();
+      entry.handle = setTimeout(() => this.dismiss(id), entry.remaining);
+    }
+  }
+
   dismiss(id: number): void {
+    const entry = this.#timers.get(id);
+    if (entry) {
+      if (entry.handle !== null) clearTimeout(entry.handle);
+      this.#timers.delete(id);
+    }
     const toast = this.toasts.find((x) => x.id === id);
     const hadFocus = toast?.onDismiss ? !!document.querySelector(`[data-toast-id="${id}"]`)?.contains(document.activeElement) : false;
     this.toasts = this.toasts.filter((x) => x.id !== id);
@@ -339,6 +373,10 @@ class UiStore {
     this.#viewModalEpoch++;
     this.viewModalCount = 0;
     this.viewModalLockedCount = 0;
+    for (const entry of this.#timers.values()) {
+      if (entry.handle !== null) clearTimeout(entry.handle);
+    }
+    this.#timers.clear();
     this.toasts = [];
     this.perfOverlay = false;
     if (this.focus) this.setFocus(false);

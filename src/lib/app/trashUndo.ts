@@ -90,7 +90,7 @@ export async function trashCodexWithUndo(id: string): Promise<boolean> {
   return true;
 }
 
-export function confirmTrashFolder(node: BinderNode, afterRun?: () => void): void {
+export function confirmTrashFolder(node: BinderNode, afterRun?: () => void, onRefuse?: () => void): void {
   const session = project.session;
   const item = confirmItem(node);
   let trashed = false;
@@ -106,8 +106,13 @@ export function confirmTrashFolder(node: BinderNode, afterRun?: () => void): voi
       trashed = await trashBinderWithUndo(node.id);
       return trashed;
     },
-    afterRun: () => {
-      if (trashed && project.session === session) afterRun?.();
-    },
+    afterRun:
+      afterRun || onRefuse
+        ? () => {
+            if (project.session !== session) return;
+            if (trashed) afterRun?.();
+            else onRefuse?.();
+          }
+        : undefined,
   };
 }

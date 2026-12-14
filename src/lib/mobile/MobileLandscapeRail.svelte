@@ -113,15 +113,32 @@
       {:else}
         <div class="m-mid">
           {#if active}
-            <span
-              class="m-save"
-              data-state={active.save}
-              data-testid="save-state"
-              data-error={active.error ?? undefined}
-              title={active.save === 'unsaved' ? t(SAVE_HINT[active.error ?? 'locked']) : undefined}
-            >
-              <i></i><span>{t(SAVE_LABEL[active.save])}</span>
-            </span>
+            {#if active.save === 'unsaved' && !active.orphan}
+              {@const hint = `${t(SAVE_LABEL.unsaved)} — ${t(SAVE_HINT[active.error ?? 'locked'])} ${t('save.retry')}`}
+              <button
+                type="button"
+                class="m-save m-save-retry"
+                data-state="unsaved"
+                data-testid="save-state"
+                data-error={active.error ?? undefined}
+                tabindex={sheetOpen ? -1 : undefined}
+                title={hint}
+                aria-label={hint}
+                onclick={() => void editorSession.flushAll()}
+              >
+                <i></i><span>{t(SAVE_LABEL.unsaved)}</span>
+              </button>
+            {:else}
+              <span
+                class="m-save"
+                data-state={active.save}
+                data-testid="save-state"
+                data-error={active.error ?? undefined}
+                title={active.save === 'unsaved' ? t(SAVE_HINT[active.error ?? 'locked']) : undefined}
+              >
+                <i></i><span>{t(SAVE_LABEL[active.save])}</span>
+              </span>
+            {/if}
           {/if}
           {#if syncPill}
             {@const Pill = syncPill}
@@ -287,6 +304,20 @@
   .m-save[data-state='unsaved'] i {
     display: inline-block;
     background: var(--shu);
+  }
+  .m-save-retry {
+    position: relative;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+  }
+  .m-save-retry::after {
+    content: '';
+    position: absolute;
+    inset: -13px -8px;
+  }
+  .m-save-retry:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .m-bar {
     width: 104px;

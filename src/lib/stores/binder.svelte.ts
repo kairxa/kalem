@@ -224,7 +224,8 @@ class BinderStore {
     const at = this.find(id);
     if (!at || at.inTrash || !at.parent) return false;
     const session = project.session;
-    const ids = subtreeIds(at.node).filter((x) => editorSession.isOpen(x));
+    const subtree = subtreeIds(at.node);
+    const ids = subtree.filter((x) => editorSession.isOpen(x));
     const ok = await this.#run(async () => {
       const unsafe = await editorSession.secure(ids);
       if (session !== project.session) return false;
@@ -236,7 +237,10 @@ class BinderStore {
       const tree = await ipc.nodeTrash(id);
       if (session !== project.session) return false;
       this.setTree(tree);
-      for (const x of ids) editorSession.close(x, { discard: true });
+      const stillOpen = subtree.filter((x) => editorSession.isOpen(x));
+      if (stillOpen.length) await editorSession.secure(stillOpen);
+      if (session !== project.session) return true;
+      for (const x of stillOpen) editorSession.close(x);
       return true;
     });
     return ok ?? false;

@@ -3,7 +3,7 @@ import { TAB_VIEWS, type TabView } from '../stores/ui.svelte';
 export type GlobalShortcut =
   | { kind: 'view'; view: TabView; modalBlocked: true; settingsBlocked?: false }
   | { kind: 'help'; via: 'f1' | 'question'; modalBlocked?: boolean; settingsBlocked?: false }
-  | { kind: 'snapshot' | 'search' | 'timeline' | 'settings'; modalBlocked: true; settingsBlocked?: false }
+  | { kind: 'codex' | 'snapshot' | 'search' | 'timeline' | 'settings'; modalBlocked: true; settingsBlocked?: false }
   | { kind: 'contents' | 'focus'; modalBlocked: true; settingsBlocked: true }
   | { kind: 'escape' | 'save' | 'perf'; modalBlocked?: false; settingsBlocked?: false };
 
@@ -22,6 +22,7 @@ function matchShiftMod(e: KeyboardEvent, key: string): GlobalShortcut | null {
 function matchPlainMod(e: KeyboardEvent): GlobalShortcut | null {
   const digit = viewKey(e);
   if (digit) return { kind: 'view', view: digit, modalBlocked: true };
+  if (e.key === '6' || e.code === 'Digit6') return { kind: 'codex', modalBlocked: true };
   if (e.key === '\\' || e.code === 'Backslash') return { kind: 'contents', modalBlocked: true, settingsBlocked: true };
   if (e.key === '.' || e.code === 'Period') return { kind: 'focus', modalBlocked: true, settingsBlocked: true };
   if (e.key === ',' || e.code === 'Comma') return { kind: 'settings', modalBlocked: true };

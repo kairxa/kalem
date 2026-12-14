@@ -6,8 +6,9 @@ function keyEvent(init: KeyboardEventInit): KeyboardEvent {
 }
 
 describe('matchGlobalShortcut', () => {
-  it('matches view digits, snapshot, search, timeline, contents, focus, and settings shortcuts', () => {
+  it('matches view digits, codex, snapshot, search, timeline, contents, focus, and settings shortcuts', () => {
     expect(matchGlobalShortcut(keyEvent({ key: '1', ctrlKey: true }), false)).toMatchObject({ kind: 'view', modalBlocked: true });
+    expect(matchGlobalShortcut(keyEvent({ key: '6', ctrlKey: true }), false)).toMatchObject({ kind: 'codex', modalBlocked: true });
     expect(matchGlobalShortcut(keyEvent({ key: 'S', ctrlKey: true, shiftKey: true }), false)).toMatchObject({ kind: 'snapshot', modalBlocked: true });
     expect(matchGlobalShortcut(keyEvent({ key: 'F', metaKey: true, shiftKey: true }), false)).toMatchObject({ kind: 'search', modalBlocked: true });
     expect(matchGlobalShortcut(keyEvent({ key: 'T', ctrlKey: true, shiftKey: true }), false)).toMatchObject({ kind: 'timeline', modalBlocked: true });

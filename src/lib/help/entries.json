@@ -342,8 +342,8 @@
   "show": "codex",
   "en": {
    "q": "How do I add a character?",
-   "a": "Select the name in your text and press Ctrl+Shift+E, or open the Cast & world gallery from the grid button beside Codex. Pick Character, Place, Item, or Lore, and choose Create. Open the entry to add a portrait, adjust its framing, and write about them. Switch to Family tree to map generations and direct cousin, aunt, or uncle ties, or open Pin-board to arrange story webs, clues, and faction frames in JSON Canvas boards.",
-   "where": "Codex: Cast & world, Family tree, or Pin-board; or select text, then Create Codex entry",
+   "a": "Select the name in your text and press Ctrl+Shift+E, or press Ctrl+6 (or click Codex on the left spine) to open the Cast & world gallery. Pick Character, Place, Item, or Lore, and choose Create. Open the entry to add a portrait, adjust its framing, and write about them. Switch to Family tree to map generations and direct cousin, aunt, or uncle ties, or open Pin-board to arrange story webs, clues, and faction frames in JSON Canvas boards.",
+   "where": "Codex (Ctrl+6): Cast & world, Family tree, or Pin-board; or select text, then Create Codex entry",
    "keys": "Ctrl Shift E",
    "android": {
     "a": "Tap Codex in the bottom bar (or open Contents and tap New under Codex), or select a name in your scene and choose Create Codex entry in the bottom bar. Open any entry to add a portrait and adjust its framing, or switch at the top to view Family tree, Pin-board, and Names.",
@@ -353,8 +353,8 @@
   },
   "id": {
    "q": "Bagaimana cara menambah tokoh?",
-   "a": "Pilih namanya di teks lalu tekan Ctrl+Shift+E, atau buka galeri Tokoh & dunia dari tombol kisi di samping Kodeks. Pilih Tokoh, Tempat, Benda, atau Lore, lalu pilih Buat. Buka entrinya untuk menambahkan potret, mengatur bingkainya, dan menulis tentangnya. Pindah ke tab Silsilah untuk memetakan generasi serta ikatan sepupu, bibi, atau paman langsung, atau buka Papan pin untuk menyusun jejaring cerita, petunjuk, dan bingkai faksi di papan JSON Canvas.",
-   "where": "Kodeks: Tokoh & dunia, Silsilah, atau Papan pin; atau pilih teks, lalu Buat entri Kodeks",
+   "a": "Pilih namanya di teks lalu tekan Ctrl+Shift+E, atau tekan Ctrl+6 (atau klik Kodeks di sisi kiri) untuk membuka galeri Tokoh & dunia. Pilih Tokoh, Tempat, Benda, atau Lore, lalu pilih Buat. Buka entrinya untuk menambahkan potret, mengatur bingkainya, dan menulis tentangnya. Pindah ke tab Silsilah untuk memetakan generasi serta ikatan sepupu, bibi, atau paman langsung, atau buka Papan pin untuk menyusun jejaring cerita, petunjuk, dan bingkai faksi di papan JSON Canvas.",
+   "where": "Kodeks (Ctrl+6): Tokoh & dunia, Silsilah, atau Papan pin; atau pilih teks, lalu Buat entri Kodeks",
    "keys": "Ctrl Shift E",
    "android": {
     "a": "Ketuk Kodeks di bilah bawah (atau buka Daftar Isi lalu ketuk Baru di bawah Kodeks), atau pilih nama di adeganmu lalu pilih Buat entri Kodeks di bilah bawah. Buka entri mana saja untuk menambahkan potret dan mengatur bingkainya, atau pindah di bagian atas untuk melihat Silsilah, Papan pin, dan Nama.",

@@ -139,7 +139,19 @@
       <div class="headcol">
         <div class="top">
           <span class="kick">{t('plot.margin.pacingOf', { template: templateName(structure.template) })}</span>
-          <span class="kick num">{formatNumber(placed)}/{formatNumber(places.length)}</span>
+          <span class="top-end">
+            <span class="kick num">{formatNumber(placed)}/{formatNumber(places.length)}</span>
+            {#if onhideoverview}
+              <button
+                type="button"
+                class="ov-close"
+                data-testid="plot-overview-close"
+                aria-label={t('plot.margin.pacingHide')}
+                data-tip={t('plot.margin.pacingHide')}
+                onclick={onhideoverview}
+              >×</button>
+            {/if}
+          </span>
         </div>
         <h2 class="title" id="{uid}-h">{t('plot.margin.pacing')}</h2>
         <p class="sub">{t('plot.margin.placedSub', { n: formatNumber(placed), total: formatNumber(places.length), count: formatCount(words, stats.unit) })}</p>
@@ -343,6 +355,11 @@
   .ov-close:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 1px;
+  }
+  .top-end {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
   .kick,
   .sh,

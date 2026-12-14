@@ -333,7 +333,11 @@ class CodexStore {
     }
     if (!this.#live(epoch)) return false;
     binder.setTree(tree);
-    for (const x of open) editorSession.close(x, { discard: true });
+    if (editorSession.isOpen(id)) {
+      await editorSession.secure([id]);
+      if (!this.#live(epoch)) return true;
+      editorSession.close(id);
+    }
     this.#setEntries(this.entries.filter((e) => e.id !== id));
     void this.refresh();
     return true;

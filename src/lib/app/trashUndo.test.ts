@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearMocks } from '@tauri-apps/api/mocks';
 import '../test/dom';
 import { TestBackend } from '../test/mock-adapter';
-import { KalemError } from '../ipc';
+import { ipc, KalemError } from '../ipc';
 import { binder } from '../stores/binder.svelte';
 import { codex } from '../stores/codex.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
@@ -182,6 +182,34 @@ describe('trashUndo', () => {
     expect(editorSession.activeId).toBeNull();
     creation.release();
   });
+
+  it('preserves edits typed while nodeTrash IPC is in flight and restores them on Undo', async () => {
+    await editorSession.open('s1');
+    let releaseTrash!: () => void;
+    const origTrash = ipc.nodeTrash.bind(ipc);
+    vi.spyOn(ipc, 'nodeTrash').mockImplementation(
+      (id) =>
+        new Promise((resolve) => {
+          releaseTrash = () => void origTrash(id).then(resolve);
+        }),
+    );
+
+    const pending = trashBinderWithUndo('s1');
+    await vi.waitFor(() => expect(releaseTrash).toBeDefined());
+    const draft = 'Intervening draft typed during slow trash';
+    editorSession.update('s1', { changes: { from: 0, to: editorSession.bodyOf('s1')!.length, insert: draft } });
+    editorSession.markDirty('s1');
+    releaseTrash();
+
+    expect(await pending).toBe(true);
+    expect(editorSession.activeId).toBeNull();
+    await expect(ipc.docRead('s1')).resolves.toMatchObject({ body: draft });
+
+    const toast = ui.toasts.find((x) => x.key === 'trash-undo:s1')!;
+    toast.action!.run();
+    await vi.waitFor(() => expect(editorSession.activeId).toBe('s1'));
+    expect(editorSession.bodyOf('s1')).toBe(draft);
+  });
 });
 
 describe('bounded plain-language error toasts', () => {
@@ -211,5 +239,35 @@ describe('bounded plain-language error toasts', () => {
     await project.close();
     expect(ui.toasts.filter((x) => x.key?.startsWith('err:'))).toEqual([]);
     expect(ui.toasts.find((x) => x.key === 'save:s1')).toBeDefined();
+  });
+
+  it('pauses timed toasts on hover or focus and resumes cleanly without timer drift', () => {
+    vi.useFakeTimers();
+    try {
+      const id = ui.toast('Moved to trash', 'info', { key: 'trash-undo:s1', ms: 5000 });
+      vi.advanceTimersByTime(3000);
+      ui.setToastPause(id, 'hover', true);
+      vi.advanceTimersByTime(10_000);
+      expect(ui.toasts.find((x) => x.id === id)).toBeDefined();
+
+      ui.setToastPause(id, 'focus', true);
+      ui.setToastPause(id, 'hover', false);
+      vi.advanceTimersByTime(10_000);
+      expect(ui.toasts.find((x) => x.id === id)).toBeDefined();
+
+      ui.setToastPause(id, 'focus', false);
+      vi.advanceTimersByTime(1500);
+      expect(ui.toasts.find((x) => x.id === id)).toBeDefined();
+      vi.advanceTimersByTime(600);
+      expect(ui.toasts.find((x) => x.id === id)).toBeUndefined();
+
+      const leaked = ui.toast('Will reset', 'info', { key: 'trash-undo:s2', ms: 5000 });
+      ui.setToastPause(leaked, 'hover', true);
+      ui.reset();
+      expect(ui.toasts).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

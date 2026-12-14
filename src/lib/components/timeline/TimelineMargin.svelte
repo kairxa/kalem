@@ -1060,6 +1060,8 @@
   .lf-date :global(.ul-sel:focus-visible) {
     border-bottom-color: var(--akari);
     box-shadow: none;
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .lf-iso {
     margin: 2px 0 0;
@@ -1068,9 +1070,15 @@
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
   }
-  .lf input:focus,
-  .lf textarea:focus {
+  .lf input:focus:not(:focus-visible),
+  .lf textarea:focus:not(:focus-visible) {
     outline: none;
+    border-bottom-color: var(--akari);
+  }
+  .lf input:focus-visible,
+  .lf textarea:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
     border-bottom-color: var(--akari);
   }
   .lf-hint {

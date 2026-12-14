@@ -1,32 +1,62 @@
 <script lang="ts">
   import { t } from '../../i18n';
-  import { ui } from '../../stores/ui.svelte';
+  import { ui, type Toast } from '../../stores/ui.svelte';
   import Icon from './Icon.svelte';
+
+  const politeToasts = $derived(ui.toasts.filter((x) => x.kind !== 'error'));
+  const errorToasts = $derived(ui.toasts.filter((x) => x.kind === 'error'));
 </script>
 
-<div class="toasts" class:in-history={ui.view === 'history'} role="status" aria-live="polite" data-testid="toasts">
-  {#each ui.toasts as toast (toast.id)}
-    <div class="toast {toast.kind}" data-testid="toast" data-toast-id={toast.id} data-chrome="toast" data-kind={toast.kind} data-raw-error={toast.rawError}>
-      <span class="dot" aria-hidden="true"></span>
-      <div class="body">
-        <p title={toast.title}>{toast.text}</p>
-        {#if toast.action}
-          {@const action = toast.action}
-          <button
-            class="act"
-            data-testid="toast-action"
-            onclick={() => {
-              if (!action.keepOpen) ui.dismiss(toast.id);
-              action.run();
-            }}>{action.label}</button
-          >
-        {/if}
-      </div>
-      <button title={t('toast.dismiss')} aria-label={t('toast.dismiss')} data-testid="toast-dismiss" onclick={() => toast.onClose ? toast.onClose() : ui.dismiss(toast.id)}>
-        <Icon name="close" size={12} />
-      </button>
+{#snippet toastItem(toast: Toast)}
+  <div
+    class="toast {toast.kind}"
+    role={toast.kind === 'error' ? 'alert' : undefined}
+    data-testid="toast"
+    data-toast-id={toast.id}
+    data-chrome="toast"
+    data-kind={toast.kind}
+    data-raw-error={toast.rawError}
+    onpointerenter={() => ui.setToastPause(toast.id, 'hover', true)}
+    onpointerleave={() => ui.setToastPause(toast.id, 'hover', false)}
+    onfocusin={() => ui.setToastPause(toast.id, 'focus', true)}
+    onfocusout={(e) => {
+      if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) {
+        ui.setToastPause(toast.id, 'focus', false);
+      }
+    }}
+  >
+    <span class="dot" aria-hidden="true"></span>
+    <div class="body">
+      <p title={toast.title}>{toast.text}</p>
+      {#if toast.action}
+        {@const action = toast.action}
+        <button
+          class="act"
+          data-testid="toast-action"
+          onclick={() => {
+            if (!action.keepOpen) ui.dismiss(toast.id);
+            action.run();
+          }}>{action.label}</button
+        >
+      {/if}
     </div>
-  {/each}
+    <button title={t('toast.dismiss')} aria-label={t('toast.dismiss')} data-testid="toast-dismiss" onclick={() => toast.onClose ? toast.onClose() : ui.dismiss(toast.id)}>
+      <Icon name="close" size={12} />
+    </button>
+  </div>
+{/snippet}
+
+<div class="toasts" class:in-history={ui.view === 'history'} data-testid="toasts">
+  <div class="toast-group" role="status" aria-live="polite" aria-atomic="false">
+    {#each politeToasts as toast (toast.id)}
+      {@render toastItem(toast)}
+    {/each}
+  </div>
+  <div class="toast-group" aria-live="assertive" aria-atomic="false">
+    {#each errorToasts as toast (toast.id)}
+      {@render toastItem(toast)}
+    {/each}
+  </div>
 </div>
 
 <style>
@@ -37,12 +67,18 @@
     z-index: 50;
     display: flex;
     flex-direction: column;
-    gap: 8px;
     max-width: min(420px, calc(100vw - 40px));
     pointer-events: none;
   }
   .toasts.in-history {
     bottom: 20px;
+  }
+  .toast-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .toast-group > .toast {
+    margin-top: 8px;
   }
   .toast {
     pointer-events: auto;

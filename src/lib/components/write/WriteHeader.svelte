@@ -274,7 +274,12 @@
     border: 0;
     background: transparent;
     outline: none;
+    border-radius: var(--radius-sm);
     caret-color: var(--akari);
+  }
+  textarea.title-edit:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 4px;
   }
   .scene.title-edit:has(+ :global(.colophon)),
   .scene.title-edit:has(+ :global(.colophon-edit)),

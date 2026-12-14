@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures';
-import { openDetails, openNames, openSample, openScene, openSettings, showView } from '../helpers/ui';
+import { callsSince, ipcMark, mock, timers } from '../helpers/ipc';
+import { openDetails, openNames, openRowMenu, openSample, openScene, openSettings, showView } from '../helpers/ui';
 
 test.describe('Batch 3 UX safety, copy, restraint & polish', () => {
   test('F4: trash undo toast restores scenes, folders after confirmation, and Codex entries', async ({ page }) => {
@@ -137,5 +138,67 @@ test.describe('Batch 3 UX safety, copy, restraint & polish', () => {
     await showView(page, 'history');
     await expect(page.getByTestId('history-view')).toBeVisible();
     await expect(page.getByTestId('compare-view')).toBeVisible();
+  });
+
+  test('Batch 4 hardening: context-menu folder confirm, Ctrl+6 Codex, room-aware crumb, collapsible Pacing margin, alert errors & unsaved retry', async ({ page, guard }) => {
+    guard.allow(/doc_write rejected|node_create rejected|boom from disk/);
+    const u = await openSample(page);
+    await openScene(page, 'Platform at Dusk');
+
+    await openRowMenu(page, 'Chapter 1: The Last Ferry');
+    await page.getByTestId('binder-menu-trash').click();
+    await expect(u.confirm.sheet).toBeVisible();
+    await u.confirm.cancel.click();
+    await expect(u.confirm.sheet).toBeHidden();
+    await expect(u.node('Chapter 1: The Last Ferry')).toBeVisible();
+    await expect(u.node('Chapter 1: The Last Ferry')).toBeFocused();
+
+    await page.keyboard.press('Control+6');
+    await expect(page.getByTestId('codex-view')).toBeVisible();
+    await expect(page.getByTestId('crumb-scene')).toHaveText('Cast & world');
+
+    await showView(page, 'corkboard');
+    await expect(page.getByTestId('crumb-scene')).toHaveText('Part One: Low Tide');
+    await expect(u.saveState).toHaveCount(0);
+
+    await u.spineRoom('plot').click();
+    await expect(page.getByTestId('crumb-scene')).toHaveText('Plot');
+    await page.getByTestId('plot-structure').click();
+    await page.getByRole('option', { name: 'Three-Act' }).click();
+    const pacing = page.getByTestId('plot-margin');
+    await expect(pacing).toHaveAttribute('data-mode', 'ledger');
+    await page.getByTestId('plot-overview-close').click();
+    await expect(pacing).toHaveCount(0);
+    await expect(page.getByTestId('plot-overview-toggle')).toBeFocused();
+    await page.getByTestId('plot-overview-toggle').click();
+    await expect(pacing).toBeVisible();
+
+    await showView(page, 'write');
+    await expect(page.getByTestId('crumb-scene')).toHaveText('Platform at Dusk');
+    await timers.hold(page, 'editor.saveRetry');
+    await mock.failNext(page, 'doc_write', 'io', 'busy');
+    await u.editor.click();
+    await page.keyboard.type(' retry test');
+    const unsaved = u.saveState;
+    await expect(unsaved).toHaveAttribute('data-state', 'unsaved', { timeout: 6000 });
+    expect(await unsaved.evaluate((el) => el.tagName)).toBe('BUTTON');
+    const retryMark = await ipcMark(page);
+    await unsaved.click();
+    await expect(unsaved).toHaveAttribute('data-state', 'saved', { timeout: 6000 });
+    expect((await callsSince(page, 'doc_write', retryMark)).length).toBeGreaterThan(0);
+    await timers.release(page, 'editor.saveRetry');
+
+    await mock.failNext(page, 'node_create', 'io', 'boom from disk');
+    await page.getByTestId('new-scene').click();
+    const errToast = page.locator('[data-testid="toast"][data-kind="error"]').last();
+    await expect(errToast).toBeVisible();
+    await expect(errToast).toHaveAttribute('role', 'alert');
+
+    await page.setViewportSize({ width: 820, height: 800 });
+    await u.contentsToggle.click();
+    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Control+6');
+    await expect(page.getByTestId('codex-view')).toBeVisible();
+    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
   });
 });

@@ -12,6 +12,7 @@
     onsynopses,
     ontimeline,
     overviewOpen = null,
+    overviewMode = 'overview',
     onoverview,
     bare = false,
   }: {
@@ -23,6 +24,7 @@
     onsynopses: () => void;
     ontimeline: () => void;
     overviewOpen?: boolean | null;
+    overviewMode?: 'overview' | 'pacing';
     onoverview?: () => void;
     bare?: boolean;
   } = $props();
@@ -78,15 +80,18 @@
         <button class="tool" data-testid="plot-add-column" aria-label={t('plot.addColumnLabel')} data-tip={t('plot.addColumnTip')} onclick={onaddcolumn}><Icon name="plus" size={12} />{t('plot.addColumn')}</button>
       {/if}
       {#if onoverview && overviewOpen !== null}
+        {@const hideKey = overviewMode === 'pacing' ? 'plot.margin.pacingHide' : 'plot.margin.overviewHide'}
+        {@const showKey = overviewMode === 'pacing' ? 'plot.margin.pacingShow' : 'plot.margin.overviewShow'}
+        {@const labelKey = overviewMode === 'pacing' ? 'plot.pacing' : 'plot.margin.overviewToggle'}
         <span class="sep" aria-hidden="true"></span>
         <button
           class="tool"
           aria-pressed={overviewOpen}
           data-testid="plot-overview-toggle"
-          data-tip={overviewOpen ? t('plot.margin.overviewHide') : t('plot.margin.overviewShow')}
+          data-tip={overviewOpen ? t(hideKey) : t(showKey)}
           onclick={onoverview}
         >
-          <Icon name="aside" size={13} />{t('plot.margin.overviewToggle')}
+          <Icon name="aside" size={13} />{t(labelKey)}
         </button>
       {/if}
     </div>
