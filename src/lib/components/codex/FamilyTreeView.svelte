@@ -1187,10 +1187,10 @@
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     justify-content: flex-start;
-    text-align: center;
-    padding: 72px 24px 48px;
+    text-align: left;
+    padding: 56px var(--room-x-end) 48px var(--room-x);
     gap: 10px;
   }
   .empty-stage h2 {

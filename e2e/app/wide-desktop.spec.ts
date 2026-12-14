@@ -297,8 +297,10 @@ test.describe('wide desktop (1920x1080) and empty-book ergonomics', () => {
     const newEntry = await boxOf(page, 'cast-new');
     expect(newEntry.x - mainLeft, 'Codex + New entry stays near title').toBeLessThan(650);
     await checkHeaderAlignment(page, 'codex-view', 'codex-switch', 'cast-new');
-    const castEmptyY = (await page.locator('[data-testid="cast-empty"] p').boundingBox())!.y;
-    expect(castEmptyY, 'Cast & world empty state stays near top below toolbar').toBeLessThan(340);
+    const codexKickerX = (await page.getByTestId('codex-view').locator('.room-kicker').first().boundingBox())!.x;
+    const castEmptyBox = (await page.locator('[data-testid="cast-empty"] p').boundingBox())!;
+    expect(castEmptyBox.y, 'Cast & world empty state stays near top below toolbar').toBeLessThan(340);
+    expect(Math.abs(castEmptyBox.x - codexKickerX), 'Cast & world empty state left-aligns with room kicker').toBeLessThanOrEqual(2);
     await checkIconButtonsAligned(page, 'empty codex cast');
     await checkNoCurlyInsetShadows(page, 'empty codex cast');
     await checkNoStrandedHeaderControls(page, 'empty codex cast');
@@ -311,8 +313,9 @@ test.describe('wide desktop (1920x1080) and empty-book ergonomics', () => {
     await checkHeaderAlignment(page, 'codex-view', 'codex-switch', 'cast-new');
     const ftMode = await boxOf(page, 'ft-mode-canvas');
     expect(ftMode.x - mainLeft, 'Family tree toolbar stays left-anchored').toBeLessThan(650);
-    const ftEmptyY = (await page.locator('[data-testid="ft-empty"] h2').boundingBox())!.y;
-    expect(Math.abs(ftEmptyY - castEmptyY), 'Family tree empty state aligns vertically with Cast & world').toBeLessThanOrEqual(24);
+    const ftEmptyBox = (await page.locator('[data-testid="ft-empty"] h2').boundingBox())!;
+    expect(Math.abs(ftEmptyBox.y - castEmptyBox.y), 'Family tree empty state aligns vertically with Cast & world').toBeLessThanOrEqual(24);
+    expect(Math.abs(ftEmptyBox.x - codexKickerX), 'Family tree empty state left-aligns with room kicker').toBeLessThanOrEqual(2);
     await checkIconButtonsAligned(page, 'empty family tree');
     await checkNoStrandedHeaderControls(page, 'empty family tree');
 
@@ -324,8 +327,9 @@ test.describe('wide desktop (1920x1080) and empty-book ergonomics', () => {
     await checkHeaderAlignment(page, 'codex-view', 'codex-switch', 'cast-new');
     const pbNew = await boxOf(page, 'pb-new-board');
     expect(pbNew.x - mainLeft, 'Pin-board + New board stays left-anchored').toBeLessThan(420);
-    const pbEmptyY = (await page.locator('[data-testid="pb-empty"] h2').boundingBox())!.y;
-    expect(Math.abs(pbEmptyY - castEmptyY), 'Pin-board empty state aligns vertically with Cast & world').toBeLessThanOrEqual(24);
+    const pbEmptyBox = (await page.locator('[data-testid="pb-empty"] h2').boundingBox())!;
+    expect(Math.abs(pbEmptyBox.y - castEmptyBox.y), 'Pin-board empty state aligns vertically with Cast & world').toBeLessThanOrEqual(24);
+    expect(Math.abs(pbEmptyBox.x - codexKickerX), 'Pin-board empty state left-aligns with room kicker').toBeLessThanOrEqual(2);
     await checkIconButtonsAligned(page, 'empty pin-board');
     await checkNoStrandedHeaderControls(page, 'empty pin-board');
 

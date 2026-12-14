@@ -1008,8 +1008,8 @@
     flex: none;
   }
   .empty-state {
-    padding: 48px 0;
-    text-align: center;
+    padding: 32px 0;
+    text-align: left;
     color: var(--ink-3);
   }
   .empty-state p {
@@ -1020,7 +1020,7 @@
   }
   .empty-actions {
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
