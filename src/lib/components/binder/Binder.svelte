@@ -171,7 +171,7 @@
     if (binder.find(id)?.node.kind === 'doc') board.reveal(id);
   }
 
-  const iconOf = (row: Row) => (row.node.kind === 'folder' ? 'folder' : row.node.doc_type === 'vn' ? 'script' : 'doc');
+  const iconOf = (row: Row) => (row.node.kind === 'folder' ? 'folder' : row.node.doc_type === 'vn' || row.node.doc_type === 'comic' ? 'script' : 'doc');
 
   function menuItems(row: Row): MenuItem[] {
     const id = row.node.id;

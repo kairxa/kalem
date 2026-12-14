@@ -348,7 +348,7 @@
   });
   const hasMarginData = $derived(!!model && (scenes > 0 || !!structure || plotlines.length > 0));
   const canHideMargin = $derived(!selectedNode);
-  const overviewOpen = $derived(overviewPref ?? (!!structure || plotWidth === 0 || plotWidth >= 1060));
+  const overviewOpen = $derived(overviewPref ?? (plotWidth === 0 || plotWidth >= 1060));
   const marginShown = $derived(hasMarginData && (!canHideMargin || overviewOpen));
 
   function toggleOverview() {

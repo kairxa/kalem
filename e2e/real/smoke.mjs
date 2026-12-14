@@ -73,6 +73,7 @@ const UI = {
   conflictRow: '[data-testid="conflict-row"]',
   conflictView: '[data-testid="conflict-view"]',
   conflictTakeTheirs: '[data-testid="conflict-take-theirs"]',
+  conflictTakeTheirsConfirm: '[data-testid="conflict-take-theirs-confirm"]',
   settingsWriting: '[data-testid="settings-writing"]',
   fontOption: '[data-testid="settings-font-option"]',
   fontSearch: '[data-testid="settings-font-search"]',
@@ -1056,6 +1057,7 @@ async function main() {
       await page.waitForTimeout(300);
       await page.screenshot({ path: join(OUT, 'smoke-conflict.png') });
       await page.locator(UI.conflictTakeTheirs).click();
+      await page.locator(UI.conflictTakeTheirsConfirm).click();
       await poll(async () => bodyOf(await readFile(second, 'utf8')) === theirs, { what: "theirs' body in the scene" });
       await poll(async () => !(await conflictCopies()).some((f) => f.includes('.syncthing.')), { what: 'the copy to be gone' });
       await poll(async () => !(await page.locator(UI.spineConflictsBadge).isVisible()), { what: 'the badge to go' });

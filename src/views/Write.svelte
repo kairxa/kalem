@@ -798,10 +798,16 @@
   }
   .meter-slot {
     position: absolute;
-    bottom: 16px;
+    bottom: 0;
     right: max(24px, (100% - (var(--text-w) + var(--margin-gap) + var(--margin-w))) / 2);
     width: var(--margin-w);
     max-width: calc(100% - 48px);
+    padding: 24px 0 16px;
+    background: linear-gradient(to top, var(--bg) 70%, transparent);
+    pointer-events: none;
+  }
+  .meter-slot > :global(.meter) {
+    pointer-events: auto;
   }
   .write.beside {
     right: var(--side-w);

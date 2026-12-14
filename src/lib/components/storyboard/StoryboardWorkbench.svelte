@@ -8,11 +8,12 @@
   import type { BinderNode } from '../../ipc';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import type { PageSide } from '../../ipc/types/PageSide';
+  import { isMobileOs } from '../../platform';
   import { mobile } from '../../mobile/hooks.svelte';
   import { codex } from '../../stores/codex.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
-  import { registerStoryboardDraftFlush } from '../../stores/sketchFlush';
+  import { flushStoryboardDrafts, registerStoryboardDraftFlush } from '../../stores/sketchFlush';
   import { ui } from '../../stores/ui.svelte';
   import { drawingExport } from '../../storyboard/drawingExport.svelte';
   import { layoutStoryboard, parseStoryboard, type SpreadLayout, type StoryboardDoc } from '../../storyboard/index';
@@ -74,6 +75,38 @@
     return () => {
       drawingExport.reset();
     };
+  });
+
+  $effect(() => {
+    const req = storyboardStore.pendingExport;
+    const curId = doc.id;
+    if (!req) return;
+    const stillCurrent = () =>
+      req.session === project.session &&
+      req.docId === curId &&
+      editorSession.activeId === curId &&
+      editorSession.openSeq === req.openSeq &&
+      ui.view === 'write';
+    if (!stillCurrent()) {
+      if (req.session !== project.session || editorSession.openSeq !== req.openSeq || editorSession.activeId !== req.docId) {
+        storyboardStore.pendingExport = null;
+      }
+      return;
+    }
+    storyboardStore.pendingExport = null;
+    void (async () => {
+      await flushStoryboardDrafts();
+      if (!stillCurrent()) return;
+      if (req.kind === 'pdf') {
+        storyboardStore.pdfOpen = true;
+      } else if (req.kind === 'sheet') {
+        storyboardStore.sheetOpen = true;
+      } else if (!isMobileOs()) {
+        await editorSession.flush(curId, { force: true });
+        if (!stillCurrent()) return;
+        drawingExport.openDialog('chapter', null);
+      }
+    })();
   });
 
   const defaults = $derived(project.info?.storyboard);

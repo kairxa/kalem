@@ -300,7 +300,7 @@
     else conflicts.confirmingMine = true;
     await tick();
     keepConfirmBtn?.focus();
-    keepConfirmBtn?.closest('.asking')?.scrollIntoView({ block: 'nearest' });
+    keepConfirmBtn?.closest('.asking')?.scrollIntoView?.({ block: 'nearest' });
   }
 
   async function unaskChoice() {
@@ -310,6 +310,13 @@
     conflicts.confirmingMine = false;
     await tick();
     ((take ? takeBtn : keepBtn) ?? cleanupBtn ?? keepBtn ?? viewEl?.querySelector<HTMLElement>('h2'))?.focus();
+  }
+
+  async function cancelMerge() {
+    if (conflicts.busy) return;
+    conflicts.cancelMerge();
+    await tick();
+    viewEl?.querySelector<HTMLElement>('[data-testid="conflict-merge"]')?.focus();
   }
 
   function onAskKey(e: KeyboardEvent) {
@@ -502,7 +509,14 @@
           {#if cleanup && copy && comparison?.pending_resolution}
             <button class="act" data-testid="conflict-cleanup-retry" bind:this={cleanupBtn}
               aria-disabled={conflicts.busy} onclick={() => void resolve(comparison!.pending_resolution!)}>{copy.retryCleanup}</button>
-          {:else if conflicts.merging === null && !confirming}
+          {:else if conflicts.merging !== null}
+            <div class="actions">
+              <button class="quiet" data-testid="conflict-merge-cancel" onclick={() => void cancelMerge()}>{t('conflict.mergeCancel')}</button>
+              <button class="act primary" data-testid="conflict-merge-save" disabled={!copy && conflicts.busy} aria-disabled={copy ? conflicts.busy : undefined} onclick={() => void resolve({ kind: 'merged', text: conflicts.merging ?? '' })}>
+                {t('conflict.mergeSave')}
+              </button>
+            </div>
+          {:else if !confirming}
             {#if copy && comparison?.pending_resolution}
               {@render preparedChoice(comparison.pending_resolution, 'conflict-prepared')}
             {/if}
@@ -514,7 +528,7 @@
               {#if !recoveryOnly}
                 <button class="act" data-testid="conflict-take-theirs" bind:this={takeBtn}
                   disabled={!copy && conflicts.busy} aria-disabled={copy ? conflicts.busy : undefined}
-                  onclick={() => { if (copy) void askChoice(true); else void resolve({ kind: 'theirs' }); }}>
+                  onclick={() => void askChoice(true)}>
                   {labels?.take ?? t('conflict.takeTheirs')}
                 </button>
                 {#if sketch}
@@ -546,7 +560,7 @@
         {#if confirming && !cleanup && conflicts.merging === null}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Esc cancels the question) -->
           <div class="asking" role="group" aria-labelledby="{uid}-ask" onkeydown={onAskKey}>
-            <p class="ask" id="{uid}-ask">{confirmingTake ? labels?.confirmTake :
+            <p class="ask" id="{uid}-ask">{confirmingTake ? labels?.confirmTake ?? t('conflict.takeTheirsAsk', { source: sourceName(info.source) }) :
               labels?.confirmKeep ?? t('conflict.keepMineAsk', { source: sourceName(info.source) })}</p>
             {#if copy && comparison?.pending_resolution}
               {@render preparedChoice(comparison.pending_resolution, 'conflict-prepared-before-choice')}
@@ -559,7 +573,7 @@
               <button class="act primary" data-testid={confirmingTake ? 'conflict-take-theirs-confirm' : 'conflict-keep-mine-confirm'}
                 bind:this={keepConfirmBtn} disabled={!copy && conflicts.busy} aria-disabled={copy ? conflicts.busy : undefined}
                 onclick={() => void resolve({ kind: confirmingTake ? 'theirs' : 'mine' })}>
-                {confirmingTake ? labels?.take : labels?.keep ?? t('conflict.keepMine')}
+                {confirmingTake ? labels?.take ?? t('conflict.takeTheirs') : labels?.keep ?? t('conflict.keepMine')}
               </button>
             </div>
           </div>
@@ -599,26 +613,21 @@
           <div class="cols">
             <div class="col">
               <label class="label-caps" for="{uid}-merge">{t('conflict.mergeLabel')}</label>
+              {#if conflicts.error}
+                <p class="err" id="{uid}-err" role="alert" data-testid="conflict-merge-error">{conflicts.error}</p>
+              {/if}
               <textarea
                 id="{uid}-merge"
                 class="merge"
                 class:code={info.kind !== 'doc'}
                 data-testid="conflict-merge-text"
+                readonly={conflicts.busy}
                 spellcheck="false"
                 bind:this={mergeEl}
                 bind:value={conflicts.merging}
                 aria-invalid={conflicts.error ? 'true' : undefined}
                 aria-describedby={conflicts.error ? `${uid}-err` : undefined}
               ></textarea>
-              {#if conflicts.error}
-                <p class="err" id="{uid}-err" role="alert" data-testid="conflict-merge-error">{conflicts.error}</p>
-              {/if}
-              <div class="actions end">
-                <button class="quiet" onclick={() => { if (!conflicts.busy) conflicts.cancelMerge(); }}>{t('conflict.mergeCancel')}</button>
-                <button class="act primary" data-testid="conflict-merge-save" disabled={!copy && conflicts.busy} aria-disabled={copy ? conflicts.busy : undefined} onclick={() => void resolve({ kind: 'merged', text: conflicts.merging ?? '' })}>
-                  {t('conflict.mergeSave')}
-                </button>
-              </div>
             </div>
             <div class="col">
               <h3 class="label-caps">{labels?.saved ?? t('conflict.theirs', { source: sourceName(info.source) })}</h3>

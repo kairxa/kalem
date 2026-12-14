@@ -244,7 +244,18 @@ describe('conflicts', () => {
     expect(document.activeElement).toBe(text);
     expect([text.selectionStart, text.selectionEnd]).toEqual([0, 0]);
     await fireEvent.input(text, { target: { value: 'Merged ferry.' } });
-    await fireEvent.click(q(tid('conflict-merge-save'))!);
+    const realResolve = backend.handle.bind(backend);
+    let releaseResolve!: () => void;
+    const held = new Promise<void>((r) => (releaseResolve = r));
+    vi.spyOn(backend, 'handle').mockImplementation(async (cmd, args) => {
+      if (cmd === 'conflict_resolve') await held;
+      return realResolve(cmd, args);
+    });
+    const saveClick = fireEvent.click(q(tid('conflict-merge-save'))!);
+    await vi.waitFor(() => expect(text.readOnly).toBe(true));
+    releaseResolve();
+    await saveClick;
+    vi.restoreAllMocks();
     await vi.waitFor(() => expect(backend.callsOf('conflict_resolve')).toEqual([{ id: id1, instance: project.openContext?.instance, resolution: { kind: 'merged', text: 'Merged ferry.' } }]));
     await settle();
     expect(qa(tid('conflict-row'))).toHaveLength(1);
@@ -252,6 +263,8 @@ describe('conflicts', () => {
     await fireEvent.click(qa(tid('conflict-row'))[0]);
     await vi.waitFor(() => expect(q(tid('conflict-take-theirs'))).not.toBeNull());
     await fireEvent.click(q(tid('conflict-take-theirs'))!);
+    await vi.waitFor(() => expect(q(tid('conflict-take-theirs-confirm'))).not.toBeNull());
+    await fireEvent.click(q(tid('conflict-take-theirs-confirm'))!);
     await vi.waitFor(() => expect(qa(tid('conflict-row'))).toHaveLength(0));
     expect(backend.bodies.get('s3')).toBe('Their postmark.');
   });

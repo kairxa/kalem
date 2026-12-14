@@ -3,10 +3,14 @@
   import { compileChecks } from '../../editor/extensions';
   import { t, type MessageKey } from '../../i18n';
   import type { CompileComments, CompileFormat, CompileParagraphs, CompileSuggestions, PageSize } from '../../ipc';
+  import { isMobileOs } from '../../platform';
   import { binder } from '../../stores/binder.svelte';
   import { collections } from '../../stores/collections.svelte';
   import { BUNDLED_FONT, compile, countText, folderOptions, FORMAT_LABEL, FORMATS, scopeOf, scopeValue, USES } from '../../stores/compile.svelte';
+  import { editorSession } from '../../stores/editorSession.svelte';
+  import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
+  import { storyboardStore } from '../../storyboard/store.svelte';
   import { publishHooks } from '../../publish/hooks';
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
@@ -83,6 +87,27 @@
     return () => (live = false);
   });
   const count = $derived(compile.count);
+  const comicDocs = $derived(compile.comicDocs);
+  const comicOnly = $derived(comicDocs.length > 0 && (count?.docs ?? 0) === 0);
+  let chosenComicId = $state('');
+  const activeComicId = $derived.by(() => {
+    if (chosenComicId && comicDocs.some((d) => d.id === chosenComicId)) return chosenComicId;
+    const current = editorSession.activeId;
+    if (current && comicDocs.some((d) => d.id === current)) return current;
+    return comicDocs[0]?.id ?? '';
+  });
+
+  async function launchComicExport(kind: 'pdf' | 'drawing' | 'sheet'): Promise<void> {
+    const chapterId = activeComicId;
+    if (!chapterId) return;
+    const session = project.session;
+    ui.closeNarrowContents();
+    onclose();
+    ui.view = 'write';
+    if (editorSession.activeId !== chapterId) await binder.select(chapterId);
+    if (session !== project.session || editorSession.activeId !== chapterId || ui.view !== 'write') return;
+    storyboardStore.pendingExport = { session, docId: chapterId, openSeq: editorSession.openSeq, kind };
+  }
   const fonts = $derived.by(() => {
     const installed = compile.fonts ?? [];
     const list = [BUNDLED_FONT, ...installed];
@@ -98,12 +123,16 @@
     untrack(() => {
       void compile.load().then(() => {
         if (!live || !sheet) return;
-        (sheet.querySelector<HTMLElement>('input[type="radio"]:checked:not(:disabled)') ?? tabbables()[0] ?? sheet).focus();
+        const first = comicOnly
+          ? sheet.querySelector<HTMLElement>('[data-testid="compile-comic-pdf"], [data-testid="compile-comic-sheet"]')
+          : sheet.querySelector<HTMLElement>('input[type="radio"]:checked:not(:disabled)');
+        (first ?? tabbables()[0] ?? sheet).focus();
       });
       (tabbables()[0] ?? sheet)?.focus();
     });
     return () => {
       live = false;
+      chosenComicId = '';
       compile.close();
       if (opener?.isConnected) opener.focus();
     };
@@ -219,9 +248,48 @@
     <div class="body-wrap">
       <div class="body" bind:this={bodyEl} onscroll={syncScroll}>
         <div class="body-inner">
+    {#snippet comicSection(first: boolean)}
+      <div class="group comic-group" class:first role="group" aria-labelledby="{uid}-comic" data-testid="compile-comic-section">
+        <h3 class="label-caps" id="{uid}-comic">{t('compile.comicHeading')}</h3>
+        {#if !comicOnly}
+          <p class="field-note">{t('compile.comicMixedNote')}</p>
+        {/if}
+        {#if comicDocs.length > 1}
+          <div class="field">
+            <label for="{uid}-comic-ch" id="{uid}-comic-ch-l">{t('compile.comicChapter')}</label>
+            <Select
+              id="{uid}-comic-ch"
+              testid="compile-comic-chapter"
+              labelledby="{uid}-comic-ch-l"
+              value={activeComicId}
+              options={comicDocs.map((d) => ({ value: d.id, label: d.title }))}
+              onchange={(v) => (chosenComicId = v)}
+            />
+          </div>
+        {:else if comicDocs[0]}
+          <p class="comic-chapter" data-testid="compile-comic-chapter-name">{comicDocs[0].title}</p>
+        {/if}
+        <div class="comic-actions">
+          {#if !isMobileOs()}
+            <button type="button" class="comic-btn" class:primary={comicOnly} data-testid="compile-comic-pdf" onclick={() => void launchComicExport('pdf')}>
+              {t('storyboard.pdfExportAction')}
+            </button>
+            <button type="button" class="comic-btn" data-testid="compile-comic-drawing" onclick={() => void launchComicExport('drawing')}>
+              {t('storyboard.exportDrawingAction')}
+            </button>
+          {/if}
+          <button type="button" class="comic-btn" class:primary={comicOnly && isMobileOs()} data-testid="compile-comic-sheet" onclick={() => void launchComicExport('sheet')}>
+            {t('storyboard.chapterSheet')}
+          </button>
+        </div>
+      </div>
+    {/snippet}
+    {#if comicOnly}
+      {@render comicSection(true)}
+    {/if}
     {#if preset}
       <fieldset class="config" disabled={compile.running}>
-      <div class="group first">
+      <div class="group" class:first={!comicOnly}>
         <fieldset data-testid="compile-format">
           <legend class="label-caps caps">{t('compile.format')}</legend>
           <div class="choices grid">
@@ -349,6 +417,9 @@
       </div>
       </fieldset>
     {/if}
+    {#if comicDocs.length > 0 && !comicOnly}
+      {@render comicSection(false)}
+    {/if}
     {#if publishHooks.compileDiscoveryCard}
       {@const PublishCard = publishHooks.compileDiscoveryCard}
       <PublishCard onopen={() => (ui.compileOpen = false)} />
@@ -387,7 +458,7 @@
         <p class="note warn" data-testid="compile-warning">{w}</p>
       {/each}
       {#if compile.nothing && !compile.running}
-        <p class="note" id="{uid}-nothing" data-testid="compile-nothing">{t('compile.nothing')}</p>
+        <p class="note" id="{uid}-nothing" data-testid="compile-nothing">{t(comicOnly ? 'compile.comicOnlyNote' : 'compile.nothing')}</p>
       {/if}
       <button
         class="btn-action run"
@@ -736,6 +807,42 @@
   }
   .run {
     align-self: flex-end;
+  }
+  .comic-chapter {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 15px;
+    color: var(--ink);
+  }
+  .comic-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .comic-btn {
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-btn);
+    background: var(--bg-raise);
+    color: var(--ink);
+    font-size: 13px;
+    text-align: left;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .comic-btn:hover {
+    border-color: var(--ink-3);
+    background: var(--bg-hover);
+  }
+  .comic-btn.primary {
+    border-color: color-mix(in oklch, var(--akari) 60%, var(--line));
+    color: var(--ink);
+  }
+  .comic-btn.primary:hover {
+    border-color: var(--akari);
+  }
+  .comic-btn:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
   @keyframes writing-slide {
     from {

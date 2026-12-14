@@ -302,51 +302,64 @@
                   {#each group.entries as entry (entry.id)}
                     {@const sub = entrySubtitle(entry)}
                     {@const fact = firstMetaFact(entry)}
+                    {#snippet cardInner()}
+                      <CodexPortrait {entry} size="card" compact={!hasPortrait} decorative />
+                      <div class="rule" aria-hidden="true"></div>
+                      <div class="card-body">
+                        {#if renamingId === entry.id}
+                          <input
+                            class="cast-rename"
+                            data-testid="cast-rename-input"
+                            aria-label={t('codex.renameLabel')}
+                            bind:value={renameDraft}
+                            use:focusSelect
+                            onclick={(e) => e.stopPropagation()}
+                            onkeydown={(e) => onRenameKey(e, entry.id)}
+                            onblur={() => void commitRename(entry.id)}
+                          />
+                        {:else}
+                          <h2 class="card-title">{entry.title}</h2>
+                        {/if}
+                        {#if sub}
+                          <p class="card-sub">{sub}</p>
+                        {/if}
+                        {#if fact || entry.family.length}
+                          <div class="card-meta">
+                            {#if fact}<span class="meta-fact">{fact}</span>{/if}
+                            {#if entry.family.length}<span class="meta-fam">{t('codex.relationsCount', { n: formatNumber(entry.family.length) })}</span>{/if}
+                          </div>
+                        {/if}
+                      </div>
+                    {/snippet}
                     <div class="card-wrap" class:is-menu-open={menuFor === entry.id}>
-                      <button
-                        class="card c-{inkOf(entry)}"
-                        class:compact-card={!hasPortrait}
-                        class:drop-on={dropTarget === entry.id}
-                        data-testid="cast-card"
-                        data-entry-id={entry.id}
-                        data-codex-drop
-                        oncontextmenu={(e) => onEntryContextMenu(e, entry.id)}
-                        use:longPress={{ enabled: renamingId !== entry.id, onPress: () => (menuFor = entry.id) }}
-                        onclick={() => {
-                          if (renamingId !== entry.id) void openEntry(entry.id);
-                        }}
-                        ondragover={(e) => onDragOver(e, entry.id)}
-                        ondragleave={() => onDragLeave(entry.id)}
-                        ondrop={(e) => void onDrop(e, entry.id)}
-                      >
-                        <CodexPortrait {entry} size="card" compact={!hasPortrait} decorative />
-                        <div class="rule" aria-hidden="true"></div>
-                        <div class="card-body">
-                          {#if renamingId === entry.id}
-                            <input
-                              class="cast-rename"
-                              data-testid="cast-rename-input"
-                              aria-label={t('codex.renameLabel')}
-                              bind:value={renameDraft}
-                              use:focusSelect
-                              onclick={(e) => e.stopPropagation()}
-                              onkeydown={(e) => onRenameKey(e, entry.id)}
-                              onblur={() => void commitRename(entry.id)}
-                            />
-                          {:else}
-                            <h2 class="card-title">{entry.title}</h2>
-                          {/if}
-                          {#if sub}
-                            <p class="card-sub">{sub}</p>
-                          {/if}
-                          {#if fact || entry.family.length}
-                            <div class="card-meta">
-                              {#if fact}<span class="meta-fact">{fact}</span>{/if}
-                              {#if entry.family.length}<span class="meta-fam">{t('codex.relationsCount', { n: formatNumber(entry.family.length) })}</span>{/if}
-                            </div>
-                          {/if}
+                      {#if renamingId === entry.id}
+                        <div
+                          class="card c-{inkOf(entry)}"
+                          class:compact-card={!hasPortrait}
+                          data-testid="cast-card"
+                          data-entry-id={entry.id}
+                        >
+                          {@render cardInner()}
                         </div>
-                      </button>
+                      {:else}
+                        <button
+                          type="button"
+                          class="card c-{inkOf(entry)}"
+                          class:compact-card={!hasPortrait}
+                          class:drop-on={dropTarget === entry.id}
+                          data-testid="cast-card"
+                          data-entry-id={entry.id}
+                          data-codex-drop
+                          oncontextmenu={(e) => onEntryContextMenu(e, entry.id)}
+                          use:longPress={{ enabled: true, onPress: () => (menuFor = entry.id) }}
+                          onclick={() => void openEntry(entry.id)}
+                          ondragover={(e) => onDragOver(e, entry.id)}
+                          ondragleave={() => onDragLeave(entry.id)}
+                          ondrop={(e) => void onDrop(e, entry.id)}
+                        >
+                          {@render cardInner()}
+                        </button>
+                      {/if}
                       <span class="card-menu-anchor">
                         <button
                           type="button"
@@ -382,57 +395,69 @@
                     {@const sub = entrySubtitle(entry)}
                     {@const aka = distinctAliases(entry)}
                     {@const fact = firstMetaFact(entry)}
-                    <li class="list-item" class:is-menu-open={menuFor === entry.id}>
-                      <button
-                        class="list-row c-{inkOf(entry)}"
-                        class:drop-on={dropTarget === entry.id}
-                        data-testid="cast-list-row"
-                        data-entry-id={entry.id}
-                        data-codex-drop
-                        oncontextmenu={(e) => onEntryContextMenu(e, entry.id)}
-                        use:longPress={{ enabled: renamingId !== entry.id, onPress: () => (menuFor = entry.id) }}
-                        onclick={() => {
-                          if (renamingId !== entry.id) void openEntry(entry.id);
-                        }}
-                        ondragover={(e) => onDragOver(e, entry.id)}
-                        ondragleave={() => onDragLeave(entry.id)}
-                        ondrop={(e) => void onDrop(e, entry.id)}
-                      >
-                        <CodexPortrait {entry} size="sm" decorative />
-                        <span class="row-body">
-                          <span class="row-top">
-                            {#if renamingId === entry.id}
-                              <input
-                                class="cast-rename"
-                                data-testid="cast-rename-input"
-                                aria-label={t('codex.renameLabel')}
-                                bind:value={renameDraft}
-                                use:focusSelect
-                                onclick={(e) => e.stopPropagation()}
-                                onkeydown={(e) => onRenameKey(e, entry.id)}
-                                onblur={() => void commitRename(entry.id)}
-                              />
-                            {:else}
-                              <span class="row-title">{entry.title}</span>
-                            {/if}
-                            {#if aka && renamingId !== entry.id}
-                              <span class="row-aka">{aka}</span>
-                            {/if}
-                            {#if (fact || entry.family.length) && renamingId !== entry.id}
-                              <span class="row-leader" aria-hidden="true"></span>
-                              <span class="row-right">
-                                {#if fact}<span class="row-fact">{fact}</span>{/if}
-                                {#if entry.family.length}
-                                  <span class="row-count">{t('codex.relationsCount', { n: formatNumber(entry.family.length) })}</span>
-                                {/if}
-                              </span>
-                            {/if}
-                          </span>
-                          {#if sub}
-                            <span class="row-sub">{sub}</span>
+                    {#snippet listRowInner()}
+                      <CodexPortrait {entry} size="sm" decorative />
+                      <span class="row-body">
+                        <span class="row-top">
+                          {#if renamingId === entry.id}
+                            <input
+                              class="cast-rename"
+                              data-testid="cast-rename-input"
+                              aria-label={t('codex.renameLabel')}
+                              bind:value={renameDraft}
+                              use:focusSelect
+                              onclick={(e) => e.stopPropagation()}
+                              onkeydown={(e) => onRenameKey(e, entry.id)}
+                              onblur={() => void commitRename(entry.id)}
+                            />
+                          {:else}
+                            <span class="row-title">{entry.title}</span>
+                          {/if}
+                          {#if aka && renamingId !== entry.id}
+                            <span class="row-aka">{aka}</span>
+                          {/if}
+                          {#if (fact || entry.family.length) && renamingId !== entry.id}
+                            <span class="row-leader" aria-hidden="true"></span>
+                            <span class="row-right">
+                              {#if fact}<span class="row-fact">{fact}</span>{/if}
+                              {#if entry.family.length}
+                                <span class="row-count">{t('codex.relationsCount', { n: formatNumber(entry.family.length) })}</span>
+                              {/if}
+                            </span>
                           {/if}
                         </span>
-                      </button>
+                        {#if sub}
+                          <span class="row-sub">{sub}</span>
+                        {/if}
+                      </span>
+                    {/snippet}
+                    <li class="list-item" class:is-menu-open={menuFor === entry.id}>
+                      {#if renamingId === entry.id}
+                        <div
+                          class="list-row c-{inkOf(entry)}"
+                          data-testid="cast-list-row"
+                          data-entry-id={entry.id}
+                        >
+                          {@render listRowInner()}
+                        </div>
+                      {:else}
+                        <button
+                          type="button"
+                          class="list-row c-{inkOf(entry)}"
+                          class:drop-on={dropTarget === entry.id}
+                          data-testid="cast-list-row"
+                          data-entry-id={entry.id}
+                          data-codex-drop
+                          oncontextmenu={(e) => onEntryContextMenu(e, entry.id)}
+                          use:longPress={{ enabled: true, onPress: () => (menuFor = entry.id) }}
+                          onclick={() => void openEntry(entry.id)}
+                          ondragover={(e) => onDragOver(e, entry.id)}
+                          ondragleave={() => onDragLeave(entry.id)}
+                          ondrop={(e) => void onDrop(e, entry.id)}
+                        >
+                          {@render listRowInner()}
+                        </button>
+                      {/if}
                       <button
                         type="button"
                         class="entry-more row-more"
@@ -906,6 +931,10 @@
     font-family: var(--serif);
     font-size: 15px;
     outline: none;
+  }
+  .cast-rename:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .list-row:hover {
     background: var(--bg-raise);

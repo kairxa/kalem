@@ -30,7 +30,7 @@
     <section class="chart" data-testid="plan-chart" data-entry-id={e.id} aria-labelledby="{uid}-{e.id}">
       <header class="who">
         <IconTile icon={KIND_ICON.character} tint={e.tint ?? KIND_ICON.character} />
-        <h3 class="name" id="{uid}-{e.id}" data-testid="plan-chart-name">{e.title}</h3>
+        <h2 class="name" id="{uid}-{e.id}" data-testid="plan-chart-name">{e.title}</h2>
         <button class="tool" data-testid="plan-chart-open" aria-label={t('plan.openSheetOf', { name: e.title })} onclick={() => void openEntry(e.id)}>{t('plan.openSheet')}</button>
       </header>
       {#if keys.length}

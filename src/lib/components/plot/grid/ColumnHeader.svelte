@@ -102,7 +102,7 @@
         }}
       />
     {:else}
-      <h3 data-testid="plot-column-title"><span>{label}</span></h3>
+      <h2 data-testid="plot-column-title"><span>{label}</span></h2>
     {/if}
   </div>
   {#if hasMenu}
@@ -175,7 +175,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  h3 {
+  h2 {
     font-family: var(--serif);
     font-weight: 400;
     font-size: 15.5px;
@@ -188,15 +188,15 @@
     border-bottom-style: dashed;
     background: color-mix(in oklab, var(--bg-rail) 44%, var(--bg));
   }
-  .k-placeholder h3 {
+  .k-placeholder h2 {
     font-style: italic;
     color: var(--ink-2);
   }
-  .k-placeholder h3 span {
+  .k-placeholder h2 span {
     border-bottom: 1px dashed var(--line);
   }
-  .k-loose h3,
-  .k-unsorted h3 {
+  .k-loose h2,
+  .k-unsorted h2 {
     color: var(--ink-2);
   }
   .rename {

@@ -110,6 +110,7 @@ test("Take theirs: a checkpoint first, theirs on disk with the scene's id, the o
   const mark = await ipcMark(page);
   await typeLate(page, ' And late.');
   await u.conflictTakeTheirs.click();
+  await page.getByTestId('conflict-take-theirs-confirm').click();
   await waitForIpc(page, 'conflict_resolve', { since: mark });
   const cmds = (await callsSince(page, 'doc_write', mark)).length;
   expect(cmds).toBeGreaterThan(0);
@@ -180,6 +181,7 @@ test('Merge by hand: seeded with mine, theirs read-only beside it; Save writes i
   await expect(u.conflictsBadge).toHaveAttribute('aria-label', '1 sync conflict');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await u.conflictTakeTheirs.click();
+  await page.getByTestId('conflict-take-theirs-confirm').click();
   await expect(u.conflictsBadge).toHaveCount(0);
   expect((await mock.disk(page))['kalem.yaml']).toContain('Kapal Lentera (laptop)');
 });

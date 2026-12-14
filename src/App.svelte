@@ -605,7 +605,7 @@
         </div>
       </nav>
     {/if}
-    <main class="desk" data-page inert={(narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (mobile.isCompact && ((mobile.marginOpen && !mobile.marginDocked) || mobile.contentsOpen || !!mobile.codexCard))}>
+    <main class="desk" data-page inert={ui.settingsOpen || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (mobile.isCompact && ((mobile.marginOpen && !mobile.marginDocked) || mobile.contentsOpen || !!mobile.codexCard))}>
       <Write visible={ui.view === 'write'} onExitFocus={() => void setFocus(false)} />
       {#if ui.view === 'corkboard' && project.info}
         <Corkboard />

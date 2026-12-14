@@ -101,6 +101,50 @@ export function scopeCount(tree: BinderTree | null, scope: CompileScope, ids?: r
   return count;
 }
 
+export interface ComicDocRef {
+  id: string;
+  title: string;
+}
+
+export function comicDocsInScope(tree: BinderTree | null, scope: CompileScope, ids?: readonly string[] | null): ComicDocRef[] {
+  if (!tree) return [];
+  const out: ComicDocRef[] = [];
+  const collect = (node: BinderNode, folderExcluded: boolean) => {
+    if (node.kind === 'folder') {
+      const next = folderExcluded || node.compile === false;
+      node.children.forEach((c) => collect(c, next));
+    } else if (!folderExcluded && node.doc_type === 'comic') {
+      out.push({ id: node.id, title: node.title });
+    }
+  };
+  if (scope.kind === 'manuscript') {
+    tree.manuscript.children.forEach((c) => collect(c, false));
+    return out;
+  }
+  if (scope.kind === 'folder') {
+    const folder = findNode(tree.manuscript, scope.id);
+    if (!folder || folder.kind !== 'folder') return [];
+    folder.children.forEach((c) => collect(c, false));
+    return out;
+  }
+  if (!ids) return [];
+  const live = new Map<string, ComicDocRef>();
+  const index = (node: BinderNode, folderExcluded: boolean) => {
+    if (node.kind === 'folder') {
+      const next = folderExcluded || node.compile === false;
+      node.children.forEach((c) => index(c, next));
+    } else if (!folderExcluded && node.doc_type === 'comic') {
+      live.set(node.id, { id: node.id, title: node.title });
+    }
+  };
+  tree.manuscript.children.forEach((c) => index(c, false));
+  for (const id of ids) {
+    const hit = live.get(id);
+    if (hit) out.push(hit);
+  }
+  return out;
+}
+
 function findNode(node: BinderNode, id: string): BinderNode | null {
   if (node.id === id) return node;
   for (const c of node.children) {
@@ -229,6 +273,12 @@ class CompileStore {
     const scope = this.preset?.scope;
     if (!scope) return null;
     return scopeCount(binder.tree, scope, scope.kind === 'collection' ? this.collectionIds[scope.id] : null);
+  }
+
+  get comicDocs(): ComicDocRef[] {
+    const scope = this.preset?.scope;
+    if (!scope) return [];
+    return comicDocsInScope(binder.tree, scope, scope.kind === 'collection' ? this.collectionIds[scope.id] : null);
   }
 
   #clearJobState(clearError = false): void {

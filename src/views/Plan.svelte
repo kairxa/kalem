@@ -167,7 +167,7 @@
         {#key step}
           <div class="panel" data-testid="plan-panel" data-plan-panel data-step={step} role="region" aria-labelledby="{uid}-title" in:panelIn>
             <div class="of" aria-hidden="true">{step} / 7</div>
-            <h2 id="{uid}-title" data-testid="plan-panel-title">{name(step)}</h2>
+            <h1 id="{uid}-title" data-testid="plan-panel-title">{name(step)}</h1>
             <p class="hint" data-testid="plan-panel-hint">{hint(step)}</p>
             <div class="body">
               {#if step === 1}
@@ -378,7 +378,7 @@
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
   }
-  h2 {
+  h1 {
     font-family: var(--serif);
     font-weight: 400;
     font-size: 34px;

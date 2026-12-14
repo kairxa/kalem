@@ -54,7 +54,7 @@
 <div class="vlist" role="group" aria-label={label} data-testid="history-list" bind:this={listEl} {onkeydown}>
   {#each days as day (day.key)}
     <section class="day" aria-label={dayLabel(day.key, year)}>
-      <h3 class="dayh">{dayLabel(day.key, year)}</h3>
+      <h2 class="dayh">{dayLabel(day.key, year)}</h2>
       <ul>
         {#each day.items as item (item.kind === 'snapshot' ? item.version.id : item.key)}
           {#if item.kind === 'snapshot'}

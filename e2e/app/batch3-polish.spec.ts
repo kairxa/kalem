@@ -201,4 +201,66 @@ test.describe('Batch 3 UX safety, copy, restraint & polish', () => {
     await expect(page.getByTestId('codex-view')).toBeVisible();
     await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
   });
+
+  test('Batch 5 critique fixes: Inspector meter clearance, Codex rename semantics, Outliner open button, sticky Conflict Merge, Comic Compile & Plan h1', async ({ page }) => {
+    const u = await openSample(page);
+    await openScene(page, 'Platform at Dusk');
+
+    await page.getByTestId('margin-details-toggle').click();
+    await page.getByTestId('inspector-advanced-toggle').click();
+    const docType = page.getByTestId('inspector-doc-type');
+    await expect(docType).toBeVisible();
+    await expect.poll(async () => {
+      return await docType.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const m = document.querySelector<HTMLElement>('[data-testid="write-view"] [data-testid="target-meter"]')?.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return (!m || r.bottom <= m.top) && !!hit && (hit === el || el.contains(hit));
+      });
+    }).toBe(true);
+
+    await page.keyboard.press('Control+6');
+    await expect(page.getByTestId('codex-view')).toBeVisible();
+    await page.getByTestId('cast-row-menu').first().click();
+    await page.getByTestId('cast-entry-menu').getByRole('menuitem', { name: 'Rename' }).click();
+    const renameInput = page.getByTestId('cast-rename-input');
+    await expect(renameInput).toBeVisible();
+    expect(await renameInput.evaluate((el) => el.closest('button') !== null)).toBe(false);
+    await page.keyboard.press('Escape');
+
+    await showView(page, 'outliner');
+    const row = page.locator('[data-testid="outliner-row"]', { hasText: 'Cap Pos' });
+    await row.hover();
+    await row.getByTestId('outliner-open-scene').click();
+    await expect(page.getByTestId('write-view')).toBeVisible();
+    await expect(page.getByTestId('crumb-scene')).toHaveText('Cap Pos');
+
+    await u.spineRoom('plot').click();
+    await page.getByTestId('plot-plan').click();
+    await expect(page.locator('[data-testid="plan-panel-title"]')).toHaveJSProperty('tagName', 'H1');
+
+    const longBody = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} on the harbour road.`).join('\n\n');
+    await mock.dropConflictOf(page, 'Cap Pos', 'syncthing', `${longBody}\n\nTheir ending.\n`);
+    await u.spineRoom('history').click();
+    await page.getByTestId('history-tab-conflicts').click();
+    await page.getByTestId('conflict-row').first().click();
+    await page.getByTestId('conflict-merge').click();
+    await expect(page.getByTestId('conflict-merge-save')).toBeInViewport();
+    await expect(page.getByTestId('conflict-merge-cancel')).toBeInViewport();
+    await page.getByTestId('conflict-merge-cancel').click();
+    await page.getByTestId('conflict-take-theirs').click();
+    await expect(page.getByTestId('conflict-take-theirs-confirm')).toBeVisible();
+
+    const pdId = (await mock.findId(page, 'Platform at Dusk'))!;
+    await mock.externalMetaEdit(page, pdId, { type: 'comic', compile: false });
+    await page.setViewportSize({ width: 850, height: 800 });
+    await u.contentsToggle.click();
+    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'true');
+    await page.getByTestId('compile-open').click();
+    await expect(page.getByTestId('compile-comic-section')).toBeVisible();
+    await page.getByTestId('compile-comic-pdf').click();
+    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('main.desk')).not.toHaveAttribute('inert');
+    await expect(page.getByTestId('comic-pdf-dialog')).toBeVisible();
+  });
 });

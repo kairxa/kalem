@@ -82,7 +82,7 @@
         <section class="group planned" data-testid="plan-planned-group" data-column={g.column} aria-labelledby="{uid}-{g.column}">
           {#if partHead}<div class="kicker">{g.kicker}</div>{/if}
           <div class="ph">
-            <h3 class="gt" id="{uid}-{g.column}" data-testid="plan-scene-group-title"><span>{g.title?.trim() || t('plot.untitledColumn')}</span></h3>
+            <h2 class="gt" id="{uid}-{g.column}" data-testid="plan-scene-group-title"><span>{g.title?.trim() || t('plot.untitledColumn')}</span></h2>
             <span class="tag">{t('plan.plannedChapter')}</span>
           </div>
           <button
@@ -97,7 +97,7 @@
     {:else if mode === 'list' || g.scenes.length}
       <section class="group" data-testid="plan-scene-group" data-folder={g.folder} aria-labelledby="{uid}-{g.folder}">
         {#if partHead}<div class="kicker">{g.kicker}</div>{/if}
-        <h3 class="gt" id="{uid}-{g.folder}" data-testid="plan-scene-group-title">{groupTitle(g)}</h3>
+        <h2 class="gt" id="{uid}-{g.folder}" data-testid="plan-scene-group-title">{groupTitle(g)}</h2>
         <ul class="rows">
           {#each g.scenes as s (s.id)}
             {@const m = marks(s)}

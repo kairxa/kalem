@@ -69,6 +69,7 @@ class StoryboardStore {
   refreshOpen = $state(false);
   sheetOpen = $state(false);
   pdfOpen = $state(false);
+  pendingExport = $state.raw<{ session: number; docId: string; openSeq: number; kind: 'pdf' | 'drawing' | 'sheet' } | null>(null);
   layoutOpen = $state(false);
   attaching = $state(false);
   heldDraftVersion = $state(0);
@@ -270,6 +271,7 @@ class StoryboardStore {
     this.roughsVersion++;
     this.sketchTarget = null;
     this.sketchPrompt = null;
+    this.pendingExport = null;
     this.#sketchCacheEpoch++;
     this.#sketchPreviews.clear();
     this.#sketchInflight.clear();

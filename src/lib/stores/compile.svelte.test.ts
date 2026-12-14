@@ -5,7 +5,7 @@ import { setLocale } from '../i18n';
 import { KalemError, type BinderTree } from '../ipc';
 import { TestBackend, sampleTree } from '../test/mock-adapter';
 import { binder } from './binder.svelte';
-import { compile, compileErrorText, writeCause, countText, defaultPath, folderOptions, scopeCount, scopeOf, scopeValue, USES, warningText } from './compile.svelte';
+import { comicDocsInScope, compile, compileErrorText, writeCause, countText, defaultPath, folderOptions, scopeCount, scopeOf, scopeValue, USES, warningText } from './compile.svelte';
 import { editorSession } from './editorSession.svelte';
 import { project } from './project.svelte';
 import { ui } from './ui.svelte';
@@ -372,6 +372,22 @@ describe('helpers', () => {
       ['sub', 1],
       ['ch2', 0],
     ]);
+  });
+
+  it('comicDocsInScope lists comic docs even with leaf compile:false while respecting folder exclusions', () => {
+    const t = sampleTree();
+    t.manuscript.children[0].children[0].doc_type = 'comic';
+    t.manuscript.children[0].children[0].compile = false;
+    t.manuscript.children[1].compile = false;
+    t.manuscript.children[1].children[0].doc_type = 'comic';
+    t.manuscript.children[1].children[0].compile = false;
+    t.manuscript.children[2].doc_type = 'comic';
+    t.manuscript.children[2].compile = false;
+    expect(comicDocsInScope(t, { kind: 'manuscript' }).map((d) => d.id)).toEqual(['s1', 's4']);
+    expect(comicDocsInScope(t, { kind: 'folder', id: 'ch1' }).map((d) => d.id)).toEqual(['s1']);
+    expect(comicDocsInScope(t, { kind: 'folder', id: 'ch2' }).map((d) => d.id)).toEqual(['s3']);
+    expect(comicDocsInScope(t, { kind: 'collection', id: 'c' }, ['s4', 's3', 's1', 'trashed']).map((d) => d.id)).toEqual(['s4', 's1']);
+    expect(comicDocsInScope(t, { kind: 'collection', id: 'c' }, null)).toEqual([]);
   });
 
   it('defaultPath: the project folder’s parent, its separator kept, the title made a file name', () => {

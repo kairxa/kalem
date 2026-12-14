@@ -943,8 +943,8 @@
   "topic": 11,
   "en": {
    "q": "How do I export a comic chapter to PDF?",
-   "a": "Choose Export › Export PDF… from the chapter bar. Pick Artist script for clean page-by-page panels and dialogue, or Rough storyboard to print your pages and roughs in A4 or Letter with optional Pair facing spreads.",
-   "where": "Chapter bar: Export › Export PDF…",
+   "a": "Choose Export › Export PDF… from the chapter bar, or open Compile from the title bar to reach Comic PDF, Drawing app export, and Chapter sheet directly. Pick Artist script for clean page-by-page panels and dialogue, or Rough storyboard to print your pages and roughs in A4 or Letter with optional Pair facing spreads.",
+   "where": "Compile or Chapter bar: Export › Export PDF…",
    "keys": "",
    "android": {
     "a": "Export PDF isn't on Android yet. Open the project on your computer and choose Export › Export PDF… from the chapter bar.",
@@ -957,8 +957,8 @@
   },
   "id": {
    "q": "Bagaimana cara ekspor bab komik ke PDF?",
-   "a": "Pilih Ekspor › Ekspor PDF… dari bilah bab. Pilih Naskah ilustrator untuk panel dan dialog per halaman yang rapi, atau Storyboard sketsa untuk mencetak halaman dan sketsamu dalam ukuran A4 atau Letter dengan pilihan Pasangkan halaman bentangan.",
-   "where": "Bilah bab: Ekspor › Ekspor PDF…",
+   "a": "Pilih Ekspor › Ekspor PDF… dari bilah bab, atau buka Kompilasi di bilah judul untuk langsung mengakses Ekspor PDF, Ekspor aplikasi gambar, dan Lembar bab. Pilih Naskah ilustrator untuk panel dan dialog per halaman yang rapi, atau Storyboard sketsa untuk mencetak halaman dan sketsamu dalam ukuran A4 atau Letter dengan pilihan Pasangkan halaman bentangan.",
+   "where": "Kompilasi atau Bilah bab: Ekspor › Ekspor PDF…",
    "keys": "",
    "android": {
     "a": "Ekspor PDF belum ada di Android. Buka proyeknya di komputermu lalu pilih Ekspor › Ekspor PDF… dari bilah bab.",

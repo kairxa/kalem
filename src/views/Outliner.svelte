@@ -417,6 +417,24 @@
                   {#if def}
                     <span class="tag c-{def.color}" class:square={col === 'label'}><i aria-hidden="true"></i>{tagName(def, col)}</span>
                   {/if}
+                {:else if col === 'title'}
+                  <span class="title-cell">
+                    <span class="v">{cellText(node, col)}</span>
+                    <button
+                      type="button"
+                      class="open-btn"
+                      data-testid="outliner-open-scene"
+                      tabindex={-1}
+                      title={t('outliner.openHint')}
+                      aria-label={t('outliner.openScene', { title: node.title })}
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        void openScene(node.id);
+                      }}
+                    >
+                      <Icon name="arrow" size={12} />
+                    </button>
+                  </span>
                 {:else}
                   <span class="v">{cellText(node, col)}</span>
                 {/if}
@@ -561,6 +579,44 @@
     color: var(--ink);
     padding-left: calc(12px + var(--d, 0) * 16px);
     min-width: 200px;
+  }
+  .title-cell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+  .title-cell .v {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .open-btn {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-sm);
+    color: var(--ink-3);
+    opacity: 0;
+    transition: opacity 0.14s, color 0.14s, background 0.14s;
+  }
+  tr.row:hover .open-btn,
+  tr.row:focus-within .open-btn,
+  td.c-title.active .open-btn {
+    opacity: 1;
+  }
+  .open-btn:hover {
+    color: var(--ink);
+    background: var(--bg-hover);
+  }
+  .open-btn:focus-visible {
+    opacity: 1;
+    color: var(--ink);
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
   td.c-syn {
     min-width: 220px;

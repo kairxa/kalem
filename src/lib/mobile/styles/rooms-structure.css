@@ -345,7 +345,7 @@ html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='
   grid-column: 1;
 }
 
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .panel h2 {
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='plan-view'] .panel h1 {
   font-size: 26px;
   margin: 6px 0 6px;
 }

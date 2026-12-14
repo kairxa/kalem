@@ -77,6 +77,47 @@
   let added = $state<string[]>([]);
   let adding = $state(false);
   let advancedOpen = $state(false);
+  let advEl = $state<HTMLDivElement>();
+  let advTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function revealAdvanced() {
+    if (!advEl?.isConnected) return;
+    const scroller = advEl.closest<HTMLElement>('.scroller');
+    const meter = document.querySelector<HTMLElement>('[data-testid="write-view"] [data-testid="target-meter"]');
+    if (!scroller || !meter) {
+      advEl.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
+    const need = advEl.getBoundingClientRect().bottom - (meter.getBoundingClientRect().top - 20);
+    if (need > 0) scroller.scrollTop += Math.ceil(need);
+  }
+
+  const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+  async function toggleAdvanced() {
+    advancedOpen = !advancedOpen;
+    if (advTimer !== null) {
+      clearTimeout(advTimer);
+      advTimer = null;
+    }
+    if (!advancedOpen) return;
+    await tick();
+    await nextFrame();
+    await nextFrame();
+    if (!advancedOpen || !advEl?.isConnected) return;
+    revealAdvanced();
+    advTimer = setTimeout(() => {
+      advTimer = null;
+      revealAdvanced();
+    }, UNFOLD_MS + 30);
+  }
+
+  $effect(() => () => {
+    if (advTimer !== null) {
+      clearTimeout(advTimer);
+      advTimer = null;
+    }
+  });
   $effect(() => {
     const now = fields.filter((f) => !blank(node.meta[f.key])).map((f) => f.key);
     const more = now.filter((k) => !untrack(() => added).includes(k));
@@ -218,13 +259,13 @@
             data-testid="inspector-advanced-toggle"
             aria-expanded={advancedOpen}
             aria-controls="{uid}-adv"
-            onclick={() => (advancedOpen = !advancedOpen)}
+            onclick={toggleAdvanced}
           >
             <Icon name="chev" size={8} class="chev" />
             <span>{t('inspector.advanced')}</span>
           </button>
           {#if advancedOpen}
-            <div class="adv-body" id="{uid}-adv" data-testid="inspector-advanced">
+            <div class="adv-body" id="{uid}-adv" data-testid="inspector-advanced" bind:this={advEl}>
               {#if storySortField}
                 {@const def = storySortField}
                 {@const inputId = `${uid}-f-${def.key}`}
@@ -412,6 +453,10 @@
     flex-direction: column;
     gap: 1px;
     min-width: 0;
+    scroll-margin-bottom: 84px;
+  }
+  .adv-body {
+    scroll-margin-bottom: 84px;
   }
   .ro .val {
     color: var(--ink-3);
