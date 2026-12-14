@@ -15,7 +15,7 @@ async function visibleModalCount(page: Page): Promise<number> {
 }
 
 async function assertTitlebarInert(page: Page, expected: boolean) {
-  for (const id of ['view-tabs', 'compile-open', 'settings-open']) {
+  for (const id of ['project-menu-open', 'compile-open', 'help-open', 'settings-open']) {
     const inert = await page.getByTestId(id).evaluate((el) => !!el.closest('[inert]'));
     expect(inert, `${id} inert=${expected}`).toBe(expected);
   }
@@ -51,8 +51,8 @@ test.describe('view-local modal isolation and titlebar focus guard', () => {
     await expect(page.getByTestId('timeline-calendar-sheet')).toHaveCount(0);
     await assertTitlebarInert(page, false);
 
-    await page.getByTestId('view-tab-write').click();
-    await expect(page.getByTestId('view-tab-write')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('spine-write').click();
+    await expect(page.getByTestId('spine-write')).toHaveAttribute('aria-current', 'page');
     await page.keyboard.press('Control+Shift+T');
     await expect(page.getByTestId('timeline-cal-trigger')).toBeVisible();
     await expect(page.getByTestId('timeline-calendar-sheet')).toHaveCount(0);
@@ -91,7 +91,7 @@ test.describe('view-local modal isolation and titlebar focus guard', () => {
     await assertTitlebarInert(page, false);
 
     await page.keyboard.press('Control+1');
-    await expect(page.getByTestId('view-tab-write')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('spine-write')).toHaveAttribute('aria-current', 'page');
     await page.keyboard.press('Control+5');
     await expect(page.getByTestId('plot-structure')).toBeVisible();
     await expect(page.getByTestId('plot-guide')).toHaveCount(0);
@@ -167,7 +167,7 @@ test.describe('Sync modal sub-sheets isolation', () => {
     await expect(keysSheet).toBeVisible();
     await expect(keysSheet).toHaveAttribute('data-modal-locked', 'true');
     await assertTitlebarInert(page, true);
-    expect(await page.getByTestId('project-close').evaluate((el) => !!el.closest('[inert]'))).toBe(true);
+    expect(await page.getByTestId('project-menu-open').evaluate((el) => !!el.closest('[inert]'))).toBe(true);
 
     await page.mouse.click(200, 300);
     await page.keyboard.press('Escape');
@@ -189,7 +189,7 @@ test.describe('Sync modal sub-sheets isolation', () => {
     const sheet = page.getByTestId('sync-password-sheet');
     await expect(sheet).toBeVisible();
 
-    for (const id of ['view-tabs', 'compile-open', 'project-close']) {
+    for (const id of ['project-menu-open', 'compile-open']) {
       expect(await page.getByTestId(id).evaluate((el) => !!el.closest('[inert]'))).toBe(true);
     }
     expect(await page.getByTestId('settings-open').evaluate((el) => !!el.closest('[inert]'))).toBe(false);
@@ -219,13 +219,13 @@ test.describe('Sync modal sub-sheets isolation', () => {
     const sheet = page.getByTestId('sync-book-stop-sheet');
     await expect(sheet).toBeVisible();
 
-    for (const id of ['view-tabs', 'compile-open', 'project-close']) {
+    for (const id of ['project-menu-open', 'compile-open']) {
       expect(await page.getByTestId(id).evaluate((el) => !!el.closest('[inert]'))).toBe(true);
     }
 
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
     await expect(page.getByTestId('settings-sheet')).toBeVisible();
-    expect(await page.getByTestId('view-tabs').evaluate((el) => !!el.closest('[inert]'))).toBe(false);
+    expect(await page.getByTestId('project-menu-open').evaluate((el) => !!el.closest('[inert]'))).toBe(false);
   });
 });

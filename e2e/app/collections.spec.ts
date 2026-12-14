@@ -471,14 +471,14 @@ test.describe("smart collections: review fixes", () => {
     await u.collectionNewSmart.click();
     await expect(u.collectionEditor).toBeVisible();
     await u.ce.name.fill("Setengah jadi");
-    await u.viewTab("outliner").click({ force: true });
+    await page.keyboard.press("Control+2");
     await page.getByTestId("focus-toggle").click({ force: true });
-    await page.getByTestId("project-close").click({ force: true });
+    await page.getByTestId("project-menu-open").click({ force: true });
     await expect(u.app).toHaveAttribute("data-view", "write");
     await expect(u.app).toHaveAttribute("data-focus", "false");
     await expect(u.collectionEditor).toBeVisible();
     await expect(u.ce.name).toHaveValue("Setengah jadi");
-    for (const id of ["view-tabs", "focus-toggle", "project-close", "settings-open"])
+    for (const id of ["spine-board", "focus-toggle", "project-menu-open", "settings-open"])
       expect(
         await page.getByTestId(id).evaluate((el) => !!el.closest("[inert]")),
         id,

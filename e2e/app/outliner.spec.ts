@@ -423,8 +423,8 @@ test.describe('Bahasa Indonesia (DoD 19)', () => {
     await openSample(page);
     const u = await openScene(page, 'Cap Pos');
     await showView(page, 'outliner');
-    await expect(u.viewTab('outliner')).toHaveAttribute('aria-selected', 'true');
-    await expect(u.viewTab('outliner')).toContainText('Kerangka');
+    await expect(u.boardSwitch('outliner')).toHaveAttribute('aria-current', 'page');
+    await expect(u.boardSwitch('outliner')).toContainText('Kerangka');
     const id = await idOf(page, PERF_DOC_TITLE);
     await expect(u.cell(id, 'words')).toContainText(/\d{1,3}\.\d{3}/);
     await showView(page, 'corkboard');

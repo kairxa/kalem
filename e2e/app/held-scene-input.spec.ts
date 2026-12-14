@@ -361,6 +361,26 @@ for (const view of ['corkboard', 'outliner'] as const) {
   });
 }
 
+test('clicking Spine Write from a Codex entry holds early typing for an uncached fallback scene', async ({ page }) => {
+  const u = await openSample(page);
+  await openEntry(page, 'Kai Asano');
+  await expect(u.editor).toBeFocused();
+  const entryBefore = await cmDoc(page);
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await timers.hold(page, 'editor.autosave');
+  await mock.latency(page, LATENCY);
+  await u.spineRoom('write').click();
+  await page.keyboard.type(MSG);
+  expect(await cmDoc(page)).toBe(entryBefore);
+  await finishRead(page);
+  await expect(u.sceneTitle).toHaveText(A);
+  await expect(u.editor).toBeFocused();
+  expect(await cmDoc(page)).toMatch(/^Held text\. /);
+  await openEntry(page, 'Kai Asano');
+  expect(await cmDoc(page)).toBe(entryBefore);
+});
+
 test('a cached scene is shown before its disk revalidation returns', async ({ page }) => {
   const u = await openSample(page);
   await openScene(page, B);

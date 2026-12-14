@@ -10,6 +10,7 @@
   import TimelineMap from '../lib/components/timeline/TimelineMap.svelte';
   import TimelineMargin from '../lib/components/timeline/TimelineMargin.svelte';
   import UnscheduledTray from '../lib/components/timeline/UnscheduledTray.svelte';
+  import PlanSwitch from '../lib/components/plot/PlanSwitch.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
   import { getLocale, t, type MessageKey } from '../lib/i18n';
   import { isMobileOs } from '../lib/platform';
@@ -387,7 +388,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<main
+<section
   class="tl"
   class:phone
   class:slide
@@ -403,16 +404,19 @@
 >
   <div class="room">
     <header class="room-head head">
-      <div class="room-kicker kicker">
-        <span class="k-ico" aria-hidden="true"><Icon name="timeline" size={13} /></span>
-        <span>{t('timeline.title')}</span>
-        {#if span}<span class="k-dot" aria-hidden="true"></span><span class="k-span">{span}</span>{/if}
-        {#if snap}<span class="k-dot" aria-hidden="true"></span><span class="k-n">{t('timeline.dated', { n: dated })}</span>{/if}
-        {#if issueCount}
-          <button type="button" class="proof-jump" aria-label={phone ? `${t('timeline.mark.qy')} ${t('timeline.queries', { n: issueCount })}` : undefined} data-testid="timeline-proof-jump" use:tip={t('timeline.proofTip')} onclick={() => void select(snap?.issues[0]?.item ?? null)}>
-            <span class="pj-in"><span class="qy">{t('timeline.mark.qy')}</span> <span class="pj-t">{phone ? issueCount : t('timeline.queries', { n: issueCount })}</span> <span aria-hidden="true">{t('timeline.mark.jump')}</span></span>
-          </button>
-        {/if}
+      <div class="tl-top">
+        <div class="room-kicker kicker">
+          <span class="k-ico" aria-hidden="true"><Icon name="timeline" size={13} /></span>
+          <span>{t('timeline.title')}</span>
+          {#if span}<span class="k-dot" aria-hidden="true"></span><span class="k-span">{span}</span>{/if}
+          {#if snap}<span class="k-dot" aria-hidden="true"></span><span class="k-n">{t('timeline.dated', { n: dated })}</span>{/if}
+          {#if issueCount}
+            <button type="button" class="proof-jump" aria-label={phone ? `${t('timeline.mark.qy')} ${t('timeline.queries', { n: issueCount })}` : undefined} data-testid="timeline-proof-jump" use:tip={t('timeline.proofTip')} onclick={() => void select(snap?.issues[0]?.item ?? null)}>
+              <span class="pj-in"><span class="qy">{t('timeline.mark.qy')}</span> <span class="pj-t">{phone ? issueCount : t('timeline.queries', { n: issueCount })}</span> <span aria-hidden="true">{t('timeline.mark.jump')}</span></span>
+            </button>
+          {/if}
+        </div>
+        <PlanSwitch room="timeline" />
       </div>
       <div class="title-row">
         <h1 class="room-title" id="{uid}-title">{#if halves}{#each halves as h, i (i)}{#if i > 0}{' · '}{/if}<span class="keep">{h}</span>{/each}{:else}{heading}{/if}</h1>
@@ -499,7 +503,7 @@
       <TimelineMargin {snap} {plotlines} onselect={(id) => void select(id)} onclose={slide ? closeMargin : undefined} />
     </aside>
   {/if}
-</main>
+</section>
 
 {#if snap && timeline.sheet === 'calendar'}
   <CalendarSheet {snap} onclose={() => void closeSheet()} />
@@ -526,6 +530,13 @@
     min-height: 0;
     overflow-y: auto;
     padding: 0 var(--room-x-end) 24px var(--room-x);
+  }
+  .tl-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 20px;
   }
   .margin {
     min-height: 0;

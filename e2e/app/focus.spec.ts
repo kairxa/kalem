@@ -143,7 +143,7 @@ test.describe('focus mode', () => {
     await expect(u.app).toHaveAttribute('data-focus', 'false');
     await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'true');
     expect(await u.settingsSheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
-    for (const id of ['focus-toggle', 'project-close', 'settings-open']) {
+    for (const id of ['focus-toggle', 'project-menu-open', 'settings-open']) {
       await expect(page.getByTestId(id)).toHaveAttribute('tabindex', '-1');
       expect(await isInert(page, id)).toBe(false);
     }

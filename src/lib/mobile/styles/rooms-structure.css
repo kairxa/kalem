@@ -273,18 +273,6 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='plan-vie
   box-sizing: border-box;
 }
 
-html:is([data-platform='android'], [data-platform='ios']) [data-testid='plan-switch'] button {
-  position: relative;
-  min-height: 32px;
-  height: 32px;
-}
-
-html:is([data-platform='android'], [data-platform='ios']) [data-testid='plan-switch'] button::after {
-  content: '';
-  position: absolute;
-  inset: -6px 0;
-}
-
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='plan-view'] :is(.back, .next) {
   min-height: 44px;
   padding: 0 6px;

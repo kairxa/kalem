@@ -49,7 +49,7 @@ test.describe('opening and moving (#8)', () => {
   test('plot-plan opens the Plan on the first step not done; the rail shows the seed\'s states and counts', async ({ page }) => {
     const u = await openPlan(page);
     await expect(u.app).toHaveAttribute('data-view', 'plan');
-    await expect(u.viewTab('plot')).toHaveAttribute('aria-selected', 'true');
+    await expect(u.spineRoom('plot')).toHaveAttribute('aria-current', 'page');
     await expect(planView(page)).toHaveAttribute('data-step', '3');
     expect(await rail(page)).toEqual(RAIL.map((r) => ({ ...r, current: r.step === 3 })));
     await expect(railStep(page, 3)).toHaveAttribute('aria-current', 'step');
@@ -112,14 +112,20 @@ test.describe('opening and moving (#8)', () => {
       seen.push(a);
       if (a.tid === 'plan-next') break;
     }
-    expect(seen[0], 'the guide button follows plan-close').toEqual({ tid: 'plan-guide-open', current: false });
-    expect(seen[1], 'then the rail').toEqual({ tid: 'plan-step', current: true });
+    expect(seen[0], 'plan follows plan-close in the room switch').toEqual({ tid: 'plot-plan', current: false });
+    expect(seen[1], 'timeline follows plan in the room switch').toEqual({ tid: 'plot-timeline', current: false });
+    expect(seen[2], 'the guide button follows the room switch').toEqual({ tid: 'plan-guide-open', current: false });
+    expect(seen[3], 'then the rail').toEqual({ tid: 'plan-step', current: true });
     expect(seen.filter((x) => x.tid === 'plan-step'), 'one stop for the whole rail').toHaveLength(1);
     const row = ['plan-character-family', 'plan-character-open', 'plan-character-summary'];
-    expect(seen.slice(2).map((x) => x.tid)).toEqual([...row, ...row, ...row, ...row, 'plan-character-add', 'plan-back', 'plan-next']);
+    expect(seen.slice(4).map((x) => x.tid)).toEqual([...row, ...row, ...row, ...row, 'plan-character-add', 'plan-back', 'plan-next']);
     await railStep(page, 3).focus();
     await page.keyboard.press('Shift+Tab');
     await expect(tid(page, 'plan-guide-open')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(tid(page, 'plot-timeline')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(tid(page, 'plot-plan')).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(tid(page, 'plan-close')).toBeFocused();
   });
@@ -156,10 +162,10 @@ test.describe('opening and moving (#8)', () => {
     await expect(u.editor).not.toContainText('Kai pulang.');
   });
 
-  test('the spine marks Manuscript while the Plan is open and the Plot tab stays selected', async ({ page }) => {
+  test('the spine marks Plot while the Plan is open', async ({ page }) => {
     const u = await openPlan(page);
-    await expect(u.viewTab('plot')).toHaveAttribute('aria-selected', 'true');
-    await expect(u.spineMarked).toHaveAttribute('data-testid', 'spine-manuscript');
+    await expect(u.spineRoom('plot')).toHaveAttribute('aria-current', 'page');
+    await expect(u.spineCurrentRoom).toHaveCount(1);
   });
 
   test('a step change fades the panel in and under reduced motion nothing animates', { tag: '@motion' }, async ({ page }) => {
@@ -771,7 +777,7 @@ test.describe('seed plan-empty', () => {
     await expect(u.app).toHaveAttribute('data-view', 'plot');
     await link.click();
     await expect(u.app).toHaveAttribute('data-view', 'plan');
-    await expect(u.viewTab('plot')).toHaveAttribute('aria-selected', 'true');
+    await expect(u.spineRoom('plot')).toHaveAttribute('aria-current', 'page');
     await expect(planView(page)).toHaveAttribute('data-step', '1');
     expect((await rail(page)).map((r) => [r.step, r.state, r.current])).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => [n, 'empty', n === 1]));
   });

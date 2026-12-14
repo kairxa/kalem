@@ -150,7 +150,7 @@
     </div>
   {/if}
 
-  <button class="guide" data-testid="welcome-guide" onclick={openGuide} disabled={project.busy}>{t('welcome.guide')}</button>
+  <button class="guide" class:prominent={project.recent.length === 0} data-testid="welcome-guide" onclick={openGuide} disabled={project.busy}>{t('welcome.guide')}</button>
 {/snippet}
 
 {#snippet openingBlock()}
@@ -357,6 +357,19 @@
   .guide:hover:not(:disabled) {
     color: var(--ink);
     text-decoration-color: currentColor;
+  }
+  .guide.prominent {
+    margin-top: 20px;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-btn);
+    background: var(--bg-drawer);
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .guide.prominent:hover:not(:disabled) {
+    background: var(--bg-raise);
+    color: var(--ink);
   }
   .opening .count {
     margin: 14px 0 6px;

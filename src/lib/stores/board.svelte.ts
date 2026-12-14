@@ -44,6 +44,13 @@ class BoardStore {
     ui.view = this.viewOf(scope, fallback);
   }
 
+  openDefault(): void {
+    if (!binder.tree || !project.info) return;
+    const scope = this.#valid(this.scope) ? this.scope : this.#pick();
+    this.open(scope);
+    this.showSeq++;
+  }
+
   reveal(id: string): void {
     const tree = binder.tree;
     const scope = this.current;

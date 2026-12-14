@@ -12,4 +12,4 @@ That is the whole trick. You write small pieces, Kalem keeps them safe, and Cont
 
 Settings › General › Language packs also offers optional offline packs for English and Bahasa Indonesia: a curated dictionary and thesaurus (press Shift+F7 on any word), and grammar and EYD V checking you can turn on. Everything runs on your device and skips Codex names automatically.
 
-If you ever need a hand, open Settings › Help to search how things work, reopen this guide, or choose Report a problem (also in Settings › About). Reports send what you type, any screenshot you add, and the app details listed in the sheet. A crash log goes only if you tick it. Kalem never adds your book's text by itself.
+If you ever need a hand, click ? at the top right (or press F1) to open Help, search how things work, reopen this guide, or choose Report a problem (also in Settings › About). Click your book's title at the top left when you want to close it and return to Welcome. Reports send what you type, any screenshot you add, and the app details listed in the sheet. A crash log goes only if you tick it. Kalem never adds your book's text by itself.

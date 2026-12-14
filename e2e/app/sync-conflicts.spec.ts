@@ -121,12 +121,14 @@ for (const lang of ['en', 'id'] as const) {
       await page.clock.fastForward(8_000);
       await expect(toast).toBeVisible();
 
+      await u.projectMenuOpen.click();
       await u.projectClose.click();
       await u.welcomeTitle.fill('Other Book');
       await mock.dialog(page, '/mock/books');
       await u.welcomeCreate.click();
       await expect(u.tree).toBeVisible();
       await expect(toast).toHaveCount(0);
+      await u.projectMenuOpen.click();
       await u.projectClose.click();
       await u.recent('Kapal Lentera · The Lantern Ferry').click();
       await expect(toast).toBeVisible();

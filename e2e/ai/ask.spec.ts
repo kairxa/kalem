@@ -5,7 +5,7 @@ import { expect, test } from '../fixtures';
 import { ai } from '../helpers/ai';
 import { cmds, openSceneWithModel, openTask, panelOf, taskRequests } from '../helpers/aiTasks';
 import { ipcMark } from '../helpers/ipc';
-import { cmSelection, openScene, setCaret, ui } from '../helpers/ui';
+import { closeProject, cmSelection, openScene, setCaret, ui } from '../helpers/ui';
 
 test.use({ mockConfig: { seed: 'ai-memory' } });
 
@@ -69,7 +69,7 @@ test('a project change clears the answer', async ({ page }) => {
   await ask(page);
   await page.getByTestId('ai-panel-go').click();
   await expect(page.getByTestId('ai-ask-answer')).toBeVisible();
-  await page.getByTestId('project-close').click();
+  await closeProject(page);
   await expect(ui(page).welcome).toBeVisible();
   await expect(page.getByTestId('ai-ask-answer')).toHaveCount(0);
   await ui(page).recent(SAMPLE_TITLE).click();

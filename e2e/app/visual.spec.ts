@@ -52,7 +52,6 @@ import {
   showView,
   starName,
   ui,
-  type SpineSection,
 } from '../helpers/ui';
 
 const dynamic = (page: Page) => [
@@ -223,11 +222,11 @@ test.describe('screenshots', () => {
     await details.locator('summary').click();
     await details.getByTestId('help-show').click();
     await expect(page.getByTestId('history-view')).toBeVisible();
-    const target = page.getByTestId('view-tab-history');
+    const target = page.getByTestId('spine-history');
     await expect(target).toHaveAttribute('data-show-ring', '');
     await expect(target).toBeFocused();
     await page.mouse.move(0, 0);
-    await expect(page.getByTestId('titlebar')).toHaveScreenshot('help-show-me-view.png', { mask: dynamic(page) });
+    await expect(page.locator('[data-chrome="spine"]')).toHaveScreenshot('help-show-me-view.png', { mask: dynamic(page) });
     await expect(target).toHaveAttribute('data-show-ring', '');
     await page.clock.runFor(1700);
     await expect(target).not.toHaveAttribute('data-show-ring', '');
@@ -465,22 +464,22 @@ test.describe('screenshots (P1)', () => {
     await expect(page).toHaveScreenshot('empty-desk-book.png', { mask: dynamic(page) });
   });
 
-  test('spine-{section}: the lantern mark and the bookmark', async ({ page }) => {
+  test('spine-{section}: the unified rooms and the bookmark', async ({ page }) => {
     const u = await openSample(page);
     await openScene(page, 'Toko Alat Tulis Kisaragi');
     await expect(u.spineBookmark).toBeVisible();
-    const spine = page.locator('aside.spine');
-    const steps: [SpineSection, () => Promise<unknown>][] = [
-      ['manuscript', async () => {}],
-      ['codex', () => u.spineTile('codex').click()],
-      ['collections', () => u.spineTile('collections').click()],
-      ['trash', () => u.spineTile('trash').click()],
-      ['search', () => page.keyboard.press('Control+Shift+F')],
-      ['history', () => showView(page, 'history')],
+    const spine = page.locator('nav.spine');
+    const steps: [string, () => Promise<unknown>, () => Promise<void>][] = [
+      ['manuscript', async () => {}, async () => expect(u.spineRoom('write')).toHaveAttribute('aria-current', 'page')],
+      ['codex', () => u.spineRoom('codex').click(), async () => expect(u.spineRoom('codex')).toHaveAttribute('aria-current', 'page')],
+      ['collections', () => u.spineRoom('board').click(), async () => expect(u.spineRoom('board')).toHaveAttribute('aria-current', 'page')],
+      ['trash', () => u.spineRoom('plot').click(), async () => expect(u.spineRoom('plot')).toHaveAttribute('aria-current', 'page')],
+      ['search', () => page.keyboard.press('Control+Shift+F'), async () => expect(u.spineSearch).toHaveAttribute('aria-pressed', 'true')],
+      ['history', () => showView(page, 'history'), async () => expect(u.spineRoom('history')).toHaveAttribute('aria-current', 'page')],
     ];
-    for (const [section, go] of steps) {
+    for (const [section, go, check] of steps) {
       await go();
-      await expect.poll(() => markedSection(page)).toBe(section);
+      await check();
       await settle(page);
       await expect(spine).toHaveScreenshot(`spine-${section}.png`);
     }

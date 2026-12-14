@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { SAMPLE_TITLE } from '../../src/dev/mock-backend';
 import { expect, test } from '../fixtures';
-import { gotoWelcome } from '../helpers/ui';
+import { closeProject, gotoWelcome } from '../helpers/ui';
 import { MEMORY_KEYS, ai, aiCalls, aiText, changedPaths, grouped, memoryFiles, openAiSettings, openMemorySheet, openSampleWith, parseMemory } from '../helpers/ai';
 import { appCalls, ipcMark, mock, waitForIpc } from '../helpers/ipc';
 import { pickOption } from '../helpers/select';
@@ -424,7 +424,7 @@ test.describe('the memory and closing the project', () => {
     await page.getByTestId('ai-memory-close').click();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('settings-sheet')).toHaveCount(0);
-    await page.getByTestId('project-close').click();
+    await closeProject(page);
     await expect(page.getByTestId('welcome')).toBeVisible();
     const before = await mock.disk(page);
     await ai(page).release();

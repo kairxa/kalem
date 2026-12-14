@@ -4,7 +4,7 @@ import { expect, test } from '../fixtures';
 import { axe } from '../helpers/axe';
 import { expectedBeats, plotInfo } from '../helpers/plot';
 import { appCalls, callsSince, ipcMark, mock, waitForIpc } from '../helpers/ipc';
-import { bookmarkPlace, cardTitles, expectedPosition, markedSection, openEntry, openResearch, openSample, openScene, openSearch, setCaret, showView, ui } from '../helpers/ui';
+import { bookmarkPlace, cardTitles, expectedPosition, markedSection, openEntry, openResearch, openSample, openScene, openSearch, revealContentsSection, setCaret, showView, ui } from '../helpers/ui';
 
 const scroller = (page: Page) => page.getByTestId('contents').locator('[data-sortable-scroll]');
 
@@ -20,7 +20,7 @@ async function scrollContents(page: Page, to: 'top' | 'bottom' | string) {
 }
 
 test.describe('the lantern mark after a tile, on a sheet that cannot scroll (P1 #10)', () => {
-  test.use({ viewport: { width: 1440, height: 1000 } });
+  test.use({ viewport: { width: 1440, height: 1080 } });
 
   test('opening a scene, choosing a row or switching view gives the mark back to the scroll position', async ({ page }) => {
     const u = await openSample(page);
@@ -70,7 +70,7 @@ test.describe('the lantern mark (P1 #10)', () => {
       for (const top of [...positions, ...positions.slice().reverse()]) {
         el.scrollTop = top;
         await frame();
-        const marked = [...document.querySelectorAll('[aria-current="true"][data-testid^="spine-"]')].map((t) => t.getAttribute('data-testid')!.slice(6));
+        const marked = [...document.querySelectorAll('[aria-current="true"][data-testid^="contents-jump-"]')].map((t) => t.getAttribute('data-testid')!.slice('contents-jump-'.length));
         const s = marked.length === 1 ? marked[0] : `${marked.length} marks`;
         if (out.at(-1) !== s) out.push(s);
       }
@@ -87,52 +87,43 @@ test.describe('the lantern mark (P1 #10)', () => {
       await u.spineTile(s).click();
       await expect.poll(() => markedSection(page)).toBe(s);
       if (s !== 'manuscript') {
-        const top = await page.locator(`#contents-${s}`).evaluate((h) => {
+        const clearance = await page.locator(`#contents-${s}`).evaluate((h) => {
           const sc = h.closest('[data-sortable-scroll]')!.getBoundingClientRect();
+          const jump = document.querySelector('[data-testid="contents-jump"]')!.getBoundingClientRect();
           const r = h.getBoundingClientRect();
-          return r.top >= sc.top - 1 && r.top < sc.bottom;
+          return { inView: r.top >= sc.top - 1 && r.top < sc.bottom, clearsJump: r.top >= jump.bottom - 1 };
         });
-        expect(top, `${s}: its heading is in view`).toBe(true);
+        expect(clearance.inView, `${s}: its heading is in view`).toBe(true);
+        expect(clearance.clearsJump, `${s}: its heading clears the sticky quick-jump strip`).toBe(true);
       } else expect(await scroller(page).evaluate((el) => el.scrollTop)).toBe(0);
     }
     expect(await appCalls(page, mark)).toEqual([]);
   });
 
-  test('precedence: History > search > Contents; with Contents folded, the desk', async ({ page }) => {
+  test('active spine room follows the desk; Research leaves no room marked and Search is independent', async ({ page }) => {
     const u = await openSample(page);
     await openScene(page, 'Platform at Dusk');
-    expect(await markedSection(page)).toBe('manuscript');
+    await expect(u.spineRoom('write')).toHaveAttribute('aria-current', 'page');
+    await expect(u.spineCurrentRoom).toHaveCount(1);
     await openSearch(page);
-    expect(await markedSection(page)).toBe('search');
+    await expect(u.spineSearch).toHaveAttribute('aria-pressed', 'true');
+    await expect(u.spineRoom('write')).toHaveAttribute('aria-current', 'page');
     await showView(page, 'history');
-    expect(await markedSection(page)).toBe('history');
+    await expect(u.spineRoom('history')).toHaveAttribute('aria-current', 'page');
+    await expect(u.spineCurrentRoom).toHaveCount(1);
     await showView(page, 'write');
-    expect(await markedSection(page)).toBe('search');
-    await page.keyboard.press('Escape');
-    await u.spineTile('manuscript').click();
+    await expect(u.spineRoom('write')).toHaveAttribute('aria-current', 'page');
+    await u.spineSearch.click();
     await expect(u.search.panel).toBeHidden();
-    expect(await markedSection(page)).toBe('manuscript');
-    await page.keyboard.press('Control+Backslash');
-    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
-    await scrollContents(page, 'bottom').catch(() => {});
-    expect(await markedSection(page)).toBe('manuscript');
-    await page.keyboard.press('Control+Backslash');
     await u.collectionRow('Needs revision').click();
     await expect(u.corkboard).toBeVisible();
-    await page.keyboard.press('Control+Backslash');
-    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(await markedSection(page)).toBe('collections');
-    await showView(page, 'history');
-    expect(await markedSection(page)).toBe('history');
-    await showView(page, 'write');
-    await page.keyboard.press('Control+Backslash');
+    await expect(u.spineRoom('board')).toHaveAttribute('aria-current', 'page');
     await openEntry(page, 'Tokio');
-    await page.keyboard.press('Control+Backslash');
-    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(await markedSection(page)).toBe('codex');
+    await expect(u.spineRoom('codex')).toHaveAttribute('aria-current', 'page');
+    await expect(u.spineCurrentRoom).toHaveCount(1);
   });
 
-  test('trashing the open scene with Contents folded leaves exactly one mark', async ({ page }) => {
+  test('trashing the open scene with Contents folded keeps exactly one room mark', async ({ page }) => {
     const u = await openSample(page);
     await openScene(page, 'Cap Pos');
     await page.getByRole('treeitem').filter({ hasText: 'Cap Pos' }).hover();
@@ -141,14 +132,15 @@ test.describe('the lantern mark (P1 #10)', () => {
     await waitForIpc(page, 'node_trash');
     await page.keyboard.press('Control+Backslash');
     await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(['manuscript', 'trash']).toContain(await markedSection(page));
+    await expect(u.spineCurrentRoom).toHaveCount(1);
+    await expect(u.spineRoom('write')).toHaveAttribute('aria-current', 'page');
   });
 });
 
-test.describe('the lantern mark and Research (M6b #14)', () => {
+test.describe('the quick-jump strip and Research (M6b #14)', () => {
   test.use({ mockConfig: { seed: 'research' } });
 
-  test('the Research tile is marked at the scroll positions where its heading is the last above the reading line, and only one tile is marked', async ({ page }) => {
+  test('the Research jump pill is marked at the scroll positions where its heading is the last above the reading line, and only one pill is marked', async ({ page }) => {
     const u = await openSample(page);
     for (let i = 0; i < 40; i++) await mock.externalAdd(page, 'Chapter 1: The Last Ferry', `Spare scene ${i + 1}`, 'Words.\n');
     await expect(u.node('Spare scene 40')).toBeAttached();
@@ -160,7 +152,7 @@ test.describe('the lantern mark and Research (M6b #14)', () => {
       for (let top = m; top >= 0; top -= 12) {
         el.scrollTop = top;
         await frame();
-        const marked = [...document.querySelectorAll('[aria-current="true"][data-testid^="spine-"]')].map((t) => t.getAttribute('data-testid')!.slice(6));
+        const marked = [...document.querySelectorAll('[aria-current="true"][data-testid^="contents-jump-"]')].map((t) => t.getAttribute('data-testid')!.slice('contents-jump-'.length));
         const s = marked.length === 1 ? marked[0] : `${marked.length} marks`;
         if (out.at(-1) !== s) out.push(s);
       }
@@ -172,46 +164,42 @@ test.describe('the lantern mark and Research (M6b #14)', () => {
       for (let top = el.scrollHeight; top >= 0; top -= 12) {
         el.scrollTop = top;
         await frame();
-        if (document.querySelector('[data-testid="spine-research"][aria-current="true"]')) return;
+        if (document.querySelector('[data-testid="contents-jump-research"][aria-current="true"]')) return;
       }
     });
     await expect(u.spineResearch).toHaveAttribute('aria-current', 'true');
     await expect(u.spineMarked).toHaveCount(1);
   });
 
-  test('with Contents folded the desk decides: a research file or a research note marks Research', async ({ page }) => {
+  test('a research file leaves no room marked; a research note in Write marks Write', async ({ page }) => {
     const u = await openSample(page);
     await openResearch(page, 'Shiomi map');
     await expect(u.research.image).toBeVisible();
-    await page.keyboard.press('Control+Backslash');
-    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(await markedSection(page)).toBe('research');
-    await page.keyboard.press('Control+Backslash');
+    await expect(u.spineCurrentRoom).toHaveCount(0);
     await openResearch(page, 'Lantern festival notes');
     await expect(u.research.desk).toBeVisible();
-    await page.keyboard.press('Control+Backslash');
-    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(await markedSection(page)).toBe('research');
-    await expect(u.spineMarked).toHaveCount(1);
+    await expect(u.spineRoom('write')).toHaveAttribute('aria-current', 'page');
+    await expect(u.spineCurrentRoom).toHaveCount(1);
   });
 
-  test('clicking the tile opens Contents scrolled to the section, with no IPC', async ({ page }) => {
+  test('unfolding Contents and jumping to Research scrolls there with no IPC', async ({ page }) => {
     const u = await openSample(page);
     await page.keyboard.press('Control+Backslash');
     await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
     const mark = await ipcMark(page);
-    await u.spineResearch.click();
+    await revealContentsSection(page, 'research');
     await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(u.research.section).toBeInViewport();
     await expect.poll(() => markedSection(page)).toBe('research');
     expect(await appCalls(page, mark)).toEqual([]);
   });
 
-  test('axe: the spine with the Research tile', async ({ page }) => {
+  test('axe: the spine and Contents quick-jump strip stay clean', async ({ page }) => {
     const u = await openSample(page);
     await expect(u.spineResearch).toBeVisible();
     await expect(u.spineResearch).toHaveAccessibleName(/./);
-    expect(await axe(page, 'aside.spine')).toEqual([]);
+    expect(await axe(page, 'nav.spine')).toEqual([]);
+    expect(await axe(page, '[data-testid="contents-jump"]')).toEqual([]);
   });
 });
 
@@ -223,7 +211,7 @@ const flashAnimations = (page: Page) =>
 const scrollTop = (page: Page) => scroller(page).evaluate((el) => el.scrollTop);
 
 test.describe('a tile answers every click: its heading is washed and focused (fix)', { tag: '@motion' }, () => {
-  test.use({ viewport: { width: 1440, height: 1000 } });
+  test.use({ viewport: { width: 1440, height: 1080 } });
 
   test('each tile washes its heading for half a second and focuses it, with no scroll and no IPC', async ({ page }) => {
     const u = await openSample(page);
@@ -266,7 +254,7 @@ test.describe('a tile answers every click: its heading is washed and focused (fi
     const u = await openSample(page);
     await u.spineTile('research').click();
     await expect(heading(page, 'research')).toBeFocused();
-    expect(await axe(page, 'aside.spine')).toEqual([]);
+    expect(await axe(page, 'nav.spine')).toEqual([]);
     expect(await axe(page, '[data-testid="contents"]')).toEqual([]);
   });
 
@@ -307,29 +295,33 @@ test.describe('a tile on a sheet that scrolls (fix)', () => {
   });
 });
 
-test.describe('the tiles say where they go (fix)', () => {
+test.describe('the jump pills and spine buttons say where they go (fix)', () => {
   const SIDE = ['contents-toggle', 'spine-search', 'spine-history'];
-  const labels = (page: Page) =>
-    page.locator('aside.spine button[data-testid]').evaluateAll((els) => Object.fromEntries(els.map((e) => [e.getAttribute('data-testid')!, [e.getAttribute('title'), e.getAttribute('aria-label')]])));
+  const jumpLabels = (page: Page) =>
+    page.locator('[data-testid="contents-jump"] button[data-testid]').evaluateAll((els) => Object.fromEntries(els.map((e) => [e.getAttribute('data-testid')!, [e.getAttribute('title'), e.getAttribute('aria-label')]])));
+  const spineLabels = (page: Page) =>
+    page.locator('nav.spine button[data-testid]').evaluateAll((els) => Object.fromEntries(els.map((e) => [e.getAttribute('data-testid')!, [e.getAttribute('title'), e.getAttribute('aria-label')]])));
 
-  test('en: "Go to …"; the other spine buttons keep their labels', async ({ page }) => {
+  test('en: "Go to …" on jump pills; the spine room and utility buttons keep their labels', async ({ page }) => {
     await openSample(page);
-    const got = await labels(page);
+    const jumps = await jumpLabels(page);
+    const spine = await spineLabels(page);
     const want = { manuscript: 'Manuscript', codex: 'Codex', research: 'Research', collections: 'Collections', trash: 'Trash' };
-    for (const [s, name] of Object.entries(want)) expect(got[`spine-${s}`]).toEqual([`Go to ${name}`, `Go to ${name}`]);
-    expect(got['contents-toggle']).toEqual(['Contents (Ctrl+\\)', 'Contents (Ctrl+\\)']);
-    for (const id of SIDE) expect(got[id]?.[0], id).not.toMatch(/^Go to/);
+    for (const [s, name] of Object.entries(want)) expect(jumps[`contents-jump-${s}`]).toEqual([`Go to ${name}`, `Go to ${name}`]);
+    expect(spine['contents-toggle']).toEqual(['Contents (Ctrl+\\)', 'Contents (Ctrl+\\)']);
+    for (const id of SIDE) expect(spine[id]?.[0], id).not.toMatch(/^Go to/);
   });
 
   test.describe('id', () => {
     test.use({ mockConfig: { settings: { locale: 'id' } } });
     test('id: "Ke …" with the sheet\'s own section names', async ({ page }) => {
       await openSample(page);
-      const got = await labels(page);
+      const jumps = await jumpLabels(page);
+      const spine = await spineLabels(page);
       const want = { manuscript: 'Naskah', codex: 'Kodeks', research: 'Riset', collections: 'Koleksi', trash: 'Sampah' };
-      for (const [s, name] of Object.entries(want)) expect(got[`spine-${s}`]).toEqual([`Ke ${name}`, `Ke ${name}`]);
-      expect(got['contents-toggle']).toEqual(['Daftar Isi (Ctrl+\\)', 'Daftar Isi (Ctrl+\\)']);
-      for (const id of SIDE) expect(got[id]?.[0], id).not.toMatch(/^Ke /);
+      for (const [s, name] of Object.entries(want)) expect(jumps[`contents-jump-${s}`]).toEqual([`Ke ${name}`, `Ke ${name}`]);
+      expect(spine['contents-toggle']).toEqual(['Daftar Isi (Ctrl+\\)', 'Daftar Isi (Ctrl+\\)']);
+      for (const id of SIDE) expect(spine[id]?.[0], id).not.toMatch(/^Ke /);
     });
   });
 });
@@ -445,8 +437,8 @@ test.describe('the bookmark (P1 #11)', () => {
   test('axe: the spine with the bookmark and the mark has no violations; Tab reaches the bookmark', async ({ page }) => {
     const u = await openSample(page);
     await openScene(page, 'Platform at Dusk');
-    expect(await axe(page, 'aside.spine')).toEqual([]);
-    await u.spineTile('trash').focus();
+    expect(await axe(page, 'nav.spine')).toEqual([]);
+    await u.spineRoom('history').focus();
     let reached = false;
     for (let i = 0; i < 12 && !reached; i++) {
       await page.keyboard.press('Tab');

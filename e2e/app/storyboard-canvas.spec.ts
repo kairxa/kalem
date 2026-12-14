@@ -363,7 +363,7 @@ test.describe('Storyboard Canvas C2 desktop workflows', () => {
     }, p0Path);
 
     const u = ui(page);
-    await u.viewTabs.getByRole('tab', { name: 'History' }).click();
+    await u.spineRoom('history').click();
     await page.getByTestId('history-tab-conflicts').click();
     await page.getByTestId('conflict-row').first().click();
     await expect(page.getByTestId('conflict-sketch-compare')).toBeVisible();

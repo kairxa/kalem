@@ -97,18 +97,15 @@ test.describe('Apple macOS desktop titlebar clearance', () => {
         const lead = tb?.querySelector('.lead');
         const crumb = tb?.querySelector('[data-testid="crumb"]')?.getBoundingClientRect();
         const scene = tb?.querySelector('[data-testid="crumb"] .scene');
-        const tabs = tb?.querySelector('[data-testid="view-tabs"]')?.getBoundingClientRect();
         const tools = tb?.querySelector('.tools')?.getBoundingClientRect();
         return {
           leadPadLeft: lead ? parseFloat(getComputedStyle(lead).paddingLeft) : 0,
-          crumbOverlapTabs: crumb && tabs ? Math.max(0, crumb.right - tabs.left) : 0,
-          tabsOverlapTools: tabs && tools ? Math.max(0, tabs.right - tools.left) : 0,
+          crumbOverlapTools: crumb && tools ? Math.max(0, crumb.right - tools.left) : 0,
           sceneTruncated: scene ? scene.scrollWidth > scene.clientWidth + 1 : true,
         };
       });
       expect(metrics.leadPadLeft).toBeGreaterThanOrEqual(72);
-      expect(metrics.crumbOverlapTabs).toBeLessThanOrEqual(1);
-      expect(metrics.tabsOverlapTools).toBeLessThanOrEqual(1);
+      expect(metrics.crumbOverlapTools).toBeLessThanOrEqual(1);
       expect(metrics.sceneTruncated).toBe(false);
     });
   }

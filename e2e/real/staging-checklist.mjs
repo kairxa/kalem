@@ -261,6 +261,7 @@ export async function runStagingChecklist({
 
   async function closeBook(page) {
     await closeSettings(page);
+    await press(page.getByTestId('project-menu-open'));
     await press(page.getByTestId('project-close'));
     await page.getByTestId('welcome').waitFor();
   }
@@ -321,14 +322,14 @@ export async function runStagingChecklist({
   }
 
   async function toWrite(page) {
-    await page.getByTestId('view-tab-write').click();
-    await page.getByTestId('view-tab-write').and(page.locator('[aria-selected="true"]')).waitFor();
+    await page.getByTestId('spine-write').click();
+    await page.getByTestId('spine-write').and(page.locator('[aria-current="page"]')).waitFor();
   }
 
   async function edit(page, title, text) {
     await closeSettings(page);
     await toWrite(page);
-    await press(page.getByTestId('spine-manuscript'));
+    await press(page.getByTestId('contents-jump-manuscript'));
     await scene(page, title).click();
     await sceneShown(page, title);
     await editor(page).press('Control+End');
@@ -340,7 +341,7 @@ export async function runStagingChecklist({
   async function readScene(page, title, text) {
     await closeSettings(page);
     await toWrite(page);
-    await press(page.getByTestId('spine-manuscript'));
+    await press(page.getByTestId('contents-jump-manuscript'));
     await scene(page, title).click({ timeout: SYNC });
     await editor(page).filter({ hasText: text }).waitFor({ timeout: SYNC });
     await settled(page);
@@ -465,7 +466,7 @@ export async function runStagingChecklist({
   }
 
   async function trashOnA() {
-    await press(a.page.getByTestId('spine-manuscript'));
+    await press(a.page.getByTestId('contents-jump-manuscript'));
     const row = scene(a.page, 'Trash scene');
     await row.hover();
     await press(row.getByTestId('binder-node-menu'));
@@ -473,7 +474,7 @@ export async function runStagingChecklist({
   }
 
   async function showTrash(page) {
-    await press(page.getByTestId('spine-trash'));
+    await press(page.getByTestId('contents-jump-trash'));
     await trashRow(page).waitFor({ timeout: SYNC });
   }
 
@@ -685,7 +686,7 @@ export async function runStagingChecklist({
       await Promise.all([a.page, b.page].map(async (page) => {
         await trashRow(page).waitFor({ state: 'hidden', timeout: SYNC });
         await settled(page);
-        await press(page.getByTestId('spine-manuscript'));
+        await press(page.getByTestId('contents-jump-manuscript'));
         await scene(page, 'Trash scene').waitFor({ state: 'hidden' });
       }));
     }],

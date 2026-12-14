@@ -39,6 +39,7 @@ test.describe('reopen the last project at start', () => {
 
   test('Close project, then quit: the next start shows Welcome', async ({ page }) => {
     const u = await openSample(page);
+    await u.projectMenuOpen.click();
     await u.projectClose.click();
     await expect(u.welcome).toBeVisible();
     expect(await reopenState(page)).toEqual({ last: null, trying: null });
@@ -213,6 +214,7 @@ test.describe('opening a project in a folder that downloads its files (a streame
   test('"Opening…", then how far it got (never going back), then a word for synced folders; a failed open clears it all', async ({ page, guard }) => {
     guard.allow(/stopped answering/);
     const u = await openSample(page);
+    await u.projectMenuOpen.click();
     await u.projectClose.click();
     await expect(u.welcome).toBeVisible();
     await page.evaluate(() => window.__kalemMock!.holdOpen());

@@ -37,10 +37,10 @@ describe('icon sprite', () => {
     }
   });
 
-  it('the spine tiles each have their own glyph (M6b review: Research was drawn as Search\'s magnifier)', () => {
+  it('the spine icons each have their own glyph', () => {
     const spine = readFileSync(resolve(__dirname, '../binder/Spine.svelte'), 'utf8');
-    const tiles = [...spine.matchAll(/<IconTile icon="(\w+)"[^>]*size="spine"/g)].map((m) => m[1] as keyof typeof ICONS);
-    expect(tiles).toHaveLength(8);
+    const tiles = [...spine.matchAll(/<Icon name="(\w+)" size=\{16\}/g)].map((m) => m[1] as keyof typeof ICONS);
+    expect(tiles).toHaveLength(7);
     expect(new Set(tiles.map((n) => ICONS[n])).size, tiles.join(', ')).toBe(tiles.length);
   });
 

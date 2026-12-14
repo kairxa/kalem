@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { PublishHelp, SyncHelp } from '../../help/sync';
   import { t, type MessageKey } from '../../i18n';
   import { LOCALES, LOCALE_CODES } from '../../i18n/locales';
@@ -88,8 +88,16 @@
   });
 
   $effect(() => {
-    void page;
+    const current = page;
     if (panel) panel.scrollTop = 0;
+    if (!open || !sheet) return;
+    void tick().then(() => {
+      if (!open || !sheet) return;
+      const active = document.activeElement;
+      if (!active || active === document.body || !sheet.contains(active)) {
+        sheet.querySelector<HTMLElement>(`[data-testid="settings-tab-${current}"]`)?.focus();
+      }
+    });
   });
 
   function onTabKey(e: KeyboardEvent, i: number) {
@@ -183,12 +191,12 @@
     {onkeydown}
   >
     <div class="chrome" data-testid="settings-chrome">
-      <header class="head">
+      <div class="head">
         <h2>{t('settings.title')}</h2>
         <button class="x" title={t('settings.close')} aria-label={t('settings.close')} data-testid="settings-close" onclick={onclose}>
           <Icon name="close" size={14} />
         </button>
-      </header>
+      </div>
 
       <div class="tabs" role="tablist" aria-label={t('settings.pages')} data-testid="settings-tabs">
         {#each pages as [id, label], i (id)}

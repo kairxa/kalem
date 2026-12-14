@@ -81,7 +81,7 @@ html[data-platform='ios'][data-mobile-form='phone'][data-kb='open']:is([data-duo
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] {
   --titlebar-h: 48px;
-  --spine-w: 64px;
+  --spine-w: 68px;
   --sheet-w: clamp(300px, calc(100vw - 866px), 360px);
 }
 
@@ -111,11 +111,6 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tabl
   padding-right: var(--safe-right);
 }
 
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] .titlebar .tabs {
-  top: var(--safe-top);
-  height: var(--titlebar-h);
-}
-
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] .spine {
   padding-left: var(--safe-left);
   padding-bottom: var(--safe-bottom-eff);
@@ -139,7 +134,7 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tabl
   align-items: center;
 }
 
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] .titlebar :is(.compile, .close-project) {
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] .titlebar :is(.compile, .book-menu-btn) {
   min-width: 44px;
   min-height: 44px;
   display: inline-flex;
@@ -148,14 +143,13 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tabl
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] .spine .sp-btn {
-  width: 44px;
+  width: 54px;
   min-width: 44px;
-  height: 44px;
-  min-height: 44px;
+  min-height: 46px;
 }
 
-html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] .spine .sp-btn.sec[aria-current='true']::before {
-  left: -10px;
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] .spine .sp-btn[aria-current='page']::before {
+  left: -7px;
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet-land'] .spine .sp-title {

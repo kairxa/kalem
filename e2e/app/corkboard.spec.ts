@@ -343,9 +343,9 @@ test.describe('Bahasa Indonesia (DoD 19)', () => {
 
   test('the board in Indonesian, with 1.840-style grouping', async ({ page }) => {
     const u = await partBoard(page);
-    await expect(u.viewTab('corkboard')).toContainText('Papan');
-    await expect(u.viewTab('write')).toContainText('Tulis');
-    await expect(u.viewTab('outliner')).toContainText('Kerangka');
+    await expect(u.boardSwitch('corkboard')).toContainText('Papan');
+    await expect(u.spineRoom('write')).toContainText('Tulis');
+    await expect(u.boardSwitch('outliner')).toContainText('Kerangka');
     await expect(u.boardKicker).toContainText('Papan');
     expect(nodeIn(await mock.tree(page), CH1).counts.chars).toBeGreaterThan(1000);
     await mock.externalProjectChange(page, { targets: { project: 2000, session: 1000, unit: 'chars' } });

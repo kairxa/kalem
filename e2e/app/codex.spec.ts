@@ -111,19 +111,18 @@ test.describe('Contents › Codex and the spine (M4 #14)', () => {
     expect(await disk(page, 'codex/places/The Brass Lantern.md')).toContain('kind: place');
   });
 
-  test('the spine tile sits between Manuscript and Collections, scrolls Contents to the Codex and marks it', async ({ page }) => {
+  test('the contents jump sits between Manuscript and Collections, scrolls Contents to the Codex and marks it', async ({ page }) => {
     const u = await openSample(page);
-    const ys: number[] = [];
-    for (const s of ['manuscript', 'codex', 'collections', 'trash'] as const) ys.push((await u.spineTile(s).boundingBox())!.y);
-    expect([...ys].sort((a, b) => a - b), 'Manuscript → Codex → Collections → Trash').toEqual(ys);
+    const xs: number[] = [];
+    for (const s of ['manuscript', 'codex', 'collections', 'trash'] as const) xs.push((await u.spineTile(s).boundingBox())!.x);
+    expect([...xs].sort((a, b) => a - b), 'Manuscript → Codex → Collections → Trash').toEqual(xs);
     await expect(u.spineCodex).toHaveAccessibleName(/Codex/);
     const mark = await ipcMark(page);
     await u.spineCodex.click();
     await expect.poll(() => markedSection(page)).toBe('codex');
     expect(await appCalls(page, mark)).toEqual([]);
     await openEntry(page, 'Kai Asano');
-    await page.keyboard.press('Control+Backslash');
-    await expect.poll(() => markedSection(page)).toBe('codex');
+    await expect(u.spineRoom('codex')).toHaveAttribute('aria-current', 'page');
   });
 
   test('keyboard: arrows move between rows, Enter opens, F2 renames, Shift+F10 opens the menu', async ({ page }) => {
@@ -785,6 +784,7 @@ test.describe('Lore: Contents and the filter (M7b #20)', () => {
     await u.spineCodex.click();
     await u.codexGroup('lore').getByTestId('codex-filter').click();
     await expect(u.codexRows).toHaveCount(2);
+    await u.projectMenuOpen.click();
     await u.projectClose.click();
     await u.recent('Kapal Lentera').click();
     await expect(u.tree).toBeVisible();

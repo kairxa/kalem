@@ -71,7 +71,7 @@ test.describe('Storyboard M3 desktop workbench', () => {
     await expect(page.getByTestId('binder-comic-badge')).toHaveCount(1);
     await expect(page.getByTestId('storyboard-page-meter')).toBeVisible();
 
-    await u.viewTabs.getByRole('tab', { name: 'Corkboard' }).click();
+    await u.spineRoom('board').click();
     await expect(page.getByTestId('card-comic')).toHaveCount(1);
 
     await openSample(page);

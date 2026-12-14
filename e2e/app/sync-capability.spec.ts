@@ -107,12 +107,12 @@ for (const lang of ['en', 'id'] as const) {
         for (const width of [1440, 1024]) {
           await page.setViewportSize({ width, height: 900 });
           await expect(titleBar.getByTestId('save-state')).toBeVisible();
-          await expect(titleBar.getByTestId('view-tabs')).toBeVisible();
+          await expect(titleBar.getByTestId('settings-open')).toBeVisible();
           await expect.poll(() => titleBar.evaluate((bar) => {
             const save = bar.querySelector('[data-testid="save-state"]')!.getBoundingClientRect();
             const sync = bar.querySelector('[data-testid="sync-state"]')?.getBoundingClientRect();
-            const tabs = bar.querySelector('[data-testid="view-tabs"]')!.getBoundingClientRect();
-            return tabs.left - Math.max(save.right, sync?.right ?? 0);
+            const tools = bar.querySelector('.tools')!.getBoundingClientRect();
+            return tools.left - Math.max(save.right, sync?.right ?? 0);
           })).toBeGreaterThanOrEqual(0);
         }
         await openSettings(page, 'sync');

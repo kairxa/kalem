@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { callsSince, ipcMark, mock, nodeIn, waitForIpc } from '../helpers/ipc';
-import { openSample, openScene, showView, typeLate } from '../helpers/ui';
+import { closeProject, openSample, openScene, showView, typeLate } from '../helpers/ui';
 
 const PD = 'Platform at Dusk';
 const LAPTOP = 'A line written on the laptop.';
@@ -194,7 +194,7 @@ test("Kalem's own conflicting save is listed with source Kalem", async ({ page }
   await waitForIpc(page, 'doc_write', { match: (e) => (e.result as { kind: string }).kind === 'conflict' });
   const list = (await page.evaluate(() => window.__kalemMock!.backend.handle('conflicts_list', {}))) as { source: string; title: string }[];
   expect(list).toEqual([expect.objectContaining({ source: 'kalem', title: PD })]);
-  await page.getByTestId('project-close').click();
+  await closeProject(page);
   await openSample(page);
   await expect(u.conflictsBadge).toHaveAttribute('aria-label', '1 sync conflict');
   await openConflicts(page);

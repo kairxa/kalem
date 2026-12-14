@@ -13,6 +13,7 @@
   import { formatCount, stats } from '../../../stores/stats.svelte';
   import { scenesText } from '../../board/text';
   import { ui } from '../../../stores/ui.svelte';
+  import { hasPendingSwitchFocus } from '../../ui/RoomSwitch.svelte';
   import type { MenuItem } from '../../binder/RowMenu.svelte';
   import Card, { type CardHandlers, type CardView } from './Card.svelte';
   import ColumnHeader from './ColumnHeader.svelte';
@@ -171,8 +172,10 @@
 
   $effect(() => {
     void ui.plotShowSeq;
+    const keepSwitch = hasPendingSwitchFocus();
     untrack(async () => {
       await tick();
+      if (keepSwitch || document.activeElement?.closest('[data-switch-opt]')) return;
       if (document.getElementById('contents')?.contains(document.activeElement)) return;
       if (stop) void focusStop(stop);
     });

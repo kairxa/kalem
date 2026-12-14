@@ -665,7 +665,7 @@
       onselectsize={selectSize}
     />
 
-    <main class="sk-main">
+    <div class="sk-main">
       {#if session.status === 'loading'}
         <div class="sk-state" data-testid="sketch-loading">{t('storyboard.sketchLoading')}</div>
       {:else if session.status === 'missing'}
@@ -755,7 +755,7 @@
       {:else if session.status === 'error'}
         <div class="sk-state" data-testid="sketch-error-state">{session.errorMessage ?? t('storyboard.missingRough')}</div>
       {/if}
-    </main>
+    </div>
 
     {#if scriptOpen && currentBlock && currentBlock.kind !== 'blank'}
       <aside class="sk-script" aria-label={t('storyboard.panels')} data-testid="sketch-script-panel">

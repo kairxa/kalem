@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tick } from 'svelte';
   import { focusSelect } from '../lib/actions/focusSelect';
   import { longPress } from '../lib/actions/longPress';
   import { isBuiltin, type KindKey } from '../lib/codex/kinds';
@@ -15,40 +14,27 @@
   } from '../lib/codex/browse';
   import { importPortraitFile } from '../lib/codex/portrait';
   import { isImageFile } from '../lib/editor/insertImage';
-  import { t, type MessageKey } from '../lib/i18n';
+  import { t } from '../lib/i18n';
   import { isImeKey } from '../lib/editor/ime';
   import type { CodexEntry } from '../lib/ipc';
   import { mobile } from '../lib/mobile/hooks.svelte';
   import { assets } from '../lib/stores/assets.svelte';
   import { codex, inkOf } from '../lib/stores/codex.svelte';
   import { formatNumber } from '../lib/stores/stats.svelte';
-  import { ui, type CodexTab } from '../lib/stores/ui.svelte';
+  import { ui } from '../lib/stores/ui.svelte';
   import RowMenu, { type MenuItem } from '../lib/components/binder/RowMenu.svelte';
   import CodexPortrait from '../lib/components/codex/CodexPortrait.svelte';
+  import CodexRoomHead from '../lib/components/codex/CodexRoomHead.svelte';
   import { openEntry } from '../lib/components/codex/open';
   import Icon from '../lib/components/ui/Icon.svelte';
 
   const uid = $props.id();
-  const CODEX_TABS: { id: CodexTab; label: MessageKey }[] = [
-    { id: 'cast', label: 'codex.tab.cast' },
-    { id: 'family', label: 'codex.tab.family' },
-    { id: 'pinboard', label: 'codex.tab.pinboard' },
-  ];
-  let tabEls = $state<Record<string, HTMLButtonElement | undefined>>({});
-
-  function onTabKeydown(e: KeyboardEvent, idx: number) {
-    let next = -1;
-    if (e.key === 'ArrowRight') next = (idx + 1) % CODEX_TABS.length;
-    else if (e.key === 'ArrowLeft') next = (idx - 1 + CODEX_TABS.length) % CODEX_TABS.length;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = CODEX_TABS.length - 1;
-    if (next >= 0) {
-      e.preventDefault();
-      const target = CODEX_TABS[next];
-      ui.codexTab = target.id;
-      void tick().then(() => tabEls[target.id]?.focus());
-    }
-  }
+  const roomTitle = $derived(
+    ui.codexTab === 'family' ? t('codex.tab.family') : ui.codexTab === 'pinboard' ? t('codex.tab.pinboard') : t('codex.browseTitle'),
+  );
+  const entryCount = $derived(
+    ui.codexTab === 'cast' && codex.entries.length ? t('codex.entryCount', { n: formatNumber(codex.entries.length) }) : undefined,
+  );
 
   let query = $state('');
   let kindFilter = $state<KindKey | 'all'>('all');
@@ -178,35 +164,14 @@
   aria-labelledby="{uid}-title"
 >
   <div class="board-shell">
-    <header class="board-head">
-      <div class="board-head-left">
-        <h1 id="{uid}-title" class="board-title">{t('codex.title')}</h1>
-        <div class="codex-tabs compact" role="tablist" aria-label={t('codex.tabsLabel')}>
-          {#each CODEX_TABS as tab, idx (tab.id)}
-            <button
-              type="button"
-              role="tab"
-              id="{uid}-tab-{tab.id}"
-              class="codex-tab"
-              bind:this={tabEls[tab.id]}
-              data-testid="codex-tab-{tab.id}"
-              aria-selected={ui.codexTab === tab.id}
-              aria-controls="{uid}-panel-{tab.id}"
-              tabindex={ui.codexTab === tab.id ? 0 : -1}
-              onclick={() => (ui.codexTab = tab.id)}
-              onkeydown={(e) => onTabKeydown(e, idx)}
-            >
-              {t(tab.label)}
-            </button>
-          {/each}
-        </div>
-      </div>
-      <div class="head-actions">
-        {#if !mobile.isPhone}
-          <button class="quiet-link" data-testid="cast-names-open" onclick={() => (ui.view = 'names')}>
-            <Icon name="dice" size={14} />{t('codex.namesOpen')}
-          </button>
-        {/if}
+    <CodexRoomHead
+      active={ui.codexTab}
+      title={roomTitle}
+      titleId="{uid}-title"
+      count={entryCount}
+      compact={ui.codexTab !== 'cast'}
+    >
+      {#snippet actions()}
         <span class="new-wrap">
           <button
             bind:this={newButton}
@@ -231,26 +196,13 @@
             />
           {/if}
         </span>
-      </div>
-    </header>
+      {/snippet}
+    </CodexRoomHead>
 
-    <div
-      class="board-panel"
-      role="tabpanel"
-      id="{uid}-panel-{ui.codexTab}"
-      aria-labelledby="{uid}-tab-{ui.codexTab}"
-    >
+    <div class="board-panel">
       {#if ui.codexTab === 'cast'}
         <div class="scroller">
           <div class="inner" class:is-list-view={layout === 'list'}>
-            <div class="cast-head">
-              <div class="title-left">
-                <h2 class="cast-heading room-title">{t('codex.browseTitle')}</h2>
-                {#if codex.entries.length}
-                  <span class="count" data-testid="cast-count">{t('codex.entryCount', { n: formatNumber(codex.entries.length) })}</span>
-                {/if}
-              </div>
-            </div>
 
       <div class="toolbar">
         <div class="pills" role="group" aria-label={t('codex.kind')}>
@@ -546,64 +498,6 @@
   .inner.is-list-view .bands {
     max-width: 884px;
   }
-  .cast-head {
-    margin-bottom: 10px;
-  }
-  .cast-heading {
-    margin: 0;
-    padding-top: var(--room-top);
-  }
-  .codex-tabs {
-    display: flex;
-    align-items: stretch;
-    gap: 20px;
-  }
-  .codex-tabs.compact {
-    margin-top: 0;
-    border-bottom: 0;
-    gap: 18px;
-    align-items: stretch;
-    align-self: stretch;
-  }
-  .codex-tabs.compact .codex-tab[aria-selected='true']::after {
-    bottom: 0;
-  }
-  .codex-tab {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    padding: 0 2px;
-    height: 100%;
-    border: 0;
-    background: transparent;
-    color: var(--ink-3);
-    font-size: 13.5px;
-    font-weight: 500;
-    line-height: 1;
-    cursor: pointer;
-    transition: color 0.15s var(--ease);
-  }
-  .codex-tab:hover {
-    color: var(--ink);
-  }
-  .codex-tab[aria-selected='true'] {
-    color: var(--ink);
-  }
-  .codex-tab[aria-selected='true']::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    height: 2px;
-    background: var(--akari);
-    border-radius: 2px;
-  }
-  .codex-tab:focus-visible {
-    outline: var(--focus-ring-width) solid var(--focus-ring);
-    outline-offset: -2px;
-    border-radius: var(--radius-sm);
-  }
   .board-shell {
     position: absolute;
     inset: 0;
@@ -611,49 +505,12 @@
     flex-direction: column;
     min-height: 0;
   }
-  .board-head {
-    display: flex;
-    align-items: stretch;
-    justify-content: space-between;
-    gap: 12px 20px;
-    height: 48px;
-    padding: 0 var(--room-x-end) 0 var(--room-x);
-    border-bottom: 1px solid var(--line-soft);
-    background: var(--bg);
-    flex-shrink: 0;
-  }
-  .board-head-left {
-    display: flex;
-    align-items: stretch;
-    gap: 24px;
-    min-width: 0;
-    flex-wrap: nowrap;
-  }
-  .board-title {
-    display: inline-flex;
-    align-items: center;
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: 19px;
-    line-height: 1;
-    letter-spacing: -0.01em;
-    margin: 0;
-    color: var(--ink);
-    font-variation-settings: 'opsz' 60;
-  }
   .board-panel {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
     position: relative;
-  }
-  .head-actions {
-    display: flex;
-    align-items: center;
-    align-self: center;
-    gap: 10px;
-    margin-left: auto;
   }
   .new-wrap {
     position: relative;
@@ -677,30 +534,6 @@
     background: var(--bg-raise);
     border-color: var(--ink-3);
     color: var(--ink);
-  }
-  .quiet-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border-radius: var(--radius-btn);
-    font-size: 13px;
-    color: var(--ink-2);
-  }
-  .quiet-link:hover {
-    background: var(--bg-raise);
-    color: var(--ink);
-  }
-  .title-left {
-    display: flex;
-    align-items: baseline;
-    gap: 14px;
-    flex-wrap: wrap;
-  }
-  .count {
-    font-size: 13px;
-    color: var(--ink-3);
-    font-variant-numeric: tabular-nums;
   }
   .toolbar {
     display: flex;

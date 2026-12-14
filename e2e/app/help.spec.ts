@@ -142,6 +142,7 @@ test('typing in a scene then opening the guide keeps the typed text', async ({ p
   await page.getByTestId('help-guide-open').click();
   await waitForIpc(page, 'guide_open');
   await expect(page.getByTestId('crumb')).toContainText('Learn Kalem');
+  await u.projectMenuOpen.click();
   await u.projectClose.click();
   await expect(u.welcome).toBeVisible();
   await u.recent(SAMPLE_TITLE).click();
@@ -228,7 +229,7 @@ test('in an empty book, scene-needing places stay disabled with a hint; the rest
   await expect(show).toBeEnabled();
   await recordRings(page);
   await show.click();
-  await expectRinged(page.getByTestId('view-tab-corkboard'));
+  await expectRinged(page.getByTestId('spine-board'));
 });
 
 test('with a Codex entry on the desk, the status-chip Show me opens the first scene first', async ({ page }) => {

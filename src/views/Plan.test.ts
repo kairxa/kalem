@@ -67,7 +67,7 @@ describe('Plan view: the rail and moving (DoD #8)', () => {
     const mark = backend.calls.length;
     await open();
     const main = q(tid('plan-view'))!;
-    expect(main.tagName).toBe('MAIN');
+    expect(main.tagName).toBe('SECTION');
     expect(main.dataset.page).toBe('plan');
     expect(step()).toBe(1);
     expect(states()).toEqual(['1:empty:', '2:empty:', '3:partial:1 of 2', '4:empty:0 of 2', '5:partial:1 of 2', '6:done:4 scenes', '7:empty:0 of 4']);

@@ -56,14 +56,14 @@ export const SHOW_PLACES: Record<ShowPlace, ShowTarget> = {
     settingsPage: 'general',
     focusSelector: '[data-testid="settings-language-packs"] button, [data-testid="settings-language-packs"] input',
   },
-  corkboard: { selector: '[data-testid="view-tab-corkboard"]', needsProject: true, needsScene: false, focus: true },
+  corkboard: { selector: '[data-testid="spine-board"]', needsProject: true, needsScene: false, focus: true },
   'status-chip': { selector: '[data-testid="status-chip"]', needsProject: true, needsScene: true, focus: true },
   codex: { selector: '[data-testid="codex-new"]', needsProject: true, needsScene: false, focus: true },
   names: { selector: '[data-testid="names-view"]', needsProject: true, needsScene: false, focus: false },
-  history: { selector: '[data-testid="view-tab-history"]', needsProject: true, needsScene: false, focus: true },
+  history: { selector: '[data-testid="spine-history"]', needsProject: true, needsScene: false, focus: true },
   conflicts: { selector: '[data-testid="history-tab-conflicts"]', needsProject: true, needsScene: false, focus: true },
   snapshot: { selector: '[data-testid="snapshot-title"]', needsProject: true, needsScene: false, focus: true },
-  plot: { selector: '[data-testid="view-tab-plot"]', needsProject: true, needsScene: false, focus: false },
+  plot: { selector: '[data-testid="spine-plot"]', needsProject: true, needsScene: false, focus: false },
   plan: { selector: '[data-testid="plan-view"]', needsProject: true, needsScene: false, focus: false },
   timeline: { selector: '[data-testid="timeline-view"]', needsProject: true, needsScene: false, focus: false },
   focus: { selector: '[data-testid="focus-toggle"]', needsProject: true, needsScene: false, focus: true },
@@ -123,6 +123,15 @@ export function showTargetFor(place: ShowPlace, compact: CompactKind): ShowTarge
   if (compact === 'tablet-land') return base;
   if (place === 'format') {
     return { ...base, selector: '[data-testid="mobile-spine"]', focus: false, focusSelector: undefined };
+  }
+  if (compact === 'tablet' && place === 'corkboard') {
+    return { ...base, selector: '[data-testid="view-tab-corkboard"]', focus: true };
+  }
+  if (compact === 'tablet' && place === 'history') {
+    return { ...base, selector: '[data-testid="view-tab-history"]', focus: true };
+  }
+  if (compact === 'tablet' && place === 'plot') {
+    return { ...base, selector: '[data-testid="view-tab-plot"]', focus: false };
   }
   if (compact === 'phone' && place === 'corkboard') {
     return { ...base, selector: '[data-testid="corkboard"]', focus: false, focusSelector: undefined };

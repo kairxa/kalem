@@ -6,7 +6,7 @@ describe('shouldFold', () => {
     expect(shouldFold(1280)).toBe(true);
     expect(shouldFold(1440)).toBe(true);
     expect(shouldFold(1920)).toBe(false);
-    expect(shouldFold(1731)).toBe(true);
-    expect(shouldFold(1732)).toBe(false);
+    expect(shouldFold(1739)).toBe(true);
+    expect(shouldFold(1740)).toBe(false);
   });
 });

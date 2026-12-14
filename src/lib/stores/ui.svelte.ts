@@ -7,10 +7,12 @@ import type { ContentsSection } from './spine';
 import type { GrammarLint } from '../writing/text';
 
 export type SettingsPage = 'general' | 'ai' | 'sync' | 'publish' | 'help' | 'about';
-type View = 'welcome' | 'write' | 'corkboard' | 'outliner' | 'history' | 'codex' | 'names' | 'research' | 'plot' | 'plan' | 'timeline';
+export type View = 'welcome' | 'write' | 'corkboard' | 'outliner' | 'history' | 'codex' | 'names' | 'research' | 'plot' | 'plan' | 'timeline';
 export type TabView = 'write' | 'corkboard' | 'outliner' | 'history' | 'plot';
 export const TAB_VIEWS: readonly TabView[] = ['write', 'corkboard', 'outliner', 'history', 'plot'];
 export type CodexTab = 'cast' | 'family' | 'pinboard';
+type PlotSub = 'plot' | 'plan' | 'timeline';
+export type CodexSub = CodexTab | 'names';
 export type BoardView = 'corkboard' | 'outliner';
 type ToastKind = 'info' | 'warn' | 'error';
 
@@ -209,6 +211,8 @@ class UiStore {
   familyPanel = $state.raw<FamilyPanelRequest | null>(null);
   codexKindSheet = $state.raw<CodexKindSheetRequest | null>(null);
   codexTab = $state<CodexTab>('cast');
+  plotSub = $state<PlotSub>('plot');
+  codexSub = $state<CodexSub>('cast');
   codexReturnId = $state<string | null>(null);
   fieldReveal = $state.raw<{ id: string; field: 'title' | 'synopsis'; start: number; end: number; seq: number } | null>(null);
   contentsSection = $state<ContentsSection>('manuscript');
@@ -220,6 +224,7 @@ class UiStore {
   openTimeline(sceneId?: string): void {
     this.timelineFocus = sceneId ?? null;
     this.timelineSheet = false;
+    this.plotSub = 'timeline';
     this.view = 'timeline';
   }
 
@@ -313,6 +318,8 @@ class UiStore {
     this.comicScriptIntent = null;
     this.contentsSection = 'manuscript';
     this.contentsPin = null;
+    this.plotSub = 'plot';
+    this.codexSub = 'cast';
   }
 
   pinSection(section: ContentsSection, top: number): void {

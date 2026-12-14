@@ -7,7 +7,7 @@ test.describe('as on Windows and Linux (the default)', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-platform', 'mac');
     await expect(page.getByTestId('window-close')).toBeVisible();
     await expect(u.contentsToggle).toHaveAttribute('title', /Ctrl\+\\/);
-    await expect(page.getByTestId('view-tab-write')).toHaveAttribute('aria-keyshortcuts', 'Control+1');
+    await expect(page.getByTestId('spine-write')).toHaveAttribute('aria-keyshortcuts', 'Control+1');
   });
 
   test('narrow 720x480 desktop window never renders the Android mobile shell', async ({ page }) => {
@@ -35,7 +35,7 @@ test.describe('as on macOS', () => {
     expect(lead).toBeGreaterThanOrEqual(70);
     await expect(u.contentsToggle).toHaveAttribute('title', /⌘\\/);
     await expect(u.contentsToggle).not.toHaveAttribute('title', /Ctrl/);
-    await expect(page.getByTestId('view-tab-write')).toHaveAttribute('aria-keyshortcuts', 'Meta+1');
+    await expect(page.getByTestId('spine-write')).toHaveAttribute('aria-keyshortcuts', 'Meta+1');
   });
 
   test('the Format menu shows ⌘ shortcuts', async ({ page }) => {

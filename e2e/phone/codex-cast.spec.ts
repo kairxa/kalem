@@ -15,7 +15,7 @@ test.describe('Phone Cast & World gallery', () => {
     await expect(page.getByTestId('contents')).toBeHidden();
     await expect(page.getByTestId('cast-list').first()).toBeVisible();
     await expect(page.getByTestId('cast-list-row')).toHaveCount(7);
-    await expect(page.getByTestId('cast-names-open')).toHaveCount(0);
+    await expect(page.getByTestId('cast-names-open')).toBeVisible();
 
     await page.getByTestId('cast-layout-grid').click();
     await expect(page.getByTestId('cast-grid').first()).toBeVisible();

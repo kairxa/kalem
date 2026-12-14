@@ -460,6 +460,7 @@ for (const lang of ['en', 'id'] as const) {
         await page.getByTestId('sync-book-on').click();
         await waitForIpc(page, 'sync_enable', { since: mark });
         await page.getByTestId('settings-close').click();
+        await u.projectMenuOpen.click();
         await u.projectClose.click();
         await u.recent(SAMPLE_TITLE).click();
         await expect(u.tree).toBeVisible();
@@ -485,7 +486,8 @@ for (const lang of ['en', 'id'] as const) {
         }, { title: SAMPLE_TITLE, id: SAMPLE_PROJECT_ID });
         const reopen = async () => {
           await page.getByTestId('settings-close').click();
-          await u.projectClose.click();
+          await u.projectMenuOpen.click();
+        await u.projectClose.click();
           await u.recent(SAMPLE_TITLE).click();
           await expect(u.tree).toBeVisible();
           await openSettings(page, 'sync');
@@ -526,6 +528,7 @@ for (const lang of ['en', 'id'] as const) {
         await page.getByTestId('settings-close').click();
         await page.evaluate(() => window.__kalemMock!.sync.releaseSync());
         await expect(page.getByTestId('sync-ask-announce')).toHaveText(ts(lang, 'sync.pill.ask'));
+        await u.projectMenuOpen.click();
         await u.projectClose.click();
         await u.recent('Kapal Lentera').click();
         await expect(u.tree).toBeVisible();

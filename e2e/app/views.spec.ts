@@ -1,37 +1,92 @@
 import { expect, test } from '../fixtures';
 import { mock, nodeIn } from '../helpers/ipc';
-import { openSample, openScene, openSettings, showView } from '../helpers/ui';
+import { openBoardView, openCodexView, openEntry, openPlotView, openRoom, openSample, openScene, openSettings, showView } from '../helpers/ui';
 
 const CH1 = 'Chapter 1: The Last Ferry';
 const CH2 = 'Bab 2: Surat Garam';
 
-test('the title bar tabs: Write · Corkboard · Outliner · History · Plot with their shortcuts', async ({ page }) => {
+test('the spine rooms: Write · Board · Plot · Codex · History and their sub-switches', async ({ page }) => {
   const u = await openSample(page);
   await openScene(page, 'Platform at Dusk');
-  await expect(u.viewTabs).toHaveAttribute('role', 'tablist');
-  await expect(u.viewTabs.getByRole('tab')).toHaveCount(5);
-  await expect(u.viewTab('write')).toHaveAttribute('aria-selected', 'true');
-  for (const [view, name, key] of [
-    ['write', 'Write', '1'],
-    ['corkboard', 'Corkboard', '2'],
-    ['outliner', 'Outliner', '3'],
-    ['history', 'History', '4'],
-    ['plot', 'Plot', '5'],
+  await expect(u.spineRooms).toHaveCount(5);
+  await expect(u.spineRoom('write')).toHaveAttribute('aria-current', 'page');
+  for (const [room, name] of [
+    ['write', 'Write'],
+    ['board', 'Board'],
+    ['plot', 'Plot'],
+    ['codex', 'Codex'],
+    ['history', 'History'],
   ] as const) {
-    await expect(u.viewTab(view)).toContainText(name);
-    await expect(u.viewTab(view)).toContainText(key);
+    await expect(u.spineRoom(room)).toContainText(name);
   }
-  await u.viewTab('corkboard').click();
+  await openBoardView(page, 'corkboard');
   await expect(u.app).toHaveAttribute('data-view', 'corkboard');
-  await expect(u.viewTab('corkboard')).toHaveAttribute('aria-selected', 'true');
-  await expect(u.viewTab('write')).toHaveAttribute('aria-selected', 'false');
-  await u.viewTab('outliner').click();
+  await expect(u.spineRoom('board')).toHaveAttribute('aria-current', 'page');
+  await expect(u.spineRoom('write')).not.toHaveAttribute('aria-current', 'page');
+  await openBoardView(page, 'outliner');
   await expect(u.app).toHaveAttribute('data-view', 'outliner');
-  await u.viewTab('history').click();
+  await expect(u.spineRoom('board')).toHaveAttribute('aria-current', 'page');
+  await openPlotView(page, 'timeline');
+  await expect(u.app).toHaveAttribute('data-view', 'timeline');
+  await expect(u.spineRoom('plot')).toHaveAttribute('aria-current', 'page');
+  await openCodexView(page, 'names');
+  await expect(u.app).toHaveAttribute('data-view', 'names');
+  await expect(u.spineRoom('codex')).toHaveAttribute('aria-current', 'page');
+  await openRoom(page, 'history');
   await expect(u.app).toHaveAttribute('data-view', 'history');
   await expect(u.historyView).toBeVisible();
-  await u.viewTab('write').click();
+  await expect(u.spineRoom('history')).toHaveAttribute('aria-current', 'page');
+  await openRoom(page, 'write');
   await expect(u.app).toHaveAttribute('data-view', 'write');
+  await expect(u.spineRoom('write')).toHaveAttribute('aria-current', 'page');
+});
+
+test('Batch 1 round-trips: Write leaves Codex entry, Board keeps collection, Codex remembers Names, RoomSwitch arrows keep focus across lazy views', async ({ page }) => {
+  const u = await openSample(page);
+  await openScene(page, 'Platform at Dusk');
+
+  await openEntry(page, 'Kai Asano');
+  await expect(u.spineRoom('codex')).toHaveAttribute('aria-current', 'page');
+  await openRoom(page, 'write');
+  await expect(u.sceneTitle).toHaveText('Platform at Dusk');
+  await expect(u.spineRoom('write')).toHaveAttribute('aria-current', 'page');
+
+  await u.spineCollections.click();
+  await u.collectionRow('Scenes with Kai').click();
+  await expect(u.corkboard).toHaveAttribute('data-scope', /^collection:/);
+  const colScope = await u.corkboard.getAttribute('data-scope');
+  await openRoom(page, 'history');
+  await expect(u.historyView).toBeVisible();
+  await openRoom(page, 'board');
+  await expect(u.corkboard).toHaveAttribute('data-scope', colScope!);
+
+  await u.spineCodex.click();
+  await page.getByTestId('names-open').click();
+  await expect(u.app).toHaveAttribute('data-view', 'names');
+  await openRoom(page, 'history');
+  await openRoom(page, 'codex');
+  await expect(u.app).toHaveAttribute('data-view', 'names');
+
+  await openRoom(page, 'plot');
+  const gridBtn = page.getByTestId('plot-view').getByTestId('plan-switch').locator('[data-switch-opt="grid"]');
+  await gridBtn.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(u.app).toHaveAttribute('data-view', 'plan');
+  await expect(page.getByTestId('plan-view').getByTestId('plan-switch').locator('[data-switch-opt="plan"]')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(u.app).toHaveAttribute('data-view', 'timeline');
+  await expect(page.getByTestId('timeline-view').getByTestId('plan-switch').locator('[data-switch-opt="timeline"]')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(u.app).toHaveAttribute('data-view', 'plot');
+  await expect(page.getByTestId('plot-view').getByTestId('plan-switch').locator('[data-switch-opt="grid"]')).toBeFocused();
+
+  await openCodexView(page, 'pinboard');
+  const pinBtn = page.getByTestId('codex-view').getByTestId('codex-switch').locator('[data-switch-opt="pinboard"]');
+  await pinBtn.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(u.app).toHaveAttribute('data-view', 'names');
+  await expect(page.getByTestId('names-view').getByTestId('names-generate')).toBeVisible();
+  await expect(page.getByTestId('names-view').getByTestId('codex-switch').locator('[data-switch-opt="names"]')).toBeFocused();
 });
 
 test('Ctrl+1/2/3 switch views, also by key code (another keyboard layout)', async ({ page }) => {
@@ -91,7 +146,7 @@ test('Ctrl+5 opens the Plot view (also by key code) and is ignored while Setting
   await openScene(page, 'Platform at Dusk');
   await page.keyboard.press('Control+5');
   await expect(u.app).toHaveAttribute('data-view', 'plot');
-  await expect(u.viewTab('plot')).toHaveAttribute('aria-selected', 'true');
+  await expect(u.spineRoom('plot')).toHaveAttribute('aria-current', 'page');
   await showView(page, 'write');
   await page.evaluate(() =>
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: '(', code: 'Digit5', ctrlKey: true, bubbles: true, cancelable: true })),
@@ -211,21 +266,21 @@ test('the M2 names switch to Indonesian live from Settings (DoD 19)', async ({ p
   await openScene(page, 'Platform at Dusk');
   await u.spineCollections.click();
   const names = async () => ({
-    tabs: await u.viewTabs.getByRole('tab').allInnerTexts(),
+    rooms: await u.spineRooms.allInnerTexts(),
     inspector: await u.inspector.innerText(),
     contents: await u.collections.innerText(),
   });
   let n = await names();
-  expect(n.tabs.join(' ')).toMatch(/Write.*Corkboard.*Outliner/s);
+  expect(n.rooms.join(' ')).toMatch(/Write.*Board.*Plot.*Codex.*History/s);
   expect(n.inspector).toMatch(/synopsis/i);
   expect(n.inspector).toMatch(/details/i);
   expect(n.contents).toMatch(/collections/i);
   await openSettings(page);
   await u.choice('language', 'id').check();
   await page.keyboard.press('Escape');
-  await expect(u.viewTab('corkboard')).toContainText('Papan');
+  await expect(u.spineRoom('board')).toContainText('Susun');
   n = await names();
-  expect(n.tabs.join(' ')).toMatch(/Tulis.*Papan.*Kerangka/s);
+  expect(n.rooms.join(' ')).toMatch(/Tulis.*Susun.*Alur.*Kodeks.*Riwayat/s);
   expect(n.inspector).toMatch(/sinopsis/i);
   expect(n.inspector).toMatch(/detail/i);
   expect(n.contents).toMatch(/koleksi/i);
@@ -237,33 +292,32 @@ test.describe('the title bar at real window sizes (review fix)', () => {
       const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
       const save = box('[data-testid="save-state"]');
       const crumb = box('[data-testid="crumb"]');
-      const tabs = box('[data-testid="view-tabs"]');
-      const close = box('[data-testid="project-close"]');
+      const settings = box('[data-testid="settings-open"]');
       let clipped = false;
       for (let el = document.querySelector('[data-testid="save-state"]')!.parentElement; el; el = el.parentElement) {
         const r = el.getBoundingClientRect();
         if (getComputedStyle(el).overflow !== 'visible' && (save.left < r.left - 0.5 || save.right > r.right + 0.5)) clipped = true;
       }
       const tools = Object.fromEntries(
-        ['format-menu-open', 'compile-open', 'view-tabs', 'settings-open', 'project-close', 'save-state', 'titlebar-revision'].map((id) => {
-          const els = id === 'view-tabs' ? [...document.querySelectorAll('[data-testid^="view-tab-"]')] : [document.querySelector(`[data-testid="${id}"]`)];
-          const rs = els.filter(Boolean).map((el) => el!.getBoundingClientRect());
-          if (!rs.length) return [id, null];
-          return [id, { left: Math.min(...rs.map((r) => r.left)), right: Math.max(...rs.map((r) => r.right)), top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom)) }];
+        ['project-menu-open', 'format-menu-open', 'compile-open', 'help-open', 'settings-open', 'save-state', 'titlebar-revision'].map((id) => {
+          const el = document.querySelector(`[data-testid="${id}"]`);
+          if (!el) return [id, null];
+          const r = el.getBoundingClientRect();
+          return [id, { left: r.left, right: r.right, top: r.top, bottom: r.bottom }];
         }),
       );
-      return { saveRight: save.right, crumbRight: crumb.right, tabsLeft: tabs.left, tabsRight: tabs.right, closeLeft: close.left, clipped, tools };
+      return { saveRight: save.right, crumbRight: crumb.right, settingsLeft: settings.left, clipped, tools };
     });
 
   const expectToolsFit = (m: Awaited<ReturnType<typeof measure>>, width: number) => {
     const { tools } = m;
-    for (const id of ['format-menu-open', 'compile-open']) {
+    for (const id of ['format-menu-open', 'compile-open', 'help-open', 'settings-open']) {
       const b = tools[id];
       expect(b, `${id} is in the title bar`).not.toBeNull();
       expect(b!.left, `${id} left`).toBeGreaterThanOrEqual(0);
       expect(b!.right, `${id} right`).toBeLessThanOrEqual(width);
     }
-    const ids = ['format-menu-open', 'compile-open', 'view-tabs', 'settings-open', 'project-close', 'titlebar-revision'];
+    const ids = ['project-menu-open', 'save-state', 'titlebar-revision', 'format-menu-open', 'compile-open', 'help-open', 'settings-open'];
     for (let i = 0; i < ids.length; i++) {
       for (let j = i + 1; j < ids.length; j++) {
         const a = tools[ids[i]];
@@ -276,7 +330,7 @@ test.describe('the title bar at real window sizes (review fix)', () => {
   };
 
   for (const locale of ['en', 'id'] as const) {
-    test(`1280 × 820 (${locale}): the save state is fully visible, left of the tabs`, async ({ page }) => {
+    test(`1280 × 820 (${locale}): the save state is fully visible, left of the tools`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 820 });
       const u = await openSample(page);
       if (locale === 'id') {
@@ -288,13 +342,13 @@ test.describe('the title bar at real window sizes (review fix)', () => {
       await expect(u.saveState).toContainText(locale === 'id' ? 'Tersimpan' : 'Saved');
       const m = await measure(page);
       expect(m.clipped, JSON.stringify(m)).toBe(false);
-      expect(m.saveRight, JSON.stringify(m)).toBeLessThanOrEqual(m.tabsLeft);
+      expect(m.saveRight, JSON.stringify(m)).toBeLessThanOrEqual(m.settingsLeft);
       expectToolsFit(m, 1280);
     });
   }
 
   for (const locale of ['en', 'id'] as const) {
-    test(`the Revision pill in the bar (${locale}): it never runs under the tabs at 1,330, 1,360 and 1,400 px`, async ({ page }) => {
+    test(`the Revision pill in the bar (${locale}): never overlaps tools at 1,180–1,400 px`, async ({ page }) => {
       const u = await openSample(page);
       if (locale === 'id') {
         await openSettings(page);
@@ -302,72 +356,32 @@ test.describe('the title bar at real window sizes (review fix)', () => {
         await page.keyboard.press('Escape');
       }
       await openScene(page, 'Lanterns on the Water');
-      for (const width of [1330, 1360, 1400]) {
+      for (const width of [1180, 1250, 1330, 1400]) {
         await page.setViewportSize({ width, height: 820 });
         await page.evaluate(async () => {
           const { deskRoom } = window.__kalemMock!.app;
           deskRoom.tight = true;
         });
         await expect(page.getByTestId('titlebar-revision')).toBeVisible();
-        await expect(page.getByTestId('compile-open').locator('.txt')).toBeHidden();
-        expectToolsFit(await measure(page), width);
-      }
-    });
-  }
-
-  for (const locale of ['en', 'id'] as const) {
-    test(`the Revision pill in the bar (${locale}): the tabs join the row, no overlap at 1,180–1,300 px`, async ({ page }) => {
-      const u = await openSample(page);
-      if (locale === 'id') {
-        await openSettings(page);
-        await u.choice('language', 'id').click();
-        await page.keyboard.press('Escape');
-      }
-      await openScene(page, 'Lanterns on the Water');
-      for (const width of [1180, 1200, 1250, 1300]) {
-        await page.setViewportSize({ width, height: 820 });
-        await page.evaluate(async () => {
-          const { deskRoom } = window.__kalemMock!.app;
-          deskRoom.tight = true;
-        });
-        await expect(page.getByTestId('titlebar-revision')).toBeVisible();
-        await expect(page.getByTestId('view-tabs')).toHaveCSS('position', 'static');
-        const boxes = await page.evaluate(() => {
-          const box = (el: Element) => {
-            const r = el.getBoundingClientRect();
-            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-          };
-          return {
-            pill: box(document.querySelector('[data-testid="titlebar-revision"]')!),
-            tabs: [...document.querySelectorAll('[data-testid^="view-tab-"]')].map(box),
-          };
-        });
-        expect(boxes.tabs, 'five tabs').toHaveLength(5);
-        for (const [i, t] of boxes.tabs.entries()) {
-          const p = boxes.pill;
-          const overlap = p.left < t.right - 0.5 && t.left < p.right - 0.5 && p.top < t.bottom - 0.5 && t.top < p.bottom - 0.5;
-          expect(overlap, `${width} px: the pill overlaps tab ${i}: ${JSON.stringify({ pill: p, tab: t })}`).toBe(false);
-        }
         expectToolsFit(await measure(page), width);
       }
     });
   }
 
   for (const width of [720, 760, 1000, 1200, 1330]) {
-    test(`${width} px wide: the tabs never overlap the tools, and the title bar fits the window`, async ({ page }) => {
+    test(`${width} px wide: the book header fits the window with no overlap`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
       const u = await openSample(page);
       await openScene(page, 'Toko Alat Tulis Kisaragi');
       await expect(u.saveState).toBeVisible();
       const m = await measure(page);
-      expect(m.tabsRight, JSON.stringify(m)).toBeLessThanOrEqual(m.closeLeft);
       expect(m.clipped, JSON.stringify(m)).toBe(false);
-      expect(m.saveRight, JSON.stringify(m)).toBeLessThanOrEqual(m.tabsLeft);
+      expect(m.saveRight, JSON.stringify(m)).toBeLessThanOrEqual(m.settingsLeft);
       expect((await page.getByTestId('titlebar').boundingBox())!.width).toBeLessThanOrEqual(width);
       expectToolsFit(m, width);
       await expect(page.getByTestId('settings-open')).toBeInViewport({ ratio: 1 });
       const compileText = page.getByTestId('compile-open').locator('.txt');
-      if (width > 1320) await expect(compileText).toBeVisible();
+      if (width > 1100) await expect(compileText).toBeVisible();
       else await expect(compileText).toBeHidden();
       await expect(page.getByTestId('compile-open')).toHaveAccessibleName('Compile');
     });

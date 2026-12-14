@@ -46,7 +46,7 @@ const UI = {
   cardSynopsis: '[data-testid="card-synopsis"]',
   cardSynopsisInput: '[data-testid="card-synopsis-input"]',
   boardUp: '[data-testid="board-up"]',
-  spineCollections: '[data-testid="spine-collections"]',
+  spineCollections: '[data-testid="contents-jump-collections"]',
   collectionRow: '[data-testid="collection-row"]',
   collectionNewSmart: '[data-testid="collection-new-smart"]',
   editor_: '[data-testid="collection-editor"]',
@@ -470,6 +470,7 @@ async function intoProject(title) {
   if (await tree.isVisible()) {
     const open = (await page.locator('[data-testid="crumb"] strong').textContent().catch(() => null))?.trim();
     if (open === title) return;
+    await page.locator('[data-testid="project-menu-open"]').click();
     await page.locator('[data-testid="project-close"]').click();
   }
   await recent.click();
@@ -504,7 +505,7 @@ async function launchToVisible(p) {
     const first = lcp.length ? lcp[lcp.length - 1].startTime : fcp ? fcp.startTime : null;
     return {
       at: first === null ? null : Math.round(performance.timeOrigin + first),
-      screen: document.querySelector('[data-testid="welcome"]') ? 'welcome' : document.querySelector('[data-testid="view-tabs"]') ? 'project' : 'unknown',
+      screen: document.querySelector('[data-testid="welcome"]') ? 'welcome' : document.querySelector('[data-testid="spine-write"]') ? 'project' : 'unknown',
     };
   });
   if (vis.at === null) return { na: 'no paint timing in the page' };

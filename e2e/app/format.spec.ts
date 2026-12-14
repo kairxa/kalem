@@ -1295,7 +1295,7 @@ test.describe('editor menu (#10)', () => {
     await page.keyboard.press('Control+2');
     await expect(u.format.editorMenu).toHaveCount(0);
     await page.keyboard.press('Control+1');
-    await expect(ui(page).viewTab('write')).toHaveAttribute('aria-selected', 'true');
+    await expect(ui(page).spineRoom('write')).toHaveAttribute('aria-current', 'page');
     await frames(page, 4);
     await expect(u.format.editorMenu).toHaveCount(0);
     await setCaret(page, 8);
@@ -1359,6 +1359,7 @@ test.describe('Format menu (#11)', () => {
     await expect(u.format.menuOpen).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(u.app).not.toHaveAttribute('data-focus', 'true');
+    await u.projectMenuOpen.click();
     await u.projectClose.click();
     await expect(u.welcome).toBeVisible();
     await expect(u.format.menuOpen).toBeHidden();

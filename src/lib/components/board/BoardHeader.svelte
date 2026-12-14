@@ -10,6 +10,7 @@
   import { locate } from '../../stores/tree';
   import type { BoardView } from '../../stores/ui.svelte';
   import Icon from '../ui/Icon.svelte';
+  import RoomSwitch, { type RoomSwitchOption } from '../ui/RoomSwitch.svelte';
   import { totalText } from './text';
 
   let {
@@ -37,20 +38,39 @@
   const title = $derived(collection ? collection.name : folder?.id === root ? (project.info?.title ?? folder?.title) : folder?.title);
   const parentName = $derived(parent ? (parent.id === root ? t('binder.manuscript') : parent.title) : null);
   const showEditSearch = $derived(collection?.kind === 'smart' && !hideEditSearch);
+  const boardOptions = $derived<RoomSwitchOption[]>([
+    {
+      id: 'corkboard',
+      label: t('view.corkboard'),
+      active: view === 'corkboard',
+      testid: 'board-switch-corkboard',
+      run: () => void board.show('corkboard'),
+    },
+    {
+      id: 'outliner',
+      label: t('view.outliner'),
+      active: view === 'outliner',
+      testid: 'board-switch-outliner',
+      run: () => void board.show('outliner'),
+    },
+  ]);
 </script>
 
 <header class="bhead">
   <div class="name">
-    <div class="kicker room-kicker" data-testid="board-kicker">
-      {#if parent && parentName}
-        <button class="up" data-testid="board-up" title={t('board.up', { title: parentName })} onclick={() => board.open({ kind: 'folder', id: parent.id })}>
-          <Icon name="chev" size={10} class="back" />{parentName}
-        </button>
-      {:else}
-        <span>{collection ? t('collections.title') : t('binder.manuscript')}</span>
-      {/if}
-      <span class="dot" aria-hidden="true"></span>
-      <span>{t(view === 'corkboard' ? 'view.corkboard' : 'view.outliner')}</span>
+    <div class="kicker-row">
+      <div class="kicker room-kicker" data-testid="board-kicker">
+        {#if parent && parentName}
+          <button class="up" data-testid="board-up" title={t('board.up', { title: parentName })} onclick={() => board.open({ kind: 'folder', id: parent.id })}>
+            <Icon name="chev" size={10} class="back" />{parentName}
+          </button>
+        {:else}
+          <span>{collection ? t('collections.title') : t('binder.manuscript')}</span>
+        {/if}
+        <span class="dot" aria-hidden="true"></span>
+        <span>{t(view === 'corkboard' ? 'view.corkboard' : 'view.outliner')}</span>
+      </div>
+      <RoomSwitch label={t('board.switch')} testid="room-switch-board" options={boardOptions} />
     </div>
     <h1 class="room-title" id={titleId} data-testid="board-title">{title}</h1>
     {#if collection?.kind === 'smart' && collections.error}
@@ -92,6 +112,13 @@
   }
   .name {
     min-width: 0;
+  }
+  .kicker-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    min-height: 22px;
   }
   .dot {
     width: 3px;

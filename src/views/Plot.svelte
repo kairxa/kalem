@@ -94,6 +94,7 @@
   }
 
   function openPlan() {
+    ui.plotSub = 'plan';
     ui.view = 'plan';
   }
 
@@ -347,7 +348,7 @@
 
 <svelte:window {onkeydown} />
 
-<main
+<section
   class="plot"
   aria-labelledby="{uid}-title"
   data-testid="plot-view"
@@ -375,6 +376,7 @@
       onstructure={onStructure}
       oneditstructure={() => (sheetFrom = 'custom')}
       onplan={openPlan}
+      ontimeline={timeline}
       onarm={arm}
       onplace={place}
       onselect={select}
@@ -392,7 +394,7 @@
         {#if tree}<span class="dot" aria-hidden="true"></span><span class="stat" data-testid="plot-total">{totalText(scenes, tree.manuscript.counts)}</span>{/if}
       </div>
       <div class="rooms">
-        <PlanSwitch room="grid" onswitch={openPlan} />
+        <PlanSwitch room="grid" onswitch={openPlan} ontimeline={timeline} />
         <button class="help" data-testid="plot-guide-open" aria-label={t('plot.guide.open')} aria-expanded={plot.guide} data-tip={t('plot.guide.tip')} onclick={() => (plot.guide = !plot.guide)}>?</button>
       </div>
       <h1 class="room-title" id="{uid}-title">{info?.title ?? ''}</h1>
@@ -509,7 +511,7 @@
   {#if !mobile.isPhone}
     <PlotTip {root} {rich} />
   {/if}
-</main>
+</section>
 {#if sheetFrom}
   <StructureSheet from={sheetFrom} onclose={() => void closeSheet()} />
 {/if}

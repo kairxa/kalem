@@ -9,6 +9,7 @@
   import StepScenes from '../lib/components/plan/StepScenes.svelte';
   import GuideSheet from '../lib/components/plot/GuideSheet.svelte';
   import PlanSwitch from '../lib/components/plot/PlanSwitch.svelte';
+  import { hasPendingSwitchFocus } from '../lib/components/ui/RoomSwitch.svelte';
   import PlotTip from '../lib/components/plot/PlotTip.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
   import { isImeKey } from '../lib/editor/ime';
@@ -76,6 +77,7 @@
   }
 
   function toGrid() {
+    ui.plotSub = 'plot';
     ui.view = 'plot';
     ui.plotShowSeq++;
   }
@@ -110,7 +112,7 @@
 
   onMount(() => {
     announce = t('plan.announce', { n: step, name: name(step) });
-    void focusPanel();
+    if (!hasPendingSwitchFocus()) void focusPanel();
     return () => {
       plot.guide = false;
     };
@@ -119,7 +121,7 @@
 
 <svelte:window {onkeydown} />
 
-<main class="plan glow" data-testid="plan-view" data-page="plan" data-step={step} aria-labelledby="{uid}-k" bind:this={main} in:viewFade|global out:viewFade|global>
+<section class="plan glow" data-testid="plan-view" data-page="plan" data-step={step} aria-labelledby="{uid}-k" bind:this={main} in:viewFade|global out:viewFade|global>
   <div class="scroller">
     <div class="sheet">
       <header class="top room-head">
@@ -206,7 +208,7 @@
   </div>
   <div class="visually-hidden" aria-live="polite" data-testid="plan-announce">{announce}</div>
   <PlotTip root={main} />
-</main>
+</section>
 {#if plot.guide}
   <GuideSheet onclose={() => (plot.guide = false)} />
 {/if}

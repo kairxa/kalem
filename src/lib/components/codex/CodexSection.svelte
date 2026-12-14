@@ -169,7 +169,7 @@
   }
 </script>
 
-<section class="codex" id="contents-codex" data-testid="codex-section" aria-labelledby="{uid}-h">
+<section class="codex" id="contents-codex" data-testid="codex-section" aria-label={t('codex.outlineRegion')}>
   <div class="sec">
     <span id="{uid}-h" data-section-head="codex" tabindex="-1">{t('codex.title')}</span>
     {#if codex.entries.length}

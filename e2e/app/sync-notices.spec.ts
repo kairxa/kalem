@@ -150,6 +150,7 @@ for (const lang of ['en', 'id'] as const) {
           await showView(page, view);
           await checkBounds();
         }
+        await ui(page).projectMenuOpen.click();
         await ui(page).projectClose.click();
         await expect(ui(page).welcome).toBeVisible();
         await checkBounds();

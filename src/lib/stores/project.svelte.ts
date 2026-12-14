@@ -319,6 +319,8 @@ class ProjectStore {
 
   #resetProjectUi(): void {
     ui.codexTab = 'cast';
+    ui.codexSub = 'cast';
+    ui.plotSub = 'plot';
     ui.codexReturnId = null;
     ui.codexReturn = false;
     ui.thesaurusPopover = null;

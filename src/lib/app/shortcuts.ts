@@ -2,6 +2,7 @@ import { TAB_VIEWS, type TabView } from '../stores/ui.svelte';
 
 export type GlobalShortcut =
   | { kind: 'view'; view: TabView; modalBlocked: true; settingsBlocked?: false }
+  | { kind: 'help'; via: 'f1' | 'question'; modalBlocked?: boolean; settingsBlocked?: false }
   | { kind: 'snapshot' | 'search' | 'timeline' | 'settings'; modalBlocked: true; settingsBlocked?: false }
   | { kind: 'contents' | 'focus'; modalBlocked: true; settingsBlocked: true }
   | { kind: 'escape' | 'save' | 'perf'; modalBlocked?: false; settingsBlocked?: false };
@@ -27,21 +28,25 @@ function matchPlainMod(e: KeyboardEvent): GlobalShortcut | null {
   return null;
 }
 
+function matchHelpKey(e: KeyboardEvent): GlobalShortcut | null {
+  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (e.key === 'F1') return { kind: 'help', via: 'f1', modalBlocked: true };
+  if (e.key === '?') return { kind: 'help', via: 'question', modalBlocked: false };
+  return null;
+}
+
 export function matchGlobalShortcut(e: KeyboardEvent, debug: boolean): GlobalShortcut | null {
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
   if (mod && !e.altKey) {
-    if (e.shiftKey) {
-      const shifted = matchShiftMod(e, key);
-      if (shifted) return shifted;
-    } else {
-      const plain = matchPlainMod(e);
-      if (plain) return plain;
-    }
+    const matched = e.shiftKey ? matchShiftMod(e, key) : matchPlainMod(e);
+    if (matched) return matched;
     if (e.key === '\\' || e.code === 'Backslash') return { kind: 'contents', modalBlocked: true, settingsBlocked: true };
+    if (key === 's') return { kind: 'save' };
   }
   if (e.key === 'Escape') return { kind: 'escape' };
-  if (mod && !e.altKey && key === 's') return { kind: 'save' };
+  const help = matchHelpKey(e);
+  if (help) return help;
   if (debug && e.ctrlKey && e.altKey && (key === 'p' || e.code === 'KeyP')) return { kind: 'perf' };
   return null;
 }

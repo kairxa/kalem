@@ -47,13 +47,9 @@ async function assertTitlebarGeometry(page: Page, label: string) {
     if (!bar) return { ok: true, reason: 'no titlebar' };
     const barRect = bar.getBoundingClientRect();
     const titles = bar.querySelector<HTMLElement>('.titles')?.getBoundingClientRect();
-    const tabs = bar.querySelector<HTMLElement>('[data-testid="view-tabs"]')?.getBoundingClientRect();
     const tools = bar.querySelector<HTMLElement>('.tools')?.getBoundingClientRect();
-    if (titles && tabs && titles.right > tabs.left + 1) {
-      return { ok: false, reason: `titles.right (${titles.right.toFixed(1)}) overlaps tabs.left (${tabs.left.toFixed(1)})` };
-    }
-    if (tabs && tools && tabs.right > tools.left + 1) {
-      return { ok: false, reason: `tabs.right (${tabs.right.toFixed(1)}) overlaps tools.left (${tools.left.toFixed(1)})` };
+    if (titles && tools && titles.right > tools.left + 1) {
+      return { ok: false, reason: `titles.right (${titles.right.toFixed(1)}) overlaps tools.left (${tools.left.toFixed(1)})` };
     }
     if (tools && tools.right > barRect.right + 1) {
       return { ok: false, reason: `tools.right (${tools.right.toFixed(1)}) overflows titlebar.right (${barRect.right.toFixed(1)})` };
@@ -113,6 +109,7 @@ test.describe('Issue #31 — Welcome views', () => {
 
   test('05 welcome slow-open and synced folder tip', async ({ page }) => {
     const u = await openSample(page);
+    await page.getByTestId('project-menu-open').click();
     await u.projectClose.click();
     await expect(u.welcome).toBeVisible();
     await page.evaluate(() => window.__kalemMock!.holdOpen());
@@ -368,7 +365,7 @@ test.describe('Issue #31 — Beat chip, active revision, and empty book', () => 
       await u.welcomeTitle.fill('Harbour of Paper');
       await u.welcomeCreate.click();
       await expect(page.getByTestId('editor-empty-book')).toBeVisible();
-      await expect(page.getByTestId('spine-manuscript')).toHaveAttribute('aria-current', 'true');
+      await expect(page.getByTestId('spine-write')).toHaveAttribute('aria-current', 'page');
       expect(await axe(page)).toEqual([]);
       await shot(page, 'polish-31-18-empty-book');
     });

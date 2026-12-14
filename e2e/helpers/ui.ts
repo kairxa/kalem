@@ -35,7 +35,10 @@ export const ui = (page: Page) => {
     editor: page.locator('[data-testid="editor-host"] .cm-content'),
     saveState: tid('save-state'),
     toasts: tid('toast'),
+    projectMenuOpen: tid('project-menu-open'),
+    projectMenu: tid('project-menu'),
     projectClose: tid('project-close'),
+    helpOpen: tid('help-open'),
 
     app: tid('app'),
     lines: page.locator('[data-testid="editor-host"] .cm-line'),
@@ -62,8 +65,12 @@ export const ui = (page: Page) => {
     spineProgress: tid('spine-progress'),
     focusProgress: tid('focus-progress'),
 
-    viewTabs: tid('view-tabs'),
     viewTab: (view: View) => tid(`view-tab-${view}`),
+    boardSwitch: (view: 'corkboard' | 'outliner') => tid(`board-switch-${view}`),
+    plotTimeline: tid('plot-timeline'),
+    spineRoom: (room: SpineRoom) => tid(`spine-${room}`),
+    spineRooms: page.locator(SPINE_ROOMS.map((r) => `[data-testid="spine-${r}"]`).join(', ')),
+    spineCurrentRoom: page.locator(SPINE_ROOMS.map((r) => `[data-testid="spine-${r}"][aria-current="page"]`).join(', ')),
     corkboard: tid('corkboard'),
     outliner: tid('outliner'),
     boardKicker: tid('board-kicker'),
@@ -118,7 +125,7 @@ export const ui = (page: Page) => {
     colophon: tid('colophon'),
     colophonItem: (key: string) => page.locator(`[data-testid="colophon-item"][data-key="${key}"]`),
 
-    spineCollections: tid('spine-collections'),
+    spineCollections: tid('contents-jump-collections'),
     collections: tid('binder-collections'),
     collectionRows: tid('collection-row'),
     collectionRow: (name: string) => tid('collection-row').filter({ hasText: name }),
@@ -215,9 +222,12 @@ export const ui = (page: Page) => {
     detailsToggle: tid('margin-details-toggle'),
     details: tid('margin-details'),
     colophonEdit: tid('colophon-edit'),
-    spineTile: (s: SpineSection) => tid(`spine-${s}`),
-    spineTiles: page.locator(SPINE_SECTIONS.map((s) => `[data-testid="spine-${s}"]`).join(', ')),
-    spineMarked: page.locator(SPINE_SECTIONS.map((s) => `[data-testid="spine-${s}"][aria-current="true"]`).join(', ')),
+    contentsJump: (s: ContentsSection) => tid(`contents-jump-${s}`),
+    contentsJumps: page.locator(CONTENTS_SECTIONS.map((s) => `[data-testid="contents-jump-${s}"]`).join(', ')),
+    contentsJumpMarked: page.locator(CONTENTS_SECTIONS.map((s) => `[data-testid="contents-jump-${s}"][aria-current="true"]`).join(', ')),
+    spineTile: (s: ContentsSection) => tid(`contents-jump-${s}`),
+    spineTiles: page.locator(CONTENTS_SECTIONS.map((s) => `[data-testid="contents-jump-${s}"]`).join(', ')),
+    spineMarked: page.locator(CONTENTS_SECTIONS.map((s) => `[data-testid="contents-jump-${s}"][aria-current="true"]`).join(', ')),
     spineTrack: tid('spine-track'),
     spineBookmark: tid('spine-bookmark'),
     settingsWriting: tid('settings-writing'),
@@ -250,8 +260,8 @@ export const ui = (page: Page) => {
     codexNew: tid('codex-new'),
     codexNewKind: (kind: CodexKind) => page.locator(`[data-testid="codex-new-kind"][data-kind="${kind}"]`),
     namesOpen: tid('names-open'),
-    spineCodex: tid('spine-codex'),
-    spineResearch: tid('spine-research'),
+    spineCodex: tid('contents-jump-codex'),
+    spineResearch: tid('contents-jump-research'),
     deskEntry: page.locator('[data-testid="write-view"][data-desk="entry"]'),
     deskScene: page.locator('[data-testid="write-view"][data-desk="scene"]'),
     entryKicker: tid('entry-kicker'),
@@ -501,8 +511,10 @@ export const ui = (page: Page) => {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const SPINE_SECTIONS = ['manuscript', 'codex', 'research', 'collections', 'trash', 'search', 'history'] as const;
-export type SpineSection = (typeof SPINE_SECTIONS)[number];
+const SPINE_ROOMS = ['write', 'board', 'plot', 'codex', 'history'] as const;
+export type SpineRoom = (typeof SPINE_ROOMS)[number];
+const CONTENTS_SECTIONS = ['manuscript', 'codex', 'research', 'collections', 'trash'] as const;
+export type ContentsSection = (typeof CONTENTS_SECTIONS)[number];
 
 export type View = 'write' | 'corkboard' | 'outliner' | 'history' | 'plot';
 
@@ -873,10 +885,61 @@ export async function bookmarkPlace(page: Page): Promise<{ at: number; fromBotto
   return { at, fromBottom: (t.y + t.height - centre) / t.height, trackHeight: t.height, centrePx: t.y + t.height - centre };
 }
 
-export async function markedSection(page: Page): Promise<SpineSection> {
-  const marked = ui(page).spineMarked;
+export async function markedSection(page: Page): Promise<ContentsSection> {
+  const marked = ui(page).contentsJumpMarked;
   await expect(marked).toHaveCount(1);
-  return ((await marked.getAttribute('data-testid')) ?? '').replace('spine-', '') as SpineSection;
+  return ((await marked.getAttribute('data-testid')) ?? '').replace('contents-jump-', '') as ContentsSection;
+}
+
+export async function openRoom(page: Page, room: SpineRoom): Promise<void> {
+  await ui(page).spineRoom(room).click();
+}
+
+export async function openBoardView(page: Page, view: 'corkboard' | 'outliner'): Promise<void> {
+  const u = ui(page);
+  await u.spineRoom('board').click();
+  if ((await u.app.getAttribute('data-view')) !== view) {
+    await u.boardSwitch(view).click();
+  }
+}
+
+export async function openPlotView(page: Page, view: 'plot' | 'plan' | 'timeline'): Promise<void> {
+  const u = ui(page);
+  await u.spineRoom('plot').click();
+  const current = await u.app.getAttribute('data-view');
+  if (current === view) return;
+  if (view === 'plot') await page.getByTestId('plan-close').click();
+  else if (view === 'plan') await page.getByTestId('plot-plan').click();
+  else await u.plotTimeline.click();
+}
+
+export async function openTimeline(page: Page): Promise<void> {
+  await openPlotView(page, 'timeline');
+}
+
+export async function openCodexView(page: Page, tab: 'cast' | 'family' | 'pinboard' | 'names'): Promise<void> {
+  const u = ui(page);
+  await u.spineRoom('codex').click();
+  if (tab === 'names') {
+    if ((await u.app.getAttribute('data-view')) !== 'names') await page.getByTestId('cast-names-open').click();
+    return;
+  }
+  const btn = page.getByTestId(`codex-tab-${tab}`);
+  if ((await btn.getAttribute('aria-current')) !== 'page') await btn.click();
+}
+
+export async function revealContentsSection(page: Page, section: ContentsSection): Promise<void> {
+  const u = ui(page);
+  if ((await u.contentsToggle.getAttribute('aria-expanded')) === 'false') {
+    await u.contentsToggle.click();
+  }
+  await u.contentsJump(section).click();
+}
+
+export async function closeProject(page: Page): Promise<void> {
+  const u = ui(page);
+  await u.projectMenuOpen.click();
+  await u.projectClose.click();
 }
 
 export function expectedPosition(tree: BinderTree, id: string, unit: 'words' | 'chars' = 'words'): number | null {

@@ -4,7 +4,7 @@ import { expect, test } from '../fixtures';
 import { axe } from '../helpers/axe';
 import { t, ts } from '../helpers/i18n';
 import { callsSince, ipcMark, mock, timers, waitForIpc } from '../helpers/ipc';
-import { gotoWelcome, openSample, openScene, openSettings } from '../helpers/ui';
+import { closeProject, gotoWelcome, openBoardView, openSample, openScene, openSettings } from '../helpers/ui';
 
 const shots = process.env.KALEM_UI_BATCH_SHOTS;
 
@@ -157,7 +157,7 @@ test('01 context menu uses the row actions and preserves text editing', async ({
   await u.renameInput.press('Escape');
 
   await openScene(page, 'Platform at Dusk');
-  await page.getByTestId('view-tab-corkboard').click();
+  await openBoardView(page, 'corkboard');
   await u.card('Platform at Dusk').click({ button: 'right' });
   await expect(u.cardMenuList).toBeVisible();
   await expect(u.cardMenuList.locator('[role^=menuitem]').first()).toBeFocused();
@@ -250,9 +250,10 @@ test('04 clicking titlebar tools closes Settings and preserves its keyboard trap
     await expect(sheet.locator(':focus')).toHaveCount(1);
   }
   expect(await axe(page)).toEqual([]);
-  await page.getByTestId('view-tab-outliner').click();
+  await page.getByTestId('compile-open').click();
   await expect(sheet).toHaveCount(0);
-  await expect(u.outlinerGrid).toBeVisible();
+  await expect(page.getByTestId('compile-sheet')).toBeVisible();
+  await page.keyboard.press('Escape');
   await openSettings(page);
   await page.getByTestId('focus-toggle').click();
   await expect(sheet).toHaveCount(0);
@@ -262,7 +263,7 @@ test('04 clicking titlebar tools closes Settings and preserves its keyboard trap
   await page.getByTestId('settings-open').click();
   await expect(sheet).toHaveCount(0);
   await openSettings(page);
-  await page.getByTestId('project-close').click();
+  await closeProject(page);
   await expect(sheet).toHaveCount(0);
   await expect(u.welcome).toBeVisible();
 });

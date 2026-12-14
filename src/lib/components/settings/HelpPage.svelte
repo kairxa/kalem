@@ -164,6 +164,9 @@
     const directView = DIRECT_VIEW[place];
     if (directView) {
       closeCompactLayers();
+      if (directView === 'plot') ui.plotSub = 'plot';
+      else if (directView === 'plan') ui.plotSub = 'plan';
+      else if (directView === 'names') ui.codexSub = 'names';
       ui.view = directView;
       return;
     }

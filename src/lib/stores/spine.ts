@@ -1,30 +1,28 @@
+import type { View } from './ui.svelte';
+
 export type ContentsSection = 'manuscript' | 'codex' | 'research' | 'collections' | 'trash';
-export type SpineSection = ContentsSection | 'search' | 'history';
+export type Room = 'write' | 'board' | 'plot' | 'codex' | 'history';
 
-export interface SpineState {
-  history: boolean;
-  searching: boolean;
-  contentsOpen: boolean;
-  contentsSection: ContentsSection;
-  collectionBoard: boolean;
-  trashedScene: boolean;
-  codexDesk: boolean;
-  researchDesk?: boolean;
-}
-
-export function spineMark(s: SpineState): SpineSection {
-  if (s.history) return 'history';
-  if (s.searching) return 'search';
-  if (s.contentsOpen) return s.contentsSection;
-  return deskSection(s);
-}
-
-export function deskSection(s: Pick<SpineState, 'collectionBoard' | 'trashedScene' | 'codexDesk' | 'researchDesk'>): ContentsSection {
-  if (s.collectionBoard) return 'collections';
-  if (s.trashedScene) return 'trash';
-  if (s.codexDesk) return 'codex';
-  if (s.researchDesk) return 'research';
-  return 'manuscript';
+export function activeRoom(s: { view: View; codexDesk: boolean }): Room | null {
+  switch (s.view) {
+    case 'write':
+      return s.codexDesk ? 'codex' : 'write';
+    case 'corkboard':
+    case 'outliner':
+      return 'board';
+    case 'plot':
+    case 'plan':
+    case 'timeline':
+      return 'plot';
+    case 'codex':
+    case 'names':
+      return 'codex';
+    case 'history':
+      return 'history';
+    case 'research':
+    case 'welcome':
+      return null;
+  }
 }
 
 export function sectionAt(headings: readonly { section: ContentsSection; top: number }[], line: number): ContentsSection {

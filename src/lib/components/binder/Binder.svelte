@@ -1,13 +1,17 @@
 <script lang="ts">
   import { fileMatchesTitle } from '../../naming';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { sortable } from '../../actions/sortable';
   import { focusSelect } from '../../actions/focusSelect';
   import { longPress } from '../../actions/longPress';
   import { isImeKey } from '../../editor/ime';
-  import { t } from '../../i18n';
+  import { t, type MessageKey } from '../../i18n';
+  import type { ContentsSection } from '../../stores/spine';
+  import { revealSection } from './reveal';
+  import type { IconName } from '../ui/icons';
   import { binder } from '../../stores/binder.svelte';
   import { codex } from '../../stores/codex.svelte';
+  import { research } from '../../stores/research.svelte';
   import { trashedKind } from '../../codex/kinds';
   import { board, isBoardView } from '../../stores/board.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
@@ -295,11 +299,52 @@
     }
     e.stopPropagation();
   }
+  const JUMP_SECTIONS: readonly { id: ContentsSection; label: MessageKey; icon: IconName }[] = [
+    { id: 'manuscript', label: 'binder.manuscript', icon: 'book' },
+    { id: 'codex', label: 'codex.title', icon: 'codex' },
+    { id: 'research', label: 'research.title', icon: 'paperclip' },
+    { id: 'collections', label: 'collections.title', icon: 'collection' },
+    { id: 'trash', label: 'binder.trash', icon: 'trash' },
+  ];
+
+  $effect(() => {
+    void [editorSession.activeId, binder.selectedId, ui.view, board.current?.kind, board.current?.id];
+    const active = editorSession.activeId;
+    const shows: ContentsSection =
+      isBoardView(ui.view) && board.current?.kind === 'collection'
+        ? 'collections'
+        : ui.view === 'codex' || ui.view === 'names' || (ui.view === 'write' && codex.isEntry(active))
+          ? 'codex'
+          : ui.view === 'research' || (ui.view === 'write' && research.isNote(active))
+            ? 'research'
+            : ui.view === 'write' && !!active && !!binder.find(active)?.inTrash
+              ? 'trash'
+              : 'manuscript';
+    untrack(() => {
+      if (ui.contentsPin && ui.contentsPin.section !== shows) ui.unpinSection();
+    });
+  });
 </script>
 
 <div class="head">
   <h2>{t('binder.contents')}</h2>
   <kbd>{t('binder.shortcut')}</kbd>
+</div>
+
+<div class="sec-jump" role="group" aria-label={t('binder.jumpSections')} data-testid="contents-jump">
+  {#each JUMP_SECTIONS as sec (sec.id)}
+    <button
+      type="button"
+      class="jump-btn"
+      title={t('spine.goTo', { section: t(sec.label) })}
+      aria-label={t('spine.goTo', { section: t(sec.label) })}
+      aria-current={ui.contentsSection === sec.id ? 'true' : undefined}
+      data-testid="contents-jump-{sec.id}"
+      onclick={() => void revealSection(sec.id)}
+    >
+      <Icon name={sec.icon} size={13} />
+    </button>
+  {/each}
 </div>
 
 <div class="sec">
@@ -588,6 +633,59 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
+  }
+  .sec-jump {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 4px 6px;
+    margin: 0 2px 4px;
+    background: var(--bg-drawer);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  :global(#contents [data-sortable-scroll]) {
+    scroll-padding-top: 44px;
+  }
+  .jump-btn {
+    flex: 1;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+    transition:
+      color 0.15s var(--ease),
+      background-color 0.15s var(--ease);
+  }
+  .jump-btn:hover {
+    color: var(--ink-2);
+    background: var(--bg-raise);
+  }
+  .jump-btn[aria-current='true'] {
+    color: var(--ink);
+    background: var(--bg-raise);
+    box-shadow: inset 0 -1.5px 0 var(--akari);
+  }
+  :global(#contents .sec[data-flash]) {
+    border-radius: var(--radius-btn);
+    animation: section-flash 0.5s ease-out;
+  }
+  @keyframes -global-section-flash {
+    from {
+      background-color: var(--selection);
+    }
+    to {
+      background-color: transparent;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(#contents .sec[data-flash]) {
+      animation: none;
+      background-color: var(--selection);
+    }
   }
   h2 {
     margin: 0;

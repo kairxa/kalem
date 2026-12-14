@@ -1,4 +1,4 @@
-const SPINE = 60;
+const SPINE = 68;
 const SHEET = 300;
 const PANEL = 360;
 const WRITE = 680 + 48 + 236 + 48;

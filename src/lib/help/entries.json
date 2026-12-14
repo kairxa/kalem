@@ -603,7 +603,7 @@
   "en": {
    "q": "Is there a step-by-step way to plan?",
    "a": "Yes. Open the Plan for seven steps, from One sentence to Scene notes. Each answer becomes part of your real book. Switch between Grid and Plan at the top of the Plot view, or press P.",
-   "where": "Plot view: Grid · Plan; or Or start with one sentence",
+   "where": "Plot: Grid · Plan · Timeline; or Or start with one sentence",
    "keys": "P",
    "android": {
     "a": "Open Plan from Contents on a phone, or from the bottom bar on a tablet, for seven steps from One sentence to Scene notes.",
@@ -613,7 +613,7 @@
   "id": {
    "q": "Ada cara merencana langkah demi langkah?",
    "a": "Ada. Buka Rencana untuk tujuh langkah, dari Satu kalimat sampai Catatan adegan. Setiap jawaban menjadi bagian bukumu yang sebenarnya. Pindah antara Tabel dan Rencana di atas tampilan Alur, atau tekan P.",
-   "where": "Tampilan Alur: Tabel · Rencana; atau Atau mulai dari satu kalimat",
+   "where": "Alur: Tabel · Rencana · Lini masa; atau Atau mulai dari satu kalimat",
    "keys": "P",
    "android": {
     "a": "Buka Rencana dari Daftar Isi di ponsel, atau dari bilah bawah di tablet, untuk tujuh langkah dari Satu kalimat sampai Catatan adegan.",
@@ -628,7 +628,7 @@
   "en": {
    "q": "How do I see when things happen in my story?",
    "a": "Open the Timeline. Pick a slip and set its year, month, day, and time in the Margin, or type a date like 14 August 1989 or ~1920 when you add one, and scenes line up by story time, lane by plotline. Lifespans show each character's age, and a red pencil query flags anyone who appears after the Codex says they died.",
-   "where": "Left edge: Timeline",
+   "where": "Plot: Grid · Plan · Timeline",
    "keys": "Ctrl Shift T",
    "android": {
     "a": "Open the Timeline from the bottom bar. On a phone the scenes run down a rail by story time; tap one to set its year, month, day, and time in the sheet. On a tablet, the Margin slides in from the right, and close markers on the Horizon gather under a numbered button that opens a picker.",
@@ -638,7 +638,7 @@
   "id": {
    "q": "Bagaimana melihat kapan kejadian di ceritaku terjadi?",
    "a": "Buka Lini masa. Pilih slip lalu atur tahun, bulan, tanggal, dan jamnya di Margin, atau ketik tanggal seperti 14 Agustus 1989 atau ~1920 saat menambahkannya, dan adegan berjajar menurut waktu cerita, satu lajur per jalur cerita. Rentang hidup menunjukkan umur tiap tokoh, dan catatan pensil merah menandai tokoh yang muncul sesudah Kodeks mencatatnya wafat.",
-   "where": "Tepi kiri: Lini masa",
+   "where": "Alur: Tabel · Rencana · Lini masa",
    "keys": "Ctrl Shift T",
    "android": {
     "a": "Buka Lini masa dari bilah bawah. Di ponsel, adegan berjajar di rel menurut waktu cerita; ketuk salah satunya untuk mengatur tahun, bulan, tanggal, dan jamnya di lembar bawah. Di tablet, Margin muncul dari kanan, dan penanda yang berdekatan di Cakrawala menyatu ke tombol bernomor untuk membuka daftar pilihan.",

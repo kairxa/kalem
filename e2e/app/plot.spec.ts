@@ -6,7 +6,7 @@ import { t } from '../helpers/i18n';
 import { appCalls, callsSince, diffLines, ipcMark, mock, nodeIn, waitForIpc } from '../helpers/ipc';
 import { card, cardTitles, cell, cellByKey, column, columnHeader, columns, dragCard, diskText, gridCards, manuscriptFiles, openPlot, orderLine, plotBlock, rootId, rows, tid, kalemYaml, WRITE_COMMANDS } from '../helpers/plot';
 import { optionsOf, pickOption } from '../helpers/select';
-import { createScene, digits, frames, markedSection, openDetails, openEntry, openScene, openSample, openSettings, pointerDrag, showView, ui } from '../helpers/ui';
+import { createScene, digits, frames, openDetails, openEntry, openScene, openSample, openSettings, pointerDrag, showView, ui } from '../helpers/ui';
 
 test.use({ mockConfig: { seed: 'plot', settings: { hintsSeen: ['bubble'] } }, viewport: { width: 1440, height: 1500 } });
 
@@ -88,24 +88,24 @@ test.describe('the view (#8)', () => {
   test('Ctrl+5 and the tab open the Plot view; the grid shows the whole manuscript', async ({ page }) => {
     const u = await openSample(page);
     await page.keyboard.press('Control+5');
-    await expect(u.viewTab('plot')).toHaveAttribute('aria-selected', 'true');
+    await expect(u.spineRoom('plot')).toHaveAttribute('aria-current', 'page');
     await expect(u.app).toHaveAttribute('data-view', 'plot');
     await expect(tid(page, 'plot-view')).toHaveAttribute('data-order', 'manuscript');
-    await u.viewTab('write').click();
+    await u.spineRoom('write').click();
     await expect(u.app).toHaveAttribute('data-view', 'write');
-    await u.viewTab('plot').click();
+    await u.spineRoom('plot').click();
     await expect(u.app).toHaveAttribute('data-view', 'plot');
     await expect(tid(page, 'plot-grid')).toBeVisible();
     await page.keyboard.press('Control+Backslash');
     await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(await markedSection(page)).toBe('manuscript');
+    await expect(u.spineRoom('plot')).toHaveAttribute('aria-current', 'page');
     await page.keyboard.press('Control+Backslash');
     await u.spineTile('codex').click();
     await openEntry(page, 'Tokio');
     await page.keyboard.press('Control+5');
     await page.keyboard.press('Control+Backslash');
     await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(await markedSection(page)).toBe('manuscript');
+    await expect(u.spineRoom('plot')).toHaveAttribute('aria-current', 'page');
   });
 
   test('Ctrl+1 and back keeps the editor\'s undo (M2 #14)', async ({ page }) => {

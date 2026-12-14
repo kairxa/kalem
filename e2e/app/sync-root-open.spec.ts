@@ -15,6 +15,7 @@ for (const lang of ['en', 'id'] as const) {
       await expect(toast).toBeVisible();
       await toast.getByTestId('toast-dismiss').click();
       await expect(toast).toHaveCount(0);
+      await u.projectMenuOpen.click();
       await u.projectClose.click();
       await u.recent(SAMPLE_TITLE).click();
       await expect(u.tree).toBeVisible();

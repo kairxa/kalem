@@ -17,7 +17,7 @@ test.describe('Codex Family tree & Pin-board (Issue #29 Slice 2)', () => {
     await castTab.focus();
     await page.keyboard.press('ArrowRight');
     await expect(familyTab).toBeFocused();
-    await expect(familyTab).toHaveAttribute('aria-selected', 'true');
+    await expect(familyTab).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('family-tree-view')).toBeVisible();
 
     await page.keyboard.press('ArrowRight');

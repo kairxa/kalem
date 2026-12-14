@@ -2,14 +2,14 @@ import type { Page } from '@playwright/test';
 
 import { SAMPLE_TITLE } from '../../src/dev/mock-backend';
 import { expect, test } from '../fixtures';
-import { gotoWelcome, settled } from '../helpers/ui';
+import { gotoWelcome, openTimeline, settled } from '../helpers/ui';
 
 async function openSampleTimeline(page: Page) {
   const u = await gotoWelcome(page);
   await u.recent(SAMPLE_TITLE).click();
   await expect(u.welcome).toBeHidden();
   await settled(page);
-  await page.getByTestId('spine-timeline').click();
+  await openTimeline(page);
   await expect(page.getByTestId('timeline-view')).toBeVisible();
   await expect(page.getByTestId('timeline-slip').first()).toBeVisible();
   await settled(page);

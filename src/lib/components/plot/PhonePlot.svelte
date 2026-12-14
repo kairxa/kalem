@@ -51,6 +51,7 @@
     onstructure,
     oneditstructure,
     onplan,
+    ontimeline,
     onarm,
     onplace,
     onselect,
@@ -73,6 +74,7 @@
     onstructure: (value: string) => void;
     oneditstructure: () => void;
     onplan: () => void;
+    ontimeline?: () => void;
     onarm: (beat: string) => void;
     onplace: (beat: string, scene: string) => void;
     onselect: (id: string | null) => void;
@@ -352,7 +354,7 @@
         {/if}
       </div>
       <div class="p-rooms">
-        <PlanSwitch room="grid" onswitch={onplan} />
+        <PlanSwitch room="grid" onswitch={onplan} {ontimeline} />
         <button
           type="button"
           class="p-help"
@@ -701,7 +703,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 4px 8px;
     min-width: 0;
   }
   .kicker {
@@ -730,7 +733,9 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    flex: none;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
   }
   .p-help {
     position: relative;

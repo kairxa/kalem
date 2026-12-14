@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
-export const STARTUP_LAST = { name: 'Storyboard Canvas + Open-Book Pages & Margin Hybrid', bytes: 1_274_880 } as const;
+export const STARTUP_LAST = { name: 'Publish + Utsuwa UX Batch 1 (Unified Spine & Room Headers)', bytes: 1_295_020 } as const;
 export const STARTUP_JUMP = 16_384;
 export const PLAIN_STARTUP_BEFORE_M9B = 1_064_846;
 export const AI_STARTUP_SLACK = 4_096;

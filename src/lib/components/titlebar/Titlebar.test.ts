@@ -107,31 +107,23 @@ describe('Titlebar', () => {
     update.status = null;
   });
 
-  it('five view tabs (M7a: Plot after History), each with its Ctrl+n; a click asks for its view', async () => {
-    const onview = vi.fn();
+  it('pure Book Header: no center view tabs; Book Title menu holds Close project; direct Help button opens Help', async () => {
+    const onhelp = vi.fn();
     const { project } = await import('../../stores/project.svelte');
-    project.info = { id: 'p1', title: 'T', root: '/p' } as typeof project.info;
-    render(Titlebar, { onview });
-    const tabs = [...screen.getByTestId('view-tabs').querySelectorAll<HTMLElement>('[role="tab"]')];
-    expect(tabs.map((x) => x.dataset.testid)).toEqual(['view-tab-write', 'view-tab-corkboard', 'view-tab-outliner', 'view-tab-history', 'view-tab-plot']);
-    expect(tabs.map((x) => x.getAttribute('aria-keyshortcuts'))).toEqual(['Control+1', 'Control+2', 'Control+3', 'Control+4', 'Control+5']);
-    expect(tabs.map((x) => x.title)).toEqual(['Write (Ctrl 1)', 'Corkboard (Ctrl 2)', 'Outliner (Ctrl 3)', 'History (Ctrl 4)', 'Plot (Ctrl 5)']);
-    expect(tabs[4].textContent).toBe('PlotCtrl 5');
-    await fireEvent.click(tabs[4]);
-    expect(onview).toHaveBeenCalledWith('plot');
-    ui.view = 'plot';
-    await tick();
-    expect(tabs[4].getAttribute('aria-selected')).toBe('true');
-    expect(tabs[4].tabIndex).toBe(0);
-    ui.view = 'plan';
-    await tick();
-    expect(tabs.map((x) => x.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false', 'false', 'true']);
-    expect(tabs[4].tabIndex).toBe(0);
-    ui.view = 'plot';
-    await tick();
+    project.info = { id: 'p1', title: 'Lantern Ferry', root: '/p' } as typeof project.info;
+    render(Titlebar, { onhelp });
+    expect(screen.queryByTestId('view-tabs')).toBeNull();
+    const menuBtn = screen.getByTestId('project-menu-open');
+    expect(menuBtn.hasAttribute('data-tauri-drag-region')).toBe(false);
+    await fireEvent.click(menuBtn);
+    expect(screen.getByTestId('project-close')).toBeTruthy();
+    const helpBtn = screen.getByTestId('help-open');
+    expect(helpBtn.getAttribute('aria-keyshortcuts')).toBe('F1');
+    await fireEvent.click(helpBtn);
+    expect(onhelp).toHaveBeenCalledOnce();
     setLocale('id');
     await tick();
-    expect(tabs[4].textContent).toBe('AlurCtrl 5');
+    expect(helpBtn.getAttribute('aria-label')).toBe('Bantuan');
     project.info = null;
   });
 
@@ -224,7 +216,7 @@ describe('the Sync pill slot (Sync E4 3a-1, A2)', () => {
 
     const release = ui.acquireViewModal();
     await tick();
-    expect(screen.getByTestId('view-tabs').inert).toBe(true);
+    expect(screen.getByTestId('project-menu-open').inert).toBe(true);
     expect(screen.getByTestId('compile-open').inert).toBe(true);
     expect(screen.getByTestId('settings-open').inert).toBe(true);
     for (const id of ['window-min', 'window-max', 'window-close']) {
@@ -236,7 +228,7 @@ describe('the Sync pill slot (Sync E4 3a-1, A2)', () => {
     }
     release();
     await tick();
-    expect(screen.getByTestId('view-tabs').inert).toBe(false);
+    expect(screen.getByTestId('project-menu-open').inert).toBe(false);
     expect(screen.getByTestId('compile-open').inert).toBe(false);
     expect(screen.getByTestId('settings-open').inert).toBe(false);
     for (const id of ['window-min', 'window-max', 'window-close']) {
@@ -264,7 +256,7 @@ describe('the Sync pill slot (Sync E4 3a-1, A2)', () => {
     ui.settingsOpen = true;
     const releaseModal = ui.acquireViewModal();
     await tick();
-    expect(screen.getByTestId('view-tabs').inert).toBe(true);
+    expect(screen.getByTestId('project-menu-open').inert).toBe(true);
     expect(screen.getByTestId('compile-open').inert).toBe(true);
     expect(screen.getByTestId('settings-open').inert).toBe(false);
 

@@ -326,18 +326,15 @@ test.describe('the Research section of Contents (#14)', () => {
   });
 });
 
-test.describe('the spine tile (#14)', () => {
-  test('sits between Codex and Collections and opens Contents scrolled to the section', async ({ page }) => {
+test.describe('the contents jump button (#14)', () => {
+  test('sits between Codex and Collections and scrolls Contents to the section', async ({ page }) => {
     const u = await openSample(page);
-    const tiles = await page.locator('[data-testid^="spine-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    const i = tiles.indexOf('spine-research');
+    const tiles = await page.locator('[data-testid^="contents-jump-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    const i = tiles.indexOf('contents-jump-research');
     expect(i).toBeGreaterThan(-1);
-    expect(tiles[i - 1]).toBe('spine-codex');
-    expect(tiles[i + 1]).toBe('spine-collections');
-    await u.contentsToggle.click();
-    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(tiles[i - 1]).toBe('contents-jump-codex');
+    expect(tiles[i + 1]).toBe('contents-jump-collections');
     await u.spineResearch.click();
-    await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(u.research.section).toBeInViewport();
   });
 });

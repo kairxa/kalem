@@ -31,7 +31,8 @@ async function openTimeline(page: Page) {
   await u.recent(SAMPLE_TITLE).click();
   await expect(u.welcome).toBeHidden();
   await settled(page);
-  await page.getByTestId('spine-timeline').click();
+  await page.getByTestId('spine-plot').click();
+  await page.getByTestId('plot-timeline').click();
   await expect(page.getByTestId('timeline-view')).toBeVisible();
   await expect(page.getByTestId('timeline-slip').first()).toBeVisible();
   await settled(page);
@@ -263,7 +264,8 @@ test.describe('Issue #30: Timeline empty (Dark)', () => {
     await u.welcomeCreate.click();
     await expect(u.welcome).toBeHidden();
     await settled(page);
-    await page.getByTestId('spine-timeline').click();
+    await page.getByTestId('spine-plot').click();
+  await page.getByTestId('plot-timeline').click();
     await expect(page.getByTestId('timeline-empty')).toBeVisible();
     await capture(page, 'timeline-30-empty-dark');
     expect(await axe(page, ROOM), 'empty timeline axe').toEqual([]);

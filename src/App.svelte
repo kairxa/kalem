@@ -38,7 +38,9 @@
   import { search } from './lib/stores/search.svelte';
   import { settings } from './lib/stores/settings.svelte';
   import { themes } from './lib/stores/themes.svelte';
-  import { matchGlobalShortcut } from './lib/app/shortcuts';
+  import { dispatchRoom, isEditableTarget, isLocalQuestionOwner, leaveCodexEntry, rememberActiveScene, resetLastScene, syncRoomSubs } from './lib/app/navigation';
+  import { matchGlobalShortcut, type GlobalShortcut } from './lib/app/shortcuts';
+  import type { Room } from './lib/stores/spine';
   import { ui, type SettingsPage, type TabView } from './lib/stores/ui.svelte';
   import Corkboard from './views/Corkboard.svelte';
   import Outliner from './views/Outliner.svelte';
@@ -235,11 +237,21 @@
     ui.snapshotOpen || !!collections.editing || !!ui.templatePicker || ui.compileOpen || ui.publishOpen || !!ui.confirm || ui.importOpen || clip.open || !!revision.compare || !!ui.familyPanel || ui.reportOpen || !!ui.codexKindSheet || ui.hasViewModal;
   const modal = () => ui.settingsOpen || nonSettingsModal();
 
+  $effect(() => {
+    void project.session;
+    resetLastScene();
+  });
+  $effect(() => {
+    rememberActiveScene();
+    syncRoomSubs();
+  });
+
   async function showView(view: TabView) {
     if (!project.info || modal() || ui.focus) return;
     if (mobile.notYetView) mobile.closeNotYet();
     if (ui.view !== view) editorSession.cancelHeldInput();
     if (view === 'plot') {
+      ui.plotSub = 'plot';
       ui.view = 'plot';
       ui.plotShowSeq++;
       return;
@@ -249,10 +261,21 @@
       return;
     }
     if (view !== 'write') return board.show(view);
+    if (await leaveCodexEntry()) {
+      await tick();
+      editorSession.focus();
+      return;
+    }
     if (ui.view === 'write') return;
     ui.view = 'write';
     await tick();
     editorSession.focus();
+  }
+
+  function openRoom(room: Room) {
+    if (!project.info || modal() || ui.focus) return;
+    if (mobile.notYetView) mobile.closeNotYet();
+    void dispatchRoom(room, { showView, openTimeline });
   }
 
   async function setFocus(on: boolean) {
@@ -381,41 +404,35 @@
     }
   }
 
+  function handleQuestionHelp(e: KeyboardEvent): void {
+    if (e.defaultPrevented || nonSettingsModal() || isEditableTarget(e.target) || isLocalQuestionOwner()) return;
+    e.preventDefault();
+    showSettingsPage('help');
+  }
+
+  function runShortcut(s: GlobalShortcut): void {
+    if (s.kind === 'view') void showView(s.view);
+    else if (s.kind === 'help') showSettingsPage('help');
+    else if (s.kind === 'snapshot') openSnapshot();
+    else if (s.kind === 'search') openSearch();
+    else if (s.kind === 'timeline') openTimeline();
+    else if (s.kind === 'focus') void setFocus(!ui.focus);
+    else if (s.kind === 'settings') openSettings();
+    else if (s.kind === 'save') void editorSession.flushAll();
+    else if (s.kind === 'perf') ui.perfOverlay = !ui.perfOverlay;
+  }
+
   function onkeydown(e: KeyboardEvent) {
     if (isImeKey(e)) return;
     const s = matchGlobalShortcut(e, DEBUG);
     if (!s) return;
+    if (s.kind === 'help' && s.via === 'question') return handleQuestionHelp(e);
     if (nonSettingsModal() && s.modalBlocked) return e.preventDefault();
     if (ui.settingsOpen && s.settingsBlocked) return e.preventDefault();
     if (s.kind === 'contents') return toggleContentsFromShortcut(e);
     if (s.kind === 'escape') return handleEscapeShortcut(e);
     e.preventDefault();
-    switch (s.kind) {
-      case 'view':
-        void showView(s.view);
-        break;
-      case 'snapshot':
-        openSnapshot();
-        break;
-      case 'search':
-        openSearch();
-        break;
-      case 'timeline':
-        openTimeline();
-        break;
-      case 'focus':
-        void setFocus(!ui.focus);
-        break;
-      case 'settings':
-        openSettings();
-        break;
-      case 'save':
-        void editorSession.flushAll();
-        break;
-      case 'perf':
-        ui.perfOverlay = !ui.perfOverlay;
-        break;
-    }
+    runShortcut(s);
   }
 
   function giveKeysToView() {
@@ -544,14 +561,14 @@
   data-testid="app"
 >
   {#if !mobile.isCompact}
-    <Titlebar {closeSettings} onsettings={openSettings} onfocus={() => void setFocus(!ui.focus)} onview={(v) => void showView(v)} oncompile={openCompile} />
+    <Titlebar {closeSettings} onsettings={openSettings} onhelp={() => showSettingsPage('help')} onfocus={() => void setFocus(!ui.focus)} oncompile={openCompile} />
   {/if}
   {#if capabilities.banner}
     <capabilities.banner inert={modal()} hidden={focus} />
   {/if}
   <div class="main">
     {#if project.info && !mobile.isCompact}
-      <Spine onhistory={() => void showView('history')} ontimeline={openTimeline} />
+      <Spine inert={modal()} onroom={(r) => void openRoom(r)} />
       <nav class="drawer" id="contents" aria-label={t('binder.contents')} data-testid="contents" data-chrome="contents" inert={!contentsOpen || focus}>
         <div class="drawer-in" class:away={search.open} inert={search.open} data-sortable-scroll use:contentsSection>
           <Binder onopen={() => editorSession.focus()} />

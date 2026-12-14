@@ -6,6 +6,8 @@
   import { mobile } from '../lib/mobile/hooks.svelte';
   import { familyCultures, names } from '../lib/stores/names.svelte';
   import { ui } from '../lib/stores/ui.svelte';
+  import CodexRoomHead from '../lib/components/codex/CodexRoomHead.svelte';
+  import { hasPendingSwitchFocus } from '../lib/components/ui/RoomSwitch.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
   import NameRow from '../lib/components/names/NameRow.svelte';
   import { clashAria, clashAskText, clashBadge, createFromName, cultureLabel, cultureName, nameClash, rowKeys } from '../lib/components/names/names';
@@ -39,9 +41,12 @@
   const canMix = $derived(familyCultures(names.info, filter.cultures).length >= 2);
 
   onMount(() => {
+    const keepSwitch = hasPendingSwitchFocus();
     void names.open().then(async () => {
       await tick();
-      document.querySelector<HTMLElement>('[data-testid="names-generate"]')?.focus({ preventScroll: true });
+      if (!keepSwitch && !document.activeElement?.closest('[data-switch-opt]')) {
+        document.querySelector<HTMLElement>('[data-testid="names-generate"]')?.focus({ preventScroll: true });
+      }
     });
   });
 
@@ -75,38 +80,28 @@
   <div class="scroller">
     <div class="sheet">
       <div class="col">
-        <div class="room-kicker kicker">
-          <button
-            class="kicker-btn"
-            data-testid="names-back-cast"
-            aria-label={t('codex.backToCast')}
-            title={t('codex.backToCast')}
-            onclick={() => (ui.view = 'codex')}
-          >
-            <span class="chev" aria-hidden="true">‹</span>{t('codex.title')}
-          </button>
-        </div>
-        <div class="head-row">
-          <h1 class="room-title" id="{uid}-title">{t('names.title')}</h1>
-          <span class="line-actions">
-            {#if names.shortlist.length}
-              <button
-                class="shortlist-jump"
-                data-testid="names-shortlist-jump"
-                onclick={() => {
-                  const target = shortEl?.querySelectorAll<HTMLElement>('[data-row]')[Math.min(shortStop, names.shortlist.length - 1)];
-                  (target ?? shortEl)?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
-                  target?.focus({ preventScroll: true });
-                }}
-              >
-                <Icon name="star" size={12} />{t('names.shortlist')} ({names.shortlist.length})
+        <CodexRoomHead active="names" title={t('names.title')} titleId="{uid}-title" flush>
+          {#snippet actions()}
+            <span class="line-actions">
+              {#if names.shortlist.length}
+                <button
+                  class="shortlist-jump"
+                  data-testid="names-shortlist-jump"
+                  onclick={() => {
+                    const target = shortEl?.querySelectorAll<HTMLElement>('[data-row]')[Math.min(shortStop, names.shortlist.length - 1)];
+                    (target ?? shortEl)?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+                    target?.focus({ preventScroll: true });
+                  }}
+                >
+                  <Icon name="star" size={12} />{t('names.shortlist')} ({names.shortlist.length})
+                </button>
+              {/if}
+              <button class="generate" data-testid="names-generate" disabled={names.loading} onclick={() => void names.generate()}>
+                <Icon name="dice" size={14} />{t('names.generate')}
               </button>
-            {/if}
-            <button class="generate" data-testid="names-generate" disabled={names.loading} onclick={() => void names.generate()}>
-              <Icon name="dice" size={14} />{t('names.generate')}
-            </button>
-          </span>
-        </div>
+            </span>
+          {/snippet}
+        </CodexRoomHead>
 
         <div class="filters">
           <div class="cultures" role="group" aria-label={t('names.cultures')} title={filter.cultures.length ? undefined : t('names.culturesAll')}>
@@ -313,49 +308,6 @@
   .panel {
     position: sticky;
     top: var(--room-top);
-  }
-  .kicker {
-    color: var(--kaki);
-  }
-  .kicker-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font: inherit;
-    letter-spacing: inherit;
-    text-transform: inherit;
-    color: inherit;
-    padding: 2px 6px;
-    margin: -2px -6px -2px -16px;
-    border-radius: var(--radius-sm);
-  }
-  :global(html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'])) .kicker-btn {
-    margin-left: -6px;
-  }
-  .kicker-btn .chev {
-    font-size: 14px;
-    line-height: 1;
-    opacity: 0.72;
-  }
-  .kicker-btn:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-  .kicker-btn:focus-visible {
-    outline: var(--focus-ring-width) solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-  .head-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px 16px;
-    margin-bottom: 18px;
-  }
-  h1 {
-    margin-bottom: 0;
-    text-wrap: balance;
   }
   .filters {
     display: flex;

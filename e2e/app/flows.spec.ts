@@ -358,6 +358,7 @@ test.describe('data safety', () => {
     await mock.busy(page, Infinity);
     await u.editor.click();
     await page.keyboard.type(' Teks terkunci.');
+    await u.projectMenuOpen.click();
     await u.projectClose.click();
     await expect(u.welcome).toBeVisible({ timeout: 8000 });
     const disk = await mock.disk(page);

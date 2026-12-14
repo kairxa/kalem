@@ -75,7 +75,7 @@ async function auditTabletNamesTouch(page: Page) {
     const view = document.querySelector('[data-testid="names-view"]');
     if (!view) return { tooSmall: [{ label: 'names-view missing', width: 0, height: 0 }], overlaps: [] };
     const selector = [
-      '[data-testid="names-back-cast"]',
+      '[data-testid="codex-tab-cast"]',
       '[data-testid="names-culture-all"]',
       '[data-testid="names-culture"]',
       '[data-testid="names-gender"] label.opt',

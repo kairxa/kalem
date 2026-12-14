@@ -1,6 +1,6 @@
 # Cerita dalam waktu
 
-Bukumu punya dua urutan: urutan pembaca bertemu adegan, dan urutan kejadiannya. Lini masa menunjukkan urutan kedua. Buka lewat tombol Lini masa di tepi kiri jendela, atau tekan Ctrl+Shift+T.
+Bukumu punya dua urutan: urutan pembaca bertemu adegan, dan urutan kejadiannya. Lini masa menunjukkan urutan kedua. Buka Alur di tepi kiri lalu pilih Lini masa di bagian atas, atau tekan Ctrl+Shift+T.
 
 Pilih sebuah slip dan atur tanggalnya di Margin: tahun, bulan, tanggal, dan jam kalau perlu, dibaca dalam kalendermu, lalu seberapa tepat tanggal itu (hari, bulan, atau tahun) dan Kira-kira kalau kamu hanya tahu perkiraannya. Di tempat kamu mengetik tanggal, misalnya saat menambah peristiwa, tulis seperti kamu mengucapkannya: 14 Agustus 1989, Agu 1989, 1989, atau ~1920. Kalem menyimpan setiap tanggal sekali, dalam satu bentuk baku, jadi kamu bisa ganti kalender nanti tanpa ada yang bergeser di adeganmu. Pilih Masehi, era Jepang, Hijriah, Tionghoa, Ibrani, Buddha, Persia, hitungan Hari 1, Hari 2 yang sederhana, atau buat kalender sendiri dengan bulan, era, tahun kabisat, dan nama harinya.
 

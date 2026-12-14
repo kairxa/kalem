@@ -230,6 +230,7 @@ test.describe('every displayed date follows the UI language (P1 #19)', () => {
     await showView(page, 'history');
     await expect(u.versionDays.first()).toBeVisible();
     await grab('history');
+    await u.projectMenuOpen.click();
     await u.projectClose.click();
     await expect(u.welcome).toBeVisible();
     await grab('welcome');

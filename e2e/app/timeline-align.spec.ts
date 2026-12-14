@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { SAMPLE_TITLE } from '../../src/dev/mock-backend';
 import { expect, test } from '../fixtures';
 import { mock } from '../helpers/ipc';
-import { gotoWelcome, settled } from '../helpers/ui';
+import { gotoWelcome, openTimeline as openTimelineView, settled } from '../helpers/ui';
 
 const SIZES = [
   { width: 1440, height: 900 },
@@ -11,7 +11,7 @@ const SIZES = [
 ];
 
 async function openTimeline(page: Page) {
-  await page.getByTestId('spine-timeline').click();
+  await openTimelineView(page);
   await expect(page.getByTestId('timeline-view')).toBeVisible();
   await settled(page);
 }

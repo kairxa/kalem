@@ -266,7 +266,7 @@ test.describe('Bahasa Indonesia (M2)', () => {
   test.use({ locale: 'id-ID' });
   test('21 Indonesian corkboard', async ({ page }) => {
     await partBoard(page);
-    await expect(ui(page).viewTab('corkboard')).toContainText('Papan');
+    await expect(ui(page).boardSwitch('corkboard')).toContainText('Papan');
     await still(page);
     await shot(page, '21-id-corkboard');
   });

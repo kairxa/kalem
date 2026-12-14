@@ -10,32 +10,45 @@
   import { project } from '../../stores/project.svelte';
   import { clip, research } from '../../stores/research.svelte';
   import { revision } from '../../stores/revision.svelte';
-  import { ui, type SettingsPage, type TabView } from '../../stores/ui.svelte';
+  import { ui, type SettingsPage } from '../../stores/ui.svelte';
   import { capabilities } from '../../sync/capabilities.svelte';
   import { publishHooks } from '../../publish/hooks';
-  import RowMenu from '../binder/RowMenu.svelte';
+  import RowMenu, { type MenuItem } from '../binder/RowMenu.svelte';
   import RevisionPill from '../revision/RevisionPill.svelte';
   import Icon from '../ui/Icon.svelte';
   import { update } from '../../update/update.svelte';
   import { appWindow } from './window';
-  import { ariaKeys, isMobileOs, os } from '../../platform';
+  import { isMobileOs, os } from '../../platform';
+
   const FORMAT_MENU: readonly FormatGroup[] = ['format', 'insert', 'review'];
 
   let {
     onsettings,
+    onhelp,
     onfocus,
-    onview,
     oncompile,
     closeSettings,
-  }: { onsettings?: (page?: SettingsPage) => void; onfocus?: () => void; onview?: (view: TabView) => void; oncompile?: () => void; closeSettings?: (target: HTMLElement) => Promise<void> } = $props();
+  }: {
+    onsettings?: (page?: SettingsPage) => void;
+    onhelp?: () => void;
+    onfocus?: () => void;
+    oncompile?: () => void;
+    closeSettings?: (target: HTMLElement) => Promise<void>;
+  } = $props();
 
   const formatShown = $derived(!!project.info && ui.view === 'write' && !!editorSession.activeId && !ui.focus);
   const sceneAt = $derived(formatShown && (!wideDesk.matches || deskRoom.tight) && editorSession.activeId ? binder.find(editorSession.activeId) : null);
   const revInBar = $derived(sceneAt?.node.kind === 'doc');
   let formatOpen = $state(false);
   let formatBtn = $state<HTMLButtonElement>();
+  let projectMenuOpen = $state(false);
+  let projectBtn = $state<HTMLButtonElement>();
+
   $effect(() => {
     if (!formatShown) formatOpen = false;
+  });
+  $effect(() => {
+    if (!project.info || ui.focus || otherModal) projectMenuOpen = false;
   });
 
   function onGear(e: MouseEvent) {
@@ -47,22 +60,23 @@
     onsettings?.(update.ready && !ui.settingsOpen ? 'about' : undefined);
   }
 
-  const TABS: { view: TabView; label: MessageKey; key: MessageKey; aria: string }[] = [
-    { view: 'write', label: 'view.write', key: 'view.writeKey', aria: ariaKeys('Control+1') },
-    { view: 'corkboard', label: 'view.corkboard', key: 'view.corkboardKey', aria: ariaKeys('Control+2') },
-    { view: 'outliner', label: 'view.outliner', key: 'view.outlinerKey', aria: ariaKeys('Control+3') },
-    { view: 'history', label: 'view.history', key: 'view.historyKey', aria: ariaKeys('Control+4') },
-    { view: 'plot', label: 'view.plot', key: 'view.plotKey', aria: ariaKeys('Control+5') },
-  ];
-
-  function onTabKey(e: KeyboardEvent, i: number) {
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (!step || ui.settingsOpen) return;
-    e.preventDefault();
-    const next = TABS[(i + step + TABS.length) % TABS.length];
-    onview?.(next.view);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="view-tab-${next.view}"]`)?.focus());
+  function onHelp(e: MouseEvent) {
+    if (otherModal) return;
+    if (ui.settingsOpen && ui.settingsPage === 'help' && closeSettings) {
+      void closeSettings(e.currentTarget as HTMLElement);
+      return;
+    }
+    onhelp?.();
   }
+
+  const projectMenuItems = (): MenuItem[] => [
+    {
+      id: 'close',
+      label: t('project.close'),
+      testid: 'project-close',
+      run: () => void project.close(),
+    },
+  ];
 
   const otherModal = $derived(
     ui.snapshotOpen ||
@@ -95,8 +109,6 @@
     action();
   }
 
-  const tabView = $derived(ui.view === 'plan' ? 'plot' : ui.view);
-  const tabStop = $derived(TABS.some((x) => x.view === tabView) ? tabView : TABS[0].view);
   const win = appWindow();
   const active = $derived(editorSession.active);
   let maximized = $state(false);
@@ -153,7 +165,36 @@
       {/if}
       {#if project.info}
         <div class="crumb" data-tauri-drag-region="deep" data-testid="crumb">
-          <strong title={project.info.title}>{project.info.title}</strong>
+          <span class="menu-wrap book-wrap">
+            <button
+              type="button"
+              class="book-menu-btn"
+              bind:this={projectBtn}
+              data-testid="project-menu-open"
+              inert={otherModal}
+              tabindex={ui.settingsOpen ? -1 : undefined}
+              title={project.info.title}
+              aria-label="{project.info.title} — {t('project.menu')}"
+              aria-haspopup="menu"
+              aria-expanded={projectMenuOpen}
+              onmousedown={keepSheetFocus}
+              onclick={(e) => void runTool(e, () => (projectMenuOpen = !projectMenuOpen))}
+            >
+              <strong>{project.info.title}</strong><Icon name="chev" size={10} class="book-chev" />
+            </button>
+            {#if projectMenuOpen}
+              <RowMenu
+                align="left"
+                label={t('project.menu')}
+                testid="project-menu"
+                items={projectMenuItems()}
+                onclose={() => {
+                  projectMenuOpen = false;
+                  projectBtn?.focus();
+                }}
+              />
+            {/if}
+          </span>
           {#if ui.view === 'codex'}
             {@const codexCrumb = ui.codexTab === 'family' ? t('codex.tab.family') : ui.codexTab === 'pinboard' ? t('codex.tab.pinboard') : t('codex.browseTitle')}
             <span class="sep"></span>
@@ -186,26 +227,6 @@
         </div>
       {/if}
     </div>
-    {#if project.info}
-      <div class="tabs" role="tablist" aria-label={t('view.switch')} data-testid="view-tabs" inert={otherModal}>
-        {#each TABS as tab, i (tab.view)}
-          <button
-            class="tab"
-            role="tab"
-            aria-selected={tabView === tab.view}
-            tabindex={!ui.settingsOpen && tabStop === tab.view ? 0 : -1}
-            data-testid="view-tab-{tab.view}"
-            aria-keyshortcuts={tab.aria}
-            title="{t(tab.label)} ({t(tab.key)})"
-            onmousedown={keepSheetFocus}
-            onclick={(e) => void runTool(e, () => onview?.(tab.view))}
-            onkeydown={(e) => onTabKey(e, i)}
-          >
-            {t(tab.label)}<kbd aria-hidden="true">{t(tab.key)}</kbd>
-          </button>
-        {/each}
-      </div>
-    {/if}
     <div class="tools" class:has-rev={revInBar}>
       {#if sceneAt && sceneAt.node.kind === 'doc'}
         <span class="rev"><RevisionPill testid="titlebar-revision" scene={!sceneAt.inTrash} inert={otherModal}
@@ -263,18 +284,6 @@
       {/if}
       {#if project.info}
         <button
-          class="tb-btn close-project"
-          data-testid="project-close"
-          inert={otherModal}
-          tabindex={ui.settingsOpen ? -1 : undefined}
-          title={t('project.close')}
-          aria-label={t('project.close')}
-          onmousedown={keepSheetFocus}
-          onclick={(e) => void runTool(e, () => void project.close())}
-        >
-          <span class="txt">{t('project.close')}</span><span class="ico" aria-hidden="true"><Icon name="leave" size={14} /></span>
-        </button>
-        <button
           class="tb-icon"
           data-testid="focus-toggle"
           inert={otherModal}
@@ -288,6 +297,21 @@
           <Icon name="focus" size={15} />
         </button>
       {/if}
+      <button
+        class="tb-icon"
+        data-testid="help-open"
+        inert={otherModal}
+        tabindex={ui.settingsOpen ? -1 : undefined}
+        title={t('help.openKey')}
+        aria-label={t('help.open')}
+        aria-keyshortcuts="F1"
+        aria-haspopup="dialog"
+        aria-expanded={ui.settingsOpen && ui.settingsPage === 'help'}
+        onmousedown={keepSheetFocus}
+        onclick={onHelp}
+      >
+        <Icon name="help" size={15} />
+      </button>
       <button
         class="tb-icon"
         data-testid="settings-open"
@@ -345,23 +369,18 @@
       background-color 0.45s var(--ease),
       border-color 0.45s var(--ease);
   }
-  .titlebar:has(> .wc) {
-    --wc-room: calc(3 * 46px + 3px);
-  }
   .lead {
     flex: 1;
     min-width: 0;
     height: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
-    grid-template-rows: 100%;
-    column-gap: 16px;
+    display: flex;
     align-items: center;
-    margin-right: calc(-1 * var(--wc-room, 0px));
+    justify-content: space-between;
+    gap: 12px;
     transition: opacity 0.45s var(--ease);
   }
   .titles {
-    grid-column: 1;
+    flex: 1;
     display: flex;
     align-items: baseline;
     min-width: 0;
@@ -425,26 +444,56 @@
     color: var(--ink-3);
     white-space: nowrap;
   }
-  .crumb strong,
-  .crumb .scene {
-    align-self: baseline;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .crumb:has(:global([data-testid='sync-state'])) {
     align-items: baseline;
   }
   .crumb:has(:global([data-testid='sync-state'])) .save {
     align-items: baseline;
   }
+  .book-wrap {
+    align-self: baseline;
+    align-items: baseline;
+    min-width: 0;
+    flex: 0 2 auto;
+  }
+  .book-menu-btn {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 3px 6px;
+    border-radius: var(--radius-btn);
+    color: var(--ink-2);
+    transition:
+      background-color 0.16s var(--ease),
+      color 0.16s var(--ease);
+  }
+  .book-menu-btn:hover,
+  .book-menu-btn[aria-expanded='true'] {
+    background: var(--bg-hover);
+    color: var(--ink);
+  }
+  .book-menu-btn strong {
+    font-weight: 500;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .book-menu-btn :global(.book-chev) {
+    align-self: center;
+    flex: none;
+    color: var(--ink-3);
+    transform: rotate(90deg);
+  }
+  .crumb .scene {
+    align-self: baseline;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .crumb:has(:global([data-testid='sync-state'])) .scene {
     min-width: 40px;
-  }
-  .crumb strong {
-    font-weight: 500;
-    color: var(--ink-2);
-    flex-shrink: 2;
   }
   .sep {
     align-self: center;
@@ -479,62 +528,12 @@
   .save[data-state='unsaved'] i {
     background: var(--shu);
   }
-  .tabs {
-    grid-column: 2;
-    display: flex;
-    gap: 4px;
-    height: 100%;
-  }
-  .tab {
-    height: 100%;
-    padding: 0 14px;
-    font-size: 13px;
-    color: var(--ink-3);
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .tab kbd {
-    font-family: var(--sans);
-    font-size: 12px;
-    color: var(--ink-3);
-    opacity: 0;
-    transition: opacity 0.2s;
-  }
-  .tabs:hover .tab kbd,
-  .tab:focus-visible kbd {
-    opacity: 0.9;
-  }
-  .tab:hover {
-    color: var(--ink-2);
-  }
-  .tab[aria-selected='true'] {
-    color: var(--ink);
-  }
-  .tab[aria-selected='true']::after {
-    content: '';
-    position: absolute;
-    left: 14px;
-    right: 14px;
-    bottom: -1px;
-    height: 1px;
-    background: var(--akari);
-  }
-  .tab:focus-visible {
-    outline: var(--focus-ring-width) solid var(--focus-ring);
-    outline-offset: -4px;
-    border-radius: var(--radius-btn);
-  }
   .rev {
     display: flex;
     margin-right: 6px;
   }
   .tools {
-    grid-column: 3;
     flex: none;
-    margin-left: auto;
-    margin-right: var(--wc-room, 0px);
     display: flex;
     align-items: center;
     gap: 2px;
@@ -570,9 +569,6 @@
     position: relative;
     display: flex;
   }
-  .close-project .ico {
-    display: none;
-  }
   .tb-btn:hover,
   .tb-icon:hover,
   .tb-icon[aria-expanded='true'] {
@@ -580,6 +576,7 @@
     color: var(--ink);
   }
   .wc {
+    flex: none;
     display: flex;
     height: 100%;
     transition: opacity 0.3s var(--ease);
@@ -634,81 +631,7 @@
   :global([data-focus='true']) .wc:focus-within {
     opacity: 1;
   }
-  @media (max-width: 1600px) {
-    .tab kbd {
-      display: none;
-    }
-  }
-  @media (min-width: 941px) and (max-width: 1400px) {
-    :global(html[data-platform='mac']) .crumb strong {
-      flex-shrink: 3;
-    }
-    :global(html[data-platform='mac']) .crumb .scene {
-      min-width: 104px;
-    }
-  }
-  @media (max-width: 1400px) {
-    .tools.has-rev .compile,
-    .tools.has-rev .close-project {
-      width: 30px;
-      height: 26px;
-      padding: 0;
-      margin-right: 0;
-      display: grid;
-      place-items: center;
-      border-radius: var(--radius-btn);
-    }
-    .tools.has-rev .compile .txt,
-    .tools.has-rev .close-project .txt {
-      display: none;
-    }
-    .tools.has-rev .close-project .ico {
-      display: grid;
-    }
-  }
-  @media (max-width: 1380px) {
-    :global(html[data-platform='mac']) .lead {
-      display: flex;
-      column-gap: 0;
-    }
-    :global(html[data-platform='mac']) .tabs {
-      flex: none;
-      margin-left: auto;
-    }
-  }
-  @media (max-width: 1340px) {
-    .lead {
-      display: flex;
-      column-gap: 0;
-      --wc-room: 0px;
-    }
-    .tabs {
-      flex: none;
-      margin-left: auto;
-    }
-    .close-project {
-      width: 30px;
-      height: 26px;
-      padding: 0;
-      margin-right: 0;
-      display: grid;
-      place-items: center;
-      border-radius: var(--radius-btn);
-    }
-    .close-project .txt {
-      display: none;
-    }
-    .close-project .ico {
-      display: grid;
-    }
-  }
-  @media (max-width: 1320px) {
-    .titles:has(.preview-pill) .crumb strong,
-    .titles:has(.preview-pill) .crumb .sep {
-      display: none;
-    }
-  }
-  @media (max-width: 1200px) {
+  @media (max-width: 1100px) {
     .compile {
       width: 30px;
       height: 26px;
@@ -722,81 +645,8 @@
       display: none;
     }
   }
-  @media (min-width: 1181px) {
-    .lead.has-rev {
-      display: flex;
-      column-gap: 0;
-      --wc-room: 0px;
-    }
-    .lead.has-rev .tabs {
-      flex: none;
-      gap: 0;
-      margin-left: 8px;
-    }
-    .lead.has-rev .tab {
-      padding: 0 9px;
-    }
-    .lead.has-rev .tab kbd {
-      display: none;
-    }
-    .lead.has-rev .tab[aria-selected='true']::after {
-      left: 9px;
-      right: 9px;
-    }
-  }
-  @media (max-width: 1180px) {
-    .titles:has(.preview-pill) .crumb strong,
-    .titles:has(.preview-pill) .crumb .sep {
-      display: none;
-    }
-    .titles:has(.preview-pill) .crumb,
-    .crumb:has(:global([data-testid='sync-state'])) {
-      gap: 6px;
-    }
-    .titles:has(.preview-pill) .crumb .scene {
-      min-width: 0;
-    }
-    .titles:has(.preview-pill) .crumb :global([data-testid='sync-state']),
-    .crumb:has(:global([data-testid='sync-state'])) :global([data-testid='sync-state']) {
-      min-width: 9px;
-      margin-left: 0;
-    }
-    .tabs {
-      flex: none;
-      gap: 0;
-      margin-left: 8px;
-    }
-    .tab {
-      padding: 0 9px;
-    }
-    .tab kbd {
-      display: none;
-    }
-    .tab[aria-selected='true']::after {
-      left: 9px;
-      right: 9px;
-    }
-  }
-  @media (max-width: 1100px) {
-    .lead.has-rev .titles:has(.alpha) .crumb:has(:global([data-testid='sync-state'])) strong,
-    .lead.has-rev .titles:has(.alpha) .crumb:has(:global([data-testid='sync-state'])) .sep {
-      display: none;
-    }
-  }
-  @media (max-width: 1012px) {
-    .lead.has-rev .crumb strong,
-    .lead.has-rev .crumb .sep {
-      display: none;
-    }
-  }
   @media (max-width: 980px) {
     .titles:has(.preview-pill) button.alpha {
-      display: none;
-    }
-  }
-  @media (max-width: 940px) {
-    .crumb strong,
-    .crumb .sep {
       display: none;
     }
   }
@@ -810,35 +660,16 @@
       display: none;
     }
   }
-  @media (max-width: 820px) {
-    .tab {
-      padding: 0 6px;
-      font-size: 12px;
-    }
-    .tab[aria-selected='true']::after {
-      left: 6px;
-      right: 6px;
-    }
-  }
   @media (max-width: 780px) {
-    .crumb:has(:global([data-testid='sync-state'])) .scene {
-      min-width: 0;
-    }
-  }
-  @media (max-width: 760px) {
-    .tab {
-      padding: 0 5px;
-    }
-    .tab[aria-selected='true']::after {
-      left: 5px;
-      right: 5px;
+    .crumb .sep,
+    .crumb .scene {
+      display: none;
     }
   }
   @media (prefers-reduced-motion: reduce) {
     .titlebar,
     .lead,
-    .wc,
-    .tab kbd {
+    .wc {
       transition: none;
     }
   }

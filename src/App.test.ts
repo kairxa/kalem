@@ -50,17 +50,19 @@ afterEach(() => {
 });
 
 describe('view switching (DoD 14)', () => {
-  it('Ctrl+1/2/3 switch Write, Corkboard, Outliner (also by key code), and the tabs follow', async () => {
+  it('Ctrl+1/2/3 switch Write, Corkboard, Outliner (also by key code), and the Spine room follows', async () => {
     await key({ key: '2', ctrlKey: true });
     expect(view()).toBe('corkboard');
     expect(document.querySelector('[data-testid="corkboard"]')?.getAttribute('data-scope')).toBe('folder:ch1');
-    expect(document.querySelector('[data-testid="view-tab-corkboard"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-testid="spine-board"]')?.getAttribute('aria-current')).toBe('page');
     await key({ key: '3', ctrlKey: true });
     expect(view()).toBe('outliner');
     expect(document.querySelector('[data-testid="outliner"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="spine-board"]')?.getAttribute('aria-current')).toBe('page');
     await key({ key: '&', code: 'Digit1', ctrlKey: true });
     expect(view()).toBe('write');
     expect(document.querySelector('[data-testid="write-view"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="spine-write"]')?.getAttribute('aria-current')).toBe('page');
   });
 
   it('ignores them while Settings is open and in focus mode', async () => {
@@ -95,15 +97,15 @@ describe('M7a: the Plot view', () => {
   });
   afterEach(() => settings.set('plotOrders', {}));
 
-  it('Ctrl+5 (and Digit5) opens it: the tab is selected, its own view, no binder_tree or doc_read', async () => {
+  it('Ctrl+5 (and Digit5) opens it: the Plot Spine room is current, its own view, no binder_tree or doc_read', async () => {
     const reads = backend.callsOf('doc_read').length;
     await key({ key: '5', ctrlKey: true });
     expect(view()).toBe('plot');
     await shown();
-    expect(q('[data-testid="view-tab-plot"]')?.getAttribute('aria-selected')).toBe('true');
-    expect(q('[data-testid="view-tab-plot"]')?.getAttribute('aria-keyshortcuts')).toBe('Control+5');
+    expect(q('[data-testid="spine-plot"]')?.getAttribute('aria-current')).toBe('page');
+    expect(q('[data-testid="spine-plot"]')?.getAttribute('aria-keyshortcuts')).toBe('Control+5');
     const main = q('[data-testid="plot-view"]')!;
-    expect(main.tagName).toBe('MAIN');
+    expect(main.tagName).toBe('SECTION');
     expect(main.dataset.page).toBe('plot');
     expect(main.dataset.order).toBe('manuscript');
     expect(document.querySelector('[data-testid="write-view"]')).not.toBeNull();
@@ -241,11 +243,10 @@ describe('M7b: the Plan view and the family panel', () => {
     expect(view()).toBe('plan');
     await until('[data-testid="plan-view"]');
     const main = q('[data-testid="plan-view"]')!;
-    expect(main.tagName).toBe('MAIN');
+    expect(main.tagName).toBe('SECTION');
     expect(main.dataset.page).toBe('plan');
     expect(main.dataset.step).toBe('1');
-    expect(q('[data-testid="view-tab-plot"]')?.getAttribute('aria-selected')).toBe('true');
-    expect(q('[data-testid="view-tab-plot"]')?.tabIndex).toBe(0);
+    expect(q('[data-testid="spine-plot"]')?.getAttribute('aria-current')).toBe('page');
     expect(backend.calls.slice(mark).map((c) => c.cmd)).toEqual([]);
     await key({ key: '5', ctrlKey: true });
     expect(view()).toBe('plot');
@@ -284,7 +285,7 @@ describe('M3 shortcuts', () => {
     for (let i = 0; i < 500 && !document.querySelector('[data-testid="history-view"]'); i++) await new Promise((r) => setTimeout(r, 10));
     expect(document.querySelector('[data-testid="history-view"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="write-view"]')).not.toBeNull();
-    expect(document.querySelector('[data-testid="view-tab-history"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-testid="spine-history"]')?.getAttribute('aria-current')).toBe('page');
     await key({ key: '1', ctrlKey: true });
     expect(view()).toBe('write');
     ui.settingsOpen = true;
@@ -318,36 +319,72 @@ describe('M3 shortcuts', () => {
   });
 });
 
-describe('spine (P1 #10, #11)', () => {
-  const SECTIONS = ['manuscript', 'collections', 'trash', 'search', 'history'];
-  const tile = (s: string) => document.querySelector<HTMLElement>(`[data-testid="spine-${s}"]`)!;
-  const marked = () => SECTIONS.filter((s) => tile(s).getAttribute('aria-current') === 'true');
+describe('unified spine & Help shortcuts (§14 #74)', () => {
+  const ROOMS = ['write', 'board', 'plot', 'codex', 'history'];
+  const roomTile = (r: string) => document.querySelector<HTMLElement>(`[data-testid="spine-${r}"]`)!;
+  const jumpBtn = (s: string) => document.querySelector<HTMLElement>(`[data-testid="contents-jump-${s}"]`)!;
+  const currentRooms = () => ROOMS.filter((r) => roomTile(r).getAttribute('aria-current') === 'page');
 
   afterEach(() => {
     search.hide();
     settings.contentsOpen = true;
+    ui.settingsOpen = false;
   });
 
-  it('exactly one tile carries the lantern mark: History, then Search, then Contents, then the desk', async () => {
-    expect(marked()).toEqual(['manuscript']);
+  it('exactly one Spine room carries aria-current="page"; Contents quick-jump tracks book sections', async () => {
+    expect(currentRooms()).toEqual(['write']);
     await key({ key: '4', ctrlKey: true });
-    expect(marked()).toEqual(['history']);
+    expect(currentRooms()).toEqual(['history']);
     await key({ key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true });
-    expect(marked()).toEqual(['history']);
+    expect(currentRooms()).toEqual(['history']);
+    expect(document.querySelector('[data-testid="spine-search"]')?.getAttribute('aria-pressed')).toBe('true');
     await key({ key: '1', ctrlKey: true });
-    expect(marked()).toEqual(['search']);
+    expect(currentRooms()).toEqual(['write']);
     search.hide();
     await settle();
-    expect(marked()).toEqual(['manuscript']);
-    tile('trash').click();
+    jumpBtn('trash').click();
     await settle();
-    expect(marked()).toEqual(['trash']);
-    tile('collections').click();
+    expect(jumpBtn('trash').getAttribute('aria-current')).toBe('true');
+    jumpBtn('collections').click();
     await settle();
-    expect(marked()).toEqual(['collections']);
+    expect(jumpBtn('collections').getAttribute('aria-current')).toBe('true');
     await key({ key: '\\', code: 'Backslash', ctrlKey: true });
     expect(settings.contentsOpen).toBe(false);
-    expect(marked()).toEqual(['manuscript']);
+    expect(currentRooms()).toEqual(['write']);
+  });
+
+  it('F1 opens Help directly; ? opens Help on Write but yields in Plot and editable fields', async () => {
+    await key({ key: 'F1' });
+    expect(ui.settingsOpen).toBe(true);
+    expect(ui.settingsPage).toBe('help');
+    ui.settingsOpen = false;
+    await settle();
+
+    await key({ key: '?' });
+    expect(ui.settingsOpen).toBe(true);
+    expect(ui.settingsPage).toBe('help');
+    ui.settingsOpen = false;
+    await settle();
+
+    const inp = document.createElement('input');
+    document.body.append(inp);
+    inp.focus();
+    inp.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }));
+    await settle();
+    expect(ui.settingsOpen).toBe(false);
+    inp.remove();
+
+    await key({ key: '5', ctrlKey: true });
+    for (let i = 0; i < 500 && !document.querySelector('[data-testid="plot-view"]'); i++) await new Promise((r) => setTimeout(r, 10));
+    await settle();
+    await key({ key: '?' });
+    expect(ui.settingsOpen).toBe(false);
+    expect(plot.guide).toBe(true);
+    plot.guide = false;
+    await settle();
+    await key({ key: 'F1' });
+    expect(ui.settingsOpen).toBe(true);
+    expect(ui.settingsPage).toBe('help');
   });
 
   it('the bookmark unfolds Contents, steps past search and focuses the open scene\'s row, with no IPC', async () => {
@@ -365,7 +402,7 @@ describe('spine (P1 #10, #11)', () => {
     const row = document.querySelector('[data-testid="binder-node"][data-node-id="s1"]');
     expect(row).not.toBeNull();
     expect(document.activeElement).toBe(row);
-    expect(marked()).toEqual(['manuscript']);
+    expect(jumpBtn('manuscript').getAttribute('aria-current')).toBe('true');
     expect(backend.calls).toEqual([]);
   });
 });
