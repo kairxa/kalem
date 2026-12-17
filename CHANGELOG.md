@@ -7,6 +7,78 @@ during `0.1.0`.
 
 ## [Unreleased]
 
+### Added
+- **Manga & comic storyboard studio:** side-by-side Comic Studio on desktop and
+  landscape Android tablets (`>= 1180px`), Manga RTL and Western LTR facing
+  spreads, live editable panel cards, built-in Name Pad rough sketch canvas
+  with diagonal Gutter Knife, Typst Comic PDF export, lettering/balloons sheet,
+  300 DPI layered PSD and rough-overlay PNG export, Android Share sheet, and
+  bilingual EN/ID Help and Guide coverage.
+- **Kalem Publish (opt-in behind build flag):** sans-IO publishing protocol,
+  engine, UI, and guide integration (off by default).
+- **Mobile room switcher & drafting ergonomics:** room-aware phone bottom spine,
+  stationery `MobileRoomSheet` (5 unified rooms) and one-tap Return to Write,
+  IME- and inline-note-safe touch Undo/Redo, Format Bar Dismiss control,
+  four-column landscape format pad, single-page phone Storyboard preview with
+  side badges and scoped dialogue drawer, and `MobileFocusBar` tap-to-retry.
+- **Design system & README documentation:** `DESIGN.md` and `.impeccable/`
+  design sidecar, reproducible Dark/Light WebP README screenshots
+  (`scripts/readme-shots.ts`), and Utsuwa-tinted README status badges.
+- **Workspace modularity & QA hardening:** extracted Rust workspace crates
+  (`kalem-core`, `kalem-ai`, `kalem-net`, `kalem-publish`, `kalem-sync-shell`),
+  added dual PSD/PDF oracles, `qa_torture` soak tests, seeded chaos monkeys for
+  Comic Studio/Sketch/Publish, and pre-release hand QA smoke checklist.
+
+### Changed
+- **Utsuwa desktop & responsive UX overhaul:** unified Spine navigation, Book
+  Header, and Room Headers; standardised `--radius-*` tokens across buttons,
+  cards, and sheets (`--radius-sheet`, `--radius-sheet-float`); enforced the
+  One-Location Rule on desktop, tablet, phone portrait, and iOS Duo; aligned
+  Codex/Storyboard/Plot/Plan/Timeline headers and empty states to `--room-x`
+  and `16px`/`26px` phone rhythm.
+- **Mobile modal & tablet geometry:** unified modal sheet layering (`z-index`
+  `27/28/29`) with `inert` Spine and desk behind open sheets (`Settings`,
+  `Contents`, `RoomSheet`, non-docked `Margin`, `CodexCard`, and `MobileNotYet`),
+  unlocked docked right Margin and Comic Studio at `1180×820` `tablet-land`,
+  kept inline Codex fields on wide portrait tablets (`1200×1600`), and added
+  safe-area and `--kb` insets across Plot, Timeline, and tablet Snapshot sheets.
+- **Bilingual Help & Guide:** refreshed EN/ID Android Help entries and bundled
+  Android guides (`ANDROID_GUIDE_VERSION` 21) and reconciled Indonesian Plot
+  switcher copy (`Tabel · Rencana · Lini masa`).
+
+### Fixed
+- Replaced bare `outline: none` on mobile note inputs and `StoryboardRead` with
+  `2px solid var(--focus-ring)` `:focus-visible` outlines, added `Tab`/`Escape`
+  focus trapping and guarded opener restoration to `sketch-underlay-prompt`,
+  and added `ArrowLeft`/`ArrowRight` roving focus to the Plan step rail.
+- Removed double `--mobile-spine-h` bottom offsets on tablet Timeline
+  `.margin.slide` and `.m-dim`, cleared `notYetView` when entering Focus mode,
+  fixed `.m-save-retry` height inflation in portrait and landscape mobile bars,
+  and added smooth drag-cancel snapback transitions on Contents and Codex cards.
+- Hardened `ProjectFs` durability, mid-sheet project switch guards, and `360px`
+  compact SketchSheet toolbar fit in EN and ID.
+
+### Removed
+- Retired Visual Novel mode from public docs and shipped feature lists.
+
+## [0.1.0-beta.1] - 2026-12-07
+
+### Changed
+- Defaulted `formattingMarks` to `never` so Markdown syntax stays hidden in
+  live-styled prose out of the box, with refreshed bilingual EN/ID copy and
+  bundled guides.
+- Completed a 3-reviewer beta design polish pass across desktop, phone, and
+  tablet surfaces and introduced the deterministic complexity ratchet.
+
+### Fixed
+- Promoted clipped `RowMenu` submenus into the top layer while preserving
+  container scroll position.
+- Fixed `FormatBubble` same-frame retry and Wave 5 QA issues across Android
+  Back handling, Windows redo, and tablet touch targets.
+- Hardened modal focus traps, mobile Back cascades, store concurrency, grammar
+  worker performance, import/restore/disk path safety, room alignment, and
+  opening Write from compact Contents.
+
 ## [0.1.0-alpha.8] - 2026-12-06
 
 ### Added
@@ -110,3 +182,9 @@ during `0.1.0`.
 - Import from Scrivener 3 (`.scriv`) and Markdown folders.
 - Utsuwa Dark, Light, Paper, High Contrast, and Glass themes, plus bilingual
   English and Indonesian UI, Help, and bundled guide.
+
+[Unreleased]: https://github.com/kairxa/kalem/compare/v0.1.0-beta.1...HEAD
+[0.1.0-beta.1]: https://github.com/kairxa/kalem/compare/v0.1.0-alpha.8...v0.1.0-beta.1
+[0.1.0-alpha.8]: https://github.com/kairxa/kalem/compare/v0.1.0-alpha.7...v0.1.0-alpha.8
+[0.1.0-alpha.7]: https://github.com/kairxa/kalem/compare/v0.1.0-alpha.6...v0.1.0-alpha.7
+[0.1.0-alpha.6]: https://github.com/kairxa/kalem/releases/tag/v0.1.0-alpha.6
