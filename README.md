@@ -1,10 +1,96 @@
-# Kalem
+<div align="center">
+  <img src="src-tauri/icons/source.svg" alt="Kalem" width="56" height="56" />
+  <h1>Kalem</h1>
+  <p>A writing app for novelists and comic creators — plan, write, storyboard, and keep every draft as plain files you own, in English and Indonesian.</p>
+  <p>
+    <a href="https://github.com/kairxa/kalem/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/kairxa/kalem/ci.yml?branch=main&style=flat-square&label=CI&labelColor=2a2621&color=6f8a6b" alt="CI" /></a>
+    <a href="https://github.com/kairxa/kalem/releases"><img src="https://img.shields.io/github/v/release/kairxa/kalem?include_prereleases&style=flat-square&label=release&labelColor=2a2621&color=b88446" alt="Latest release" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-5e5952?style=flat-square&labelColor=2a2621" alt="Licence: GPL-3.0-or-later" /></a>
+    <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5e5952?style=flat-square&labelColor=2a2621" alt="Platforms: Windows, Linux, macOS, Android" />
+    <img src="https://img.shields.io/badge/languages-EN%20%C2%B7%20ID-5e5952?style=flat-square&labelColor=2a2621" alt="Languages: English and Indonesian" />
+  </p>
+</div>
 
-A writing app for novelists and comic creators: plan, write, storyboard, and keep every draft as plain files you own, in English and Indonesian. Runs on Windows, Linux (`.deb` for Ubuntu 24.04+, Debian 13+), macOS, and Android phones and tablets; iOS is in the backlog.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-write-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-write-light.webp" />
+    <img src="docs/screenshots/hero-write-dark.webp" alt="Kalem Write desk with book spine, prose editor, and linked Codex margin cards" width="100%" />
+  </picture>
+  <sub><em>The Write desk in Utsuwa — book-spine binder on the left, live-styled Markdown prose in the centre, synopsis and linked Codex cards in the margin.</em></sub>
+</p>
+
+Runs on Windows, Linux (`.deb` for Ubuntu 24.04+, Debian 13+), macOS, and Android phones and tablets; iOS is in the backlog.
 
 Your project is a plain folder of Markdown files, so you can sync it with Dropbox, Syncthing, or a git remote. There is no server or account. Markdown stays the file format, but you never have to type it: formatting, comments, and footnotes are added from the toolbar, menus, and shortcuts.
 
-Built with Tauri 2 (Rust) and Svelte 5, with a CodeMirror 6 editor. The look is called Utsuwa: dark and plain, with the binder as a book spine on the left and notes in a margin beside the text.
+Built with Tauri 2 (Rust) and Svelte 5, with a CodeMirror 6 editor. The look is called Utsuwa: dark and plain (with a warm light counterpart), with the binder as a book spine on the left and notes in a margin beside the text.
+
+## Inside Kalem
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/planning-plot-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/planning-plot-light.webp" />
+        <img src="docs/screenshots/planning-plot-dark.webp" alt="Kalem Plot grid showing chapters, plotlines, and scene cards" width="100%" />
+      </picture>
+      <br />
+      <sub><strong>Plot grid</strong> — plotlines, chapters, story beats, and Snowflake Plan.</sub>
+    </td>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/planning-timeline-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/planning-timeline-light.webp" />
+        <img src="docs/screenshots/planning-timeline-dark.webp" alt="Kalem Timeline showing dated scenes, horizon bar, and continuity overview" width="100%" />
+      </picture>
+      <br />
+      <sub><strong>Timeline</strong> — multi-calendar lanes, horizon bar, and continuity checks.</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/comic-studio-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/comic-studio-light.webp" />
+    <img src="docs/screenshots/comic-studio-dark.webp" alt="Kalem Comic Studio with facing Manga RTL spreads and live panel inspector" width="100%" />
+  </picture>
+  <sub><strong>Comic Studio</strong> — facing-spread pacing (Manga RTL or Western LTR), live panel cards, rough sketch canvas, and 300 DPI layered PSD export.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="19.5%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mobile-phone-write-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/mobile-phone-write-light.webp" />
+        <img src="docs/screenshots/mobile-phone-write-dark.webp" alt="Kalem on Android phone in Write view" width="100%" />
+      </picture>
+      <br />
+      <sub><strong>Phone</strong> — Write</sub>
+    </td>
+    <td width="19.5%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mobile-phone-plot-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/mobile-phone-plot-light.webp" />
+        <img src="docs/screenshots/mobile-phone-plot-dark.webp" alt="Kalem on Android phone in Plot view" width="100%" />
+      </picture>
+      <br />
+      <sub><strong>Phone</strong> — Plot</sub>
+    </td>
+    <td width="61%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mobile-tablet-land-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/mobile-tablet-land-light.webp" />
+        <img src="docs/screenshots/mobile-tablet-land-dark.webp" alt="Kalem on landscape Android tablet with docked right Margin" width="100%" />
+      </picture>
+      <br />
+      <sub><strong>Android tablet</strong> — landscape desk with docked Margin</sub>
+    </td>
+  </tr>
+</table>
 
 ## What it does
 
@@ -48,6 +134,7 @@ scripts/dev-wslg.sh       # the real app on Linux under WSLg
 scripts/build-win.sh      # Windows release: kalem.exe + NSIS setup in
                           # src-tauri/target/x86_64-pc-windows-msvc/release/
 scripts/run-win.sh release --start   # copy the exe to C:\Users\<you>\kalem-dev\ and start it
+bun scripts/readme-shots.ts          # refresh Dark/Light WebP screenshots in docs/screenshots/
 ```
 
 ### Tests
@@ -67,8 +154,8 @@ src/            Svelte UI: views, components, stores, editor extensions
 src/dev/        the fake backend used by the browser and Playwright
 src-tauri/      Rust: Tauri commands (thin) over core/ (files, history, compile, import)
 e2e/            Playwright specs, screenshot baselines, the real-app smoke
-scripts/        gates, Windows build and run, disk guard
-docs/           architecture, theme format, milestone reports, and design reviews
+scripts/        gates, Windows build and run, disk guard, README screenshots
+docs/           architecture, theme format, milestone reports, design reviews, screenshots
 ```
 
 ## Licence and trademarks

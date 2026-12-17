@@ -25,7 +25,7 @@ const config: KnipConfig = {
         .join('\n'),
   },
   ignore: ['src/lib/ipc/types/**'],
-  ignoreBinaries: ['wslpath', 'dpkg-deb', 'findmnt', 'rclone', 'cmdkey', 'cmdkey.exe', 'taskkill.exe'],
+  ignoreBinaries: ['wslpath', 'dpkg-deb', 'findmnt', 'rclone', 'cmdkey', 'cmdkey.exe', 'taskkill.exe', 'ffmpeg'],
   ignoreUnresolved: [/^scripts\/[\w-]+\.ts$/],
 };
 
