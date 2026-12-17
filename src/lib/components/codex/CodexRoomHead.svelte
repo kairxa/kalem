@@ -131,6 +131,9 @@
     border-radius: 50%;
     background: var(--ink-3);
   }
+  :global(html[data-mobile-form='phone']) .k-meta > .k-dot {
+    display: none;
+  }
   .k-count {
     font-variant-numeric: tabular-nums;
   }

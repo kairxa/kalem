@@ -1095,7 +1095,7 @@
   :global(:is([data-platform='android'], [data-platform='ios'])) .add::after {
     content: '';
     position: absolute;
-    inset: -9px;
+    inset: -10px;
   }
   :global(:is([data-platform='android'], [data-platform='ios'])) .cell {
     min-height: 68px;

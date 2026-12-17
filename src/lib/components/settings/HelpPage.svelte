@@ -147,7 +147,7 @@
     'publish-sheet': () => {
       if (!mobile.active) ui.publishOpen = true;
     },
-    focus: closeCompactLayers,
+    focus: () => (mobile.isCompact ? openWriteScene() : closeCompactLayers()),
     'sync-state': closeCompactLayers,
   };
 

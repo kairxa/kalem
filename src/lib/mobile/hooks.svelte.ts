@@ -49,7 +49,7 @@ function mobileFormOf(width: number, height: number): MobileForm {
   if (Math.min(width, height) < 600) {
     return width > height ? 'phone-land' : 'phone';
   }
-  return width > 1180 ? 'tablet-land' : 'tablet';
+  return width >= 1180 && width > height ? 'tablet-land' : 'tablet';
 }
 
 let draftSeq = 1;
@@ -67,6 +67,7 @@ class MobileStore {
   imeFreeHeight = $state<number | null>(null);
   contentsOpen = $state(false);
   contentsTarget = $state<'manuscript' | 'codex' | null>(null);
+  roomMenuOpen = $state(false);
   marginOpen = $state(false);
   marginHighlightId = $state<string | null>(null);
   codexCard = $state.raw<MobileCodexCardState | null>(null);
@@ -202,7 +203,11 @@ class MobileStore {
 
   get marginDocked(): boolean {
     const h = this.imeFreeHeight && this.imeFreeHeight > 0 ? this.imeFreeHeight : this.viewportHeight;
-    return this.active && this.form === 'tablet' && this.viewportWidth >= 820 && h > 0 && h <= 760;
+    return this.active && this.form === 'tablet' && this.viewportWidth >= 820 && h > 0 && this.viewportWidth > h;
+  }
+
+  get isModalMargin(): boolean {
+    return this.marginOpen && !this.marginDocked;
   }
   markKbClosed(): void {
     this.kbClosedAt = performance.now();
@@ -245,6 +250,7 @@ class MobileStore {
   }
 
   openContents(target: 'manuscript' | 'codex' | null = null): void {
+    this.roomMenuOpen = false;
     this.marginOpen = false;
     this.codexCard = null;
     this.commentComposer = null;
@@ -257,8 +263,22 @@ class MobileStore {
     this.contentsTarget = null;
   }
 
+  openRoomMenu(): void {
+    this.contentsOpen = false;
+    this.contentsTarget = null;
+    this.marginOpen = false;
+    this.codexCard = null;
+    this.commentComposer = null;
+    this.roomMenuOpen = true;
+  }
+
+  closeRoomMenu(): void {
+    this.roomMenuOpen = false;
+  }
+
   openMargin(noteId: string | null = null): void {
     this.contentsOpen = false;
+    this.roomMenuOpen = false;
     this.codexCard = null;
     this.commentComposer = null;
     this.marginHighlightId = noteId;
@@ -272,6 +292,7 @@ class MobileStore {
 
   openCodexCard(entryId: string, x: number, y: number, from?: number, to?: number): void {
     this.contentsOpen = false;
+    this.roomMenuOpen = false;
     this.marginOpen = false;
     this.commentComposer = null;
     this.codexCard = { entryId, x, y, from, to };
@@ -313,6 +334,7 @@ class MobileStore {
     suffix?: string,
   ): void {
     this.contentsOpen = false;
+    this.roomMenuOpen = false;
     this.marginOpen = false;
     this.codexCard = null;
     if (!draftId && this.tryConsumeReanchor(quote, from, to, docId, kind, prefix, suffix)) return;
@@ -340,6 +362,7 @@ class MobileStore {
 
   openNotYet(view: string): void {
     this.contentsOpen = false;
+    this.roomMenuOpen = false;
     this.marginOpen = false;
     this.codexCard = null;
     this.commentComposer = null;
@@ -353,6 +376,7 @@ class MobileStore {
   closeLayers(): void {
     this.contentsOpen = false;
     this.contentsTarget = null;
+    this.roomMenuOpen = false;
     this.marginOpen = false;
     this.marginHighlightId = null;
     this.codexCard = null;

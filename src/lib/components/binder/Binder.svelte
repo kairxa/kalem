@@ -365,6 +365,30 @@
       if (ui.contentsPin && ui.contentsPin.section !== shows) ui.unpinSection();
     });
   });
+  let jumpEl = $state<HTMLDivElement>();
+  let jumpFadeL = $state(false);
+  let jumpFadeR = $state(false);
+
+  function syncJumpFade(): void {
+    const el = jumpEl;
+    if (!el) {
+      jumpFadeL = false;
+      jumpFadeR = false;
+      return;
+    }
+    jumpFadeL = el.scrollLeft > 2;
+    jumpFadeR = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+  }
+
+  $effect(() => {
+    const el = jumpEl;
+    if (!el) return;
+    syncJumpFade();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncJumpFade) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  });
+
 </script>
 
 <div class="head">
@@ -372,7 +396,16 @@
   <kbd>{t('binder.shortcut')}</kbd>
 </div>
 
-<div class="sec-jump" role="group" aria-label={t('binder.jumpSections')} data-testid="contents-jump">
+<div
+  class="sec-jump"
+  class:fade-l={jumpFadeL}
+  class:fade-r={jumpFadeR}
+  bind:this={jumpEl}
+  onscroll={syncJumpFade}
+  role="group"
+  aria-label={t('binder.jumpSections')}
+  data-testid="contents-jump"
+>
   {#each JUMP_SECTIONS as sec (sec.id)}
     <button
       type="button"
@@ -384,6 +417,7 @@
       onclick={() => void revealSection(sec.id)}
     >
       <Icon name={sec.icon} size={13} />
+      <span class="jump-lbl" aria-hidden="true">{t(sec.label)}</span>
     </button>
   {/each}
 </div>
@@ -689,6 +723,50 @@
   }
   :global(#contents [data-sortable-scroll]) {
     scroll-padding-top: 44px;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios']) #contents [data-sortable-scroll]) {
+    scroll-padding-top: 68px;
+  }
+  .jump-lbl {
+    display: none;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .sec-jump {
+    gap: 6px;
+    margin: 0 -12px 6px;
+    padding: 6px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .sec-jump::-webkit-scrollbar {
+    display: none;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .sec-jump.fade-r {
+    mask-image: linear-gradient(90deg, var(--ink) calc(100% - 24px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, var(--ink) calc(100% - 24px), transparent);
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .sec-jump.fade-l {
+    mask-image: linear-gradient(90deg, transparent, var(--ink) 24px);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--ink) 24px);
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .sec-jump.fade-l.fade-r {
+    mask-image: linear-gradient(90deg, transparent, var(--ink) 24px, var(--ink) calc(100% - 24px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--ink) 24px, var(--ink) calc(100% - 24px), transparent);
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .jump-btn {
+    flex: none;
+    height: auto;
+    min-height: 44px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: var(--radius-btn);
+    white-space: nowrap;
+  }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .jump-lbl {
+    display: inline;
+    font-size: 12px;
+    line-height: 1;
   }
   .jump-btn {
     flex: 1;

@@ -56,12 +56,20 @@ export type MobileTargetView =
 
 async function openMobileRoom(page: Page, room: 'write' | 'board' | 'plot' | 'codex' | 'history'): Promise<void> {
   const form = await page.locator('html').getAttribute('data-mobile-form');
+  if (form === 'tablet-land') {
+    await page.getByTestId(`spine-${room}`).click();
+    return;
+  }
   if (form === 'tablet') {
     await page.getByTestId('tablet-spine-views').getByTestId(`view-tab-${room}`).click();
     return;
   }
-  await openMobileContents(page);
-  await page.getByTestId('mobile-view-row').getByTestId(`view-tab-${room}`).click();
+  const contentsClose = page.getByTestId('mobile-contents-close');
+  if (await contentsClose.isVisible()) await contentsClose.click();
+  await page.getByTestId('mobile-room-toggle').click();
+  const menu = page.getByTestId('mobile-room-menu');
+  await expect(menu).toBeVisible();
+  await menu.getByTestId(`view-tab-${room}`).click();
 }
 
 export async function openMobileView(page: Page, view: MobileTargetView): Promise<void> {

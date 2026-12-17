@@ -12,6 +12,7 @@
   import { project } from '../../stores/project.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { formatNumber } from '../../stores/stats.svelte';
+  import { isMobileOs } from '../../platform';
   import { ui } from '../../stores/ui.svelte';
   import { mobile } from '../../mobile/hooks.svelte';
   import RowMenu, { type MenuItem } from '../binder/RowMenu.svelte';
@@ -345,13 +346,17 @@
         </ul>
       </div>
     {:else}
-      {@const emptyHint = t('codex.empty')}
-      {@const keyText = t('codex.createKey')}
-      {@const keyAt = emptyHint.indexOf(keyText)}
-      {#if keyAt >= 0}
-        <p class="empty">{emptyHint.slice(0, keyAt)}<kbd class="key">{keyText}</kbd>{emptyHint.slice(keyAt + keyText.length)}</p>
+      {#if isMobileOs()}
+        <p class="empty">{t('codex.emptyMobile')}</p>
       {:else}
-        <p class="empty">{emptyHint}</p>
+        {@const emptyHint = t('codex.empty')}
+        {@const keyText = t('codex.createKey')}
+        {@const keyAt = emptyHint.indexOf(keyText)}
+        {#if keyAt >= 0}
+          <p class="empty">{emptyHint.slice(0, keyAt)}<kbd class="key">{keyText}</kbd>{emptyHint.slice(keyAt + keyText.length)}</p>
+        {:else}
+          <p class="empty">{emptyHint}</p>
+        {/if}
       {/if}
     {/each}
     <button

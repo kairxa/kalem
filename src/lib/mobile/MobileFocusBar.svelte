@@ -31,7 +31,7 @@
     {/if}
     {#if settings.showTargets}
       <div class="m-fmeter" aria-hidden="true"><span style:width="{progressPct}%"></span></div>
-      <span class="m-fsess">{stats.sessionText}</span>
+      <span class="m-fsess">{stats.mobileSessionText}</span>
     {/if}
   </div>
 </div>

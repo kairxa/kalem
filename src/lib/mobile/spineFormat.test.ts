@@ -3,6 +3,7 @@ import type { FormatItem } from '../editor/formatItems';
 import {
   computeOverflowFormatIds,
   computeViewsFade,
+  DISMISS_RESERVE,
   formatBarWidth,
   splitFormatBarItems,
   trimSelectionRange,
@@ -20,7 +21,7 @@ describe('spineFormat', () => {
     expect(formatBarWidth([item('comment'), item('footnote')], true)).toBe(3 * 44 + 4);
   });
 
-  it('moves items into overflow in priority order until the bar fits', () => {
+  it('moves items into overflow in priority order while reserving space for dismiss', () => {
     const all = [
       item('bold'),
       item('italic'),
@@ -36,14 +37,16 @@ describe('spineFormat', () => {
     expect([...computeOverflowFormatIds(all, 0, true)]).toEqual([]);
     expect([...computeOverflowFormatIds(all, 600, true)]).toEqual([]);
 
-    const tight = splitFormatBarItems(all, thesaurus, 340);
+    const tight = splitFormatBarItems(all, thesaurus, 386);
     expect(tight.overflow.map((i) => i.id)).toEqual(['link', 'codex', 'thesaurus']);
     expect(tight.primary.map((i) => i.id)).toEqual(['bold', 'italic', 'heading', 'quote', 'comment', 'footnote']);
     expect(tight.firstNoteIdx).toBe(4);
+    expect(formatBarWidth(tight.primary, true) + DISMISS_RESERVE).toBeLessThanOrEqual(386);
 
-    const veryTight = splitFormatBarItems(all, undefined, 240);
-    expect(veryTight.overflow.map((i) => i.id)).toEqual(['heading', 'quote', 'link', 'codex']);
-    expect(veryTight.primary.map((i) => i.id)).toEqual(['bold', 'italic', 'comment', 'footnote']);
+    const narrow320 = splitFormatBarItems(all, undefined, 308, true);
+    expect(narrow320.primary.map((i) => i.id)).toEqual(['bold', 'italic', 'comment', 'footnote']);
+    expect(narrow320.overflow.map((i) => i.id)).toEqual(['heading', 'quote', 'link', 'codex']);
+    expect(formatBarWidth(narrow320.primary, true) + DISMISS_RESERVE).toBeLessThanOrEqual(308);
   });
 
   it('trims leading and trailing selection whitespace without inverting range', () => {

@@ -1,6 +1,6 @@
 # Your book as cards
 
-In Docs, you scroll. In Kalem, you can step back and see a chapter at once. Open Board from Contents (or the bottom bar on a tablet), and each scene becomes a card on the Corkboard with its title, its status, and a short synopsis. To see the whole book, tap Up to Manuscript above the cards.
+In Docs, you scroll. In Kalem, you can step back and see a chapter at once. Open Board from the room switcher in the bottom bar on a phone (or tap Board in the bottom bar on a tablet), and each scene becomes a card on the Corkboard with its title, its status, and a short synopsis. To see the whole book, tap Up to Manuscript above the cards.
 
 Need more detail? Switch to Outliner at the top of Board. On a phone or upright tablet, each scene is a compact card with its title, status, and word count. Tap a scene's title to open it for writing, or tap the arrow on the right to open its details and edit its synopsis, status, or custom fields right there.
 

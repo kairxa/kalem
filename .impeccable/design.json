@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-14T14:37:00Z",
+  "generatedAt": "2026-12-17T04:25:00Z",
   "title": "Design System: Kalem",
   "extensions": {
     "colorMeta": {
@@ -367,9 +367,11 @@
     ],
     "breakpoints": [
       { "name": "ai-dock", "value": "1740px" },
+      { "name": "tablet-land", "value": "1180px (landscape)" },
       { "name": "margin-fold", "value": "1180px" },
       { "name": "plot-stack", "value": "1060px" },
       { "name": "narrow-overlay", "value": "900px" },
+      { "name": "tablet-margin-dock", "value": "820px (landscape)" },
       { "name": "compact-titlebar", "value": "760px" },
       { "name": "narrow-spine", "value": "520px" }
     ]
@@ -455,6 +457,16 @@
       {
         "name": "The Instant Theme Rule",
         "body": "Switching themes (`:root[data-theme-switching]`) disables transitions for two frames so colors snap cleanly without muddy cross-fades across neutrals.",
+        "section": "colors"
+      },
+      {
+        "name": "The No-Curly-Inset Rule",
+        "body": "Never apply a one-sided colored inset shadow (`box-shadow: inset ...` on left, right, top, or bottom) or thick curved side/bottom border to any rounded element (`border-radius ≥ 2px`), nor a thick top border (`≥ 2px`) on elements with `border-radius ≥ 4px` (flat `2px` plotline-dye top edges are permitted only on crisp `≤ 3px` index slips). Mechanically enforced by [uiInvariants.test.ts](src/lib/themes/uiInvariants.test.ts) and [wide-desktop.spec.ts](e2e/app/wide-desktop.spec.ts).",
+        "section": "colors"
+      },
+      {
+        "name": "The Left-Anchored Room Header Rule",
+        "body": "Every multi-view room places its `RoomSwitch` directly beside `.room-kicker` on the left at `--room-x`, keeping sub-view tabs locked to the same `(x, y)` with zero jump and keeping primary room actions/toolbars left-anchored near the heading rather than stranded across `1920px+` screens via `justify-content: space-between`. Switching Spine rooms automatically closes Search so two primary navigation contexts never appear active at once. Mechanically enforced by [uiInvariants.test.ts](src/lib/themes/uiInvariants.test.ts) and [wide-desktop.spec.ts](e2e/app/wide-desktop.spec.ts).",
         "section": "colors"
       },
       {

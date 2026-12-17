@@ -356,6 +356,13 @@
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 1px;
   }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .ov-close {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    margin: -11px -11px -11px 0;
+  }
   .top-end {
     display: inline-flex;
     align-items: center;
@@ -364,7 +371,7 @@
   .kick,
   .sh,
   .lkey {
-    font-size: 10.5px;
+    font-size: 11px;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--ink-3);

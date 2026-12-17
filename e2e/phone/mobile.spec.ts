@@ -22,7 +22,7 @@ test.describe('Android phone layout and touch flows', () => {
     await expect(spine).toHaveAttribute('data-mode', 'bar');
 
     await expect(page.getByTestId('mobile-timeline-toggle')).toHaveCount(0);
-    for (const id of ['contents-toggle', 'mobile-codex-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
+    for (const id of ['contents-toggle', 'mobile-room-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box, `${id} bounding box`).not.toBeNull();
       expect(box!.width, `${id} width >= 44`).toBeGreaterThanOrEqual(44);
@@ -642,10 +642,19 @@ test.describe('Android phone layout and touch flows', () => {
 
     await page.getByTestId('contents-toggle').tap();
     await expect(page.getByTestId('contents')).toBeVisible();
-    await expect(page.getByTestId('mobile-view-row').getByTestId('view-tab-write')).toBeFocused();
+    const focusedInContents = await page.evaluate(() => !!document.activeElement?.closest('[data-testid="contents"]'));
+    expect(focusedInContents).toBe(true);
     await page.keyboard.press('Shift+Tab');
     const inContents = await page.evaluate(() => !!document.activeElement?.closest('[data-testid="contents"]'));
     expect(inContents).toBe(true);
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('mobile-room-toggle').tap();
+    await expect(page.getByTestId('mobile-room-menu')).toBeVisible();
+    await expect(page.getByTestId('mobile-room-menu').getByTestId('view-tab-write')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    const inRooms = await page.evaluate(() => !!document.activeElement?.closest('[data-testid="mobile-room-menu"]'));
+    expect(inRooms).toBe(true);
     await page.keyboard.press('Escape');
 
     await page.getByTestId('mobile-margin-toggle').tap();
@@ -759,7 +768,7 @@ test.describe('Android phone layout and touch flows', () => {
     await page.evaluate(() => (window as MobileWindow).__kalemOnImeInset?.(240, false));
     await expect(page.locator('html')).toHaveAttribute('data-kb', 'open');
     await expect(page.getByTestId('mobile-timeline-toggle')).toHaveCount(0);
-    for (const id of ['contents-toggle', 'mobile-codex-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
+    for (const id of ['contents-toggle', 'mobile-room-toggle', 'focus-toggle', 'mobile-margin-toggle']) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box, `${id} visible above landscape keyboard`).not.toBeNull();
       expect(box!.y, `${id} top >= 0`).toBeGreaterThanOrEqual(0);
@@ -941,8 +950,10 @@ test.describe('Android phone non-Write view bottom geometry', () => {
     expect(editorFocused, 'auto-open must not focus editor / open Android IME').toBe(false);
 
     await openMobileScene(page, 'Toko Alat Tulis Kisaragi');
+    await page.getByTestId('mobile-room-toggle').click();
+    await expect(page.getByTestId('mobile-room-menu').locator('[data-testid^="view-tab-"]')).toHaveCount(5);
+    await page.getByTestId('mobile-room-close').click();
     await openMobileContents(page);
-    await expect(page.getByTestId('mobile-view-row').locator('button')).toHaveCount(5);
     await page.getByTestId('mobile-contents-footer').getByTestId('help-open').click();
     await expect(u.settingsSheet).toBeVisible();
     await expect(page.getByTestId('settings-page')).toHaveAttribute('data-page', 'help');

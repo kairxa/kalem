@@ -95,7 +95,7 @@ const NOT_THEME_VARS = new Set([
   ...['serif', 'sans', 'ui-size', 'ui-small', 'prose-size', 'prose-leading', 'prose-opsz', 'prose-font'],
   ...['focus-prose-size', 'focus-prose-leading', 'focus-prose-opsz'],
   ...['titlebar-h', 'wc-room', 'mac-traffic-room', 'spine-w', 'mobile-spine-h', 'mobile-margin-w', 'mobile-margin-exposed', 'mobile-pad-x', 'mobile-pad-top', 'mobile-pad-bottom', 'kb', 'safe-top', 'safe-right', 'safe-bottom', 'safe-left', 'safe-bottom-eff', 'duo-rail-w', 'duo-rail-top', 'sheet-w', 'text-w', 'focus-w', 'margin-gap', 'margin-w', 'room-top', 'room-x', 'room-x-end', 'drawer-w', 'sheet-span', 'pad-top', 'ease', 'aside-w'],
-  ...['radius-card', 'radius-sm', 'radius-btn', 'radius-lg', 'radius-pill'],
+  ...['radius-card', 'radius-sm', 'radius-btn', 'radius-lg', 'radius-sheet-float', 'radius-sheet', 'radius-pill'],
   ...['c', 'cx', 'p', 'd', 'at', 'depth', 'head-top', 'head-right', 'side-w', 'sheet-action-gap'],
   ...['gutter', 'chart-w', 'ruler-bg'],
   ...['glow-at', 'glow-tint', 'glow-stop', 'grain'],

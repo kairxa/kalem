@@ -4,7 +4,7 @@
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
   import { mobile } from '../../mobile/hooks.svelte';
   import { isMobileOs } from '../../platform';
-  import { deskRoom, wideDesk } from '../../stores/media.svelte';
+  import { deskRoom, hasWideMargin } from '../../stores/media.svelte';
   import { ui } from '../../stores/ui.svelte';
   import type { PageBlock } from '../../storyboard/index';
   import { aspectRatioCss, storyboardStore } from '../../storyboard/store.svelte';
@@ -17,20 +17,23 @@
     format,
     block,
     folioLabel,
+    expanded = $bindable(false),
+    bodyOnly = false,
   }: {
     docId: string;
     docPath: string;
     format: ComicFormat;
     block: PageBlock | null;
     folioLabel: string;
+    expanded?: boolean;
+    bodyOnly?: boolean;
   } = $props();
 
   const android = isMobileOs();
-  let expanded = $state(false);
   let dragging = $state(false);
 
   const visible = $derived(
-    !wideDesk.matches || deskRoom.tight || deskRoom.settingsDocked || mobile.isCompact,
+    !hasWideMargin() || deskRoom.tight || deskRoom.settingsDocked || mobile.isCompact,
   );
   const collapsed = $derived(!expanded || mobile.kbOpen);
   const roughIsSketch = $derived(Boolean(block?.rough && storyboardStore.isSketchPath(block.rough.path)));
@@ -63,7 +66,7 @@
   }
 </script>
 
-{#if visible}
+{#if visible && (!bodyOnly || !collapsed)}
   <aside
     class="sb-companion"
     class:is-drag={dragging}
@@ -74,45 +77,51 @@
     ondragleave={() => (dragging = false)}
     ondrop={onDrop}
   >
-    <div class="comp-row">
-      <button
-        type="button"
-        class="comp-toggle"
-        aria-expanded={!collapsed}
-        data-testid="companion-toggle"
-        onclick={() => (expanded = !expanded)}
-      >
-        <span class="comp-mini" aria-hidden="true">
-          {#if roughIsSketch && roughHasFile && block?.rough}
-            {@const miniUri = storyboardStore.sketchPreviewUri(docPath, block.rough.path)}
-            {#if miniUri}<img src={miniUri} alt="" />{/if}
-          {:else if roughSrc}
-            <img src={roughSrc} alt="" />
-          {/if}
-        </span>
-        <span class="comp-folio">{folioLabel || t('storyboard.companionTitle')}</span>
-        {#if roughMissing}
-          <span class="comp-miss-dot" aria-hidden="true"></span>
-        {/if}
-      </button>
-
-      {#if block && block.kind !== 'blank'}
+    {#if !bodyOnly}
+      <div class="comp-row">
         <button
           type="button"
-          class="comp-btn primary"
-          data-testid="companion-sketch-btn"
-          onclick={() =>
-            storyboardStore.requestSketchForBlock(
-              docId,
-              docPath,
-              block.index,
-              format,
-              block.rough?.path ?? null,
-            )
-          }
-        ><Icon name="pen" size={12} /><span>{roughIsSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</span></button>
-      {/if}
-    </div>
+          class="comp-toggle"
+          aria-expanded={!collapsed}
+          data-testid="companion-toggle"
+          onclick={() => (expanded = !expanded)}
+        >
+          <span class="comp-mini" aria-hidden="true">
+            {#if roughIsSketch && roughHasFile && block?.rough}
+              {@const miniUri = storyboardStore.sketchPreviewUri(docPath, block.rough.path)}
+              {#if miniUri}<img src={miniUri} alt="" />{/if}
+            {:else if roughSrc}
+              <img src={roughSrc} alt="" />
+            {/if}
+          </span>
+          <span class="comp-folio">{folioLabel || t('storyboard.companionTitle')}</span>
+          <span class="comp-cue" aria-hidden="true">
+            <span>{t('storyboard.roughToggle')}</span>
+            <Icon name="chev" size={11} class={collapsed ? 'comp-chev' : 'comp-chev open'} />
+          </span>
+          {#if roughMissing}
+            <span class="comp-miss-dot" aria-hidden="true"></span>
+          {/if}
+        </button>
+
+        {#if block && block.kind !== 'blank'}
+          <button
+            type="button"
+            class="comp-btn primary"
+            data-testid="companion-sketch-btn"
+            onclick={() =>
+              storyboardStore.requestSketchForBlock(
+                docId,
+                docPath,
+                block.index,
+                format,
+                block.rough?.path ?? null,
+              )
+            }
+          ><Icon name="pen" size={12} /><span>{roughIsSketch ? t('storyboard.editSketch') : t('storyboard.sketch')}</span></button>
+        {/if}
+      </div>
+    {/if}
 
     {#if !collapsed}
       <div class="comp-body" data-testid="companion-body">
@@ -156,6 +165,20 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+  }
+  .comp-cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+  .comp-cue :global(.comp-chev) {
+    transform: rotate(90deg);
+    transition: transform 0.16s var(--ease);
+  }
+  .comp-cue :global(.comp-chev.open) {
+    transform: rotate(-90deg);
   }
   .comp-toggle {
     flex: 1;

@@ -128,6 +128,15 @@
     align-items: center;
     gap: 10px;
   }
+  :global(html[data-mobile-form='phone']) .kicker-row {
+    row-gap: 10px;
+  }
+  :global(html[data-mobile-form='phone']) .k-meta > .dot {
+    display: none;
+  }
+  :global(html[data-mobile-form='phone']) .legend:not(:has(.keys)) {
+    margin-left: auto;
+  }
   .dot {
     width: 3px;
     height: 3px;

@@ -91,6 +91,9 @@ describe('Android Help overrides', () => {
     expect(showTargetFor('plot', 'tablet').selector).toBe('[data-testid="view-tab-plot"]');
     expect(showTargetFor('compile', 'tablet').selector).toBe('[data-testid="mobile-not-yet"]');
     expect(showTargetFor('save-state', 'phone').selector).toBe('[data-testid="save-state"]');
+    expect(showTargetFor('focus', 'phone').needsScene).toBe(true);
+    expect(showTargetFor('focus', 'tablet').needsScene).toBe(true);
+    expect(showTargetFor('focus', null).needsScene).toBe(false);
   });
 
   it('keeps Compile behind the not-yet screen on every mobile form, tablet landscape included', () => {

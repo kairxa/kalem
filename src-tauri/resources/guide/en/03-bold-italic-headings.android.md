@@ -1,6 +1,6 @@
 # Bold, italics, and headings
 
-You already know this part. Select some text and the bar at the bottom turns into Bold, Italic, Heading, Comment, and the rest. Tap what you want. Clear the selection and the bar turns back.
+You already know this part. Select some text and the bar at the bottom turns into Bold, Italic, Heading, Comment, and the rest. Tap what you want. Tap ✕ or clear the selection and the bar turns back. While you type in a scene, Undo and Redo appear in the bottom bar so small slips stay easy to fix.
 
 If you have a hardware keyboard attached, the usual shortcuts work too: Ctrl+B for bold, Ctrl+I for italics, and Ctrl+Alt+1 for a heading.
 

@@ -1,6 +1,6 @@
 # Plotting the story
 
-Some writers plan, some discover, and most do a bit of both. For the planners, Kalem has a Plot view. Open Plot from Contents on a phone or the bottom bar on a tablet.
+Some writers plan, some discover, and most do a bit of both. For the planners, Kalem has a Plot view. Open Plot from the room switcher in the bottom bar on a phone, or tap Plot in the bottom bar on a tablet.
 
 On a phone, chapters stack cleanly in order, with plotline filter chips along the top. Tap + Scene in any chapter to add a stub marked Idea, tap a card to open it for writing, or tap the menu button on a card to inspect its synopsis, status, beat, plotlines, point of view, and story date. On a tablet, Plot opens as a loom of plotlines and chapters, and you can tap + where a thread crosses a chapter to add a scene.
 

@@ -414,6 +414,9 @@
     cursor: text;
     overflow-wrap: anywhere;
   }
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .syn {
+    text-wrap: pretty;
+  }
   .syn.empty {
     color: var(--ink-3);
     font-style: italic;

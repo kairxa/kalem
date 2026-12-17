@@ -528,43 +528,45 @@
 <svelte:window onkeydown={onWindowKeydown} />
 
 <div class="pb-root" class:reduced-motion={reducedMotion()} data-testid="pinboard-view">
-  <PinBoardToolbar
-    {mode}
-    {showKin}
-    {trayOpen}
-    {moreMenuOpen}
-    unpinnedCount={unpinnedEntries.length}
-    {zoom}
-    onSelectBoard={(v) => {
-      lastFramedKey = '';
-      void boards.open(v).then(() => frameBoard());
-    }}
-    onOpenCreateBoard={() => {
-      boardNameInput = '';
-      boardModal = 'create';
-    }}
-    onOpenRenameBoard={() => {
-      boardNameInput = boards.current?.info.name ?? '';
-      boardModal = 'rename';
-    }}
-    onToggleKin={() => (showKin = !showKin)}
-    onOpenAddNote={() => {
-      textValueInput = '';
-      textModal = { kind: 'text', nodeId: null };
-    }}
-    onOpenAddGroup={() => {
-      textValueInput = '';
-      textModal = { kind: 'group', nodeId: null };
-    }}
-    onToggleTray={() => (trayOpen = !trayOpen)}
-    onStepZoom={stepZoom}
-    onFitBoard={() => frameBoard(false)}
-    onSetMode={(next) => (mode = next)}
-    onToggleMoreMenu={() => (moreMenuOpen = !moreMenuOpen)}
-    onCloseMoreMenu={() => (moreMenuOpen = false)}
-    onDeleteBoard={() => void deleteCurrentBoard()}
-    onReloadBoard={() => boards.current && void boards.open(boards.current.info.id)}
-  />
+  {#if !(mobile.isCompact && !boards.current && !boards.loading)}
+    <PinBoardToolbar
+      {mode}
+      {showKin}
+      {trayOpen}
+      {moreMenuOpen}
+      unpinnedCount={unpinnedEntries.length}
+      {zoom}
+      onSelectBoard={(v) => {
+        lastFramedKey = '';
+        void boards.open(v).then(() => frameBoard());
+      }}
+      onOpenCreateBoard={() => {
+        boardNameInput = '';
+        boardModal = 'create';
+      }}
+      onOpenRenameBoard={() => {
+        boardNameInput = boards.current?.info.name ?? '';
+        boardModal = 'rename';
+      }}
+      onToggleKin={() => (showKin = !showKin)}
+      onOpenAddNote={() => {
+        textValueInput = '';
+        textModal = { kind: 'text', nodeId: null };
+      }}
+      onOpenAddGroup={() => {
+        textValueInput = '';
+        textModal = { kind: 'group', nodeId: null };
+      }}
+      onToggleTray={() => (trayOpen = !trayOpen)}
+      onStepZoom={stepZoom}
+      onFitBoard={() => frameBoard(false)}
+      onSetMode={(next) => (mode = next)}
+      onToggleMoreMenu={() => (moreMenuOpen = !moreMenuOpen)}
+      onCloseMoreMenu={() => (moreMenuOpen = false)}
+      onDeleteBoard={() => void deleteCurrentBoard()}
+      onReloadBoard={() => boards.current && void boards.open(boards.current.info.id)}
+    />
+  {/if}
 
   <div class="pb-body">
     {#if !boards.current && !boards.loading}

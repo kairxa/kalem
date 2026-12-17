@@ -1,11 +1,22 @@
 import { editorView } from '../editor/codemirror';
 import { activeFormats } from '../editor/format';
 import { itemEnabled, type FormatItem } from '../editor/formatItems';
+import type { IconName } from '../components/ui/Icon.svelte';
 import type { MessageKey } from '../i18n';
 import { editorSession } from '../stores/editorSession.svelte';
 import type { Room } from '../stores/spine';
 import { openThesaurusPopover } from '../components/format/open';
 import { mobile } from './hooks.svelte';
+
+export const ROOM_META: Record<Room, { icon: IconName; label: MessageKey }> = {
+  write: { icon: 'pen', label: 'nav.write' },
+  board: { icon: 'grid', label: 'nav.board' },
+  plot: { icon: 'plan', label: 'nav.plot' },
+  codex: { icon: 'codex', label: 'nav.codex' },
+  history: { icon: 'history', label: 'nav.history' },
+};
+
+export const DISMISS_RESERVE = 46;
 
 export const SAVE_LABEL: Record<string, MessageKey> = {
   saved: 'save.saved',
@@ -39,14 +50,16 @@ export function formatBarWidth(items: readonly FormatItem[], hasMore: boolean): 
 export function computeOverflowFormatIds(
   allItems: readonly FormatItem[],
   availWidth: number,
-  hasThesaurus: boolean,
+  hasExtraOverflow: boolean,
+  reserveWidth = DISMISS_RESERVE,
 ): Set<string> {
   const moved = new Set<string>();
-  if (availWidth <= 0) return moved;
+  const budget = Math.max(0, availWidth - reserveWidth);
+  if (budget <= 0) return moved;
   for (const id of OVERFLOW_PRIORITY) {
     const kept = allItems.filter((item) => !moved.has(item.id));
-    const hasMore = moved.size > 0 || hasThesaurus;
-    if (formatBarWidth(kept, hasMore) <= availWidth) break;
+    const hasMore = moved.size > 0 || hasExtraOverflow;
+    if (formatBarWidth(kept, hasMore) <= budget) break;
     if (allItems.some((item) => item.id === id)) moved.add(id);
   }
   return moved;
@@ -56,8 +69,9 @@ export function splitFormatBarItems(
   allItems: readonly FormatItem[],
   thesaurusItem: FormatItem | undefined,
   availWidth: number,
+  hasExtraOverflow = false,
 ): { primary: FormatItem[]; overflow: FormatItem[]; firstNoteIdx: number } {
-  const moved = computeOverflowFormatIds(allItems, availWidth, !!thesaurusItem);
+  const moved = computeOverflowFormatIds(allItems, availWidth, !!thesaurusItem || hasExtraOverflow);
   const primary = allItems.filter((item) => !moved.has(item.id));
   const overflow = [
     ...allItems.filter((item) => moved.has(item.id)),

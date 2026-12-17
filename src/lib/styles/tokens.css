@@ -60,6 +60,8 @@
   --radius-sm: 4px;
   --radius-btn: 6px;
   --radius-lg: 8px;
+  --radius-sheet-float: 14px;
+  --radius-sheet: 16px;
   --radius-pill: 999px;
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);

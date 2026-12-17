@@ -3,6 +3,7 @@
   import { t } from '../i18n';
   import Glyph from '../components/format/Glyph.svelte';
   import Icon from '../components/ui/Icon.svelte';
+  import { collapseEditorSelection } from './editorHistory';
   import { mobile } from './hooks.svelte';
   import MobileFormatButton from './MobileFormatButton.svelte';
   import { isActiveFormatItem, isEnabledFormatItem, runSpineFormat, splitFormatBarItems } from './spineFormat';
@@ -11,16 +12,26 @@
     allItems,
     thesaurusItem,
     formatTick,
+    spineInert = false,
+    canUndo = false,
+    canRedo = false,
+    onundo,
+    onredo,
     ontick,
   }: {
     allItems: FormatItem[];
     thesaurusItem: FormatItem | undefined;
     formatTick: number;
+    spineInert?: boolean;
+    canUndo?: boolean;
+    canRedo?: boolean;
+    onundo?: () => void;
+    onredo?: () => void;
     ontick: () => void;
   } = $props();
 
   let moreBtn = $state<HTMLButtonElement>();
-  let fmtBarEl = $state<HTMLDivElement>();
+  let fmtBarEl = $state<HTMLElement>();
   let fmtInnerWidth = $state(0);
 
   function syncFmtWidth(): void {
@@ -47,42 +58,61 @@
   });
 
   const fmtAvailWidth = $derived(fmtInnerWidth > 0 ? fmtInnerWidth : Math.max(0, mobile.viewportWidth - 12));
-  const split = $derived(splitFormatBarItems(allItems, thesaurusItem, fmtAvailWidth));
+  const hasHistoryOverflow = $derived(!!onundo || !!onredo);
+  const split = $derived(splitFormatBarItems(allItems, thesaurusItem, fmtAvailWidth, hasHistoryOverflow));
+  const hasOverflow = $derived(split.overflow.length > 0 || hasHistoryOverflow);
 
   function handleRun(item: FormatItem): void {
     runSpineFormat(item, { moreBtn, onTick: ontick });
   }
+
+  function handleDismiss(): void {
+    mobile.formatMoreOpen = false;
+    collapseEditorSelection();
+  }
 </script>
 
-<div class="m-spine turned" bind:this={fmtBarEl} role="toolbar" aria-label={t('format.bubble')} data-testid="mobile-format-bar" data-mode="format">
-  {#each split.primary as item, idx (item.id)}
-    {#if idx > 0 && idx === split.firstNoteIdx}
-      <i class="m-fmt-sep" aria-hidden="true"></i>
+<nav class="m-spine turned" bind:this={fmtBarEl} aria-label={t('format.bubble')} data-testid="mobile-format-bar" data-mode="format" inert={spineInert}>
+  <div class="m-fmt-row" role="toolbar" aria-label={t('format.bubble')}>
+    {#each split.primary as item, idx (item.id)}
+      {#if idx > 0 && idx === split.firstNoteIdx}
+        <i class="m-fmt-sep" aria-hidden="true"></i>
+      {/if}
+      <MobileFormatButton
+        {item}
+        active={isActiveFormatItem(item, formatTick)}
+        enabled={isEnabledFormatItem(item, formatTick)}
+        onrun={() => handleRun(item)}
+      />
+    {/each}
+    {#if hasOverflow}
+      <button
+        type="button"
+        class="m-fmt"
+        class:on={mobile.formatMoreOpen}
+        bind:this={moreBtn}
+        aria-label={t('mobile.formatMore')}
+        aria-expanded={mobile.formatMoreOpen}
+        data-testid="mobile-fmt-more"
+        onpointerdown={(e) => e.preventDefault()}
+        onclick={() => (mobile.formatMoreOpen = !mobile.formatMoreOpen)}
+      >
+        <Icon name="more" size={17} />
+      </button>
     {/if}
-    <MobileFormatButton
-      {item}
-      active={isActiveFormatItem(item, formatTick)}
-      enabled={isEnabledFormatItem(item, formatTick)}
-      onrun={() => handleRun(item)}
-    />
-  {/each}
-  {#if split.overflow.length}
     <button
       type="button"
-      class="m-fmt"
-      class:on={mobile.formatMoreOpen}
-      bind:this={moreBtn}
-      aria-label={t('mobile.formatMore')}
-      aria-expanded={mobile.formatMoreOpen}
-      data-testid="mobile-fmt-more"
+      class="m-fmt m-fmt-dismiss"
+      aria-label={t('mobile.dismissFormat')}
+      data-testid="mobile-fmt-dismiss"
       onpointerdown={(e) => e.preventDefault()}
-      onclick={() => (mobile.formatMoreOpen = !mobile.formatMoreOpen)}
+      onclick={handleDismiss}
     >
-      <Icon name="more" size={17} />
+      <Icon name="close" size={16} />
     </button>
-  {/if}
-</div>
-{#if mobile.formatMoreOpen && split.overflow.length}
+  </div>
+</nav>
+{#if mobile.formatMoreOpen && hasOverflow && !spineInert}
   <div class="m-fmt-pop" role="menu" data-testid="mobile-fmt-overflow">
     {#each split.overflow as item (item.id)}
       <button
@@ -102,6 +132,40 @@
         <span>{itemLabel(item)}</span>
       </button>
     {/each}
+    {#if onundo}
+      <button
+        type="button"
+        role="menuitem"
+        class="m-fmt-item"
+        disabled={!canUndo}
+        data-testid="mobile-fmt-undo"
+        onpointerdown={(e) => e.preventDefault()}
+        onclick={() => {
+          mobile.formatMoreOpen = false;
+          onundo();
+        }}
+      >
+        <Icon name="undo" size={16} />
+        <span>{t('mobile.undo')}</span>
+      </button>
+    {/if}
+    {#if onredo}
+      <button
+        type="button"
+        role="menuitem"
+        class="m-fmt-item"
+        disabled={!canRedo}
+        data-testid="mobile-fmt-redo"
+        onpointerdown={(e) => e.preventDefault()}
+        onclick={() => {
+          mobile.formatMoreOpen = false;
+          onredo();
+        }}
+      >
+        <Icon name="redo" size={16} />
+        <span>{t('mobile.redo')}</span>
+      </button>
+    {/if}
   </div>
 {/if}
 
@@ -117,12 +181,18 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 2px;
     padding: 0 calc(6px + var(--safe-right, 0px)) var(--safe-bottom-eff, 0px) calc(6px + var(--safe-left, 0px));
     background: var(--bg-rail);
     border-top: 0;
     box-shadow: inset 0 1px 0 var(--line-soft);
     user-select: none;
+  }
+  .m-fmt-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    max-width: 100%;
   }
   .m-fmt {
     min-width: 44px;
@@ -149,16 +219,21 @@
     position: fixed;
     right: calc(8px + var(--safe-right, 0px));
     bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px) + 4px);
+    max-height: min(320px, calc(100dvh - var(--mobile-spine-h, 56px) - var(--safe-bottom-eff, 0px) - var(--kb, 0px) - var(--safe-top, 0px) - 24px));
+    overflow-y: auto;
     z-index: 32;
     background: var(--bg-drawer);
     border: 1px solid var(--line);
-    border-radius: 12px 12px 4px 12px;
+    border-radius: var(--radius-sheet-float) var(--radius-sheet-float) var(--radius-sm) var(--radius-sheet-float);
     padding: 6px;
     box-shadow: 0 14px 32px -16px var(--shadow);
     display: flex;
     flex-direction: column;
     gap: 2px;
     animation: m-pop-up 0.16s var(--ease);
+  }
+  .m-fmt-item:disabled {
+    opacity: 0.36;
   }
   .m-fmt-item {
     min-height: 44px;

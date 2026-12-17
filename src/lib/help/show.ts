@@ -121,6 +121,9 @@ export function showTargetFor(place: ShowPlace, compact: CompactKind): ShowTarge
     return { ...base, selector: '[data-testid="mobile-not-yet"]', focus: false, focusSelector: undefined };
   }
   if (compact === 'tablet-land') return base;
+  if (place === 'focus') {
+    return { ...base, needsScene: true };
+  }
   if (place === 'format') {
     return { ...base, selector: '[data-testid="mobile-spine"]', focus: false, focusSelector: undefined };
   }

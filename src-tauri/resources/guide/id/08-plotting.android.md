@@ -1,6 +1,6 @@
 # Merencanakan cerita
 
-Ada penulis yang merencana, ada yang menemukan sambil jalan, dan banyak yang campuran. Untuk perencana, Kalem punya tampilan Alur. Buka Alur dari Daftar Isi di ponsel atau bilah bawah di tablet.
+Ada penulis yang merencana, ada yang menemukan sambil jalan, dan banyak yang campuran. Untuk perencana, Kalem punya tampilan Alur. Buka Alur lewat tombol ruang di bilah bawah pada ponsel, atau ketuk Alur di bilah bawah pada tablet.
 
 Di ponsel, bab tersusun rapi ke bawah dengan chip filter jalur cerita di bagian atas. Ketuk + Adegan di bab mana saja untuk menambah adegan rintisan bertanda Ide, ketuk kartu untuk langsung menulis, atau ketuk tombol menu di kartu untuk memeriksa sinopsis, status, beat, jalur cerita, sudut pandang, dan tanggal ceritanya. Di tablet, Alur terbuka sebagai alat tenun jalur cerita dan bab, dan kamu bisa mengetuk + di persilangan jalur dan bab untuk menambah adegan.
 

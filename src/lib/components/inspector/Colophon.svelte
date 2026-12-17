@@ -4,7 +4,7 @@
   import type { BinderNode } from '../../ipc';
   import { codex } from '../../stores/codex.svelte';
   import { displayValue, fieldName } from '../../stores/fields';
-  import { deskRoom, wideDesk } from '../../stores/media.svelte';
+  import { deskRoom, hasWideMargin } from '../../stores/media.svelte';
   import { project } from '../../stores/project.svelte';
 
   let { node, onedit }: { node: BinderNode; onedit?: (key: string) => void } = $props();
@@ -20,7 +20,7 @@
     return list.filter((i) => i.value.trim());
   });
   const keys = $derived([...items.map((i) => i.key), ...(node.keywords.length ? ['keywords'] : [])]);
-  const editable = $derived(!!onedit && wideDesk.matches && !deskRoom.tight);
+  const editable = $derived(!!onedit && hasWideMargin() && !deskRoom.tight);
 
   function onclick(e: MouseEvent) {
     const key = (e.target as Element).closest<HTMLElement>('[data-key]')?.dataset.key ?? keys[0];

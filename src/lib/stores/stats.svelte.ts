@@ -57,6 +57,11 @@ class StatsStore {
       : t('targets.sessionNoTarget', { done, when: this.sessionWhen });
   }
 
+  get mobileSessionText(): string {
+    if (this.sessionTarget) return this.sessionText;
+    return t('targets.sessionNoTarget', { done: formatCount(this.sessionCount, this.unit), when: this.sessionWhen });
+  }
+
   async refresh(): Promise<void> {
     this.#cancelSoon();
     const token = ++this.#token;

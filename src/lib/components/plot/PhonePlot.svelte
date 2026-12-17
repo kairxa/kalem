@@ -15,6 +15,7 @@
   import { project } from '../../stores/project.svelte';
   import { settings } from '../../stores/settings.svelte';
   import { formatCount, formatNumber, stats } from '../../stores/stats.svelte';
+  import { computeViewsFade } from '../../mobile/spineFormat';
   import { ui } from '../../stores/ui.svelte';
   import type { MenuItem } from '../binder/RowMenu.svelte';
   import { scenesText, totalText } from '../board/text';
@@ -86,6 +87,54 @@
 
   const uid = $props.id();
   let scroller = $state<HTMLElement>();
+  let controlsEl = $state<HTMLDivElement>();
+  let chipsEl = $state<HTMLDivElement>();
+  let ctrlFadeL = $state(false);
+  let ctrlFadeR = $state(false);
+  let chipFadeL = $state(false);
+  let chipFadeR = $state(false);
+
+  function syncControlsFade(): void {
+    const el = controlsEl;
+    if (!el) {
+      ctrlFadeL = false;
+      ctrlFadeR = false;
+      return;
+    }
+    const f = computeViewsFade(el.scrollWidth, el.clientWidth, el.scrollLeft);
+    ctrlFadeL = f.left;
+    ctrlFadeR = f.right;
+  }
+
+  function syncChipsFade(): void {
+    const el = chipsEl;
+    if (!el) {
+      chipFadeL = false;
+      chipFadeR = false;
+      return;
+    }
+    const f = computeViewsFade(el.scrollWidth, el.clientWidth, el.scrollLeft);
+    chipFadeL = f.left;
+    chipFadeR = f.right;
+  }
+
+  $effect(() => {
+    const el = controlsEl;
+    if (!el) return;
+    syncControlsFade();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncControlsFade) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  });
+
+  $effect(() => {
+    const el = chipsEl;
+    if (!el) return;
+    syncChipsFade();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncChipsFade) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  });
   let sheetOpener: HTMLElement | null = null;
   let filterLine = $state<string | null>(null);
   let pacingOpen = $state(false);
@@ -369,7 +418,16 @@
 
     <h1 class="p-title room-title" id={titleId}>{info?.title ?? ''}</h1>
 
-    <div class="p-controls" role="toolbar" aria-label={t('plot.toolbar')} data-testid="plot-toolbar">
+    <div
+      class="p-controls"
+      class:fade-l={ctrlFadeL}
+      class:fade-r={ctrlFadeR}
+      bind:this={controlsEl}
+      onscroll={syncControlsFade}
+      role="toolbar"
+      aria-label={t('plot.toolbar')}
+      data-testid="plot-toolbar"
+    >
       {#if !bare}
         <div class="p-struct">
           <span class="visually-hidden" id="{uid}-structure">{t('plot.structureLabel')}</span>
@@ -469,7 +527,16 @@
     {/if}
 
     {#if plotlines.length > 0}
-      <div class="p-chips" role="group" aria-label={t('plot.phone.filterLabel')} data-testid="plot-phone-chips">
+      <div
+        class="p-chips"
+        class:fade-l={chipFadeL}
+        class:fade-r={chipFadeR}
+        bind:this={chipsEl}
+        onscroll={syncChipsFade}
+        role="group"
+        aria-label={t('plot.phone.filterLabel')}
+        data-testid="plot-phone-chips"
+      >
         <button
           type="button"
           class="p-chip"
@@ -703,9 +770,9 @@
   .p-top {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     flex-wrap: wrap;
-    gap: 4px 8px;
+    gap: 6px 16px;
     min-width: 0;
   }
   .kicker {
@@ -768,10 +835,35 @@
   }
   .p-controls {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
+    margin: 0 -16px;
+    padding: 0 16px;
     min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .p-controls::-webkit-scrollbar {
+    display: none;
+  }
+  .p-controls > * {
+    flex: none;
+  }
+  .p-controls.fade-r,
+  .p-chips.fade-r {
+    mask-image: linear-gradient(90deg, var(--ink) calc(100% - 24px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, var(--ink) calc(100% - 24px), transparent);
+  }
+  .p-controls.fade-l,
+  .p-chips.fade-l {
+    mask-image: linear-gradient(90deg, transparent, var(--ink) 24px);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--ink) 24px);
+  }
+  .p-controls.fade-l.fade-r,
+  .p-chips.fade-l.fade-r {
+    mask-image: linear-gradient(90deg, transparent, var(--ink) 24px, var(--ink) calc(100% - 24px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--ink) 24px, var(--ink) calc(100% - 24px), transparent);
   }
   .p-struct {
     display: inline-flex;
@@ -1029,7 +1121,7 @@
     min-width: 0;
   }
   .p-chap-kick {
-    font-size: 10.5px;
+    font-size: 11px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--ink-3);

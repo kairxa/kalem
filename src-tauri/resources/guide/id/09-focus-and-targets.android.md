@@ -1,6 +1,6 @@
 # Fokus dan target
 
-Docs memenuhi layarmu dengan menu. Saat kamu hanya mau kata, ketuk Mode fokus di bilah bawah. Yang lain minggir, dan hanya adeganmu yang tinggal. Untuk keluar dari mode fokus, ketuk Kembali ke meja di kiri bawah, atau pakai Kembali.
+Docs memenuhi layarmu dengan menu. Saat kamu hanya mau kata, buka adegan dengan papan ketik tertutup lalu ketuk Mode fokus di bilah bawah. Yang lain minggir, dan hanya adeganmu yang tinggal. Untuk keluar dari mode fokus, ketuk Kembali ke meja di kiri bawah, atau pakai Kembali.
 
 Kembali menutup yang paling atas: menu, kartu, atau lembar, lalu mode fokus. Kalau tak ada yang terbuka, Kalem pindah ke latar belakang; tulisanmu sudah tersimpan.
 

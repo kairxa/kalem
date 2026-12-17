@@ -4,33 +4,26 @@
   import Binder from '../components/binder/Binder.svelte';
   import SearchPanel from '../components/search/SearchPanel.svelte';
   import Icon from '../components/ui/Icon.svelte';
-  import { t, type MessageKey } from '../i18n';
-  import { codex } from '../stores/codex.svelte';
+  import { t } from '../i18n';
   import { editorSession } from '../stores/editorSession.svelte';
   import { project } from '../stores/project.svelte';
   import { search } from '../stores/search.svelte';
-  import { activeRoom, type Room } from '../stores/spine';
   import { ui, type SettingsPage } from '../stores/ui.svelte';
   import { mobile } from './hooks.svelte';
 
   let {
     onsettings,
-    onroom,
     oncloseSearch,
     onescapeSearch,
   }: {
     onsettings: (page?: SettingsPage) => void;
-    onroom: (room: Room) => void;
     oncloseSearch: () => void;
     onescapeSearch: () => void;
   } = $props();
 
   let scrollEl = $state<HTMLElement>();
   let sheetEl = $state<HTMLElement>();
-  let vrowEl = $state<HTMLElement>();
   let scrollFadeBottom = $state(false);
-  let vrowFadeL = $state(false);
-  let vrowFadeR = $state(false);
   let dragOffset = $state(0);
 
   function syncScrollFade(): void {
@@ -40,18 +33,6 @@
       return;
     }
     scrollFadeBottom = el.scrollHeight - el.clientHeight - el.scrollTop > 4;
-  }
-
-  function syncVrowFade(): void {
-    const el = vrowEl;
-    if (!el) {
-      vrowFadeL = false;
-      vrowFadeR = false;
-      return;
-    }
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    vrowFadeL = maxScroll > 2 && el.scrollLeft > 2;
-    vrowFadeR = maxScroll > 2 && el.scrollLeft < maxScroll - 2;
   }
 
   $effect(() => {
@@ -66,33 +47,10 @@
     return () => ro?.disconnect();
   });
 
-  $effect(() => {
-    const el = vrowEl;
-    if (!mobile.contentsOpen || !el) {
-      vrowFadeL = false;
-      vrowFadeR = false;
-      return;
-    }
-    syncVrowFade();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncVrowFade) : null;
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  });
   let dragStartY = 0;
   let dragStartTime = 0;
   let dragging = false;
   let opener: HTMLElement | null = null;
-
-  const PHONE_VIEWS: { id: Room; label: MessageKey }[] = [
-    { id: 'write', label: 'view.write' },
-    { id: 'board', label: 'nav.board' },
-    { id: 'plot', label: 'view.plot' },
-    { id: 'codex', label: 'codex.title' },
-    { id: 'history', label: 'view.history' },
-  ];
-
-  const codexDesk = $derived(ui.view === 'write' && codex.isEntry(editorSession.activeId));
-  const currentRoom = $derived(activeRoom({ view: ui.view, codexDesk }));
 
   $effect(() => {
     if (mobile.contentsOpen) {
@@ -100,7 +58,6 @@
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       void tick().then(() => {
         const firstFocus =
-          sheetEl?.querySelector<HTMLElement>('[data-testid="mobile-view-row"] button[aria-current="page"]') ??
           sheetEl?.querySelector<HTMLElement>('[data-testid="binder-node"]') ??
           sheetEl?.querySelector<HTMLElement>('[data-testid="mobile-search-toggle"]') ??
           sheetEl?.querySelector<HTMLElement>('button:not([disabled])');
@@ -118,6 +75,11 @@
     const target = mobile.contentsTarget;
     void tick().then(() => {
       if (!scrollEl) return;
+      if (target === 'manuscript') {
+        scrollEl.scrollTop = 0;
+        syncScrollFade();
+        return;
+      }
       const head = scrollEl.querySelector<HTMLElement>(`[data-section-head="${target}"]`);
       if (head) head.scrollIntoView({ block: 'start' });
     });
@@ -145,13 +107,6 @@
     if (dy > 80 || dy / dt > 0.5) {
       mobile.closeContents();
     }
-  }
-
-  function chooseRoom(room: Room): void {
-    opener = null;
-    mobile.closeContents();
-    mobile.closeNotYet();
-    onroom(room);
   }
 
   function openSnapshotFromContents(): void {
@@ -257,33 +212,6 @@
       </div>
     </header>
 
-    {#if mobile.isPhone}
-      <div
-        class="m-vrow"
-        class:fade-l={vrowFadeL}
-        class:fade-r={vrowFadeR}
-        bind:this={vrowEl}
-        onscroll={syncVrowFade}
-        role="navigation"
-        aria-label={t('view.switch')}
-        data-testid="mobile-view-row"
-      >
-        {#each PHONE_VIEWS as v (v.id)}
-          {@const on = currentRoom === v.id && !mobile.notYetView}
-          <button
-            type="button"
-            class="m-vchip"
-            class:on
-            aria-current={on ? 'page' : undefined}
-            data-testid="view-tab-{v.id}"
-            onclick={() => chooseRoom(v.id)}
-          >
-            {t(v.label)}
-          </button>
-        {/each}
-      </div>
-    {/if}
-
     <div class="m-body">
       {#if search.open}
         <div class="m-scroll">
@@ -354,7 +282,7 @@
   .m-scrim {
     position: fixed;
     inset: 0;
-    z-index: 24;
+    z-index: 27;
     background: color-mix(in srgb, var(--bg) 50%, transparent);
     animation: m-scrim-in 0.18s var(--ease);
   }
@@ -364,12 +292,12 @@
     right: var(--safe-right, 0px);
     bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px));
     max-height: min(78dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 24px));
-    z-index: 25;
+    z-index: 28;
     display: flex;
     flex-direction: column;
     background: var(--bg-drawer);
     border-top: 1px solid var(--line);
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     box-shadow: 0 -16px 40px -20px var(--shadow);
     overflow: hidden;
     animation: m-sheet-up 0.24s var(--ease);
@@ -393,7 +321,7 @@
     bottom: calc(var(--mobile-spine-h, 64px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px) + 12px);
     max-height: none;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--radius-sheet-float);
     animation: m-sheet-pop 0.2s var(--ease);
   }
   @media (max-height: 700px) {
@@ -456,94 +384,6 @@
     place-items: center;
     color: var(--ink-2);
   }
-  .m-vrow {
-    flex: none;
-    display: flex;
-    align-items: stretch;
-    gap: 0;
-    padding: 0 8px;
-    min-height: 44px;
-    overflow-x: auto;
-    border-bottom: 1px solid var(--line-soft);
-    scrollbar-width: none;
-  }
-  .m-vrow.fade-r {
-    mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
-  }
-  .m-vrow.fade-l {
-    mask-image: linear-gradient(90deg, transparent, #000 26px);
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 26px);
-  }
-  .m-vrow.fade-l.fade-r {
-    mask-image: linear-gradient(90deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
-  }
-  .m-vrow::-webkit-scrollbar {
-    display: none;
-  }
-  .m-vchip {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0 8px;
-    font-size: 14px;
-    color: var(--ink-3);
-    white-space: nowrap;
-    flex: none;
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .m-vchip.on {
-    color: var(--ink);
-  }
-  .m-vchip.on::after {
-    content: '';
-    position: absolute;
-    left: 8px;
-    right: 8px;
-    bottom: 0;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--akari);
-  }
-  @media (max-width: 430px) {
-    .m-vrow {
-      padding: 0 4px;
-    }
-    .m-vchip {
-      padding: 0 6px;
-    }
-    .m-vchip.on::after {
-      left: 6px;
-      right: 6px;
-    }
-  }
-  @media (max-width: 395px) {
-    .m-vrow {
-      padding: 0 2px;
-    }
-    .m-vchip {
-      padding: 0 4px;
-      font-size: 13px;
-    }
-    .m-vchip.on::after {
-      left: 4px;
-      right: 4px;
-    }
-  }
-  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-vrow {
-    padding: 0 4px;
-  }
-  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-vchip {
-    padding: 0 5px;
-    font-size: 13px;
-  }
-  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-vchip.on::after {
-    left: 5px;
-    right: 5px;
-  }
   .m-body {
     flex: 1;
     min-height: 0;
@@ -554,8 +394,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    scroll-padding-top: 16px;
-    padding: 8px 12px 24px;
+    padding: 0 12px 24px;
   }
   .m-scroll.fade-b {
     mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);

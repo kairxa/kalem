@@ -11,9 +11,10 @@
   import { ui } from '../stores/ui.svelte';
   import Icon from '../components/ui/Icon.svelte';
   import IconTile from '../components/ui/IconTile.svelte';
+  import { collapseEditorSelection } from './editorHistory';
   import { mobile } from './hooks.svelte';
   import MobileFormatButton from './MobileFormatButton.svelte';
-  import { isActiveFormatItem, isEnabledFormatItem, runSpineFormat, SAVE_LABEL } from './spineFormat';
+  import { isActiveFormatItem, isEnabledFormatItem, ROOM_META, runSpineFormat, SAVE_LABEL } from './spineFormat';
 
   let {
     syncPill = null,
@@ -25,8 +26,14 @@
     formatTick,
     progressPct,
     marginDisabled,
+    typingProse,
+    canUndo,
+    canRedo,
+    onundo,
+    onredo,
     onfocus,
     onroom,
+    ontoggleMargin,
     ontick,
   }: {
     syncPill?: Component | null;
@@ -38,19 +45,35 @@
     formatTick: number;
     progressPct: number;
     marginDisabled: boolean;
+    typingProse: boolean;
+    canUndo: boolean;
+    canRedo: boolean;
+    onundo: () => void;
+    onredo: () => void;
     onfocus: () => void;
     onroom: (room: Room) => void;
+    ontoggleMargin: () => void;
     ontick: () => void;
   } = $props();
 
   const active = $derived(editorSession.active);
   const hasComment = $derived(notes.comments.length > 0);
-  const codexActive = $derived(room === 'codex' && !mobile.notYetView);
+  const inWrite = $derived(ui.view === 'write');
+  const inTimeline = $derived(ui.view === 'timeline');
+  const timelinePermMargin = $derived(inTimeline && mobile.viewportWidth > 1080);
+  const showRightCluster = $derived(inWrite || (inTimeline && !timelinePermMargin));
+  const activeRoomMeta = $derived(room ? ROOM_META[room] : { icon: 'research' as const, label: 'research.title' as const });
 
-  function openCodex(): void {
+  function toggleRoomMenu(): void {
+    if (ui.hasViewModal) return;
+    if (mobile.roomMenuOpen) mobile.closeRoomMenu();
+    else mobile.openRoomMenu();
+  }
+
+  function returnToWrite(): void {
     if (ui.hasViewModal) return;
     mobile.closeLayers();
-    onroom('codex');
+    onroom('write');
   }
 </script>
 
@@ -59,7 +82,7 @@
     <div class="m-rail-title">{project.info.title}</div>
     <button
       type="button"
-      class="m-btn"
+      class="m-btn labeled"
       class:on={mobile.contentsOpen}
       tabindex={sheetOpen ? -1 : undefined}
       aria-label={t('binder.contents')}
@@ -68,38 +91,92 @@
       data-testid="contents-toggle"
       onclick={() => (mobile.contentsOpen ? mobile.closeContents() : mobile.openContents('manuscript'))}
     >
-      <Icon name="binder" size={18} />
+      <Icon name="binder" size={16} />
+      <span class="m-lbl" aria-hidden="true">{t('nav.contents')}</span>
     </button>
     <button
       type="button"
-      class="m-btn"
-      class:on={codexActive}
-      class:room-on={codexActive}
+      class="m-btn labeled"
+      class:on={mobile.roomMenuOpen}
+      class:room-here={!mobile.notYetView}
       tabindex={sheetOpen ? -1 : undefined}
-      aria-label={t('codex.title')}
-      aria-current={codexActive ? 'page' : undefined}
-      data-testid="mobile-codex-toggle"
-      onclick={openCodex}
+      aria-label={`${t(activeRoomMeta.label)} — ${t('mobile.roomSwitch')}`}
+      aria-haspopup="dialog"
+      aria-expanded={mobile.roomMenuOpen}
+      data-testid="mobile-room-toggle"
+      onclick={toggleRoomMenu}
     >
-      <Icon name="codex" size={18} />
+      <Icon name={activeRoomMeta.icon} size={16} />
+      <span class="m-lbl" aria-hidden="true">{t(activeRoomMeta.label)}</span>
     </button>
     <div class="m-rule"></div>
-    <button
-      type="button"
-      class="m-btn"
-      tabindex={sheetOpen ? -1 : undefined}
-      aria-label={t('focus.label')}
-      aria-pressed={ui.focus}
-      data-testid="focus-toggle"
-      onclick={onfocus}
-    >
-      <Icon name="focus" size={18} />
-    </button>
+    {#if inWrite}
+      <button
+        type="button"
+        class="m-btn labeled"
+        tabindex={sheetOpen ? -1 : undefined}
+        aria-label={t('focus.label')}
+        aria-pressed={ui.focus}
+        data-testid="focus-toggle"
+        onclick={onfocus}
+      >
+        <Icon name="focus" size={16} />
+        <span class="m-lbl" aria-hidden="true">{t('nav.focus')}</span>
+      </button>
+    {:else}
+      <button
+        type="button"
+        class="m-btn labeled"
+        tabindex={sheetOpen ? -1 : undefined}
+        aria-label={t('mobile.returnWrite')}
+        data-testid="mobile-return-write"
+        onclick={returnToWrite}
+      >
+        <Icon name="pen" size={16} />
+        <span class="m-lbl" aria-hidden="true">{t('mobile.returnWrite')}</span>
+      </button>
+    {/if}
+    {#if !showRightCluster && (active || syncPill)}
+      <div class="m-rail-save" data-testid="mobile-rail-save">
+        {#if active}
+          {#if active.save === 'unsaved' && !active.orphan}
+            {@const hint = `${t(SAVE_LABEL.unsaved)} — ${t(SAVE_HINT[active.error ?? 'locked'])} ${t('save.retry')}`}
+            <button
+              type="button"
+              class="m-save m-save-retry"
+              data-state="unsaved"
+              data-testid="save-state"
+              data-error={active.error ?? undefined}
+              tabindex={sheetOpen ? -1 : undefined}
+              title={hint}
+              aria-label={hint}
+              onclick={() => void editorSession.flushAll()}
+            >
+              <i></i><span>{t(SAVE_LABEL.unsaved)}</span>
+            </button>
+          {:else}
+            <span
+              class="m-save"
+              data-state={active.save}
+              data-testid="save-state"
+              data-error={active.error ?? undefined}
+              title={active.save === 'unsaved' ? t(SAVE_HINT[active.error ?? 'locked']) : undefined}
+            >
+              <i></i><span>{t(SAVE_LABEL[active.save])}</span>
+            </span>
+          {/if}
+        {/if}
+        {#if syncPill}
+          {@const Pill = syncPill}
+          <Pill modal={false} />
+        {/if}
+      </div>
+    {/if}
   </nav>
 
-  {#if ui.view === 'write'}
-    <div class="m-rcluster" data-testid="mobile-right-cluster" inert={spineInert}>
-      {#if turned}
+  {#if showRightCluster}
+    <aside class="m-rcluster" aria-label={t('mobile.statusAndTools')} data-testid="mobile-right-cluster" inert={spineInert}>
+      {#if turned && inWrite}
         <div class="m-pad" role="toolbar" aria-label={t('format.bubble')} data-testid="mobile-format-bar">
           {#each landItems as item (item.id)}
             <MobileFormatButton
@@ -109,6 +186,16 @@
               onrun={() => runSpineFormat(item, { onTick: ontick })}
             />
           {/each}
+          <button
+            type="button"
+            class="m-btn m-pad-dismiss"
+            aria-label={t('mobile.dismissFormat')}
+            data-testid="mobile-fmt-dismiss"
+            onpointerdown={(e) => e.preventDefault()}
+            onclick={() => collapseEditorSelection()}
+          >
+            <Icon name="close" size={16} />
+          </button>
         </div>
       {:else}
         <div class="m-mid">
@@ -144,29 +231,59 @@
             {@const Pill = syncPill}
             <Pill modal={false} />
           {/if}
-          {#if settings.showTargets}
+          {#if settings.showTargets && inWrite}
             <div class="m-bar" aria-hidden="true"><span style:width="{progressPct}%"></span></div>
-            <span class="m-sess" data-testid="mobile-session-count">{stats.sessionText}</span>
+            <span class="m-sess" data-testid="mobile-session-count">{stats.mobileSessionText}</span>
           {/if}
         </div>
+        {#if typingProse}
+          <div class="m-land-hist" role="group" aria-label="{t('mobile.undo')} / {t('mobile.redo')}">
+            <button
+              type="button"
+              class="m-btn m-hist-btn"
+              disabled={!canUndo}
+              tabindex={sheetOpen ? -1 : undefined}
+              aria-label={t('mobile.undo')}
+              data-testid="mobile-undo"
+              onpointerdown={(e) => e.preventDefault()}
+              onmousedown={(e) => e.preventDefault()}
+              onclick={onundo}
+            >
+              <Icon name="undo" size={16} />
+            </button>
+            <button
+              type="button"
+              class="m-btn m-hist-btn"
+              disabled={!canRedo}
+              tabindex={sheetOpen ? -1 : undefined}
+              aria-label={t('mobile.redo')}
+              data-testid="mobile-redo"
+              onpointerdown={(e) => e.preventDefault()}
+              onmousedown={(e) => e.preventDefault()}
+              onclick={onredo}
+            >
+              <Icon name="redo" size={16} />
+            </button>
+          </div>
+        {/if}
         <button
           type="button"
           class="m-btn"
-          class:on={mobile.marginOpen}
+          class:on={inTimeline ? ui.timelineSheet : mobile.marginOpen}
           disabled={marginDisabled}
           tabindex={sheetOpen ? -1 : undefined}
-          aria-label={t('margin.header')}
-          aria-expanded={mobile.marginOpen}
+          aria-label={inTimeline ? t('margin.details') : t('margin.header')}
+          aria-expanded={inTimeline ? ui.timelineSheet : mobile.marginOpen}
           data-testid="mobile-margin-toggle"
-          onclick={() => (mobile.marginOpen ? mobile.closeMargin() : mobile.openMargin())}
+          onclick={ontoggleMargin}
         >
           <IconTile icon="aside" tint="aside" size="spine" />
-          {#if hasComment}
+          {#if hasComment && inWrite}
             <span class="m-dot" aria-hidden="true" data-testid="mobile-margin-dot"></span>
           {/if}
         </button>
       {/if}
-    </div>
+    </aside>
   {/if}
 {/if}
 
@@ -213,12 +330,29 @@
     min-width: 44px;
     min-height: 44px;
     border-radius: var(--radius-lg);
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px 3px;
     position: relative;
     color: var(--ink-2);
     flex: none;
     -webkit-tap-highlight-color: transparent;
+  }
+  .m-btn.labeled {
+    width: 58px;
+    min-height: 48px;
+  }
+  .m-lbl {
+    font-size: 11px;
+    line-height: 1.05;
+    color: var(--ink-3);
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .m-btn:disabled {
     opacity: 0.36;
@@ -227,18 +361,48 @@
     background: var(--bg-raise);
     color: var(--ink);
   }
-  .m-btn.room-on {
-    color: var(--akari);
+  .m-btn.room-here {
+    color: var(--ink);
   }
-  .m-btn.room-on::before {
+  .m-btn.room-here .m-lbl {
+    color: var(--ink);
+  }
+  .m-btn.room-here::before {
     content: '';
     position: absolute;
-    left: -14px;
+    left: -7px;
     top: 10px;
     bottom: 10px;
     width: 2px;
     border-radius: 0 2px 2px 0;
     background: var(--akari);
+  }
+  .m-rail-save {
+    margin-top: auto;
+    padding: 4px 4px 0;
+    max-width: 64px;
+  }
+  .m-rail-save .m-save {
+    font-size: 11px;
+    max-width: 100%;
+  }
+  .m-rail-save .m-save span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .m-land-hist {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px;
+    border-radius: var(--radius-lg);
+    background: var(--bg-rail);
+    border: 1px solid var(--line-soft);
+  }
+  .m-hist-btn {
+    min-width: 44px;
+    min-height: 44px;
   }
   .m-dot {
     position: absolute;
@@ -265,6 +429,9 @@
     align-items: flex-end;
     gap: 8px;
     max-width: 170px;
+  }
+  .m-rcluster:has(.m-pad) {
+    max-width: none;
   }
   .m-mid {
     display: flex;
@@ -347,12 +514,23 @@
   }
   .m-pad {
     display: grid;
-    grid-template-columns: repeat(3, 44px);
+    grid-template-columns: repeat(4, 44px);
     gap: 4px;
     padding: 6px;
-    border-radius: 12px;
+    max-height: calc(100dvh - var(--kb, 0px) - var(--safe-top, 0px) - var(--safe-bottom-eff, 0px) - 24px);
+    overflow-y: auto;
+    scrollbar-width: none;
+    border-radius: var(--radius-sheet-float);
     background: var(--bg-rail);
     border: 1px solid var(--line-soft);
+  }
+  .m-pad::-webkit-scrollbar {
+    display: none;
+  }
+  @media (max-width: 680px) {
+    .m-pad {
+      grid-template-columns: repeat(3, 44px);
+    }
   }
   @media (max-height: 420px) {
     .m-rail-title {
@@ -362,13 +540,23 @@
       justify-content: safe center;
     }
   }
+  @media (max-height: 260px) {
+    .m-rail-save {
+      display: none;
+    }
+  }
   :global(html[data-kb='open']) .m-rail {
     justify-content: safe center;
     gap: 2px;
     padding: calc(2px + var(--safe-top, 0px)) 0 2px var(--safe-left, 0px);
   }
+  :global(html[data-kb='open']) .m-rail .m-btn.labeled {
+    min-height: 44px;
+    height: 44px;
+  }
   :global(html[data-kb='open']) .m-rail-title,
-  :global(html[data-kb='open']) .m-rail .m-rule {
+  :global(html[data-kb='open']) .m-rail .m-rule,
+  :global(html[data-kb='open']) .m-rail-save {
     display: none;
   }
   @media (max-height: 380px) {

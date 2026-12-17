@@ -42,8 +42,7 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
     const u = await openMobileSample(page);
     await openMobileScene(page, 'Platform at Dusk');
 
-    await openMobileContents(page);
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-plot').click();
+    await openMobileView(page, 'plot');
 
     await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
     await expect(page.getByTestId('plot-view')).toBeVisible();
@@ -144,8 +143,7 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
     await expect(u.editor).toBeVisible();
     await expect(u.sceneTitle).toHaveText('Platform at Dusk');
 
-    await openMobileContents(page);
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-plot').click();
+    await openMobileView(page, 'plot');
     await expect(page.getByTestId('plot-view')).toBeVisible();
     expect(await pressBack(page)).toBe(true);
     await expect(u.app).toHaveAttribute('data-view', 'write');
@@ -263,8 +261,7 @@ test.describe('Phone Wave 2 rooms parity (Plot Grid & Outliner)', () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await openMobileSample(page);
 
-      await openMobileContents(page);
-      await page.getByTestId('mobile-view-row').getByTestId('view-tab-plot').click();
+      await openMobileView(page, 'plot');
       await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
       await expect(page.getByTestId('plot-phone')).toBeVisible();
       await expect(page.getByTestId('plot-synopses')).toContainText('Sinopsis');

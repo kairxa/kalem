@@ -181,7 +181,7 @@ export function dispatchRoom(room: Room, deps: RoomNavDeps): Promise<void> | voi
   }
 }
 
-export function hasNonSettingsModal(): boolean {
+export function hasAppModal(): boolean {
   return (
     ui.snapshotOpen ||
     !!collections.editing ||
@@ -195,8 +195,12 @@ export function hasNonSettingsModal(): boolean {
     !!ui.familyPanel ||
     ui.reportOpen ||
     !!ui.codexKindSheet ||
-    ui.hasViewModal
+    !!ui.comicDialogClose
   );
+}
+
+export function hasNonSettingsModal(): boolean {
+  return hasAppModal() || ui.hasViewModal;
 }
 
 export function toggleContentsShortcut(

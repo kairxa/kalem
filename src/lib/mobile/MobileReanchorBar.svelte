@@ -5,11 +5,13 @@
     kind,
     isLand,
     isTablet,
+    spineInert = false,
     oncancel,
   }: {
     kind: 'comment' | 'footnote';
     isLand: boolean;
     isTablet: boolean;
+    spineInert?: boolean;
     oncancel: () => void;
   } = $props();
 </script>
@@ -21,6 +23,7 @@
   class:fn={kind === 'footnote'}
   role="status"
   data-testid="mobile-reanchor-bar"
+  inert={spineInert}
 >
   <span class="m-reanchor-txt">
     {kind === 'footnote' ? t('mobile.reanchorFootnote') : t('mobile.reanchorComment')}
@@ -48,7 +51,7 @@
     gap: 10px;
     padding: 0 6px 0 14px;
     min-height: 44px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     border: 1px solid color-mix(in oklch, var(--shu) 50%, var(--line));
     background: var(--bg-drawer);
     box-shadow: 0 10px 28px -14px var(--shadow);

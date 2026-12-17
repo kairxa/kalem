@@ -1,4 +1,4 @@
-html:is([data-platform='android'], [data-platform='ios']) button:where(:not(.chip):not(.pill):not(.alias-ct):not(.alias-x):not([data-testid='sync-state']):not([data-testid='name-part-lock']):not([data-testid='settings-font-button']):not(.m-btn-ok):not(.m-draft-btn):not(.m-nkind):not(.m-nact)),
+html:is([data-platform='android'], [data-platform='ios']) button:where(:not(.chip):not(.pill):not(.alias-ct):not(.alias-x):not([data-testid='sync-state']):not([data-testid='name-part-lock']):not([data-testid='settings-font-button']):not(.m-btn-ok):not(.m-draft-btn):not(.m-nkind):not(.m-nact):not(.m-inline-chip)),
 html:is([data-platform='android'], [data-platform='ios']) :is([role='tab'], [role='menuitem']),
 html:is([data-platform='android'], [data-platform='ios']) summary {
   min-height: 44px;
@@ -27,6 +27,11 @@ html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='stat
   content: '';
   position: absolute;
   inset: -11px -8px;
+}
+
+html[data-platform='android'] .m-status-row [data-testid='sync-state'] {
+  min-width: 44px;
+  justify-content: center;
 }
 
 html[data-platform='android'] .m-status-row [data-testid='sync-state']::after {
@@ -594,7 +599,7 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tabl
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] :is([data-testid='settings-sheet'], [data-testid='report-sheet'], [data-testid='snapshot-sheet']) {
   left: auto;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-sheet-float);
   box-shadow: 0 20px 50px -20px var(--shadow);
 }
 

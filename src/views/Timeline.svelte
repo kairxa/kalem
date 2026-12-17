@@ -354,10 +354,6 @@
   </button>
 {/snippet}
 
-{#snippet guideButton()}
-  <button type="button" class="t-btn" aria-haspopup="dialog" data-testid="timeline-guide-toggle" use:tip={t('timeline.guideTip')} onclick={() => (timeline.sheet = 'guide')}><span class="u"><span class="q" aria-hidden="true">?</span>{t('timeline.guide')}</span></button>
-{/snippet}
-
 {#snippet toolStrip()}
   {@const hasFolds = layout.segments.some((s) => s.kind === 'fold')}
   <div class="tool-strip" role="toolbar" aria-label={t('timeline.tools')}>
@@ -426,13 +422,11 @@
         </div>
         <div class="rooms">
           <PlanSwitch room="timeline" />
-          {#if !phone}
-            <button type="button" class="help" aria-haspopup="dialog" aria-label={t('timeline.guide')} aria-expanded={timeline.sheet === 'guide'} data-testid="timeline-guide-toggle" use:tip={t('timeline.guideTip')} onclick={() => (timeline.sheet = 'guide')}>?</button>
-          {/if}
+          <button type="button" class="help" aria-haspopup="dialog" aria-label={t('timeline.guide')} aria-expanded={timeline.sheet === 'guide'} data-testid="timeline-guide-toggle" use:tip={t('timeline.guideTip')} onclick={() => (timeline.sheet = 'guide')}>?</button>
         </div>
         {#if span || snap || issueCount}
           <div class="k-meta">
-            {#if span}<span class="k-dot" aria-hidden="true"></span><span class="k-span">{span}</span>{/if}
+            {#if span}<span class="k-dot k-lead-dot" aria-hidden="true"></span><span class="k-span">{span}</span>{/if}
             {#if snap}<span class="k-dot" aria-hidden="true"></span><span class="k-n">{t('timeline.dated', { n: dated })}</span>{/if}
             {#if issueCount}
               <button type="button" class="proof-jump" aria-label={phone ? `${t('timeline.mark.qy')} ${t('timeline.queries', { n: issueCount })}` : undefined} data-testid="timeline-proof-jump" use:tip={t('timeline.proofTip')} onclick={() => void select(snap?.issues[0]?.item ?? null)}>
@@ -449,7 +443,6 @@
       {#if phone}
         <div class="phone-row">
           {@render calButton()}
-          {@render guideButton()}
         </div>
         {@render toolStrip()}
       {:else}
@@ -608,7 +601,7 @@
   :global(:is([data-platform='android'], [data-platform='ios'])) .help::after {
     content: '';
     position: absolute;
-    inset: -6px;
+    inset: -7px;
   }
   .k-meta {
     display: inline-flex;
@@ -945,15 +938,6 @@
     height: 14px;
     background: var(--line-soft);
   }
-  .q {
-    display: inline-grid;
-    place-items: center;
-    width: 14px;
-    height: 14px;
-    border: 1px solid currentColor;
-    border-radius: 50%;
-    font-size: 9.5px;
-  }
   .orient {
     display: flex;
     align-items: baseline;
@@ -1056,6 +1040,9 @@
   }
   .tl.phone .kicker {
     min-height: 44px;
+  }
+  .tl.phone .k-lead-dot {
+    display: none;
   }
   .tl.phone .title-row {
     padding-bottom: 4px;

@@ -217,7 +217,7 @@
     gap: 4px;
     width: 100%;
     min-height: 0;
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     overflow-y: auto;
     scrollbar-width: none;
   }

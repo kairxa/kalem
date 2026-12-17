@@ -71,6 +71,7 @@ function hasOpenMobileLayer(): boolean {
     mobile.formatMoreOpen ||
     mobile.commentComposer ||
     mobile.codexCard ||
+    mobile.roomMenuOpen ||
     mobile.marginOpen ||
     mobile.contentsOpen ||
     mobile.reanchoringDraftId ||
@@ -234,6 +235,10 @@ function dismissMobileLayer(): boolean {
   }
   if (mobile.codexCard) {
     mobile.closeCodexCard();
+    return true;
+  }
+  if (mobile.roomMenuOpen) {
+    mobile.closeRoomMenu();
     return true;
   }
   if (mobile.marginOpen) {

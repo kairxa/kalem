@@ -9,7 +9,7 @@ use crate::core::{Error, Result};
 
 const BASE_GUIDE_VERSION: u32 = 23;
 pub const GUIDE_VERSION: u32 = BASE_GUIDE_VERSION + if cfg!(feature = "sync") { 14 } else { 0 };
-const ANDROID_GUIDE_VERSION: u32 = 19;
+const ANDROID_GUIDE_VERSION: u32 = 21;
 
 fn guide_stamp(android: bool, version: u32, android_version: u32) -> String {
     let suffix = if cfg!(feature = "publish") {

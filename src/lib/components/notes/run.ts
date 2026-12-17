@@ -4,12 +4,12 @@ import { addComment } from '../../editor/comments';
 import { imageDocId } from '../../editor/extensions/images';
 import { insertFootnote } from '../../editor/footnotes';
 import { binder } from '../../stores/binder.svelte';
-import { deskRoom, wideDesk } from '../../stores/media.svelte';
+import { deskRoom, hasWideMargin } from '../../stores/media.svelte';
 import { notes } from '../../stores/notes.svelte';
 import { ui } from '../../stores/ui.svelte';
 
 export function marginShown(): boolean {
-  return wideDesk.matches && !deskRoom.tight && !ui.focus;
+  return hasWideMargin() && !deskRoom.tight && !ui.focus;
 }
 
 export function notesHere(state: EditorState): boolean {

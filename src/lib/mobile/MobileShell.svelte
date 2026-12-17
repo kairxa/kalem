@@ -31,6 +31,7 @@
   import MobileContentsSheet from './MobileContentsSheet.svelte';
   import MobileMarginSheet from './MobileMarginSheet.svelte';
   import MobileNotYet from './MobileNotYet.svelte';
+  import MobileRoomSheet from './MobileRoomSheet.svelte';
   import MobileSpine from './MobileSpine.svelte';
 
   let {
@@ -97,6 +98,7 @@
       mobile.commentComposer,
       mobile.reanchoringDraftId,
       mobile.codexCard,
+      mobile.roomMenuOpen,
       mobile.marginOpen,
       mobile.contentsOpen,
       mobile.notYetView,
@@ -143,7 +145,9 @@
   $effect(() => {
     const root = document.documentElement;
     root.dataset.mobileContents = mobile.contentsOpen ? 'open' : 'closed';
+    root.dataset.mobileRoom = mobile.roomMenuOpen ? 'open' : 'closed';
     root.dataset.mobileMargin = mobile.marginOpen ? 'open' : 'closed';
+    root.dataset.mobileMarginDocked = mobile.marginDocked ? 'true' : 'false';
     root.dataset.mobileComposer = mobile.commentComposer ? 'open' : 'closed';
     root.dataset.mobileCodex = mobile.codexCard ? 'open' : 'closed';
   });
@@ -342,7 +346,9 @@
       backCtrl = null;
       setMobileNotesExtension([]);
       delete document.documentElement.dataset.mobileContents;
+      delete document.documentElement.dataset.mobileRoom;
       delete document.documentElement.dataset.mobileMargin;
+      delete document.documentElement.dataset.mobileMarginDocked;
       delete document.documentElement.dataset.mobileComposer;
       delete document.documentElement.dataset.mobileCodex;
     };
@@ -352,7 +358,6 @@
 {#if mobile.isCompact && !ui.focus}
   {#if !project.info}
     <header class="m-welcome-bar" data-testid="mobile-welcome-bar">
-      <div class="m-mark">Kalem<b>.</b></div>
       <button
         type="button"
         class="m-wgear"
@@ -366,7 +371,8 @@
   {:else}
     <MobileNotYet />
     <MobileSpine {syncPill} {onfocus} {onroom} />
-    <MobileContentsSheet {onsettings} {onroom} {oncloseSearch} {onescapeSearch} />
+    <MobileRoomSheet {onroom} />
+    <MobileContentsSheet {onsettings} {oncloseSearch} {onescapeSearch} />
     <MobileMarginSheet />
     <MobileCodexCard />
     <MobileCommentComposer {syncPill} />
@@ -381,26 +387,18 @@
     top: 0;
     left: 0;
     right: 0;
-    height: 52px;
+    height: calc(52px + var(--safe-top, 0px));
+    box-sizing: border-box;
     z-index: 20;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 0 12px 0 18px;
-    background: var(--bg-rail);
-    border-bottom: 1px solid var(--line-soft);
-  }
-  .m-mark {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 18px;
-    color: var(--ink-2);
-  }
-  .m-mark b {
-    font-weight: 400;
-    color: var(--akari);
+    justify-content: flex-end;
+    padding: var(--safe-top, 0px) calc(12px + var(--safe-right, 0px)) 0 calc(12px + var(--safe-left, 0px));
+    background: transparent;
+    pointer-events: none;
   }
   .m-wgear {
+    pointer-events: auto;
     min-width: 44px;
     min-height: 44px;
     border-radius: var(--radius-lg);

@@ -1,6 +1,6 @@
 # Bukumu dalam bentuk kartu
 
-Di Docs, kamu menggulir panjang. Di Kalem, kamu bisa mundur dan melihat satu bab sekaligus. Buka Susun dari Daftar Isi (atau bilah bawah di tablet) untuk tampilan Papan, dan setiap adegan tampil sebagai kartu berisi judul, status, dan sinopsis singkat. Untuk melihat seluruh buku, ketuk Naik ke Naskah di atas kartu.
+Di Docs, kamu menggulir panjang. Di Kalem, kamu bisa mundur dan melihat satu bab sekaligus. Buka Susun lewat tombol ruang di bilah bawah pada ponsel (atau ketuk Susun di bilah bawah pada tablet) untuk tampilan Papan, dan setiap adegan tampil sebagai kartu berisi judul, status, dan sinopsis singkat. Untuk melihat seluruh buku, ketuk Naik ke Naskah di atas kartu.
 
 Butuh detail lebih banyak? Pindah ke Kerangka di bagian atas Susun. Di ponsel atau tablet tegak, tiap adegan tampil sebagai kartu ringkas dengan judul, status, dan jumlah kata. Ketuk judul adegan untuk mulai menulis, atau ketuk panah di sisi kanan untuk membuka detailnya dan mengedit sinopsis, status, atau kolom khusus langsung di sana.
 

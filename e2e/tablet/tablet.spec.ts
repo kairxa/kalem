@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures';
 import { axe } from '../helpers/axe';
+import { mock } from '../helpers/ipc';
 import { openMobileContents, openMobileSample, openMobileScene, openMobileView } from '../helpers/mobile';
 import { childTitles, selectText } from '../helpers/ui';
 
@@ -422,5 +423,69 @@ test.describe('Android tablet layouts', () => {
       await expect(picker).toHaveCount(0);
       await expect(wideGroup).toBeFocused();
     });
+  });
+
+  test('1180x820 landscape tablet unlocks tablet-land shell with docked right Margin, Codex Margin fields, and Comic Studio', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'tablet-landscape', 'landscape tablet project only');
+    await page.setViewportSize({ width: 1180, height: 820 });
+    const u = await openMobileSample(page);
+    await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet-land');
+    await openMobileScene(page, 'Platform at Dusk');
+
+    const writeMetrics = await page.evaluate(() => {
+      const margin = document.querySelector<HTMLElement>('.write .margin');
+      const textcol = document.querySelector<HTMLElement>('.write .textcol');
+      return {
+        marginDisplay: margin ? getComputedStyle(margin).display : 'none',
+        marginW: margin ? Math.round(margin.getBoundingClientRect().width) : 0,
+        textW: textcol ? Math.round(textcol.getBoundingClientRect().width) : 0,
+      };
+    });
+    expect(writeMetrics.marginDisplay).not.toBe('none');
+    expect(writeMetrics.marginW, '1180x820 docked desktop Margin width').toBeGreaterThanOrEqual(200);
+    expect(writeMetrics.textW, '1180x820 prose column width').toBeGreaterThanOrEqual(420);
+
+    await page.getByTestId('focus-toggle').click();
+    await expect(page.locator('.settling')).toHaveCount(0);
+    const focusState = await page.evaluate(() => {
+      const margin = document.querySelector<HTMLElement>('.write .margin');
+      const meter = document.querySelector<HTMLElement>('.write .meter-slot');
+      const textcol = document.querySelector<HTMLElement>('.write .textcol');
+      return {
+        marginDisplay: margin ? getComputedStyle(margin).display : 'none',
+        meterDisplay: meter ? getComputedStyle(meter).display : 'none',
+        textW: textcol ? Math.round(textcol.getBoundingClientRect().width) : 0,
+      };
+    });
+    expect(focusState.marginDisplay, '1180x820 Focus hides right Margin').toBe('none');
+    expect(focusState.meterDisplay, '1180x820 Focus hides target meter').toBe('none');
+    expect(focusState.textW, '1180x820 Focus keeps centered Focus column width').toBeGreaterThanOrEqual(580);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.settling')).toHaveCount(0);
+
+    await page.getByTestId('spine-codex').click();
+    await expect(page.getByTestId('codex-view')).toBeVisible();
+    await page.getByTestId('codex-view').getByTestId('cast-card').first().click();
+    await expect(page.locator('.write .margin')).toBeVisible();
+    await expect(page.locator('.phone-entry-details')).toHaveCount(0);
+    const codexMarginW = await page.evaluate(() => Math.round(document.querySelector('.write .margin')!.getBoundingClientRect().width));
+    expect(codexMarginW, 'Codex entry fields render in right Margin at 1180x820').toBeGreaterThanOrEqual(200);
+
+    await page.setViewportSize({ width: 1200, height: 1600 });
+    await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet');
+    await expect(page.locator('.phone-entry-details')).toBeVisible();
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet-land');
+
+    await u.projectMenuOpen.click();
+    await u.projectClose.click();
+    await expect(u.welcome).toBeVisible();
+    await page.getByTestId('welcome-template-comic').click();
+    await u.welcomeTitle.fill('Tablet Studio 1180');
+    await mock.dialog(page, '/home/writer/kalem-projects');
+    await u.welcomeCreate.click();
+    await u.node('Chapter 1').click();
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+    await expect(page.locator('.sb-surface h1.visually-hidden')).toHaveCount(1);
   });
 });

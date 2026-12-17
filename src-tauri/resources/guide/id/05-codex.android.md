@@ -4,7 +4,7 @@ Setiap buku punya nama yang perlu dijaga. Di Kalem, nama itu tinggal di Kodeks. 
 
 Saat kamu menulis nama yang ada di Kodeks, Kalem menggarisbawahinya dengan warna entrinya. Ketuk nama yang bergaris bawah untuk melihat kartunya berisi ringkasan singkat, tanpa pergi dari adeganmu.
 
-Untuk menambah, ketuk Kodeks di bilah bawah (atau buka Daftar Isi lalu ketuk Baru di bawah Kodeks), atau pilih namanya di teks lalu pilih Buat entri Kodeks di bilah bawah. Pilih Tokoh, Tempat, Benda, atau Lore, lalu pilih Buat. Pindah di bagian atas Kodeks untuk menjelajahi Tokoh & dunia, menelusuri klan serta ikatan sepupu, bibi, atau paman langsung di Silsilah, atau mengatur jejaring cerita dan catatan di Papan pin. Buka entri mana saja untuk menambahkan potret, mengatur bingkainya, dan menulis tentangnya. Mulai sekarang Kalem menautkan setiap sebutan, dan mendaftar semua adegan tempat nama itu muncul.
+Untuk menambah, buka Kodeks lewat tombol ruang di bilah bawah pada ponsel (atau ketuk Kodeks di bilah bawah pada tablet, atau Baru di bawah Kodeks dalam Daftar Isi), atau pilih namanya di teks lalu pilih Buat entri Kodeks di bilah bawah. Pilih Tokoh, Tempat, Benda, atau Lore, lalu pilih Buat. Pindah di bagian atas Kodeks untuk menjelajahi Tokoh & dunia, menelusuri klan serta ikatan sepupu, bibi, atau paman langsung di Silsilah, atau mengatur jejaring cerita dan catatan di Papan pin. Buka entri mana saja untuk menambahkan potret, mengatur bingkainya, dan menulis tentangnya. Mulai sekarang Kalem menautkan setiap sebutan, dan mendaftar semua adegan tempat nama itu muncul.
 
 Butuh nama dulu? Pindah ke Nama di bagian atas Kodeks, pilih budaya yang kamu suka, dan jadikan salah satu hasilnya entri Kodeks dengan sekali ketuk.
 

@@ -184,7 +184,7 @@
   }
   .m-draft-kind {
     flex: none;
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }

@@ -50,16 +50,30 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='card-new
   min-height: 44px;
 }
 
-html:is([data-platform='android'], [data-platform='ios']) .bhead .up {
+html:is([data-platform='android'], [data-platform='ios']):not([data-mobile-form='phone']) .bhead .up {
   position: relative;
   min-height: 22px;
   height: 22px;
 }
 
-html:is([data-platform='android'], [data-platform='ios']) .bhead .up::after {
+html:is([data-platform='android'], [data-platform='ios']):not([data-mobile-form='phone']) .bhead .up::after {
   content: '';
   position: absolute;
   inset: -11px -6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] .bhead .up {
+  position: relative;
+  min-height: 44px;
+  height: auto;
+  margin: 0 0 0 -6px;
+  padding: 0 8px 0 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] .bhead .up::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone'] [data-testid='corkboard'] {
@@ -320,11 +334,35 @@ html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='
   padding-bottom: 2px;
 }
 
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'], [data-mobile-form='tablet']) [data-testid='plan-view'] .rail ol li {
+  flex: none;
+}
+
 html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .st {
   width: auto;
   flex: none;
   min-width: 44px;
   min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .st[aria-current='step'] {
+  grid-template-columns: auto auto auto;
+  grid-template-rows: auto;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .st[aria-current='step'] .sname {
+  display: block;
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='plan-view'] .st[aria-current='step'] .count {
+  display: none;
 }
 
 html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land'], [data-mobile-form='tablet']) [data-testid='plan-view'] .st:not([aria-current='step']) :is(.sname, .count) {

@@ -114,28 +114,27 @@ test.describe('Apple macOS desktop titlebar clearance', () => {
 test.describe('Apple iPhone layouts (402px portrait & landscape)', () => {
   test.use({ userAgent: IPHONE_UA, hasTouch: true, isMobile: true });
 
-  test('402px iPhone Format bar keeps every visible target >= 44x44 inside viewport and Contents shows all 5 unified rooms with 44px chips', async ({ page }) => {
+  test('402px iPhone Format bar keeps every visible target >= 44x44 inside viewport and room switcher shows all 5 unified rooms with 44px items', async ({ page }) => {
     const safe = { top: 62, right: 0, bottom: 34, left: 0 };
     await page.setViewportSize({ width: 402, height: 874 });
     await initApple(page, { os: 'ios', safe, touchPoints: 5 });
     await openMobileScene(page, 'Platform at Dusk');
 
-    await page.getByTestId('contents-toggle').click();
-    const vrow = await page.evaluate(() => {
-      const row = document.querySelector('.m-vrow');
-      const chips = Array.from(row?.querySelectorAll('.m-vchip') ?? []).map((c) => c.getBoundingClientRect());
+    await page.getByTestId('mobile-room-toggle').click();
+    await expect(page.getByTestId('mobile-room-menu')).toBeVisible();
+    const rooms = await page.evaluate(() => {
+      const menu = document.querySelector('[data-testid="mobile-room-menu"]');
+      const items = Array.from(menu?.querySelectorAll('[data-testid^="view-tab-"]') ?? []).map((c) => c.getBoundingClientRect());
       return {
-        count: chips.length,
-        hasFadeR: row?.classList.contains('fade-r') ?? false,
-        minW: Math.min(...chips.map((r) => r.width)),
-        minH: Math.min(...chips.map((r) => r.height)),
+        count: items.length,
+        minW: Math.min(...items.map((r) => r.width)),
+        minH: Math.min(...items.map((r) => r.height)),
       };
     });
-    expect(vrow.count).toBe(5);
-    expect(vrow.hasFadeR).toBe(false);
-    expect(vrow.minW).toBeGreaterThanOrEqual(44);
-    expect(vrow.minH).toBeGreaterThanOrEqual(44);
-    await page.getByTestId('mobile-contents-close').click();
+    expect(rooms.count).toBe(5);
+    expect(rooms.minW).toBeGreaterThanOrEqual(44);
+    expect(rooms.minH).toBeGreaterThanOrEqual(44);
+    await page.getByTestId('mobile-room-close').click();
 
     await selectFirstWord(page);
     await expect(page.getByTestId('mobile-format-bar')).toBeVisible();
@@ -431,24 +430,35 @@ test.describe('Apple folding Duo & iPad layouts', () => {
     await expect(page.getByTestId('contents')).toBeVisible();
     const sheetMetrics = await page.evaluate(() => {
       const sheet = document.querySelector('[data-testid="contents"]')!.getBoundingClientRect();
-      const row = document.querySelector('[data-testid="mobile-view-row"]')!;
-      const chips = Array.from(row.querySelectorAll('.m-vchip')).map((c) => c.getBoundingClientRect());
       return {
         sheetRight: Math.round(sheet.right),
         sheetBottom: Math.round(sheet.bottom),
-        chipCount: chips.length,
-        minChipW: Math.min(...chips.map((r) => r.width)),
-        minChipH: Math.min(...chips.map((r) => r.height)),
-        hasFadeR: row.classList.contains('fade-r'),
       };
     });
     expect(sheetMetrics.sheetRight).toBeLessThanOrEqual(383);
     expect(sheetMetrics.sheetBottom).toBe(678);
-    expect(sheetMetrics.chipCount).toBe(5);
-    expect(sheetMetrics.minChipW).toBeGreaterThanOrEqual(44);
-    expect(sheetMetrics.minChipH).toBeGreaterThanOrEqual(44);
-    expect(sheetMetrics.hasFadeR).toBe(false);
-    await page.getByTestId('contents-toggle').click();
+    await page.getByTestId('mobile-contents-close').click();
+    await expect(page.getByTestId('contents')).toBeHidden();
+
+    await page.getByTestId('mobile-room-toggle').click();
+    await expect(page.getByTestId('mobile-room-menu')).toBeVisible();
+    const roomMetrics = await page.evaluate(() => {
+      const menu = document.querySelector('[data-testid="mobile-room-menu"]')!;
+      const mr = menu.getBoundingClientRect();
+      const items = Array.from(menu.querySelectorAll('[data-testid^="view-tab-"]')).map((el) => el.getBoundingClientRect());
+      return {
+        menuRight: Math.round(mr.right),
+        itemCount: items.length,
+        minItemW: Math.min(...items.map((r) => r.width)),
+        minItemH: Math.min(...items.map((r) => r.height)),
+      };
+    });
+    expect(roomMetrics.menuRight).toBeLessThanOrEqual(383);
+    expect(roomMetrics.itemCount).toBe(5);
+    expect(roomMetrics.minItemW).toBeGreaterThanOrEqual(44);
+    expect(roomMetrics.minItemH).toBeGreaterThanOrEqual(44);
+    await page.getByTestId('mobile-room-close').click();
+    await expect(page.getByTestId('mobile-room-menu')).toBeHidden();
 
     await page.evaluate(() => {
       (window as unknown as { __kalemOnImeInset?: (px: number, force: boolean) => void }).__kalemOnImeInset?.(290, false);
@@ -553,8 +563,8 @@ test.describe('Apple folding Duo & iPad layouts', () => {
     expect(leading.deskWidth).toBeGreaterThanOrEqual(381);
     expect(leading.maxCenterDelta).toBeLessThanOrEqual(1.5);
 
-    await page.getByTestId('contents-toggle').click();
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-codex').click();
+    await page.getByTestId('mobile-room-toggle').click();
+    await page.getByTestId('mobile-room-menu').getByTestId('view-tab-codex').click();
     await page.getByTestId('cast-names-open').click();
     await expect(page.getByTestId('names-view')).toBeVisible();
     const duoLeadingNames = await page.evaluate(() => {

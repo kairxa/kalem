@@ -513,7 +513,7 @@
           {#if mobile.kbOpen}
             <button
               type="button"
-              class="m-icon"
+              class="m-inline-chip"
               class:on={settings.notesInline}
               aria-pressed={settings.notesInline}
               aria-label={t('mobile.notesInline')}
@@ -521,7 +521,8 @@
               data-testid="notes-inline-toggle"
               onclick={() => settings.set('notesInline', !settings.notesInline)}
             >
-              <Icon name="aside" size={16} />
+              <i class="m-inline-dot" aria-hidden="true"></i>
+              <span>{t('mobile.notesInlineShort')}</span>
             </button>
           {/if}
           <button
@@ -602,7 +603,7 @@
         </span>
         {#if settings.showTargets}
           <span class="m-lf-bar"><i style="width:{progressPct}%"></i></span>
-          <span class="m-lf-sess">{stats.sessionText}</span>
+          <span class="m-lf-sess">{stats.mobileSessionText}</span>
         {/if}
       </footer>
     {/if}
@@ -613,21 +614,16 @@
   .m-scrim {
     position: fixed;
     inset: 0;
-    z-index: 24;
+    z-index: 27;
     background: color-mix(in srgb, var(--bg) 32%, transparent);
     animation: m-scrim-in 0.18s var(--ease);
   }
   .m-scrim.phone-land {
-    background: transparent;
-  }
-  @media (min-width: 820px) and (max-height: 760px) {
-    .m-scrim.tablet {
-      background: transparent;
-    }
+    background: color-mix(in srgb, var(--bg) 28%, transparent);
   }
   .m-leader {
     position: fixed;
-    z-index: 26;
+    z-index: 29;
     pointer-events: none;
   }
   .m-leader.v {
@@ -667,7 +663,7 @@
   }
   .m-leader-svg {
     position: fixed;
-    z-index: 26;
+    z-index: 29;
     pointer-events: none;
     overflow: visible;
   }
@@ -689,12 +685,12 @@
     right: var(--safe-right, 0px);
     bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px));
     max-height: min(64dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 88px));
-    z-index: 25;
+    z-index: 28;
     display: flex;
     flex-direction: column;
     background: var(--bg-drawer);
     border-top: 1px solid var(--line-soft);
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     box-shadow: 0 -16px 40px -18px var(--shadow);
     overflow: hidden;
     outline: none;
@@ -735,22 +731,21 @@
     width: var(--mobile-margin-w, min(440px, calc(100vw - 28px - var(--safe-left, 0px) - var(--safe-right, 0px))));
     max-height: min(56dvh, calc(100dvh - var(--mobile-spine-h, 64px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 96px));
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--radius-sheet-float);
     box-shadow: 0 20px 50px -20px var(--shadow);
     animation: m-sheet-pop 0.2s var(--ease);
+  }
+  .m-margin.tablet.docked {
+    z-index: 25;
+    max-height: calc(100dvh - var(--mobile-spine-h, 64px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 20px);
   }
   :global(html[data-kb='open']) .m-margin.tablet {
     max-height: min(62dvh, calc(100dvh - var(--mobile-spine-h, 64px) - var(--safe-top, 0px) - var(--kb, 0px) - 108px));
   }
-  @media (min-width: 820px) and (max-height: 760px) {
-    .m-margin.tablet {
-      max-height: calc(100dvh - var(--mobile-spine-h, 64px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 20px);
-    }
-    :global(html[data-kb='open']) .m-margin.tablet {
-      top: calc(var(--safe-top, 0px) + 8px);
-      bottom: calc(var(--mobile-spine-h, 64px) + var(--kb, 0px) + 8px);
-      max-height: none;
-    }
+  :global(html[data-kb='open']) .m-margin.tablet.docked {
+    top: calc(var(--safe-top, 0px) + 8px);
+    bottom: calc(var(--mobile-spine-h, 64px) + var(--kb, 0px) + 8px);
+    max-height: none;
   }
   .m-grab {
     display: grid;
@@ -801,9 +796,44 @@
     place-items: center;
     color: var(--ink-2);
   }
-  .m-icon.on {
-    background: var(--bg-raise);
-    color: var(--akari);
+  .m-inline-chip {
+    position: relative;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 12px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .m-inline-chip::after {
+    content: '';
+    position: absolute;
+    inset: -7px 0;
+  }
+  .m-inline-chip.on {
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+    background: color-mix(in oklch, var(--akari) 12%, transparent);
+    color: var(--ink);
+  }
+  .m-inline-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--ink-3);
+    flex: none;
+  }
+  .m-inline-chip.on .m-inline-dot {
+    background: var(--akari);
+  }
+  .m-inline-chip:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .m-inline-row {
     height: 44px;

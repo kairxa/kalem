@@ -291,7 +291,7 @@
   :global(:is([data-platform='android'], [data-platform='ios'])) .help::after {
     content: '';
     position: absolute;
-    inset: -6px;
+    inset: -7px;
   }
 
   .rail {

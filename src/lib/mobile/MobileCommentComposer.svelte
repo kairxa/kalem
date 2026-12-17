@@ -432,7 +432,7 @@
         </div>
         {#if settings.showTargets}
           <span class="m-cp-bar" aria-hidden="true"><i style="width:{progressPct}%"></i></span>
-          <span class="m-cp-sess">{stats.sessionText}</span>
+          <span class="m-cp-sess">{stats.mobileSessionText}</span>
         {/if}
       </div>
     {/if}
@@ -443,13 +443,13 @@
   .m-scrim {
     position: fixed;
     inset: 0;
-    z-index: 29;
+    z-index: 30;
     background: color-mix(in srgb, var(--bg) 38%, transparent);
     animation: m-scrim-in 0.18s var(--ease);
   }
   .m-cp-leader {
     position: fixed;
-    z-index: 30;
+    z-index: 31;
     pointer-events: none;
     border-top: 1px solid color-mix(in oklch, var(--shu) 60%, transparent);
     box-sizing: border-box;
@@ -479,7 +479,7 @@
   }
   .m-cp-leader-tab {
     position: fixed;
-    z-index: 30;
+    z-index: 31;
     pointer-events: none;
     border-left: 1px solid color-mix(in oklch, var(--shu) 60%, transparent);
     border-bottom: 1px solid color-mix(in oklch, var(--shu) 60%, transparent);
@@ -510,11 +510,11 @@
     bottom: var(--kb, 0px);
     max-height: calc(100dvh - var(--kb, 0px) - var(--safe-top, 0px) - 24px);
     overflow-y: auto;
-    z-index: 30;
+    z-index: 31;
     padding: 12px 16px calc(14px + var(--safe-bottom-eff, 0px));
     background: var(--bg-drawer);
     border-top: 1px solid var(--line-soft);
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     box-shadow: 0 -14px 36px -18px var(--shadow);
     display: flex;
     flex-direction: column;
@@ -531,7 +531,7 @@
     max-height: calc(100dvh - var(--kb, 0px) - var(--safe-top, 0px) - var(--safe-bottom-eff, 0px) - 24px);
     padding-bottom: 14px;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--radius-sheet-float);
     box-shadow: 0 18px 42px -18px var(--shadow);
     animation: m-cp-pop 0.2s var(--ease);
   }
@@ -542,7 +542,7 @@
     bottom: calc(var(--mobile-spine-h, 64px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px) + 12px);
     padding-bottom: 14px;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--radius-sheet-float);
     animation: m-cp-pop 0.2s var(--ease);
   }
   .m-cp-head {

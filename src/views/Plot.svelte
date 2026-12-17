@@ -856,7 +856,7 @@
   :global(:is([data-platform='android'], [data-platform='ios'])) .help::after {
     content: '';
     position: absolute;
-    inset: -6px;
+    inset: -7px;
   }
   :global(:is([data-platform='android'], [data-platform='ios'])) .struct :global(.quiet-structure),
   :global(:is([data-platform='android'], [data-platform='ios'])) .edit,

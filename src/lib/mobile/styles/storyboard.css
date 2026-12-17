@@ -52,7 +52,7 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboa
 
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .label-input {
   min-height: 44px;
-  font-size: 0.92rem;
+  font-size: 15px;
   padding: 6px 8px;
 }
 
@@ -61,7 +61,7 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboa
   min-width: 44px;
   height: 44px;
   min-height: 44px;
-  font-size: 1rem;
+  font-size: 16px;
 }
 
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .insp-row2 {
@@ -99,7 +99,7 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboa
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .insp-menu button {
   min-height: 44px;
   padding: 8px 12px;
-  font-size: 0.84rem;
+  font-size: 13.5px;
 }
 
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .insp-body {
@@ -113,7 +113,7 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboa
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='storyboard-inspector'] .foot-link {
   min-height: 44px;
   padding: 6px 8px;
-  font-size: 0.8rem;
+  font-size: 13px;
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-kb='open'] [data-testid='storyboard-inspector'] .insp-top {
@@ -136,7 +136,7 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-no
   min-width: 44px;
   height: 36px;
   min-height: 36px;
-  font-size: 0.86rem;
+  font-size: 14px;
 }
 
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-notes-editor'] .pn-act::after {
@@ -147,7 +147,7 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-no
 
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='panel-notes-editor'] .pn-ta {
   min-height: 44px;
-  font-size: 0.92rem;
+  font-size: 15px;
   line-height: 1.55;
 }
 

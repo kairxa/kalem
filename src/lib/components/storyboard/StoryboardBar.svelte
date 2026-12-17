@@ -20,6 +20,11 @@
     firstFolio,
     pageTarget,
     totalPages,
+    inlineRough = false,
+    roughExpanded = false,
+    onToggleRough,
+    onSketch,
+    sketchIsEdit = false,
   }: {
     docId: string;
     format: ComicFormat;
@@ -27,6 +32,11 @@
     firstFolio: number;
     pageTarget: number;
     totalPages: number;
+    inlineRough?: boolean;
+    roughExpanded?: boolean;
+    onToggleRough?: () => void;
+    onSketch?: (() => void) | null;
+    sketchIsEdit?: boolean;
   } = $props();
 
   const android = isMobileOs();
@@ -133,6 +143,31 @@
   </div>
 
   <div class="sb-actions">
+    {#if inlineRough}
+      {#if onToggleRough}
+        <button
+          type="button"
+          class="sb-btn"
+          aria-expanded={roughExpanded}
+          data-testid="companion-toggle"
+          onclick={onToggleRough}
+        >
+          <span>{t('storyboard.roughToggle')}</span>
+          <Icon name="chev" size={11} class={roughExpanded ? 'sb-chev open' : 'sb-chev'} />
+        </button>
+      {/if}
+      {#if onSketch}
+        <button
+          type="button"
+          class="sb-btn sb-sketch-btn"
+          data-testid="companion-sketch-btn"
+          onclick={onSketch}
+        >
+          <Icon name="pen" size={12} />
+          <span>{sketchIsEdit ? t('storyboard.editSketch') : t('storyboard.sketch')}</span>
+        </button>
+      {/if}
+    {/if}
     {#if format !== 'webtoon'}
       <button
         type="button"
@@ -352,6 +387,16 @@
   }
   .sb-preview-btn {
     color: var(--ink);
+  }
+  .sb-sketch-btn {
+    border-color: color-mix(in oklch, var(--akari) 45%, var(--line));
+  }
+  :global(.sb-chev) {
+    transform: rotate(90deg);
+    transition: transform 0.16s var(--ease);
+  }
+  :global(.sb-chev.open) {
+    transform: rotate(-90deg);
   }
   .sb-icon-btn {
     padding: 4px 7px;

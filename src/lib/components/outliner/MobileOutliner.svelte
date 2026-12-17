@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '../../i18n';
+  import { computeViewsFade } from '../../mobile/spineFormat';
   import { unfold } from '../../actions/motion';
   import type { BinderNode, FieldDef } from '../../ipc';
   import { binder } from '../../stores/binder.svelte';
@@ -137,9 +138,43 @@
     el.addEventListener('kalem-back', onBack);
     return () => el.removeEventListener('kalem-back', onBack);
   }
+
+  let sortEl = $state<HTMLDivElement>();
+  let sortFadeL = $state(false);
+  let sortFadeR = $state(false);
+
+  function syncSortFade(): void {
+    const el = sortEl;
+    if (!el) {
+      sortFadeL = false;
+      sortFadeR = false;
+      return;
+    }
+    const f = computeViewsFade(el.scrollWidth, el.clientWidth, el.scrollLeft);
+    sortFadeL = f.left;
+    sortFadeR = f.right;
+  }
+
+  $effect(() => {
+    const el = sortEl;
+    if (!el) return;
+    syncSortFade();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSortFade) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  });
 </script>
 
-<div class="mo-sort" role="group" aria-label={t('outliner.mobile.sortLabel')} data-testid="outliner-mobile-sort">
+<div
+  class="mo-sort"
+  class:fade-l={sortFadeL}
+  class:fade-r={sortFadeR}
+  bind:this={sortEl}
+  onscroll={syncSortFade}
+  role="group"
+  aria-label={t('outliner.mobile.sortLabel')}
+  data-testid="outliner-mobile-sort"
+>
   <button
     type="button"
     class="mo-schip"
@@ -349,6 +384,18 @@
   }
   .mo-sort::-webkit-scrollbar {
     display: none;
+  }
+  .mo-sort.fade-r {
+    mask-image: linear-gradient(90deg, var(--ink) calc(100% - 24px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, var(--ink) calc(100% - 24px), transparent);
+  }
+  .mo-sort.fade-l {
+    mask-image: linear-gradient(90deg, transparent, var(--ink) 24px);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--ink) 24px);
+  }
+  .mo-sort.fade-l.fade-r {
+    mask-image: linear-gradient(90deg, transparent, var(--ink) 24px, var(--ink) calc(100% - 24px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--ink) 24px, var(--ink) calc(100% - 24px), transparent);
   }
   .mo-schip {
     flex: none;

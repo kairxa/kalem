@@ -8,7 +8,7 @@
   import { board } from '../../stores/board.svelte';
   import { collections } from '../../stores/collections.svelte';
   import { history } from '../../stores/history.svelte';
-  import { deskRoom, wideDesk, wideHeader } from '../../stores/media.svelte';
+  import { deskRoom, hasWideMargin, wideHeader } from '../../stores/media.svelte';
   import { project } from '../../stores/project.svelte';
   import { clip, research } from '../../stores/research.svelte';
   import { revision } from '../../stores/revision.svelte';
@@ -40,7 +40,7 @@
 
   const formatShown = $derived(!!project.info && ui.view === 'write' && !!editorSession.activeId && !ui.focus);
   const compactBar = $derived(!!project.info && !ui.focus && !wideHeader.matches && !isMobileOs());
-  const sceneAt = $derived(formatShown && (!wideDesk.matches || deskRoom.tight) && editorSession.activeId ? binder.find(editorSession.activeId) : null);
+  const sceneAt = $derived(formatShown && (!hasWideMargin() || deskRoom.tight) && editorSession.activeId ? binder.find(editorSession.activeId) : null);
   const revInBar = $derived(sceneAt?.node.kind === 'doc');
   let formatOpen = $state(false);
   let formatBtn = $state<HTMLButtonElement>();

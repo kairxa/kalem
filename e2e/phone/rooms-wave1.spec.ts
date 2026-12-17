@@ -123,8 +123,7 @@ test.describe('Phone Wave 1 rooms parity (Corkboard, Names, History + Snapshots,
     await page.getByTestId('snapshot-save').click();
     await expect(page.getByTestId('snapshot-sheet')).toBeHidden();
 
-    await openMobileContents(page);
-    await page.getByTestId('mobile-view-row').getByTestId('view-tab-history').click();
+    await openMobileView(page, 'history');
     await expect(page.getByTestId('mobile-not-yet')).toHaveCount(0);
     await expect(page.getByTestId('history-view')).toBeVisible();
     await expect(page.getByTestId('snapshot-take')).toBeVisible();
@@ -271,8 +270,7 @@ test.describe('Phone Wave 1 rooms parity (Corkboard, Names, History + Snapshots,
       }
 
       await expect(page.getByTestId('research-view')).toBeVisible();
-      await openMobileContents(page);
-      await page.getByTestId('mobile-view-row').getByTestId('view-tab-history').click();
+      await openMobileView(page, 'history');
       await expect(page.getByTestId('history-view')).toBeVisible();
       await page.getByTestId('snapshot-take').click();
       await expect(page.getByTestId('snapshot-sheet')).toBeVisible();

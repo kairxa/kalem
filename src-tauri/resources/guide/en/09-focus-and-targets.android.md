@@ -1,6 +1,6 @@
 # Focus and targets
 
-Docs fills your screen with menus. When you want just words, tap Focus mode in the bottom bar. Everything else falls away, and only your scene stays. To leave focus mode, tap Return to the desk at the bottom left, or go Back.
+Docs fills your screen with menus. When you want just words, open a scene with the keyboard down and tap Focus mode in the bottom bar. Everything else falls away, and only your scene stays. To leave focus mode, tap Return to the desk at the bottom left, or go Back.
 
 Back closes what's on top: a menu, a card, or a sheet, then focus mode. With nothing open, it puts Kalem in the background; your text is already saved.
 

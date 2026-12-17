@@ -1,12 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '../../i18n';
+  import { t, type MessageKey } from '../../i18n';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
+  import { mobile } from '../../mobile/hooks.svelte';
   import { isMobileOs } from '../../platform';
-  import type { SpreadLayout, StoryboardDoc } from '../../storyboard/index';
+  import type { SpreadLayout, SpreadRow, SpreadSlot, StoryboardDoc } from '../../storyboard/index';
   import { aspectRatioCss, storyboardStore } from '../../storyboard/store.svelte';
   import Icon from '../ui/Icon.svelte';
   import SketchThumb from './SketchThumb.svelte';
+
+  type ReadEntry = {
+    key: string;
+    row: SpreadRow;
+    slots: SpreadSlot[];
+    anchorBlock: number | null;
+    sideKey: MessageKey | null;
+  };
 
   let {
     docId,
@@ -23,20 +32,66 @@
   } = $props();
 
   const android = isMobileOs();
+  const singlePage = $derived(mobile.active && mobile.form === 'phone');
   let readEl = $state<HTMLDivElement>();
-  let rowIdx = $state(0);
+  let entryIdx = $state(0);
+  let anchorBlock = $state<number | null>(null);
   let showScript = $state(!android);
   let drawerOpen = $state(false);
   let touchStartX = $state<number | null>(null);
   let touchStartY = $state<number | null>(null);
 
+  function slotSideKey(row: SpreadRow, slot: Extract<SpreadSlot, { kind: 'block' }>): MessageKey | null {
+    if (slot.block_kind === 'spread' || row.kind === 'span' || row.kind === 'diag') return 'storyboard.readSideSpread';
+    if (row.kind !== 'pair') return null;
+    return slot.side === 'right' ? 'storyboard.readSideRight' : 'storyboard.readSideLeft';
+  }
+
+  const entries = $derived.by<ReadEntry[]>(() => {
+    if (!singlePage) {
+      return spreadLayout.rows.map((row, idx) => {
+        const firstBlk = row.slots.find((s) => s.kind === 'block');
+        return {
+          key: `row-${idx}`,
+          row,
+          slots: row.slots,
+          anchorBlock: firstBlk && firstBlk.kind === 'block' ? firstBlk.block_index : null,
+          sideKey: null,
+        };
+      });
+    }
+    const out: ReadEntry[] = [];
+    for (let rIdx = 0; rIdx < spreadLayout.rows.length; rIdx += 1) {
+      const row = spreadLayout.rows[rIdx];
+      for (const slot of row.slots) {
+        if (slot.kind !== 'block') continue;
+        out.push({
+          key: `blk-${slot.block_index}`,
+          row,
+          slots: [slot],
+          anchorBlock: slot.block_index,
+          sideKey: slotSideKey(row, slot),
+        });
+      }
+    }
+    return out;
+  });
+
+  function findIndexByBlock(targetBlock: number | null): number {
+    if (targetBlock === null) return -1;
+    return entries.findIndex((entry) =>
+      entry.slots.some((s) => s.kind === 'block' && s.block_index === targetBlock),
+    );
+  }
+
   onMount(() => {
     const sel = storyboardStore.selectedBlock;
     if (sel !== null) {
-      const idx = spreadLayout.rows.findIndex((r) =>
-        r.slots.some((s) => s.kind === 'block' && s.block_index === sel),
-      );
-      if (idx >= 0) rowIdx = idx;
+      anchorBlock = sel;
+      const idx = findIndexByBlock(sel);
+      if (idx >= 0) entryIdx = idx;
+    } else if (entries[0]) {
+      anchorBlock = entries[0].anchorBlock;
     }
     readEl?.focus({ preventScroll: true });
   });
@@ -51,13 +106,27 @@
   });
 
   $effect(() => {
-    const max = Math.max(0, spreadLayout.rows.length - 1);
-    if (rowIdx > max) rowIdx = max;
+    void [singlePage, entries.length];
+    if (entries.length === 0) {
+      entryIdx = 0;
+      return;
+    }
+    const byAnchor = findIndexByBlock(anchorBlock);
+    if (byAnchor >= 0) {
+      if (entryIdx !== byAnchor) entryIdx = byAnchor;
+      return;
+    }
+    const max = Math.max(0, entries.length - 1);
+    if (entryIdx > max) entryIdx = max;
+    anchorBlock = entries[entryIdx]?.anchorBlock ?? null;
   });
 
   function step(delta: -1 | 1) {
-    const next = rowIdx + delta;
-    if (next >= 0 && next < spreadLayout.rows.length) rowIdx = next;
+    const next = entryIdx + delta;
+    if (next >= 0 && next < entries.length) {
+      entryIdx = next;
+      anchorBlock = entries[next]?.anchorBlock ?? null;
+    }
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -102,17 +171,18 @@
   }
 
   const visibleIndices = $derived(
-    spreadLayout.rows
+    entries
       .map((_, i) => i)
-      .filter((i) => Math.abs(i - rowIdx) <= 1),
+      .filter((i) => Math.abs(i - entryIdx) <= 1),
   );
 
-  const activeRow = $derived(spreadLayout.rows[rowIdx] ?? null);
+  const activeEntry = $derived(entries[entryIdx] ?? null);
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div
   class="sb-read"
+  class:phone-single={singlePage}
   tabindex="0"
   role="region"
   aria-label={t('storyboard.modePreview')}
@@ -134,30 +204,46 @@
       ><Icon name="chev" size={13} class="flip-x" /><span>{t('storyboard.close')}</span></button>
     </div>
 
-    {#if spreadLayout.rows.length > 0}
+    {#if entries.length > 0}
       <div class="read-nav-mid">
         <button
           type="button"
           class="nav-btn"
-          disabled={rowIdx === 0}
+          class:nav-step-ic={singlePage}
+          disabled={entryIdx === 0}
+          aria-label={t(singlePage ? 'storyboard.readPrevPage' : 'storyboard.readPrev')}
           data-testid="read-prev"
           onclick={() => step(-1)}
-        >{t('storyboard.readPrev')}</button>
+        >
+          {#if singlePage}
+            <Icon name="chev" size={15} class="flip-x" />
+          {:else}
+            {t('storyboard.readPrev')}
+          {/if}
+        </button>
         <span class="read-counter" data-testid="read-counter">
-          {rowIdx + 1} / {spreadLayout.rows.length}
+          {entryIdx + 1} / {entries.length}
         </span>
         <button
           type="button"
           class="nav-btn"
-          disabled={rowIdx >= spreadLayout.rows.length - 1}
+          class:nav-step-ic={singlePage}
+          disabled={entryIdx >= entries.length - 1}
+          aria-label={t(singlePage ? 'storyboard.readNextPage' : 'storyboard.readNext')}
           data-testid="read-next"
           onclick={() => step(1)}
-        >{t('storyboard.readNext')}</button>
+        >
+          {#if singlePage}
+            <Icon name="chev" size={15} />
+          {:else}
+            {t('storyboard.readNext')}
+          {/if}
+        </button>
       </div>
     {/if}
 
     <div class="read-nav-right">
-      {#if spreadLayout.rows.length > 0}
+      {#if entries.length > 0}
         {#if android}
           <button
             type="button"
@@ -176,20 +262,20 @@
     </div>
   </div>
 
-  {#if spreadLayout.rows.length === 0}
+  {#if entries.length === 0}
     <p class="read-empty">{t('storyboard.readEmpty')}</p>
   {:else}
 
     <div class="read-stage">
-      {#each visibleIndices as idx (idx)}
-        {@const row = spreadLayout.rows[idx]}
+      {#each visibleIndices as idx (entries[idx].key)}
+        {@const entry = entries[idx]}
         <div
           class="read-spread"
-          class:two={row.kind === 'pair'}
-          class:rtl={spreadLayout.lead_side === 'right'}
-          hidden={idx !== rowIdx}
+          class:two={!singlePage && entry.row.kind === 'pair'}
+          class:rtl={!singlePage && spreadLayout.lead_side === 'right'}
+          hidden={idx !== entryIdx}
         >
-          {#each row.slots as slot, sIdx (sIdx)}
+          {#each entry.slots as slot, sIdx (sIdx)}
             {#if slot.kind === 'ghost'}
               <div class="read-page ghost" class:straddle={slot.ghost === 'straddle_end'}>
                 <span>{slot.ghost === 'straddle_end' ? t('storyboard.straddleGhost') : t('storyboard.prevGhost')}</span>
@@ -207,7 +293,12 @@
                   : t('storyboard.spreadHeading', { start: slot.folio_start, end: slot.folio_end })}
                 <section class="read-page" data-testid={`read-page-${blk.index}`}>
                   <header class="read-page-head">
-                    <span>{heading}</span>
+                    <div class="read-head-left">
+                      <span>{heading}</span>
+                      {#if entry.sideKey}
+                        <span class="read-side-badge" data-testid="read-side-badge">{t(entry.sideKey)}</span>
+                      {/if}
+                    </div>
                     <div class="read-head-right">
                       {#if blk.label}<span>{blk.label}</span>{/if}
                       {#if blk.kind !== 'blank'}
@@ -269,9 +360,9 @@
       {/each}
     </div>
 
-    {#if android && drawerOpen && activeRow}
+    {#if android && drawerOpen && activeEntry}
       <aside class="dialogue-drawer" aria-label={t('storyboard.readDialogueDrawer')} data-testid="read-dialogue-drawer">
-        {#each activeRow.slots as slot, sIdx (sIdx)}
+        {#each activeEntry.slots as slot, sIdx (sIdx)}
           {#if slot.kind === 'block'}
             {@const blk = parsed.blocks[slot.block_index]}
             {#if blk && blk.kind !== 'blank'}
@@ -351,6 +442,51 @@
   .read-counter {
     font-family: ui-monospace, monospace;
     color: var(--ink-2);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .sb-read.phone-single .read-nav {
+    grid-template-columns: auto 1fr auto;
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .sb-read.phone-single .read-nav-left,
+  .sb-read.phone-single .read-nav-mid,
+  .sb-read.phone-single .read-nav-right {
+    gap: 4px;
+    min-width: 0;
+  }
+  .sb-read.phone-single .nav-btn {
+    min-height: 44px;
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+  .sb-read.phone-single .nav-step-ic {
+    min-width: 44px;
+    width: 44px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+  }
+  .sb-read.phone-single .read-counter {
+    font-size: 12.5px;
+    padding: 0 2px;
+  }
+  .read-head-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+  }
+  .read-side-badge {
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--ink-3);
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line-soft);
+    white-space: nowrap;
   }
   .script-toggle {
     display: inline-flex;

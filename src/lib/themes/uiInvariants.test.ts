@@ -86,7 +86,9 @@ function maxRadiusPx(body: string): number {
   for (const m of body.matchAll(/border-(?:(?:top|bottom)-(?:left|right)-)?radius\s*:\s*([^;]+)/gi)) {
     const val = m[1].trim();
     if (/^0(?:px|rem|em|%)?$/.test(val)) continue;
-    if (/var\(--radius-(?:btn|lg|pill)\)/.test(val)) max = Math.max(max, 6);
+    if (/var\(--radius-sheet\)/.test(val)) max = Math.max(max, 16);
+    else if (/var\(--radius-sheet-float\)/.test(val)) max = Math.max(max, 14);
+    else if (/var\(--radius-(?:btn|lg|pill)\)/.test(val)) max = Math.max(max, 6);
     else if (/var\(--radius-sm\)/.test(val)) max = Math.max(max, 4);
     else if (/var\(--radius-card\)/.test(val)) max = Math.max(max, 3);
     else if (/var\(--radius-/.test(val)) max = Math.max(max, 4);
@@ -151,6 +153,7 @@ describe('UI mechanical invariants', () => {
       ['src/views/Timeline.svelte', /\.tl-top\s*\{[^}]*justify-content\s*:\s*space-between/s],
       ['src/views/History.svelte', /\.hhead\s*\{[^}]*justify-content\s*:\s*space-between/s],
       ['src/lib/components/board/BoardHeader.svelte', /\.bhead\s*\{[^}]*justify-content\s*:\s*space-between/s],
+      ['src/lib/components/plot/PhonePlot.svelte', /\.p-top\s*\{[^}]*justify-content\s*:\s*space-between/s],
     ];
     const offenders: string[] = [];
     for (const [rel, pattern] of targets) {

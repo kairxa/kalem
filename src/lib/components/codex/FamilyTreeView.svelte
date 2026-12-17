@@ -409,22 +409,24 @@
 <svelte:window onkeydown={onWindowKeydown} />
 
 <div class="ft-root" class:reduced-motion={reducedMotion()} data-testid="family-tree-view">
-  <FamilyTreeToolbar
-    {graph}
-    characterCount={characters.length}
-    {activeCluster}
-    {mode}
-    {overviewAll}
-    {trayOpen}
-    {zoom}
-    onSelectCluster={selectCluster}
-    onToggleFitAll={toggleFitAll}
-    onOpenLinkModal={() => openLinkModal()}
-    onToggleTray={() => (trayOpen = !trayOpen)}
-    onStepZoom={stepZoom}
-    onFitCluster={() => frameCluster(activeCluster)}
-    onSetMode={(next) => (mode = next)}
-  />
+  {#if !(mobile.isCompact && (characters.length < 2 || graph.clusters.length === 0))}
+    <FamilyTreeToolbar
+      {graph}
+      characterCount={characters.length}
+      {activeCluster}
+      {mode}
+      {overviewAll}
+      {trayOpen}
+      {zoom}
+      onSelectCluster={selectCluster}
+      onToggleFitAll={toggleFitAll}
+      onOpenLinkModal={() => openLinkModal()}
+      onToggleTray={() => (trayOpen = !trayOpen)}
+      onStepZoom={stepZoom}
+      onFitCluster={() => frameCluster(activeCluster)}
+      onSetMode={(next) => (mode = next)}
+    />
+  {/if}
 
   <div class="ft-body">
     {#if characters.length < 2}

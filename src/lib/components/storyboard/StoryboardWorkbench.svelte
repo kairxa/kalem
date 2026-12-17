@@ -40,7 +40,9 @@
   let { doc }: { doc: BinderNode } = $props();
   let SketchSheetComp = $state.raw<SketchSheetComponent | null>(null);
   let sketchBackHandler = $state.raw<(() => void) | null>(null);
+  let companionExpanded = $state(false);
   let caretTimer: ReturnType<typeof setTimeout> | null = null;
+  const phoneLandInlineRough = $derived(mobile.active && mobile.form === 'phone-land' && storyboardStore.mode === 'script');
 
   onMount(() => {
     setComicExtension(comicEditorExtension);
@@ -133,6 +135,7 @@
   const selectedBlock = $derived(
     parsed.blocks[storyboardStore.selectedBlock ?? 0] ?? parsed.blocks[0] ?? null,
   );
+  const selectedRoughIsSketch = $derived(Boolean(selectedBlock?.rough && storyboardStore.isSketchPath(selectedBlock.rough.path)));
   const selectedFolio = $derived.by(() => {
     if (!selectedBlock) return '';
     for (const row of spreadLayout.rows) {
@@ -188,7 +191,7 @@
   });
 
   $effect(() => {
-    if (!mobile.isCompact || mobile.viewportWidth > 1180) return;
+    if (!mobile.isCompact) return;
     if (storyboardStore.layoutOpen) storyboardStore.layoutOpen = false;
     if (storyboardStore.previewReturnMode === 'storyboard') {
       storyboardStore.previewReturnMode = 'script';
@@ -244,15 +247,38 @@
     {firstFolio}
     {pageTarget}
     totalPages={spreadLayout.page_count}
+    inlineRough={phoneLandInlineRough}
+    roughExpanded={companionExpanded && !mobile.kbOpen}
+    onToggleRough={phoneLandInlineRough ? () => (companionExpanded = !companionExpanded) : undefined}
+    onSketch={phoneLandInlineRough && selectedBlock && selectedBlock.kind !== 'blank'
+      ? () =>
+          storyboardStore.requestSketchForBlock(
+            doc.id,
+            doc.path,
+            selectedBlock.index,
+            format,
+            selectedBlock.rough?.path ?? null,
+          )
+      : null}
+    sketchIsEdit={selectedRoughIsSketch}
   />
 {/if}
 
 {#if storyboardStore.mode === 'script'}
   {#if !ui.focus}
-    <ScriptCompanion docId={doc.id} docPath={doc.path} {format} block={selectedBlock} folioLabel={selectedFolio} />
+    <ScriptCompanion
+      docId={doc.id}
+      docPath={doc.path}
+      {format}
+      block={selectedBlock}
+      folioLabel={selectedFolio}
+      bind:expanded={companionExpanded}
+      bodyOnly={phoneLandInlineRough}
+    />
   {/if}
 {:else}
   <div class="sb-surface" data-testid="storyboard-surface">
+    <h1 class="visually-hidden">{doc.title}</h1>
     {#if storyboardStore.mode === 'storyboard'}
       {#key doc.id}
         <StoryboardBoard docId={doc.id} docPath={doc.path} {format} {body} {parsed} {spreadLayout} />

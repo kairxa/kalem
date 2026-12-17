@@ -37,7 +37,7 @@
   import { binder } from '../lib/stores/binder.svelte';
   import { codex } from '../lib/stores/codex.svelte';
   import { editorSession } from '../lib/stores/editorSession.svelte';
-  import { besideRoom, deskRoom, SETTINGS_SIDE, TEXT_MIN, wideDesk } from '../lib/stores/media.svelte';
+  import { besideRoom, deskRoom, hasWideMargin, SETTINGS_SIDE, TEXT_MIN } from '../lib/stores/media.svelte';
   import { project } from '../lib/stores/project.svelte';
   import { packs } from '../lib/stores/packs.svelte';
   import { clip, research } from '../lib/stores/research.svelte';
@@ -330,9 +330,9 @@
     };
   });
   $effect(() => {
-    deskRoom.column = fullW > 0 && !ui.focus ? Math.round((wideDesk.matches && !tight ? fullW - 48 - (48 + 236) : fullW - 48) - barW) : null;
+    deskRoom.column = fullW > 0 && !ui.focus ? Math.round((hasWideMargin() && !tight ? fullW - 48 - (48 + 236) : fullW - 48) - barW) : null;
   });
-  const fieldsRoom = $derived(wideDesk.matches && !tight);
+  const fieldsRoom = $derived(hasWideMargin() && !tight);
   let phoneDetailsEl = $state<HTMLDetailsElement | null>(null);
 
   function focusPhoneSummary(e: MouseEvent): void {
@@ -518,7 +518,7 @@
   {#if !activeId && !ui.templatePicker && !ui.compileOpen && !clip.open && !ui.importOpen && visible}
     {#if bookEmpty || writing}
       <div class="empty book" data-testid="editor-empty-book">
-        <p>{t('editor.emptyBook')}</p>
+        <h1 class="empty-h">{t('editor.emptyBook')}</h1>
         <div class="starts">
           <button class="start first" data-testid="empty-write-first" disabled={writing} onclick={writeFirst}>{t('editor.writeFirst')}</button>
           <button class="start" data-testid="empty-plan-first" onclick={() => (ui.view = 'plan')}>{t('editor.planFirst')}</button>
@@ -529,16 +529,16 @@
       {@const emptyText = t('editor.empty')}
       {@const createText = t('editor.emptyCreate')}
       {@const createAt = emptyText.indexOf(createText)}
-      <p class="empty" data-testid="editor-empty">
+      <h1 class="empty" data-testid="editor-empty">
         {#if createAt >= 0}
           {emptyText.slice(0, createAt)}<button type="button" class="empty-act" data-testid="empty-create-scene" onclick={() => void binder.create('doc')}>{createText}</button>{emptyText.slice(createAt + createText.length)}
         {:else}
           {emptyText}
         {/if}
-      </p>
+      </h1>
     {/if}
   {/if}
-  {#if activeId && desk === 'scene' && !(comicPageTab && wideDesk.matches && !tight && !makeRoom && !mobile.isCompact)}<div class="meter-slot"><TargetMeter /></div>{/if}
+  {#if activeId && desk === 'scene' && !(comicPageTab && hasWideMargin() && !tight && !makeRoom && !mobile.isCompact)}<div class="meter-slot"><TargetMeter /></div>{/if}
   <CodexCreate />
   {#if !mobile.isCompact}
     <FormatBubble />
@@ -564,6 +564,7 @@
   .write {
     position: absolute;
     inset: 0;
+    overflow: hidden;
     --glow-at: ellipse 620px 760px at calc(50% - 140px) 44%;
     --glow-tint: var(--glow);
   }
@@ -865,6 +866,29 @@
       width: min(var(--margin-w), 100%);
       pointer-events: auto;
     }
+    :global(:where(html[data-mobile-form='tablet-land'])) .write:not(.tight) {
+      --sheet-span: calc(var(--text-w) + var(--margin-gap) + var(--margin-w));
+    }
+    :global(:where(html[data-mobile-form='tablet-land'])) .write:not(.tight) .sheet {
+      width: min(100% - 48px, var(--sheet-span));
+      grid-template-columns: minmax(0, var(--text-w)) minmax(18px, var(--margin-gap)) minmax(180px, var(--margin-w));
+    }
+    :global(:where(html[data-mobile-form='tablet-land'])) .write:not(.tight) .margin {
+      display: block;
+    }
+    :global(:where(html[data-mobile-form='tablet-land'])) .write:not(.tight) .meter-slot {
+      left: auto;
+      right: 24px;
+      bottom: 0;
+      width: var(--margin-w);
+      max-width: calc(100% - 48px);
+      padding: 20px 0 14px;
+      background: linear-gradient(to top, var(--bg) 68%, transparent);
+      display: block;
+    }
+    :global(:where(html[data-mobile-form='tablet-land'])) .write:not(.tight) .meter-slot > :global(.meter) {
+      width: 100%;
+    }
   }
   .empty {
     position: absolute;
@@ -878,11 +902,16 @@
     pointer-events: none;
     font-family: var(--serif);
     font-style: italic;
+    font-weight: 400;
     font-size: 17px;
     color: var(--ink-3);
   }
   .empty.book {
     pointer-events: auto;
+  }
+  .empty-h {
+    margin: 0;
+    font: inherit;
   }
   .empty-act {
     pointer-events: auto;
@@ -902,9 +931,6 @@
   .empty-act:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 3px;
-  }
-  .empty.book p {
-    margin: 0;
   }
   .starts {
     display: flex;
@@ -973,7 +999,7 @@
     inset: auto;
     left: 50%;
     top: 50%;
-    width: 1000px;
+    width: min(1000px, 100%);
     height: 520px;
     transform: translate(-50%, -50%);
   }
@@ -984,8 +1010,11 @@
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 14px), transparent 100%);
   }
   :global([data-focus='true']) .sheet {
-    grid-template-columns: minmax(0, 1fr);
     padding-top: max(24px, calc(30vh - 52px));
+  }
+  :global([data-focus='true']) .sheet,
+  :global([data-focus='true']) .write:not(.tight) .sheet {
+    grid-template-columns: minmax(0, 1fr);
   }
   @media (max-height: 860px) {
     :global([data-focus='true']) .sheet {
@@ -999,7 +1028,9 @@
   :global([data-focus='true']) .phone-folio-lead,
   :global([data-focus='true']) .phone-entry-details,
   :global([data-focus='true']) .margin,
-  :global([data-focus='true']) .meter-slot {
+  :global([data-focus='true']) .meter-slot,
+  :global([data-focus='true']) .write:not(.tight) .margin,
+  :global([data-focus='true']) .write:not(.tight) .meter-slot {
     display: none;
   }
   @media (min-width: 1181px) {
@@ -1009,6 +1040,12 @@
     :global(.settling[data-focus='true']) .sheet {
       grid-template-columns: var(--text-w);
     }
+  }
+  :global(:where(html[data-mobile-form='tablet-land']) .settling) .write:not(.tight) .sheet {
+    grid-template-columns: var(--text-w) minmax(0, var(--margin-gap)) minmax(0, var(--margin-w));
+  }
+  :global(:where(html[data-mobile-form='tablet-land']) .settling[data-focus='true']) .write:not(.tight) .sheet {
+    grid-template-columns: var(--text-w);
   }
   :global(.settling) .textcol {
     animation: settle 0.45s var(--ease);

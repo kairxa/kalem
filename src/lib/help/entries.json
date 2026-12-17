@@ -223,8 +223,8 @@
    "where": "Format menu, or the bubble on selected text",
    "keys": "Ctrl B",
    "android": {
-    "a": "Select some text and the bar at the bottom turns into Bold, Italic, Heading, Comment, and the rest. Clear the selection and it turns back.",
-    "where": "Bottom bar on selected text",
+    "a": "Select some text and the bar at the bottom turns into Bold, Italic, Heading, Comment, and the rest. Tap ✕ or clear the selection and it turns back. While typing in a scene, Undo and Redo appear in the bottom bar.",
+    "where": "Bottom bar on selected text (✕ to dismiss); Undo & Redo while typing",
     "keys": ""
    }
   },
@@ -234,8 +234,8 @@
    "where": "Menu Format, atau gelembung di teks yang dipilih",
    "keys": "Ctrl B",
    "android": {
-    "a": "Pilih teks, lalu bilah di bawah berubah jadi Tebal, Miring, Judul, Komentar, dan lainnya. Batalkan pilihan, bilahnya kembali seperti semula.",
-    "where": "Bilah bawah saat teks dipilih",
+    "a": "Pilih teks, lalu bilah di bawah berubah jadi Tebal, Miring, Judul, Komentar, dan lainnya. Ketuk ✕ atau batalkan pilihan, bilahnya kembali seperti semula. Saat mengetik adegan, Urungkan dan Ulangi muncul di bilah bawah.",
+    "where": "Bilah bawah saat teks dipilih (✕ untuk menutup); Urungkan & Ulangi saat mengetik",
     "keys": ""
    }
   }
@@ -294,8 +294,8 @@
    "where": "Corkboard or Outliner view",
    "keys": "Ctrl 2",
    "android": {
-    "a": "Open Board from Contents on a phone or from the bottom bar on a tablet, then switch between Corkboard for index cards and Outliner for a compact chapter-and-scene list. Tap a scene to write it, or expand a row in Outliner to edit its synopsis and fields.",
-    "where": "Phone: Contents › Board (Corkboard / Outliner); Tablet: bottom bar › Board",
+    "a": "Tap the room switcher in the bottom bar on a phone (or tap Board in the bottom bar on a tablet) to open Board, then switch between Corkboard for index cards and Outliner for a compact chapter-and-scene list. Tap a scene to write it, or expand a row in Outliner to edit its synopsis and fields.",
+    "where": "Phone: bottom bar › Rooms › Board (Corkboard / Outliner); Tablet: bottom bar › Board",
     "keys": ""
    }
   },
@@ -305,8 +305,8 @@
    "where": "Tampilan Papan atau Kerangka",
    "keys": "Ctrl 2",
    "android": {
-    "a": "Buka Susun dari Daftar Isi di ponsel atau dari bilah bawah di tablet, lalu pindah antara Papan untuk kartu indeks dan Kerangka untuk daftar bab dan adegan yang ringkas. Ketuk adegan untuk menulisnya, atau bentangkan baris di Kerangka untuk mengubah sinopsis dan kolomnya.",
-    "where": "Ponsel: Daftar Isi › Susun (Papan / Kerangka); Tablet: bilah bawah › Susun",
+    "a": "Ketuk tombol ruang di bilah bawah pada ponsel (atau ketuk Susun di bilah bawah pada tablet) untuk membuka Susun, lalu pindah antara Papan untuk kartu indeks dan Kerangka untuk daftar bab dan adegan yang ringkas. Ketuk adegan untuk menulisnya, atau bentangkan baris di Kerangka untuk mengubah sinopsis dan kolomnya.",
+    "where": "Ponsel: bilah bawah › Ruang › Susun (Papan / Kerangka); Tablet: bilah bawah › Susun",
     "keys": ""
    }
   }
@@ -346,8 +346,8 @@
    "where": "Codex (Ctrl+6): Cast & world, Family tree, or Pin-board; or select text, then Create Codex entry",
    "keys": "Ctrl Shift E",
    "android": {
-    "a": "Tap Codex in the bottom bar (or open Contents and tap New under Codex), or select a name in your scene and choose Create Codex entry in the bottom bar. Open any entry to add a portrait and adjust its framing, or switch at the top to view Family tree, Pin-board, and Names.",
-    "where": "Bottom bar: Codex (Cast & world · Family tree · Pin-board · Names); or select text in the scene",
+    "a": "Open Codex from the room switcher in the bottom bar on a phone (or tap Codex in the bottom bar on a tablet, or New under Codex in Contents), or select a name in your scene and choose Create Codex entry in the bottom bar. Open any entry to add a portrait and adjust its framing, or switch at the top to view Family tree, Pin-board, and Names.",
+    "where": "Phone: bottom bar › Rooms › Codex; Tablet: bottom bar › Codex (Cast & world · Family tree · Pin-board · Names); or select text in the scene",
     "keys": ""
    }
   },
@@ -357,8 +357,8 @@
    "where": "Kodeks (Ctrl+6): Tokoh & dunia, Silsilah, atau Papan pin; atau pilih teks, lalu Buat entri Kodeks",
    "keys": "Ctrl Shift E",
    "android": {
-    "a": "Ketuk Kodeks di bilah bawah (atau buka Daftar Isi lalu ketuk Baru di bawah Kodeks), atau pilih nama di adeganmu lalu pilih Buat entri Kodeks di bilah bawah. Buka entri mana saja untuk menambahkan potret dan mengatur bingkainya, atau pindah di bagian atas untuk melihat Silsilah, Papan pin, dan Nama.",
-    "where": "Bilah bawah: Kodeks (Tokoh & dunia · Silsilah · Papan pin · Nama); atau pilih teks di adegan",
+    "a": "Buka Kodeks lewat tombol ruang di bilah bawah pada ponsel (atau ketuk Kodeks di bilah bawah pada tablet, atau Baru di bawah Kodeks dalam Daftar Isi), atau pilih nama di adeganmu lalu pilih Buat entri Kodeks di bilah bawah. Buka entri mana saja untuk menambahkan potret dan mengatur bingkainya, atau pindah di bagian atas untuk melihat Silsilah, Papan pin, dan Nama.",
+    "where": "Ponsel: bilah bawah › Ruang › Kodeks; Tablet: bilah bawah › Kodeks (Tokoh & dunia · Silsilah · Papan pin · Nama); atau pilih teks di adegan",
     "keys": ""
    }
   }
@@ -397,8 +397,8 @@
    "where": "Codex: Name generator",
    "keys": "",
    "android": {
-    "a": "Tap Codex in the bottom bar and switch to Names at the top (or tap Names under Codex in Contents), pick the cultures you like, and tap a name to copy, shortlist, or turn it into a Codex entry.",
-    "where": "Bottom bar: Codex › Names (or Contents › Codex › Names)"
+    "a": "Open Codex from the room switcher in the bottom bar (or tap Codex on a tablet, or Names under Codex in Contents), switch to Names at the top, pick the cultures you like, and tap a name to copy, shortlist, or turn it into a Codex entry.",
+    "where": "Bottom bar › Rooms › Codex › Names (or Contents › Codex › Names)"
    }
   },
   "id": {
@@ -407,8 +407,8 @@
    "where": "Kodeks: Pembuat nama",
    "keys": "",
    "android": {
-    "a": "Ketuk Kodeks di bilah bawah lalu pindah ke Nama di bagian atas (atau ketuk Nama di bawah Kodeks dalam Daftar Isi), pilih budaya yang kamu suka, lalu ketuk nama untuk menyalin, menandai, atau menjadikannya entri Kodeks.",
-    "where": "Bilah bawah: Kodeks › Nama (atau Daftar Isi › Kodeks › Nama)"
+    "a": "Buka Kodeks lewat tombol ruang di bilah bawah (atau ketuk Kodeks di tablet, atau Nama di bawah Kodeks dalam Daftar Isi), pindah ke Nama di bagian atas, pilih budaya yang kamu suka, lalu ketuk nama untuk menyalin, menandai, atau menjadikannya entri Kodeks.",
+    "where": "Bilah bawah › Ruang › Kodeks › Nama (atau Daftar Isi › Kodeks › Nama)"
    }
   }
  },
@@ -500,8 +500,8 @@
    "where": "History view",
    "keys": "Ctrl 4",
    "android": {
-    "a": "Open History from Contents on a phone, or from the bottom bar on a tablet, to browse checkpoints and snapshots, compare changes, or restore an earlier version.",
-    "where": "Phone: Contents › History; Tablet: bottom bar › History",
+    "a": "Open History from the room switcher in the bottom bar on a phone, or from the bottom bar on a tablet, to browse checkpoints and snapshots, compare changes, or restore an earlier version.",
+    "where": "Phone: bottom bar › Rooms › History; Tablet: bottom bar › History",
     "keys": ""
    }
   },
@@ -511,8 +511,8 @@
    "where": "Tampilan Riwayat",
    "keys": "Ctrl 4",
    "android": {
-    "a": "Buka Riwayat dari Daftar Isi di ponsel, atau dari bilah bawah di tablet, untuk menelusuri titik simpan dan snapshot, membandingkan perubahan, atau memulihkan versi sebelumnya.",
-    "where": "Ponsel: Daftar Isi › Riwayat; Tablet: bilah bawah › Riwayat",
+    "a": "Buka Riwayat lewat tombol ruang di bilah bawah pada ponsel, atau dari bilah bawah di tablet, untuk menelusuri titik simpan dan snapshot, membandingkan perubahan, atau memulihkan versi sebelumnya.",
+    "where": "Ponsel: bilah bawah › Ruang › Riwayat; Tablet: bilah bawah › Riwayat",
     "keys": ""
    }
   }
@@ -579,8 +579,8 @@
    "where": "Plot view",
    "keys": "Ctrl 5",
    "android": {
-    "a": "Open Plot from Contents on a phone for a vertical stack of chapters filtered by plotline, or from the bottom bar on a tablet for the grid. Toggle Synopses, open Pacing & beats to place beats on scenes, and tap any card to write it.",
-    "where": "Phone: Contents › Plot; Tablet: bottom bar › Plot",
+    "a": "Open Plot from the room switcher in the bottom bar on a phone for a vertical stack of chapters filtered by plotline, or from the bottom bar on a tablet for the grid. Toggle Synopses, open Pacing & beats to place beats on scenes, and tap any card to write it.",
+    "where": "Phone: bottom bar › Rooms › Plot; Tablet: bottom bar › Plot",
     "keys": ""
    }
   },
@@ -590,8 +590,8 @@
    "where": "Tampilan Alur",
    "keys": "Ctrl 5",
    "android": {
-    "a": "Buka Alur dari Daftar Isi di ponsel untuk susunan bab vertikal yang bisa disaring menurut jalur cerita, atau dari bilah bawah di tablet untuk tabelnya. Nyalakan Sinopsis, buka Tempo & beat untuk menempatkan beat di adegan, lalu ketuk kartu untuk menulisnya.",
-    "where": "Ponsel: Daftar Isi › Alur; Tablet: bilah bawah › Alur",
+    "a": "Buka Alur lewat tombol ruang di bilah bawah pada ponsel untuk susunan bab vertikal yang bisa disaring menurut jalur cerita, atau dari bilah bawah di tablet untuk tabelnya. Nyalakan Sinopsis, buka Tempo & beat untuk menempatkan beat di adegan, lalu ketuk kartu untuk menulisnya.",
+    "where": "Ponsel: bilah bawah › Ruang › Alur; Tablet: bilah bawah › Alur",
     "keys": ""
    }
   }
@@ -606,7 +606,7 @@
    "where": "Plot: Grid · Plan · Timeline; or Or start with one sentence",
    "keys": "P",
    "android": {
-    "a": "Open Plot from Contents on a phone or from the bottom bar on a tablet, then switch to Plan at the top for seven steps from One sentence to Scene notes.",
+    "a": "Open Plot from the room switcher in the bottom bar on a phone or from the bottom bar on a tablet, then switch to Plan at the top for seven steps from One sentence to Scene notes.",
     "where": "Plot: Grid · Plan · Timeline"
    }
   },
@@ -616,7 +616,7 @@
    "where": "Alur: Tabel · Rencana · Lini masa; atau Atau mulai dari satu kalimat",
    "keys": "P",
    "android": {
-    "a": "Buka Alur dari Daftar Isi di ponsel atau dari bilah bawah di tablet, lalu pindah ke Rencana di bagian atas untuk tujuh langkah dari Satu kalimat sampai Catatan adegan.",
+    "a": "Buka Alur lewat tombol ruang di bilah bawah pada ponsel atau dari bilah bawah di tablet, lalu pindah ke Rencana di bagian atas untuk tujuh langkah dari Satu kalimat sampai Catatan adegan.",
     "where": "Alur: Tabel · Rencana · Lini masa"
    }
   }
@@ -631,7 +631,7 @@
    "where": "Plot: Grid · Plan · Timeline",
    "keys": "Ctrl Shift T",
    "android": {
-    "a": "Open Plot from Contents on a phone or from the bottom bar on a tablet, then switch to Timeline at the top. On a phone the scenes run down a rail by story time; tap one to set its year, month, day, and time in the sheet. On a tablet, the Margin slides in from the right, and close markers on the Horizon gather under a numbered button that opens a picker.",
+    "a": "Open Plot from the room switcher in the bottom bar on a phone or from the bottom bar on a tablet, then switch to Timeline at the top. On a phone the scenes run down a rail by story time; tap one to set its year, month, day, and time in the sheet. On a tablet, the Margin slides in from the right, and close markers on the Horizon gather under a numbered button that opens a picker.",
     "where": "Plot: Grid · Plan · Timeline"
    }
   },
@@ -641,7 +641,7 @@
    "where": "Alur: Tabel · Rencana · Lini masa",
    "keys": "Ctrl Shift T",
    "android": {
-    "a": "Buka Alur dari Daftar Isi di ponsel atau dari bilah bawah di tablet, lalu pindah ke Lini masa di bagian atas. Di ponsel, adegan berjajar di rel menurut waktu cerita; ketuk salah satunya untuk mengatur tahun, bulan, tanggal, dan jamnya di lembar bawah. Di tablet, Margin muncul dari kanan, dan penanda yang berdekatan di Cakrawala menyatu ke tombol bernomor untuk membuka daftar pilihan.",
+    "a": "Buka Alur lewat tombol ruang di bilah bawah pada ponsel atau dari bilah bawah di tablet, lalu pindah ke Lini masa di bagian atas. Di ponsel, adegan berjajar di rel menurut waktu cerita; ketuk salah satunya untuk mengatur tahun, bulan, tanggal, dan jamnya di lembar bawah. Di tablet, Margin muncul dari kanan, dan penanda yang berdekatan di Cakrawala menyatu ke tombol bernomor untuk membuka daftar pilihan.",
     "where": "Alur: Tabel · Rencana · Lini masa"
    }
   }
@@ -656,8 +656,8 @@
    "where": "Focus mode",
    "keys": "Ctrl .",
    "android": {
-    "a": "Tap Focus mode in the bottom bar. Only your scene stays on screen. To leave focus mode, tap Return to the desk at the bottom left, or go Back. Back closes what's on top: a menu, a card, or a sheet, then focus mode. With nothing open, it puts Kalem in the background; your text is already saved.",
-    "where": "Bottom bar: Focus mode; Return to the desk or Back",
+    "a": "While viewing a scene with the keyboard down, tap Focus mode in the bottom bar. Only your scene stays on screen. To leave focus mode, tap Return to the desk at the bottom left, or go Back. Back closes what's on top: a menu, a card, or a sheet, then focus mode. With nothing open, it puts Kalem in the background; your text is already saved.",
+    "where": "Write bottom bar (keyboard down): Focus mode; Return to the desk or Back",
     "keys": ""
    }
   },
@@ -667,8 +667,8 @@
    "where": "Mode fokus",
    "keys": "Ctrl .",
    "android": {
-    "a": "Ketuk Mode fokus di bilah bawah. Hanya adeganmu yang tampil di layar. Untuk keluar dari mode fokus, ketuk Kembali ke meja di kiri bawah, atau pakai Kembali. Kembali menutup yang paling atas: menu, kartu, atau lembar, lalu mode fokus. Kalau tak ada yang terbuka, Kalem pindah ke latar belakang; tulisanmu sudah tersimpan.",
-    "where": "Bilah bawah: Mode fokus; Kembali ke meja atau Kembali",
+    "a": "Saat membuka adegan dengan papan ketik tertutup, ketuk Mode fokus di bilah bawah. Hanya adeganmu yang tampil di layar. Untuk keluar dari mode fokus, ketuk Kembali ke meja di kiri bawah, atau pakai Kembali. Kembali menutup yang paling atas: menu, kartu, atau lembar, lalu mode fokus. Kalau tak ada yang terbuka, Kalem pindah ke latar belakang; tulisanmu sudah tersimpan.",
+    "where": "Bilah bawah Tulis (papan ketik tertutup): Mode fokus; Kembali ke meja atau Kembali",
     "keys": ""
    }
   }
@@ -847,7 +847,7 @@
    "where": "Welcome: Manga / Comic; Studio: Pages + Panel cards · Preview; Footer: Chapter notes → / Full script →",
    "keys": "Ctrl+Enter",
    "android": {
-    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details › Advanced. On phones and portrait tablets, write pages with ## Page and spreads with ## Spread in Script mode, use the collapsible companion strip to sketch, and tap Preview to swipe through spreads and open the Dialogue drawer. Turn an Android tablet to landscape (and tap ← Pages if a chapter is already open) to use the side-by-side Pages Studio with live editable Panel cards.",
+    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details › Advanced. On phones and portrait tablets, write pages with ## Page and spreads with ## Spread in Script mode, use the collapsible companion strip to sketch, and tap Preview to swipe one page at a time in portrait on a phone (with a Left / Right / Spread badge) or facing spreads in landscape and on tablets, and open the Dialogue drawer. Turn a large Android tablet to landscape (and tap ← Pages if a chapter is already open) to use the side-by-side Pages Studio with live editable Panel cards.",
     "where": "Welcome: Manga / Comic; Chapter bar: Script · Preview (landscape tablets: Pages + Panel cards)",
     "keys": ""
    },
@@ -862,7 +862,7 @@
    "where": "Beranda: Manga / Komik; Studio: Halaman + Kartu panel · Pratinjau; Bawah: Catatan bab → / Naskah lengkap →",
    "keys": "Ctrl+Enter",
    "android": {
-    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail › Lanjutan. Di ponsel dan tablet potret, tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, pakai bilah pendamping untuk menggambar sketsa, lalu ketuk Pratinjau untuk mengusap bentangan dan membuka laci Dialog. Putar tablet Android ke lanskap (lalu ketuk ← Halaman jika bab sudah terbuka) untuk memakai Studio Halaman berdampingan dengan kartu Panel yang bisa langsung disunting.",
+    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail › Lanjutan. Di ponsel dan tablet potret, tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, pakai bilah pendamping untuk menggambar sketsa, lalu ketuk Pratinjau untuk mengusap satu halaman sekaligus di ponsel potret (dengan tanda Kiri / Kanan / Bentangan) atau bentangan berpasangan di lanskap dan tablet, lalu buka laci Dialog. Putar tablet Android besar ke lanskap (lalu ketuk ← Halaman jika bab sudah terbuka) untuk memakai Studio Halaman berdampingan dengan kartu Panel yang bisa langsung disunting.",
     "where": "Beranda: Manga / Komik; Bilah bab: Naskah · Pratinjau (tablet lanskap: Halaman + Kartu panel)",
     "keys": ""
    },

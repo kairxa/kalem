@@ -1,6 +1,6 @@
 # Tebal, miring, dan judul
 
-Bagian ini pasti sudah kamu kenal. Pilih teks, lalu bilah di bawah berubah jadi Tebal, Miring, Judul, Komentar, dan lainnya. Ketuk yang kamu mau. Batalkan pilihan, bilahnya kembali seperti semula.
+Bagian ini pasti sudah kamu kenal. Pilih teks, lalu bilah di bawah berubah jadi Tebal, Miring, Judul, Komentar, dan lainnya. Ketuk yang kamu mau. Ketuk ✕ atau batalkan pilihan, bilahnya kembali seperti semula. Saat kamu mengetik adegan, Urungkan dan Ulangi muncul di bilah bawah supaya salah ketik mudah diperbaiki.
 
 Kalau kamu memakai papan ketik fisik, pintasan biasanya juga jalan: Ctrl+B untuk tebal, Ctrl+I untuk miring, dan Ctrl+Alt+1 untuk judul.
 
