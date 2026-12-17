@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, type Component } from 'svelte';
+  import { onDestroy, onMount, tick, untrack, type Component } from 'svelte';
   import { editorView } from '../../editor/codemirror';
   import { setComicExtension } from '../../editor/setup';
   import { comicEditorExtension } from '../../editor/extensions/comic';
@@ -41,8 +41,52 @@
   let SketchSheetComp = $state.raw<SketchSheetComponent | null>(null);
   let sketchBackHandler = $state.raw<(() => void) | null>(null);
   let companionExpanded = $state(false);
+  let promptEl = $state<HTMLElement>();
+  let promptOpener: HTMLElement | null = null;
   let caretTimer: ReturnType<typeof setTimeout> | null = null;
   const phoneLandInlineRough = $derived(mobile.active && mobile.form === 'phone-land' && storyboardStore.mode === 'script');
+
+  $effect(() => {
+    if (storyboardStore.sketchPrompt) {
+      if (!promptOpener) {
+        promptOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      }
+      void tick().then(() => {
+        const first = promptEl?.querySelector<HTMLElement>('button:not([disabled])');
+        (first ?? promptEl)?.focus({ preventScroll: true });
+      });
+    } else if (promptOpener) {
+      const target = promptOpener;
+      promptOpener = null;
+      if (target.isConnected && !untrack(() => storyboardStore.sketchTarget)) {
+        void tick().then(() => target.focus({ preventScroll: true }));
+      }
+    }
+  });
+
+  function onPromptKeydown(e: KeyboardEvent): void {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      storyboardStore.sketchPrompt = null;
+      return;
+    }
+    if (e.key !== 'Tab' || !promptEl) return;
+    const focusables = Array.from(promptEl.querySelectorAll<HTMLElement>('button:not([disabled])')).filter(
+      (el) => el.offsetParent !== null,
+    );
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const cur = document.activeElement;
+    if (e.shiftKey && (cur === first || cur === promptEl || !promptEl.contains(cur))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (cur === last || cur === promptEl || !promptEl.contains(cur))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
 
   onMount(() => {
     setComicExtension(comicEditorExtension);
@@ -320,10 +364,13 @@
   <div class="sk-prompt-back" role="presentation" onclick={(e) => e.target === e.currentTarget && (storyboardStore.sketchPrompt = null)}>
     <div
       class="sk-prompt"
+      bind:this={promptEl}
       role="dialog"
       aria-modal="true"
+      tabindex="-1"
       aria-label={t('storyboard.sketchUnderlayPromptTitle')}
       data-testid="sketch-underlay-prompt"
+      onkeydown={onPromptKeydown}
     >
       <h3>{t('storyboard.sketchUnderlayPromptTitle')}</h3>
       <p>{t('storyboard.sketchUnderlayPromptBody')}</p>
@@ -432,7 +479,7 @@
     width: 100%;
     max-width: 420px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: var(--bg-raise);
     color: var(--ink);
     padding: 16px 18px;
@@ -465,12 +512,27 @@
     padding: 7px 12px;
     cursor: pointer;
     font: inherit;
+    transition: background-color 0.16s var(--ease), color 0.16s var(--ease);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sk-pbtn {
+      transition: none;
+    }
+  }
+  .sk-pbtn:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 1px;
   }
   .sk-pbtn.primary {
-    background: var(--akari);
-    border-color: var(--akari);
-    color: var(--bg);
-    font-weight: 600;
+    background: transparent;
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+    color: var(--akari);
+    font-weight: 500;
+  }
+  .sk-pbtn.primary:hover:not(:disabled),
+  .sk-pbtn.primary:focus-visible {
+    background: color-mix(in oklch, var(--akari) 12%, transparent);
+    color: var(--ink);
   }
   .sk-pbtn.quiet {
     background: transparent;

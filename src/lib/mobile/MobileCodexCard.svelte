@@ -189,7 +189,10 @@
         onpointerdown={onGrabDown}
         onpointermove={onGrabMove}
         onpointerup={onGrabUp}
-        onpointercancel={onGrabUp}
+        onpointercancel={() => {
+          dragging = false;
+          dragOffset = 0;
+        }}
       ><i></i></div>
     {/if}
     <div class="m-cx-head">
@@ -262,6 +265,7 @@
     flex-direction: column;
     overflow: hidden;
     outline: none;
+    transition: transform 0.2s var(--ease);
     animation: m-cx-up 0.22s var(--ease);
   }
   :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-cx:not(.tablet-pop):not(.phone-land) {
@@ -408,6 +412,7 @@
     .m-scrim,
     .m-cx {
       animation: none;
+      transition: none;
     }
   }
 </style>

@@ -278,7 +278,7 @@
           onclick={ontoggleMargin}
         >
           <IconTile icon="aside" tint="aside" size="spine" />
-          {#if hasComment && inWrite}
+          {#if hasComment && inWrite && !marginDisabled}
             <span class="m-dot" aria-hidden="true" data-testid="mobile-margin-dot"></span>
           {/if}
         </button>
@@ -474,8 +474,11 @@
   }
   .m-save-retry {
     position: relative;
+    min-height: 0;
     cursor: pointer;
     border-radius: var(--radius-sm);
+    text-decoration: underline dotted color-mix(in oklch, var(--shu) 60%, transparent) 1px;
+    text-underline-offset: 2px;
   }
   .m-save-retry::after {
     content: '';

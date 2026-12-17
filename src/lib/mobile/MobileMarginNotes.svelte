@@ -324,10 +324,17 @@
     font-size: 14px;
     line-height: 1.5;
     resize: none;
-    outline: none;
   }
   .m-ninput:focus {
     border-bottom-color: var(--akari);
+  }
+  .m-ninput:focus:not(:focus-visible) {
+    outline: none;
+  }
+  .m-ninput:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
   }
   .m-empty {
     margin: 4px 0;

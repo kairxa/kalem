@@ -392,8 +392,14 @@
     flex-direction: column;
     background: var(--bg);
     color: var(--ink);
-    outline: none;
     font-family: var(--sans);
+  }
+  .sb-read:focus:not(:focus-visible) {
+    outline: none;
+  }
+  .sb-read:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: -2px;
   }
   .read-empty {
     margin: auto;

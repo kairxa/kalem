@@ -328,7 +328,7 @@
     font-size: 0.8rem;
     flex-shrink: 0;
   }
-  :global(:root[data-platform='android']) .sb-bar {
+  :global(html:is([data-platform='android'], [data-platform='ios'])) .sb-bar {
     padding: 6px 10px;
     gap: 8px;
   }
@@ -402,7 +402,7 @@
     padding: 4px 7px;
   }
   .caret {
-    font-size: 0.65rem;
+    font-size: 11px;
     color: var(--ink-3);
   }
   .sb-menu {

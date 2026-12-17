@@ -755,7 +755,7 @@
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 14px 16px 28px;
+    padding: var(--mobile-pad-top, 16px) var(--mobile-pad-x, 16px) 28px;
     box-sizing: border-box;
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
@@ -829,7 +829,7 @@
   }
   .p-title {
     margin: 0;
-    font-size: 24px;
+    font-size: 26px;
     line-height: 1.18;
     overflow-wrap: anywhere;
   }
@@ -959,7 +959,7 @@
     min-height: 44px;
     padding: 0 10px;
     border: 1px solid color-mix(in oklch, var(--akari) 55%, var(--line));
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--bg);
     color: var(--ink);
     font-size: 14px;
@@ -993,7 +993,7 @@
     padding: 8px 10px 8px 12px;
     background: color-mix(in oklch, var(--akari) 9%, var(--bg-drawer));
     border: 1px solid color-mix(in oklch, var(--akari) 55%, var(--line));
-    border-radius: 3px;
+    border-radius: var(--radius-card);
   }
   .p-arm-txt {
     display: flex;

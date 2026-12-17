@@ -690,11 +690,18 @@
     font-size: 15px;
     line-height: 1.5;
     resize: none;
-    outline: none;
     max-height: 140px;
   }
   .m-cp-input:focus {
     border-bottom-color: var(--akari);
+  }
+  .m-cp-input:focus:not(:focus-visible) {
+    outline: none;
+  }
+  .m-cp-input:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
   }
   .m-cp-err {
     margin: 0;

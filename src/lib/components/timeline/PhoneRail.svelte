@@ -322,27 +322,38 @@
   }
   .p-scrim {
     position: fixed;
-    inset: 0 0 var(--mobile-spine-h, 56px) 0;
+    inset: 0 0 calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px)) 0;
     z-index: 60;
     background: color-mix(in oklab, var(--bg) 55%, transparent);
   }
   .p-sheet {
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: var(--mobile-spine-h, 56px);
+    left: var(--safe-left, 0px);
+    right: var(--safe-right, 0px);
+    bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px));
     z-index: 61;
     height: 55dvh;
-    max-height: calc(100dvh - var(--mobile-spine-h, 56px) - 24px);
+    max-height: calc(100dvh - var(--mobile-spine-h, 56px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 24px);
     display: flex;
     flex-direction: column;
     background: var(--bg-drawer);
     border-top: 1px solid var(--line);
-    border-radius: 12px 12px 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     box-shadow: 0 -18px 36px -24px var(--shadow);
   }
   .p-sheet.full {
-    height: calc(100dvh - var(--mobile-spine-h, 56px) - 24px);
+    height: calc(100dvh - var(--mobile-spine-h, 56px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 24px);
+  }
+  :global(html[data-mobile-form='phone-land']) .p-scrim {
+    inset: 0;
+  }
+  :global(html[data-mobile-form='phone-land']) .p-sheet {
+    left: calc(72px + var(--safe-left, 0px));
+    bottom: calc(var(--kb, 0px) + var(--safe-bottom-eff, 0px));
+    max-height: calc(100dvh - var(--safe-top, 0px) - var(--safe-bottom-eff, 0px) - var(--kb, 0px) - 20px);
+  }
+  :global(html[data-mobile-form='phone-land']) .p-sheet.full {
+    height: calc(100dvh - var(--safe-top, 0px) - var(--safe-bottom-eff, 0px) - var(--kb, 0px) - 20px);
   }
   .p-head {
     flex: none;

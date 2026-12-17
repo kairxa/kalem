@@ -309,6 +309,7 @@
   async function setFocus(on: boolean) {
     if (on === ui.focus || (on && !project.info) || modal()) return;
     if (on && narrowContents) ui.closeNarrowContents();
+    if (on && mobile.notYetView) mobile.closeNotYet();
     if (on && ui.view !== 'write') ui.view = 'write';
     ui.setFocus(on);
     settling = true;
@@ -613,7 +614,7 @@
         </div>
       </nav>
     {/if}
-    <main class="desk" data-page inert={ui.settingsOpen || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard))}>
+    <main class="desk" data-page inert={ui.settingsOpen || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (!!mobile.notYetView && !focus) || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard))}>
       <Write visible={ui.view === 'write'} onExitFocus={() => void setFocus(false)} />
       {#if ui.view === 'corkboard' && project.info}
         <Corkboard />

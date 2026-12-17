@@ -21,9 +21,33 @@ test('Help "Show me" for Compile shows the not-yet screen on Android tablets, ne
   await expect(notYet).toBeVisible();
   await expect(notYet).toHaveAttribute('data-view', 'compile');
   await expect(page.getByTestId('compile-sheet')).toHaveCount(0);
+  expect(await page.evaluate(() => !!document.querySelector('main.desk')?.hasAttribute('inert'))).toBe(true);
 
   const handled = await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press() ?? false);
   expect(handled).toBe(true);
   await expect(notYet).toHaveCount(0);
   await expect(page.getByTestId('compile-sheet')).toHaveCount(0);
+  expect(await page.evaluate(() => !!document.querySelector('main.desk')?.hasAttribute('inert'))).toBe(false);
+
+  await openMobileSettings(page, 'help');
+  const detailsAgain = page.locator('[data-testid="help-entry"][data-slug="export-to-word"]');
+  if (!(await detailsAgain.evaluate((d) => (d as HTMLDetailsElement).open))) await detailsAgain.locator('summary').click();
+  await detailsAgain.getByTestId('help-show').click();
+  await expect(notYet).toBeVisible();
+  expect(await page.evaluate(() => !!document.querySelector('main.desk')?.hasAttribute('inert'))).toBe(true);
+
+  if (form === 'tablet') {
+    await page.getByTestId('focus-toggle').click();
+    await expect(notYet).toHaveCount(0);
+    await expect(page.getByTestId('focus-exit')).toBeVisible();
+    expect(await page.evaluate(() => !!document.querySelector('main.desk')?.hasAttribute('inert'))).toBe(false);
+    await page.getByTestId('focus-exit').click();
+    expect(await page.evaluate(() => !!document.querySelector('main.desk')?.hasAttribute('inert'))).toBe(false);
+  } else {
+    await page.keyboard.press('Control+.');
+    await expect(notYet).toHaveCount(0);
+    expect(await page.evaluate(() => !!document.querySelector('main.desk')?.hasAttribute('inert'))).toBe(false);
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => !!document.querySelector('main.desk')?.hasAttribute('inert'))).toBe(false);
+  }
 });

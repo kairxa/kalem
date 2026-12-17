@@ -556,12 +556,21 @@ html:is([data-platform='android'], [data-platform='ios']) .cm-inline-slip-input 
   font-size: 15px;
   line-height: 1.5;
   resize: none;
-  outline: none;
   box-sizing: border-box;
 }
 
 html:is([data-platform='android'], [data-platform='ios']) .cm-inline-slip-input:focus {
   border-bottom-color: var(--akari);
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .cm-inline-slip-input:focus:not(:focus-visible) {
+  outline: none;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) .cm-inline-slip-input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
 html:is([data-platform='android'], [data-platform='ios']) .cm-inline-slip.comment .cm-inline-slip-input:focus {

@@ -383,14 +383,9 @@
           <button type="button" class="t-btn" aria-expanded={ui.timelineSheet} data-testid="timeline-margin-toggle" use:tip={t('timeline.margin.toggleTip')} onclick={() => (ui.timelineSheet ? closeMargin() : (ui.timelineSheet = true))}><span class="u"><Icon name="aside" size={13} />{t('timeline.margin.toggle')}</span></button>
         {/if}
       </div>
-    {:else if phone && (timeline.canUndo || slide)}
+    {:else if phone && timeline.canUndo}
       <div class="tools">
-        {#if timeline.canUndo}
-          <button type="button" class="t-btn" data-testid="timeline-undo" use:tip={t('timeline.undoTip', { what: timeline.undoLabel ?? '' })} onclick={() => void timeline.undo()}><span class="u"><Icon name="restore" size={13} />{t('timeline.undo')}</span></button>
-        {/if}
-        {#if slide}
-          <button type="button" class="t-btn" aria-expanded={ui.timelineSheet} data-testid="timeline-margin-toggle" use:tip={t('timeline.margin.toggleTip')} onclick={() => (ui.timelineSheet ? closeMargin() : (ui.timelineSheet = true))}><span class="u"><Icon name="aside" size={13} />{t('timeline.margin.toggle')}</span></button>
-        {/if}
+        <button type="button" class="t-btn" data-testid="timeline-undo" use:tip={t('timeline.undoTip', { what: timeline.undoLabel ?? '' })} onclick={() => void timeline.undo()}><span class="u"><Icon name="restore" size={13} />{t('timeline.undo')}</span></button>
       </div>
     {/if}
   </div>
@@ -636,25 +631,22 @@
     padding: 16px 18px 24px;
   }
   :global(:is([data-platform='android'], [data-platform='ios'])) .margin.slide {
-    top: calc(12px + var(--safe-top, 0px));
-    right: calc(12px + var(--safe-right, 0px));
-    bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + 12px);
-    width: min(340px, calc(100% - 48px - var(--safe-left, 0px) - var(--safe-right, 0px)));
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: min(340px, calc(100% - 24px));
     border: 1px solid var(--line-soft);
-    border-radius: 12px;
+    border-radius: var(--radius-sheet-float);
     box-shadow:
       0 0 0 1px var(--line-soft),
       0 24px 60px -20px var(--shadow);
   }
   .m-dim {
     position: absolute;
-    inset: 0 0 calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px)) 0;
+    inset: 0;
     z-index: 29;
     background: color-mix(in oklab, var(--shadow) 16%, transparent);
     pointer-events: none;
-  }
-  :global(:is([data-platform='android'], [data-platform='ios'])) .tl:not(.phone) .room {
-    padding-bottom: calc(24px + var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px));
   }
   .head {
     padding: var(--room-top) 0 0;
@@ -1036,7 +1028,7 @@
     padding: 0;
   }
   .tl.phone .head {
-    padding: 8px 16px 0;
+    padding: var(--mobile-pad-top, 16px) var(--mobile-pad-x, 16px) 0;
   }
   .tl.phone .kicker {
     min-height: 44px;
@@ -1049,7 +1041,7 @@
     border-bottom: 0;
   }
   .tl.phone .title-row h1 {
-    font-size: 22px;
+    font-size: 26px;
     line-height: 1.15;
   }
   .phone-row {
@@ -1078,11 +1070,11 @@
   }
   .tl.phone .orient,
   .tl.phone .empty {
-    margin-left: 16px;
-    margin-right: 16px;
+    margin-left: var(--mobile-pad-x, 16px);
+    margin-right: var(--mobile-pad-x, 16px);
   }
   .tl.phone .room > :global(:is(.sub-drawer, .tray)) {
-    padding-inline: 16px;
+    padding-inline: var(--mobile-pad-x, 16px);
   }
   .tl.phone .o-act {
     min-height: 44px;

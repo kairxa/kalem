@@ -151,7 +151,7 @@
     align-items: stretch;
     background: var(--bg-raise);
     border: 1px solid var(--line-soft);
-    border-radius: 3px;
+    border-radius: var(--radius-card);
     min-width: 0;
     box-shadow:
       inset 0 1px 0 color-mix(in oklch, white 3.5%, transparent),
@@ -228,7 +228,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 10.5px;
+    font-size: 11px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--ink-2);
@@ -354,7 +354,7 @@
     min-height: 40px;
     padding: 4px 8px;
     border: 1px solid color-mix(in oklch, var(--akari) 60%, var(--line));
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: var(--bg);
     color: var(--ink);
     font-family: var(--serif);

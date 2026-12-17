@@ -459,13 +459,14 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phon
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] [data-testid='plot-phone'] {
-  padding: 12px var(--mobile-pad-x) var(--mobile-pad-bottom);
+  padding: var(--mobile-pad-top) var(--mobile-pad-x) var(--mobile-pad-bottom);
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='phone-land'] :is([data-testid='plot-phone-pacing-sheet'], [data-testid='plot-phone-inspector-sheet']) {
-  left: 72px;
-  bottom: var(--kb, 0px);
-  max-height: calc(100dvh - var(--kb, 0px) - 20px);
+  left: calc(72px + var(--safe-left, 0px));
+  right: var(--safe-right, 0px);
+  bottom: calc(var(--kb, 0px) + var(--safe-bottom-eff, 0px));
+  max-height: calc(100dvh - var(--safe-top, 0px) - var(--safe-bottom-eff, 0px) - var(--kb, 0px) - 20px);
 }
 
 html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='structure-sheet'] {

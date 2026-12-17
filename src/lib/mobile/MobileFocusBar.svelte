@@ -1,18 +1,12 @@
 <script lang="ts">
   import Icon from '../components/ui/Icon.svelte';
-  import { t, type MessageKey } from '../i18n';
-  import { editorSession } from '../stores/editorSession.svelte';
+  import { t } from '../i18n';
+  import { editorSession, SAVE_HINT } from '../stores/editorSession.svelte';
   import { settings } from '../stores/settings.svelte';
   import { stats } from '../stores/stats.svelte';
+  import { SAVE_LABEL } from './spineFormat';
 
   let { onexit }: { onexit: () => void } = $props();
-
-  const SAVE_LABEL: Record<string, MessageKey> = {
-    saved: 'save.saved',
-    dirty: 'save.dirty',
-    saving: 'save.saving',
-    unsaved: 'save.unsaved',
-  };
 
   const active = $derived(editorSession.active);
   const progressPct = $derived(Math.min(100, Math.round((stats.sessionProgress ?? 0) * 100)));
@@ -25,9 +19,31 @@
   </button>
   <div class="m-fprog">
     {#if active}
-      <span class="m-fsave" data-state={active.save} data-testid="save-state">
-        <i></i><span>{t(SAVE_LABEL[active.save])}</span>
-      </span>
+      {#if active.save === 'unsaved' && !active.orphan}
+        {@const hint = `${t(SAVE_LABEL.unsaved)} — ${t(SAVE_HINT[active.error ?? 'locked'])} ${t('save.retry')}`}
+        <button
+          type="button"
+          class="m-fsave m-save-retry"
+          data-state="unsaved"
+          data-testid="save-state"
+          data-error={active.error ?? undefined}
+          title={hint}
+          aria-label={hint}
+          onclick={() => void editorSession.flushAll()}
+        >
+          <i></i><span>{t(SAVE_LABEL.unsaved)}</span>
+        </button>
+      {:else}
+        <span
+          class="m-fsave"
+          data-state={active.save}
+          data-testid="save-state"
+          data-error={active.error ?? undefined}
+          title={active.save === 'unsaved' ? t(SAVE_HINT[active.error ?? 'locked']) : undefined}
+        >
+          <i></i><span>{t(SAVE_LABEL[active.save])}</span>
+        </span>
+      {/if}
     {/if}
     {#if settings.showTargets}
       <div class="m-fmeter" aria-hidden="true"><span style:width="{progressPct}%"></span></div>
@@ -72,8 +88,27 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    height: 18px;
+    line-height: 18px;
     font-size: 12px;
     color: var(--ink-2);
+  }
+  .m-save-retry {
+    position: relative;
+    min-height: 0;
+    cursor: pointer;
+    text-decoration: underline dotted color-mix(in oklch, var(--shu) 60%, transparent) 1px;
+    text-underline-offset: 2px;
+  }
+  .m-save-retry::after {
+    content: '';
+    position: absolute;
+    inset: -13px -8px;
+  }
+  .m-save-retry:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
   }
   .m-fsave i {
     width: 5px;
@@ -114,5 +149,6 @@
     font-size: 12px;
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
+    text-align: right;
   }
 </style>

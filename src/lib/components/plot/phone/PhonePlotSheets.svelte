@@ -162,23 +162,26 @@
 <style>
   .p-scrim {
     position: fixed;
-    inset: 0 0 var(--mobile-spine-h, 56px) 0;
+    inset: 0 0 calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px)) 0;
     z-index: 60;
     background: color-mix(in oklab, var(--bg) 55%, transparent);
     animation: p-scrim-in 0.18s var(--ease);
   }
+  :global(html[data-mobile-form='phone-land']) .p-scrim {
+    inset: 0;
+  }
   .p-sheet {
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: calc(var(--mobile-spine-h, 56px) + var(--kb, 0px));
+    left: var(--safe-left, 0px);
+    right: var(--safe-right, 0px);
+    bottom: calc(var(--mobile-spine-h, 56px) + var(--safe-bottom-eff, 0px) + var(--kb, 0px));
     z-index: 61;
-    max-height: min(76dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--kb, 0px) - 20px));
+    max-height: min(76dvh, calc(100dvh - var(--mobile-spine-h, 56px) - var(--safe-bottom-eff, 0px) - var(--safe-top, 0px) - var(--kb, 0px) - 20px));
     display: flex;
     flex-direction: column;
     background: var(--bg-drawer);
     border-top: 1px solid var(--line);
-    border-radius: 14px 14px 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     box-shadow: 0 -18px 36px -24px var(--shadow);
     overflow: hidden;
     animation: p-sheet-up 0.24s var(--ease);

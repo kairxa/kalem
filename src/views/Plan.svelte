@@ -83,7 +83,7 @@
   }
 
   function onRailKey(e: KeyboardEvent) {
-    const keys: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
+    const keys: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 };
     const buttons = [...(rail?.querySelectorAll<HTMLElement>('[data-testid="plan-step"]') ?? [])];
     const i = buttons.indexOf(e.target as HTMLElement);
     if (i < 0) return;

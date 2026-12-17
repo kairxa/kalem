@@ -180,7 +180,7 @@
         type="button"
         class="m-btn labeled m-room-btn"
         class:on={mobile.roomMenuOpen}
-        class:room-here={!mobile.notYetView}
+        class:room-here={!mobile.notYetView && !duoKbBar}
         tabindex={sheetOpen || timelineDetailOnly ? -1 : undefined}
         aria-label={`${t(activeRoomMeta.label)} — ${t('mobile.roomSwitch')}`}
         aria-haspopup="dialog"
@@ -506,6 +506,7 @@
   .m-spine.tablet .m-btn.labeled.on::after {
     top: calc((var(--mobile-spine-h, 64px) - 52px) / -2 + 1px);
   }
+  .m-spine:has(.m-btn.room-here) .m-btn.on:not(.room-here)::after,
   .m-spine.tablet:has(.m-vw.on) .m-btn.on::after {
     display: none;
   }
@@ -617,9 +618,12 @@
   }
   .m-save-retry {
     position: relative;
+    min-height: 0;
     cursor: pointer;
     overflow: visible;
     border-radius: var(--radius-sm);
+    text-decoration: underline dotted color-mix(in oklch, var(--shu) 60%, transparent) 1px;
+    text-underline-offset: 2px;
   }
   .m-save-retry::after {
     content: '';

@@ -173,7 +173,7 @@
     class="m-contents"
     class:phone-land={mobile.form === 'phone-land'}
     class:tablet={mobile.form === 'tablet'}
-    style={dragOffset > 0 ? `transform:translateY(${dragOffset}px)` : undefined}
+    style={dragOffset > 0 ? `transform:translateY(${dragOffset}px);transition:none` : undefined}
     bind:this={sheetEl}
     role="dialog"
     aria-modal="true"
@@ -300,6 +300,7 @@
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     box-shadow: 0 -16px 40px -20px var(--shadow);
     overflow: hidden;
+    transition: transform 0.2s var(--ease);
     animation: m-sheet-up 0.24s var(--ease);
   }
   :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-contents:not(.tablet):not(.phone-land) {
@@ -471,6 +472,7 @@
     .m-scrim,
     .m-contents {
       animation: none;
+      transition: none;
     }
   }
 </style>

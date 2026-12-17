@@ -316,10 +316,17 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-s
 
 @media (max-width: 400px) {
   html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] :is(.sk-top .sk-ghost, .sk-top .sk-ghost-icon) {
+    position: relative;
     width: 34px;
     min-width: 34px;
     height: 44px;
     min-height: 44px;
     padding: 0;
+  }
+
+  html:is([data-platform='android'], [data-platform='ios']) [data-testid='sketch-sheet'] :is(.sk-top .sk-ghost, .sk-top .sk-ghost-icon)::after {
+    content: '';
+    position: absolute;
+    inset: 0 -1px;
   }
 }

@@ -36,6 +36,16 @@ test.describe('Mobile UX invariants (F1-F27)', () => {
     await page.getByTestId('contents-toggle').click();
     await expect(page.getByTestId('contents')).toBeVisible();
     expect(await isSpineInert(), 'spine inert behind Contents').toBe(true);
+    const oneLocCheck = await page.evaluate(() => {
+      const c = document.querySelector<HTMLElement>('[data-testid="contents-toggle"]');
+      const r = document.querySelector<HTMLElement>('[data-testid="mobile-room-toggle"]');
+      return {
+        contentsBar: c ? getComputedStyle(c, '::after').display : '',
+        roomBar: r ? getComputedStyle(r, '::after').display : '',
+      };
+    });
+    expect(oneLocCheck.contentsBar, 'Contents drawer suppresses second amber bar').toBe('none');
+    expect(oneLocCheck.roomBar, 'Room toggle retains sole amber location bar').not.toBe('none');
     const jumpCheck = await page.evaluate(() => {
       const jump = document.querySelector<HTMLElement>('[data-testid="contents"] .sec-jump');
       const active = document.querySelector<HTMLElement>('[data-testid="contents"] [data-testid="binder-node"][aria-selected="true"]');
@@ -71,6 +81,11 @@ test.describe('Mobile UX invariants (F1-F27)', () => {
     await expect(page.getByTestId('focus-exit')).toBeVisible();
     const focusOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(focusOverflow, 'Focus mode zero horizontal overflow at 320px').toBeLessThanOrEqual(1);
+    const focusSessAlign = await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>('[data-testid="mobile-focus-bar"] .m-fsess');
+      return el ? getComputedStyle(el).textAlign : null;
+    });
+    expect(focusSessAlign).toBe('right');
     await page.getByTestId('focus-exit').click();
 
     await openMobileView(page, 'corkboard');
@@ -80,13 +95,42 @@ test.describe('Mobile UX invariants (F1-F27)', () => {
 
     await openMobileView(page, 'plot');
     await expect(page.getByTestId('plot-phone')).toBeVisible();
-    const plotHeaderX = await page.evaluate(() => Math.round(document.querySelector<HTMLElement>('.p-top')!.getBoundingClientRect().left));
-    expect(plotHeaderX, 'PhonePlot header left-anchored').toBeLessThanOrEqual(32);
+    const plotGeom = await page.evaluate(() => ({
+      headerX: Math.round(document.querySelector<HTMLElement>('.p-top')!.getBoundingClientRect().left),
+      padTop: parseFloat(getComputedStyle(document.querySelector<HTMLElement>('[data-testid="plot-phone"]')!).paddingTop),
+      h1Size: parseFloat(getComputedStyle(document.querySelector<HTMLElement>('[data-testid="plot-phone"] h1')!).fontSize),
+    }));
+    expect(plotGeom.headerX, 'PhonePlot header left-anchored').toBeLessThanOrEqual(32);
+    expect(plotGeom.padTop, 'PhonePlot top inset matches 16px').toBe(16);
+    expect(plotGeom.h1Size, 'PhonePlot h1 matches 26px').toBe(26);
 
     await openMobileView(page, 'plan');
     await expect(page.getByTestId('plan-view')).toBeVisible();
-    const stepNameW = await page.evaluate(() => Math.round(document.querySelector<HTMLElement>('.st[aria-current="step"] [data-testid="plan-step-name"]')!.getBoundingClientRect().width));
-    expect(stepNameW, 'Plan active step name has visible width').toBeGreaterThan(40);
+    const planGeom = await page.evaluate(() => ({
+      stepNameW: Math.round(document.querySelector<HTMLElement>('.st[aria-current="step"] [data-testid="plan-step-name"]')!.getBoundingClientRect().width),
+      padTop: parseFloat(getComputedStyle(document.querySelector<HTMLElement>('[data-testid="plan-view"] .sheet')!).paddingTop),
+      h1Size: parseFloat(getComputedStyle(document.querySelector<HTMLElement>('[data-testid="plan-view"] h1')!).fontSize),
+    }));
+    expect(planGeom.stepNameW, 'Plan active step name has visible width').toBeGreaterThan(40);
+    expect(planGeom.padTop, 'Plan top inset matches 16px').toBe(16);
+    expect(planGeom.h1Size, 'Plan h1 matches 26px').toBe(26);
+    const activeStep = page.locator('[data-testid="plan-view"] .st[aria-current="step"]');
+    const initialStep = await activeStep.getAttribute('data-step');
+    await activeStep.focus();
+    await page.keyboard.press('ArrowRight');
+    const movedStep = await page.evaluate(() => document.activeElement?.getAttribute('data-step'));
+    expect(movedStep, 'Plan rail supports ArrowRight roving focus').not.toBe(initialStep);
+    await page.keyboard.press('ArrowLeft');
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('data-step'))).toBe(initialStep);
+
+    await openMobileView(page, 'timeline');
+    await expect(page.getByTestId('timeline-view')).toBeVisible();
+    const timelineGeom = await page.evaluate(() => ({
+      padTop: parseFloat(getComputedStyle(document.querySelector<HTMLElement>('[data-testid="timeline-view"] .head')!).paddingTop),
+      h1Size: parseFloat(getComputedStyle(document.querySelector<HTMLElement>('[data-testid="timeline-view"] h1')!).fontSize),
+    }));
+    expect(timelineGeom.padTop, 'Timeline top inset matches 16px').toBe(16);
+    expect(timelineGeom.h1Size, 'Timeline h1 matches 26px').toBe(26);
 
     await page.getByTestId('mobile-return-write').click();
     await expect(page.getByTestId('editor-host')).toBeVisible();

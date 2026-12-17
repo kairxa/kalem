@@ -611,15 +611,15 @@ html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tabl
 }
 
 html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] [data-testid='snapshot-sheet'] {
-  top: 56px;
-  right: 14px;
-  bottom: calc(64px + var(--kb, 0px) + 12px);
-  width: min(400px, calc(100vw - 28px));
+  top: calc(var(--safe-top) + 56px);
+  right: calc(14px + var(--safe-right));
+  bottom: calc(var(--mobile-spine-h, 64px) + var(--safe-bottom-eff) + var(--kb, 0px) + 12px);
+  width: min(400px, calc(100vw - 28px - var(--safe-left) - var(--safe-right)));
   box-sizing: border-box;
 }
 
 @media (max-height: 700px) {
-  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] :is([data-testid='settings-sheet'], [data-testid='report-sheet']) {
+  html:is([data-platform='android'], [data-platform='ios'])[data-mobile-form='tablet'] :is([data-testid='settings-sheet'], [data-testid='report-sheet'], [data-testid='snapshot-sheet']) {
     top: calc(var(--safe-top) + 12px);
   }
 }
