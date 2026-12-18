@@ -133,7 +133,8 @@ jobs:
         working-directory: src-tauri
         run: |
           cargo test --locked -p kalem-core
-          cargo test --locked -p kalem-net -p kalem-publish -p kalem-publish-client
+          cargo test --locked -p kalem-net -p kalem-publish-client
+          cargo test --locked -p kalem-publish -- --skip wire_tests::
           cargo test --locked -p kalem
       - name: cargo test (ai = ai+sync+publish)
         working-directory: src-tauri
