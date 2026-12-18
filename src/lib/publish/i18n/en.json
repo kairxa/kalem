@@ -127,7 +127,7 @@
   "publish.receipt.body": "{published} chapter(s) published, {removed} taken offline.",
   "publish.receipt.undo": "Undo release",
   "publish.receipt.done": "Done",
-  "publish.receipt.studioInvite": "Customize themes, custom domains, reader gating & DRM, homepage CMS, or manga uploads in Publish Studio.",
+  "publish.receipt.studioInvite": "Customize your site's look, custom domain, reader access, homepage, or comic chapters in Publish Studio.",
 
   "publish.clash.title": "Site changed on another device",
   "publish.clash.body": "Another release landed while you were publishing. Your local drafts are untouched.",
@@ -162,7 +162,8 @@
   "publish.settings.signOut": "Sign out of Publish",
   "publish.settings.coupledNote": "Signing out of Kalem Sync or revoking this device also revokes Publish access on this device.",
   "publish.settings.studioSectionTitle": "Publish Studio",
-  "publish.settings.studioSectionBody": "Manage themes, custom domains, reader gating & DRM, homepage CMS, and manga/comic chapters in Publish Studio.",
+  "publish.settings.compareSummary": "How Publish differs from Sync",
+  "publish.settings.studioSectionBody": "Customize your site's look, custom domain, reader access, homepage, and comic chapters in Publish Studio.",
   "publish.settings.bookSectionTitle": "Current book",
   "publish.settings.bookNotLinked": "This book is not linked to a Publish site yet.",
   "publish.settings.openPublishSheet": "Open Publish…",

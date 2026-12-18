@@ -644,8 +644,23 @@ pub fn import_project_zip<F>(
     zip_path: &Path,
     staging_root: &Path,
     projects_root: &Path,
-    mut is_sync_bound: F,
+    is_sync_bound: F,
 ) -> Result<PathBuf>
+where
+    F: FnMut(&Path) -> Result<bool>,
+{
+    let (path, _reservation) =
+        import_project_zip_reserved(zip_path, staging_root, projects_root, None, is_sync_bound)?;
+    Ok(path)
+}
+
+pub fn import_project_zip_reserved<F>(
+    zip_path: &Path,
+    staging_root: &Path,
+    projects_root: &Path,
+    lifecycle: Option<&std::sync::Arc<crate::lifecycle::ProjectLifecycle>>,
+    mut is_sync_bound: F,
+) -> Result<(PathBuf, Option<crate::lifecycle::RootReservation>)>
 where
     F: FnMut(&Path) -> Result<bool>,
 {
@@ -797,11 +812,19 @@ where
             format!("{base_slug}-{}", attempt + 1)
         };
         let candidate = projects_root.join(&name);
+        let reservation = match lifecycle {
+            Some(life) => match life.try_reserve(&candidate) {
+                Ok(r) => Some(r),
+                Err(Error::Busy(_)) => continue,
+                Err(e) => return Err(e),
+            },
+            None => None,
+        };
         if is_sync_bound(&candidate)? {
             continue;
         }
         match rename_dir_noreplace(&book_dir, &candidate) {
-            Ok(()) => return Ok(candidate),
+            Ok(()) => return Ok((candidate, reservation)),
             Err(e) if is_exists_err(&e) => continue,
             Err(source) => {
                 return Err(Error::Io {

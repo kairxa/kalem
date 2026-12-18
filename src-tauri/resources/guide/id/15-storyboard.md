@@ -1,6 +1,6 @@
 # Storyboard manga dan komik
 
-Saat membuat proyek baru, pilih Manga / Komik untuk memulai dengan bab storyboard, status komik, dan bawaan manga kanan-ke-kiri. Kamu juga bisa mengubah bab mana saja menjadi bab komik lewat Jenis dokumen di Margin › Detail › Lanjutan.
+Saat membuat proyek baru, pilih Manga / Komik untuk memulai dengan Bab 1 yang langsung terbuka otomatis, status komik, dan bawaan manga kanan-ke-kiri. Di proyek komik, tombol + utama di Daftar Isi menambah bab komik baru (dengan Adegan prosa baru tepat di sebelahnya); di proyek novel, kamu juga bisa menambah bab komik sekali klik di samping Adegan baru atau mengubah Jenis dokumen bab mana saja di Margin › Detail › Lanjutan.
 
 Di desktop, bab manga dan komik Barat terbuka langsung di Studio berdampingan: bentangan halaman di kiri dan kartu Panel yang bisa langsung disunting di kanan. Pilih kartu halaman mana saja untuk menyunting label, penanda reveal balik halaman, serta aksi dan dialog panel langsung di tempat tanpa markup mentah ## Page, ### Panel, atau tautan sketsa. Tekan Ctrl+Enter di dalam kartu (atau klik + Tambah panel) untuk langsung menambah panel baru, atur urutan atau hapus panel dari kepala tiap kartu, dan batalkan perubahan panel atau papan dengan Ctrl+Z.
 

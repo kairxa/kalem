@@ -56,6 +56,7 @@ pub async fn project_create(
             .join("projects")
             .join(name)
     };
+    let _reservation = state.lifecycle.try_reserve(Path::new(&path))?;
     let project = Project::create_options(Path::new(&path), &title, template, lang.as_deref())?;
     replace_open(&app, &state, project).await
 }
@@ -67,6 +68,7 @@ pub async fn project_open(
     path: String,
 ) -> Result<ProjectSnapshot, IpcError> {
     super::history::refresh_sync_roots();
+    let _reservation = state.lifecycle.try_reserve(Path::new(&path))?;
     #[cfg(feature = "sync")]
     let worker = super::sync::worker(&app, &state);
     #[cfg(feature = "sync")]
@@ -130,7 +132,7 @@ fn open_bound(
 type AfterOpen = Option<Box<dyn FnOnce(&Arc<crate::core::project::Shared>) + Send>>;
 
 #[cfg(feature = "sync")]
-fn same_folder(a: &Path, b: &Path) -> bool {
+pub(super) fn same_folder(a: &Path, b: &Path) -> bool {
     match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
         (Ok(a), Ok(b)) => a == b,
         _ => a == b,
@@ -207,30 +209,33 @@ pub async fn project_flush(state: State<'_, AppState>) -> Result<(), IpcError> {
 
 #[tauri::command]
 pub async fn project_close(app: AppHandle, state: State<'_, AppState>) -> Result<(), IpcError> {
-    let project = {
+    let (project, ticket) = {
         let mut open = state.lock();
+        let ticket = open.as_ref().map(|_| state.close_begun());
         if let Some(project) = open.as_ref() {
             project.retire_conflicts();
         }
         let taken = open.take();
         state.bump_open_gen_and_clear_storyboard(taken.as_ref());
-        taken
+        (taken, ticket)
     };
-    if let Some(project) = project {
-        close_old(&state, project, None).await;
+    if let (Some(project), Some(ticket)) = (project, ticket) {
+        close_old(&state, project, ticket, None).await;
     }
-    let _ = save_reopen(&app, &recent::closed(&load_reopen(&app)));
+    let _ = update_recent_store(&app, |_, reopen| {
+        *reopen = recent::closed(reopen);
+    });
     Ok(())
 }
 
 pub(super) async fn close_old(
-    state: &AppState,
+    #[cfg_attr(not(feature = "sync"), allow(unused_variables))] state: &AppState,
     project: Project,
+    ticket: super::CloseTicket,
     #[cfg_attr(not(feature = "sync"), allow(unused_variables))] drained: Option<
         &Arc<crate::core::project::Shared>,
     >,
 ) {
-    let ticket = state.close_begun();
     #[cfg(feature = "sync")]
     let worker = state
         .sync
@@ -256,6 +261,14 @@ const STARTUP_DIR_WAIT: Duration = Duration::from_secs(2);
 
 #[tauri::command]
 pub async fn project_startup(app: AppHandle) -> Result<Option<recent::StartupProject>, IpcError> {
+    #[cfg(target_os = "android")]
+    {
+        let recover_app = app.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            super::project_delete::recover_delete_quarantine(&recover_app);
+        })
+        .await;
+    }
     let state = load_reopen(&app);
     let last_exists = match (&state.trying, &state.last) {
         (None, Some(path)) => match dir_exists_within(path, STARTUP_DIR_WAIT) {
@@ -268,7 +281,10 @@ pub async fn project_startup(app: AppHandle) -> Result<Option<recent::StartupPro
         _ => false,
     };
     let (answer, next) = recent::startup(&state, |_| last_exists);
-    let saved = save_reopen(&app, &next);
+    let saved = update_recent_store(&app, |_, reopen| {
+        *reopen = next.clone();
+    })
+    .is_ok();
     if !saved && matches!(answer, Some((_, recent::StartupOutcome::Open))) {
         log("not reopening the last project at start: its mark couldn't be saved");
         return Ok(None);
@@ -289,17 +305,44 @@ pub async fn project_startup(app: AppHandle) -> Result<Option<recent::StartupPro
 
 #[tauri::command]
 pub async fn project_startup_done(app: AppHandle, opened: bool) -> Result<(), IpcError> {
-    let _ = save_reopen(&app, &recent::startup_done(&load_reopen(&app), opened));
+    let _ = update_recent_store(&app, |_, reopen| {
+        *reopen = recent::startup_done(reopen, opened);
+    });
     Ok(())
 }
 
 #[tauri::command]
 pub async fn recent_projects(app: AppHandle) -> Result<Vec<RecentProject>, IpcError> {
+    tauri::async_runtime::spawn_blocking(move || list_recent_projects(&app))
+        .await
+        .map_err(|e| IpcError {
+            kind: ErrorKind::Io,
+            message: format!("listing recent projects failed: {e}"),
+        })
+}
+
+pub(super) fn list_recent_projects(app: &AppHandle) -> Vec<RecentProject> {
     #[allow(unused_mut)]
-    let mut list = recent::existing(load_recent(&app), |p| Path::new(p).is_dir());
+    let mut list = recent::existing(load_recent(app), |p| Path::new(p).is_dir());
     #[cfg(target_os = "android")]
-    append_android_local_projects(&app, &mut list);
-    Ok(list)
+    append_android_local_projects(app, &mut list);
+    for item in &mut list {
+        item.deletable = false;
+    }
+    #[cfg(target_os = "android")]
+    if let Ok(base) = app.path().app_local_data_dir() {
+        let projects_dir = base.join("projects");
+        let guide_base = super::guide::guide_base(app).ok();
+        for item in &mut list {
+            item.deletable = super::project_delete::is_deletable_local_book_for_app(
+                app,
+                &projects_dir,
+                guide_base.as_deref(),
+                Path::new(&item.path),
+            );
+        }
+    }
+    list
 }
 
 #[cfg(target_os = "android")]
@@ -357,6 +400,7 @@ fn append_local_projects_from_dir(projects_dir: &std::path::Path, list: &mut Vec
                 path: path_str,
                 title,
                 opened_at: crate::core::recent::iso8601(modified_time),
+                deletable: false,
             },
         ));
     }
@@ -463,13 +507,14 @@ pub async fn project_export_backup(
         ));
         let staged_guard = crate::core::project::backup::StagingGuard::file(staged_zip);
 
-        let shared = {
+        let (shared, _reservation) = {
             let app_state = app_handle.state::<AppState>();
             let open = app_state.lock();
             let Some(proj) = open.as_ref() else {
                 return Err(crate::core::Error::NoProject.into());
             };
-            proj.shared()
+            let res = app_state.lifecycle.try_reserve(&proj.root())?;
+            (proj.shared(), res)
         };
         shared.export_backup_snapshot(&expected, staged_guard.path())?;
 
@@ -514,9 +559,10 @@ pub async fn project_import_backup(
     })?;
     #[cfg(feature = "sync")]
     let worker = super::sync::worker(&app, &state);
+    let lifecycle = Arc::clone(&state.lifecycle);
 
-    let promoted =
-        tauri::async_runtime::spawn_blocking(move || -> Result<Option<PathBuf>, IpcError> {
+    let promoted = tauri::async_runtime::spawn_blocking(
+        move || -> Result<Option<(PathBuf, Option<crate::core::lifecycle::RootReservation>)>, IpcError> {
             let _busy = crate::core::busy::hold();
             let staging_root = app_dir.join(crate::core::project::backup::STAGING_DIR_NAME);
             let projects_root = app_dir.join("projects");
@@ -544,10 +590,11 @@ pub async fn project_import_backup(
                 return Ok(None);
             }
 
-            let dest = crate::core::project::backup::import_project_zip(
+            let dest = crate::core::project::backup::import_project_zip_reserved(
                 staged_guard.path(),
                 &staging_root,
                 &projects_root,
+                Some(&lifecycle),
                 |cand| {
                     #[cfg(feature = "sync")]
                     if let Some(w) = &worker {
@@ -568,14 +615,15 @@ pub async fn project_import_backup(
                 },
             )?;
             Ok(Some(dest))
-        })
+        },
+    )
         .await
         .map_err(|e| IpcError {
             kind: ErrorKind::Io,
             message: format!("backup import task failed: {e}"),
         })??;
 
-    let Some(promoted_path) = promoted else {
+    let Some((promoted_path, _reservation)) = promoted else {
         return Ok(BackupImportResult::Cancelled);
     };
 
@@ -672,37 +720,40 @@ async fn replace_open_drained_status(
         None => log("app data folder unknown: history is off for this project"),
     }
     let shared = project.shared();
-    let old = {
+    let (old, ticket) = {
         let mut guard = state.lock();
+        let ticket = guard.as_ref().map(|_| state.close_begun());
         if let Some(old) = guard.as_ref() {
             old.retire_conflicts();
         }
         let taken = guard.replace(project);
         state.bump_open_gen_and_clear_storyboard(taken.as_ref());
-        taken
+        (taken, ticket)
     };
-    if let Some(old) = old {
-        close_old(state, old, drained).await;
+    if let (Some(old), Some(ticket)) = (old, ticket) {
+        close_old(state, old, ticket, drained).await;
     }
     if let Some(after) = after {
         after(&shared);
     }
-    let root = &snapshot.project.root;
-    let list = recent::touch_live(
-        load_recent(app),
-        root,
-        &snapshot.project.title,
-        SystemTime::now(),
-        |p| Path::new(p).is_dir(),
-    );
-    let recent_saved = match save_recent(app, &list) {
+    let root = snapshot.project.root.clone();
+    let title = snapshot.project.title.clone();
+    let recent_saved = match update_recent_store(app, |list, reopen| {
+        *list = recent::touch_live(
+            std::mem::take(list),
+            &root,
+            &title,
+            SystemTime::now(),
+            |p| Path::new(p).is_dir(),
+        );
+        *reopen = recent::opened(reopen, &root);
+    }) {
         Ok(()) => true,
         Err(e) => {
-            log(&format!("recent projects not saved: {e}"));
+            log(&format!("recent projects not saved: {}", e.message));
             false
         }
     };
-    let _ = save_reopen(app, &recent::opened(&load_reopen(app), root));
     Ok((snapshot, recent_saved))
 }
 
@@ -815,22 +866,65 @@ pub(super) fn root_warning(
     })
 }
 
+pub(super) fn update_recent_store<R>(
+    app: &AppHandle,
+    f: impl FnOnce(&mut Vec<RecentProject>, &mut recent::Reopen) -> R,
+) -> Result<R, IpcError> {
+    let _write = RECENT_WRITE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let store = recent_storage(app).map_err(|e| IpcError {
+        kind: ErrorKind::Io,
+        message: format!("recent store unavailable: {e}"),
+    })?;
+    let before_recent = store.get(RECENT_KEY);
+    let before_reopen = store.get(REOPEN_KEY);
+    let mut list: Vec<RecentProject> = before_recent
+        .clone()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    let mut reopen: recent::Reopen = before_reopen
+        .clone()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    let out = f(&mut list, &mut reopen);
+    let recent_val = serde_json::to_value(&list).map_err(|e| IpcError {
+        kind: ErrorKind::Io,
+        message: e.to_string(),
+    })?;
+    let reopen_val = serde_json::to_value(&reopen).map_err(|e| IpcError {
+        kind: ErrorKind::Io,
+        message: e.to_string(),
+    })?;
+    store.set(RECENT_KEY, recent_val);
+    store.set(REOPEN_KEY, reopen_val);
+    if let Err(e) = store.save() {
+        match before_recent {
+            Some(v) => store.set(RECENT_KEY, v),
+            None => {
+                store.delete(RECENT_KEY);
+            }
+        }
+        match before_reopen {
+            Some(v) => store.set(REOPEN_KEY, v),
+            None => {
+                store.delete(REOPEN_KEY);
+            }
+        }
+        return Err(IpcError {
+            kind: ErrorKind::Io,
+            message: format!("recent store not saved: {e}"),
+        });
+    }
+    Ok(out)
+}
+
 fn load_recent(app: &AppHandle) -> Vec<RecentProject> {
     recent_storage(app)
         .ok()
         .and_then(|s| s.get(RECENT_KEY))
         .and_then(|v| serde_json::from_value(v).ok())
         .unwrap_or_default()
-}
-
-fn save_recent(app: &AppHandle, list: &[RecentProject]) -> Result<(), String> {
-    let _write = RECENT_WRITE
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let store = recent_storage(app).map_err(|e| e.to_string())?;
-    let value = serde_json::to_value(list).map_err(|e| e.to_string())?;
-    store.set(RECENT_KEY, value);
-    store.save().map_err(|e| e.to_string())
 }
 
 fn load_reopen(app: &AppHandle) -> recent::Reopen {
@@ -848,23 +942,6 @@ fn dir_exists_within(path: &str, wait: Duration) -> Option<bool> {
         let _ = tx.send(path.is_dir());
     });
     rx.recv_timeout(wait).ok()
-}
-
-fn save_reopen(app: &AppHandle, state: &recent::Reopen) -> bool {
-    let _write = RECENT_WRITE
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let saved = recent_storage(app)
-        .map_err(|e| e.to_string())
-        .and_then(|store| {
-            let value = serde_json::to_value(state).map_err(|e| e.to_string())?;
-            store.set(REOPEN_KEY, value);
-            store.save().map_err(|e| e.to_string())
-        });
-    if let Err(e) = &saved {
-        log(&format!("reopen state not saved: {e}"));
-    }
-    saved.is_ok()
 }
 
 #[cfg(test)]
@@ -993,8 +1070,9 @@ mod tests {
         let state = Arc::new(super::AppState::default());
         let (_tmp, root, project, fs, entered) = slow_book();
         let switching = Arc::clone(&state);
+        let ticket = switching.close_begun();
         let old = std::thread::spawn(move || {
-            tauri::async_runtime::block_on(super::close_old(&switching, project, None));
+            tauri::async_runtime::block_on(super::close_old(&switching, project, ticket, None));
         });
         entered
             .recv_timeout(Duration::from_secs(20))
@@ -1053,7 +1131,12 @@ mod tests {
             .expect("the worker enters the op");
         let shared = project.shared();
         let start = std::time::Instant::now();
-        tauri::async_runtime::block_on(super::close_old(&state, project, Some(&shared)));
+        tauri::async_runtime::block_on(super::close_old(
+            &state,
+            project,
+            state.close_begun(),
+            Some(&shared),
+        ));
         assert!(
             start.elapsed() < Duration::from_secs(1),
             "no second drain for the drained book"
@@ -1139,7 +1222,12 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(200));
         assert_eq!(rig.host.count("Put"), puts, "the edit is not due yet");
         let shared = project.shared();
-        tauri::async_runtime::block_on(super::close_old(&state, project, None));
+        tauri::async_runtime::block_on(super::close_old(
+            &state,
+            project,
+            state.close_begun(),
+            None,
+        ));
         assert!(rig.host.count("Put") > puts, "the drain pushed the edit");
         assert!(!shared.is_open(), "then the project closed");
         assert!(handle.snapshot().book.is_none(), "and the driver dropped");
@@ -1160,6 +1248,7 @@ mod tests {
                 path: dir.to_string_lossy().into_owned(),
                 title: format!("Book {i}"),
                 opened_at: "2026-01-01T00:00:00Z".into(),
+                deletable: false,
             });
         }
         let eleventh = projects_dir.join("Book10");

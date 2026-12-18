@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { open } from '../../ipc/dialog';
-  import { t } from '../../i18n';
+  import { getLocale, t } from '../../i18n';
   import type { PackFailure, PackId, PackInfo } from '../../ipc';
   import { mobile } from '../../mobile/hooks.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { packs } from '../../stores/packs.svelte';
   import { sizeText } from '../../stores/research.svelte';
   import { settings, type GrammarDialect, type GrammarPreset } from '../../stores/settings.svelte';
+  import { ui } from '../../stores/ui.svelte';
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
 
@@ -93,10 +94,31 @@
     }
   }
 
+  function confirmRemovePack(id: PackId, name: string): void {
+    ui.confirm = {
+      title: t('packs.removeConfirmTitle', { name }),
+      items: [],
+      more: 0,
+      note: t('packs.removeConfirmNote'),
+      ok: t('packs.remove'),
+      tone: 'danger',
+      run: () => packs.remove(id),
+      afterRun: () => {
+        void tick().then(() => {
+          const target =
+            document.querySelector<HTMLElement>(`[data-testid="pack-download-${id}"]`) ??
+            document.querySelector<HTMLElement>(`[data-testid="pack-remove-${id}"]`);
+          target?.focus();
+        });
+      },
+    };
+  }
+
   const enThesaurus = $derived(packs.pack('en-thesaurus'));
   const enGrammar = $derived(packs.pack('en-grammar'));
   const idThesaurus = $derived(packs.pack('id-thesaurus'));
   const idGrammar = $derived(packs.pack('id-grammar'));
+  const localeFirstId = $derived(getLocale() === 'id');
   const enGrammarInstalled = $derived(enGrammar?.state === 'installed');
   const idGrammarInstalled = $derived(idGrammar?.state === 'installed');
   const anyGrammarInstalled = $derived(enGrammarInstalled || idGrammarInstalled);
@@ -131,7 +153,7 @@
           {t('packs.cancel')}
         </button>
       {:else if info?.state === 'installed'}
-        <button type="button" class="link-btn remove-btn" data-testid="pack-remove-{id}" disabled={!!packs.busy[id]} onclick={() => void packs.remove(id)}>
+        <button type="button" class="link-btn remove-btn" data-testid="pack-remove-{id}" disabled={!!packs.busy[id]} onclick={() => confirmRemovePack(id, name)}>
           {t('packs.remove')}
         </button>
       {:else}
@@ -152,13 +174,23 @@
   <h3 class="label-caps" id="{uid}-title">{t('packs.heading')}</h3>
   <p class="hint">{t('packs.intro')}</p>
 
-  <h4 class="lang-head">{t('packs.langEnglish')}</h4>
-  {@render packRow('en-thesaurus', t('packs.thesaurusName'), enThesaurus, sizeText(4_080_000))}
-  {@render packRow('en-grammar', t('packs.grammarName'), enGrammar, sizeText(3_250_000))}
+  {#if localeFirstId}
+    <h4 class="lang-head">{t('packs.langIndonesian')}</h4>
+    {@render packRow('id-thesaurus', t('packs.idThesaurusName'), idThesaurus, sizeText(760_000))}
+    {@render packRow('id-grammar', t('packs.idGrammarName'), idGrammar, sizeText(17_500))}
 
-  <h4 class="lang-head">{t('packs.langIndonesian')}</h4>
-  {@render packRow('id-thesaurus', t('packs.idThesaurusName'), idThesaurus, sizeText(760_000))}
-  {@render packRow('id-grammar', t('packs.idGrammarName'), idGrammar, sizeText(17_500))}
+    <h4 class="lang-head">{t('packs.langEnglish')}</h4>
+    {@render packRow('en-thesaurus', t('packs.thesaurusName'), enThesaurus, sizeText(4_080_000))}
+    {@render packRow('en-grammar', t('packs.grammarName'), enGrammar, sizeText(3_250_000))}
+  {:else}
+    <h4 class="lang-head">{t('packs.langEnglish')}</h4>
+    {@render packRow('en-thesaurus', t('packs.thesaurusName'), enThesaurus, sizeText(4_080_000))}
+    {@render packRow('en-grammar', t('packs.grammarName'), enGrammar, sizeText(3_250_000))}
+
+    <h4 class="lang-head">{t('packs.langIndonesian')}</h4>
+    {@render packRow('id-thesaurus', t('packs.idThesaurusName'), idThesaurus, sizeText(760_000))}
+    {@render packRow('id-grammar', t('packs.idGrammarName'), idGrammar, sizeText(17_500))}
+  {/if}
 
   {#if anyGrammarInstalled}
     <div class="grammar-block">
@@ -271,7 +303,6 @@
   .group h3 {
     margin: 0 0 10px;
     font-weight: 400;
-    color: var(--ink-2);
   }
   .hint {
     margin: 0 0 12px;
@@ -391,7 +422,7 @@
     margin: 0;
     width: 14px;
     height: 14px;
-    accent-color: var(--akari);
+    accent-color: var(--ink-2);
   }
   .opts {
     display: grid;

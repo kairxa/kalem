@@ -21,6 +21,7 @@ mod names;
 mod packs;
 mod plot;
 mod project;
+pub(crate) mod project_delete;
 #[cfg(feature = "publish")]
 mod publish;
 pub(crate) mod report;
@@ -106,6 +107,9 @@ commands![
     project::project_export_backup,
     project::project_import_backup,
     project::recent_projects,
+    project_delete::recent_remove,
+    project_delete::project_delete_preflight,
+    project_delete::project_delete_local,
     project::app_capabilities,
     project::project_startup,
     project::project_startup_done,
@@ -379,7 +383,8 @@ pub(super) struct StoryboardRuntime {
 #[derive(Default)]
 pub struct AppState {
     project: Mutex<Option<Project>>,
-    closes: Arc<Closes>,
+    pub(super) closes: Arc<Closes>,
+    pub(crate) lifecycle: Arc<crate::core::lifecycle::ProjectLifecycle>,
     pub(super) storyboard: Arc<Mutex<StoryboardRuntime>>,
     pub(super) storyboard_store_io: Arc<Mutex<()>>,
     #[cfg(feature = "sync")]
@@ -389,7 +394,7 @@ pub struct AppState {
         Mutex<Option<std::sync::mpsc::Sender<crate::core::timing_hooks::waits::Breakdown>>>,
 }
 
-const PENDING_CLOSE_WAIT: Duration = Duration::from_secs(15);
+pub(super) const PENDING_CLOSE_WAIT: Duration = Duration::from_secs(15);
 
 #[derive(Default)]
 pub(crate) struct Closes {
@@ -409,7 +414,7 @@ impl Closes {
         CloseTicket(Arc::clone(self))
     }
 
-    fn wait_idle(&self, bound: Duration) -> bool {
+    pub(super) fn wait_idle(&self, bound: Duration) -> bool {
         let deadline = Instant::now() + bound;
         let mut count = self.count();
         while *count > 0 {

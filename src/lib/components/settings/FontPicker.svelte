@@ -331,35 +331,26 @@
     flex-direction: column;
     gap: 6px;
     padding: 10px 12px 11px;
-    background: var(--bg-raise);
-    border: 1px solid var(--line-soft);
-    border-radius: 3px;
-    box-shadow:
-      inset 0 1px 0 color-mix(in oklch, white 3.5%, transparent),
-      0 1px 1px color-mix(in oklch, var(--shadow) 35%, transparent),
-      0 10px 22px -16px color-mix(in oklch, var(--shadow) 80%, transparent);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
     transition:
       border-color 0.2s var(--ease),
-      background-color 0.2s var(--ease),
-      box-shadow 0.2s var(--ease);
+      background-color 0.2s var(--ease);
   }
   .card:hover,
   .card.open {
-    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+    background: var(--bg-raise);
+    border-color: color-mix(in oklch, var(--akari) 55%, var(--line));
   }
   .card:has(.current:focus-visible) {
-    border-color: color-mix(in oklch, var(--akari) 70%, transparent);
-    box-shadow:
-      inset 0 1px 0 color-mix(in oklch, white 3.5%, transparent),
-      0 0 0 calc(var(--focus-ring-width, 1px) - 1px) var(--focus-ring, transparent);
+    border-color: color-mix(in oklch, var(--akari) 70%, var(--line));
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
-  :global(html[data-theme-id='utsuwa-light']) .card {
-    background: color-mix(in oklch, var(--bg) 68%, white);
+  :global(html[data-theme='light']) .card {
+    background: var(--bg);
     border-color: var(--line);
-    box-shadow:
-      inset 0 1px 0 color-mix(in oklch, white 65%, transparent),
-      0 1px 2px color-mix(in oklch, var(--shadow) 22%, transparent),
-      0 10px 22px -18px color-mix(in oklch, var(--shadow) 42%, transparent);
   }
   .current {
     display: flex;
@@ -392,8 +383,8 @@
   }
   .kind {
     flex: none;
-    font-size: 11px;
-    letter-spacing: 0.06em;
+    font-size: 12px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--ink-3);
   }
@@ -448,8 +439,9 @@
     color: var(--ink);
   }
   .search:focus-visible {
-    outline: none;
-    border-color: color-mix(in oklch, var(--akari) 60%, transparent);
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 1px;
+    border-color: color-mix(in oklch, var(--akari) 60%, var(--line));
   }
   .search::placeholder {
     color: var(--ink-3);
@@ -493,7 +485,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 15px;
+    font-size: 14px;
     line-height: 32px;
     color: var(--ink);
   }
@@ -509,5 +501,15 @@
     padding: 6px 8px;
     font-size: 12px;
     color: var(--ink-3);
+  }
+  @media (pointer: coarse) {
+    .search {
+      min-height: 44px;
+    }
+    .opt {
+      min-height: 44px;
+      height: auto;
+      contain-intrinsic-size: auto 44px;
+    }
   }
 </style>

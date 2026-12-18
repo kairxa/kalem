@@ -2,7 +2,7 @@
 
 A Kalem project is made of plain files you own. On a computer, it lives in any folder you choose; on Android, Kalem keeps your books inside its own app folder so writing stays fast and reliable offline.
 
-To keep an offline copy outside Kalem, tap Save backup (.zip)… at the bottom of Contents on a phone (or in the book title menu on a tablet in landscape). On the Welcome screen, tap Restore backup (.zip)… to open a .zip backup as a fresh copy. Backups are unencrypted and include your scenes, notes, Trash, and research files.
+To keep an offline copy outside Kalem, tap Backup (.zip) in the pinned book bar at the top of Contents on a phone or portrait tablet (or Save backup (.zip)… in the book title menu on a tablet in landscape). Tap All books in that same bar to return to the Welcome screen. On the Welcome screen, tap Restore backup (.zip)… to open a .zip backup as a fresh copy, or tap the trash icon beside an unsynced local book to permanently delete its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, Trash, and research files.
 
 Compile and web clipping stay on your computer. Open the project on your computer whenever you want to export your book or clip web pages.
 

@@ -207,7 +207,33 @@ impl Worker {
                 self.fetch = SyncFetch::Fetching {
                     root: folder.clone(),
                 };
-                self.jobs.push_back(Job::Fetch { book, folder });
+                self.jobs.push_back(Job::Fetch {
+                    book,
+                    folder,
+                    reservation: None,
+                });
+            }
+            Msg::FetchBookReserved {
+                book,
+                folder,
+                reservation,
+            } => {
+                self.fetch = SyncFetch::Fetching {
+                    root: folder.clone(),
+                };
+                self.jobs.push_back(Job::Fetch {
+                    book,
+                    folder,
+                    reservation,
+                });
+            }
+            Msg::CheckRootDeletable {
+                key,
+                project_id,
+                done,
+            } => {
+                let res = self.check_root_deletable(&key, &project_id);
+                let _ = done.send(res);
             }
             Msg::HistoryConsent {
                 shared,
@@ -431,5 +457,46 @@ impl Worker {
         vault.ask = None;
         vault.wake = Wake::Now;
         Some(Accepted)
+    }
+
+    pub(super) fn check_root_deletable(
+        &self,
+        key: &str,
+        project_id: &str,
+    ) -> Result<(), kalem_core::IpcError> {
+        if !self.accepts_jobs() {
+            return Err(kalem_core::Error::Unavailable("Sync is not ready yet").into());
+        }
+        let vault_busy = self.vaults.iter().any(|v| {
+            v.key.as_deref() == Some(key) || store::root_key(&v.shared.sync_root()) == key
+        });
+        let enabling_busy = self
+            .enabling_book
+            .as_ref()
+            .is_some_and(|shared| store::root_key(&shared.sync_root()) == key);
+        let join_busy = self.join.as_ref().is_some_and(|j| j.key == key);
+        let reopen_busy = self.reopen_pending.contains(key);
+        let fetch_busy = matches!(
+            &self.fetch,
+            SyncFetch::Fetching { root } if store::root_key(Path::new(root)) == key
+        );
+        let job_busy = self.jobs.iter().any(|job| match job {
+            Job::Enable { key: k, .. } => k == key,
+            Job::RecoveryJoin(j) => j.key == key,
+            Job::Disable { key: k, .. } => k == key,
+            Job::History(job) => store::root_key(&job.shared.sync_root()) == key,
+            Job::RestartHistory(job) => store::root_key(&job.shared.sync_root()) == key,
+            Job::Fetch { folder, .. } => store::root_key(Path::new(folder)) == key,
+        });
+        if vault_busy || enabling_busy || join_busy || reopen_busy || fetch_busy || job_busy {
+            return Err(kalem_core::Error::Busy(PathBuf::from(key)).into());
+        }
+        store::check_root_unbound_static(
+            self.fs.as_ref(),
+            &self.paths,
+            key,
+            project_id,
+            self.current_account().as_deref(),
+        )
     }
 }

@@ -1061,3 +1061,48 @@ fn a_full_disk_saves_the_state_without_its_activity() {
     write_vault_state(&fs, &path, image.as_bytes()).unwrap();
     assert_eq!(read_vault(&StdFs, &path).unwrap().unwrap().to_json(), image);
 }
+
+#[test]
+fn check_root_unbound_static_allows_unbound_and_refuses_bound_off_recovery_or_corrupt() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = SyncPaths::new(dir.path(), None);
+    let acct = "acct_01";
+    let key = "/books/novel";
+
+    assert!(check_root_unbound_static(&StdFs, &paths, key, "proj_1", None).is_ok());
+
+    let bpath = paths.bindings(acct).unwrap();
+    let mut bindings = Bindings::new();
+    bindings.bindings.insert(
+        key.to_owned(),
+        Binding {
+            rpid: "rpid_1".to_owned(),
+            project_id: "proj_1".to_owned(),
+            off: true,
+            settled: false,
+            fetched: false,
+            history: None,
+            history_closed: Default::default(),
+            extra: Default::default(),
+        },
+    );
+    bindings.write(&StdFs, &bpath).unwrap();
+    assert!(check_root_unbound_static(&StdFs, &paths, key, "proj_1", None).is_err());
+
+    let empty = Bindings::new();
+    empty.write(&StdFs, &bpath).unwrap();
+    assert!(check_root_unbound_static(&StdFs, &paths, key, "proj_1", None).is_ok());
+
+    let rec = Recovery {
+        excluded: "exc_1".to_owned(),
+        previous: None,
+        target: None,
+        fresh_binding: true,
+    };
+    save_recovery(&StdFs, &paths, acct, key, "proj_1", &rec).unwrap();
+    assert!(check_root_unbound_static(&StdFs, &paths, key, "proj_1", None).is_err());
+
+    finish_recovery(&StdFs, &paths, acct, key, "proj_1").unwrap();
+    std::fs::write(&bpath, b"{not valid json").unwrap();
+    assert!(check_root_unbound_static(&StdFs, &paths, key, "proj_1", None).is_err());
+}

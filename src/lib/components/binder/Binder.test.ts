@@ -384,4 +384,23 @@ describe('Binder status, label and counts (M1b)', () => {
     expect(row('s1').querySelector('[data-testid="binder-count"]')?.textContent).toBe('1.840');
     setLocale('en');
   });
+
+  it('creating a scene or comic chapter from another view navigates to Write, invokes onopen, and arms comic board focus', async () => {
+    const onopen = vi.fn();
+    render(Binder, { onopen });
+    ui.view = 'corkboard';
+    await fireEvent.click(screen.getByTestId('new-scene'));
+    await settle();
+    expect(ui.view).toBe('write');
+    expect(onopen).toHaveBeenCalledTimes(1);
+    expect(ui.pendingComicBoardFocus).toBeNull();
+
+    ui.view = 'corkboard';
+    await fireEvent.click(screen.getByTestId('binder-new-comic-chapter'));
+    await settle();
+    expect(ui.view).toBe('write');
+    expect(onopen).toHaveBeenCalledTimes(1);
+    expect(ui.pendingComicBoardFocus).toBe(binder.selectedId);
+    expect(binder.find(binder.selectedId!)?.node.doc_type).toBe('comic');
+  });
 });

@@ -201,8 +201,8 @@ test.describe('Settings › About › Sources (M4 #23)', () => {
 
 test.describe('Settings › About › Licence (alpha.5)', () => {
   const NOTICE = {
-    en: { copyright: 'Copyright © 2026 Putra Tanzil.', free: 'Kalem is free software', warranty: 'no warranty', trademark: 'Kalem and Kalem Sync are trademarks of Putra Tanzil.' },
-    id: { copyright: 'Hak cipta © 2026 Putra Tanzil.', free: 'Kalem perangkat lunak bebas', warranty: 'Tanpa garansi', trademark: 'Kalem dan Kalem Sync adalah merek dagang Putra Tanzil.' },
+    en: { copyright: 'Copyright © 2026 Putra Tanzil.', free: 'Kalem is free software', warranty: 'no warranty', trademark: 'Kalem, Kalem Sync, and Kalem Publish are trademarks of Putra Tanzil.' },
+    id: { copyright: 'Hak cipta © 2026 Putra Tanzil.', free: 'Kalem perangkat lunak bebas', warranty: 'Tanpa garansi', trademark: 'Kalem, Kalem Sync, dan Kalem Publish adalah merek dagang Putra Tanzil.' },
   } as const;
   for (const locale of ['en', 'id'] as const) {
     test.describe(locale, () => {
@@ -303,10 +303,15 @@ test.describe('Settings › Sync coming soon (Issue #50)', () => {
         await expect(soon.locator('a[href]')).toHaveCount(0);
         if (scheme === 'dark') {
           const syncTab = page.getByTestId('settings-tab-sync');
-          const panel = page.getByTestId('settings-page');
+          const copyUrl = page.getByTestId('settings-sync-copy-url');
+          const helpBtn = page.getByTestId('settings-sync-help');
           await syncTab.focus();
           await page.keyboard.press('Tab');
-          await expect(panel).toBeFocused();
+          await expect(copyUrl).toBeFocused();
+          await page.keyboard.press('Tab');
+          await expect(helpBtn).toBeFocused();
+          await page.keyboard.press('Shift+Tab');
+          await expect(copyUrl).toBeFocused();
           await page.keyboard.press('Shift+Tab');
           await expect(syncTab).toBeFocused();
         }
@@ -331,5 +336,29 @@ test.describe('Settings › Sync coming soon (Issue #50)', () => {
       await expect(soon).toContainText('https://kalem.ink');
       await expect(soon.locator('a[href]')).toHaveCount(0);
     });
+  });
+
+  test('wide desktop viewport (1440px) renders two-column rail with General section jump nav and passes axe', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSample(page);
+    await openScene(page, 'Platform at Dusk');
+    await openSettings(page);
+    const sheet = page.getByTestId('settings-sheet');
+    await expect(sheet).toHaveClass(/wide/);
+    const box = (await sheet.boundingBox())!;
+    expect(Math.round(box.width)).toBe(560);
+    await expect(page.getByTestId('settings-jump-nav')).toBeVisible();
+    await page.getByTestId('settings-jump-targets').click();
+    await expect(page.getByTestId('settings-targets-book')).toContainText('The Lantern Ferry');
+    await page.waitForTimeout(300);
+    expect(await axe(page, '[data-testid="settings-sheet"]')).toEqual([]);
+  });
+
+  test('Welcome AlphaNote aligns right edge with vessel and Desktop recent-remove removes from list', async ({ page }) => {
+    const u = await gotoWelcome(page);
+    await expect(page.getByTestId('recent-row')).toHaveCount(1);
+    await page.getByTestId('recent-remove').first().click();
+    await expect(page.getByTestId('recent-row')).toHaveCount(0);
+    await expect(u.welcome).toBeVisible();
   });
 });

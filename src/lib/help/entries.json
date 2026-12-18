@@ -144,21 +144,21 @@
   "show": "contents-new",
   "en": {
    "q": "How do I add a new scene or chapter?",
-   "a": "Use the New scene and New folder buttons beside Manuscript at the top of Contents. A chapter's menu (… or right-click) has New scene too. The new scene opens in Write, ready for you to type. To rename one, open its menu and choose Rename. In Settings › Writing, Keep file names matching scene titles is on by default. Renaming a scene renames its file too. Turn this off to name files yourself.",
+   "a": "Use the New scene (or New comic chapter in a comic project) and New folder buttons beside Manuscript at the top of Contents — the second icon right beside it creates the opposite kind (a comic chapter inside a novel, or a prose scene inside a comic). A chapter's menu (… or right-click) and Ctrl+P have both too. The new document opens in Write, ready for you to start. To rename one, open its menu and choose Rename. In Settings › Writing, Keep file names matching scene titles is on by default. Renaming a scene renames its file too. Turn this off to name files yourself.",
    "where": "Contents: the buttons beside Manuscript",
    "keys": "",
    "android": {
-    "a": "Tap Contents at the bottom left and use New scene or New folder beside Manuscript. A chapter's menu (… or long-press) has New scene too. The new scene opens in Write, ready for you to type. To rename one, open its menu and choose Rename. In Settings › Writing, Keep file names matching scene titles is on by default.",
+    "a": "Tap Contents at the bottom left and use New scene (or New comic chapter in a comic project), the opposite-kind button beside it, or New folder beside Manuscript. A chapter's menu (… or long-press) has both too. The new document opens in Write right away. To rename one, open its menu and choose Rename. In Settings › Writing, Keep file names matching scene titles is on by default.",
     "where": "Contents: the buttons beside Manuscript"
    }
   },
   "id": {
    "q": "Bagaimana cara menambah adegan atau bab?",
-   "a": "Pakai tombol Adegan baru dan Folder baru di samping Naskah di bagian atas Daftar Isi. Menu bab (… atau klik kanan) juga punya Adegan baru. Adegan baru terbuka di Tulis, dan kamu bisa langsung mengetik. Untuk mengganti judul, buka menunya lalu pilih Ganti nama. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan. Mengganti judul adegan juga mengganti nama file-nya. Matikan kalau kamu ingin menamai file sendiri.",
+   "a": "Pakai tombol Adegan baru (atau Bab komik baru di proyek komik) dan Folder baru di samping Naskah di bagian atas Daftar Isi — tombol kedua tepat di sebelahnya membuat jenis lainnya (bab komik di novel, atau adegan prosa di komik). Menu bab (… atau klik kanan) dan Ctrl+P juga punya keduanya. Dokumen baru terbuka di Tulis dan siap dipakai. Untuk mengganti judul, buka menunya lalu pilih Ganti nama. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan. Mengganti judul adegan juga mengganti nama file-nya. Matikan kalau kamu ingin menamai file sendiri.",
    "where": "Daftar Isi: tombol di samping Naskah",
    "keys": "",
    "android": {
-    "a": "Ketuk Daftar Isi di kiri bawah lalu pakai Adegan baru atau Folder baru di samping Naskah. Menu bab (… atau tekan lama) juga punya Adegan baru. Adegan baru terbuka di Tulis dan kamu bisa langsung mengetik. Untuk mengganti judul, buka menunya lalu pilih Ganti nama. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan.",
+    "a": "Ketuk Daftar Isi di kiri bawah lalu pakai Adegan baru (atau Bab komik baru di proyek komik), tombol jenis lainnya di sebelahnya, atau Folder baru di samping Naskah. Menu bab (… atau tekan lama) juga punya keduanya. Dokumen baru langsung terbuka di Tulis. Untuk mengganti judul, buka menunya lalu pilih Ganti nama. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan.",
     "where": "Daftar Isi: tombol di samping Naskah"
    }
   }
@@ -552,8 +552,8 @@
    "where": "History: Take snapshot",
    "keys": "Ctrl Shift S",
    "android": {
-    "a": "Tap Take snapshot in History or at the bottom of Contents, give the version a name, and save. Kalem also keeps automatic checkpoints as you write and when you switch away.",
-    "where": "History or Contents: Take snapshot",
+    "a": "Tap Snapshot in History or in the book bar at the top of Contents, give the version a name, and save. Kalem also keeps automatic checkpoints as you write and when you switch away.",
+    "where": "History or Contents top bar: Snapshot",
     "keys": ""
    }
   },
@@ -563,8 +563,8 @@
    "where": "Riwayat: Buat snapshot",
    "keys": "Ctrl Shift S",
    "android": {
-    "a": "Ketuk Buat snapshot di Riwayat atau di bagian bawah Daftar Isi, beri nama versinya, lalu simpan. Kalem juga tetap menyimpan titik simpan otomatis saat kamu menulis dan berpindah aplikasi.",
-    "where": "Riwayat atau Daftar Isi: Buat snapshot",
+    "a": "Ketuk Snapshot di Riwayat atau di bilah aksi buku di atas Daftar Isi, beri nama versinya, lalu simpan. Kalem juga tetap menyimpan titik simpan otomatis saat kamu menulis dan berpindah aplikasi.",
+    "where": "Riwayat atau bilah atas Daftar Isi: Snapshot",
     "keys": ""
    }
   }
@@ -843,7 +843,7 @@
   "topic": 8,
   "en": {
    "q": "How do I write and pace a manga or comic chapter?",
-   "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details › Advanced. On desktop, manga and Western comic chapters open directly in a side-by-side Studio: facing spreads on the left and live editable Panel cards on the right. Add pages, spreads, or blanks on the board, edit panel beats and dialogue directly in each card (Ctrl+Enter adds a panel), mark page-turn payoffs with Page-turn reveal, or click Preview to flip through spreads full screen. Use Chapter notes → or Full script → in the Studio footer whenever you want continuous ## Page / ### Panel Markdown, Codex shortcuts, inline comments, Revision colors, or the Margin's Page · Notes tabs (click ← Pages to return). Webtoon chapters remain continuous Script chapters.",
+   "a": "Start a new project with Manga / Comic — Chapter 1 opens automatically, and the + button in Contents adds new comic chapters (with New prose scene right beside it). You can also add a comic chapter to any novel project or switch a scene's Document type in Margin › Details › Advanced. On desktop, manga and Western comic chapters open directly in a side-by-side Studio: facing spreads on the left and live editable Panel cards on the right. Add pages, spreads, or blanks on the board, edit panel beats and dialogue directly in each card (Ctrl+Enter adds a panel), mark page-turn payoffs with Page-turn reveal, or click Preview to flip through spreads full screen. Use Chapter notes → or Full script → in the Studio footer whenever you want continuous ## Page / ### Panel Markdown, Codex shortcuts, inline comments, Revision colors, or the Margin's Page · Notes tabs (click ← Pages to return). Webtoon chapters remain continuous Script chapters.",
    "where": "Welcome: Manga / Comic; Studio: Pages + Panel cards · Preview; Footer: Chapter notes → / Full script →",
    "keys": "Ctrl+Enter",
    "android": {
@@ -858,7 +858,7 @@
   },
   "id": {
    "q": "Bagaimana cara menulis dan mengatur ritme bab manga atau komik?",
-   "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail › Lanjutan. Di desktop, bab manga dan komik Barat terbuka langsung di Studio berdampingan: bentangan halaman di kiri dan kartu Panel yang bisa langsung disunting di kanan. Tambah halaman, bentangan, atau halaman kosong di papan, sunting aksi dan dialog panel langsung di tiap kartu (Ctrl+Enter menambah panel), tandai kejutan balik halaman dengan Reveal balik halaman, atau klik Pratinjau untuk membalik bentangan layar penuh. Gunakan Catatan bab → atau Naskah lengkap → di bagian bawah Studio kapan pun kamu butuh Markdown ## Page / ### Panel penuh, pintasan Kodeks, komentar baris, warna Revisi, atau tab Halaman · Catatan di Margin (klik ← Halaman untuk kembali). Bab Webtoon tetap menggunakan mode Naskah penuh.",
+   "a": "Mulai proyek baru dengan Manga / Komik — Bab 1 langsung terbuka otomatis, dan tombol + di Daftar Isi menambah bab komik baru (dengan Adegan prosa baru di sebelahnya). Kamu juga bisa menambah bab komik di proyek novel mana saja atau mengubah Jenis dokumen adegan di Margin › Detail › Lanjutan. Di desktop, bab manga dan komik Barat terbuka langsung di Studio berdampingan: bentangan halaman di kiri dan kartu Panel yang bisa langsung disunting di kanan. Tambah halaman, bentangan, atau halaman kosong di papan, sunting aksi dan dialog panel langsung di tiap kartu (Ctrl+Enter menambah panel), tandai kejutan balik halaman dengan Reveal balik halaman, atau klik Pratinjau untuk membalik bentangan layar penuh. Gunakan Catatan bab → atau Naskah lengkap → di bagian bawah Studio kapan pun kamu butuh Markdown ## Page / ### Panel penuh, pintasan Kodeks, komentar baris, warna Revisi, atau tab Halaman · Catatan di Margin (klik ← Halaman untuk kembali). Bab Webtoon tetap menggunakan mode Naskah penuh.",
    "where": "Beranda: Manga / Komik; Studio: Halaman + Kartu panel · Pratinjau; Bawah: Catatan bab → / Naskah lengkap →",
    "keys": "Ctrl+Enter",
    "android": {
@@ -1049,29 +1049,29 @@
   "topic": 12,
   "en": {
    "q": "How do I back up or restore a book on Android?",
-   "a": "On Android, tap Save backup (.zip)… at the bottom of Contents on a phone (or in the book title menu on a tablet in landscape) to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to open a .zip backup as a fresh independent copy. Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
-   "where": "Android: Contents › Save backup (.zip)… or Welcome › Restore backup (.zip)…",
+   "a": "On Android, tap Backup (.zip) in the pinned book bar at the top of Contents on a phone or portrait tablet (or Save backup (.zip)… in the book title menu on a tablet in landscape) to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to open a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to delete its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
+   "where": "Android: Contents top bar › Backup (.zip) or Welcome › Restore backup (.zip)…",
    "keys": "",
    "android": {
-    "a": "Tap Save backup (.zip)… at the bottom of Contents to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy. Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
-    "where": "Contents › Save backup (.zip)…; Welcome › Restore backup (.zip)…"
+    "a": "Tap Backup (.zip) in the pinned book bar at the top of Contents to save a .zip copy anywhere on your device or drive, or tap All books to return to the Welcome screen. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
+    "where": "Contents top bar › Backup (.zip); Welcome › Restore backup (.zip)…"
    },
    "androidTopBar": {
-    "a": "Tap Save backup (.zip)… in the book title menu (or at the bottom of Contents on a phone) to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy. Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
+    "a": "Tap Save backup (.zip)… in the book title menu (or Backup (.zip) in the top bar of Contents on a phone) to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
     "where": "Book title menu › Save backup (.zip)…; Welcome › Restore backup (.zip)…"
    }
   },
   "id": {
-   "q": "Bagaimana cara mencadangkan atau memulihkan buku di Android?",
-   "a": "Di Android, ketuk Simpan cadangan (.zip)… di bagian bawah Isi pada ponsel (atau di menu judul buku pada tablet lanskap) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk membuka cadangan .zip sebagai salinan baru yang terpisah. File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
-   "where": "Android: Isi › Simpan cadangan (.zip)… atau Selamat Datang › Pulihkan cadangan (.zip)…",
+   "q": "Bagaimana cara mencadangkan, memulihkan, atau menghapus buku di Android?",
+   "a": "Di Android, ketuk Cadangan (.zip) di bilah aksi buku di bagian atas Daftar Isi pada ponsel atau tablet potret (atau Simpan cadangan (.zip)… di menu judul buku pada tablet lanskap) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk membuka cadangan .zip sebagai salinan baru yang terpisah, atau ketuk ikon tempat sampah pada buku lokal yang tidak tersinkron untuk menghapus folder lokalnya (snapshot Riwayat lokal yang tersimpan terpisah tetap dipertahankan). File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
+   "where": "Android: Bilah atas Daftar Isi › Cadangan (.zip) atau Selamat Datang › Pulihkan cadangan (.zip)…",
    "keys": "",
    "android": {
-    "a": "Ketuk Simpan cadangan (.zip)… di bagian bawah Isi untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah. File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
-    "where": "Isi › Simpan cadangan (.zip)…; Selamat Datang › Pulihkan cadangan (.zip)…"
+    "a": "Ketuk Cadangan (.zip) di bilah aksi buku di bagian atas Daftar Isi untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu, atau ketuk Semua buku untuk kembali ke layar Selamat Datang. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah, atau ketuk ikon tempat sampah pada buku lokal yang tidak tersinkron untuk menghapus folder lokalnya (snapshot Riwayat lokal yang tersimpan terpisah tetap dipertahankan). File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
+    "where": "Bilah atas Daftar Isi › Cadangan (.zip); Selamat Datang › Pulihkan cadangan (.zip)…"
    },
    "androidTopBar": {
-    "a": "Ketuk Simpan cadangan (.zip)… di menu judul buku (atau di bagian bawah Isi pada ponsel) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah. File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
+    "a": "Ketuk Simpan cadangan (.zip)… di menu judul buku (atau Cadangan (.zip) di bilah atas Daftar Isi pada ponsel) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah, atau ketuk ikon tempat sampah pada buku lokal yang tidak tersinkron untuk menghapus folder lokalnya (snapshot Riwayat lokal yang tersimpan terpisah tetap dipertahankan). File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
     "where": "Menu judul buku › Simpan cadangan (.zip)…; Selamat Datang › Pulihkan cadangan (.zip)…"
    }
   }

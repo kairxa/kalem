@@ -409,7 +409,7 @@ fn validate_single_file(
     Ok(())
 }
 
-pub fn read_bounded_project_title(project_dir: &Path) -> Option<String> {
+pub fn read_bounded_project_identity(project_dir: &Path) -> Option<(String, String)> {
     let yaml_path = project_dir.join(PROJECT_FILE);
     let outcome = crate::safe_io::open_regular_no_follow(&yaml_path, MAX_YAML_BYTES).ok()?;
     let crate::safe_io::OpenRegularOutcome::File { mut file, .. } = outcome else {
@@ -417,8 +417,12 @@ pub fn read_bounded_project_title(project_dir: &Path) -> Option<String> {
     };
     let bytes = file.read_all_bounded().ok()?;
     let cfg = format::project_from_yaml(&bytes).ok()?;
-    if cfg.format != FORMAT_VERSION {
+    if cfg.format != FORMAT_VERSION || !ids::is_valid(&cfg.id) || cfg.title.trim().is_empty() {
         return None;
     }
-    Some(cfg.title)
+    Some((cfg.id, cfg.title))
+}
+
+pub fn read_bounded_project_title(project_dir: &Path) -> Option<String> {
+    read_bounded_project_identity(project_dir).map(|(_, title)| title)
 }

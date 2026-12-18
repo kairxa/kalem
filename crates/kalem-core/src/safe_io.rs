@@ -414,3 +414,440 @@ pub fn is_exists_err(e: &io::Error) -> bool {
 pub fn is_exists_err(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::AlreadyExists
 }
+
+#[cfg(unix)]
+pub fn dir_identity(path: &Path) -> io::Result<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::symlink_metadata(path)?;
+    if !meta.file_type().is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "path is not a real directory",
+        ));
+    }
+    Ok((meta.dev(), meta.ino()))
+}
+
+#[cfg(unix)]
+pub fn sync_dir_path(dir: &Path) -> io::Result<()> {
+    let f = File::open(dir)?;
+    f.sync_all()
+}
+
+#[cfg(not(unix))]
+pub fn sync_dir_path(_dir: &Path) -> io::Result<()> {
+    Ok(())
+}
+
+pub fn write_file_atomic_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    use std::io::Write;
+    let parent = path
+        .parent()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing parent"))?;
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid file name"))?;
+    let tmp = parent.join(format!(".{name}.tmp-{}", std::process::id()));
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)?;
+    let write_res = f.write_all(bytes).and_then(|()| f.sync_all());
+    drop(f);
+    if let Err(e) = write_res {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    if let Err(e) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    sync_dir_path(parent)?;
+    Ok(())
+}
+
+#[derive(Debug)]
+pub struct QuarantineMoveError {
+    pub moved: bool,
+    pub source: io::Error,
+}
+
+pub fn quarantine_move_dir(src: &Path, dst: &Path) -> Result<(), QuarantineMoveError> {
+    if let Err(source) = rename_dir_noreplace(src, dst) {
+        return Err(QuarantineMoveError {
+            moved: false,
+            source,
+        });
+    }
+    if let Some(p) = src.parent()
+        && let Err(source) = sync_dir_path(p)
+    {
+        return Err(QuarantineMoveError {
+            moved: true,
+            source,
+        });
+    }
+    if let Some(p) = dst.parent()
+        && let Err(source) = sync_dir_path(p)
+    {
+        return Err(QuarantineMoveError {
+            moved: true,
+            source,
+        });
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+pub fn remove_dir_verified_in(
+    parent_dir: &Path,
+    name: &str,
+    expected: Option<(u64, u64)>,
+) -> io::Result<()> {
+    use std::ffi::{CStr, CString};
+    use std::os::unix::ffi::OsStrExt;
+
+    struct OwnedFd(libc::c_int);
+    impl Drop for OwnedFd {
+        fn drop(&mut self) {
+            if self.0 >= 0 {
+                // SAFETY: self.0 is an owned open file descriptor.
+                unsafe {
+                    libc::close(self.0);
+                }
+            }
+        }
+    }
+
+    fn open_dir_fd(parent_fd: libc::c_int, name: &CStr) -> io::Result<OwnedFd> {
+        let flags = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
+        // SAFETY: name is a valid NUL-terminated CStr; openat returns a new fd or -1.
+        let fd = unsafe { libc::openat(parent_fd, name.as_ptr(), flags) };
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(OwnedFd(fd))
+    }
+
+    #[cfg(target_vendor = "apple")]
+    fn stat_identity(st: &libc::stat) -> (u64, u64) {
+        (st.st_dev as u64, st.st_ino)
+    }
+
+    #[cfg(not(target_vendor = "apple"))]
+    fn stat_identity(st: &libc::stat) -> (u64, u64) {
+        (st.st_dev, st.st_ino)
+    }
+
+    fn fstat_identity(fd: libc::c_int) -> io::Result<(u64, u64)> {
+        let mut st = std::mem::MaybeUninit::<libc::stat>::uninit();
+        // SAFETY: fd is open and st is a valid writable libc::stat buffer.
+        let rc = unsafe { libc::fstat(fd, st.as_mut_ptr()) };
+        if rc != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: fstat succeeded and initialized st.
+        let st = unsafe { st.assume_init() };
+        Ok(stat_identity(&st))
+    }
+
+    fn fstatat_identity(parent_fd: libc::c_int, name: &CStr) -> io::Result<(u64, u64)> {
+        let mut st = std::mem::MaybeUninit::<libc::stat>::uninit();
+        // SAFETY: parent_fd is open, name is NUL-terminated, st is writable.
+        let rc = unsafe {
+            libc::fstatat(
+                parent_fd,
+                name.as_ptr(),
+                st.as_mut_ptr(),
+                libc::AT_SYMLINK_NOFOLLOW,
+            )
+        };
+        if rc != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: fstatat succeeded and initialized st.
+        let st = unsafe { st.assume_init() };
+        if (st.st_mode & libc::S_IFMT) != libc::S_IFDIR {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "quarantine entry is no longer a directory",
+            ));
+        }
+        Ok(stat_identity(&st))
+    }
+
+    fn dup_fd(fd: libc::c_int) -> io::Result<OwnedFd> {
+        // SAFETY: fd is an open directory descriptor; F_DUPFD_CLOEXEC creates an independent dup.
+        let duped = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 0) };
+        if duped < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(OwnedFd(duped))
+    }
+
+    fn read_entries_and_close(fd: OwnedFd) -> io::Result<Vec<CString>> {
+        let raw = fd.0;
+        std::mem::forget(fd);
+        // SAFETY: raw is an owned directory descriptor; fdopendir takes ownership on success.
+        let dir = unsafe { libc::fdopendir(raw) };
+        if dir.is_null() {
+            let err = io::Error::last_os_error();
+            // SAFETY: fdopendir failed, so raw is still owned and must be closed.
+            unsafe { libc::close(raw) };
+            return Err(err);
+        }
+        let mut names = Vec::new();
+        loop {
+            // SAFETY: dir is valid; errno is cleared before readdir to distinguish EOF from error.
+            let entry = unsafe {
+                set_errno(0);
+                libc::readdir(dir)
+            };
+            if entry.is_null() {
+                let err = io::Error::last_os_error();
+                // SAFETY: dir is a valid DIR* owned by this function.
+                unsafe { libc::closedir(dir) };
+                if err.raw_os_error().unwrap_or(0) != 0 {
+                    return Err(err);
+                }
+                return Ok(names);
+            }
+            // SAFETY: entry is non-null and d_name is NUL-terminated within the dirent buffer.
+            let c_name = unsafe { CStr::from_ptr((*entry).d_name.as_ptr()) };
+            let bytes = c_name.to_bytes();
+            if bytes == b"." || bytes == b".." {
+                continue;
+            }
+            names.push(c_name.to_owned());
+        }
+    }
+
+    if name.is_empty() || name == "." || name == ".." || name.contains('/') {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid directory entry name",
+        ));
+    }
+    let c_parent = CString::new(parent_dir.as_os_str().as_bytes())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in parent path"))?;
+    let c_name = CString::new(name.as_bytes())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in target name"))?;
+    let parent_fd = open_dir_fd(libc::AT_FDCWD, &c_parent)?;
+    let root_fd = open_dir_fd(parent_fd.0, &c_name)?;
+    let actual = fstat_identity(root_fd.0)?;
+    if let Some(exp) = expected
+        && actual != exp
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "directory identity mismatch",
+        ));
+    }
+
+    let open_chain = |chain: &[CString]| -> io::Result<OwnedFd> {
+        let mut cur = dup_fd(root_fd.0)?;
+        for seg in chain {
+            cur = open_dir_fd(cur.0, seg)?;
+        }
+        Ok(cur)
+    };
+
+    let mut work: Vec<(Vec<CString>, bool)> = vec![(Vec::new(), false)];
+    while let Some((chain, post)) = work.pop() {
+        let dir_fd = open_chain(&chain)?;
+        // SAFETY: dir_fd is a verified O_NOFOLLOW | O_DIRECTORY descriptor anchored at root_fd.
+        let _ = unsafe { libc::fchmod(dir_fd.0, 0o700) };
+        if post {
+            drop(dir_fd);
+            if let Some((last, parent_chain)) = chain.split_last() {
+                let pfd = open_chain(parent_chain)?;
+                // SAFETY: pfd is valid and last is a valid CString.
+                let rc = unsafe { libc::unlinkat(pfd.0, last.as_ptr(), libc::AT_REMOVEDIR) };
+                if rc != 0 {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+            continue;
+        }
+        let entries = read_entries_and_close(dir_fd)?;
+        let mut subdirs: Vec<CString> = Vec::new();
+        let scan_fd = open_chain(&chain)?;
+        for entry_name in entries {
+            let mut st = std::mem::MaybeUninit::<libc::stat>::uninit();
+            // SAFETY: scan_fd is valid, entry_name is NUL-terminated, st is writable.
+            let rc = unsafe {
+                libc::fstatat(
+                    scan_fd.0,
+                    entry_name.as_ptr(),
+                    st.as_mut_ptr(),
+                    libc::AT_SYMLINK_NOFOLLOW,
+                )
+            };
+            if rc != 0 {
+                return Err(io::Error::last_os_error());
+            }
+            // SAFETY: fstatat succeeded and initialized st.
+            let mode = unsafe { st.assume_init().st_mode };
+            if (mode & libc::S_IFMT) == libc::S_IFDIR {
+                subdirs.push(entry_name);
+            } else {
+                // SAFETY: non-directory unlinked relative to anchored scan_fd without following symlinks.
+                let urc = unsafe { libc::unlinkat(scan_fd.0, entry_name.as_ptr(), 0) };
+                if urc != 0 {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+        }
+        drop(scan_fd);
+        if !subdirs.is_empty() {
+            work.push((chain.clone(), true));
+            for sub in subdirs {
+                let mut next = chain.clone();
+                next.push(sub);
+                work.push((next, false));
+            }
+        } else if let Some((last, parent_chain)) = chain.split_last() {
+            let pfd = open_chain(parent_chain)?;
+            // SAFETY: pfd is valid and last is a valid CString.
+            let rc = unsafe { libc::unlinkat(pfd.0, last.as_ptr(), libc::AT_REMOVEDIR) };
+            if rc != 0 {
+                return Err(io::Error::last_os_error());
+            }
+        }
+    }
+
+    if fstatat_identity(parent_fd.0, &c_name)? != actual {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "quarantine entry changed before final removal",
+        ));
+    }
+    // SAFETY: parent_fd is the verified quarantine parent and c_name matched actual identity while root_fd holds the inode open.
+    let rc = unsafe { libc::unlinkat(parent_fd.0, c_name.as_ptr(), libc::AT_REMOVEDIR) };
+    if rc != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    drop(root_fd);
+    // SAFETY: parent_fd is a valid open directory descriptor for the quarantine parent.
+    let frc = unsafe { libc::fsync(parent_fd.0) };
+    if frc != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+pub fn remove_dir_no_follow(root: &Path) -> io::Result<()> {
+    let parent = root
+        .parent()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing parent"))?;
+    let name = root
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid dir name"))?;
+    remove_dir_verified_in(parent, name, None)
+}
+
+#[cfg(target_os = "linux")]
+unsafe fn set_errno(val: libc::c_int) {
+    // SAFETY: __errno_location returns a valid thread-local errno pointer on Linux.
+    unsafe {
+        *libc::__errno_location() = val;
+    }
+}
+
+#[cfg(target_os = "android")]
+unsafe fn set_errno(val: libc::c_int) {
+    // SAFETY: __errno returns a valid thread-local errno pointer on Android bionic.
+    unsafe {
+        *libc::__errno() = val;
+    }
+}
+
+#[cfg(target_vendor = "apple")]
+unsafe fn set_errno(val: libc::c_int) {
+    // SAFETY: __error returns a valid thread-local errno pointer on Apple platforms.
+    unsafe {
+        *libc::__error() = val;
+    }
+}
+
+#[cfg(not(unix))]
+pub fn remove_dir_verified_in(
+    parent_dir: &Path,
+    name: &str,
+    _expected: Option<(u64, u64)>,
+) -> io::Result<()> {
+    remove_dir_no_follow(&parent_dir.join(name))
+}
+
+#[cfg(not(unix))]
+pub fn remove_dir_no_follow(root: &Path) -> io::Result<()> {
+    if is_unsafe_link_or_junction(root)? {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "refusing to remove symlink or junction",
+        ));
+    }
+    std::fs::remove_dir_all(root)
+}
+
+#[cfg(all(test, unix))]
+mod remove_dir_tests {
+    use super::*;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    #[test]
+    fn refuses_symlink_root_and_preserves_target() {
+        let tmp = tempfile::tempdir().unwrap();
+        let target = tmp.path().join("target");
+        std::fs::create_dir(&target).unwrap();
+        std::fs::write(target.join("keep.txt"), b"safe").unwrap();
+        let link = tmp.path().join("link");
+        symlink(&target, &link).unwrap();
+        assert!(remove_dir_no_follow(&link).is_err());
+        assert_eq!(std::fs::read(target.join("keep.txt")).unwrap(), b"safe");
+    }
+
+    #[test]
+    fn unlinks_nested_symlink_without_touching_outside_sentinel_and_clears_readonly() {
+        let tmp = tempfile::tempdir().unwrap();
+        let outside = tmp.path().join("outside");
+        std::fs::create_dir(&outside).unwrap();
+        std::fs::write(outside.join("sentinel.txt"), b"untouched").unwrap();
+
+        let book = tmp.path().join("book");
+        let ro_sub = book.join("manuscript").join("locked");
+        std::fs::create_dir_all(&ro_sub).unwrap();
+        std::fs::write(ro_sub.join("scene.md"), b"hello").unwrap();
+        symlink(&outside, book.join("escape")).unwrap();
+        std::fs::set_permissions(&ro_sub, std::fs::Permissions::from_mode(0o500)).unwrap();
+
+        remove_dir_no_follow(&book).unwrap();
+        assert!(!book.exists());
+        assert_eq!(
+            std::fs::read(outside.join("sentinel.txt")).unwrap(),
+            b"untouched"
+        );
+    }
+
+    #[test]
+    fn refuses_identity_mismatch_and_preserves_replaced_directory() {
+        let tmp = tempfile::tempdir().unwrap();
+        let quarantine = tmp.path().join("quarantine");
+        std::fs::create_dir(&quarantine).unwrap();
+        let dir = quarantine.join("op1234");
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::write(dir.join("scene.md"), b"precious").unwrap();
+        let (dev, ino) = dir_identity(&dir).unwrap();
+
+        let err = remove_dir_verified_in(&quarantine, "op1234", Some((dev, ino.wrapping_add(1))))
+            .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(std::fs::read(dir.join("scene.md")).unwrap(), b"precious");
+
+        remove_dir_verified_in(&quarantine, "op1234", Some((dev, ino))).unwrap();
+        assert!(!dir.exists());
+    }
+}

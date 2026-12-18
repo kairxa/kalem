@@ -3,8 +3,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-URL="https://dl.kalem.ink/dev/baselines/baselines-ba084495b0bfc250.tar.gz"
-SHA256="ba084495b0bfc2501a128a57aaed266564ba0c26946c2d338a94e0057e53ed81"
+URL="https://dl.kalem.ink/dev/baselines/baselines-de5b6ce312dc8ca6.tar.gz"
+SHA256="de5b6ce312dc8ca64ec7ce6a3ec1a87c6ce2a61b387a8b8a13b86dbf5545b149"
 STAMP="e2e/__screenshots__/.sha256"
 
 if [ -d e2e/__screenshots__ ] && [ "${1:-}" != "--force" ] && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$SHA256" ]; then

@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte';
   import type { SelectOption, SelectProps } from './select';
 
-  let { value, options, onchange, testid, id, labelledby, label, describedby, disabled = false, width = 'full', class: cls = '', onkeydown, onfocus, onblur }: SelectProps = $props();
+  let { value, options, onchange, testid, id, labelledby, label, describedby, disabled = false, hideTriggerSwatch = false, width = 'full', class: cls = '', onkeydown, onfocus, onblur }: SelectProps = $props();
 
   const TYPE_MS = 500;
   const PAGE = 10;
@@ -260,7 +260,7 @@
   role="combobox"
   aria-haspopup="listbox"
   aria-expanded={open}
-  aria-controls={listId}
+  aria-controls={open ? listId : undefined}
   aria-activedescendant={open && active >= 0 ? optId(active) : undefined}
   aria-labelledby={labelledby}
   aria-label={labelledby ? undefined : label}
@@ -275,7 +275,7 @@
   {onfocus}
   onblur={blurred}
 >
-  {#if current?.swatch?.length}
+  {#if !hideTriggerSwatch && current?.swatch?.length}
     <span class="sw" aria-hidden="true" data-testid="select-swatch">
       {#each current.swatch.slice(0, 5) as c, k (k)}<i style:background={c}></i>{/each}
     </span>
@@ -378,9 +378,9 @@
     max-width: 100%;
   }
   .select:focus-visible {
-    outline: none;
-    border-color: color-mix(in oklch, var(--akari) 60%, transparent);
-    box-shadow: 0 0 0 calc(var(--focus-ring-width, 1px) - 1px) var(--focus-ring, transparent);
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 1px;
+    border-color: color-mix(in oklch, var(--akari) 60%, var(--line));
   }
   .select:disabled {
     color: var(--ink-3);

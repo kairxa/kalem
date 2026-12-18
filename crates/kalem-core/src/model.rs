@@ -363,6 +363,15 @@ pub struct RecentProject {
     pub path: String,
     pub title: String,
     pub opened_at: String,
+    #[serde(default)]
+    pub deletable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DeletePreflight {
+    pub token: String,
+    pub title: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

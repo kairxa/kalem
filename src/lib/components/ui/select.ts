@@ -18,6 +18,7 @@ export interface SelectProps {
   label?: string;
   describedby?: string;
   disabled?: boolean;
+  hideTriggerSwatch?: boolean;
   width?: 'full' | 'auto';
   class?: string;
   onkeydown?: (e: KeyboardEvent) => void;

@@ -197,10 +197,10 @@
 
 <style>
   .sync {
-    padding: 16px 0 6px;
+    padding: 18px 0 6px;
   }
   .sync h3 {
-    margin: 0 0 8px;
+    margin: 0 0 14px;
     font-weight: 400;
   }
   .sync h3:focus {

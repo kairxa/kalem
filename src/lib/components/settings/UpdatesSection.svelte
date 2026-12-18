@@ -2,6 +2,7 @@
   import { t } from '../../i18n';
   import { update } from '../../update/update.svelte';
   import { progressPct, statusLine } from '../../update/line';
+  import Icon from '../ui/Icon.svelte';
 
   const uid = $props.id();
   const s = $derived(update.status);
@@ -33,11 +34,14 @@
   {#if state === 'ready' && s?.offer}
     {#if s.offer.notes}
       <details class="notes" data-testid="update-notes">
-        <summary>{t('update.notes', { version: s.offer.version })}</summary>
+        <summary>
+          <span class="chev" aria-hidden="true"><Icon name="chev" size={10} /></span>
+          <span>{t('update.notes', { version: s.offer.version })}</span>
+        </summary>
         <p>{s.offer.notes}</p>
       </details>
     {/if}
-    <button type="button" class="quiet primary" data-testid="update-restart" disabled={update.restarting} onclick={() => void update.restart()}>{t('update.restart')}</button>
+    <button type="button" class="btn-action restart" data-testid="update-restart" disabled={update.restarting} onclick={() => void update.restart()}>{t('update.restart')}</button>
     <p class="hint">{t('update.restartHint')}</p>
   {/if}
 </section>
@@ -66,7 +70,7 @@
     margin: 0;
     width: 14px;
     height: 14px;
-    accent-color: var(--akari);
+    accent-color: var(--ink-2);
     cursor: inherit;
   }
   .hint {
@@ -104,9 +108,13 @@
   .quiet:disabled {
     opacity: 0.5;
   }
-  .primary {
+  .btn-action.restart {
     margin: 4px 0 8px;
-    color: var(--ink);
+    padding: 5px 12px;
+    font-size: 13px;
+  }
+  .btn-action.restart:disabled {
+    opacity: 0.5;
   }
   .bar {
     height: 2px;
@@ -125,17 +133,36 @@
     color: var(--ink-2);
   }
   .notes summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     cursor: pointer;
+    list-style: none;
+  }
+  .notes summary::-webkit-details-marker {
+    display: none;
+  }
+  .notes .chev {
+    display: grid;
+    place-items: center;
+    width: 12px;
+    height: 12px;
+    color: var(--ink-3);
+    transition: transform 0.16s var(--ease);
+  }
+  .notes[open] > summary .chev {
+    transform: rotate(90deg);
   }
   .notes p {
-    margin: 8px 0 0;
+    margin: 8px 0 0 18px;
     white-space: pre-wrap;
     font-family: var(--serif);
     font-size: 14px;
     color: var(--ink);
   }
   @media (prefers-reduced-motion: reduce) {
-    .bar span {
+    .bar span,
+    .notes .chev {
       transition: none;
     }
   }

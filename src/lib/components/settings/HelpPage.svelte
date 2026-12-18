@@ -23,6 +23,7 @@
   let { onclose, syncHelp, publishHelp = null }: { onclose: () => void; syncHelp: SyncHelp | null; publishHelp?: PublishHelp | null } = $props();
 
   const uid = $props.id();
+  let searchInput = $state<HTMLInputElement | null>(null);
   const baseEntries = entriesJson as HelpEntry[];
   const lang = $derived(getLocale());
   const topics = $derived([
@@ -260,7 +261,8 @@
 </script>
 
 <section class="group" aria-labelledby="{uid}-guide" data-testid="help-page">
-  <p class="lead" id="{uid}-guide">{t('help.guideLead')}</p>
+  <h3 class="label-caps top-head" id="{uid}-guide">{t('help.guideHeading')}</h3>
+  <p class="lead">{t('help.guideLead')}</p>
   <div class="lead-actions">
     <button type="button" class="quiet" data-testid="help-guide-open" disabled={project.busy} onclick={openGuide}>
       {t('help.guideOpen')}
@@ -276,14 +278,29 @@
       type="search"
       data-testid="help-search"
       placeholder={t('help.searchPlaceholder')}
+      bind:this={searchInput}
       bind:value={ui.helpQuery}
       onkeydown={onSearchKey}
     />
+    {#if ui.helpQuery.length > 0}
+      <button
+        type="button"
+        class="search-clear"
+        aria-label={t('help.searchClear')}
+        data-testid="help-search-clear"
+        onclick={() => {
+          ui.helpQuery = '';
+          searchInput?.focus();
+        }}
+      >
+        <Icon name="close" size={12} />
+      </button>
+    {/if}
   </div>
+  <p class="count" class:visually-hidden={!ui.helpQuery.trim()} role="status" data-testid="help-count">
+    {found.length === 1 ? t('help.foundOne') : t('help.found', { n: found.length })}
+  </p>
   {#if groups.length}
-    <p class="visually-hidden" role="status" data-testid="help-count">
-      {found.length === 1 ? t('help.foundOne') : t('help.found', { n: found.length })}
-    </p>
     {#each groups as [topic, items] (topic)}
       <h3 class="label-caps" id="{uid}-topic-{topic}" data-topic={topic}>{topics[topic - 1]}</h3>
       {#each items as entry (entry.slug)}
@@ -356,15 +373,45 @@
   .quiet:disabled {
     opacity: 0.5;
   }
+  .group h3.top-head {
+    margin: 0 0 10px;
+    font-weight: 400;
+  }
+  .count {
+    margin: 6px 0 4px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
   .search {
+    position: relative;
     margin: 14px 0 4px;
   }
   .search input {
     width: 100%;
-    padding: 5px 8px;
+    padding: 5px 30px 5px 8px;
     background: var(--bg);
     border: 1px solid var(--line);
     border-radius: 4px;
+    color: var(--ink);
+  }
+  .search input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .search-clear {
+    position: absolute;
+    right: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-sm);
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+  }
+  .search-clear:hover {
+    background: var(--bg-raise);
     color: var(--ink);
   }
   .search input::placeholder {

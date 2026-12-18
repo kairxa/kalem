@@ -1,4 +1,21 @@
 import type { BinderNode, BinderTree, MetaPatch } from '../ipc';
+import type { Located } from './tree';
+
+export function buildBinderIndex(tree: BinderTree | null): Map<string, Located> {
+  const map = new Map<string, Located>();
+  if (!tree) return map;
+  map.set(tree.manuscript.id, { node: tree.manuscript, parent: null, index: 0, inTrash: false });
+  const walk = (nodes: BinderNode[], parent: BinderNode | null, inTrash: boolean) => {
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      map.set(node.id, { node, parent, index: i, inTrash });
+      if (node.children.length) walk(node.children, node, inTrash);
+    }
+  };
+  walk(tree.manuscript.children, tree.manuscript, false);
+  walk(tree.trash, null, true);
+  return map;
+}
 
 export function metaPatchFields(patch: MetaPatch): string[] {
   const out: string[] = [];

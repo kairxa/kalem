@@ -6,6 +6,8 @@
   import { publishHooks } from '../../publish/hooks';
   import { entryKey } from '../../codex/kinds';
   import { binder } from '../../stores/binder.svelte';
+  import { isComicProject } from '../../stores/binderComic';
+  import { project } from '../../stores/project.svelte';
   import { board } from '../../stores/board.svelte';
   import { codex, inkOf } from '../../stores/codex.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
@@ -59,7 +61,15 @@
       { id: 'view:names', title: t('names.title'), subtitle: t('switcher.kind.command') },
       { id: 'view:history', title: t('view.history'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}4` },
       { id: 'view:research', title: t('research.title'), subtitle: t('switcher.kind.command') },
-      { id: 'action:new-scene', title: t('binder.newScene'), subtitle: t('switcher.kind.command') },
+      ...(isComicProject(project.info)
+        ? [
+            { id: 'action:new-comic-chapter' as SwitcherCommandId, title: t('binder.newComicChapter'), subtitle: t('switcher.kind.command') },
+            { id: 'action:new-scene' as SwitcherCommandId, title: t('binder.newProseScene'), subtitle: t('switcher.kind.command') },
+          ]
+        : [
+            { id: 'action:new-scene' as SwitcherCommandId, title: t('binder.newScene'), subtitle: t('switcher.kind.command') },
+            { id: 'action:new-comic-chapter' as SwitcherCommandId, title: t('binder.newComicChapter'), subtitle: t('switcher.kind.command') },
+          ]),
       { id: 'action:new-chapter', title: t('binder.newFolder'), subtitle: t('switcher.kind.command') },
       { id: 'action:snapshot', title: t('snapshot.take'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}Shift+S` },
       { id: 'action:settings', title: t('settings.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel},` },

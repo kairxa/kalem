@@ -305,7 +305,11 @@ pub async fn sync_restart_history(
 }
 
 #[cfg(any(test, target_os = "android"))]
-fn resolve_android_fetch_folder(base: &Path, folder: &str) -> Result<PathBuf, IpcError> {
+fn resolve_android_fetch_folder(
+    base: &Path,
+    folder: &str,
+    lifecycle: Option<&Arc<crate::core::lifecycle::ProjectLifecycle>>,
+) -> Result<(PathBuf, Option<crate::core::lifecycle::RootReservation>), IpcError> {
     let trimmed = folder.trim();
     let name = Path::new(trimmed);
     if trimmed.is_empty()
@@ -327,14 +331,28 @@ fn resolve_android_fetch_folder(base: &Path, folder: &str) -> Result<PathBuf, Ip
         }
         _ => false,
     };
-    let first = projects.join(trimmed);
-    if available(&first) {
-        return Ok(first);
+    let try_pick = |candidate: PathBuf| -> Result<
+        Option<(PathBuf, Option<crate::core::lifecycle::RootReservation>)>,
+        IpcError,
+    > {
+        if !available(&candidate) {
+            return Ok(None);
+        }
+        if let Some(life) = lifecycle {
+            match life.try_reserve(&candidate) {
+                Ok(res) => return Ok(Some((candidate, Some(res)))),
+                Err(crate::core::Error::Busy(_)) => return Ok(None),
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Ok(Some((candidate, None)))
+    };
+    if let Some(hit) = try_pick(projects.join(trimmed))? {
+        return Ok(hit);
     }
     for n in 2..=999u32 {
-        let candidate = projects.join(format!("{trimmed}-{n}"));
-        if available(&candidate) {
-            return Ok(candidate);
+        if let Some(hit) = try_pick(projects.join(format!("{trimmed}-{n}")))? {
+            return Ok(hit);
         }
     }
     Err(IpcError {
@@ -351,18 +369,26 @@ pub async fn sync_fetch_book(
     folder: String,
 ) -> Result<(), IpcError> {
     #[cfg(target_os = "android")]
-    let folder = {
+    let (folder, reservation) = {
         let base = app.path().app_local_data_dir().map_err(|e| IpcError {
             kind: ErrorKind::Io,
             message: format!("the app data folder is unknown: {e}"),
         })?;
-        resolve_android_fetch_folder(&base, &folder)?
-            .to_string_lossy()
-            .into_owned()
+        let (path, res) = resolve_android_fetch_folder(&base, &folder, Some(&state.lifecycle))?;
+        (path.to_string_lossy().into_owned(), res)
     };
+    #[cfg(not(target_os = "android"))]
+    let reservation = Some(state.lifecycle.try_reserve(Path::new(&folder))?);
     let worker = worker(&app, &state);
     let book = worker.as_deref().and_then(|w| w.book(&book));
-    send_job(worker.as_deref(), Msg::FetchBook { book, folder })
+    send_job(
+        worker.as_deref(),
+        Msg::FetchBookReserved {
+            book,
+            folder,
+            reservation,
+        },
+    )
 }
 
 fn account_lane(app: &AppHandle, state: &AppState) -> Option<Arc<Lane>> {
@@ -1388,31 +1414,33 @@ mod tests {
         let base = tmp.path();
         for bad in ["", "  ", ".", "..", "a/b", "a\\b", "a\0b", "/abs", "a/../b"] {
             assert_eq!(
-                super::resolve_android_fetch_folder(base, bad)
+                super::resolve_android_fetch_folder(base, bad, None)
                     .unwrap_err()
                     .kind,
                 ErrorKind::Invalid,
                 "rejected {bad:?}"
             );
         }
-        let first = super::resolve_android_fetch_folder(base, "Lantern").unwrap();
+        let (first, _) = super::resolve_android_fetch_folder(base, "Lantern", None).unwrap();
         assert_eq!(first, base.join("projects/Lantern"));
         std::fs::create_dir_all(&first).unwrap();
         assert_eq!(
-            super::resolve_android_fetch_folder(base, "Lantern").unwrap(),
+            super::resolve_android_fetch_folder(base, "Lantern", None)
+                .unwrap()
+                .0,
             first
         );
         std::fs::write(first.join("kalem.yaml"), "id: x\n").unwrap();
-        let second = super::resolve_android_fetch_folder(base, "Lantern").unwrap();
+        let (second, _) = super::resolve_android_fetch_folder(base, "Lantern", None).unwrap();
         assert_eq!(second, base.join("projects/Lantern-2"));
         std::fs::create_dir_all(&second).unwrap();
         std::fs::write(second.join("kalem.yaml"), "id: y\n").unwrap();
-        let third = super::resolve_android_fetch_folder(base, "Lantern").unwrap();
+        let (third, _) = super::resolve_android_fetch_folder(base, "Lantern", None).unwrap();
         assert_eq!(third, base.join("projects/Lantern-3"));
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(base.join("missing-target"), &third).unwrap();
-            let fourth = super::resolve_android_fetch_folder(base, "Lantern").unwrap();
+            let (fourth, _) = super::resolve_android_fetch_folder(base, "Lantern", None).unwrap();
             assert_eq!(fourth, base.join("projects/Lantern-4"));
         }
     }

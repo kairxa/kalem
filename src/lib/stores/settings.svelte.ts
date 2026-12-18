@@ -325,6 +325,10 @@ export class SettingsStore {
     for (const key of TYPOGRAPHY_KEYS) this.set(key, TYPOGRAPHY_DEFAULTS[key]);
   }
 
+  restoreTypography(prev: Typography): void {
+    for (const key of TYPOGRAPHY_KEYS) this.set(key, prev[key]);
+  }
+
   boardView(projectId: string, scope: string): BoardView | null {
     return this.boardViews[projectId]?.[scope] ?? null;
   }

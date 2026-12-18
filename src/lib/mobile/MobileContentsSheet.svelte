@@ -6,6 +6,7 @@
   import Icon from '../components/ui/Icon.svelte';
   import { t } from '../i18n';
   import { isMobileOs } from '../platform';
+  import { binder } from '../stores/binder.svelte';
   import { editorSession } from '../stores/editorSession.svelte';
   import { project } from '../stores/project.svelte';
   import { confirmAndExportBackup } from '../stores/projectBackup';
@@ -136,12 +137,12 @@
     void project.close();
   }
 
-  function onSceneOpened(): void {
+  function onSceneOpened(id?: string): void {
     opener = null;
     ui.codexReturn = false;
     mobile.closeNotYet();
     mobile.closeContents();
-    editorSession.focus();
+    if (!id || binder.find(id)?.node.doc_type !== 'comic') editorSession.focus();
   }
 
   function onKeydown(e: KeyboardEvent): void {
@@ -206,7 +207,7 @@
       ><i></i></div>
     {/if}
     <header class="m-head">
-      <h2>{t('binder.contents')}</h2>
+      <h2 data-testid="mobile-contents-book-title">{project.info.title}</h2>
       <div class="m-head-acts">
         <button
           type="button"
@@ -219,6 +220,41 @@
         </button>
       </div>
     </header>
+    {#if !search.open}
+      <div class="m-book-bar" role="group" aria-label={t('mobile.bookActions')} data-testid="mobile-book-bar">
+        <button
+          type="button"
+          class="m-book-act"
+          aria-label={`${t('mobile.allBooks')} — ${t('project.close')}`}
+          data-testid="project-close"
+          onclick={closeProject}
+        >
+          <Icon name="book" size={14} />
+          <span>{t('mobile.allBooks')}</span>
+        </button>
+        <button
+          type="button"
+          class="m-book-act"
+          data-testid="mobile-snapshot-open"
+          onclick={openSnapshotFromContents}
+        >
+          <Icon name="snapshot" size={14} />
+          <span>{t('mobile.snapshotShort')}</span>
+        </button>
+        {#if isMobileOs()}
+          <button
+            type="button"
+            class="m-book-act"
+            data-testid="mobile-backup-save"
+            disabled={project.busy}
+            onclick={saveBackupFromContents}
+          >
+            <Icon name="compile" size={14} />
+            <span>{t('mobile.backupShort')}</span>
+          </button>
+        {/if}
+      </div>
+    {/if}
 
     <div class="m-body">
       {#if search.open}
@@ -228,38 +264,6 @@
       {:else}
         <div class="m-scroll" class:fade-b={scrollFadeBottom} bind:this={scrollEl} onscroll={syncScrollFade} data-sortable-scroll use:contentsSection>
           <Binder onopen={onSceneOpened} />
-          <div class="m-close-row">
-            <button
-              type="button"
-              class="m-close-proj"
-              data-testid="mobile-snapshot-open"
-              onclick={openSnapshotFromContents}
-            >
-              <Icon name="snapshot" size={15} />
-              <span>{t('snapshot.take')}</span>
-            </button>
-            {#if isMobileOs()}
-              <button
-                type="button"
-                class="m-close-proj"
-                data-testid="mobile-backup-save"
-                disabled={project.busy}
-                onclick={saveBackupFromContents}
-              >
-                <Icon name="compile" size={15} />
-                <span>{t('backup.save')}</span>
-              </button>
-            {/if}
-            <button
-              type="button"
-              class="m-close-proj"
-              data-testid="project-close"
-              onclick={closeProject}
-            >
-              <Icon name="book" size={15} />
-              <span>{t('project.close')}</span>
-            </button>
-          </div>
         </div>
       {/if}
     </div>
@@ -382,15 +386,56 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding: 6px 10px 6px 16px;
     border-bottom: 1px solid var(--line-soft);
   }
   .m-head h2 {
     margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-family: var(--serif);
     font-weight: 400;
     font-size: 20px;
     color: var(--ink);
+  }
+  .m-book-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 6px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--line-soft);
+    background: var(--bg-rail);
+  }
+  .m-book-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .m-book-act {
+    flex: none;
+    min-height: 44px;
+    padding: 0 11px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-btn);
+    background: var(--bg-drawer);
+    color: var(--ink-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .m-book-act:active:not(:disabled) {
+    background: var(--bg-raise);
+    color: var(--ink);
+  }
+  .m-book-act:disabled {
+    opacity: 0.5;
   }
   .m-head-acts {
     display: flex;
@@ -420,23 +465,6 @@
   .m-scroll.fade-b {
     mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
-  }
-  .m-close-row {
-    margin-top: 20px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line-soft);
-  }
-  .m-close-proj {
-    width: 100%;
-    min-height: 44px;
-    padding: 0 8px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 14px;
-    color: var(--ink-2);
-    border-radius: var(--radius-lg);
-    text-align: left;
   }
   .m-foot {
     flex: none;

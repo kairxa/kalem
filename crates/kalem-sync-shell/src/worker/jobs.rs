@@ -80,6 +80,7 @@ pub(super) enum Job {
     Fetch {
         book: Option<(String, String)>,
         folder: String,
+        reservation: Option<kalem_core::lifecycle::RootReservation>,
     },
 }
 
@@ -313,7 +314,11 @@ impl Worker {
                 self.publish_now();
                 let _ = job.done.send(result);
             }
-            Job::Fetch { book, folder } => {
+            Job::Fetch {
+                book,
+                folder,
+                reservation: _reservation,
+            } => {
                 self.fetch = match self.fetch_book(book, &folder) {
                     Ok(()) => SyncFetch::Ready { root: folder },
                     Err(JobFail::Elsewhere) => SyncFetch::Elsewhere { root: folder },

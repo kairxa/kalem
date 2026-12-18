@@ -60,7 +60,7 @@ describe('Select: the trigger', () => {
     expect(t.getAttribute('role')).toBe('combobox');
     expect(t.getAttribute('aria-haspopup')).toBe('listbox');
     expect(t.getAttribute('aria-expanded')).toBe('false');
-    expect(t.getAttribute('aria-controls')).toMatch(/listbox$/);
+    expect(t.hasAttribute('aria-controls')).toBe(false);
     expect(t.getAttribute('aria-label')).toBe('Scope');
     expect(t.dataset.value).toBe('bab-2');
     expect(t.textContent?.trim()).toBe('Bab 2');

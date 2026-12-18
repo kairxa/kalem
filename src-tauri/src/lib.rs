@@ -118,6 +118,13 @@ pub fn run() {
     builder
         .setup(move |app| {
             commands::report::install_panic_hook(app.handle());
+            #[cfg(target_os = "android")]
+            {
+                let recover_handle = app.handle().clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    commands::project_delete::recover_delete_quarantine(&recover_handle);
+                });
+            }
             #[cfg(all(feature = "sync", target_os = "android"))]
             if let Ok(dir) = app.path().app_local_data_dir() {
                 crate::sync::set_android_staging_dir(dir);

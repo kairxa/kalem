@@ -76,6 +76,8 @@ test.describe('language packs in Settings › Writing', () => {
     expect(await axe(page, '[data-testid="settings-language-packs"]')).toEqual([]);
 
     await page.getByTestId('pack-remove-en-grammar').click();
+    await expect(page.getByTestId('confirm-sheet')).toBeVisible();
+    await page.getByTestId('confirm-ok').click();
     await expect(page.getByTestId('pack-row-en-grammar')).toHaveAttribute('data-state', 'not_installed');
     await expect(page.getByTestId('settings-grammar-enabled')).toHaveCount(0);
   });
@@ -114,6 +116,7 @@ test.describe('language packs in Settings › Writing', () => {
   test('About › Sources lists Open English WordNet, Princeton WordNet, Wordnet Bahasa, and Harper', async ({ page }) => {
     await openSample(page);
     await openSettings(page, 'about');
+    await page.locator('[data-testid="about-sources-packs"] summary').click();
     await expect(page.locator('[data-testid="about-pack"][data-pack-id="oewn-2025"]')).toBeVisible();
     await expect(page.locator('[data-testid="about-pack"][data-pack-id="princeton-wordnet"]')).toBeVisible();
     await expect(page.locator('[data-testid="about-pack"][data-pack-id="wordnet-bahasa"]')).toBeVisible();

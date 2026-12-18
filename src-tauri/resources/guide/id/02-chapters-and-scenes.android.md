@@ -2,7 +2,7 @@
 
 Bayangkan Daftar Isi sebagai setumpuk kartu. Setiap bab adalah folder, dan setiap adegan adalah satu kartu di dalamnya. Satu adegan bisa berupa bab utuh, satu momen singkat, atau coretan kasar yang nanti kamu rapikan.
 
-Untuk membuat, ketuk Daftar Isi di kiri bawah lalu pakai tombol Adegan baru dan Folder baru di samping Naskah. Menu bab (… atau tekan lama) juga punya Adegan baru. Kalem memberi nama adegan itu untukmu dan membukanya di Tulis, jadi kamu bisa langsung mengetik.
+Untuk membuat, ketuk Daftar Isi di kiri bawah lalu pakai Adegan baru (atau Bab komik baru di proyek komik), tombol jenis lainnya di sebelahnya, atau Folder baru di samping Naskah. Menu bab (… atau tekan lama) juga punya keduanya. Kalem memberi nama dokumen itu untukmu dan langsung membukanya di Tulis.
 
 Untuk memindah, seret dari pegangan di samping judulnya lalu jatuhkan di tempat yang kamu mau. Jatuhkan adegan ke bab lain, atau susun ulang urutan bab. Teksnya ikut pindah, dan tidak ada yang berubah selain itu.
 

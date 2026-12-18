@@ -10,6 +10,7 @@
   import { revealSection } from './reveal';
   import type { IconName } from '../ui/icons';
   import { binder } from '../../stores/binder.svelte';
+  import { isComicProject } from '../../stores/binderComic';
   import { codex } from '../../stores/codex.svelte';
   import { research } from '../../stores/research.svelte';
   import { trashedKind } from '../../codex/kinds';
@@ -42,6 +43,7 @@
   import { confirmTrashFolder, trashBinderWithUndo } from '../../app/trashUndo';
 
   let { onopen }: { onopen?: (id: string) => void } = $props();
+  const comicBook = $derived(isComicProject(project.info));
 
   let treeEl: HTMLDivElement;
   const uid = $props.id();
@@ -211,14 +213,8 @@
     items.push({ id: 'rename', label: t('binder.rename'), run: () => binder.startRename(id) });
     if (row.node.kind === 'folder') {
       items.push(
-        {
-          id: 'new-scene',
-          label: t('binder.newScene'),
-          run: () => {
-            binder.selectedId = id;
-            void binder.create('doc');
-          },
-        },
+        { id: 'new-scene', label: comicBook ? t('binder.newComicChapter') : t('binder.newScene'), run: () => void binder.create('doc', { parent: id, onopen }) },
+        { id: comicBook ? 'new-prose-scene' : 'new-comic-chapter', testid: comicBook ? 'menu-new-prose-scene' : 'menu-new-comic-chapter', label: comicBook ? t('binder.newProseScene') : t('binder.newComicChapter'), run: () => void binder.create('doc', { docType: comicBook ? 'prose' : 'comic', parent: id, onopen }) },
         { id: 'new-from-template', testid: 'menu-new-from-template', label: t('template.newScene'), run: () => (ui.templatePicker = { for: 'scene', parent: id }) },
       );
     } else {
@@ -458,8 +454,11 @@
     <span class="total" data-testid="binder-total">{formatNumber(stats.pick(binder.tree.manuscript.counts))}</span>
   {/if}
   <span class="tools">
-    <button title={t('binder.newScene')} aria-label={t('binder.newScene')} data-testid="new-scene" onclick={() => binder.create('doc')}>
-      <Icon name="doc" size={13} /><Icon name="plus" size={9} class="plus" />
+    <button title={comicBook ? t('binder.newComicChapter') : t('binder.newScene')} aria-label={comicBook ? t('binder.newComicChapter') : t('binder.newScene')} data-testid="new-scene" onclick={() => void binder.create('doc', { onopen })}>
+      <Icon name={comicBook ? 'script' : 'doc'} size={13} /><Icon name="plus" size={9} class="plus" />
+    </button>
+    <button title={comicBook ? t('binder.newProseScene') : t('binder.newComicChapter')} aria-label={comicBook ? t('binder.newProseScene') : t('binder.newComicChapter')} data-testid={comicBook ? 'binder-new-prose-scene' : 'binder-new-comic-chapter'} onclick={() => void binder.create('doc', { docType: comicBook ? 'prose' : 'comic', onopen })}>
+      <Icon name={comicBook ? 'doc' : 'script'} size={13} /><Icon name="plus" size={9} class="plus" />
     </button>
     <button title={t('binder.newFolder')} aria-label={t('binder.newFolder')} data-testid="new-folder" onclick={() => binder.create('folder')}>
       <Icon name="folder" size={13} /><Icon name="plus" size={9} class="plus" />

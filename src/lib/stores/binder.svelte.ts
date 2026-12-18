@@ -5,9 +5,11 @@ import { t } from '../i18n';
 import { fileMatchesTitle } from '../naming';
 import { settings } from './settings.svelte';
 import { project } from './project.svelte';
+import { mobile } from '../mobile/hooks.svelte';
 import { assets } from './assets.svelte';
 import { codex } from './codex.svelte';
-import { metaPatchFields, patchTree } from './binderPatch';
+import { buildBinderIndex, metaPatchFields, patchTree } from './binderPatch';
+import { formatTrashDeletedMessage, resolveCreateDocSpec } from './binderComic';
 import { collections } from './collections.svelte';
 import { editorSession } from './editorSession.svelte';
 import {
@@ -25,7 +27,6 @@ import {
   moveDelta,
   subtreeIds,
   type DropPosition,
-  type Located,
   type MoveTarget,
   type Row,
 } from './tree';
@@ -57,22 +58,7 @@ class BinderStore {
     return rows;
   });
 
-  #index = $derived.by(() => {
-    const map = new Map<string, Located>();
-    const tree = this.tree;
-    if (!tree) return map;
-    map.set(tree.manuscript.id, { node: tree.manuscript, parent: null, index: 0, inTrash: false });
-    const walk = (nodes: BinderNode[], parent: BinderNode | null, inTrash: boolean) => {
-      for (let i = 0; i < nodes.length; i++) {
-        const node = nodes[i];
-        map.set(node.id, { node, parent, index: i, inTrash });
-        if (node.children.length) walk(node.children, node, inTrash);
-      }
-    };
-    walk(tree.manuscript.children, tree.manuscript, false);
-    walk(tree.trash, null, true);
-    return map;
-  });
+  #index = $derived.by(() => buildBinderIndex(this.tree));
 
   setTree(tree: BinderTree): void {
     this.tree = tree;
@@ -106,6 +92,7 @@ class BinderStore {
     this.clearMulti();
     this.#metaFailedIds.clear();
     this.#backupFailedMeta.clear();
+    this.#createQueue = Promise.resolve();
   }
 
   clearMulti(): void {
@@ -183,46 +170,71 @@ class BinderStore {
     for (const folder of ancestors(this.tree, id)) this.toggle(folder, true);
   }
 
-  async create(kind: NodeKind): Promise<string | null> {
-    const tree = this.tree;
-    if (!tree) return null;
-    const at = insertionPoint(tree, this.selectedId);
-    const title = kind === 'folder' ? t('binder.untitledFolder') : t('binder.untitledScene');
+  #createQueue: Promise<unknown> = Promise.resolve();
+
+  create(
+    kind: NodeKind,
+    opts?: { docType?: 'prose' | 'comic'; parent?: string | null; onopen?: (id: string) => void },
+  ): Promise<string | null> {
+    const session = project.session;
     const opening = kind === 'doc' ? editorSession.holdInputForCreation() : undefined;
-    return this.#run(async () => {
-      const created = await ipc.nodeCreate(at.parent, kind, title, at.index);
-      this.setTree(created.tree);
-      this.toggle(at.parent, true);
-      if (opening) {
-        if (opening.current()) await this.#openCreatedScene(created.id);
-      } else {
-        await this.select(created.id);
-        this.renamingId = created.id;
-      }
-      return created.id;
-    }).finally(opening?.release);
+    const run = this.#createQueue.then(async () => {
+      try {
+        if (project.busy || session !== project.session || !this.tree) return null;
+        const at = opts?.parent ? { parent: opts.parent, index: null } : insertionPoint(this.tree, this.selectedId);
+        const spec = kind === 'folder' ? { title: t('binder.untitledFolder'), meta: undefined } : resolveCreateDocSpec(project.info, this.tree, opts?.docType);
+        return await this.#run(async () => {
+          if (project.busy || session !== project.session) return null;
+          const created = spec.meta
+            ? await ipc.nodeCreate(at.parent, kind, spec.title, at.index, null, spec.meta)
+            : await ipc.nodeCreate(at.parent, kind, spec.title, at.index);
+          if (project.busy || session !== project.session) return null;
+          this.setTree(created.tree);
+          this.toggle(at.parent, true);
+          if (opening) { if (opening.current()) await this.#openCreatedScene(created.id, opts?.onopen); }
+          else { await this.select(created.id); this.renamingId = created.id; }
+          return created.id;
+        });
+      } finally { opening?.release(); }
+    });
+    this.#createQueue = run.catch(() => {});
+    return run;
   }
 
   insertionParent(): string | null {
     return this.tree ? insertionPoint(this.tree, this.selectedId).parent : null;
   }
 
-  async createFromTemplate(parent: string, template: string): Promise<string | null> {
+  async createFromTemplate(parent: string, template: string, onopen?: (id: string) => void): Promise<string | null> {
     const opening = editorSession.holdInputForCreation();
     return this.#run(async () => {
       const created = await ipc.nodeCreate(parent, 'doc', t('binder.untitledScene'), null, template);
       this.setTree(created.tree);
       this.toggle(parent, true);
-      if (opening.current()) await this.#openCreatedScene(created.id);
+      if (opening.current()) await this.#openCreatedScene(created.id, onopen);
       return created.id;
     }).finally(opening.release);
   }
 
-  async #openCreatedScene(id: string): Promise<void> {
+  async #openCreatedScene(id: string, onopen?: (id: string) => void): Promise<void> {
     await this.select(id, { holdInput: true });
     if (editorSession.activeId !== id || this.selectedId !== id) return;
+    const needsTick = ui.narrowContentsOpen || ui.view !== 'write';
     ui.closeNarrowContents();
     ui.view = 'write';
+    if (needsTick) {
+      await tick();
+      if (ui.view !== 'write' || editorSession.activeId !== id || this.selectedId !== id) return;
+    }
+    const comic = this.find(id)?.node.doc_type === 'comic';
+    if (comic && !mobile.isCompact) {
+      if (!ui.comicFocusBoard?.()) ui.pendingComicBoardFocus = id;
+      return;
+    }
+    if (onopen) {
+      onopen(id);
+      return;
+    }
     await tick();
     if (ui.view === 'write' && editorSession.activeId === id && this.selectedId === id) editorSession.focus();
   }
@@ -470,11 +482,7 @@ class BinderStore {
         editorSession.close(id, { discard: true });
         ui.dismissKey(`trash-undo:${id}`);
       }
-      const n = result.unused_assets.length;
-      const unused = n ? ' ' + (n === 1 ? t('trash.unusedImages1') : t('trash.unusedImages', { count: n })) : '';
-      const k = result.kept.length;
-      const kept = k ? ' ' + (k === 1 ? t('trash.kept1') : t('trash.kept', { count: k })) : '';
-      ui.toast((result.checkpoint ? t('trash.deleted') : t('trash.deletedNoHistory')) + unused + kept, 'info', result.checkpoint ? { ms: 0 } : { key: 'trash-delete' });
+      ui.toast(formatTrashDeletedMessage(result), 'info', result.checkpoint ? { ms: 0 } : { key: 'trash-delete' });
       void assets.load();
       return true;
     } catch (e) {

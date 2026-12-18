@@ -2,7 +2,7 @@
 
 Proyek Kalem terbuat dari file biasa milikmu. Di komputer, proyek tinggal di folder mana saja yang kamu pilih; di Android, Kalem menyimpan bukumu di folder aplikasinya sendiri supaya menulis tetap cepat dan andal secara offline.
 
-Untuk menyimpan salinan offline di luar Kalem, ketuk Simpan cadangan (.zip)… di bagian bawah Isi pada ponsel (atau di menu judul buku pada tablet lanskap). Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk membuka cadangan .zip sebagai salinan baru. File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu.
+Untuk menyimpan salinan offline di luar Kalem, ketuk Cadangan (.zip) di bilah aksi buku di bagian atas Daftar Isi pada ponsel atau tablet potret (atau Simpan cadangan (.zip)… di menu judul buku pada tablet lanskap). Ketuk Semua buku di bilah yang sama untuk kembali ke layar Selamat Datang. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk membuka cadangan .zip sebagai salinan baru, atau ketuk ikon tempat sampah di samping buku lokal yang tidak tersinkron untuk menghapus folder lokalnya secara permanen (snapshot Riwayat lokal yang tersimpan terpisah tetap dipertahankan). File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu.
 
 Pakai Kalem Sync untuk menjaga bukumu tetap sama di setiap komputer dan perangkat Android. Kalem mengenkripsi bukumu sebelum keluar dari perangkat ini. Nyalakan di Pengaturan › Sync, lalu ketuk Unduh di Android untuk buku yang sudah ada di Sync.
 

@@ -13,6 +13,7 @@ pub mod fonts;
 pub mod fs;
 pub mod git;
 pub mod import;
+pub mod lifecycle;
 pub mod model;
 pub mod names;
 pub mod packs;

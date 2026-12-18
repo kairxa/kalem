@@ -76,6 +76,23 @@ pub(crate) fn read_recovery(
         .transpose()
 }
 
+pub fn has_recovery_for_root(
+    fs: &dyn ProjectFs,
+    paths: &SyncPaths,
+    key: &str,
+    project_id: &str,
+) -> Result<bool, StoreError> {
+    let Some(accounts) = super::bindings::accounts(fs, paths) else {
+        return Err(StoreError::Unreadable);
+    };
+    for account in accounts {
+        if read_recovery(fs, paths, &account, key, project_id)?.is_some() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub(crate) fn read_recovery_for_write(
     fs: &dyn ProjectFs,
     paths: &SyncPaths,

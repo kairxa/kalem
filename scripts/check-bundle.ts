@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
 export const STARTUP_LAST = {
-  name: 'Mobile overhaul + Issue #29 Quick Switcher & Multi-Select (lazy QuickSwitcher & BatchBar)',
-  bytes: 1_342_441,
+  name: 'Settings overhaul, Welcome/mobile book delete, and symmetric comic creation (bilingual strings + IPC + Binder/Welcome)',
+  bytes: 1_361_067,
 } as const;
 export const STARTUP_JUMP = 16_384;
 export const PLAIN_STARTUP_BEFORE_M9B = 1_064_846;

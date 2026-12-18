@@ -208,6 +208,22 @@ impl Handle {
         )
     }
 
+    pub fn check_root_deletable(&self, root: &Path, project_id: &str) -> Result<(), IpcError> {
+        let (done, heard) = mpsc::channel();
+        let sent = self.tx.send(Msg::CheckRootDeletable {
+            key: store::root_key(root),
+            project_id: project_id.to_owned(),
+            done,
+        });
+        if sent.is_err() {
+            return Err(kalem_core::Error::Unavailable("Sync is not running right now").into());
+        }
+        match heard.recv_timeout(self.tuning.close) {
+            Ok(result) => result,
+            Err(_) => Err(kalem_core::Error::Unavailable("Sync did not answer in time").into()),
+        }
+    }
+
     #[must_use]
     pub fn paths(&self) -> &SyncPaths {
         &self.paths

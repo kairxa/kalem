@@ -37,7 +37,8 @@
   import { binder } from '../lib/stores/binder.svelte';
   import { codex } from '../lib/stores/codex.svelte';
   import { editorSession } from '../lib/stores/editorSession.svelte';
-  import { besideRoom, deskRoom, hasWideMargin, SETTINGS_SIDE, TEXT_MIN } from '../lib/stores/media.svelte';
+  import { besideRoom, deskRoom, hasWideMargin, settingsSideWidth, TEXT_MIN } from '../lib/stores/media.svelte';
+  import { hasAnyLiveDoc, isComicProject } from '../lib/stores/binderComic';
   import { project } from '../lib/stores/project.svelte';
   import { packs } from '../lib/stores/packs.svelte';
   import { clip, research } from '../lib/stores/research.svelte';
@@ -52,7 +53,10 @@
   let { visible, onExitFocus }: { visible: boolean; onExitFocus?: () => void } = $props();
 
   const activeId = $derived(editorSession.activeId);
-  const bookEmpty = $derived(binder.tree !== null && binder.tree.manuscript.children.length === 0);
+  const comicBook = $derived(isComicProject(project.info));
+  const bookEmpty = $derived(
+    binder.tree !== null && (comicBook ? !hasAnyLiveDoc(binder.tree.manuscript) : binder.tree.manuscript.children.length === 0),
+  );
   let writing = $state(false);
 
   $effect(() => {
@@ -318,7 +322,7 @@
   });
   const tight = $derived(fullW > 0 && fullW - 48 - (48 + 236) < TEXT_MIN);
   const beside = $derived(visible && ui.settingsOpen && !mobile.isCompact);
-  const sideW = $derived(beside && besideRoom.matches ? Math.max(0, Math.min(SETTINGS_SIDE, winW) - asideW) : 0);
+  const sideW = $derived(beside && besideRoom.matches ? Math.max(0, Math.min(settingsSideWidth(winW), winW) - asideW) : 0);
   const makeRoom = $derived(sideW > 0 && fullW - sideW - 48 >= TEXT_MIN);
   $effect(() => {
     deskRoom.tight = tight;
@@ -518,16 +522,16 @@
   {#if !activeId && !ui.templatePicker && !ui.compileOpen && !clip.open && !ui.importOpen && visible}
     {#if bookEmpty || writing}
       <div class="empty book" data-testid="editor-empty-book">
-        <h1 class="empty-h">{t('editor.emptyBook')}</h1>
+        <h1 class="empty-h">{comicBook ? t('editor.emptyBookComic') : t('editor.emptyBook')}</h1>
         <div class="starts">
-          <button class="start first" data-testid="empty-write-first" disabled={writing} onclick={writeFirst}>{t('editor.writeFirst')}</button>
+          <button class="start first" data-testid="empty-write-first" disabled={writing} onclick={writeFirst}>{comicBook ? t('editor.writeFirstComic') : t('editor.writeFirst')}</button>
           <button class="start" data-testid="empty-plan-first" onclick={() => (ui.view = 'plan')}>{t('editor.planFirst')}</button>
         </div>
         <button class="guide" data-testid="empty-guide" onclick={openGuide} disabled={project.busy}>{t('welcome.guide')}</button>
       </div>
     {:else}
-      {@const emptyText = t('editor.empty')}
-      {@const createText = t('editor.emptyCreate')}
+      {@const emptyText = comicBook ? t('editor.emptyComic') : t('editor.empty')}
+      {@const createText = comicBook ? t('editor.emptyCreateComic') : t('editor.emptyCreate')}
       {@const createAt = emptyText.indexOf(createText)}
       <h1 class="empty" data-testid="editor-empty">
         {#if createAt >= 0}

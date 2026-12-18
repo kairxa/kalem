@@ -17,7 +17,43 @@ use durable::{kind_of, write, write_confirmed, write_pointer};
 mod recovery;
 #[cfg(test)]
 mod timing_tests;
-pub use recovery::ProjectSeal;
+pub use recovery::{ProjectSeal, has_recovery_for_root};
+
+pub fn check_root_unbound_static(
+    fs: &dyn ProjectFs,
+    paths: &SyncPaths,
+    key: &str,
+    project_id: &str,
+    current_account: Option<&str>,
+) -> Result<(), kalem_core::IpcError> {
+    match lookup_key(fs, paths, key, current_account) {
+        Lookup::Unbound => {}
+        Lookup::Bound(_) => {
+            return Err(kalem_core::Error::Invalid(
+                "This book is linked to Kalem Sync and cannot be deleted from this device yet."
+                    .into(),
+            )
+            .into());
+        }
+        Lookup::Unknown => {
+            return Err(kalem_core::Error::Unavailable(
+                "Sync bindings could not be checked right now",
+            )
+            .into());
+        }
+    }
+    match has_recovery_for_root(fs, paths, key, project_id) {
+        Ok(false) => Ok(()),
+        Ok(true) => Err(kalem_core::Error::Invalid(
+            "This book has pending Kalem Sync recovery state and cannot be deleted yet.".into(),
+        )
+        .into()),
+        Err(_) => Err(kalem_core::Error::Unavailable(
+            "Sync recovery state could not be checked right now",
+        )
+        .into()),
+    }
+}
 pub(super) use recovery::{
     Recovery, RecoveryTarget, finish_recovery, read_recovery, read_recovery_for_write,
     recovery_move, save_recovery,

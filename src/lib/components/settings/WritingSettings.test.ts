@@ -196,6 +196,37 @@ describe('sliders, paragraphs and reset', () => {
     expect(root().getPropertyValue('--prose-size')).toBe('18px');
     expect(radio('book').checked).toBe(true);
   });
+
+  it('reset typography offers in-sheet Undo, restores all five fields, and clears Undo on subsequent edit', async () => {
+    settings.set('editorFont', 'plex-sans');
+    settings.set('editorSize', 22);
+    settings.set('editorLeading', 1.9);
+    settings.set('editorWidth', 760);
+    settings.set('paragraphStyle', 'spaced');
+    render(WritingSettings);
+    const reset = screen.getByTestId('settings-typography-reset');
+    expect(reset.getAttribute('aria-disabled')).toBe('false');
+    await fireEvent.click(reset);
+    await tick();
+    expect(reset.getAttribute('aria-disabled')).toBe('true');
+    const undo = screen.getByTestId('settings-typography-undo');
+    expect(document.activeElement).toBe(undo);
+    await fireEvent.click(undo);
+    await tick();
+    expect(settings.editorFont).toBe('plex-sans');
+    expect(settings.editorSize).toBe(22);
+    expect(settings.editorLeading).toBe(1.9);
+    expect(settings.editorWidth).toBe(760);
+    expect(settings.paragraphStyle).toBe('spaced');
+    expect(screen.queryByTestId('settings-typography-undo')).toBeNull();
+
+    await fireEvent.click(reset);
+    await tick();
+    expect(screen.getByTestId('settings-typography-undo')).toBeTruthy();
+    settings.set('editorSize', 20);
+    await tick();
+    expect(screen.queryByTestId('settings-typography-undo')).toBeNull();
+  });
 });
 
 describe('formatting marks (M5a #3)', () => {

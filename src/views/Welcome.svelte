@@ -1,13 +1,16 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { open } from '../lib/ipc/dialog';
+  import { ipc, type RecentProject } from '../lib/ipc';
   import type { ProjectTemplate } from '../lib/ipc/types/ProjectTemplate';
   import { getLocale, t } from '../lib/i18n';
   import { formatDate } from '../lib/i18n/dates';
   import { folderName, joinPath } from '../lib/paths';
-  import { isMobileOs } from '../lib/platform';
+  import { isMobileOs, os } from '../lib/platform';
   import { project } from '../lib/stores/project.svelte';
   import { formatNumber } from '../lib/stores/stats.svelte';
   import { ui } from '../lib/stores/ui.svelte';
+  import Icon from '../lib/components/ui/Icon.svelte';
   import AlphaNote from '../lib/update/AlphaNote.svelte';
   import { update } from '../lib/update/update.svelte';
 
@@ -16,6 +19,50 @@
   let template = $state<ProjectTemplate>('novel');
   let novelBtn = $state<HTMLButtonElement | null>(null);
   let comicBtn = $state<HTMLButtonElement | null>(null);
+  let recentBusyPath = $state<string | null>(null);
+
+  function focusAfterRecentChange(prevIndex: number): void {
+    void tick().then(() => {
+      const items = document.querySelectorAll<HTMLElement>('[data-testid="recent-item"]');
+      const next = items[Math.min(prevIndex, items.length - 1)];
+      if (next) next.focus();
+      else document.querySelector<HTMLElement>('[data-testid="welcome-title"]')?.focus();
+    });
+  }
+
+  async function removeRecentRow(item: RecentProject, index: number): Promise<void> {
+    if (project.busy || recentBusyPath) return;
+    recentBusyPath = item.path;
+    try {
+      if (await project.removeRecent(item.path)) {
+        focusAfterRecentChange(index);
+      }
+    } finally {
+      recentBusyPath = null;
+    }
+  }
+
+  async function requestDeleteBook(item: RecentProject, index: number): Promise<void> {
+    if (project.busy || recentBusyPath) return;
+    recentBusyPath = item.path;
+    try {
+      const preflight = await ipc.projectDeletePreflight(item.path);
+      ui.confirm = {
+        title: t('welcome.deleteBookTitle', { title: preflight.title }),
+        items: [{ id: item.path, kind: 'folder', title: preflight.title, icon: 'book', tint: 'var(--akari)' }],
+        more: 0,
+        note: t('welcome.deleteBookNote'),
+        ok: t('welcome.deleteBookConfirm'),
+        tone: 'danger',
+        run: () => project.deleteLocalProject(item.path, preflight.token),
+        afterRun: () => focusAfterRecentChange(index),
+      };
+    } catch (e) {
+      ui.report(e);
+    } finally {
+      recentBusyPath = null;
+    }
+  }
 
   function onTemplateKeydown(e: KeyboardEvent) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
@@ -194,14 +241,47 @@
     <h2 class="label-caps">{t('welcome.recent')}</h2>
     {#if project.recent.length}
       <ul data-testid="recent-list">
-        {#each project.recent as item (item.path)}
-          <li>
-            <button data-testid="recent-item" title={item.path} disabled={project.busy} onclick={async () => (await project.open(item.path)) && void update.markNoteSeen()}>
+        {#each project.recent as item, idx (item.path)}
+          {@const canDeleteLocal = os === 'android' && item.deletable}
+          <li class="recent-row" data-testid="recent-row">
+            <button
+              type="button"
+              class="recent-open"
+              data-testid="recent-item"
+              title={item.path}
+              disabled={project.busy || recentBusyPath === item.path}
+              onclick={async () => (await project.open(item.path)) && void update.markNoteSeen()}
+            >
               <span class="rt">{item.title}</span>
               <span class="rd">{when(item.opened_at)}</span>
               <span class="rchev" aria-hidden="true">›</span>
               <span class="rp">{item.path}</span>
             </button>
+            {#if canDeleteLocal}
+              <button
+                type="button"
+                class="recent-act danger"
+                data-testid="recent-delete"
+                title={t('welcome.deleteBook', { title: item.title })}
+                aria-label={t('welcome.deleteBook', { title: item.title })}
+                disabled={project.busy || recentBusyPath !== null}
+                onclick={() => void requestDeleteBook(item, idx)}
+              >
+                <Icon name="trash" size={14} />
+              </button>
+            {:else if os !== 'android'}
+              <button
+                type="button"
+                class="recent-act"
+                data-testid="recent-remove"
+                title={t('welcome.removeRecent', { title: item.title })}
+                aria-label={t('welcome.removeRecent', { title: item.title })}
+                disabled={project.busy || recentBusyPath !== null}
+                onclick={() => void removeRecentRow(item, idx)}
+              >
+                <Icon name="close" size={13} />
+              </button>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -268,9 +348,10 @@
     font-size: 16px;
     outline: none;
   }
-  input:focus {
-    border-color: color-mix(in oklch, var(--akari) 60%, transparent);
-    box-shadow: 0 0 0 calc(var(--focus-ring-width, 1px) - 1px) var(--focus-ring);
+  input:focus-visible {
+    border-color: color-mix(in oklch, var(--akari) 60%, var(--line));
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 1px;
   }
   input::placeholder {
     color: var(--ink-3);
@@ -456,8 +537,22 @@
     flex-direction: column;
     gap: 6px;
   }
-  li button {
+  .recent-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+    background: var(--bg-drawer);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    transition: border-color 0.15s;
+  }
+  .recent-row:hover {
+    border-color: var(--line);
+  }
+  .recent-open {
     width: 100%;
+    min-width: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
@@ -465,16 +560,30 @@
     text-align: left;
     padding: 10px 12px;
     margin: 0;
-    background: var(--bg-drawer);
-    border: 1px solid var(--line-soft);
-    border-radius: var(--radius-card);
-    transition:
-      background-color 0.15s,
-      border-color 0.15s;
+    background: transparent;
+    border: 0;
+    transition: background-color 0.15s;
   }
-  li button:hover:not(:disabled) {
+  .recent-open:hover:not(:disabled) {
     background: var(--bg-raise);
-    border-color: var(--line);
+  }
+  .recent-act {
+    min-width: 38px;
+    min-height: 44px;
+    padding: 0 10px;
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+    border-left: 1px solid var(--line-soft);
+    background: transparent;
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .recent-act:hover:not(:disabled) {
+    background: var(--bg-raise);
+    color: var(--ink);
+  }
+  .recent-act.danger:hover:not(:disabled) {
+    color: var(--shu);
   }
   .rt {
     font-family: var(--serif);
@@ -498,7 +607,7 @@
       color 0.15s,
       transform 0.15s var(--ease);
   }
-  li button:hover:not(:disabled) .rchev {
+  .recent-open:hover:not(:disabled) .rchev {
     color: var(--ink-2);
     transform: translateX(2px);
   }
@@ -519,8 +628,11 @@
     .welcome {
       padding: 32px 16px;
     }
-    li button {
+    .recent-open {
       padding: 10px 10px;
+    }
+    .recent-act {
+      min-width: 44px;
     }
   }
   @media (max-width: 390px) {

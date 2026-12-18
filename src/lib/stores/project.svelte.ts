@@ -1,7 +1,7 @@
 import type { ProjectOpenContext } from '../ipc/types/ProjectOpenContext';
 import { tick } from 'svelte';
 import { ipc, onOpenProgress, type BookPatch, type FieldDef, type ImportKind, type ImportResult, type PlotConfig, type PlotlineDef, type ProjectInfo, type ProjectSnapshot, type RecentProject, type OpenProgress, type StartupProject, type Targets, type CodexKindMove, type CodexKindPatch, type Ink } from '../ipc';
-import { firstManuscriptDoc } from '../app/navigation';
+import { openInitialMobileDoc, openStarterManuscriptDoc } from './binderComic';
 import { mobile } from '../mobile/hooks.svelte';
 import { assets } from './assets.svelte';
 import { binder } from './binder.svelte';
@@ -65,6 +65,7 @@ class ProjectStore {
     for (const hook of this.#sessionHooks) hook();
   }
   recent = $state.raw<RecentProject[]>([]);
+  #recentSeq = 0;
   starting = $state(true);
   busy = $state(false);
   #backupPending = false;
@@ -75,15 +76,61 @@ class ProjectStore {
   openPhase = $state<'idle' | 'opening' | 'slow'>('idle');
 
   async loadRecent(): Promise<void> {
+    const seq = ++this.#recentSeq;
     try {
-      this.recent = (await ipc.recentProjects()) ?? [];
+      const list = (await ipc.recentProjects()) ?? [];
+      if (seq === this.#recentSeq) this.recent = list;
     } catch (e) {
       ui.report(e);
     }
   }
 
-  create(path: string, title: string, template?: ProjectTemplate | null): Promise<boolean> {
-    return this.#load(() => ipc.projectCreate(path, title, template ?? null, template === 'comic' ? getLocale() : null));
+  async removeRecent(path: string): Promise<boolean> {
+    if (this.busy || this.#backupPending) return false;
+    const seq = ++this.#recentSeq;
+    try {
+      const list = (await ipc.recentRemove(path)) ?? [];
+      if (seq === this.#recentSeq) this.recent = list;
+      return true;
+    } catch (e) { ui.report(e); return false; }
+  }
+
+  async deleteLocalProject(path: string, token: string): Promise<boolean> {
+    if (this.busy || this.#backupPending) return false;
+    const seq = ++this.#recentSeq;
+    this.busy = true;
+    try {
+      const list = (await ipc.projectDeleteLocal(path, token)) ?? [];
+      if (seq === this.#recentSeq) this.recent = list;
+      return true;
+    } catch (e) { ui.report(e); return false; }
+    finally { this.busy = false; }
+  }
+
+  #starterDeps() {
+    return {
+      session: this.session,
+      getSession: () => this.session,
+      navSeq: ui.viewSeq,
+      getNavSeq: () => ui.viewSeq,
+      getView: () => ui.view,
+      isCompact: () => mobile.isCompact,
+      isBlocked: () => mobile.contentsOpen || mobile.marginOpen || ui.settingsOpen,
+      tree: binder.tree,
+      findNode: (id: string) => binder.find(id),
+      setSelected: (id: string) => { binder.selectedId = id; },
+      getActiveId: () => editorSession.activeId,
+      openDoc: (id: string, opts: { shouldApply: () => boolean }) => editorSession.open(id, opts),
+      focusEditor: () => editorSession.focus(),
+      focusComicBoard: (id: string) => { if (!ui.comicFocusBoard?.()) ui.pendingComicBoardFocus = id; },
+    };
+  }
+
+  async create(path: string, title: string, template?: ProjectTemplate | null): Promise<boolean> {
+    const ok = await this.#load(() => ipc.projectCreate(path, title, template ?? null, template === 'comic' ? getLocale() : null));
+    if (!ok) return false;
+    await openStarterManuscriptDoc(this.#starterDeps());
+    return true;
   }
 
   async openGuide(lang: string): Promise<boolean> {
@@ -412,6 +459,7 @@ class ProjectStore {
     ui.plotSub = 'plot';
     ui.codexReturnId = null;
     ui.codexReturn = false;
+    ui.pendingComicBoardFocus = null;
     ui.thesaurusPopover = null;
     ui.grammarPopover = null;
   }
@@ -440,40 +488,11 @@ class ProjectStore {
 
   async #autoOpenMobileScene(): Promise<void> {
     if (!mobile.isCompact || !this.info) return;
-    const session = this.session;
-    const navSeq = ui.viewSeq;
-    const canApply = (id?: string) => {
-      if (
-        this.session !== session ||
-        ui.viewSeq !== navSeq ||
-        !mobile.isCompact ||
-        ui.view !== 'write' ||
-        editorSession.activeId ||
-        mobile.contentsOpen ||
-        mobile.marginOpen ||
-        ui.settingsOpen
-      ) {
-        return false;
-      }
-      if (!id) return true;
-      const live = binder.find(id);
-      return !!live && !live.inTrash && live.node.kind === 'doc';
-    };
-    if (!canApply()) return;
-    const saved = settings.lastScene(this.info.id);
-    const savedHit = saved ? binder.find(saved) : null;
-    const target =
-      savedHit && !savedHit.inTrash && savedHit.node.kind === 'doc'
-        ? saved
-        : firstManuscriptDoc(binder.tree?.manuscript);
-    if (!target) {
-      mobile.openContents('manuscript');
-      return;
-    }
-    await editorSession.open(target, { shouldApply: () => canApply(target) });
-    if (this.session === session && editorSession.activeId === target) {
-      binder.selectedId = target;
-    }
+    await openInitialMobileDoc({
+      ...this.#starterDeps(),
+      savedId: settings.lastScene(this.info.id),
+      openContents: () => mobile.openContents('manuscript'),
+    });
   }
 
   #adopt(snapshot: ProjectSnapshot): void {

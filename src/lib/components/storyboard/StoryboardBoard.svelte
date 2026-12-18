@@ -67,15 +67,15 @@
         return false;
       }
       const idx = storyboardStore.selectedBlock ?? 0;
-      const btn = boardEl.querySelector<HTMLButtonElement>(`[data-testid="storyboard-card-${idx}"] .card-select`);
-      if (btn) {
-        btn.focus({ preventScroll: true });
-      } else {
-        boardEl.focus({ preventScroll: true });
-      }
-      return true;
+      const target = boardEl.querySelector<HTMLButtonElement>(`[data-testid="storyboard-card-${idx}"] .card-select`) ?? boardEl;
+      target.focus({ preventScroll: true });
+      const active = document.activeElement;
+      return active === target || (!!active && boardEl.contains(active));
     };
     ui.comicFocusBoard = focusBoard;
+    if (ui.pendingComicBoardFocus === docId && focusBoard()) {
+      ui.pendingComicBoardFocus = null;
+    }
     return () => {
       if (ui.comicFocusBoard === focusBoard) ui.comicFocusBoard = null;
     };

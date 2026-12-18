@@ -66,13 +66,35 @@ async function openInspectorMenu(page: Page, testid: string): Promise<void> {
 }
 
 test.describe('Storyboard M3 desktop workbench', () => {
-  test('creates a comic project, shows badges, and switches prose <-> comic live', async ({ page }) => {
-    const u = await createComicProject(page, 'Rain Manga');
+  test('creates a comic project, auto-opens Chapter 1, creates comic chapter & prose scene symmetrically', async ({ page }) => {
+    await page.goto('/');
+    const u = ui(page);
+    await expect(u.welcome).toBeVisible();
+    await page.getByTestId('welcome-template-comic').click();
+    await u.welcomeTitle.fill('Rain Manga');
+    await mock.dialog(page, '/home/writer/kalem-projects');
+    await u.welcomeCreate.click();
+    await expect(u.write).toBeVisible();
+    await expect(page.getByTestId('storyboard-bar')).toBeVisible();
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
     await expect(page.getByTestId('binder-comic-badge')).toHaveCount(1);
     await expect(page.getByTestId('storyboard-page-meter')).toBeVisible();
 
+    await page.getByTestId('new-scene').click();
+    await expect(page.getByTestId('binder-comic-badge')).toHaveCount(2);
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+
+    await page.getByTestId('binder-new-prose-scene').click();
+    await expect(page.getByTestId('storyboard-bar')).toHaveCount(0);
+    await expect(page.getByTestId('binder-comic-badge')).toHaveCount(2);
+
     await u.spineRoom('board').click();
-    await expect(page.getByTestId('card-comic')).toHaveCount(1);
+    await expect(page.getByTestId('card-comic')).toHaveCount(2);
+
+    await page.getByTestId('new-scene').click();
+    await expect(u.write).toBeVisible();
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+    await expect(page.getByTestId('binder-comic-badge')).toHaveCount(3);
 
     await openSample(page);
     await mock.externalMetaEdit(page, (await mock.findId(page, 'Kai Returns'))!, { type: 'vn' });

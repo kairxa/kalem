@@ -2,7 +2,7 @@
 
 Think of Contents as a stack of index cards. Each chapter is a folder, and each scene is one card inside it. A scene can be a full chapter, a single moment, or a rough note you will shape later.
 
-To make one, use the New scene and New folder buttons beside Manuscript at the top of Contents. A chapter's menu has New scene too. Kalem names the scene for you and opens it in Write, so you can start typing right away.
+To make one, use the New scene (or New comic chapter in a comic project) and New folder buttons beside Manuscript at the top of Contents; the button right beside it creates the opposite kind (a comic chapter in a novel, or a prose scene in a comic). A chapter's menu has both too. Kalem names the new document for you and opens it in Write, so you can start right away.
 
 To move one, drag it where you want it. Drop a scene into another chapter, or drag chapters into a new order. Your text goes with it, and nothing else changes. Press Ctrl+P (⌘P on Mac) any time to jump straight to a scene, Codex entry, or command, or Shift+Click / Ctrl+Click several scenes in Contents or Outliner to change their status, label, folder, or Trash state together.
 

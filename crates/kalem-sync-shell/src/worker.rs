@@ -263,6 +263,16 @@ pub enum Msg {
         book: Option<(String, String)>,
         folder: String,
     },
+    FetchBookReserved {
+        book: Option<(String, String)>,
+        folder: String,
+        reservation: Option<kalem_core::lifecycle::RootReservation>,
+    },
+    CheckRootDeletable {
+        key: String,
+        project_id: String,
+        done: Sender<Result<(), IpcError>>,
+    },
     #[cfg_attr(not(test), allow(dead_code))]
     SignedIn {
         account: String,

@@ -97,4 +97,19 @@ test.describe('Android .zip project backup export & restore', () => {
       await expect(page.getByTestId('toast').last()).toContainText('tidak terenkripsi');
     });
   });
+
+  test('pinned Contents book bar exposes All books and Android Welcome deletes local book with confirmation', async ({ page }) => {
+    await openMobileSample(page);
+    await openMobileContents(page);
+    await expect(page.getByTestId('mobile-book-bar')).toBeVisible();
+    await expect(page.getByTestId('mobile-contents-book-title')).toContainText('The Lantern Ferry');
+    await page.getByTestId('project-close').click();
+    await expect(page.getByTestId('welcome')).toBeVisible();
+    await expect(page.getByTestId('recent-delete')).toHaveCount(1);
+    await page.getByTestId('recent-delete').first().click();
+    await expect(page.getByTestId('confirm-sheet')).toBeVisible();
+    await expect(page.getByTestId('confirm-note')).toContainText('Local History');
+    await page.getByTestId('confirm-ok').click();
+    await expect(page.getByTestId('recent-row')).toHaveCount(0);
+  });
 });

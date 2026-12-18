@@ -26,7 +26,14 @@ export const deskRoom = $state<{ tight: boolean; column: number | null; settings
 
 export const besideRoom = new MediaState('(min-width: 900px)', true);
 export const aiDockedRoom = new MediaState('(min-width: 1020px)', true);
+export const settingsRailRoom = new MediaState('(min-width: 1400px)', false);
 export const wideHeader = new MediaState('(min-width: 760px)', true);
-export const SETTINGS_SIDE = 380;
+const SETTINGS_SIDE = 380;
+const SETTINGS_WIDE = 560;
+
+export function settingsSideWidth(winW: number): number {
+  if (mobile.isCompact || winW <= 480) return winW;
+  return winW >= 1400 ? SETTINGS_WIDE : SETTINGS_SIDE;
+}
 
 export const TEXT_MIN = 420;

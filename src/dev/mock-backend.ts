@@ -613,7 +613,7 @@ const MUTATING = new Set([
   'project_storyboard_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_drawing_folder', 'storyboard_export_drawing_page', 'storyboard_share_drawing_page', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_drawing_folder', 'storyboard_export_drawing_page', 'storyboard_share_drawing_page', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'recent_remove', 'project_delete_preflight', 'project_delete_local', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1041,6 +1041,7 @@ const PERF_CODEX_HITS: SeedEntry[] = [
 export class MockBackend {
   readonly projects = new Map<string, MockProject>();
   recents: RecentProject[] = [];
+  private deleteTokens = new Map<string, { path: string; title: string }>();
   reopen: MockReopen = { last: null, trying: null };
   open: MockProject | null = null;
   calls: CallRecord[] = [];
@@ -1244,18 +1245,18 @@ export class MockBackend {
       const last = p.history?.versions[p.history.versions.length - 1];
       if (last) last.state = clone(this.stateOf(p)) as unknown as ProjectState;
     }
-    this.recents = seed === 'empty' ? [] : [{ path: SAMPLE_ROOT, title: SAMPLE_TITLE, opened_at: SAMPLE_OPENED_AT }];
+    this.recents = seed === 'empty' ? [] : [{ path: SAMPLE_ROOT, title: SAMPLE_TITLE, opened_at: SAMPLE_OPENED_AT, deletable: false }];
     if (seed === 'plot-empty' || seed === 'plan-empty') {
       this.projects.clear();
       const e = this.newProject(PLOT_EMPTY_ROOT, PLOT_EMPTY_TITLE);
       e.rustStyle = true;
       e.nodes.get(e.rootId)!.rust = true;
-      this.recents = [{ path: PLOT_EMPTY_ROOT, title: e.info.title, opened_at: SAMPLE_OPENED_AT }];
+      this.recents = [{ path: PLOT_EMPTY_ROOT, title: e.info.title, opened_at: SAMPLE_OPENED_AT, deletable: false }];
     }
     if (seed === 'contract') {
       if (!this.fixtures.contract) throw new Error('the contract seed needs fixtures.contract (collections.json)');
       const f = this.seedFixture(this.fixtures.contract, CONTRACT_ROOT);
-      this.recents.unshift({ path: CONTRACT_ROOT, title: f.info.title, opened_at: SAMPLE_OPENED_AT });
+      this.recents.unshift({ path: CONTRACT_ROOT, title: f.info.title, opened_at: SAMPLE_OPENED_AT, deletable: false });
     }
     if (config.sampleLang) localiseSample(this.projects.values(), this.recents, config.sampleLang);
     this.onResetHook?.(config);
@@ -1494,7 +1495,13 @@ export class MockBackend {
         return { kind: 'restored', snapshot: makeCopy() };
       }
       case 'recent_projects':
-        return this.recents.filter((r) => this.projects.has(r.path));
+        return this.listRecentProjects();
+      case 'recent_remove':
+        return this.recentRemove(s('path'));
+      case 'project_delete_preflight':
+        return this.projectDeletePreflight(s('path'));
+      case 'project_delete_local':
+        return this.projectDeleteLocal(s('path'), s('token'));
       case 'project_startup':
         return this.projectStartup();
       case 'project_startup_done':
@@ -4748,10 +4755,71 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     return answer(last, 'open');
   }
 
+  private isAndroidEnv(): boolean {
+    if (typeof document !== 'undefined' && document.documentElement.dataset.platform === 'android') return true;
+    const g = globalThis as unknown as Record<string, unknown>;
+    if (g.__KALEM_OS === 'android') return true;
+    return false;
+  }
+
+  private isGuidePath(path: string): boolean {
+    return path.startsWith('/mock/guide') || path.includes('/guide-');
+  }
+
+  private listRecentProjects(): RecentProject[] {
+    const android = this.isAndroidEnv();
+    return this.recents
+      .filter((r) => this.projects.has(r.path))
+      .map((r) => ({ ...r, deletable: android && !this.isGuidePath(r.path) }));
+  }
+
+  private recentRemove(path: string): RecentProject[] {
+    if (this.isAndroidEnv() && !this.isGuidePath(path) && this.projects.has(path)) {
+      throw err('invalid', 'local Android books must be deleted instead of removed from recents');
+    }
+    this.recents = this.recents.filter((r) => r.path !== path);
+    if (this.reopen.last === path) this.reopen.last = null;
+    if (this.reopen.trying === path) this.reopen.trying = null;
+    return this.listRecentProjects();
+  }
+
+  private projectDeletePreflight(path: string): { token: string; title: string } {
+    if (!this.isAndroidEnv()) {
+      throw err('invalid', 'local book deletion is only available on mobile');
+    }
+    if (!path || this.isGuidePath(path)) {
+      throw err('invalid', 'the built-in guide cannot be deleted');
+    }
+    const p = this.projects.get(path);
+    if (!p) throw err('not_found', 'the book was not found');
+    if (this.open?.root === path) throw err('busy', 'close the book before deleting it');
+    const token = `tok-${(++this.clock).toString(16)}`;
+    this.deleteTokens.set(token, { path, title: p.info.title });
+    return { token, title: p.info.title };
+  }
+
+  private projectDeleteLocal(path: string, token: string): RecentProject[] {
+    if (!this.isAndroidEnv()) {
+      throw err('invalid', 'local book deletion is only available on mobile');
+    }
+    const entry = this.deleteTokens.get(token);
+    if (!entry || entry.path !== path) {
+      throw err('invalid', 'delete confirmation has expired; try again');
+    }
+    this.deleteTokens.delete(token);
+    if (this.open?.root === path) throw err('busy', 'close the book before deleting it');
+    if (!this.projects.has(path)) throw err('not_found', 'the book was not found');
+    this.projects.delete(path);
+    this.recents = this.recents.filter((r) => r.path !== path);
+    if (this.reopen.last === path) this.reopen.last = null;
+    if (this.reopen.trying === path) this.reopen.trying = null;
+    return this.listRecentProjects();
+  }
+
   private touchRecent(p: MockProject): void {
     this.reopen = { last: p.root, trying: this.reopen.trying === p.root ? p.root : null };
     this.recents = this.recents.filter((r) => r.path !== p.root);
-    this.recents.unshift({ path: p.root, title: p.info.title, opened_at: this.stamp() });
+    this.recents.unshift({ path: p.root, title: p.info.title, opened_at: this.stamp(), deletable: false });
     this.recents = this.recents.slice(0, 10);
   }
 
@@ -4803,8 +4871,13 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       if (!explicitDocType && inherited === 'comic') {
         n.type = 'comic';
       }
-      if (n.type?.trim() === 'comic' && (!meta || !('compile' in meta))) {
-        this.setCompileFlag(n, true);
+      if (n.type?.trim() === 'comic') {
+        if (!meta || !('compile' in meta)) {
+          this.setCompileFlag(n, true);
+        }
+        if (template === null) {
+          n.body = '## Page\n\n### Panel\n\n';
+        }
       }
     }
     return { id: n.id, tree: this.tree(p) };
@@ -6959,7 +7032,7 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       this.trashIn(p, n.id);
     }
     this.setCollectionsText(p, fx.collections_yaml);
-    this.recents.unshift({ path: root, title: p.info.title, opened_at: SAMPLE_OPENED_AT });
+    this.recents.unshift({ path: root, title: p.info.title, opened_at: SAMPLE_OPENED_AT, deletable: false });
     return p;
   }
 
@@ -7111,7 +7184,7 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     if (paths.some((x) => x.startsWith('templates/'))) p.templates = Object.fromEntries(templates.map((x) => [x.slice('templates/'.length), files[x]]));
     if (files['collections.yaml'] !== undefined) this.setCollectionsText(p, files['collections.yaml']);
     if (files['.kalem/names-shortlist.yaml'] !== undefined) p.shortlist = files['.kalem/names-shortlist.yaml'];
-    this.recents.unshift({ path: root, title: p.info.title, opened_at: SAMPLE_OPENED_AT });
+    this.recents.unshift({ path: root, title: p.info.title, opened_at: SAMPLE_OPENED_AT, deletable: false });
     return p;
   }
 

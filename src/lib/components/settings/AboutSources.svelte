@@ -1,11 +1,11 @@
 <script lang="ts" module>
   const BUNDLED_WORDLIST_SOURCES = [
-    { id: 'eff-long-wordlist', title: 'EFF Long Wordlist', licence: 'CC-BY-3.0', url: 'https://www.eff.org/dice' },
+    { id: 'eff-long-wordlist', title: 'EFF Long Wordlist', licence: 'CC-BY-3.0', urls: ['https://www.eff.org/dice'] },
     {
       id: 'opus-opensubtitles-2024-id',
       title: 'OpenSubtitles 2024 Indonesian word frequency (OPUS / @zxcvbn-ts/language-id)',
       licence: 'ODC-BY-1.0',
-      url: 'https://opus.nlpl.eu/ · https://www.opensubtitles.org/',
+      urls: ['https://opus.nlpl.eu/', 'https://www.opensubtitles.org/'],
     },
   ] as const;
 
@@ -25,7 +25,6 @@
   ] as const;
 
   const ITCH_URL = 'https://kairxa.itch.io/kalem';
-
   const COPYRIGHT_HOLDER = 'Putra Tanzil';
   const LICENCE_URL = 'https://www.gnu.org/licenses/gpl-3.0.html';
 </script>
@@ -34,18 +33,22 @@
   import { onMount } from 'svelte';
   import { t } from '../../i18n';
   import { ipc, type NameSource } from '../../ipc';
+  import { isMobileOs } from '../../platform';
   import { cultureName } from '../names/names';
   import { update } from '../../update/update.svelte';
   import { ui } from '../../stores/ui.svelte';
+  import Icon from '../ui/Icon.svelte';
 
   let { edition = null }: { edition?: Promise<string> | null } = $props();
   const status = $derived(update.status);
   let withAi = $state<string | null>(null);
   $effect(() => {
-    if (edition) void edition.then(
-      (s) => (withAi = s),
-      (e: unknown) => ui.report(e),
-    );
+    if (edition) {
+      void edition.then(
+        (s) => (withAi = s),
+        (e: unknown) => ui.report(e),
+      );
+    }
   });
 
   const uid = $props.id();
@@ -61,6 +64,15 @@
       },
     );
   });
+
+  async function copyUrl(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      ui.toast(t('settings.urlCopied', { url }), 'info', { key: 'about-url-copy' });
+    } catch (e) {
+      ui.report(e);
+    }
+  }
 </script>
 
 <section class="group" aria-labelledby="{uid}-about" data-testid="settings-about">
@@ -75,8 +87,23 @@
     </p>
     {#if status.channel === 'alpha'}<p class="hint backup">{t('about.backup')}</p>{/if}
   {/if}
-  <p class="hint pay" data-testid="about-pay">{t('about.pay')} <span class="url">{ITCH_URL}</span></p>
+  {#if !isMobileOs()}
+    <p class="hint pay" data-testid="about-pay">
+      {t('about.pay')}
+      <button
+        type="button"
+        class="url-copy"
+        title={t('settings.copyUrl', { url: ITCH_URL })}
+        aria-label={t('settings.copyUrl', { url: ITCH_URL })}
+        data-testid="about-pay-copy"
+        onclick={() => void copyUrl(ITCH_URL)}
+      >
+        {ITCH_URL}
+      </button>
+    </p>
+  {/if}
   <button
+    type="button"
     class="report"
     data-testid="about-report"
     aria-haspopup="dialog"
@@ -92,59 +119,105 @@
       });
     }}>{t('report.open')}</button
   >
-  <h4 id="{uid}-licence">{t('about.licenceTitle')}</h4>
-  <p class="hint licence" data-testid="about-licence">{t('about.licence', { holder: COPYRIGHT_HOLDER })} <span class="url">{LICENCE_URL}</span></p>
-  <p class="hint licence" data-testid="about-trademark">{t('about.trademark', { holder: COPYRIGHT_HOLDER })}</p>
-  <h4 id="{uid}-src">{t('settings.sources')}</h4>
-  <p class="hint">{t('settings.sourcesHint')}</p>
 
-  <h5>{t('settings.sourcesNames')}</h5>
-  {#if failed}
-    <p class="hint">{t('settings.sourcesNone')}</p>
-  {:else if sources}
-    <ul aria-label={t('settings.sourcesNames')}>
-      {#each sources as s (s.id)}
-        <li data-testid="about-source" data-source-id={s.id}>
-          <span class="title">{s.title}</span>
-          <span class="meta">{t('settings.licence', { licence: s.licence })}{#if s.cultures.length}{` · ${s.cultures.map((c) => cultureName(c)).join(', ')}`}{/if}</span>
-          <span class="url">{s.url}</span>
-        </li>
-      {/each}
-    </ul>
-  {/if}
+  <div class="sub-block">
+    <h4 id="{uid}-licence">{t('about.licenceTitle')}</h4>
+    <p class="hint licence" data-testid="about-licence">
+      {t('about.licence', { holder: COPYRIGHT_HOLDER })}
+      <button
+        type="button"
+        class="url-copy"
+        title={t('settings.copyUrl', { url: LICENCE_URL })}
+        aria-label={t('settings.copyUrl', { url: LICENCE_URL })}
+        data-testid="about-licence-copy"
+        onclick={() => void copyUrl(LICENCE_URL)}
+      >
+        {LICENCE_URL}
+      </button>
+    </p>
+    <p class="hint licence" data-testid="about-trademark">{t('about.trademark', { holder: COPYRIGHT_HOLDER })}</p>
+  </div>
 
-  <h5>{t('settings.sourcesWordlists')}</h5>
-  <ul aria-label={t('settings.sourcesWordlists')}>
-    {#each BUNDLED_WORDLIST_SOURCES as w (w.id)}
-      <li data-testid="about-wordlist" data-wordlist-id={w.id}>
-        <span class="title">{w.title}</span>
-        <span class="meta">{t('settings.licence', { licence: w.licence })}</span>
-        <span class="url">{w.url}</span>
-      </li>
-    {/each}
-  </ul>
+  <div class="sub-block">
+    <h4 id="{uid}-src">{t('settings.sources')}</h4>
+    <p class="hint">{t('settings.sourcesHint')}</p>
 
-  <h5>{t('settings.sourcesFonts')}</h5>
-  <ul aria-label={t('settings.sourcesFonts')}>
-    {#each BUNDLED_FONT_SOURCES as f (f.id)}
-      <li data-testid="about-font" data-font-id={f.id}>
-        <span class="title">{f.title}</span>
-        <span class="meta">{t('settings.licence', { licence: f.licence })}</span>
-        <span class="url">{f.url}</span>
-      </li>
-    {/each}
-  </ul>
+    <details class="src-group" data-testid="about-sources-names">
+      <summary>
+        <span class="chev" aria-hidden="true"><Icon name="chev" size={10} /></span>
+        <span class="sum-lbl">{t('settings.sourcesNames')}</span>
+        {#if sources}<span class="cnt">{sources.length}</span>{/if}
+      </summary>
+      {#if failed}
+        <p class="hint">{t('settings.sourcesNone')}</p>
+      {:else if sources}
+        <ul aria-label={t('settings.sourcesNames')}>
+          {#each sources as s (s.id)}
+            <li data-testid="about-source" data-source-id={s.id}>
+              <span class="title">{s.title}</span>
+              <span class="meta">{t('settings.licence', { licence: s.licence })}{#if s.cultures.length}{` · ${s.cultures.map((c) => cultureName(c)).join(', ')}`}{/if}</span>
+              <button type="button" class="url-copy" title={t('settings.copyUrl', { url: s.url })} aria-label={t('settings.copyUrl', { url: s.url })} onclick={() => void copyUrl(s.url)}>{s.url}</button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </details>
 
-  <h5>{t('settings.sourcesPacks')}</h5>
-  <ul aria-label={t('settings.sourcesPacks')}>
-    {#each OPTIONAL_PACK_SOURCES as p (p.id)}
-      <li data-testid="about-pack" data-pack-id={p.id}>
-        <span class="title">{p.title}</span>
-        <span class="meta">{t('settings.licence', { licence: p.licence })}</span>
-        <span class="url">{p.url}</span>
-      </li>
-    {/each}
-  </ul>
+    <details class="src-group" data-testid="about-sources-wordlists">
+      <summary>
+        <span class="chev" aria-hidden="true"><Icon name="chev" size={10} /></span>
+        <span class="sum-lbl">{t('settings.sourcesWordlists')}</span>
+        <span class="cnt">{BUNDLED_WORDLIST_SOURCES.length}</span>
+      </summary>
+      <ul aria-label={t('settings.sourcesWordlists')}>
+        {#each BUNDLED_WORDLIST_SOURCES as w (w.id)}
+          <li data-testid="about-wordlist" data-wordlist-id={w.id}>
+            <span class="title">{w.title}</span>
+            <span class="meta">{t('settings.licence', { licence: w.licence })}</span>
+            <div class="url-list">
+              {#each w.urls as u (u)}
+                <button type="button" class="url-copy" title={t('settings.copyUrl', { url: u })} aria-label={t('settings.copyUrl', { url: u })} onclick={() => void copyUrl(u)}>{u}</button>
+              {/each}
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </details>
+
+    <details class="src-group" data-testid="about-sources-fonts">
+      <summary>
+        <span class="chev" aria-hidden="true"><Icon name="chev" size={10} /></span>
+        <span class="sum-lbl">{t('settings.sourcesFonts')}</span>
+        <span class="cnt">{BUNDLED_FONT_SOURCES.length}</span>
+      </summary>
+      <ul aria-label={t('settings.sourcesFonts')}>
+        {#each BUNDLED_FONT_SOURCES as f (f.id)}
+          <li data-testid="about-font" data-font-id={f.id}>
+            <span class="title">{f.title}</span>
+            <span class="meta">{t('settings.licence', { licence: f.licence })}</span>
+            <button type="button" class="url-copy" title={t('settings.copyUrl', { url: f.url })} aria-label={t('settings.copyUrl', { url: f.url })} onclick={() => void copyUrl(f.url)}>{f.url}</button>
+          </li>
+        {/each}
+      </ul>
+    </details>
+
+    <details class="src-group" data-testid="about-sources-packs">
+      <summary>
+        <span class="chev" aria-hidden="true"><Icon name="chev" size={10} /></span>
+        <span class="sum-lbl">{t('settings.sourcesPacks')}</span>
+        <span class="cnt">{OPTIONAL_PACK_SOURCES.length}</span>
+      </summary>
+      <ul aria-label={t('settings.sourcesPacks')}>
+        {#each OPTIONAL_PACK_SOURCES as p (p.id)}
+          <li data-testid="about-pack" data-pack-id={p.id}>
+            <span class="title">{p.title}</span>
+            <span class="meta">{t('settings.licence', { licence: p.licence })}</span>
+            <button type="button" class="url-copy" title={t('settings.copyUrl', { url: p.url })} aria-label={t('settings.copyUrl', { url: p.url })} onclick={() => void copyUrl(p.url)}>{p.url}</button>
+          </li>
+        {/each}
+      </ul>
+    </details>
+  </div>
 </section>
 
 <style>
@@ -156,16 +229,14 @@
   }
   .pill {
     margin-left: 6px;
-    padding: 0 5px;
+    padding: 1px 6px;
     border: 1px solid var(--line);
     border-radius: 3px;
     font-family: var(--sans);
-    font-size: 10px;
-    line-height: 15px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink-3);
-    vertical-align: 2px;
+    font-size: 12px;
+    line-height: 1.3;
+    color: var(--ink-2);
+    vertical-align: 1px;
   }
   .edition {
     margin: 0 0 4px;
@@ -178,16 +249,13 @@
   .pay {
     margin-bottom: 10px;
   }
-  .pay .url {
-    user-select: text;
-  }
   .hint.licence {
-    margin-bottom: 16px;
+    margin-bottom: 12px;
   }
   .report {
     display: inline-block;
-    margin: 4px 0 16px;
-    padding: 3px 10px;
+    margin: 4px 0 14px;
+    padding: 4px 10px;
     border: 1px solid var(--line);
     border-radius: var(--radius-btn);
     font-size: 12px;
@@ -205,25 +273,65 @@
     margin: 0 0 14px;
     font-weight: 400;
   }
-  h4 {
-    margin: 0 0 4px;
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--ink-2);
+  .sub-block {
+    margin-top: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-soft);
   }
-  h5 {
-    margin: 14px 0 6px;
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--ink-3);
+  h4 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink);
   }
   .hint {
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     font-size: 12px;
+    line-height: 1.45;
     color: var(--ink-3);
   }
+  .src-group {
+    border-top: 1px solid var(--line-soft);
+    padding: 6px 0;
+  }
+  .src-group summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    cursor: pointer;
+    list-style: none;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .src-group summary::-webkit-details-marker {
+    display: none;
+  }
+  .src-group summary:hover {
+    color: var(--ink);
+  }
+  .src-group .chev {
+    display: grid;
+    place-items: center;
+    width: 12px;
+    height: 12px;
+    color: var(--ink-3);
+    transition: transform 0.16s var(--ease);
+  }
+  .src-group[open] > summary .chev {
+    transform: rotate(90deg);
+  }
+  .sum-lbl {
+    flex: 1;
+    min-width: 0;
+  }
+  .cnt {
+    font-size: 12px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
   ul {
-    margin: 0;
+    margin: 8px 0 6px 18px;
     padding: 0;
     list-style: none;
     display: flex;
@@ -233,20 +341,42 @@
   li {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    align-items: flex-start;
+    gap: 2px;
   }
   .title {
     color: var(--ink);
-    font-size: 14px;
+    font-size: 13px;
   }
   .meta {
     font-size: 12px;
     color: var(--ink-3);
   }
-  .url {
+  .url-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .url-copy {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
     font-size: 12px;
     color: var(--ink-2);
+    text-align: left;
     overflow-wrap: anywhere;
-    user-select: text;
+  }
+  .url-copy:hover {
+    border-color: var(--line);
+    background: var(--bg-raise);
+    color: var(--ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .src-group .chev {
+      transition: none;
+    }
   }
 </style>

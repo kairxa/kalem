@@ -127,7 +127,7 @@
   "publish.receipt.body": "{published} bab diterbitkan, {removed} ditarik dari situs.",
   "publish.receipt.undo": "Urungkan rilis",
   "publish.receipt.done": "Selesai",
-  "publish.receipt.studioInvite": "Sesuaikan tema, domain khusus, pembatasan pembaca & DRM, CMS beranda, atau unggahan manga di Publish Studio.",
+  "publish.receipt.studioInvite": "Sesuaikan tampilan situs, domain khusus, akses pembaca, beranda, atau bab komik di Publish Studio.",
 
   "publish.clash.title": "Situs berubah di perangkat lain",
   "publish.clash.body": "Rilis lain masuk saat kamu menerbitkan. Draf lokalmu tetap utuh.",
@@ -162,7 +162,8 @@
   "publish.settings.signOut": "Keluar dari Publish",
   "publish.settings.coupledNote": "Keluar dari Kalem Sync atau mencabut perangkat ini juga mencabut akses Publish di perangkat ini.",
   "publish.settings.studioSectionTitle": "Publish Studio",
-  "publish.settings.studioSectionBody": "Kelola tema, domain khusus, pembatasan pembaca & DRM, CMS beranda, dan bab manga/komik di Publish Studio.",
+  "publish.settings.compareSummary": "Beda Publish dan Sync",
+  "publish.settings.studioSectionBody": "Kelola tampilan situs, domain khusus, akses pembaca, beranda, dan bab komik di Publish Studio.",
   "publish.settings.bookSectionTitle": "Buku saat ini",
   "publish.settings.bookNotLinked": "Buku ini belum terhubung ke situs Publish.",
   "publish.settings.openPublishSheet": "Buka Terbitkan…",

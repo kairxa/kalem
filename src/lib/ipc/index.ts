@@ -25,6 +25,7 @@ import type { ConflictCompare } from './types/ConflictCompare';
 import type { ConflictList } from './types/ConflictList';
 import type { ConflictOutcome } from './types/ConflictOutcome';
 import type { ProjectSnapshot } from './types/ProjectSnapshot';
+import type { DeletePreflight } from './types/DeletePreflight';
 import type { RecentProject } from './types/RecentProject';
 import type { StartupProject } from './types/StartupProject';
 import type { OpenProgress } from './types/OpenProgress';
@@ -244,7 +245,7 @@ export type { LineRule } from './types/LineRule';
 export type { BookPatch, FamilyCreated, FamilyPlan, FamilyRequest, FamilySuggestion };
 export type { BoardEdgeKind } from './types/BoardEdgeKind';
 export type { BoardData, BoardEdge, BoardInfo, BoardNode };
-export type { BackupExportResult, BackupImportResult };
+export type { BackupExportResult, BackupImportResult, DeletePreflight };
 export type { ResearchItem } from './types/ResearchItem';
 export type { ResearchKind } from './types/ResearchKind';
 export type { ResearchRefusal } from './types/ResearchRefusal';
@@ -507,6 +508,9 @@ export const ipc = {
   projectExportBackup: (expectedInstance: string) => call<BackupExportResult>('project_export_backup', { expectedInstance }),
   projectImportBackup: () => call<BackupImportResult>('project_import_backup'),
   recentProjects: () => call<RecentProject[]>('recent_projects'),
+  recentRemove: (path: string) => call<RecentProject[]>('recent_remove', { path }),
+  projectDeletePreflight: (path: string) => call<DeletePreflight>('project_delete_preflight', { path }),
+  projectDeleteLocal: (path: string, token: string) => call<RecentProject[]>('project_delete_local', { path, token }),
   appCapabilities: () => call<AppCapabilities>('app_capabilities'),
   projectStartup: () => call<StartupProject | null>('project_startup'),
   projectStartupDone: (opened: boolean) => call<void>('project_startup_done', { opened }),

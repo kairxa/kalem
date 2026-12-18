@@ -34,6 +34,8 @@
 
   const missingName = $derived(themeName(themes.current));
   const glassReason = $derived(glass.wanted && !glass.live ? glass.reason : null);
+  const lightPreview = $derived(themes.resolve({ ...settings.themeChoice, theme: 'auto' }, true).theme);
+  const darkPreview = $derived(themes.resolve({ ...settings.themeChoice, theme: 'auto' }, false).theme);
 
   function setFollow(on: boolean) {
     settings.set('theme', on ? 'auto' : themes.current.id);
@@ -120,23 +122,27 @@
 
   {#if following}
     <div class="slots">
-      <div class="slot">
+      <div class="slot" class:live={settings.systemLight}>
+        <ThemeSwatch theme={lightPreview} chosen={settings.systemLight} />
         <span class="slot-label" id="{uid}-for-light">{t('settings.themeForLight')}</span>
         <Select
           testid="theme-for-light"
           labelledby="{uid}-for-light"
           value={settings.themeLight}
           options={slotOptions(settings.themeLight)}
+          hideTriggerSwatch
           onchange={(v) => settings.set('themeLight', v)}
         />
       </div>
-      <div class="slot">
+      <div class="slot" class:live={!settings.systemLight}>
+        <ThemeSwatch theme={darkPreview} chosen={!settings.systemLight} />
         <span class="slot-label" id="{uid}-for-dark">{t('settings.themeForDark')}</span>
         <Select
           testid="theme-for-dark"
           labelledby="{uid}-for-dark"
           value={settings.themeDark}
           options={slotOptions(settings.themeDark)}
+          hideTriggerSwatch
           onchange={(v) => settings.set('themeDark', v)}
         />
       </div>
@@ -197,7 +203,7 @@
               class="notes-toggle"
               data-testid="theme-card-notes"
               aria-expanded={open}
-              aria-controls="{uid}-c{i}-notes"
+              aria-controls={open ? `${uid}-c${i}-notes` : undefined}
               onclick={(e) => toggleNotes(e, c.key)}>{t('settings.themeNotes', { n: c.problems.length })}</button
             >
           {/if}
@@ -244,7 +250,10 @@
       <button type="button" class="add" data-testid="theme-add" onclick={() => void themes.add()}>{t('settings.themeAdd')}</button>
       {#if themes.dir}
         <details class="folder-box" data-testid="theme-folder-box">
-          <summary class="folder-sum" data-testid="theme-folder-toggle">{t('settings.themeFolderToggle')}</summary>
+          <summary class="folder-sum" data-testid="theme-folder-toggle">
+            <span class="folder-chev" aria-hidden="true"><Icon name="chev" size={10} /></span>
+            <span>{t('settings.themeFolderToggle')}</span>
+          </summary>
           <div class="folder-body">
             <p class="folder" data-testid="theme-folder">{t('settings.themeFolder', { dir: themes.dir })}</p>
             <button type="button" class="copy-dir" data-testid="theme-folder-copy" onclick={() => void copyThemeDir()}>{t('settings.themeFolderCopy')}</button>
@@ -276,24 +285,38 @@
     margin: 0;
     width: 14px;
     height: 14px;
-    accent-color: var(--akari);
+    accent-color: var(--ink-2);
     cursor: inherit;
   }
   .slots {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    margin: 10px 0 4px;
+    margin: 10px 0 6px;
+  }
+  @media (max-width: 360px) {
+    .slots {
+      grid-template-columns: 1fr;
+    }
   }
   .slot {
-    display: grid;
-    grid-template-columns: 1fr 168px;
-    align-items: center;
-    gap: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 8px;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--line-soft);
+    background: var(--bg);
+  }
+  .slot.live {
+    border-color: color-mix(in oklch, var(--akari) 55%, var(--line));
+    background: var(--bg-raise);
   }
   .slot-label {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--ink-2);
+    line-height: 1.3;
   }
   .grid {
     display: grid;
@@ -344,7 +367,7 @@
   }
   .meta,
   .why {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.35;
     color: var(--ink-3);
   }
@@ -357,7 +380,7 @@
     min-height: 20px;
   }
   .notes-toggle {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-2);
     text-decoration: underline dotted;
     text-underline-offset: 3px;
@@ -366,8 +389,8 @@
     color: var(--ink);
   }
   .remove {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     margin-left: auto;
     border-radius: var(--radius-sm);
     display: grid;
@@ -381,7 +404,7 @@
   .notes {
     margin: 0;
     padding: 0 6px 7px 18px;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.4;
     color: var(--ink-2);
   }
@@ -413,7 +436,8 @@
   .folder-sum {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    min-height: 28px;
+    gap: 6px;
     font-size: 12px;
     color: var(--ink-3);
     cursor: pointer;
@@ -422,12 +446,14 @@
   .folder-sum::-webkit-details-marker {
     display: none;
   }
-  .folder-sum::before {
-    content: '▸';
-    font-size: 10px;
+  .folder-chev {
+    display: grid;
+    place-items: center;
+    width: 12px;
+    height: 12px;
     transition: transform 0.16s var(--ease);
   }
-  .folder-box[open] .folder-sum::before {
+  .folder-box[open] .folder-chev {
     transform: rotate(90deg);
   }
   .folder-sum:hover {
@@ -459,10 +485,10 @@
   }
   .copy-dir {
     flex: none;
-    padding: 2px 8px;
+    padding: 3px 9px;
     border: 1px solid var(--line);
     border-radius: var(--radius-btn);
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--ink-2);
   }
   .copy-dir:hover {

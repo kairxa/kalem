@@ -107,14 +107,51 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='toast'] 
   inset: 0 -12px;
 }
 
-html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-sheet'] button:is(.quiet, .act, .retry, .report, .notice-action, [role='switch']),
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-sheet'] button:is(.quiet, .quiet-btn, .link-btn, .act, .retry, .retry-btn, .report, .notice-action, .btn-action, .btn-secondary, .reset, .undo, .url-copy, .clear-num, .search-clear, .jump-btn, .x, .remove),
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-sheet'] :is([role='tab'], [role='combobox'], summary),
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-font-popup'] :is([role='option'], .search),
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='alpha-note-ok'],
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='alpha-note'] .choice {
+  min-height: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-sheet'] button:is(.x, .clear-num, .search-clear, .remove) {
+  min-width: 44px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-sheet'] .hint .url-copy {
+  margin-top: 6px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-sheet'] .num-wrap {
+  width: 184px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-sheet'] .num-wrap input,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='help-search'] {
+  padding-right: 48px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-font-popup'] [role='option'] {
+  height: auto;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='alpha-note-ok'] {
+  padding: 0 14px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-sheet'] [data-testid='settings-tabs'] {
+  gap: 4px;
+}
+
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-sheet'] button[role='switch'],
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='report-sheet'] button:is(.outline, .btn-action, .btn-cancel) {
   position: relative;
   min-height: 34px;
   padding: 6px 12px;
 }
 
-html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-sheet'] button:is(.quiet, .act, .retry, .report, .notice-action, [role='switch'])::after,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='settings-sheet'] button[role='switch']::after,
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='report-sheet'] button:is(.outline, .btn-action, .btn-cancel)::after,
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='search-panel'] .quiet::after,
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='snapshot-sheet'] :is(.btn-cancel, .btn-action)::after {
@@ -559,6 +596,10 @@ html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='
 
 html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='settings-sheet'] [data-testid='settings-chrome'] {
   padding: calc(12px + var(--safe-top)) calc(18px + var(--safe-right)) 0 calc(18px + var(--safe-left));
+}
+
+html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='settings-sheet'] [data-testid='settings-nav-band'] {
+  padding: 0 calc(18px + var(--safe-right)) 0 calc(18px + var(--safe-left));
 }
 
 html:is([data-platform='android'], [data-platform='ios']):is([data-mobile-form='phone'], [data-mobile-form='phone-land']) [data-testid='settings-sheet'] [data-testid='settings-page'] {

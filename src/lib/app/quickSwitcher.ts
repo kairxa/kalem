@@ -17,6 +17,7 @@ export type SwitcherCommandId =
   | 'view:history'
   | 'view:research'
   | 'action:new-scene'
+  | 'action:new-comic-chapter'
   | 'action:new-chapter'
   | 'action:snapshot'
   | 'action:compile'

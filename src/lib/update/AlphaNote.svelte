@@ -25,7 +25,6 @@
 <style>
   .note {
     margin: 0 0 30px;
-    max-width: 420px;
   }
   h2 {
     margin: 0 0 6px;

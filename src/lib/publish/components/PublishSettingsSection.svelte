@@ -3,11 +3,11 @@
   import { ui } from '../../stores/ui.svelte';
   import { formatPublishBytes, publishErrorText, tp } from '../i18n';
   import { publishStore } from '../store.svelte';
+  import Icon from '../../components/ui/Icon.svelte';
 
   const status = $derived(publishStore.status);
   const account = $derived(status?.account ?? null);
   const site = $derived(status?.site ?? null);
-
   const err = $derived(publishStore.error);
 
   function planLabel(plan: string): string {
@@ -38,27 +38,10 @@
   }
 </script>
 
-<section class="pub-settings" data-testid="settings-publish" aria-labelledby="publish-settings-heading">
-  <h3 id="publish-settings-heading" tabindex="-1">{tp('publish.settings.heading')}</h3>
+<section class="group pub-settings" data-testid="settings-publish" aria-labelledby="publish-settings-heading">
+  <h3 class="label-caps" id="publish-settings-heading" tabindex="-1">{tp('publish.settings.heading')}</h3>
 
-  <div class="compare-grid" data-testid="publish-sync-comparison">
-    <div class="card">
-      <div class="card-head">
-        <strong>{tp('publish.settings.syncCardTitle')}</strong>
-        <span class="pill">{tp('publish.settings.syncCardBadge')}</span>
-      </div>
-      <p>{tp('publish.settings.syncCardBody')}</p>
-    </div>
-    <div class="card">
-      <div class="card-head">
-        <strong>{tp('publish.settings.publishCardTitle')}</strong>
-        <span class="pill accent">{tp('publish.settings.publishCardBadge')}</span>
-      </div>
-      <p>{tp('publish.settings.publishCardBody')}</p>
-    </div>
-  </div>
-
-  <div class="block">
+  <div class="block first">
     <h4>{tp('publish.settings.accountTitle')}</h4>
     {#if err}
       <p class="err" role="alert" data-testid="publish-settings-error">{publishErrorText(err.code, err.message, err.chapter_titles)}</p>
@@ -100,7 +83,7 @@
         {#if status?.sync_signed_in}
           <button
             type="button"
-            class="btn-primary"
+            class="btn-action"
             disabled={publishStore.signingIn || status?.keychain_ok === false}
             onclick={() => void publishStore.signInSync()}
           >
@@ -125,7 +108,7 @@
     <div class="row">
       <button
         type="button"
-        class="btn-primary"
+        class="btn-action"
         data-testid="publish-settings-open-studio"
         disabled={!publishStore.signedIn}
         onclick={() => void publishStore.openStudio()}
@@ -156,36 +139,101 @@
       <p class="note">{tp('publish.settings.bookNotLinked')}</p>
     {/if}
   </div>
+
+  <details class="compare-box" data-testid="publish-sync-comparison">
+    <summary class="compare-sum">
+      <span class="chev" aria-hidden="true"><Icon name="chev" size={10} /></span>
+      <span>{tp('publish.settings.compareSummary')}</span>
+    </summary>
+    <div class="compare-grid">
+      <div class="card">
+        <div class="card-head">
+          <strong>{tp('publish.settings.syncCardTitle')}</strong>
+          <span class="pill">{tp('publish.settings.syncCardBadge')}</span>
+        </div>
+        <p>{tp('publish.settings.syncCardBody')}</p>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <strong>{tp('publish.settings.publishCardTitle')}</strong>
+          <span class="pill">{tp('publish.settings.publishCardBadge')}</span>
+        </div>
+        <p>{tp('publish.settings.publishCardBody')}</p>
+      </div>
+    </div>
+  </details>
 </section>
 
 <style>
+  .group {
+    border-top: 1px solid var(--line-soft);
+    padding: 18px 0 6px;
+  }
   .pub-settings {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
   }
   h3 {
     margin: 0;
-    font-family: var(--serif);
-    font-size: 18px;
     font-weight: 400;
   }
   h4 {
     margin: 0 0 6px;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--ink);
+  }
+  .block {
+    padding-top: 12px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .block.first {
+    padding-top: 2px;
+    border-top: 0;
+  }
+  .compare-box {
+    padding-top: 12px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .compare-sum {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    cursor: pointer;
+    list-style: none;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .compare-sum::-webkit-details-marker {
+    display: none;
+  }
+  .compare-sum:hover {
+    color: var(--ink);
+  }
+  .compare-sum .chev {
+    display: grid;
+    place-items: center;
+    width: 12px;
+    height: 12px;
+    color: var(--ink-3);
+    transition: transform 0.16s var(--ease);
+  }
+  .compare-box[open] > .compare-sum .chev {
+    transform: rotate(90deg);
   }
   .compare-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
     gap: 10px;
+    margin-top: 10px;
   }
   .card {
     padding: 11px 13px;
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
-    background: var(--bg-raise);
+    background: var(--bg);
   }
   .card-head {
     display: flex;
@@ -193,25 +241,21 @@
     justify-content: space-between;
     gap: 8px;
     margin-bottom: 6px;
-    font-size: 12.5px;
+    font-size: 13px;
   }
   .pill {
     padding: 1px 7px;
     border: 1px solid var(--line);
     border-radius: var(--radius-pill);
-    font-size: 10.5px;
-    color: var(--ink-3);
+    font-size: 12px;
+    color: var(--ink-2);
     white-space: nowrap;
-  }
-  .pill.accent {
-    border-color: color-mix(in srgb, var(--akari) 55%, transparent);
-    color: var(--ink);
   }
   .card p,
   .meta,
   .note {
     margin: 0 0 6px;
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.45;
     color: var(--ink-2);
   }
@@ -225,38 +269,37 @@
     line-height: 1.45;
     color: var(--shu);
   }
-  .block {
-    padding-top: 10px;
-    border-top: 1px solid var(--line-soft);
-  }
   .row {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     margin-top: 8px;
   }
-  .btn-primary,
+  .btn-action,
   .btn-secondary {
     padding: 5px 12px;
     min-height: 30px;
     border-radius: var(--radius-btn);
     font: inherit;
-    font-size: 12.5px;
+    font-size: 13px;
     cursor: pointer;
-  }
-  .btn-primary {
-    border: 1px solid color-mix(in srgb, var(--akari) 55%, transparent);
-    background: color-mix(in srgb, var(--akari) 12%, transparent);
-    color: var(--ink);
-    font-weight: 500;
   }
   .btn-secondary {
     border: 1px solid var(--line);
     background: transparent;
     color: var(--ink-2);
   }
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--bg-raise);
+    color: var(--ink);
+  }
   button:disabled {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .compare-sum .chev {
+      transition: none;
+    }
   }
 </style>

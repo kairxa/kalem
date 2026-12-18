@@ -307,4 +307,21 @@ describe('status, label and counts (M1b)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('comic projects default to serialized comic chapter creation with explicit prose override', async () => {
+    await project.create('/mock/comic-book', 'My Manga', 'comic');
+    backend.calls.length = 0;
+    const [ch2, ch3] = await Promise.all([binder.create('doc'), binder.create('doc')]);
+    expect(ch2).toBeTruthy();
+    expect(ch3).toBeTruthy();
+    expect(binder.find(ch2!)?.node.title).toBe('Chapter 2');
+    expect(binder.find(ch3!)?.node.title).toBe('Chapter 3');
+    expect(binder.find(ch2!)?.node.doc_type).toBe('comic');
+    expect(editorSession.bodyOf(ch3!)).toContain('## Page');
+
+    const proseId = await binder.create('doc', { docType: 'prose' });
+    expect(proseId).toBeTruthy();
+    expect(binder.find(proseId!)?.node.doc_type).toBe('prose');
+    expect(backend.callsOf('node_create').at(-1)).toMatchObject({ meta: { doc_type: 'prose' } });
+  });
 });

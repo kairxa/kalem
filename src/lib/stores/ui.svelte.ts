@@ -160,6 +160,7 @@ class UiStore {
   comicReadExit = $state<(() => void) | null>(null);
   comicExitToScript: ((docId: string, opts?: { marginTab?: 'page' | 'notes' }) => 'exited' | 'already-script' | null) | null = null;
   comicFocusBoard: (() => boolean) | null = null;
+  pendingComicBoardFocus = $state<string | null>(null);
   viewModalCount = $state(0);
   viewModalLockedCount = $state(0);
   focus = $state(false);

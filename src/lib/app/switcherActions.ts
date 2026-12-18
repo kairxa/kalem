@@ -5,7 +5,6 @@ import { publishHooks } from '../publish/hooks';
 import { binder } from '../stores/binder.svelte';
 import { board } from '../stores/board.svelte';
 import { codex } from '../stores/codex.svelte';
-import { editorSession } from '../stores/editorSession.svelte';
 import { project } from '../stores/project.svelte';
 import { research } from '../stores/research.svelte';
 import { settings } from '../stores/settings.svelte';
@@ -71,19 +70,12 @@ export function recordRecentResearch(): void {
   if (item && project.info) ui.recordRecent({ kind: 'research', key: item.id ?? item.path });
 }
 
-async function createAndOpenNode(kind: 'doc' | 'folder'): Promise<void> {
+async function createAndOpenNode(kind: 'doc' | 'folder', docType?: 'prose' | 'comic'): Promise<void> {
   if (!binder.tree) return;
-  const id = await binder.create(kind);
-  if (!id) return;
-  if (kind === 'doc') {
-    ui.view = 'write';
-    await binder.select(id, { holdInput: true });
-    await tick();
-    editorSession.focus();
-  } else {
-    binder.renamingId = null;
-    board.open({ kind: 'folder', id });
-  }
+  const id = await binder.create(kind, docType ? { docType } : undefined);
+  if (!id || kind === 'doc') return;
+  binder.renamingId = null;
+  board.open({ kind: 'folder', id });
 }
 
 export function dispatchSwitcherCommand(id: SwitcherCommandId, deps: SwitcherCommandDeps): void {
@@ -115,7 +107,8 @@ export function dispatchSwitcherCommand(id: SwitcherCommandId, deps: SwitcherCom
         if (!research.currentItem && research.items.length > 0) void research.open(research.items[0]);
         else ui.view = 'research';
       }, giveKeysToActiveView),
-    'action:new-scene': () => void createAndOpenNode('doc'),
+    'action:new-scene': () => void createAndOpenNode('doc', 'prose'),
+    'action:new-comic-chapter': () => void createAndOpenNode('doc', 'comic'),
     'action:new-chapter': () => void createAndOpenNode('folder'),
     'action:snapshot': () => deps.openSnapshot(),
     'action:compile': () => deps.openCompile(),

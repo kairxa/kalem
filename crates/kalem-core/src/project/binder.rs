@@ -111,7 +111,13 @@ impl Inner {
             NodeKind::Doc => {
                 let file = match template {
                     Some(t) => self.scene_from_template(t, &id, &title, effective_meta.as_ref())?,
-                    None => front.to_block(),
+                    None => {
+                        let mut bytes = front.to_block();
+                        if front.extra.get(TYPE_KEY).and_then(|v| v.as_str()) == Some("comic") {
+                            bytes.extend_from_slice(b"## Page\n\n### Panel\n\n");
+                        }
+                        bytes
+                    }
                 };
                 let path = join(&dir, &unique_name(&stem, ".md", &siblings));
                 let (s, front) = frontmatter::parse(&file)

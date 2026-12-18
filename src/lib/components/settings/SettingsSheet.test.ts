@@ -184,6 +184,53 @@ describe('settings sheet: values', () => {
     expect(session.placeholder).toBe('No target');
   });
 
+  it('keeps sibling and same-field drafts intact during in-flight saves, and lets Clear supersede a pending save', async () => {
+    openSheet();
+    const projectField = input('settings-project-target');
+    const sessionField = input('settings-session-target');
+
+    const pending: Array<{
+      targets: { project: number | null; session: number | null; unit: 'words' | 'chars' };
+      resolve: (info: NonNullable<typeof project.info>) => void;
+    }> = [];
+    vi.spyOn(ipc, 'targetsSet').mockImplementation(
+      (targets) =>
+        new Promise((resolve) => {
+          pending.push({ targets, resolve });
+        }),
+    );
+
+    await fireEvent.input(projectField, { target: { value: '125000' } });
+    await fireEvent.change(projectField, { target: { value: '125000' } });
+    await fireEvent.input(sessionField, { target: { value: '2500' } });
+    await fireEvent.input(projectField, { target: { value: '130000' } });
+
+    pending[0].resolve({ ...project.info!, targets: pending[0].targets });
+    await settle();
+
+    expect(sessionField.value).toBe('2500');
+    expect(projectField.value).toBe('130000');
+
+    await fireEvent.change(projectField, { target: { value: '130000' } });
+    await settle();
+    expect(pending).toHaveLength(2);
+    const clearBtn = screen.getByTestId('settings-project-target-clear');
+    await fireEvent.click(clearBtn);
+    expect(projectField.value).toBe('');
+
+    pending[1].resolve({ ...project.info!, targets: pending[1].targets });
+    await settle();
+    expect(projectField.value).toBe('');
+    expect(pending).toHaveLength(3);
+    expect(pending[2].targets).toEqual({ project: null, session: 1000, unit: 'words' });
+
+    pending[2].resolve({ ...project.info!, targets: pending[2].targets });
+    await settle();
+    expect(projectField.value).toBe('');
+    expect(project.info?.targets.project).toBeNull();
+    expect(sessionField.value).toBe('2500');
+  });
+
   it('without a project the target fields are disabled with a hint', async () => {
     project.info = null;
     openSheet();
@@ -322,20 +369,24 @@ describe('settings sheet: the Sync tab (Sync E4 commit P, D1.11)', () => {
     expect(backend.calls.filter((c) => c.cmd.startsWith('sync_'))).toEqual([]);
   });
 
-  it('keyboard Tab from the Sync tab lands on the coming-soon tabpanel and Shift+Tab returns to Sync', async () => {
+  it('keyboard Tab from the Sync tab reaches the coming-soon controls and wraps to Close; Help jump switches to Help', async () => {
     openSheet();
     const syncTab = screen.getByTestId('settings-tab-sync');
     await fireEvent.click(syncTab);
-    syncTab.focus();
     const panel = screen.getByTestId('settings-page');
-    expect(panel.tabIndex).toBe(0);
-    await fireEvent.keyDown(syncTab, { key: 'Tab' });
-    panel.focus();
-    expect(document.activeElement).toBe(panel);
-    await fireEvent.keyDown(panel, { key: 'Tab' });
+    expect(panel.tabIndex).toBe(-1);
+    const copyBtn = screen.getByTestId('settings-sync-copy-url');
+    const helpBtn = screen.getByTestId('settings-sync-help');
+    helpBtn.focus();
+    await fireEvent.keyDown(helpBtn, { key: 'Tab' });
     expect(document.activeElement).toBe(screen.getByTestId('settings-close'));
     await fireEvent.keyDown(screen.getByTestId('settings-close'), { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(panel);
+    expect(document.activeElement).toBe(helpBtn);
+    expect(copyBtn.textContent?.trim()).toBe('https://kalem.ink');
+    await fireEvent.click(helpBtn);
+    await tick();
+    expect(ui.settingsPage).toBe('help');
+    expect(ui.helpQuery).toBe('backup');
   });
 
   it('with the capability the Sync tab shows the Sync frame', async () => {
@@ -358,6 +409,7 @@ describe('settings sheet: the Sync tab (Sync E4 commit P, D1.11)', () => {
       ui.settingsPage = 'sync';
       openSheet();
       await vi.waitFor(() => expect(screen.getByTestId('settings-sync-error').textContent).toBe("This Settings page couldn't be loaded."));
+      expect(screen.getByTestId('settings-sync-retry')).toBeTruthy();
       expect(ui.toasts.length).toBe(toasts.length + 1);
       expect(ui.toasts.at(-1)!.kind).toBe('error');
       expect(screen.queryByTestId('settings-sync')).toBeNull();

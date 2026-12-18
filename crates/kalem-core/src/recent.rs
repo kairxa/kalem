@@ -20,6 +20,7 @@ pub fn touch(
             path: path.to_string(),
             title: title.to_string(),
             opened_at: iso8601(now),
+            deletable: false,
         },
     );
     list.truncate(MAX_RECENT);
@@ -38,6 +39,20 @@ pub fn touch_live(
 
 pub fn existing(list: Vec<RecentProject>, exists: impl Fn(&str) -> bool) -> Vec<RecentProject> {
     list.into_iter().filter(|r| exists(&r.path)).collect()
+}
+
+pub fn remove_matching(
+    list: Vec<RecentProject>,
+    matches: impl Fn(&str) -> bool,
+) -> Vec<RecentProject> {
+    list.into_iter().filter(|r| !matches(&r.path)).collect()
+}
+
+pub fn clear_reopen_matching(state: &Reopen, matches: impl Fn(&str) -> bool) -> Reopen {
+    Reopen {
+        last: state.last.clone().filter(|p| !matches(p)),
+        trying: state.trying.clone().filter(|p| !matches(p)),
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

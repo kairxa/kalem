@@ -734,3 +734,58 @@ fn storyboard_sheet_save_enforces_txt_strips_markup_and_blocks_internal_paths() 
         "BOOM\n\nHold on\n\nLater."
     );
 }
+
+#[test]
+fn comic_chapter_create_seeds_single_write_scaffold_and_prose_override_wins() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("book");
+    let mut p = Project::create(&root, "Sym Book").unwrap();
+    let ms = p.snapshot().unwrap().tree.manuscript.id;
+
+    let ch = p
+        .node_create_meta(
+            &ms,
+            NodeKind::Doc,
+            "Chapter 1",
+            None,
+            None,
+            Some(&MetaPatch {
+                doc_type: Some(Some("comic".into())),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+    let doc = p.doc_read(&ch.id).unwrap();
+    assert_eq!(doc.meta.doc_type.as_deref(), Some("comic"));
+    assert_eq!(doc.body, "## Page\n\n### Panel\n\n");
+
+    let folder = p
+        .node_create_meta(
+            &ms,
+            NodeKind::Folder,
+            "Arc 1",
+            None,
+            None,
+            Some(&MetaPatch {
+                doc_type: Some(Some("comic".into())),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+    let prose = p
+        .node_create_meta(
+            &folder.id,
+            NodeKind::Doc,
+            "Author Note",
+            None,
+            None,
+            Some(&MetaPatch {
+                doc_type: Some(Some("prose".into())),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+    let pdoc = p.doc_read(&prose.id).unwrap();
+    assert_eq!(pdoc.meta.doc_type.as_deref(), Some("prose"));
+    assert_eq!(pdoc.body, "");
+}
