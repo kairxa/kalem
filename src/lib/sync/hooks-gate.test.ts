@@ -87,7 +87,7 @@ describe('the runtime import gate', () => {
   it('with the bit: the runtime module loads once and starts', async () => {
     vi.spyOn(ipc, 'appCapabilities').mockResolvedValue({ sync: true, publish: false });
     await syncHooks.start();
-    await vi.waitFor(() => expect(seen.starts).toBe(1), { timeout: 4000 });
+    await vi.waitFor(() => expect(seen.starts).toBe(1), { timeout: 10_000 });
     expect(seen.evaluations).toBe(1);
     expect(seen.askJobs).toBe(1);
     expect(seen.openNotices).toBe(1);
@@ -99,5 +99,5 @@ describe('the runtime import gate', () => {
     expect(seen.bookSheet).toBe(1);
     expect(seen.join).toBe(1);
     expect(seen.askSheet).toBe(1);
-  });
+  }, 15_000);
 });

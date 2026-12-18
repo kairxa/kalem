@@ -2,11 +2,18 @@ import type { Locator, Page, TestInfo } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
+interface ClipBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface FrameStripOptions {
   frames?: number;
   intervalMs?: number;
   clip?: Locator;
-  region?: { x: number; y: number; width: number; height: number };
+  region?: ClipBox | (() => Promise<ClipBox | null>);
   columns?: number;
   playbackRate?: number;
   tileWidth?: number;
@@ -19,6 +26,140 @@ export interface FrameStrip {
   path: string;
   times: number[];
   frames: Buffer[];
+  region: ClipBox | null;
+}
+
+interface SeekAnimationOptions {
+  selector: string;
+  seekSelector?: string;
+  scope?: 'target' | 'document';
+  maxSeek?: number;
+  startTimeout?: number;
+  settleTimeout?: number;
+  waitForDocumentIdle?: boolean;
+  afterSettle?: () => Promise<void>;
+  label?: string;
+}
+
+export async function paddedBox(
+  page: Page,
+  selector: string,
+  pad: { padX?: number; padY?: number } = {},
+): Promise<ClipBox> {
+  const raw = await page.locator(selector).first().boundingBox();
+  if (!raw) throw new Error(`paddedBox: element ${selector} has no bounding box`);
+  const vp = page.viewportSize() ?? { width: 1440, height: 900 };
+  const padX = pad.padX ?? 80;
+  const padY = pad.padY ?? 48;
+  const x = Math.max(0, Math.floor(raw.x - padX));
+  const y = Math.max(0, Math.floor(raw.y - padY));
+  const right = Math.min(vp.width, Math.ceil(raw.x + raw.width + padX));
+  const bottom = Math.min(vp.height, Math.ceil(raw.y + raw.height + padY));
+  return { x, y, width: Math.max(1, right - x), height: Math.max(1, bottom - y) };
+}
+
+export function seekAnimation(
+  page: Page,
+  opts: SeekAnimationOptions,
+): Pick<FrameStripOptions, 'playbackRate' | 'intervalMs' | 'waitForStart' | 'beforeFrame' | 'settle'> {
+  const target = opts.selector;
+  const scope = opts.seekSelector ?? opts.selector;
+  const docScope = opts.scope === 'document';
+  const maxSeek = opts.maxSeek ?? 0.9;
+  const startTimeout = opts.startTimeout ?? 10_000;
+  const settleTimeout = opts.settleTimeout ?? 5_000;
+  const waitForDocumentIdle = opts.waitForDocumentIdle ?? docScope;
+  const label = opts.label ?? opts.selector;
+
+  const waitForStart = async () => {
+    await page.waitForFunction(
+      (sel) => {
+        const el = document.querySelector(sel);
+        if (!el || !el.isConnected) return false;
+        const cs = getComputedStyle(el);
+        return cs.display !== 'none' && cs.visibility !== 'hidden';
+      },
+      target,
+      { timeout: startTimeout },
+    );
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
+  };
+
+  const beforeFrame = async (i: number, n: number) => {
+    const f = (maxSeek * i) / Math.max(1, n - 2);
+    await page.evaluate(
+      ([sel, useDoc, frac]) => {
+        const seen = new Set<Animation>();
+        const list: Animation[] = [];
+        if (useDoc) {
+          for (const a of document.getAnimations()) {
+            const eff = a.effect as KeyframeEffect | null;
+            if (!eff || eff.getTiming().iterations === Infinity) continue;
+            if (eff.target?.closest?.('.cm-cursorLayer')) continue;
+            list.push(a);
+          }
+        } else {
+          for (const el of document.querySelectorAll(sel)) {
+            for (const a of el.getAnimations({ subtree: true })) list.push(a);
+          }
+        }
+        for (const a of list) {
+          if (seen.has(a) || !a.effect) continue;
+          seen.add(a);
+          const t = a.effect.getComputedTiming();
+          const end = Number.isFinite(Number(t.endTime)) ? Number(t.endTime) : Number(t.duration) + Number(t.delay);
+          if (Number.isFinite(end) && end > 0) a.currentTime = (frac as number) * end;
+        }
+      },
+      [scope, docScope, f] as const,
+    );
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
+  };
+
+  const settle = async () => {
+    try {
+      await page.waitForFunction(
+        ([sel, scopeSel, docIdle]) => {
+          const el = document.querySelector(sel);
+          if (!el || !el.isConnected) return false;
+          for (const node of document.querySelectorAll(scopeSel)) {
+            for (const a of node.getAnimations({ subtree: true })) {
+              if (a.playState !== 'finished') return false;
+            }
+          }
+          if (docIdle) {
+            for (const a of document.getAnimations()) {
+              const eff = a.effect as KeyframeEffect | null;
+              if (eff?.getTiming().iterations === Infinity) continue;
+              if (eff?.target?.closest?.('.cm-cursorLayer')) continue;
+              if (a.playState === 'running' || a.pending) return false;
+            }
+          }
+          return true;
+        },
+        [target, scope, waitForDocumentIdle] as const,
+        { timeout: settleTimeout },
+      );
+    } catch (err) {
+      const stuck = await page
+        .evaluate(() =>
+          document.getAnimations().map((a) => {
+            const eff = a.effect as KeyframeEffect | null;
+            const el = eff?.target as HTMLElement | null;
+            const t = eff?.getComputedTiming();
+            return `${el?.tagName.toLowerCase() ?? '?'}${el?.dataset?.testid ? `#${el.dataset.testid}` : ''} ${a.playState} duration=${String(t?.duration)} delay=${String(t?.delay)} end=${String(t?.endTime)} time=${String(a.currentTime)}`;
+          }),
+        )
+        .catch(() => [] as string[]);
+      throw new Error(
+        `${label} never settle; animations present: ${stuck.length ? stuck.join(' | ') : '(none)'}: ${String(err).split('\n')[0]}`,
+      );
+    }
+    await opts.afterSettle?.();
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
+  };
+
+  return { playbackRate: 0, intervalMs: 0, waitForStart, beforeFrame, settle };
 }
 
 export async function frameStrip(
@@ -32,35 +173,54 @@ export async function frameStrip(
     throw new Error("frameStrip needs motion: tag the test or its describe { tag: '@motion' }, or test.use({ motion: 'on' })");
   }
   const { frames: n = 8, intervalMs = 50, columns = 4, tileWidth = 480, playbackRate = 1 } = opts;
-  const box = opts.region ?? (opts.clip ? await opts.clip.boundingBox() : null);
+  let box: ClipBox | null =
+    typeof opts.region === 'function' ? null : (opts.region ?? (opts.clip ? await opts.clip.boundingBox() : null));
   const cdp = playbackRate !== 1 ? await page.context().newCDPSession(page) : null;
-  if (cdp) {
-    await cdp.send('Animation.enable');
-    await cdp.send('Animation.setPlaybackRate', { playbackRate });
-  }
-  const shoot = () =>
-    page.screenshot({ animations: 'allow', caret: 'initial', scale: 'css', ...(box ? { clip: box } : {}) });
-
   const frames: Buffer[] = [];
   const times: number[] = [];
-  const t0 = Date.now();
-  const triggered = trigger();
-  await opts.waitForStart?.();
-  for (let i = 0; i < n; i++) {
-    if (opts.settle && i === n - 1) {
-      if (cdp) await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
-      await opts.settle();
-    } else await opts.beforeFrame?.(i, n);
-    const due = t0 + i * intervalMs;
-    const wait = due - Date.now();
-    if (wait > 0 && !(opts.settle && i === n - 1)) await page.waitForTimeout(wait);
-    times.push(Date.now() - t0);
-    frames.push(await shoot());
-  }
-  await triggered;
-  if (cdp) {
-    await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
-    await cdp.detach();
+  let triggered: Promise<unknown> | null = null;
+  let triggerSettled = false;
+
+  try {
+    if (cdp) {
+      await cdp.send('Animation.enable');
+      await cdp.send('Animation.setPlaybackRate', { playbackRate });
+    }
+    const t0 = Date.now();
+    triggered = trigger();
+    void triggered.catch(() => {});
+    if (playbackRate === 0 && opts.waitForStart) {
+      await Promise.all([triggered, opts.waitForStart()]);
+      triggerSettled = true;
+    } else {
+      await opts.waitForStart?.();
+    }
+    if (typeof opts.region === 'function') {
+      box = await opts.region();
+    }
+    const shoot = () =>
+      page.screenshot({ animations: 'allow', caret: 'initial', scale: 'css', ...(box ? { clip: box } : {}) });
+
+    for (let i = 0; i < n; i++) {
+      if (opts.settle && i === n - 1) {
+        if (cdp) await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
+        await opts.settle();
+      } else await opts.beforeFrame?.(i, n);
+      const due = t0 + i * intervalMs;
+      const wait = due - Date.now();
+      if (wait > 0 && !(opts.settle && i === n - 1)) await page.waitForTimeout(wait);
+      times.push(Date.now() - t0);
+      frames.push(await shoot());
+    }
+    if (!triggerSettled) {
+      await triggered;
+      triggerSettled = true;
+    }
+  } finally {
+    if (cdp) {
+      await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 }).catch(() => {});
+      await cdp.detach().catch(() => {});
+    }
   }
 
   const png = await tile(page, frames, times, columns, tileWidth);
@@ -68,7 +228,7 @@ export async function frameStrip(
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, png);
   await testInfo.attach(`${name}.png`, { body: png, contentType: 'image/png' });
-  return { path, times, frames };
+  return { path, times, frames, region: box };
 }
 
 export async function tile(page: Page, frames: Buffer[], times: number[], columns = 4, tileWidth = 480, labels?: string[]): Promise<Buffer> {

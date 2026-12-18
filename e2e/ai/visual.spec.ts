@@ -16,7 +16,13 @@ async function settle(page: Page, target?: Locator) {
   await page.mouse.move(0, 0);
   await page.waitForTimeout(450);
   await settled(page);
-  if (target) await target.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll<HTMLElement>('*')) {
+      if (el.scrollLeft) el.scrollTo({ left: 0, behavior: 'instant' });
+    }
+  });
+  if (target) await target.evaluate((el) => el.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' }));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
   await page.waitForTimeout(150);
 }
 

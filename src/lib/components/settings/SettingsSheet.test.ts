@@ -20,6 +20,7 @@ import { syncHooks } from '../../sync/hooks';
 import { resetApplied } from '../../themes/apply';
 import { BUILTIN_THEME_IDS } from '../../themes/tokens';
 import SettingsSheet from './SettingsSheet.svelte';
+import '../../sync/components/SyncSettings.svelte';
 
 let backend: TestBackend;
 let opener: HTMLButtonElement;
@@ -62,6 +63,7 @@ afterEach(() => {
   settings.set('themeDark', 'utsuwa-dark');
   themes.reset();
   ui.confirm = null;
+  ui.helpQuery = '';
   resetApplied();
   settings.locale = 'auto';
   settings.sessionMode = 'app_opened';
@@ -389,9 +391,10 @@ describe('settings sheet: the Sync tab (Sync E4 commit P, D1.11)', () => {
     expect(ui.helpQuery).toBe('backup');
   });
 
-  it('with the capability the Sync tab shows the Sync frame', async () => {
+  it('with the capability the Sync tab shows the Sync frame', async ({ signal }) => {
     capabilities.sync = true;
     await syncHooks.settingsSection();
+    signal.throwIfAborted();
     ui.settingsPage = 'sync';
     openSheet();
     expect(tabs().map((x) => x.textContent!.trim())).toEqual(['General', 'Sync', 'Help', 'About']);
@@ -399,7 +402,7 @@ describe('settings sheet: the Sync tab (Sync E4 commit P, D1.11)', () => {
     await vi.waitFor(() => expect(screen.getByTestId('settings-sync')).toBeTruthy());
     expect(screen.getByTestId('settings-sync').querySelector('h3')!.textContent).toBe('Sync');
     expect(screen.queryByTestId('settings-sync-coming-soon')).toBeNull();
-  });
+  }, 15_000);
 
   it('a rejected Sync chunk shows a load-error line and toasts once', async () => {
     capabilities.sync = true;

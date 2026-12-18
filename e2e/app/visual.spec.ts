@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { expect, test } from '../fixtures';
-import { distinctFrames, frameContrast, frameStrip, startProbe, stopProbe } from '../helpers/frameStrip';
+import { distinctFrames, frameContrast, frameStrip, paddedBox, seekAnimation, startProbe, stopProbe } from '../helpers/frameStrip';
 import { axe as axeCheck } from '../helpers/axe';
 import { addSlot, chooseCandidate, onlyCulture, openFamilyFromRow } from '../helpers/family';
 import { ipcMark, mock, waitForIpc } from '../helpers/ipc';
@@ -66,8 +66,11 @@ async function settle(page: Page) {
   await page.waitForTimeout(450);
   await pageSettled(page);
   await page.evaluate(() => {
-    for (const el of document.querySelectorAll<HTMLElement>('*')) if (el.scrollTop) el.scrollTo({ top: 0, behavior: 'instant' });
+    for (const el of document.querySelectorAll<HTMLElement>('*')) {
+      if (el.scrollTop || el.scrollLeft) el.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
   });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
   await page.waitForTimeout(100);
 }
 
@@ -762,8 +765,8 @@ test.describe('motion', { tag: '@motion' }, () => {
     const waitForStart = async () => {
       await page.waitForFunction(`(${SHEET_RUNNING}).length > 0`, undefined, { timeout: 10_000 });
     };
-    const seek = (i: number, n: number) =>
-      page.evaluate(
+    const seek = async (i: number, n: number) => {
+      await page.evaluate(
         ([expr, f]) => {
           const anims = new Function(`return (${expr});`)() as Animation[];
           for (const a of anims) {
@@ -774,11 +777,13 @@ test.describe('motion', { tag: '@motion' }, () => {
         },
         [SHEET_RUNNING, i / (n - 2)] as const,
       );
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
+    };
     const settleAnims = async () => {
       await pageSettled(page, 10_000);
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
     };
-    const opts = { frames: 10, intervalMs: 50, region, playbackRate: 0, waitForStart, settle: settleAnims, beforeFrame: seek };
+    const opts = { frames: 10, intervalMs: 0, region, playbackRate: 0, waitForStart, settle: settleAnims, beforeFrame: seek };
 
     const close = await frameStrip(page, testInfo, 'contents-close', () => page.keyboard.press('Control+Backslash'), opts);
     await expect(u.contentsToggle).toHaveAttribute('aria-expanded', 'false');
@@ -804,8 +809,8 @@ test.describe('motion', { tag: '@motion' }, () => {
     const waitForStart = async () => {
       await page.waitForFunction(`(${FOCUS_RUNNING}).length > 0`, undefined, { timeout: 10_000 });
     };
-    const seek = (i: number, n: number) =>
-      page.evaluate(
+    const seek = async (i: number, n: number) => {
+      await page.evaluate(
         ([expr, f]) => {
           const anims = new Function(`return (${expr});`)() as Animation[];
           const w = window as unknown as { __focusDurations: number[] };
@@ -819,11 +824,14 @@ test.describe('motion', { tag: '@motion' }, () => {
         },
         [FOCUS_RUNNING, i / (n - 2)] as const,
       );
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
+    };
     const settleAnims = async () => {
+      await page.waitForFunction(() => !document.querySelector('.app.settling'), null, { timeout: 10_000 });
       await pageSettled(page, 10_000);
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
     };
-    const opts = { frames: 12, intervalMs: 50, columns: 4, tileWidth: 400, playbackRate: 0, waitForStart, settle: settleAnims, beforeFrame: seek };
+    const opts = { frames: 12, intervalMs: 0, columns: 4, tileWidth: 400, playbackRate: 0, waitForStart, settle: settleAnims, beforeFrame: seek };
 
     const enter = await frameStrip(page, testInfo, 'focus-enter', () => page.keyboard.press('Control+Period'), opts);
     await expect(u.app).toHaveAttribute('data-focus', 'true');
@@ -988,10 +996,14 @@ test.describe('motion', { tag: '@motion' }, () => {
     );
     const strip = await frameStrip(page, testInfo, 'compare-in', () => u.versionsOf('snapshot').filter({ hasText: 'Before the rooftop rewrite' }).click(), {
       frames: 14,
-      intervalMs: 250,
       columns: 4,
       tileWidth: 400,
-      playbackRate: 0.1,
+      ...seekAnimation(page, {
+        selector: '[data-testid="compare-view"]',
+        scope: 'document',
+        maxSeek: 1,
+        afterSettle: () => pageSettled(page),
+      }),
     });
     await expect(u.compareView).toBeVisible();
     const samples = (await stopProbe<number | null>(page)).filter((o): o is number => o !== null);
@@ -1031,8 +1043,8 @@ test.describe('motion', { tag: '@motion' }, () => {
     const waitForStart = async () => {
       await page.waitForFunction(`(${MARGIN_RUNNING}).length > 0`, undefined, { timeout: 10_000 });
     };
-    const seek = (i: number, n: number) =>
-      page.evaluate(
+    const seek = async (i: number, n: number) => {
+      await page.evaluate(
         ([expr, f]) => {
           const anims = new Function(`return (${expr});`)() as Animation[];
           for (const a of anims) {
@@ -1042,11 +1054,13 @@ test.describe('motion', { tag: '@motion' }, () => {
         },
         [MARGIN_RUNNING, i / (n - 2)] as const,
       );
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
+    };
     const settleAnims = async () => {
       await pageSettled(page, 10_000);
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
     };
-    const opts = { frames: 18, intervalMs: 50, columns: 9, tileWidth: 180, playbackRate: 0, waitForStart, settle: settleAnims, beforeFrame: seek, region };
+    const opts = { frames: 18, intervalMs: 0, columns: 9, tileWidth: 180, playbackRate: 0, waitForStart, settle: settleAnims, beforeFrame: seek, region };
     await startProbe(page, probe);
     const strip = await frameStrip(page, testInfo, 'details-toggle', () => u.detailsToggle.click(), opts);
     await expect(u.details).toBeVisible();
@@ -2001,39 +2015,25 @@ test.describe('motion (M5a #30)', { tag: '@motion' }, () => {
     await openScene(page, 'Lanterns on the Water');
     await hideCaret(page);
     if (opts.css) await page.addStyleTag({ content: opts.css });
-    const e = await selectByDrag(page, 'Paper lanterns', 0, { release: false });
+    await selectByDrag(page, 'Paper lanterns', 0, { release: false });
     await expect(u.format.bubble).toBeHidden();
-    const region = { x: Math.max(0, e.from.x - 160), y: Math.max(0, e.from.y - 90), width: 480, height: 130 };
     await startProbe(page, BUBBLE_PROBE);
-    const settle = async () => {
-      try {
-        await page.waitForFunction(
-          () => {
-            const b = document.querySelector('[data-testid="format-bubble"]');
-            return !!b && b.getAnimations({ subtree: true }).every((a) => a.playState === 'finished');
-          },
-          null,
-          { timeout: opts.settleTimeout ?? 5_000 },
-        );
-      } catch (err) {
-        throw new Error(`the bubble's animations never settle: ${String(err).split('\n')[0]}`);
-      }
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
-    };
-    const seek = (i: number, n: number) =>
-      page.evaluate((f) => {
-        const b = document.querySelector('[data-testid="format-bubble"]');
-        for (const a of b?.getAnimations({ subtree: true }) ?? []) {
-          const t = a.effect!.getComputedTiming();
-          const end = Number.isFinite(Number(t.endTime)) ? Number(t.endTime) : Number(t.duration) + Number(t.delay);
-          a.currentTime = f * end;
-        }
-      }, (0.9 * i) / (n - 2));
-    const strip = await frameStrip(page, testInfo, 'format-bubble', () => page.mouse.up(), { frames: 10, intervalMs: 70, columns: 5, tileWidth: 300, region, playbackRate: 0, settle, beforeFrame: seek });
+    const strip = await frameStrip(page, testInfo, 'format-bubble', () => page.mouse.up(), {
+      frames: 10,
+      columns: 5,
+      tileWidth: 300,
+      region: () => paddedBox(page, '[data-testid="format-bubble"]'),
+      ...seekAnimation(page, {
+        selector: '[data-testid="format-bubble"]',
+        maxSeek: 0.9,
+        settleTimeout: opts.settleTimeout ?? 5_000,
+        label: "the bubble's animations",
+      }),
+    });
     await expect(u.format.bubble).toBeVisible();
     const samples = (await stopProbe<Sample>(page)).filter((s) => s.o !== null);
     const contrast = await frameContrast(page, strip.frames);
-    const settled = await page.screenshot({ animations: 'allow', caret: 'initial', scale: 'css', clip: region });
+    const settled = await page.screenshot({ animations: 'allow', caret: 'initial', scale: 'css', clip: strip.region! });
     return { samples, strip, contrast, settled };
   }
 
@@ -2274,7 +2274,17 @@ test.describe('motion (M5b, the confirm sheet)', { tag: '@motion' }, () => {
     await hideCaret(page);
     await expect(u.trash.empty).toBeVisible();
     await startProbe(page, SHEET_PROBE);
-    const strip = await frameStrip(page, testInfo, 'confirm-sheet', () => u.trash.empty.click(), { frames: 8, intervalMs: 25, columns: 4, tileWidth: 360, playbackRate: 0.25 });
+    const strip = await frameStrip(page, testInfo, 'confirm-sheet', () => u.trash.empty.click(), {
+      frames: 8,
+      columns: 4,
+      tileWidth: 360,
+      ...seekAnimation(page, {
+        selector: '[data-testid="confirm-sheet"]',
+        scope: 'document',
+        maxSeek: 1,
+        afterSettle: () => pageSettled(page),
+      }),
+    });
     await expect(u.confirm.sheet).toBeVisible();
     const samples = await stopProbe<Sample>(page);
     const first = samples.findIndex((s) => s.present);
@@ -2612,37 +2622,22 @@ test.describe('motion (M6a, the suggestion bar)', { tag: '@motion' }, () => {
     await setCaret(page, 0);
     if (opts.css) await page.addStyleTag({ content: opts.css });
     const at = await pointOfText(page, 'dozens');
-    const region = { x: Math.max(0, at.x - 240), y: Math.max(0, at.y - 90), width: 480, height: 130 };
     await startProbe(page, BAR_PROBE);
-    const settle = async () => {
-      await page.waitForFunction(
-        (id) => {
-          const b = document.querySelector(`[data-testid="${id}"]`);
-          return !!b && b.getAnimations({ subtree: true }).every((a) => a.playState === 'finished');
-        },
-        BAR,
-        { timeout: 5_000 },
-      );
-      await pageSettled(page);
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
-    };
-    const seek = (i: number, n: number) =>
-      page.evaluate(
-        ([id, f]) => {
-          const b = document.querySelector(`[data-testid="${id}"]`);
-          for (const a of b?.getAnimations({ subtree: true }) ?? []) {
-            const t = a.effect!.getComputedTiming();
-            const end = Number.isFinite(Number(t.endTime)) ? Number(t.endTime) : Number(t.duration) + Number(t.delay);
-            a.currentTime = (f as number) * end;
-          }
-        },
-        [BAR, (0.9 * i) / (n - 2)] as const,
-      );
-    const strip = await frameStrip(page, testInfo, 'suggestion-bar', () => page.mouse.click(at.x, at.y), { frames: 10, intervalMs: 70, columns: 5, tileWidth: 300, region, playbackRate: 0, settle, beforeFrame: seek });
+    const strip = await frameStrip(page, testInfo, 'suggestion-bar', () => page.mouse.click(at.x, at.y), {
+      frames: 10,
+      columns: 5,
+      tileWidth: 300,
+      region: () => paddedBox(page, `[data-testid="${BAR}"]`),
+      ...seekAnimation(page, {
+        selector: `[data-testid="${BAR}"]`,
+        maxSeek: 0.9,
+        afterSettle: () => pageSettled(page),
+      }),
+    });
     await expect(u.review.suggestionBar).toBeVisible();
     const samples = (await stopProbe<Sample>(page)).filter((s) => s.o !== null);
     const contrast = await frameContrast(page, strip.frames);
-    const settled = await page.screenshot({ animations: 'allow', caret: 'initial', scale: 'css', clip: region });
+    const settled = await page.screenshot({ animations: 'allow', caret: 'initial', scale: 'css', clip: strip.region! });
     return { samples, strip, contrast, settled };
   }
 
@@ -2968,41 +2963,20 @@ test.describe('motion (M6b, the clip sheet)', { tag: '@motion' }, () => {
     await expect(u.research.addClip).toBeVisible();
     const region = { x: 1440 - 520, y: 0, width: 520, height: 900 };
     await startProbe(page, SHEET_PROBE);
-    const settle = async () => {
-      try {
-        await page.waitForFunction(
-          (id) => {
-            const el = document.querySelector(`[data-testid="${id}"]`);
-            return !!el && el.getAnimations({ subtree: true }).every((a) => a.playState === 'finished') && document.getAnimations().every((a) => a.playState !== 'running' || (a.effect as KeyframeEffect | null)?.getTiming().iterations === Infinity);
-          },
-          SHEET,
-          { timeout: 10_000 },
-        );
-      } catch (e) {
-        const stuck = await page.evaluate(() =>
-          document.getAnimations().map((a) => {
-            const el = (a.effect as KeyframeEffect | null)?.target as Element | null;
-            const t = (a.effect as KeyframeEffect | null)?.getComputedTiming();
-            return `${el?.tagName.toLowerCase() ?? '?'}${(el as HTMLElement | null)?.dataset?.testid ? `#${(el as HTMLElement).dataset.testid}` : ''} ${a.playState} duration=${String(t?.duration)} delay=${String(t?.delay)} end=${String(t?.endTime)} time=${String(a.currentTime)}`;
-          }),
-        );
-        throw new Error(`the clip sheet never settled; animations present: ${stuck.length ? stuck.join(' | ') : '(none)'}: ${e}`);
-      }
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
-    };
-    const seek = (i: number, n: number) =>
-      page.evaluate(
-        ([id, f]) => {
-          const el = document.querySelector(`[data-testid="${id}"]`);
-          for (const a of el?.getAnimations({ subtree: true }) ?? []) {
-            const t = a.effect!.getComputedTiming();
-            const end = Number.isFinite(Number(t.endTime)) ? Number(t.endTime) : Number(t.duration) + Number(t.delay);
-            a.currentTime = (f as number) * end;
-          }
-        },
-        [SHEET, (0.9 * i) / (n - 2)] as const,
-      );
-    const strip = await frameStrip(page, testInfo, 'clip-sheet', () => u.research.addClip.click(), { frames: 10, intervalMs: 70, columns: 5, tileWidth: 300, region, playbackRate: 0, settle, beforeFrame: seek });
+    const strip = await frameStrip(page, testInfo, 'clip-sheet', () => u.research.addClip.click(), {
+      frames: 10,
+      columns: 5,
+      tileWidth: 300,
+      region,
+      ...seekAnimation(page, {
+        selector: `[data-testid="${SHEET}"]`,
+        seekSelector: `[data-testid="${SHEET}"], .scrim`,
+        maxSeek: 0.9,
+        settleTimeout: 10_000,
+        waitForDocumentIdle: true,
+        label: 'the clip sheet',
+      }),
+    });
     await expect(u.clip.sheet).toBeVisible();
     const samples = (await stopProbe<Sample>(page)).filter((s) => s.o !== null);
     const contrast = await frameContrast(page, strip.frames);

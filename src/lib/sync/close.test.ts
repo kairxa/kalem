@@ -59,6 +59,10 @@ describe('the close hint on the app close path', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(fake.listeners).toHaveLength(1);
       let save!: (ok: boolean) => void;
+      let markSaveStarted!: () => void;
+      const saveStarted = new Promise<void>((resolve) => {
+        markSaveStarted = resolve;
+      });
       vi.spyOn(editorSession, 'closeAll').mockImplementation(
         () =>
           new Promise<boolean>((resolve) => {
@@ -66,11 +70,11 @@ describe('the close hint on the app close path', () => {
               fake.order.push('saved');
               resolve(ok);
             };
+            markSaveStarted();
           }),
       );
       const closing = fake.requestClose();
-      await Promise.resolve();
-      await Promise.resolve();
+      await saveStarted;
       expect(fake.order).toEqual([]);
       save(true);
       await closing;

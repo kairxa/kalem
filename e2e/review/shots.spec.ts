@@ -4,7 +4,7 @@ import { copyFile, mkdir } from 'node:fs/promises';
 
 import { LANTERNS_BODY, SAMPLE_ROOT, SAMPLE_TITLE } from '../../src/dev/mock-backend';
 import { expect, test } from '../fixtures';
-import { distinctFrames, frameContrast, frameStrip, startProbe, stopProbe } from '../helpers/frameStrip';
+import { distinctFrames, frameContrast, frameStrip, paddedBox, seekAnimation, startProbe, stopProbe } from '../helpers/frameStrip';
 import { addSlot, chooseCandidate, onlyCulture, openFamilyFromRow } from '../helpers/family';
 import { mock, waitForIpc } from '../helpers/ipc';
 import { UPD, upd } from '../helpers/update';
@@ -843,11 +843,16 @@ test.describe('M5a strip', { tag: '@motion' }, () => {
     const u = await openSample(page);
     await openScene(page, 'Lanterns on the Water');
     await page.addStyleTag({ content: '.cm-cursorLayer { visibility: hidden !important; }' });
-    const e = await selectByDrag(page, 'Paper lanterns', 0, { release: false });
+    await selectByDrag(page, 'Paper lanterns', 0, { release: false });
     await expect(u.format.bubble).toBeHidden();
-    const region = { x: Math.max(0, e.from.x - 160), y: Math.max(0, e.from.y - 90), width: 480, height: 130 };
     await startProbe(page, `Number(getComputedStyle(document.querySelector('[data-testid="format-bubble"]') ?? document.body).opacity)`);
-    const strip = await frameStrip(page, testInfo, 'format-bubble', () => page.mouse.up(), { frames: 10, intervalMs: 20, columns: 5, tileWidth: 300, region, playbackRate: 0.25 });
+    const strip = await frameStrip(page, testInfo, 'format-bubble', () => page.mouse.up(), {
+      frames: 10,
+      columns: 5,
+      tileWidth: 300,
+      region: () => paddedBox(page, '[data-testid="format-bubble"]'),
+      ...seekAnimation(page, { selector: '[data-testid="format-bubble"]', maxSeek: 0.9 }),
+    });
     await stopProbe(page);
     await expect(u.format.bubble).toBeVisible();
     await mkdir(out(), { recursive: true });
@@ -1005,7 +1010,17 @@ test.describe('M5b strip', { tag: '@motion' }, () => {
     await page.addStyleTag({ content: '.cm-cursorLayer { visibility: hidden !important; }' });
     const probe = `(() => { const el = document.querySelector('[data-testid="confirm-sheet"]'); if (!el) return -1; let o = 1; for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o; })()`;
     await startProbe(page, probe);
-    const strip = await frameStrip(page, testInfo, 'confirm-sheet', () => u.trash.empty.click(), { frames: 8, intervalMs: 25, columns: 4, tileWidth: 360, playbackRate: 0.25 });
+    const strip = await frameStrip(page, testInfo, 'confirm-sheet', () => u.trash.empty.click(), {
+      frames: 8,
+      columns: 4,
+      tileWidth: 360,
+      ...seekAnimation(page, {
+        selector: '[data-testid="confirm-sheet"]',
+        scope: 'document',
+        maxSeek: 1,
+        afterSettle: () => settled(page),
+      }),
+    });
     const ops = (await stopProbe<number>(page)).filter((o) => o >= 0);
     await expect(u.confirm.sheet).toBeVisible();
     await mkdir(out(), { recursive: true });
@@ -1206,9 +1221,18 @@ test.describe('M6a strip', { tag: '@motion' }, () => {
     await page.addStyleTag({ content: '.cm-cursorLayer { visibility: hidden !important; }' });
     await setCaret(page, 0);
     const at = await pointOfText(page, 'dozens');
-    const region = { x: Math.max(0, at.x - 240), y: Math.max(0, at.y - 90), width: 480, height: 130 };
     await startProbe(page, `Number(getComputedStyle(document.querySelector('[data-testid="suggestion-bar"]') ?? document.body).opacity)`);
-    const strip = await frameStrip(page, testInfo, 'suggestion-bar', () => page.mouse.click(at.x, at.y), { frames: 10, intervalMs: 20, columns: 5, tileWidth: 300, region, playbackRate: 0.25 });
+    const strip = await frameStrip(page, testInfo, 'suggestion-bar', () => page.mouse.click(at.x, at.y), {
+      frames: 10,
+      columns: 5,
+      tileWidth: 300,
+      region: () => paddedBox(page, '[data-testid="suggestion-bar"]'),
+      ...seekAnimation(page, {
+        selector: '[data-testid="suggestion-bar"]',
+        maxSeek: 0.9,
+        afterSettle: () => settled(page),
+      }),
+    });
     await stopProbe(page);
     await expect(u.review.suggestionBar).toBeVisible();
     await mkdir(out(), { recursive: true });
@@ -1435,7 +1459,19 @@ test.describe('M6b clip sheet', () => {
     await expect(u.research.addClip).toBeVisible();
     const region = { x: 1440 - 520, y: 0, width: 520, height: 900 };
     await startProbe(page, `Number(getComputedStyle(document.querySelector('[data-testid="clip-sheet"]') ?? document.body).opacity)`);
-    const strip = await frameStrip(page, testInfo, 'clip-sheet', () => u.research.addClip.click(), { frames: 10, intervalMs: 20, columns: 5, tileWidth: 300, region, playbackRate: 0.25 });
+    const strip = await frameStrip(page, testInfo, 'clip-sheet', () => u.research.addClip.click(), {
+      frames: 10,
+      columns: 5,
+      tileWidth: 300,
+      region,
+      ...seekAnimation(page, {
+        selector: '[data-testid="clip-sheet"]',
+        seekSelector: '[data-testid="clip-sheet"], .scrim',
+        maxSeek: 0.9,
+        settleTimeout: 10_000,
+        waitForDocumentIdle: true,
+      }),
+    });
     await stopProbe(page);
     await expect(u.clip.sheet).toBeVisible();
     await mkdir(out(), { recursive: true });
