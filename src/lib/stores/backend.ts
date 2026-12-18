@@ -26,7 +26,16 @@ import { project } from './project.svelte';
 import { research } from './research.svelte';
 import { revision } from './revision.svelte';
 import { search } from './search.svelte';
-import { flushSketch, flushStoryboardDrafts, hasSketchFlush, hasStoryboardDraftFlush, type SketchFlushOptions } from './sketchFlush';
+import {
+  acquireBatchTeardownLock,
+  flushSketch,
+  flushStoryboardDrafts,
+  hasActiveBatch,
+  hasSketchFlush,
+  hasStoryboardDraftFlush,
+  settleBatch,
+  type SketchFlushOptions,
+} from './sketchFlush';
 import { stats } from './stats.svelte';
 
 async function handleExternalChange(change: ExternalChange): Promise<void> {
@@ -66,15 +75,21 @@ export function onAppClose(hook: () => void): () => void {
 
 // adr:frontend-and-tooling-quirks
 export async function handleCloseRequest(win: { destroy: () => Promise<void> }): Promise<void> {
-  if (!(await flushDrafts({ closing: true, allowDiscard: true }))) return;
-  if (await editorSession.closeAll()) {
-    for (const hook of [...closeHooks]) {
-      try {
-        hook();
-      } catch {
+  const release = acquireBatchTeardownLock();
+  try {
+    if (hasActiveBatch()) await settleBatch();
+    if (!(await flushDrafts({ closing: true, allowDiscard: true }))) return;
+    if (await editorSession.closeAll()) {
+      for (const hook of [...closeHooks]) {
+        try {
+          hook();
+        } catch {
+        }
       }
+      await win.destroy();
     }
-    await win.destroy();
+  } finally {
+    release();
   }
 }
 

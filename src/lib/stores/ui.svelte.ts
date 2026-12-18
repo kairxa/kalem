@@ -16,6 +16,12 @@ export type CodexSub = CodexTab | 'names';
 export type BoardView = 'corkboard' | 'outliner';
 type ToastKind = 'info' | 'warn' | 'error';
 
+export type SwitcherMode = 'all' | 'commands';
+export interface RecentTarget {
+  kind: 'scene' | 'codex' | 'research';
+  key: string;
+}
+
 export interface CodexKindSheetRequest {
   mode: 'new' | 'rename' | 'delete';
   id?: string;
@@ -116,6 +122,7 @@ const ERROR_KIND_KEYS: Record<string, MessageKey> = {
   conflict: 'toast.err.conflict',
   not_a_project: 'toast.err.notProject',
   no_project: 'toast.err.noProject',
+  backup_too_large: 'backup.tooLarge',
 };
 
 function describeError(e: unknown): { raw: string; text: string; key: string; expected: boolean; persist: boolean; ctx: string | null } {
@@ -159,12 +166,34 @@ class UiStore {
   narrowContentsOpen = $state(false);
   titlebarMoreOpen = $state(false);
   settingsOpen = $state(false);
+  switcherOpen = $state(false);
+  switcherMode = $state<SwitcherMode>('all');
+  recentTargets = $state<RecentTarget[]>([]);
+  closeSwitcherWithFocus: (() => void) | null = null;
   openConflict: ((id: string, instance?: string) => void) | null = null;
   modalOpen: () => boolean = () => false;
   focusView: (() => void) | null = null;
 
   closeNarrowContents(): void {
     this.narrowContentsOpen = false;
+  }
+
+  openSwitcher(mode: SwitcherMode = 'all'): void {
+    this.switcherMode = mode;
+    this.switcherOpen = true;
+  }
+
+  closeSwitcher(): void {
+    this.switcherOpen = false;
+  }
+
+  recordRecent(target: RecentTarget): void {
+    untrack(() => {
+      const first = this.recentTargets[0];
+      if (first && first.kind === target.kind && first.key === target.key) return;
+      const next = [target, ...this.recentTargets.filter((r) => !(r.kind === target.kind && r.key === target.key))].slice(0, 8);
+      this.recentTargets = next;
+    });
   }
 
   get hasViewModal(): boolean {
@@ -381,6 +410,9 @@ class UiStore {
     this.perfOverlay = false;
     if (this.focus) this.setFocus(false);
     this.settingsOpen = false;
+    this.switcherOpen = false;
+    this.switcherMode = 'all';
+    this.recentTargets = [];
     this.settingsPage = 'general';
     this.helpQuery = '';
     this.showMessage = '';

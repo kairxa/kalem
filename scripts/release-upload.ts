@@ -11,7 +11,9 @@ import { AI_ENDPOINT, CHANNEL, debName, manifestName, PLAIN_ENDPOINT, setupName,
 
 const BASE = 'https://dl.kalem.ink';
 const STAGING_HOST = ['sync-staging', 'kalem.ink'].join('.');
-const TEST_MARKERS = ['ink.kalem.updatetest', '127.0.0.1:47613', 'remote-debugging', STAGING_HOST];
+const PUBLISH_STAGING_HOST = ['publish-api-staging', 'kalem.ink'].join('.');
+const STUDIO_STAGING_HOST = ['studio-staging', 'kalem.ink'].join('.');
+const TEST_MARKERS = ['ink.kalem.updatetest', '127.0.0.1:47613', 'remote-debugging', STAGING_HOST, PUBLISH_STAGING_HOST, STUDIO_STAGING_HOST];
 const MANIFESTS = [manifestName('plain'), manifestName('ai')];
 const MANIFEST_ENDPOINTS: Record<string, string> = {
   [manifestName('plain')]: PLAIN_ENDPOINT,

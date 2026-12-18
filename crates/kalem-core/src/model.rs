@@ -956,6 +956,27 @@ where
     Option::<T>::deserialize(d).map(Some)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[ts(export)]
+pub enum BackupExportResult {
+    Cancelled,
+    Saved,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[ts(export)]
+pub enum BackupImportResult {
+    Cancelled,
+    Restored {
+        snapshot: Box<ProjectSnapshot>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        warning: Option<String>,
+    },
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

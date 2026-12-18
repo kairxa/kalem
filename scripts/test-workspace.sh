@@ -68,6 +68,7 @@ case "$mode" in
   plain)
     run_checked "cargo test (kalem-core)" '^test .*export_bindings_.* ok$|^test events::tests::.* ok$' cargo test -p kalem-core
     run_checked "cargo test (kalem)" '^test commands::.* ok$' cargo test -p kalem
+    run_checked "cargo test (kalem offline guide)" '^test core::guide::tests::.* ok$' cargo test -p kalem --no-default-features --lib -- core::guide::tests::
     run_checked "cargo test (kalem-installer)" '' cargo test -p kalem-installer
     ;;
   ai)
@@ -109,7 +110,7 @@ case "$mode" in
     for sel in "${kalem_sync_filters[@]}"; do
       kalem_sync_pats="${kalem_sync_pats:+${kalem_sync_pats}|}^test ${sel}.* ok$"
     done
-    run_checked "cargo test (sync: kalem)" "$kalem_sync_pats" cargo test -p kalem --features sync-test-hooks --lib -- "${kalem_sync_filters[@]}"
+    run_checked "cargo test (sync: kalem)" "$kalem_sync_pats" cargo test -p kalem --no-default-features --features sync-test-hooks --lib -- "${kalem_sync_filters[@]}"
     ;;
   *)
     echo "usage: $0 <plain|ai|sync> [options]" >&2

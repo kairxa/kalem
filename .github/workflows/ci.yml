@@ -111,7 +111,7 @@ jobs:
           rustup default 1.99.1
       - name: cargo fmt
         run: cargo fmt --all -- --check
-      - name: cargo clippy (workspace, vectors, ai, sync, sync+ai)
+      - name: cargo clippy (workspace, vectors, offline, sync, publish, ai)
         run: |
           cd src-tauri
           cargo clippy --locked --lib -p kalem-core -p kalem-ai -p kalem-net -p kalem-publish -p kalem -- -D warnings
@@ -119,20 +119,23 @@ jobs:
           cargo clippy --locked --lib -p kalem-sync-shell -- -D warnings
           cargo clippy --locked --all-targets -p kalem-core -- -D warnings
           cargo clippy --locked --all-targets -p kalem-core --features sync -- -D warnings
-          cargo clippy --locked --all-targets -p kalem-ai -p kalem-net -p kalem-publish -- -D warnings
+          cargo clippy --locked --all-targets -p kalem-ai -p kalem-net -p kalem-publish -p kalem-publish-client -- -D warnings
           cargo clippy --locked --all-targets -p kalem-sync-shell -p kalem-sync-engine -p kalem-sync-crypto -- -D warnings
           cargo clippy --locked --all-targets -p kalem -- -D warnings
+          cargo clippy --locked --all-targets -p kalem --no-default-features -- -D warnings
           cargo clippy --locked --all-targets -p kalem-sync-engine -p kalem-sync-crypto --features kalem-sync-engine/vectors -- -D warnings
-          cargo clippy --locked --all-targets -p kalem --features ai -- -D warnings
-          cargo clippy --locked --all-targets -p kalem --features sync -- -D warnings
+          cargo clippy --locked --all-targets -p kalem --no-default-features --features ai -- -D warnings
+          cargo clippy --locked --all-targets -p kalem --no-default-features --features sync -- -D warnings
+          cargo clippy --locked --all-targets -p kalem --no-default-features --features publish -- -D warnings
           cargo clippy --locked --all-targets -p kalem --features sync-test-hooks -- -D warnings
-          cargo clippy --locked --all-targets -p kalem --features sync,ai -- -D warnings
-      - name: cargo test (plain)
+          cargo clippy --locked --all-targets -p kalem --features ai -- -D warnings
+      - name: cargo test (plain = sync+publish)
         working-directory: src-tauri
         run: |
           cargo test --locked -p kalem-core
+          cargo test --locked -p kalem-net -p kalem-publish -p kalem-publish-client
           cargo test --locked -p kalem
-      - name: cargo test (ai)
+      - name: cargo test (ai = ai+sync+publish)
         working-directory: src-tauri
         run: |
           cargo test --locked -p kalem-ai

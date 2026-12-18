@@ -6,6 +6,7 @@
   import { oneLine, sameValue } from '../../stores/fields';
   import { project } from '../../stores/project.svelte';
   import { isAppShortcut } from '../../stores/shortcuts';
+  import { trackInlineSave } from '../../stores/sketchFlush';
   import { isImeKey } from '../../editor/ime';
   import RowMenu from '../binder/RowMenu.svelte';
   import { tagGroup } from '../binder/tagMenu';
@@ -19,6 +20,8 @@
     label,
     restingHeight = 0,
     restingTop = 0,
+    kept,
+    onkeep,
     onclose,
   }: {
     node: BinderNode;
@@ -27,6 +30,8 @@
     label: string;
     restingHeight?: number;
     restingTop?: number;
+    kept?: string;
+    onkeep?: (text: string | null) => void;
     onclose: (move: 'tab' | 'shift-tab' | 'blur' | null) => void;
   } = $props();
 
@@ -70,7 +75,7 @@
     if (isImeKey(e)) return;
     if (e.key === 'Enter' || e.key === 'Tab') {
       e.preventDefault();
-      void commitText();
+      void trackInlineSave(commitText(), `cell:${id}:${column}`);
       finish(e.key === 'Tab' ? (e.shiftKey ? 'shift-tab' : 'tab') : null);
     } else if (e.key === 'Escape') {
       e.preventDefault();
@@ -88,7 +93,7 @@
   function onfocusout(e: FocusEvent) {
     const to = e.relatedTarget as Node | null;
     if (done || committing || (to && wrap?.contains(to))) return;
-    void commitText();
+    void trackInlineSave(commitText(), `cell:${id}:${column}`);
     finish('blur');
   }
 
@@ -123,8 +128,10 @@
     const el = wrap;
     if (!el) return;
     const onCommit = (e: Event) => {
-      const cb = (e as CustomEvent<{ done?: (ok: boolean) => void }>).detail?.done;
-      void commitAndClose().then((ok) => cb?.(ok));
+      e.preventDefault();
+      const cb = (e as CustomEvent<{ done?: (ok: Promise<boolean> | boolean) => void }>).detail?.done;
+      const p = trackInlineSave(commitAndClose(), `cell:${id}:${column}`);
+      cb?.(p);
     };
     el.addEventListener('kalem-commit', onCommit);
     return () => el.removeEventListener('kalem-commit', onCommit);
@@ -133,16 +140,19 @@
   onDestroy(() => {
     if (done) return;
     done = true;
-    void commitText();
+    void trackInlineSave(commitText(), `cell:${id}:${column}`);
   });
 
   function setMeta(value: FieldCommit): Promise<boolean> {
     const key = def?.key;
     if (!key) return Promise.resolve(false);
-    const save = binder.setMeta(id, (n) => {
-      const next = typeof value === 'function' ? value(n.meta[key]) : value;
-      return sameValue(next, n.meta[key] ?? null) ? null : { meta: { [key]: next } };
-    });
+    const save = trackInlineSave(
+      binder.setMeta(id, (n) => {
+        const next = typeof value === 'function' ? value(n.meta[key]) : value;
+        return sameValue(next, n.meta[key] ?? null) ? null : { meta: { [key]: next } };
+      }),
+      `cell:${id}:${column}`,
+    );
     lastMetaSave = save;
     return save;
   }
@@ -216,7 +226,13 @@
       {label}
       testids={false}
       autofocus
-      oncommit={(update) => void binder.setMeta(id, (n) => keywordsPatch(n.keywords, update))}
+      {kept}
+      {onkeep}
+      oncommit={(update) => {
+        const p = trackInlineSave(binder.setMeta(id, (n) => keywordsPatch(n.keywords, update)), `cell:${id}:keywords`);
+        lastMetaSave = p;
+        return p;
+      }}
       onkey={onField}
     />
   {:else if def}

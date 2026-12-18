@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { ui } from '../../stores/ui.svelte';
   import { project } from '../../stores/project.svelte';
+  import { isMobileOs } from '../../platform';
   import { later } from '../../timers';
   import { waitText } from '../ago';
 
@@ -79,7 +80,7 @@
   });
 
   const view = $derived(snapshot?.account?.view ?? account?.view ?? null);
-  const checkout = $derived(!capabilities.preview && (snapshot?.account?.view?.checkout ?? account?.view?.checkout ?? false));
+  const checkout = $derived(!capabilities.preview && !isMobileOs() && (snapshot?.account?.view?.checkout ?? account?.view?.checkout ?? false));
   const unavailable = $derived(account?.unavailable ?? null);
   const gone = $derived(account?.present === false);
 

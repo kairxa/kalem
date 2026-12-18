@@ -58,6 +58,8 @@ import type { Version } from './types/Version';
 import type { VersionDoc } from './types/VersionDoc';
 import type { Alias } from './types/Alias';
 import type { AppCapabilities } from './types/AppCapabilities';
+import type { BackupExportResult } from './types/BackupExportResult';
+import type { BackupImportResult } from './types/BackupImportResult';
 import type { CodexCreated } from './types/CodexCreated';
 import type { CodexEntry } from './types/CodexEntry';
 import type { CodexKind } from './types/CodexKind';
@@ -242,6 +244,7 @@ export type { LineRule } from './types/LineRule';
 export type { BookPatch, FamilyCreated, FamilyPlan, FamilyRequest, FamilySuggestion };
 export type { BoardEdgeKind } from './types/BoardEdgeKind';
 export type { BoardData, BoardEdge, BoardInfo, BoardNode };
+export type { BackupExportResult, BackupImportResult };
 export type { ResearchItem } from './types/ResearchItem';
 export type { ResearchKind } from './types/ResearchKind';
 export type { ResearchRefusal } from './types/ResearchRefusal';
@@ -501,6 +504,8 @@ export const ipc = {
   projectOpen: (path: string) => call<ProjectSnapshot>('project_open', { path }),
   projectClose: () => call<void>('project_close'),
   projectFlush: () => call<void>('project_flush'),
+  projectExportBackup: (expectedInstance: string) => call<BackupExportResult>('project_export_backup', { expectedInstance }),
+  projectImportBackup: () => call<BackupImportResult>('project_import_backup'),
   recentProjects: () => call<RecentProject[]>('recent_projects'),
   appCapabilities: () => call<AppCapabilities>('app_capabilities'),
   projectStartup: () => call<StartupProject | null>('project_startup'),

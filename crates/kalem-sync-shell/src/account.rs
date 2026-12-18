@@ -110,6 +110,8 @@ pub struct Start {
     pub checkout: bool,
 }
 
+pub(crate) const CHECKOUT_ALLOWED: bool = !cfg!(kalem_staging) && !cfg!(target_os = "android");
+
 impl Start {
     #[must_use]
     pub fn production(
@@ -133,7 +135,7 @@ impl Start {
             platform: production_platform(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             pin_host: SYNC_BASE_URL.trim_start_matches("https://").to_owned(),
-            checkout: !cfg!(kalem_staging),
+            checkout: CHECKOUT_ALLOWED,
         }
     }
 }

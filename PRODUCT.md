@@ -19,14 +19,14 @@ Kalem gives novelists and comic creators a calm, self-contained studio to plan, 
 
 - **Plain-folder ownership without Markdown friction:** Every project is a plain folder of Markdown files and YAML metadata (`kalem.yaml`, `_folder.yaml`, `_assets/`, `research/`) readable by any tool and syncable via Dropbox, Syncthing, OneDrive, or git—yet writers never have to type or see Markdown syntax unless they choose to.
 - **Invisible git-backed safety:** Automatic checkpoints, named snapshots, visual diffs, restore, and sync-conflict merging are backed by git per device without ever exposing git terminology in the UI.
-- **Verifiable no-AI purity and open source:** Distributed free under GPLv3 (with App Store exception) with a separate compile-time no-AI build audited to contain zero generative-AI code or dependencies; optional AI, Sync, and Publish remain off by default.
+- **Verifiable no-AI purity and open source:** Distributed free under GPLv3 (with App Store exception) with a separate compile-time no-AI build audited to contain zero generative-AI code or dependencies; optional AI stays off in the plain build, and optional Kalem Sync and Kalem Publish are strictly opt-in (never required for local writing).
 - **First-class English and Indonesian parity:** Every UI string, bundled interactive Guide, searchable Help entry, Typst PDF hyphenation rule, multicultural Name & Family generator, and optional offline grammar/thesaurus pack ships natively in both English and Indonesian.
 - **Unified prose and manga/comic studio:** Prose novels and manga/comic storyboards (facing spreads, panel cards, built-in Name Pad rough sketch canvas, Comic PDFs, lettering sheets, and 300 DPI layered PSD / rough overlay PNG export) share one binder, History, and Codex.
 
 ## Operating Context
 
 - **App boundary:** Scoped to the Kalem desktop and mobile application UI (Tauri 2 Rust backend + Svelte 5 + CodeMirror 6 webview shell).
-- **Devices & OS:** Desktop-first on Windows, Linux (`.deb` for Ubuntu 24.04+, Debian 13+), and macOS; Android phones and tablets via `data-platform="android"`; iOS is in the backlog.
+- **Devices & OS:** Desktop-first with prebuilt releases on Windows, Linux (`.deb` for Ubuntu 24.04+, Debian 13+), and Android phones and tablets (`data-platform="android"`); macOS (Apple Silicon / Universal) is buildable from source via `scripts/build-mac.sh` (ad-hoc signed until notarized releases ship); iOS is in the backlog.
 - **Companion tools & file flows:** Imports from Scrivener 3 (`.scriv`) and Markdown folders (such as Obsidian vaults) into a new project without altering the source. Compiles novels to Markdown, HTML, DOCX (with Word comments and tracked changes), EPUB (`epubcheck`-clean), and Typst PDF; compiles manga/comics to Typst Artist Script & Rough Storyboard PDF, lettering/balloons sheets, 300 DPI layered PSD, and transparent rough overlay PNGs for external drawing apps.
 - **Sync & offline reality:** Fully local and offline by default with no server or account required. Sync works via third-party folder sync (Dropbox, Syncthing, OneDrive, git) with conflict detection, or via optional end-to-end-encrypted Kalem Sync when enabled.
 
@@ -40,14 +40,13 @@ Kalem gives novelists and comic creators a calm, self-contained studio to plan, 
   - **History, Help & Themes:** Device-local History (checkpoints, snapshots, compare/restore), writing stats, project-wide search/replace, built-in searchable Help with interactive "Show me" spotlights, bundled interactive Guide book, optional offline EN/ID language packs, and user-loadable theme files.
 - **Hard constraints:**
   - Plain files on disk remain the source of truth; no proprietary database lock-in.
-  - Optional **Kalem Sync**, **Kalem Publish**, and **AI** integrations stay behind build/feature flags off by default and must never be assumed in core writer workflows.
+  - Optional **AI** stays behind the separate `ai` edition build flag; optional **Kalem Sync** (zero-knowledge E2EE) and **Kalem Publish** (non-E2EE hosted reader sites at `*.kalem.page`) stay strictly opt-in and must never be assumed in core local writer workflows.
   - Visual novel / Ink mode is retired and must not be re-introduced.
   - **Content policy boundary:** The local app is strictly neutral (never scans, filters, or reports local files); optional hosted services carry terms and moderation rules.
 - **Explicitly undecided / deferred items:**
-  - Quick Switcher (`Ctrl+P`) and multi-select batch editing (tracked in `kairxa/kalem#29`).
-  - Final pricing tiers and regional IDR pricing for optional hosted services (Sync, Publish, AI token plan).
-  - Legal review for Indonesian PSE rules (private encrypted Publish pages) and hosted adult-content policy.
-  - Reader-payment checkout/payout integration, iOS release timing, and long-term desktop code-signing path (SignPath / Certum / Apple notarization).
+  - Legal review for Indonesian PSE registration and hosted adult-content policy (still applies to non-E2EE hosted `kalem-publish` pages).
+  - Reader-payment checkout/payout integration, iOS release timing, and long-term desktop code-signing path (OV/EV / SignPath / Apple notarization).
+  - *(Decided: `kalem-publish` is strictly non-E2EE hosted for both public and Studio reader-gated pages, keeping zero-knowledge E2EE exclusively in `kalem-sync`; dual-rail USD Paddle and IDR `piti.id` QRIS pricing is locked on `kalem.ink`; Quick Switcher and multi-select batch editing are tracked in `kairxa/kalem#29`.)*
 
 ## Brand Commitments
 
@@ -68,7 +67,7 @@ Kalem gives novelists and comic creators a calm, self-contained studio to plan, 
 2. **Calm focus over feature sprawl:** Drafting comes first; analytical, planning, and configuration tools stay out of the way until invited.
 3. **Safety without jargon:** Protect manuscripts with automatic history, clear confirmations, and reversible actions explained in plain writer language rather than developer terms.
 4. **Equal craft in both languages and formats:** English and Indonesian—and prose novels alongside manga/comic storyboards—are treated as first-class citizens rather than afterthoughts.
-5. **Opt-in everything beyond writing:** Sync, Publish, AI, and offline language packs stay strictly optional and off by default, preserving a verifiable plain writing tool.
+5. **Opt-in everything beyond writing:** Sync, Publish, AI, and offline language packs stay strictly optional and opt-in (with AI compiled out of the plain build), preserving a verifiable plain writing tool.
 
 ## Accessibility & Inclusion
 

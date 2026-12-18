@@ -2,7 +2,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
-export const STARTUP_LAST = { name: 'Publish + Utsuwa UX Batches 1-3 (Navigation, Responsive, Safety & Polish)', bytes: 1_312_215 } as const;
+export const STARTUP_LAST = {
+  name: 'Mobile overhaul + Issue #29 Quick Switcher & Multi-Select (lazy QuickSwitcher & BatchBar)',
+  bytes: 1_342_441,
+} as const;
 export const STARTUP_JUMP = 16_384;
 export const PLAIN_STARTUP_BEFORE_M9B = 1_064_846;
 export const AI_STARTUP_SLACK = 4_096;
@@ -24,6 +27,7 @@ export const COMIC_MARGIN_MARKER = 'data-testid="comic-margin-panel"';
 export const PUBLISH_SHEET_MARKER = 'data-testid="publish-sheet"';
 export const PUBLISH_SETTINGS_MARKER = 'data-testid="settings-publish"';
 export const PUBLISH_COMPILE_CARD_MARKER = 'data-testid="publish-compile-card"';
+export const QUICK_SWITCHER_MARKER = 'data-testid="quick-switcher"';
 export const LAZY_VIEWS = [
   ['Research view', RESEARCH_MARKER],
   ['Plot view', PLOT_MARKER],
@@ -41,6 +45,7 @@ export const LAZY_VIEWS = [
   ['Publish sheet', PUBLISH_SHEET_MARKER],
   ['Publish settings', PUBLISH_SETTINGS_MARKER],
   ['Publish compile card', PUBLISH_COMPILE_CARD_MARKER],
+  ['Quick switcher', QUICK_SWITCHER_MARKER],
 ] as const;
 
 function walk(dir: string): string[] {
@@ -219,6 +224,7 @@ const LAZY: Record<string, string> = {
   'assets/PublishSheet-tuv678.js': `const t = '<div ${PUBLISH_SHEET_MARKER}>';`,
   'assets/PublishSettings-wxy901.js': `const t = '<section ${PUBLISH_SETTINGS_MARKER}>';`,
   'assets/PublishCompileCard-zab234.js': `const t = '<section ${PUBLISH_COMPILE_CARD_MARKER}>';`,
+  'assets/QuickSwitcher-cde567.js': `const t = '<div ${QUICK_SWITCHER_MARKER}>';`,
 };
 const SHARED = 'assets/i18n-shared1.js';
 

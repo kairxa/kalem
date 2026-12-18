@@ -7,6 +7,7 @@ import { HeldSceneInput, replaySceneInput } from '../editor/heldSceneInput';
 import { ui } from './ui.svelte';
 import { isMobileOs } from '../platform';
 import { later } from '../timers';
+import { isDestructiveBlocked } from './sketchFlush';
 import type { SyncSaveStamp } from '../ipc/types/SyncSaveStamp';
 import { applySaveFailure, applySessionChanges, AUTOSAVE_MAX_MS, AUTOSAVE_MS, buildRebaseSpec, buildReplaceBodySpec, computeSelectionOffsets, createDocState, DISCARD_WINDOW_MS, dispatchDocSelection, fromDisk, handleExternalChange, notifyCloseRefused, SAVE_HINT, saveErrorOf, saveRecoveryCopy, SECURE_MS, UNSAVED_AFTER, type DocEntry, type SyncSessionHost } from './editorSessionHelpers';
 import { clearOwnedSearchSelection, collectPinnedRoughs, dropGoneDocs, revalidateLoadedDoc, runAtomicDocEdit, secureDocs, writeDocAttempt } from './editorSessionExtra';
@@ -143,16 +144,9 @@ export class EditorSession {
     return createDocState(body, this.#extensions(id), this.#holdEditorInput);
   }
 
-  isOpen(id: string): boolean {
-    return id in this.docs;
-  }
-
-  get openingId(): string | null {
-    return this.#openingId;
-  }
-  get openSeq(): number {
-    return this.#openToken;
-  }
+  isOpen(id: string): boolean { return id in this.docs; }
+  get openingId(): string | null { return this.#openingId; }
+  get openSeq(): number { return this.#openToken; }
   #openingId: string | null = null;
 
   cancelHeldInput(): void {
@@ -177,6 +171,7 @@ export class EditorSession {
   }
 
   #requestOpen(id: string, holdInput: boolean, select?: () => void, shouldApply?: () => boolean): Promise<void> {
+    if (isDestructiveBlocked(id)) return Promise.resolve();
     if (id === this.activeId) {
       this.#openToken++;
       this.#pending.clear();

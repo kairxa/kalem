@@ -6,7 +6,7 @@
     <a href="https://github.com/kairxa/kalem/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/kairxa/kalem/ci.yml?branch=main&style=flat-square&label=CI&labelColor=2a2621&color=6f8a6b" alt="CI" /></a>
     <a href="https://github.com/kairxa/kalem/releases"><img src="https://img.shields.io/github/v/release/kairxa/kalem?include_prereleases&style=flat-square&label=release&labelColor=2a2621&color=b88446" alt="Latest release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-5e5952?style=flat-square&labelColor=2a2621" alt="Licence: GPL-3.0-or-later" /></a>
-    <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5e5952?style=flat-square&labelColor=2a2621" alt="Platforms: Windows, Linux, macOS, Android" />
+    <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20macOS%20(source)-5e5952?style=flat-square&labelColor=2a2621" alt="Platforms: Windows, Linux, Android, and macOS (build from source)" />
     <img src="https://img.shields.io/badge/languages-EN%20%C2%B7%20ID-5e5952?style=flat-square&labelColor=2a2621" alt="Languages: English and Indonesian" />
   </p>
 </div>
@@ -20,7 +20,7 @@
   <sub><em>The Write desk in Utsuwa — book-spine binder on the left, live-styled Markdown prose in the centre, synopsis and linked Codex cards in the margin.</em></sub>
 </p>
 
-Runs on Windows, Linux (`.deb` for Ubuntu 24.04+, Debian 13+), macOS, and Android phones and tablets; iOS is in the backlog.
+Prebuilt releases ship for Windows, Linux (`.deb` for Ubuntu 24.04+, Debian 13+), and Android phones and tablets. macOS (Apple Silicon / Universal) builds cleanly from source ([`docs/build/macos.md`](docs/build/macos.md), ad-hoc signed until notarised releases ship); iOS is in the backlog.
 
 Your project is a plain folder of Markdown files, so you can sync it with Dropbox, Syncthing, or a git remote. There is no server or account. Markdown stays the file format, but you never have to type it: formatting, comments, and footnotes are added from the toolbar, menus, and shortcuts.
 
@@ -108,7 +108,7 @@ Built with Tauri 2 (Rust) and Svelte 5, with a CodeMirror 6 editor. The look is 
 
 ## Status
 
-Open-source beta in active development. Optional Sync, Publish, and AI integrations stay off by default behind build flags. What's built, planned, and left out: [`FEATURES.md`](FEATURES.md).
+Open-source beta in active development. Core writing is 100% local and offline with no account required; optional **Kalem Sync** (zero-knowledge E2EE) and **Kalem Publish** (hosted reader sites at `*.kalem.page`) are strictly opt-in, and the plain edition stays compile-time free of AI code. What's built, planned, and left out: [`FEATURES.md`](FEATURES.md).
 
 ## Docs
 

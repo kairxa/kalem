@@ -105,6 +105,21 @@ fn check_tree(lang: &str, title: &str, chapters: [&str; 4], scenes: [&str; 12]) 
             .strip_prefix("# ")
             .unwrap(),
     );
+    #[cfg(feature = "publish")]
+    {
+        let publish_scene = match lang {
+            "id" => include_str!("../../../resources/guide/id/16-publish.md"),
+            _ => include_str!("../../../resources/guide/en/16-publish.md"),
+        };
+        expected.push(
+            publish_scene
+                .lines()
+                .next()
+                .unwrap()
+                .strip_prefix("# ")
+                .unwrap(),
+        );
+    }
     assert_eq!(in_order, expected);
 }
 
@@ -137,7 +152,11 @@ fn every_guide_scene_has_a_body_and_no_title_line_in_it() {
                 n += 1;
             }
         }
-        assert_eq!(n, 14 + usize::from(cfg!(feature = "sync")), "{lang}");
+        assert_eq!(
+            n,
+            14 + usize::from(cfg!(feature = "sync")) + usize::from(cfg!(feature = "publish")),
+            "{lang}"
+        );
     }
 }
 
@@ -221,9 +240,14 @@ fn a_stray_file_is_moved_aside_with_its_content_intact() {
         std::fs::read(base.join("guide/en.old-1/notes.txt")).unwrap(),
         b"mine"
     );
+    let suffix = if cfg!(feature = "publish") {
+        "+publish"
+    } else {
+        ""
+    };
     assert_eq!(
         std::fs::read(dir.join(".kalem/guide-version")).unwrap(),
-        format!("{GUIDE_VERSION}\n").as_bytes()
+        format!("{GUIDE_VERSION}{suffix}\n").as_bytes()
     );
 }
 
@@ -320,7 +344,16 @@ fn a_newer_stamp_is_kept_as_it_is() {
     let (id, _) = first_scene(&p);
     write_ok(&mut p, &id, "my practice");
     p.close().unwrap();
-    std::fs::write(guide_dir(&base).join(".kalem/guide-version"), "99\n").unwrap();
+    let suffix = if cfg!(feature = "publish") {
+        "+publish"
+    } else {
+        ""
+    };
+    std::fs::write(
+        guide_dir(&base).join(".kalem/guide-version"),
+        format!("99{suffix}\n"),
+    )
+    .unwrap();
     let q = open_or_create(&fs, &base, "en").unwrap();
     assert_eq!(q.doc_read(&id).unwrap().body, "my practice");
     assert!(!base.join("guide/en.old-1").exists());

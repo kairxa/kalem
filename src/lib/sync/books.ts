@@ -40,6 +40,7 @@ export function enableError(kind: ErrorKind, stopping: boolean): SyncMessageKey 
     case 'format':
     case 'not_implemented':
     case 'unsupported_version':
+    case 'backup_too_large':
     case 'internal':
       return 'sync.books.enableIo';
     default: return assertNever(kind);
@@ -59,6 +60,7 @@ export function fetchError(kind: ErrorKind): SyncMessageKey {
     case 'not_implemented':
     case 'conflict':
     case 'unsupported_version':
+    case 'backup_too_large':
     case 'internal':
       return 'sync.books.fetchIo';
     default: return assertNever(kind);

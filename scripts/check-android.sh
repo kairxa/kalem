@@ -25,10 +25,13 @@ mkdir -p "$WRY_ANDROID_KOTLIN_FILES_OUT_DIR"
 cargo_args=(--locked -p kalem -p kalem-core --lib --target "$target")
 if [[ "$1" == clippy ]]; then
     cargo clippy "${cargo_args[@]}" -- -D warnings
-    cargo clippy --locked -p kalem --lib --target "$target" --features sync -- -D warnings
+    cargo clippy --locked -p kalem --lib --target "$target" --no-default-features -- -D warnings
+    cargo clippy --locked -p kalem --lib --target "$target" --no-default-features --features sync -- -D warnings
+    cargo clippy --locked -p kalem --lib --target "$target" --no-default-features --features publish -- -D warnings
     cargo clippy --locked -p kalem-core --lib --target "$target" --features sync -- -D warnings
     cargo clippy --locked -p kalem-net --lib --target "$target" -- -D warnings
     cargo clippy --locked -p kalem-sync-shell --lib --target "$target" -- -D warnings
+    cargo clippy --locked -p kalem-publish -p kalem-publish-client --lib --target "$target" -- -D warnings
     exit
 fi
 cargo check "${cargo_args[@]}"
@@ -44,7 +47,7 @@ python3 scripts/check-android-backup.py --self-test
 (
     cd "$project"
     "$gradle_dist/gradle-9.6.1/bin/gradle" --offline --dependency-verification=strict -PkalemGate \
-        :app:assembleUniversalDebug -x :app:rustBuildUniversalDebug
+        :app:assembleUniversalDebug :app:testUniversalDebugUnitTest -x :app:rustBuildUniversalDebug
 )
 gate_app="$project/build/gate/app"
 manifest="$gate_app/intermediates/merged_manifest/universalDebug/processUniversalDebugMainManifest/AndroidManifest.xml"

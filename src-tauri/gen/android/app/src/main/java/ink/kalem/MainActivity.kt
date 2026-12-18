@@ -24,6 +24,7 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    KalemBridge.attachBackupActivity(this)
     val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     barColor = Color.parseColor(if (night) "#100F0D" else "#F1ECE1")
     barLightIcons = !night
@@ -63,6 +64,7 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onDestroy() {
+    KalemBridge.detachBackupActivity(this)
     appWebView = null
     super.onDestroy()
   }

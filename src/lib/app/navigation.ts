@@ -2,7 +2,7 @@ import { tick } from 'svelte';
 import type { BinderNode } from '../ipc';
 import { mobile } from '../mobile/hooks.svelte';
 import { binder } from '../stores/binder.svelte';
-import { board } from '../stores/board.svelte';
+import { board, isBoardView } from '../stores/board.svelte';
 import { codex } from '../stores/codex.svelte';
 import { collections } from '../stores/collections.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
@@ -35,12 +35,12 @@ export function consumePendingCodexFocus(): boolean {
   return true;
 }
 
-export function focusWriteDesk(): void {
+function focusWriteDesk(): void {
   if (editorSession.activeId) editorSession.focus();
   else document.querySelector<HTMLElement>('[data-testid="editor-empty-book"] button')?.focus();
 }
 
-export function focusRoomFallback(): void {
+function focusRoomFallback(): void {
   if (ui.view === 'codex' || ui.view === 'names') {
     const el = document.querySelector<HTMLElement>('[data-testid="codex-view"] button, main.desk section.names button');
     if (el) {
@@ -183,6 +183,7 @@ export function dispatchRoom(room: Room, deps: RoomNavDeps): Promise<void> | voi
 
 export function hasAppModal(): boolean {
   return (
+    ui.switcherOpen ||
     ui.snapshotOpen ||
     !!collections.editing ||
     !!ui.templatePicker ||
@@ -196,6 +197,25 @@ export function hasAppModal(): boolean {
     ui.reportOpen ||
     !!ui.codexKindSheet ||
     !!ui.comicDialogClose
+  );
+}
+
+export function hasOtherAppModal(): boolean {
+  return (
+    ui.snapshotOpen ||
+    !!collections.editing ||
+    !!ui.templatePicker ||
+    ui.compileOpen ||
+    ui.publishOpen ||
+    !!ui.confirm ||
+    ui.importOpen ||
+    clip.open ||
+    !!revision.compare ||
+    !!ui.familyPanel ||
+    ui.reportOpen ||
+    !!ui.codexKindSheet ||
+    !!ui.comicDialogClose ||
+    ui.hasViewModal
   );
 }
 
@@ -227,6 +247,30 @@ export function toggleContentsShortcut(
   }
 }
 
+export function giveKeysToActiveView(): void {
+  if (ui.view === 'write') return focusWriteDesk();
+  if (isBoardView(ui.view)) {
+    (document.activeElement as HTMLElement | null)?.blur();
+    board.showSeq++;
+    return;
+  }
+  if (ui.view === 'plot') {
+    (document.activeElement as HTMLElement | null)?.blur();
+    ui.plotShowSeq++;
+    return;
+  }
+  if (ui.view === 'timeline') {
+    document.querySelector<HTMLElement>('[data-timeline-room]')?.focus();
+    return;
+  }
+  if (ui.view === 'plan') {
+    const panel = document.querySelector<HTMLElement>('[data-testid="plan-panel"]');
+    (panel?.querySelector<HTMLElement>('[data-plan-field]') ?? panel)?.focus();
+    return;
+  }
+  focusRoomFallback();
+}
+
 export function dismissNarrowContents(giveKeysToView: () => void): void {
   const hadFocus = !!document.getElementById('contents')?.contains(document.activeElement);
   ui.narrowContentsOpen = false;
@@ -234,34 +278,54 @@ export function dismissNarrowContents(giveKeysToView: () => void): void {
   if (hadFocus) void tick().then(() => giveKeysToView());
 }
 
-export function handleEscapeKey(
+function dismissModalEscape(
   e: KeyboardEvent,
-  opts: { narrowContents: boolean; closeSettings: () => Promise<void>; exitFocus: () => Promise<void>; giveKeysToView: () => void },
-): void {
+  opts: { closeSettings: () => Promise<void>; closeSwitcher?: () => void },
+): boolean {
+  if (!e.defaultPrevented && ui.switcherOpen) {
+    e.preventDefault();
+    if (opts.closeSwitcher) opts.closeSwitcher();
+    else ui.closeSwitcher();
+    return true;
+  }
   if (!e.defaultPrevented && ui.view === 'write' && ui.comicDialogClose) {
     e.preventDefault();
     ui.comicDialogClose();
-    return;
+    return true;
   }
-  const otherModal = hasNonSettingsModal();
-  if (ui.settingsOpen && !otherModal) {
+  if (ui.settingsOpen && !hasNonSettingsModal()) {
     if (!e.defaultPrevented) {
       e.preventDefault();
       void opts.closeSettings();
     }
-    return;
+    return true;
   }
-  if (!e.defaultPrevented && !otherModal && ui.view === 'write' && ui.comicReadExit) {
+  return false;
+}
+
+export function handleEscapeKey(
+  e: KeyboardEvent,
+  opts: {
+    narrowContents: boolean;
+    closeSettings: () => Promise<void>;
+    closeSwitcher?: () => void;
+    exitFocus: () => Promise<void>;
+    giveKeysToView: () => void;
+  },
+): void {
+  if (dismissModalEscape(e, opts) || e.defaultPrevented) return;
+  const otherModal = hasNonSettingsModal();
+  if (!otherModal && ui.view === 'write' && ui.comicReadExit) {
     e.preventDefault();
     ui.comicReadExit();
     return;
   }
-  if (!e.defaultPrevented && !otherModal && !ui.focus && opts.narrowContents && ui.narrowContentsOpen) {
+  if (!otherModal && !ui.focus && opts.narrowContents && ui.narrowContentsOpen) {
     e.preventDefault();
     dismissNarrowContents(opts.giveKeysToView);
     return;
   }
-  if (ui.focus && !e.defaultPrevented) {
+  if (ui.focus) {
     e.preventDefault();
     void opts.exitFocus();
   }

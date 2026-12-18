@@ -16,7 +16,8 @@ import { compile } from './compile.svelte';
 import { conflicts } from './conflicts.svelte';
 import { history } from './history.svelte';
 import { search } from './search.svelte';
-import { flushSketch } from './sketchFlush';
+import { flushSketch, resetInlineSaveState, settleBatch } from './sketchFlush';
+import { runBackupExport, runBackupFlushBarrier, runBackupImport } from './projectBackup';
 import { editorSession } from './editorSession.svelte';
 import { settings } from './settings.svelte';
 import { stats } from './stats.svelte';
@@ -57,11 +58,18 @@ class ProjectStore {
 
   #nextSession(): void {
     this.session++;
+    this.#plotFailed = false;
+    this.#targetsFailed = false;
+    this.#plotQueue = Promise.resolve();
+    this.#targetsQueue = Promise.resolve(true);
     for (const hook of this.#sessionHooks) hook();
   }
   recent = $state.raw<RecentProject[]>([]);
   starting = $state(true);
   busy = $state(false);
+  #backupPending = false;
+  #plotFailed = false;
+  #targetsFailed = false;
   openProgress = $state.raw<OpenProgress | null>(null);
   startShown = $state(false);
   openPhase = $state<'idle' | 'opening' | 'slow'>('idle');
@@ -93,7 +101,7 @@ class ProjectStore {
   }
 
   async open(path: string, opts: OpenOptions = {}): Promise<boolean> {
-    if (this.busy) return false;
+    if (this.busy || this.#backupPending) return false;
     const off = await onOpenProgress((p) => {
       if (!this.openProgress || p.done > this.openProgress.done) this.openProgress = p;
       if (this.starting) this.startShown = true;
@@ -123,9 +131,10 @@ class ProjectStore {
   }
 
   async importProject(kind: ImportKind, source: string, dest: string, lang: string): Promise<ImportResult | null> {
-    if (this.busy) return null;
+    if (this.busy || this.#backupPending) return null;
     this.busy = true;
     try {
+      await settleBatch();
       if (this.info && !(await flushSketch({ closing: true, allowDiscard: true }))) return null;
       if (this.info && !(await editorSession.closeAll())) return null;
       conflicts.beginOpen();
@@ -227,8 +236,10 @@ class ProjectStore {
         const next = await call(this.info);
         if (this.session !== session || this.busy) return false;
         this.info = next;
+        this.#plotFailed = false;
       } catch (e) {
         if (this.session !== session || this.busy) return false;
+        this.#plotFailed = true;
         ui.report(e);
         return false;
       }
@@ -250,8 +261,10 @@ class ProjectStore {
         const next = await ipc.targetsSet({ ...this.info.targets, ...patch });
         if (this.session !== session) return false;
         this.info = next;
+        this.#targetsFailed = false;
       } catch (e) {
         if (this.session !== session) return false;
+        this.#targetsFailed = true;
         ui.report(e);
         return false;
       }
@@ -259,6 +272,69 @@ class ProjectStore {
     });
     this.#targetsQueue = run;
     return run;
+  }
+
+  async #flushPlotAndTargets(): Promise<boolean> {
+    const session = this.session;
+    let prevPlot: Promise<unknown> | null = null;
+    while (prevPlot !== this.#plotQueue) {
+      prevPlot = this.#plotQueue;
+      const res = await prevPlot.catch(() => false);
+      if (res === false && this.session === session) return false;
+    }
+    let prevTargets: Promise<boolean> | null = null;
+    while (prevTargets !== this.#targetsQueue) {
+      prevTargets = this.#targetsQueue;
+      const res = await prevTargets.catch(() => false);
+      if (res === false && this.session === session) return false;
+    }
+    return this.session === session && !this.#plotFailed && !this.#targetsFailed;
+  }
+
+  flushForBackup(): Promise<boolean> {
+    return runBackupFlushBarrier({
+      getSession: () => this.session,
+      hasProject: () => !!this.info,
+      flushPlotAndTargets: () => this.#flushPlotAndTargets(),
+    });
+  }
+
+  async exportBackup(): Promise<'saved' | 'cancelled' | 'failed' | 'busy'> {
+    if (this.busy || this.#backupPending || !this.info || !this.openContext) return 'busy';
+    this.#backupPending = true;
+    try {
+      return await runBackupExport(
+        {
+          getSession: () => this.session,
+          hasProject: () => !!this.info,
+          flushPlotAndTargets: () => this.#flushPlotAndTargets(),
+          getInstance: () => this.openContext?.instance ?? null,
+          isBusy: () => this.busy,
+          setBusy: (b) => {
+            this.busy = b;
+          },
+        },
+        this.session,
+        this.openContext.instance,
+      );
+    } finally {
+      this.busy = false;
+      this.#backupPending = false;
+    }
+  }
+
+  async importBackup(): Promise<'restored' | 'cancelled' | 'failed' | 'busy'> {
+    if (this.busy || this.#backupPending) return 'busy';
+    this.busy = true;
+    try {
+      return await runBackupImport({
+        hasProject: () => !!this.info,
+        adopt: (snap) => this.#adopt(snap),
+        autoOpenMobileScene: () => this.#autoOpenMobileScene(),
+      });
+    } finally {
+      this.busy = false;
+    }
   }
 
   async startup(enabled: boolean): Promise<void> {
@@ -286,9 +362,10 @@ class ProjectStore {
   }
 
   async close(): Promise<void> {
-    if (!this.info || this.busy) return;
+    if (!this.info || this.busy || this.#backupPending) return;
     this.busy = true;
     try {
+      await settleBatch();
       if (!(await flushSketch({ closing: true, allowDiscard: true }))) return;
       if (!(await editorSession.closeAll())) return;
       await binder.settleMeta();
@@ -325,6 +402,10 @@ class ProjectStore {
 
   #resetProjectUi(clearToasts = true): void {
     if (clearToasts) ui.clearTransientToasts();
+    resetInlineSaveState();
+    ui.switcherOpen = false;
+    ui.switcherMode = 'all';
+    ui.recentTargets = [];
     ui.confirm = null;
     ui.codexTab = 'cast';
     ui.codexSub = 'cast';
@@ -336,9 +417,10 @@ class ProjectStore {
   }
 
   async #load(fn: () => Promise<ProjectSnapshot>, opts: OpenOptions = {}): Promise<boolean> {
-    if (this.busy) return false;
+    if (this.busy || this.#backupPending) return false;
     this.busy = true;
     try {
+      await settleBatch();
       if (!(await flushSketch({ closing: true, allowDiscard: opts.allowDiscard ?? true, onCloseRefused: opts.onCloseRefused }))) {
         return false;
       }

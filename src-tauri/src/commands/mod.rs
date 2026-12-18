@@ -103,6 +103,8 @@ commands![
     project::project_open,
     project::project_close,
     project::project_flush,
+    project::project_export_backup,
+    project::project_import_backup,
     project::recent_projects,
     project::app_capabilities,
     project::project_startup,

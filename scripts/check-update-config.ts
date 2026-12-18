@@ -511,9 +511,13 @@ function realShStdinGuard(root: string): Row {
 }
 
 const STAGING_HOST = ['sync-staging', 'kalem.ink'].join('.');
+const PUBLISH_STAGING_HOST = ['publish-api-staging', 'kalem.ink'].join('.');
+const STUDIO_STAGING_HOST = ['studio-staging', 'kalem.ink'].join('.');
 const STAGING_SOURCE = {
   URL: `https://${STAGING_HOST}`,
   host: STAGING_HOST,
+  publishHost: PUBLISH_STAGING_HOST,
+  studioHost: STUDIO_STAGING_HOST,
   cfg: ['kalem', 'staging'].join('_'),
   env: ['KALEM', 'SYNC', 'STAGING'].join('_'),
 };

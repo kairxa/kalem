@@ -117,7 +117,7 @@ class HistoryStore {
     }
   }
 
-  async checkEnabled(): Promise<boolean | null> {
+  async checkEnabled(opts?: { fresh?: boolean }): Promise<boolean | null> {
     const epoch = this.#epoch;
     try {
       const enabled = (await ipc.historyStatus()).enabled;
@@ -125,6 +125,7 @@ class HistoryStore {
       this.enabled = enabled;
     } catch (e) {
       if (epoch === this.#epoch) console.warn('[kalem] history_status', e);
+      if (opts?.fresh) return null;
     }
     return this.enabled;
   }

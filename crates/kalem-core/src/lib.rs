@@ -24,6 +24,7 @@ pub mod recent;
 pub mod report;
 pub mod research;
 pub mod revision;
+pub mod safe_io;
 pub mod search;
 pub mod shown;
 pub mod stats;

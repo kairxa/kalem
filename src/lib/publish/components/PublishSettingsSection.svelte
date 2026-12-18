@@ -10,6 +10,24 @@
 
   const err = $derived(publishStore.error);
 
+  function planLabel(plan: string): string {
+    switch (plan.toLowerCase()) {
+      case 'free':
+        return tp('publish.plan.free');
+      case 'paid':
+      case 'publish':
+        return tp('publish.plan.paid');
+      case 'founder':
+        return tp('publish.plan.founder');
+      case 'bundle':
+      case 'creator':
+      case 'creator_bundle':
+        return tp('publish.plan.bundle');
+      default:
+        return plan;
+    }
+  }
+
   onMount(() => {
     void publishStore.refreshStatus();
   });
@@ -52,7 +70,7 @@
       {#if account}
         <p class="meta">
           {tp('publish.settings.plan', {
-            plan: account.plan,
+            plan: planLabel(account.plan),
             sites: account.sites_used,
             maxSites: account.sites_limit,
           })}

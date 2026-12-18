@@ -14,7 +14,7 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 - A project is a plain folder: one Markdown file per scene, metadata in YAML frontmatter, and each folder's order in its `_folder.yaml`. Other tools can read it.
 - File names are set once from the title (any script) and renamed only by an explicit action.
 - Autosave. External edits and Dropbox, Syncthing, and OneDrive conflict copies are detected.
-- Windows exe and installer (cross-built from WSL), Linux `.deb`, macOS, and Android phone & tablet builds.
+- Prebuilt Windows exe/installer (cross-built from WSL), Linux `.deb`, and Android phone & tablet builds; macOS (Apple Silicon / Universal) builds from source via `scripts/build-mac.sh` (ad-hoc signed, not notarised yet).
 - UI in English and Indonesian, with every string translatable.
 
 ### Binder and editor
@@ -195,10 +195,10 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 
 ## Planned
 
-### Optional hosted services (built behind off-by-default feature flags, pending launch)
-- **Kalem Sync (`--features sync`):** one writer, several devices, end-to-end encrypted (file contents and file names encrypted client-side; clashes open in the conflict view; hosted encrypted History). Client and Android parity are implemented behind the off-by-default `sync` Cargo feature pending service launch.
-- **Kalem Publish (`--features publish`):** one-click prose publishing and incremental weekly chapter drops to `*.kalem.page`, with comic hosting/themes/custom domains/BYOM in Publish Studio (`studio.kalem.ink`). Client and UI are implemented behind the off-by-default `publish` Cargo feature pending federation launch.
-- **Site & release polish:** landing page, store listings, and signed public releases.
+### Optional hosted services (opt-in, enabled in both editions for launch)
+- **Kalem Sync (`sync`):** one writer, several devices, end-to-end encrypted (file contents and file names encrypted client-side; clashes open in the conflict view; hosted encrypted History). Client and Android parity ship compiled in behind opt-in account sign-in (never required for local writing).
+- **Kalem Publish (`publish`):** one-click prose publishing and incremental weekly chapter drops to `*.kalem.page`, with comic hosting/themes/custom domains/BYOM/reader gating in Publish Studio (`studio.kalem.ink`). Hosted non-E2EE web publishing (zero-knowledge E2EE stays strictly in Kalem Sync).
+- **Site & release polish:** landing page, store listings (Google Play), and signed public releases.
 
 ## Backlog
 
@@ -268,11 +268,11 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
   - building memory from unsaved text while typing (only saved text is used);
   - Pi's agent loop and a general "send this text" command.
 - **AI (left out of M9b):** streaming answers and follow-up questions in Ask; one-click passes over the whole book (today a part at a time); an AI colour in revision mode; the model's name in History; the book's logline and synopsis as AI tasks; write tools in kalem-mcp; placing into unsaved text; writing prose for you (parked until users ask).
-- **Mobile apps:** Android phones and tablets are planned to ship with Kalem Sync (`docs/mobile.md`; pending the first APK): one APK, projects kept inside the app, Kalem Sync carrying them, Android 11 and later, the first phone set first and the rest of the desk step by step. Still in the backlog:
+- **Mobile apps:** Android phones and tablets ship with Kalem Sync (`docs/mobile.md`): projects kept inside the app, Kalem Sync carrying them across devices, Android 11 and later, distributed via Google Play (AAB) and signed APK. Still in the backlog:
   - iOS and iPad: a Mac to build, and the $99/year Apple membership;
   - shared folders on Android (Syncthing, the Files app), only if people ask;
-  - the stores: Google Play ($25 once, a closed test first) and F-Droid; an APK download comes first (Google's developer verification applies to sideloaded apps; adb installs are exempt);
-  - no payment links inside the store apps; payment stays on the website.
+  - the stores: Google Play ($25 once, closed test then public rollout — primary Android distribution so Indonesian and regional writers aren't blocked by Android's sideload developer-verification wall) and F-Droid later;
+  - no external payment links inside Android Play builds; payment stays on the website (`kalem.ink`), with in-app prepaid code redemption.
 - **Writing sprints** (user idea, 2026-10-26; after M10, scope is frozen until then): a quiet timer next to the target meter and the words written in that sprint, read from the writing stats ("25 min · 640 words"), with an optional short break. A soft end-of-sprint line, no alarm; nothing shown when it's off. Both flavours, frontend only, loaded lazily (the plain startup bundle is nearly full). No streaks or gamification unless dogfooding asks for them.
 - **Japanese/CJK writing:** furigana, vertical text, a bundled CJK font, the IME test suite.
 - **Keyboard:**
@@ -295,8 +295,8 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 - **Kalem Sync:** paid, end-to-end-encrypted sync, where the server only sees ciphertext.
 - **Collaboration on Sync:** review links where beta readers comment in the browser, and their notes land in the margin; co-authors.
 - **Web app:** a browser client of Kalem Sync, plus a free demo.
-- **Kalem Publish:** one-click hosting of a book or serial as a static site, paid by the author.
-  - Private pages are encrypted.
+- **Kalem Publish:** one-click hosting of a book or serial as a hosted reader site (`*.kalem.page`), with a free tier and paid author hosting.
+  - Non-E2EE hosted boundary: both public pages and Studio reader-gated pages are hosted and moderated server-side (zero-knowledge E2EE stays strictly in Kalem Sync).
   - Reader payments and a marketplace only later.
   - Publishing to existing platforms first: Gumroad, itch.io, Draft2Digital, Royal Road, Wattpad, KaryaKarsa.
 - **A paid AI token plan** in the AI flavour, next to bring-your-own-key and local models.

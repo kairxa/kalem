@@ -10,6 +10,7 @@
   import { history } from '../../stores/history.svelte';
   import { deskRoom, hasWideMargin, wideHeader } from '../../stores/media.svelte';
   import { project } from '../../stores/project.svelte';
+  import { confirmAndExportBackup } from '../../stores/projectBackup';
   import { clip, research } from '../../stores/research.svelte';
   import { revision } from '../../stores/revision.svelte';
   import { ui, type SettingsPage } from '../../stores/ui.svelte';
@@ -29,12 +30,14 @@
     onhelp,
     onfocus,
     oncompile,
+    onswitcher,
     closeSettings,
   }: {
     onsettings?: (page?: SettingsPage) => void;
     onhelp?: () => void;
     onfocus?: () => void;
     oncompile?: () => void;
+    onswitcher?: () => void;
     closeSettings?: (target: HTMLElement) => Promise<void>;
   } = $props();
 
@@ -77,6 +80,26 @@
   }
 
   const projectMenuItems = (): MenuItem[] => [
+    ...(onswitcher && !isMobileOs()
+      ? [
+          {
+            id: 'switcher',
+            label: t('switcher.menu'),
+            testid: 'project-switcher',
+            run: () => onswitcher(),
+          },
+        ]
+      : []),
+    ...(isMobileOs()
+      ? [
+          {
+            id: 'backup-save',
+            label: t('backup.save'),
+            testid: 'project-backup-save',
+            run: () => confirmAndExportBackup(() => project.exportBackup()),
+          },
+        ]
+      : []),
     {
       id: 'close',
       label: t('project.close'),
@@ -116,6 +139,14 @@
         run: () => oncompile?.(),
       });
     }
+    if (project.info && onswitcher && !isMobileOs()) {
+      items.push({
+        id: 'switcher',
+        label: t('switcher.menu'),
+        testid: 'titlebar-more-switcher',
+        run: () => onswitcher(),
+      });
+    }
     if (project.info) {
       items.push({
         id: 'focus',
@@ -134,7 +165,8 @@
   };
 
   const otherModal = $derived(
-    ui.snapshotOpen ||
+    ui.switcherOpen ||
+      ui.snapshotOpen ||
       !!collections.editing ||
       !!ui.templatePicker ||
       ui.compileOpen ||

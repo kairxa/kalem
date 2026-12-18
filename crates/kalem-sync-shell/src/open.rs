@@ -84,15 +84,19 @@ pub fn open_in_browser(url: &str) -> Result<(), String> {
     kalem_net::browser::launch_browser(url)
 }
 
-fn legal_url(document: &str, indonesian: bool) -> Option<&'static str> {
+fn legal_url_for(document: &str, indonesian: bool, android: bool) -> Option<&'static str> {
     match (document, indonesian) {
         ("terms", false) => Some("https://kalem.ink/terms"),
         ("privacy", false) => Some("https://kalem.ink/privacy"),
         ("terms", true) => Some("https://kalem.ink/id/terms"),
         ("privacy", true) => Some("https://kalem.ink/id/privacy"),
-        ("download", _) => Some("https://kalem.ink"),
+        ("download", _) if !android => Some("https://kalem.ink"),
         _ => None,
     }
+}
+
+fn legal_url(document: &str, indonesian: bool) -> Option<&'static str> {
+    legal_url_for(document, indonesian, cfg!(target_os = "android"))
 }
 
 pub fn open_legal(document: &str, indonesian: bool) -> bool {
@@ -107,7 +111,7 @@ fn is_openable(url: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Link, check, check_final, checkout_day, is_openable, legal_url};
+    use super::{Link, check, check_final, checkout_day, is_openable, legal_url, legal_url_for};
 
     #[test]
     fn legal_pages_are_fixed_for_each_language() {
@@ -121,8 +125,16 @@ mod tests {
             legal_url("privacy", true),
             Some("https://kalem.ink/id/privacy")
         );
-        assert_eq!(legal_url("download", false), Some("https://kalem.ink"));
-        assert_eq!(legal_url("download", true), Some("https://kalem.ink"));
+        assert_eq!(
+            legal_url_for("download", false, false),
+            Some("https://kalem.ink")
+        );
+        assert_eq!(
+            legal_url_for("download", true, false),
+            Some("https://kalem.ink")
+        );
+        assert_eq!(legal_url_for("download", false, true), None);
+        assert_eq!(legal_url_for("download", true, true), None);
         assert_eq!(legal_url("https://example.org", false), None);
     }
 

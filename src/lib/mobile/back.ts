@@ -51,6 +51,7 @@ function hasOpenUiPopover(): boolean {
 
 function hasOpenUiSheet(): boolean {
   return !!(
+    ui.switcherOpen ||
     ui.confirm ||
     ui.codexKindSheet ||
     ui.familyPanel ||
@@ -337,6 +338,11 @@ function dismissViewOrSelection(): boolean {
 }
 
 function handleAndroidBack(): boolean {
+  if (ui.switcherOpen) {
+    if (ui.closeSwitcherWithFocus) ui.closeSwitcherWithFocus();
+    else ui.closeSwitcher();
+    return true;
+  }
   return (
     dismissPopupMenu() ||
     dismissUiPopover() ||

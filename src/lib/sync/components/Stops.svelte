@@ -1,8 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { formatDate } from '../../i18n/dates';
-  import { localeState } from '../../i18n/locale.svelte';
-  import { sync } from '../../ipc/sync';
   import { isMobileOs } from '../../platform';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -42,13 +40,6 @@
   }
 
   let reopening = $state(false);
-  let downloadOpenFailed = $state(false);
-
-  async function openDownload(): Promise<void> {
-    downloadOpenFailed = false;
-    const answer = await sync.syncLegalOpen('download', localeState.current === 'id').catch(() => null);
-    downloadOpenFailed = answer?.kind !== 'opened';
-  }
 
   async function retry(): Promise<void> {
     if (syncStatus.retryBusy) return;
@@ -86,14 +77,7 @@
       <p>{ts('sync.stop.updateScreen')}</p>
       {#if version}<p class="hint">{ts('sync.stop.updateVersion', { version })}</p>{/if}
       {#if isMobileOs()}
-        <p class="download">
-          <button type="button" class="link" data-testid="sync-update-download" onclick={() => void openDownload()}>
-            {ts('sync.stop.updateDownload')}
-          </button>
-        </p>
-        {#if downloadOpenFailed}
-          <p class="note" role="alert">{ts('sync.openers.refused')}</p>
-        {/if}
+        <p class="download">{ts('sync.stop.updatePlay')}</p>
       {:else}
         <p class="download">{ts('sync.stop.updateDownload')}</p>
       {/if}
@@ -199,14 +183,7 @@
       <h4>{ts('sync.stop.noResendPill')}</h4>
       <p>{ts('sync.row.needsUpdate')}</p>
       {#if isMobileOs()}
-        <p class="download">
-          <button type="button" class="link" data-testid="sync-update-download" onclick={() => void openDownload()}>
-            {ts('sync.stop.updateDownload')}
-          </button>
-        </p>
-        {#if downloadOpenFailed}
-          <p class="note" role="alert">{ts('sync.openers.refused')}</p>
-        {/if}
+        <p class="download">{ts('sync.stop.updatePlay')}</p>
       {:else}
         <p class="download">{ts('sync.stop.updateDownload')}</p>
       {/if}

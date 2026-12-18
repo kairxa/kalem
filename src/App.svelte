@@ -26,7 +26,7 @@
   import { connectBackend } from './lib/stores/backend';
   import { binder } from './lib/stores/binder.svelte';
   import { editorSession } from './lib/stores/editorSession.svelte';
-  import { board, isBoardView } from './lib/stores/board.svelte';
+  import { board } from './lib/stores/board.svelte';
   import { codex } from './lib/stores/codex.svelte';
   import { collections } from './lib/stores/collections.svelte';
   import { project } from './lib/stores/project.svelte';
@@ -42,8 +42,7 @@
   import {
     dismissNarrowContents,
     dispatchRoom,
-    focusRoomFallback,
-    focusWriteDesk,
+    giveKeysToActiveView,
     handleEscapeKey,
     hasNonSettingsModal,
     isEditableTarget,
@@ -57,6 +56,8 @@
     toggleContentsShortcut,
   } from './lib/app/navigation';
   import { matchGlobalShortcut, type GlobalShortcut } from './lib/app/shortcuts';
+  import { createSwitcherController, dispatchSwitcherCommand, recordRecentActive, recordRecentResearch } from './lib/app/switcherActions';
+  import type { SwitcherCommandId } from './lib/app/quickSwitcher';
   import type { Room } from './lib/stores/spine';
   import { ui, type SettingsPage, type TabView } from './lib/stores/ui.svelte';
   import Corkboard from './views/Corkboard.svelte';
@@ -105,6 +106,8 @@
   let clipShown = $state(false);
   let clipOpener = $state.raw<HTMLElement | null>(null);
   let revisionCompareShown = $state(false);
+  let switcherShown = $state(false);
+  const switcherCtrl = createSwitcherController(restoreOpener);
 
   const DEBUG = import.meta.env.DEV || import.meta.env.TAURI_ENV_DEBUG === 'true';
   const loadPerf = lazy(() => import('./lib/components/ui/PerfOverlay.svelte'));
@@ -159,6 +162,10 @@
   );
   const loadThesaurus = lazy(() => import('./lib/components/writing/ThesaurusPopover.svelte'));
   const loadGrammar = lazy(() => import('./lib/components/writing/GrammarPopover.svelte'));
+  const loadQuickSwitcher = lazy(
+    () => import('./lib/components/ui/QuickSwitcher.svelte'),
+    (e) => failSheet(() => { switcherShown = false; ui.closeSwitcher(); switcherCtrl.clearOpener(); }, switcherCtrl.getOpener(), e),
+  );
 
   $effect.pre(() => {
     if (ui.compileOpen) compileShown = true;
@@ -185,6 +192,14 @@
       clipShown = true;
     } else clipOpener = null;
     if (revision.compare) revisionCompareShown = true;
+    if (ui.switcherOpen) switcherShown = true;
+  });
+
+  $effect(() => {
+    recordRecentActive(editorSession.activeId);
+  });
+  $effect(() => {
+    if (ui.view === 'research') recordRecentResearch();
   });
   const FOCUS_MS = 450;
 
@@ -425,42 +440,29 @@
     else if (s.kind === 'perf') ui.perfOverlay = !ui.perfOverlay;
   }
 
+  function runSwitcherCommand(id: SwitcherCommandId) {
+    dispatchSwitcherCommand(id, { showView, openRoom, openTimeline, openSnapshot, openCompile, openSettings, setFocus, openSearch, showSettingsPage, narrowContents: () => narrowContents });
+  }
+
   function onkeydown(e: KeyboardEvent) {
     if (isImeKey(e)) return;
     const s = matchGlobalShortcut(e, DEBUG);
     if (!s) return;
+    if (s.kind === 'switcher') {
+      e.preventDefault();
+      if (!e.repeat) switcherCtrl.open(s.mode);
+      return;
+    }
     if (s.kind === 'help' && s.via === 'question') return handleQuestionHelp(e);
     if (nonSettingsModal() && s.modalBlocked) return e.preventDefault();
     if (ui.settingsOpen && s.settingsBlocked) return e.preventDefault();
     if (s.kind === 'contents') return toggleContentsShortcut(e, { hasProject: !!project.info, narrowContents, contentsOpen, giveKeysToView });
-    if (s.kind === 'escape') return handleEscapeKey(e, { narrowContents, closeSettings, exitFocus: () => setFocus(false), giveKeysToView });
+    if (s.kind === 'escape') return handleEscapeKey(e, { narrowContents, closeSettings, closeSwitcher: () => switcherCtrl.close(true), exitFocus: () => setFocus(false), giveKeysToView });
     e.preventDefault();
     runShortcut(s);
   }
 
-  function giveKeysToView() {
-    if (ui.view === 'write') return focusWriteDesk();
-    if (isBoardView(ui.view)) {
-      (document.activeElement as HTMLElement | null)?.blur();
-      board.showSeq++;
-      return;
-    }
-    if (ui.view === 'plot') {
-      (document.activeElement as HTMLElement | null)?.blur();
-      ui.plotShowSeq++;
-      return;
-    }
-    if (ui.view === 'timeline') {
-      document.querySelector<HTMLElement>('[data-timeline-room]')?.focus();
-      return;
-    }
-    if (ui.view === 'plan') {
-      const panel = document.querySelector<HTMLElement>('[data-testid="plan-panel"]');
-      (panel?.querySelector<HTMLElement>('[data-plan-field]') ?? panel)?.focus();
-      return;
-    }
-    focusRoomFallback();
-  }
+  const giveKeysToView = giveKeysToActiveView;
 
   function closeSearch() {
     const inside = document.querySelector('[data-testid="search-panel"]')?.contains(document.activeElement);
@@ -515,6 +517,7 @@
     };
     ui.openConflict = openConflictFromToast;
     ui.openSettings = showSettingsPage;
+    ui.closeSwitcherWithFocus = () => switcherCtrl.close(true);
     void project.loadRecent();
     void themes.load();
     void packs.start();
@@ -530,6 +533,7 @@
     );
     return () => {
       gone = true;
+      ui.closeSwitcherWithFocus = null;
       clearTimeout(settleTimer);
       disconnect?.();
     };
@@ -561,7 +565,7 @@
   data-testid="app"
 >
   {#if !mobile.isCompact}
-    <Titlebar {closeSettings} onsettings={openSettings} onhelp={() => showSettingsPage('help')} onfocus={() => void setFocus(!ui.focus)} oncompile={openCompile} />
+    <Titlebar {closeSettings} onsettings={openSettings} onhelp={() => showSettingsPage('help')} onfocus={() => void setFocus(!ui.focus)} oncompile={openCompile} onswitcher={() => switcherCtrl.open('all')} />
   {/if}
   {#if capabilities.banner}
     <capabilities.banner inert={modal()} hidden={focus} />
@@ -614,7 +618,7 @@
         </div>
       </nav>
     {/if}
-    <main class="desk" data-page inert={ui.settingsOpen || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (!!mobile.notYetView && !focus) || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard))}>
+    <main class="desk" data-page inert={ui.switcherOpen || ui.settingsOpen || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (!!mobile.notYetView && !focus) || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard))}>
       <Write visible={ui.view === 'write'} onExitFocus={() => void setFocus(false)} />
       {#if ui.view === 'corkboard' && project.info}
         <Corkboard />
@@ -712,6 +716,18 @@
 {#if reportShown}
   {#await loadReport() then mod}
     <mod.default />
+  {:catch}{/await}
+{/if}
+{#if switcherShown && project.info}
+  {#await loadQuickSwitcher() then mod}
+    <mod.default
+      open={ui.switcherOpen}
+      mode={ui.switcherMode}
+      onclose={switcherCtrl.close}
+      onruncommand={runSwitcherCommand}
+      onexitfocus={() => setFocus(false)}
+      {giveKeysToView}
+    />
   {:catch}{/await}
 {/if}
 {#if compileShown}

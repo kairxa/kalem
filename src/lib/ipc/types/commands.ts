@@ -5,6 +5,8 @@ export const COMMANDS = [
   "project_open",
   "project_close",
   "project_flush",
+  "project_export_backup",
+  "project_import_backup",
   "recent_projects",
   "app_capabilities",
   "project_startup",

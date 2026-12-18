@@ -65,6 +65,7 @@ pub fn error(e: &crate::Error) -> String {
         Error::Conflict(_) => "changed on disk".into(),
         Error::Waiting(words) | Error::Unavailable(words) => (*words).into(),
         Error::UnsupportedVersion(_) => "unsupported version".into(),
+        Error::BackupTooLarge => "backup too large".into(),
     }
 }
 

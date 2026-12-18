@@ -1,5 +1,6 @@
 pub mod apply;
 pub mod assets;
+pub mod backup;
 pub mod binder;
 pub mod boards;
 pub mod book;
@@ -36,7 +37,6 @@ pub mod timeline;
 pub mod trash;
 mod yamlmerge;
 
-use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -306,7 +306,7 @@ impl Disk {
         let p = self.checked_abs(rel)?;
         match self.fs.read(&p) {
             Ok(b) => Ok(Some(b)),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) if is_busy(&e) => Err(Error::Busy(p)),
             Err(e) => Err(io_err(&p, e)),
         }

@@ -7,12 +7,12 @@ use crate::core::project::Project;
 use crate::core::project::format::{KALEM_DIR, PROJECT_FILE};
 use crate::core::{Error, Result};
 
-const BASE_GUIDE_VERSION: u32 = 23;
+const BASE_GUIDE_VERSION: u32 = 24;
 pub const GUIDE_VERSION: u32 = BASE_GUIDE_VERSION + if cfg!(feature = "sync") { 14 } else { 0 };
-const ANDROID_GUIDE_VERSION: u32 = 21;
+const ANDROID_GUIDE_VERSION: u32 = 22;
 
 fn guide_stamp(android: bool, version: u32, android_version: u32) -> String {
-    let suffix = if cfg!(feature = "publish") {
+    let suffix = if cfg!(feature = "publish") && !android {
         "+publish"
     } else {
         ""
@@ -26,7 +26,7 @@ fn guide_stamp(android: bool, version: u32, android_version: u32) -> String {
 
 fn stamp_is_current(raw: &str, android: bool, version: u32, android_version: u32) -> bool {
     let trimmed = raw.trim();
-    let trimmed = if cfg!(feature = "publish") {
+    let trimmed = if cfg!(feature = "publish") && !android {
         match trimmed.strip_suffix("+publish") {
             Some(rest) => rest,
             None => return false,
@@ -194,7 +194,7 @@ const EN: &[(&str, &str)] = &[
         "15-storyboard.android.md",
         include_str!("../../resources/guide/en/15-storyboard.android.md"),
     ),
-    #[cfg(feature = "publish")]
+    #[cfg(all(feature = "publish", not(target_os = "android")))]
     (
         "16-publish.md",
         include_str!("../../resources/guide/en/16-publish.md"),
@@ -351,7 +351,7 @@ const ID: &[(&str, &str)] = &[
         "15-storyboard.android.md",
         include_str!("../../resources/guide/id/15-storyboard.android.md"),
     ),
-    #[cfg(feature = "publish")]
+    #[cfg(all(feature = "publish", not(target_os = "android")))]
     (
         "16-publish.md",
         include_str!("../../resources/guide/id/16-publish.md"),
@@ -599,10 +599,20 @@ mod tests {
             GUIDE_VERSION,
             ANDROID_GUIDE_VERSION
         ));
+        let android_stamp = guide_stamp(true, GUIDE_VERSION, ANDROID_GUIDE_VERSION);
+        assert_eq!(
+            android_stamp,
+            format!("android-{}\n", GUIDE_VERSION + ANDROID_GUIDE_VERSION)
+        );
         for scenes in [EN, ID] {
-            let expected = if cfg!(feature = "sync") { 16 } else { 15 };
-            assert_eq!(scenes.len(), expected);
-            assert_eq!(scenes.last().unwrap().0, "16-publish.md");
+            let sync_offset = usize::from(cfg!(feature = "sync"));
+            if cfg!(target_os = "android") {
+                assert_eq!(scenes.len(), 14 + sync_offset);
+                assert!(scenes.iter().all(|(name, _)| *name != "16-publish.md"));
+            } else {
+                assert_eq!(scenes.len(), 15 + sync_offset);
+                assert_eq!(scenes.last().unwrap().0, "16-publish.md");
+            }
         }
     }
 
@@ -675,10 +685,7 @@ mod tests {
         let android_stamp = guide_stamp(true, GUIDE_VERSION, ANDROID_GUIDE_VERSION);
         assert_eq!(
             android_stamp,
-            format!(
-                "android-{}{suffix}\n",
-                GUIDE_VERSION + ANDROID_GUIDE_VERSION
-            )
+            format!("android-{}\n", GUIDE_VERSION + ANDROID_GUIDE_VERSION)
         );
         assert!(stamp_is_current(
             &android_stamp,

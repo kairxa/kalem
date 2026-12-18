@@ -24,7 +24,7 @@ triple=$(rustc -vV | sed -n 's/^host: //p')
 
 mcp() {
   mkdir -p src-tauri/binaries
-  (cd src-tauri && cargo build --release --features ai --bin kalem-mcp)
+  (cd src-tauri && cargo build --release --no-default-features --features ai --bin kalem-mcp)
   cp "$out/kalem-mcp" "src-tauri/binaries/kalem-mcp-$triple"
 }
 

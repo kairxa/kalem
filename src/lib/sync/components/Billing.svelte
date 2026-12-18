@@ -3,6 +3,7 @@
   import { t } from '../../i18n';
   import { formatDate } from '../../i18n/dates';
   import { sync } from '../../ipc/sync';
+  import { isMobileOs } from '../../platform';
   import type { SyncAccountView } from '../../ipc/types/SyncAccountView';
   import type { SyncBillingRow } from '../../ipc/types/SyncBillingRow';
   import { billingStatusInfo, redeemLine } from '../account';
@@ -38,7 +39,9 @@
   let codeInput = $state<HTMLInputElement | null>(null);
   let portalButton = $state<HTMLButtonElement | null>(null);
   let subscribeButton = $state<HTMLButtonElement | null>(null);
-  const subscribePrimary = $derived(checkout && view?.state !== 'active');
+  const mobileStore = $derived(isMobileOs());
+  const showCheckout = $derived(checkout && !mobileStore);
+  const subscribePrimary = $derived(showCheckout && view?.state !== 'active');
   $effect(() => registerBilling(heading));
   $effect(() => registerRedeem(codeInput));
   $effect(() => registerSubscribe(subscribeButton));
@@ -130,32 +133,36 @@
       {/each}
     </ul>
   {/if}
-  <div class="actions">
-    <button
-      type="button"
-      class="quiet"
-      data-testid="sync-portal-open"
-      aria-disabled={portal.busy}
-      aria-busy={portal.busy}
-      bind:this={portalButton}
-      onclick={() => void portal.open()}
-    >
-      {ts('sync.billing.manage')}
-    </button>
-    {#if checkout}
+  {#if mobileStore}
+    <p class="note" data-testid="sync-billing-web-note">{ts('sync.billing.manageOnWeb')}</p>
+  {:else}
+    <div class="actions">
       <button
         type="button"
-        class={subscribePrimary ? 'act' : 'quiet'}
-        data-testid="sync-checkout-open"
-        aria-disabled={subscribe.busy}
-        aria-busy={subscribe.busy}
-        bind:this={subscribeButton}
-        onclick={() => void subscribe.open()}
+        class="quiet"
+        data-testid="sync-portal-open"
+        aria-disabled={portal.busy}
+        aria-busy={portal.busy}
+        bind:this={portalButton}
+        onclick={() => void portal.open()}
       >
-        {ts('sync.billing.subscribe')}
+        {ts('sync.billing.manage')}
       </button>
-    {/if}
-  </div>
+      {#if showCheckout}
+        <button
+          type="button"
+          class={subscribePrimary ? 'act' : 'quiet'}
+          data-testid="sync-checkout-open"
+          aria-disabled={subscribe.busy}
+          aria-busy={subscribe.busy}
+          bind:this={subscribeButton}
+          onclick={() => void subscribe.open()}
+        >
+          {ts('sync.billing.subscribe')}
+        </button>
+      {/if}
+    </div>
+  {/if}
   {#if portal.busy}
     <p class="note">{ts('sync.busy.opening')}</p>
   {/if}

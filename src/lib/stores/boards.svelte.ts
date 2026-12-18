@@ -1,6 +1,7 @@
 import { ipc, KalemError, type BoardData, type BoardEdge, type BoardInfo, type BoardNode, type CodexEntry, type FamilyRelation } from '../ipc';
 import { resolveEntryRelations } from '../codex/family-layout';
 import { project } from './project.svelte';
+import { registerBoardsFlush } from './sketchFlush';
 import { ui } from './ui.svelte';
 
 export interface LiveKinOverlayEdge {
@@ -144,9 +145,20 @@ class BoardsStore {
   #nextSave: SaveJob | null = null;
   #queued = new Set<SaveJob>();
   #boardEpoch = new Map<string, number>();
+  #failedIds = new Set<string>();
 
   constructor() {
     project.onSession(() => this.reset());
+    registerBoardsFlush(() => this.flush());
+  }
+
+  async flush(): Promise<boolean> {
+    let prev: Promise<unknown> | null = null;
+    while (prev !== this.#saveChain) {
+      prev = this.#saveChain;
+      await prev.catch(() => {});
+    }
+    return this.#failedIds.size === 0 && !this.conflict;
   }
 
   reset(): void {
@@ -158,6 +170,7 @@ class BoardsStore {
     this.#nextSave = null;
     this.#queued.clear();
     this.#boardEpoch.clear();
+    this.#failedIds.clear();
     this.list = [];
     this.current = null;
     this.loading = false;
@@ -167,6 +180,7 @@ class BoardsStore {
 
   #cancelBoardSaves(id: string): void {
     this.#boardEpoch.set(id, (this.#boardEpoch.get(id) ?? 0) + 1);
+    this.#failedIds.delete(id);
     if (this.#nextSave?.id === id) this.#nextSave = null;
     for (const job of this.#queued) {
       if (job.id === id) this.#queued.delete(job);
@@ -319,10 +333,12 @@ class BoardsStore {
     try {
       const saved = await ipc.boardSave(job.id, job.nodes, job.edges, expectedRev);
       if (this.#isSaveStale(job, epoch)) return false;
+      this.#failedIds.delete(job.id);
       this.#applySavedBoard(saved);
       return true;
     } catch (e) {
       if (this.#isSaveStale(job, epoch)) return false;
+      this.#failedIds.add(job.id);
       this.#handleSaveError(job, e);
       return false;
     } finally {

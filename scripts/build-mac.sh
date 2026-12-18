@@ -37,13 +37,13 @@ mcp() {
   mkdir -p src-tauri/binaries
   if [ "$universal" = 1 ]; then
     for t in aarch64-apple-darwin x86_64-apple-darwin; do
-      (cd src-tauri && cargo build --release --features ai --bin kalem-mcp --target "$t")
+      (cd src-tauri && cargo build --release --no-default-features --features ai --bin kalem-mcp --target "$t")
     done
     lipo -create -output src-tauri/binaries/kalem-mcp-universal-apple-darwin \
       src-tauri/target/aarch64-apple-darwin/release/kalem-mcp src-tauri/target/x86_64-apple-darwin/release/kalem-mcp
   else
     triple=$(rustc -vV | sed -n 's/^host: //p')
-    (cd src-tauri && cargo build --release --features ai --bin kalem-mcp)
+    (cd src-tauri && cargo build --release --no-default-features --features ai --bin kalem-mcp)
     cp src-tauri/target/release/kalem-mcp "src-tauri/binaries/kalem-mcp-$triple"
   fi
 }

@@ -35,6 +35,8 @@ pub enum Error {
     Unavailable(&'static str),
     #[error("unsupported version: {0}")]
     UnsupportedVersion(String),
+    #[error("backup exceeds the maximum allowed size")]
+    BackupTooLarge,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -54,6 +56,7 @@ pub enum ErrorKind {
     NotImplemented,
     Conflict,
     UnsupportedVersion,
+    BackupTooLarge,
     Internal,
 }
 
@@ -80,6 +83,7 @@ impl From<Error> for IpcError {
             Error::Waiting(_) => ErrorKind::Busy,
             Error::Unavailable(_) => ErrorKind::Io,
             Error::UnsupportedVersion(_) => ErrorKind::UnsupportedVersion,
+            Error::BackupTooLarge => ErrorKind::BackupTooLarge,
         };
         IpcError {
             kind,

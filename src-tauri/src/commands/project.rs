@@ -9,7 +9,8 @@ use super::AppState;
 use crate::core::error::ErrorKind;
 use crate::core::fs::{ProjectFs, StdFs};
 use crate::core::model::{
-    AppCapabilities, OpenProgress, ProjectSnapshot, ProjectTemplate, RecentProject,
+    AppCapabilities, BackupExportResult, BackupImportResult, OpenProgress, ProjectSnapshot,
+    ProjectTemplate, RecentProject,
 };
 use crate::core::project::format::PROJECT_FILE;
 use crate::core::project::{HistoryConfig, Project};
@@ -294,8 +295,311 @@ pub async fn project_startup_done(app: AppHandle, opened: bool) -> Result<(), Ip
 
 #[tauri::command]
 pub async fn recent_projects(app: AppHandle) -> Result<Vec<RecentProject>, IpcError> {
-    let list = recent::existing(load_recent(&app), |p| Path::new(p).is_dir());
+    #[allow(unused_mut)]
+    let mut list = recent::existing(load_recent(&app), |p| Path::new(p).is_dir());
+    #[cfg(target_os = "android")]
+    append_android_local_projects(&app, &mut list);
     Ok(list)
+}
+
+#[cfg(target_os = "android")]
+fn append_android_local_projects(app: &AppHandle, list: &mut Vec<RecentProject>) {
+    let Ok(base) = app.path().app_local_data_dir() else {
+        return;
+    };
+    append_local_projects_from_dir(&base.join("projects"), list);
+}
+
+#[cfg(any(target_os = "android", test))]
+fn append_local_projects_from_dir(projects_dir: &std::path::Path, list: &mut Vec<RecentProject>) {
+    let Ok(entries) = std::fs::read_dir(projects_dir) else {
+        return;
+    };
+    let mut known: std::collections::HashSet<String> =
+        list.iter().map(|r| r.path.clone()).collect();
+    let mut discovered: Vec<(u64, RecentProject)> = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        let Some(name_str) = name.to_str() else {
+            continue;
+        };
+        if name_str.starts_with('.') {
+            continue;
+        }
+        if kalem_core::safe_io::is_unsafe_link_or_junction(&path).unwrap_or(true) {
+            continue;
+        }
+        let Ok(meta) = std::fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if !meta.file_type().is_dir() {
+            continue;
+        }
+        let Some(path_str) = path.to_str().map(str::to_owned) else {
+            continue;
+        };
+        if known.contains(&path_str) {
+            continue;
+        }
+        let Some(title) = crate::core::project::backup::validate::read_bounded_project_title(&path)
+        else {
+            continue;
+        };
+        let modified_time = meta.modified().ok().unwrap_or(std::time::UNIX_EPOCH);
+        let modified = modified_time
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        known.insert(path_str.clone());
+        discovered.push((
+            modified,
+            RecentProject {
+                path: path_str,
+                title,
+                opened_at: crate::core::recent::iso8601(modified_time),
+            },
+        ));
+    }
+    discovered.sort_by_key(|a| std::cmp::Reverse(a.0));
+    list.extend(discovered.into_iter().map(|(_, item)| item));
+}
+
+#[cfg(target_os = "android")]
+struct SaveTokenGuard(Option<String>);
+
+#[cfg(target_os = "android")]
+impl SaveTokenGuard {
+    fn new(token: String) -> Self {
+        Self(Some(token))
+    }
+
+    fn take(&mut self) -> Option<String> {
+        self.0.take()
+    }
+}
+
+#[cfg(target_os = "android")]
+impl Drop for SaveTokenGuard {
+    fn drop(&mut self) {
+        if let Some(token) = self.0.take() {
+            crate::mobile::discard_save_token(&token);
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+fn map_android_bridge_err(code: &str, context: &str) -> IpcError {
+    match code {
+        "too_large" => crate::core::Error::BackupTooLarge.into(),
+        "invalid_uri" | "invalid_token" | "busy" => {
+            crate::core::Error::Invalid(format!("{context}: {code}")).into()
+        }
+        _ => crate::core::Error::Io {
+            path: PathBuf::from("android-backup"),
+            source: std::io::Error::other(format!("{context}: {code}")),
+        }
+        .into(),
+    }
+}
+
+#[tauri::command]
+#[cfg(target_os = "android")]
+pub async fn project_export_backup(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    expected_instance: String,
+) -> Result<BackupExportResult, IpcError> {
+    let (suggested_name, app_dir) = {
+        let open = state.lock();
+        let Some(proj) = open.as_ref() else {
+            return Err(crate::core::Error::NoProject.into());
+        };
+        let snap = proj.snapshot()?;
+        let inst = snap
+            .open
+            .as_ref()
+            .map(|o| o.instance.as_str())
+            .unwrap_or("");
+        if inst != expected_instance {
+            return Err(crate::core::Error::Invalid(
+                "open project changed before backup started".into(),
+            )
+            .into());
+        }
+        let slug = crate::core::project::naming::safe_part(&snap.project.title);
+        let suggested = if slug.is_empty() {
+            "kalem-backup.zip".to_owned()
+        } else {
+            format!("{slug}-backup.zip")
+        };
+        let dir = app.path().app_local_data_dir().map_err(|e| IpcError {
+            kind: ErrorKind::Io,
+            message: format!("the app data folder is unknown: {e}"),
+        })?;
+        (suggested, dir)
+    };
+
+    let expected = expected_instance.clone();
+    let app_handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || -> Result<BackupExportResult, IpcError> {
+        let _busy = crate::core::busy::hold();
+        let token_opt = crate::mobile::pick_backup_save_uri(&suggested_name)
+            .map_err(|code| map_android_bridge_err(&code, "backup picker"))?;
+        let Some(token) = token_opt else {
+            return Ok(BackupExportResult::Cancelled);
+        };
+        let mut token_guard = SaveTokenGuard::new(token);
+
+        let staging_root = app_dir.join(crate::core::project::backup::STAGING_DIR_NAME);
+        std::fs::create_dir_all(&staging_root).map_err(|source| crate::core::Error::Io {
+            path: staging_root.clone(),
+            source,
+        })?;
+        crate::core::project::backup::sweep_stale_staging(&staging_root);
+
+        let staged_zip = staging_root.join(format!(
+            "export-{}.zip",
+            crate::core::project::backup::random_hex16()
+        ));
+        let staged_guard = crate::core::project::backup::StagingGuard::file(staged_zip);
+
+        let shared = {
+            let app_state = app_handle.state::<AppState>();
+            let open = app_state.lock();
+            let Some(proj) = open.as_ref() else {
+                return Err(crate::core::Error::NoProject.into());
+            };
+            proj.shared()
+        };
+        shared.export_backup_snapshot(&expected, staged_guard.path())?;
+
+        let token = token_guard
+            .take()
+            .ok_or_else(|| crate::core::Error::Invalid("backup save token missing".into()))?;
+        let path_str = staged_guard
+            .path()
+            .to_str()
+            .ok_or_else(|| crate::core::Error::Invalid("invalid staging path".into()))?;
+        crate::mobile::write_staged_backup_to_token(&token, path_str)
+            .map_err(|code| map_android_bridge_err(&code, "backup write"))?;
+        Ok(BackupExportResult::Saved)
+    })
+    .await
+    .map_err(|e| IpcError {
+        kind: ErrorKind::Io,
+        message: format!("backup export task failed: {e}"),
+    })?
+}
+
+#[tauri::command]
+#[cfg(not(target_os = "android"))]
+pub async fn project_export_backup(
+    _app: AppHandle,
+    _state: State<'_, AppState>,
+    _expected_instance: String,
+) -> Result<BackupExportResult, IpcError> {
+    Err(crate::core::Error::Unavailable("backup is only available on Android").into())
+}
+
+#[tauri::command]
+#[cfg(target_os = "android")]
+pub async fn project_import_backup(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<BackupImportResult, IpcError> {
+    super::history::refresh_sync_roots();
+    let app_dir = app.path().app_local_data_dir().map_err(|e| IpcError {
+        kind: ErrorKind::Io,
+        message: format!("the app data folder is unknown: {e}"),
+    })?;
+    #[cfg(feature = "sync")]
+    let worker = super::sync::worker(&app, &state);
+
+    let promoted =
+        tauri::async_runtime::spawn_blocking(move || -> Result<Option<PathBuf>, IpcError> {
+            let _busy = crate::core::busy::hold();
+            let staging_root = app_dir.join(crate::core::project::backup::STAGING_DIR_NAME);
+            let projects_root = app_dir.join("projects");
+            std::fs::create_dir_all(&staging_root).map_err(|source| crate::core::Error::Io {
+                path: staging_root.clone(),
+                source,
+            })?;
+            crate::core::project::backup::sweep_stale_staging(&staging_root);
+
+            let staged_zip = staging_root.join(format!(
+                "import-{}.zip",
+                crate::core::project::backup::random_hex16()
+            ));
+            let staged_guard = crate::core::project::backup::StagingGuard::file(staged_zip);
+            let path_str = staged_guard
+                .path()
+                .to_str()
+                .ok_or_else(|| crate::core::Error::Invalid("invalid staging path".into()))?;
+            let picked = crate::mobile::pick_and_stage_backup_import(
+                path_str,
+                crate::core::project::backup::zip_check::MAX_BACKUP_ZIP_BYTES,
+            )
+            .map_err(|code| map_android_bridge_err(&code, "backup import"))?;
+            if !picked {
+                return Ok(None);
+            }
+
+            let dest = crate::core::project::backup::import_project_zip(
+                staged_guard.path(),
+                &staging_root,
+                &projects_root,
+                |cand| {
+                    #[cfg(feature = "sync")]
+                    if let Some(w) = &worker {
+                        return match w.lookup(cand) {
+                            kalem_sync_shell::store::Lookup::Bound(_) => Ok(true),
+                            kalem_sync_shell::store::Lookup::Unbound => Ok(false),
+                            kalem_sync_shell::store::Lookup::Unknown => {
+                                Err(crate::core::Error::Io {
+                                    path: cand.to_path_buf(),
+                                    source: std::io::Error::other("sync binding state is unknown"),
+                                })
+                            }
+                        };
+                    }
+                    #[cfg(not(feature = "sync"))]
+                    let _ = cand;
+                    Ok(false)
+                },
+            )?;
+            Ok(Some(dest))
+        })
+        .await
+        .map_err(|e| IpcError {
+            kind: ErrorKind::Io,
+            message: format!("backup import task failed: {e}"),
+        })??;
+
+    let Some(promoted_path) = promoted else {
+        return Ok(BackupImportResult::Cancelled);
+    };
+
+    let open_path = promoted_path.clone();
+    let project = tauri::async_runtime::spawn_blocking(move || Project::open(&open_path))
+        .await
+        .map_err(|e| IpcError {
+            kind: ErrorKind::Io,
+            message: format!("restored backup could not be opened: {e}"),
+        })??;
+    let (snapshot, recent_saved) = replace_open_with_status(&app, &state, project).await?;
+    Ok(BackupImportResult::Restored {
+        snapshot: Box::new(snapshot),
+        warning: (!recent_saved).then(|| "recent_not_saved".to_owned()),
+    })
+}
+
+#[tauri::command]
+#[cfg(not(target_os = "android"))]
+pub async fn project_import_backup(
+    _app: AppHandle,
+    _state: State<'_, AppState>,
+) -> Result<BackupImportResult, IpcError> {
+    Err(crate::core::Error::Unavailable("backup is only available on Android").into())
 }
 
 #[tauri::command]
@@ -315,7 +619,7 @@ fn capabilities(_identifier: &str) -> AppCapabilities {
         sync: crate::sync::identity_available(_identifier),
         #[cfg(not(feature = "sync"))]
         sync: false,
-        publish: cfg!(feature = "publish"),
+        publish: cfg!(all(feature = "publish", not(target_os = "android"))),
         #[cfg(feature = "sync")]
         preview: crate::sync::preview(_identifier),
         #[cfg(not(feature = "sync"))]
@@ -328,16 +632,37 @@ pub(super) async fn replace_open(
     state: &AppState,
     project: Project,
 ) -> Result<ProjectSnapshot, IpcError> {
-    replace_open_drained(app, state, project, None, None).await
+    let (snapshot, _) = replace_open_drained_status(app, state, project, None, None).await?;
+    Ok(snapshot)
+}
+
+#[cfg(target_os = "android")]
+async fn replace_open_with_status(
+    app: &AppHandle,
+    state: &AppState,
+    project: Project,
+) -> Result<(ProjectSnapshot, bool), IpcError> {
+    replace_open_drained_status(app, state, project, None, None).await
 }
 
 async fn replace_open_drained(
     app: &AppHandle,
     state: &AppState,
-    mut project: Project,
+    project: Project,
     drained: Option<&Arc<crate::core::project::Shared>>,
     after: AfterOpen,
 ) -> Result<ProjectSnapshot, IpcError> {
+    let (snapshot, _) = replace_open_drained_status(app, state, project, drained, after).await?;
+    Ok(snapshot)
+}
+
+async fn replace_open_drained_status(
+    app: &AppHandle,
+    state: &AppState,
+    mut project: Project,
+    drained: Option<&Arc<crate::core::project::Shared>>,
+    after: AfterOpen,
+) -> Result<(ProjectSnapshot, bool), IpcError> {
     project.set_device(&super::stats::device(app));
     let snapshot = project.snapshot()?;
     let handle = app.clone();
@@ -370,11 +695,15 @@ async fn replace_open_drained(
         SystemTime::now(),
         |p| Path::new(p).is_dir(),
     );
-    if let Err(e) = save_recent(app, &list) {
-        log(&format!("recent projects not saved: {e}"));
-    }
+    let recent_saved = match save_recent(app, &list) {
+        Ok(()) => true,
+        Err(e) => {
+            log(&format!("recent projects not saved: {e}"));
+            false
+        }
+    };
     let _ = save_reopen(app, &recent::opened(&load_reopen(app), root));
-    Ok(snapshot)
+    Ok((snapshot, recent_saved))
 }
 
 pub(crate) fn repos_root(app: &AppHandle) -> Option<PathBuf> {
@@ -815,5 +1144,42 @@ mod tests {
         assert!(!shared.is_open(), "then the project closed");
         assert!(handle.snapshot().book.is_none(), "and the driver dropped");
         state.sync.shutdown();
+    }
+
+    #[test]
+    fn android_local_project_discovery_finds_eleventh_book_and_skips_hidden_and_symlinks() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let projects_dir = tmp.path().join("projects");
+        std::fs::create_dir_all(&projects_dir).unwrap();
+        let mut list = Vec::new();
+        for i in 0..10 {
+            let dir = projects_dir.join(format!("Book{i}"));
+            let proj = crate::core::project::Project::create(&dir, &format!("Book {i}")).unwrap();
+            proj.close().unwrap();
+            list.push(crate::core::model::RecentProject {
+                path: dir.to_string_lossy().into_owned(),
+                title: format!("Book {i}"),
+                opened_at: "2026-01-01T00:00:00Z".into(),
+            });
+        }
+        let eleventh = projects_dir.join("Book10");
+        let p11 = crate::core::project::Project::create(&eleventh, "Eleventh Novel").unwrap();
+        p11.close().unwrap();
+
+        let hidden = projects_dir.join(".hidden-book");
+        let ph = crate::core::project::Project::create(&hidden, "Hidden").unwrap();
+        ph.close().unwrap();
+
+        #[cfg(unix)]
+        {
+            let outside = tmp.path().join("outside");
+            let po = crate::core::project::Project::create(&outside, "Outside").unwrap();
+            po.close().unwrap();
+            std::os::unix::fs::symlink(&outside, projects_dir.join("LinkedBook")).unwrap();
+        }
+
+        super::append_local_projects_from_dir(&projects_dir, &mut list);
+        assert_eq!(list.len(), 11);
+        assert_eq!(list[10].title, "Eleventh Novel");
     }
 }

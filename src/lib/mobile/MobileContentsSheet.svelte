@@ -5,8 +5,10 @@
   import SearchPanel from '../components/search/SearchPanel.svelte';
   import Icon from '../components/ui/Icon.svelte';
   import { t } from '../i18n';
+  import { isMobileOs } from '../platform';
   import { editorSession } from '../stores/editorSession.svelte';
   import { project } from '../stores/project.svelte';
+  import { confirmAndExportBackup } from '../stores/projectBackup';
   import { search } from '../stores/search.svelte';
   import { ui, type SettingsPage } from '../stores/ui.svelte';
   import { mobile } from './hooks.svelte';
@@ -113,6 +115,12 @@
     opener = null;
     mobile.closeContents();
     ui.snapshotOpen = true;
+  }
+
+  function saveBackupFromContents(): void {
+    opener = null;
+    mobile.closeContents();
+    confirmAndExportBackup(() => project.exportBackup());
   }
 
   function openSettingsFromContents(page?: SettingsPage): void {
@@ -230,6 +238,18 @@
               <Icon name="snapshot" size={15} />
               <span>{t('snapshot.take')}</span>
             </button>
+            {#if isMobileOs()}
+              <button
+                type="button"
+                class="m-close-proj"
+                data-testid="mobile-backup-save"
+                disabled={project.busy}
+                onclick={saveBackupFromContents}
+              >
+                <Icon name="compile" size={15} />
+                <span>{t('backup.save')}</span>
+              </button>
+            {/if}
             <button
               type="button"
               class="m-close-proj"

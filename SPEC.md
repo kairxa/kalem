@@ -7,7 +7,7 @@ Scrivener has no Linux build, looks dated, and has too many features. Kalem keep
 
 ## Audience and scope
 - A personal tool for now. Polish, i18n, and installers can wait.
-- Desktop first: Linux, Windows, macOS. Android phones and tablets are planned to ship with Kalem Sync (`docs/mobile.md`, pending its first-APK check); iOS later.
+- Desktop first: Linux, Windows, macOS. Android phones and tablets ship with Kalem Sync (`docs/mobile.md`); iOS later.
 - Sync: put the project folder in Dropbox or Syncthing, or push it to a git remote. No servers.
 
 ## Tech
@@ -90,27 +90,15 @@ Scrivener has no Linux build, looks dated, and has too many features. Kalem keep
        - **Pricing approach:** price on the author's value ("my novel has a proper home"), not on hosting cost. Consider regional pricing (IDR) and a free tier (see the pricing notes).
        - **How authors earn:** their own way, through support links on the page (Patreon, Ko-fi, Trakteer, KaryaKarsa, Gumroad…).
        - **Pages:** one click publishes from Kalem to a static site on Cloudflare: a book or serial, a chapter list, Utsuwa reading typography, light/dark, and RSS for new chapters. A custom domain is optional.
-       - **Private pages:** encrypted in the app, unlocked by a password the author shares or sells elsewhere. The server can't read them (same technology as Kalem Sync). This is the riskiest Publish feature: an audience the host can't see. Guards:
-         - **text only:** no images inside encrypted pages, so image scanning isn't needed; the cover stays public and scanned;
-         - **paid, identifiable accounts only;**
-         - **strong keys:** a generated passphrase or a key in the link, never a weak human password (attackers can guess offline against the encrypted page);
-         - visitor-count monitoring, with review when a page goes viral;
-         - takedown by link, then an account ban, and a transparency report;
-         - a report that includes the password lets us verify only that page.
-         **Needs legal review (Indonesian PSE rules) before launch;** it may need adjusting or limiting by region.
-       - **Public pages** are not end-to-end encrypted (anyone can read them), so they are moderated like any host: Cloudflare's CSAM scanning for images, plus fast report handling.
-       - **Storage and abuse guards:**
-         - storage quotas per plan, with paid add-ons beyond them; lifetime has a fixed cap;
-         - hotlinking blocked, so images load only on the author's pages;
-         - publishing only from the Kalem app (no plain upload), which makes bulk piracy dumps tedious;
-         - watching for bandwidth spikes.
-         On cost: R2 storage is about $0.015 per GB per month with free egress, so storage cost is minor. Scanlation and piracy are the real risk.
-       - **Rules:** illegal content is banned by the terms, with a report button and takedown by link. How to treat adult content, especially under Indonesian law, **needs legal advice before launch**.
-       - **Pricing notes (proposal, not decided):**
-         - **Free tier:** one public book on a Kalem subdomain, with a small "written in Kalem" footer. This is the growth engine, since every published book advertises Kalem.
-         - **Paid tier**, around $4/month or $36/year: custom domain, private pages, several books, no footer.
-         - **Regional prices**, e.g. IDR, set on purchasing power rather than the exchange rate.
-         - The real competition is free platforms that come with readers (Royal Road, Wattpad, Substack). Compete on ownership, looks, no ads, and one click from the editor, not on undercutting Obsidian.
+       - **Hosted boundary (locked 2026-12):** `kalem-publish` is strictly **non-E2EE** hosted web publishing. Both public pages and Studio reader-gated pages (access control / DRM) are hosted and moderated server-side; zero-knowledge end-to-end encryption stays strictly in **Kalem Sync**.
+       - **Pricing (locked 2026-12):**
+         - **Free tier:** one public book on `*.kalem.page` with a quiet "written in Kalem" footer.
+         - **USD (Paddle):** Sync `$5/mo · $48/yr`, Publish Paid `$5/mo · $48/yr`, Creator Bundle (Sync + Publish) `$8/mo · $72/yr`.
+         - **IDR (`piti.id` QRIS prepaid passes):** Sync `Rp 39k / 99k / 349k` (1 / 3 / 12 mo), Publish `Rp 45k / 119k / 390k`, Creator Bundle `Rp 69k / 179k / 590k`.
+       - **Moderation, storage, and abuse guards:**
+         - Hosted pages (public and reader-gated) are moderated like any host (image scanning + fast report handling).
+         - Storage quotas per plan, hotlinking blocked, publishing only from Kalem / Publish Studio, bandwidth spike monitoring.
+         - Illegal content and sexual content involving minors are banned; hosted adult-content policy and Indonesian PSE compliance await legal advice.
     2b. **Later: reader payments.**
        - The reader's checkout email becomes their account (magic-link login, a purchase library).
        - What authors can sell: a whole book, or a subscription with early-access chapters.
@@ -121,7 +109,7 @@ Scrivener has no Linux build, looks dated, and has too many features. Kalem keep
     - **Possible differentiator:** a "human-written" badge backed by the writing history (stats and snapshots). It pairs with the no-AI build, and is evidence rather than proof.
 - **Content policy principle:** *the app is neutral, the services have rules.*
   - The desktop app never scans, filters, or reports anything; what people write and export on their own computer is their own business.
-  - Every hosted service (Publish public and private, review links, Sync sharing) has terms that ban illegal content and **sexual content involving minors, including fictional, drawn, or written**, with takedown on report and account bans.
+  - Every hosted service (Publish public and reader-gated, review links, Sync sharing) has terms that ban illegal content and **sexual content involving minors, including fictional, drawn, or written**, with takedown on report and account bans.
   - Adult content in general awaits legal advice.
 - **Collaboration (part of Kalem Sync, end-to-end encrypted):**
   - **Review links:** share a scene, chapter, or book; beta readers and editors comment and suggest in the browser with no install and no account; their notes land in the author's margin (M6 format). The key stays in the link fragment (`#…`), which browsers never send to the server.

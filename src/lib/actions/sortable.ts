@@ -197,12 +197,13 @@ export function sortable(container: HTMLElement, options: SortableOptions): Acti
 
   function onPointerDown(e: PointerEvent) {
     if (e.button !== 0 || opts.disabled || drag) return;
+    if (e.shiftKey || e.ctrlKey || e.metaKey) return;
     const el = e.target as Element;
     const handle = el.closest('[data-sortable-handle]');
     if (e.pointerType === 'touch' && !handle) return;
     if (!handle && el.closest('[data-no-drag], input, textarea')) return;
     const row = el.closest<HTMLElement>('[data-sortable-id]');
-    if (!row || !container.contains(row)) return;
+    if (!row || !container.contains(row) || row.dataset.dragDisabled === 'true') return;
     const b = row.getBoundingClientRect();
     drag = {
       id: row.dataset.sortableId!,

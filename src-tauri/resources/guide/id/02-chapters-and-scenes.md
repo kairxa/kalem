@@ -4,7 +4,7 @@ Bayangkan Daftar Isi sebagai setumpuk kartu. Setiap bab adalah folder, dan setia
 
 Untuk membuat, pakai tombol Adegan baru dan Folder baru di samping Naskah di bagian atas Daftar Isi. Menu bab juga punya Adegan baru. Kalem memberi nama adegan itu untukmu dan membukanya di Tulis, jadi kamu bisa langsung mengetik.
 
-Untuk memindah, seret ke tempat yang kamu mau. Jatuhkan adegan ke bab lain, atau susun ulang urutan bab. Teksnya ikut pindah, dan tidak ada yang berubah selain itu.
+Untuk memindah, seret ke tempat yang kamu mau. Jatuhkan adegan ke bab lain, atau susun ulang urutan bab. Teksnya ikut pindah, dan tidak ada yang berubah selain itu. Tekan Ctrl+P (⌘P di Mac) kapan saja untuk melompat cepat ke adegan, entri Kodeks, atau perintah, atau gunakan Shift+Klik / Ctrl+Klik pada beberapa adegan di Daftar Isi atau Outliner untuk mengubah status, label, folder, atau memindahkannya ke Sampah sekaligus.
 
 Untuk mengganti judul, klik judulnya di halaman (atau tekan F2), atau buka menunya (… atau klik kanan) lalu pilih Ganti nama. Judul adalah nama yang tampil di Daftar Isi, dan bisa kamu ubah kapan saja. Selalu samakan nama file dengan judul adegan di Pengaturan › Menulis aktif secara bawaan. Mengganti judul adegan juga mengganti nama filenya. Matikan kalau kamu ingin menamai file sendiri.
 

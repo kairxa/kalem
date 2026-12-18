@@ -275,7 +275,6 @@ impl Shared {
         }
     }
 
-    #[cfg(feature = "sync")]
     pub fn is_open(&self) -> bool {
         self.alive.load(std::sync::atomic::Ordering::SeqCst)
     }

@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { events, ipc, on, type UpdateRestart, type UpdateStatus } from '../ipc';
 import { flushDrafts } from '../stores/backend';
+import { lockBatchForTeardown } from '../stores/sketchFlush';
 import { editorSession } from '../stores/editorSession.svelte';
 import { project } from '../stores/project.svelte';
 import { settings } from '../stores/settings.svelte';
@@ -114,7 +115,9 @@ class UpdateStore {
     if (!this.ready || this.restarting) return;
     this.restarting = true;
     const open = project.info?.root ?? null;
+    let release: (() => void) | null = null;
     try {
+      release = await lockBatchForTeardown();
       if (!(await flushDrafts({ closing: true, allowDiscard: false }))) {
         ui.toast(t('update.restartRefused'), 'error', { key: 'update-restart-refused' });
         return;
@@ -133,6 +136,7 @@ class UpdateStore {
       ui.report(e);
       if (open && !project.info) await project.open(open);
     } finally {
+      release?.();
       this.restarting = false;
     }
   }

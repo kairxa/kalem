@@ -57,7 +57,7 @@ build() {
   mkdir -p "$dest/$platform"
   scripts/disk-guard.sh
   local start=$SECONDS
-  KALEM_SYNC_STAGING=1 bun tauri build --no-bundle --features sync --config src-tauri/tauri.staging.conf.json "$@"
+  KALEM_SYNC_STAGING=1 bun tauri build --no-bundle --features sync --config src-tauri/tauri.staging.conf.json "$@" -- --no-default-features
   cp "$exe" "$dest/$platform/"
   case "$platform" in
     windows) write_windows_launchers ;;
@@ -110,7 +110,7 @@ build_android() {
   mkdir -p "$WRY_ANDROID_KOTLIN_FILES_OUT_DIR"
   KALEM_SYNC_STAGING=1 \
     TAURI_CONFIG='{"identifier":"ink.kalem.staging","plugins":{"updater":null}}' \
-    cargo build --locked -p kalem --lib --target "$rust_target" "${cargo_profile[@]}" --features sync,tauri/custom-protocol
+    cargo build --locked -p kalem --lib --target "$rust_target" "${cargo_profile[@]}" --no-default-features --features sync,tauri/custom-protocol
   local so_src="$CARGO_TARGET_DIR/$rust_target/$variant/libkalem_lib.so"
   local jni_dir="$project/app/src/main/jniLibs/$abi"
   android_cleanup_jni="$jni_dir/libkalem_lib.so"
@@ -198,7 +198,7 @@ case "${1:-both}" in
         build: { beforeBuildCommand: null, frontendDist: "target/flavours/staging/order-dist" },
       }));
     ')
-    args=(--no-bundle --features sync --config "$order_config" "${windows[@]}")
+    args=(--no-bundle --features sync --config "$order_config" "${windows[@]}" -- --no-default-features)
     staging_start=$SECONDS
     KALEM_SYNC_STAGING=1 bun tauri build "${args[@]}"
     cp "$win_exe" "$dest/order/kalem.exe"

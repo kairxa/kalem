@@ -1,8 +1,10 @@
+import { usesMacShortcuts } from '../platform';
 import { TAB_VIEWS, type TabView } from '../stores/ui.svelte';
 
 export type GlobalShortcut =
   | { kind: 'view'; view: TabView; modalBlocked: true; settingsBlocked?: false }
   | { kind: 'help'; via: 'f1' | 'question'; modalBlocked?: boolean; settingsBlocked?: false }
+  | { kind: 'switcher'; mode: 'all' | 'commands'; modalBlocked: true; settingsBlocked: true }
   | { kind: 'codex' | 'snapshot' | 'search' | 'timeline' | 'settings'; modalBlocked: true; settingsBlocked?: false }
   | { kind: 'contents' | 'focus'; modalBlocked: true; settingsBlocked: true }
   | { kind: 'escape' | 'save' | 'perf'; modalBlocked?: false; settingsBlocked?: false };
@@ -10,6 +12,15 @@ export type GlobalShortcut =
 function viewKey(e: KeyboardEvent): TabView | null {
   const n = ['1', '2', '3', '4', '5'].indexOf(e.key) + 1 || ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code) + 1;
   return n ? TAB_VIEWS[n - 1] : null;
+}
+
+function matchSwitcher(e: KeyboardEvent, key: string): GlobalShortcut | null {
+  const switcherMod = usesMacShortcuts() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+  if (!switcherMod || e.altKey) return null;
+  if (key === 'p' || e.code === 'KeyP') {
+    return { kind: 'switcher', mode: e.shiftKey ? 'commands' : 'all', modalBlocked: true, settingsBlocked: true };
+  }
+  return null;
 }
 
 function matchShiftMod(e: KeyboardEvent, key: string): GlobalShortcut | null {
@@ -39,6 +50,8 @@ function matchHelpKey(e: KeyboardEvent): GlobalShortcut | null {
 export function matchGlobalShortcut(e: KeyboardEvent, debug: boolean): GlobalShortcut | null {
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
+  const switcher = matchSwitcher(e, key);
+  if (switcher) return switcher;
   if (mod && !e.altKey) {
     const matched = e.shiftKey ? matchShiftMod(e, key) : matchPlainMod(e);
     if (matched) return matched;

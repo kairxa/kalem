@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isMobileOs } from '../../platform';
   import { binder } from '../../stores/binder.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
@@ -100,7 +101,7 @@
         <li data-testid="sync-row" data-kind={row.kind}>
           <p id="{uid}-row-{i}">{ts(row.line, row.vars)}</p>
           {#if row.download}
-            <p class="download">{ts('sync.stop.updateDownload')}</p>
+            <p class="download">{ts(isMobileOs() ? 'sync.stop.updatePlay' : 'sync.stop.updateDownload')}</p>
           {/if}
           {#if row.nodeId && row.navigate && resolvable(row.nodeId)}
             {@const id = row.nodeId}

@@ -4,6 +4,7 @@
   import { getLocale, t } from '../lib/i18n';
   import { formatDate } from '../lib/i18n/dates';
   import { folderName, joinPath } from '../lib/paths';
+  import { isMobileOs } from '../lib/platform';
   import { project } from '../lib/stores/project.svelte';
   import { formatNumber } from '../lib/stores/stats.svelte';
   import { ui } from '../lib/stores/ui.svelte';
@@ -146,6 +147,16 @@
       <div class="secondaries" role="group" aria-labelledby="welcome-existing-label">
         <button class="secondary" data-testid="welcome-open" onclick={openProject} disabled={project.busy}>{t('welcome.open')}</button>
         <button class="secondary" data-testid="welcome-import" onclick={() => (ui.importOpen = true)} disabled={project.busy}>{t('import.open')}</button>
+        {#if isMobileOs()}
+          <button class="secondary" data-testid="welcome-backup-restore" onclick={() => void project.importBackup()} disabled={project.busy}>{t('backup.restore')}</button>
+        {/if}
+      </div>
+    </div>
+  {:else if isMobileOs()}
+    <div class="existing">
+      <span id="welcome-existing-label" class="label-caps">{t('welcome.existingLabel')}</span>
+      <div class="secondaries" role="group" aria-labelledby="welcome-existing-label">
+        <button class="secondary" data-testid="welcome-backup-restore" onclick={() => void project.importBackup()} disabled={project.busy}>{t('backup.restore')}</button>
       </div>
     </div>
   {/if}

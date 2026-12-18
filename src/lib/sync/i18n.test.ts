@@ -10,6 +10,8 @@ import en from './i18n/en.json';
 import id from './i18n/id.json';
 
 const PINNED: [string, string, string][] = [
+  ["sync.stop.updatePlay", "Update Kalem from Google Play.", "Perbarui Kalem lewat Google Play."],
+  ["sync.billing.manageOnWeb", "Sync plans are managed outside this app.", "Paket Sync dikelola di luar aplikasi ini."],
   ["sync.storage.onlineHeading", "Online for this book", "Online untuk buku ini"],
   ["sync.storage.localHeading", "On this device", "Di perangkat ini"],
   ["sync.storage.onlineTotal", "Online total: {total} (as of {time})", "Total online: {total} (per {time})"],

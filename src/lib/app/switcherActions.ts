@@ -1,0 +1,133 @@
+import { tick } from 'svelte';
+import type { SwitcherCommandId } from './quickSwitcher';
+import { giveKeysToActiveView, hasOtherAppModal, leaveSearchForNav } from './navigation';
+import { publishHooks } from '../publish/hooks';
+import { binder } from '../stores/binder.svelte';
+import { board } from '../stores/board.svelte';
+import { codex } from '../stores/codex.svelte';
+import { editorSession } from '../stores/editorSession.svelte';
+import { project } from '../stores/project.svelte';
+import { research } from '../stores/research.svelte';
+import { settings } from '../stores/settings.svelte';
+import { ui, type SettingsPage, type SwitcherMode, type TabView } from '../stores/ui.svelte';
+import type { Room } from '../stores/spine';
+
+export interface SwitcherCommandDeps {
+  showView: (v: TabView) => Promise<void>;
+  openRoom: (r: Room) => void | Promise<void>;
+  openTimeline: () => void;
+  openSnapshot: () => void;
+  openCompile: () => void;
+  openSettings: (page?: SettingsPage) => void | Promise<void>;
+  setFocus: (on: boolean) => Promise<void>;
+  openSearch: () => void;
+  showSettingsPage: (page: SettingsPage) => void;
+  narrowContents: () => boolean;
+}
+
+export function createSwitcherController(restore: (el: HTMLElement | null) => void) {
+  let opener: HTMLElement | null = null;
+
+  const close = (restoreFocus: boolean) => {
+    const target = opener;
+    opener = null;
+    ui.closeSwitcher();
+    if (restoreFocus) void tick().then(() => restore(target));
+  };
+
+  const open = (mode: SwitcherMode = 'all') => {
+    if (!project.info || project.busy) return;
+    if (ui.switcherOpen) {
+      if (ui.switcherMode === mode) close(true);
+      else ui.switcherMode = mode;
+      return;
+    }
+    if (ui.settingsOpen || hasOtherAppModal()) return;
+    const el = document.activeElement;
+    opener = el instanceof HTMLElement && el !== document.body ? el : null;
+    ui.openSwitcher(mode);
+  };
+
+  const getOpener = () => opener;
+  const clearOpener = () => {
+    opener = null;
+  };
+
+  return { open, close, getOpener, clearOpener };
+}
+
+export function recordRecentActive(id: string | null): void {
+  if (!id || !project.info) return;
+  if (codex.isEntry(id)) ui.recordRecent({ kind: 'codex', key: id });
+  else if (research.note(id)) ui.recordRecent({ kind: 'research', key: id });
+  else {
+    const hit = binder.find(id);
+    if (hit && !hit.inTrash && hit.node.kind === 'doc') ui.recordRecent({ kind: 'scene', key: id });
+  }
+}
+
+export function recordRecentResearch(): void {
+  const item = research.currentItem;
+  if (item && project.info) ui.recordRecent({ kind: 'research', key: item.id ?? item.path });
+}
+
+async function createAndOpenNode(kind: 'doc' | 'folder'): Promise<void> {
+  if (!binder.tree) return;
+  const id = await binder.create(kind);
+  if (!id) return;
+  if (kind === 'doc') {
+    ui.view = 'write';
+    await binder.select(id, { holdInput: true });
+    await tick();
+    editorSession.focus();
+  } else {
+    binder.renamingId = null;
+    board.open({ kind: 'folder', id });
+  }
+}
+
+export function dispatchSwitcherCommand(id: SwitcherCommandId, deps: SwitcherCommandDeps): void {
+  const table: Record<SwitcherCommandId, () => void> = {
+    'view:write': () => void deps.showView('write'),
+    'view:corkboard': () => void deps.showView('corkboard'),
+    'view:outliner': () => void deps.showView('outliner'),
+    'view:plot': () => void deps.showView('plot'),
+    'view:plan': () =>
+      void leaveSearchForNav(() => {
+        ui.closeNarrowContents();
+        ui.plotSub = 'plan';
+        ui.view = 'plan';
+      }, giveKeysToActiveView),
+    'view:timeline': () => deps.openTimeline(),
+    'view:codex': () => { ui.codexTab = 'cast'; ui.codexSub = 'cast'; void deps.openRoom('codex'); },
+    'view:family': () => { ui.codexTab = 'family'; ui.codexSub = 'family'; void deps.openRoom('codex'); },
+    'view:pinboard': () => { ui.codexTab = 'pinboard'; ui.codexSub = 'pinboard'; void deps.openRoom('codex'); },
+    'view:names': () =>
+      void leaveSearchForNav(() => {
+        ui.closeNarrowContents();
+        ui.codexSub = 'names';
+        ui.view = 'names';
+      }, giveKeysToActiveView),
+    'view:history': () => void deps.showView('history'),
+    'view:research': () =>
+      void leaveSearchForNav(() => {
+        ui.closeNarrowContents();
+        if (!research.currentItem && research.items.length > 0) void research.open(research.items[0]);
+        else ui.view = 'research';
+      }, giveKeysToActiveView),
+    'action:new-scene': () => void createAndOpenNode('doc'),
+    'action:new-chapter': () => void createAndOpenNode('folder'),
+    'action:snapshot': () => deps.openSnapshot(),
+    'action:compile': () => deps.openCompile(),
+    'action:publish': () => publishHooks.openSheet(),
+    'action:settings': () => void deps.openSettings(),
+    'action:focus': () => void deps.setFocus(!ui.focus),
+    'action:contents': () => {
+      if (deps.narrowContents()) ui.narrowContentsOpen = !ui.narrowContentsOpen;
+      else settings.toggleContents();
+    },
+    'action:search': () => deps.openSearch(),
+    'action:help': () => deps.showSettingsPage('help'),
+  };
+  table[id]();
+}

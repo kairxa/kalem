@@ -39,6 +39,7 @@ const GOOD = {
   'assets/PublishSheet-r.js': '<div data-testid="publish-sheet">',
   'assets/PublishSettings-s.js': '<section data-testid="settings-publish">',
   'assets/PublishCompileCard-t.js': '<section data-testid="publish-compile-card">',
+  'assets/QuickSwitcher-u.js': '<div data-testid="quick-switcher">',
   'assets/pdf.worker.min-d.mjs': 'x',
   'pdfjs/standard_fonts/LiberationSans-Regular.ttf': 'f',
 };

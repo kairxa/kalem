@@ -21,7 +21,10 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 ignored = []
 
 [features]
-default = []
+# Both plain (`default`) and AI (`ai`) editions ship Kalem Sync and Kalem Publish compiled in
+# for launch (ARCHITECTURE §14 #51, #73). Offline-only, Sync-only, and Publish-only graphs remain
+# verifiable via `--no-default-features`.
+default = ["sync", "publish"]
 # M9a (ARCHITECTURE §14 #12): the AI flavour. Off (the default) is the no-AI build: no AI
 # command is registered, no AI module or dependency is compiled. `bun tauri build --features ai
 # --config src-tauri/tauri.ai.conf.json` builds the AI flavour (scripts/build-win.sh --flavour ai).

@@ -1,6 +1,6 @@
 # ADR #73 — Kalem Publish Connection
 
-**Status:** Accepted (`0.2.x`, Issue #24, off-by-default Cargo feature `publish`)
+**Status:** Accepted (`0.2.x`, Issue #24; enabled in desktop defaults for launch via `default = ["sync", "publish"]`, gated off on Android pending mobile auth)
 **Companion Contract:** `kalem-publish` Contract `0.12` (`kairxa/kalem-publish#8`)
 
 ## Context
@@ -15,7 +15,7 @@ Writers in Kalem want one-click prose publishing and calm weekly chapter drops t
    - No pre-submit `GET /v1/slugs/:slug` endpoint is added (avoids draft/takedown enumeration oracles and per-keystroke DO wakes). Wizard Step 1 validates `NewSiteSlugSchema` locally; `POST /v1/sites` `409 slug_taken` is authoritative (after lost-`201` draft-site adoption checks).
 
 2. **Cargo Feature & Sans-IO Isolation (`crates/kalem-publish-client/`):**
-   - `publish` is an off-by-default Cargo feature orthogonal to `ai` and `sync`, with zero new external Cargo or npm dependencies.
+   - `publish` is a Cargo feature orthogonal to `ai` and `sync` (enabled in `default = ["sync", "publish"]` for launch while remaining independently compilable via `--no-default-features --features publish`), with zero new external Cargo or npm dependencies.
    - `crates/kalem-publish-client/` is sans-IO (no network, no filesystem, no Sync crypto, no OpenSSL; compiles to `wasm32-unknown-unknown`) and owns Contract `0.12` wire types, 56 typed error codes, `RESERVED_SLUGS` + slug/URL validators, canonical HTML5 pre-checker, manifest ops, and the 5-guard rebase analyzer.
    - Shared OS-root PQ TLS (`src-tauri/src/net/tls.rs`), keychain store (`net/secret_store.rs`, using `zeroize::Zeroizing` and parameterized service prefixes), and strict `https://` browser opener (`net/browser.rs`) are extracted for `#[cfg(any(feature = "sync", feature = "publish"))]` without pulling `kalem-sync-engine` into Publish-only builds.
 

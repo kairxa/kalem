@@ -5,14 +5,14 @@ import { dirname, join, relative } from 'node:path';
 
 import { AI_ENDPOINT, manifestName, PLAIN_ENDPOINT } from './release';
 
-const PLAIN_EXE_CEILING = 75_000_000;
-const PLAIN_SETUP_CEILING = 25_000_000;
-const LAST_MILESTONE = { name: '0.2.0 Storyboard (#18: image decoders, rough pipeline, Typst comic PDF)', exe: 56_417_280, setup: 17_197_255 } as const;
+const PLAIN_EXE_CEILING = 80_000_000;
+const PLAIN_SETUP_CEILING = 32_000_000;
+const LAST_MILESTONE = { name: 'All-in-one release defaults (sync + publish enabled, #29 Quick Switcher & Multi-Select, Android backup)', exe: 65_423_872, setup: 19_589_472 } as const;
 const EXE_JUMP = 1_048_576;
 const AI_GAP_MIN = 1_000_000;
 interface SizeLimits { exeCeiling: number; setupCeiling: number; last: { name: string; exe: number; setup: number }; jump: number; aiGapMin: number }
 const SIZE_LIMITS: SizeLimits = { exeCeiling: PLAIN_EXE_CEILING, setupCeiling: PLAIN_SETUP_CEILING, last: LAST_MILESTONE, jump: EXE_JUMP, aiGapMin: AI_GAP_MIN };
-const LINUX_LAST = { name: 'Issue #8 (ThinLTO release profile: lto=thin, cgu=16, opt-level=z)', exe: 60_831_232, setup: 24_692_670 } as const;
+const LINUX_LAST = { name: 'All-in-one release defaults (sync + publish enabled, #29 Quick Switcher & Multi-Select, Android backup)', exe: 72_662_560, setup: 29_251_700 } as const;
 const LINUX_SIZE_LIMITS: SizeLimits = { ...SIZE_LIMITS, last: LINUX_LAST };
 const UPDATE_TEST_MARKERS = ['ink.kalem.updatetest', '127.0.0.1:47613', 'remote-debugging'];
 
@@ -104,6 +104,13 @@ function syncMarker(root = '.'): string {
   const src = readFileSync(join(root, 'crates/kalem-sync-engine/src/lib.rs'), 'utf8');
   const m = /KALEM_SYNC_ENGINE_MARKER[^=]*=\s*b?"([^"]+)"/.exec(src);
   if (!m) throw new Error('no KALEM_SYNC_ENGINE_MARKER in crates/kalem-sync-engine/src/lib.rs');
+  return m[1];
+}
+
+function publishMarker(root = '.'): string {
+  const src = readFileSync(join(root, 'crates/kalem-publish-client/src/lib.rs'), 'utf8');
+  const m = /KALEM_PUBLISH_CLIENT_MARKER[^=]*=\s*b?"([^"]+)"/.exec(src);
+  if (!m) throw new Error('no KALEM_PUBLISH_CLIENT_MARKER in crates/kalem-publish-client/src/lib.rs');
   return m[1];
 }
 
@@ -294,9 +301,13 @@ function updateTestHits(buf: Buffer, root = '.'): string[] {
 }
 
 const STAGING_HOST = ['sync-staging', 'kalem.ink'].join('.');
+const PUBLISH_STAGING_HOST = ['publish-api-staging', 'kalem.ink'].join('.');
+const STUDIO_STAGING_HOST = ['studio-staging', 'kalem.ink'].join('.');
 const STAGING_STRINGS = {
   URL: `https://${STAGING_HOST}`,
   host: STAGING_HOST,
+  publishHost: PUBLISH_STAGING_HOST,
+  studioHost: STUDIO_STAGING_HOST,
   marker: 'KALEM_SYNC_' + 'STAGING_BUILD_V1',
 };
 
@@ -436,6 +447,7 @@ function runChecks(o: Options, markers: Marker[] = buildMarkers(o.root), packed:
   const push = (check: string, target: string, ok: boolean, detail: string) => rows.push({ check, target, ok, detail });
   const z = o.sizes ?? SIZE_LIMITS;
   const sync = syncMarker(o.root);
+  const publish = publishMarker(o.root);
 
   if (o.distOnly) {
   } else if (!exists(o.exe)) push('plain exe has no AI marker', o.exe, false, 'missing: build the plain flavour first');
@@ -453,7 +465,9 @@ function runChecks(o: Options, markers: Marker[] = buildMarkers(o.root), packed:
     const bad = [...(holdsRaw(buf, PLAIN_ENDPOINT) ? [] : [`no ${PLAIN_ENDPOINT}`]), ...(holdsRaw(buf, manifestName('ai')) ? [`holds ${manifestName('ai')}`] : []), ...updateTestHits(buf, o.root)];
     push('plain exe updater endpoint', o.exe, bad.length === 0, bad.length ? bad.join('; ') : PLAIN_ENDPOINT);
     const syncHit = holdsSyncMarker(buf, sync);
-    push('plain exe has no sync marker', o.exe, !syncHit, syncHit ? `${o.exe} holds the sync engine marker "${sync}"` : 'absent');
+    push('plain exe holds the sync marker', o.exe, syncHit, syncHit ? `present ("${sync}")` : `${o.exe} is missing the sync engine marker "${sync}"`);
+    const pubHit = holdsSyncMarker(buf, publish);
+    push('plain exe holds the publish marker', o.exe, pubHit, pubHit ? `present ("${publish}")` : `${o.exe} is missing the publish client marker "${publish}"`);
   }
 
   if (!dirExists(o.dist)) push('plain dist has no AI marker', o.dist, false, 'missing: build the plain flavour first');
@@ -517,14 +531,28 @@ function runChecks(o: Options, markers: Marker[] = buildMarkers(o.root), packed:
 
   if (!o.distOnly) {
     for (const [ai, setup] of [[false, o.setup], [true, o.aiSetup ?? null]] as const) {
-      const check = `${ai ? 'AI' : 'plain'} setup has no sync marker`;
+      const check = `${ai ? 'AI' : 'plain'} setup holds the sync marker`;
       if (setup && exists(setup)) {
-        const buf = readFileSync(setup);
-        const hit = holdsSyncMarker(buf, sync);
-        rows.push(scanSetupStaging(setup, (file) => o.readSetupBinaries
-          ? o.readSetupBinaries(file, ai)
-          : file.endsWith('.deb') ? readDebBinaries(file, ai) : readNsisBinaries(file, ai, o.list)));
-        push(check, setup, !hit, hit ? `${setup} holds the sync engine marker "${sync}"` : `${fmt(buf.length)} B, absent`);
+        const readBins = (file: string) =>
+          o.readSetupBinaries
+            ? o.readSetupBinaries(file, ai)
+            : file.endsWith('.deb') ? readDebBinaries(file, ai) : readNsisBinaries(file, ai, o.list);
+        let bins: Buffer[] | null = null;
+        let readErr: string | null = null;
+        try {
+          bins = readBins(setup);
+        } catch (e) {
+          readErr = String((e as Error).message ?? e);
+        }
+        rows.push(scanSetupStaging(setup, () => {
+          if (readErr !== null) throw new Error(readErr);
+          return bins!;
+        }));
+        const appBin = bins !== null && bins.length > 0 ? bins[0] : null;
+        const hit = appBin !== null && holdsSyncMarker(appBin, sync);
+        const pubHit = appBin !== null && holdsSyncMarker(appBin, publish);
+        push(check, setup, hit, readErr ? `failed to unpack: ${readErr}` : hit ? `${fmt(statSync(setup).size)} B, present` : `${setup} is missing the sync engine marker "${sync}"`);
+        push(`${ai ? 'AI' : 'plain'} setup holds the publish marker`, setup, pubHit, readErr ? `failed to unpack: ${readErr}` : pubHit ? `${fmt(statSync(setup).size)} B, present` : `${setup} is missing the publish client marker "${publish}"`);
       }
     }
   }
@@ -544,7 +572,9 @@ function runChecks(o: Options, markers: Marker[] = buildMarkers(o.root), packed:
     const badEndpoint = [...(holdsRaw(buf, AI_ENDPOINT) ? [] : [`no ${AI_ENDPOINT}`]), ...(holdsRaw(buf, PLAIN_ENDPOINT) ? [`holds ${PLAIN_ENDPOINT}`] : []), ...updateTestHits(buf, o.root)];
     push('AI exe updater endpoint', o.aiExe, badEndpoint.length === 0, badEndpoint.length ? badEndpoint.join('; ') : AI_ENDPOINT);
     const syncHitAi = holdsSyncMarker(buf, sync);
-    push('AI exe has no sync marker', o.aiExe, !syncHitAi, syncHitAi ? `${o.aiExe} holds the sync engine marker "${sync}"` : 'absent');
+    push('AI exe holds the sync marker', o.aiExe, syncHitAi, syncHitAi ? `present ("${sync}")` : `${o.aiExe} is missing the sync engine marker "${sync}"`);
+    const pubHitAi = holdsSyncMarker(buf, publish);
+    push('AI exe holds the publish marker', o.aiExe, pubHitAi, pubHitAi ? `present ("${publish}")` : `${o.aiExe} is missing the publish client marker "${publish}"`);
     const reported = new Set(markersIn(buf, markers, true, packed, true).map((m) => m.text));
     const missingCmds = markers.filter((m) => m.group === 'commands' && !reported.has(m.text));
     const hosts = markers.filter((m) => m.group === 'hosts' && reported.has(m.text));
@@ -586,8 +616,9 @@ function selfTest(root = '.'): number {
   const prompt = markers.find((m) => m.group === 'prompt')!.text;
   const promptLines = [...new Set(promptFiles(root).map((f) => firstLine(join(root, PROMPT_DIR, f))))];
   const allPrompts = promptLines.join(' ');
-  const innocent = `MZ plain exe: nothing to see; the quiet room; ${PLAIN_ENDPOINT}; `;
   const sync = syncMarker(root);
+  const publish = publishMarker(root);
+  const innocent = `MZ plain exe: nothing to see; the quiet room; ${PLAIN_ENDPOINT}; ${sync}; ${publish}; `;
   const longerWords = 'xai_overviewx ai_overviewer _ai_overview';
   const tmp = mkdtempSync(join(tmpdir(), 'kalem-noai-'));
   let failed = 0;
@@ -599,7 +630,7 @@ function selfTest(root = '.'): number {
     };
     const Z: SizeLimits = { exeCeiling: 75_000, setupCeiling: 25_000, last: { name: 'M10', exe: 51_723, setup: 16_926 }, jump: 1_048, aiGapMin: 1_000 };
     const padded = (path: string, pad: number) => (pad > 0 && truncateSync(path, statSync(path).size + pad), path);
-    const aiBody = [...markers.filter((m) => m.group === 'commands').map((m) => m.text), HOSTS[0], allPrompts, AI_ENDPOINT].join(' ');
+    const aiBody = [...markers.filter((m) => m.group === 'commands').map((m) => m.text), HOSTS[0], allPrompts, AI_ENDPOINT, sync, publish].join(' ');
     const aiJs = [cmd, key, 'ChatGPT', TESTID].join(' ');
     let n = 0;
     const world = (plain: { exe?: string | Buffer; js?: string; setupSize?: number; exeSize?: number }, ai: { exe?: string | Buffer; js?: string; pad?: number } = {}) => {
@@ -642,16 +673,17 @@ function selfTest(root = '.'): number {
     expectFail('a command name planted in the plain exe', world(planted(cmd)), 'plain exe has no AI marker', new RegExp(`kalem\\.exe holds commands marker "${cmd}"`));
     expectFail('a command name packed at the end of a run of core names in the plain exe', world({ exe: `${innocent} codex_create${cmd}kalem tail` }), 'plain exe has no AI marker', new RegExp(`holds commands marker "${cmd}"`));
     expectFail('a command name packed between core command names in the plain exe (Rust string literals)', world({ exe: `${innocent} codex_create${cmd}family_create tail` }), 'plain exe has no AI marker', new RegExp(`holds commands marker "${cmd}"`));
-    const packedAi = `revision_status${markers.filter((m) => m.group === 'commands').map((m) => m.text).join('')}kalem ${HOSTS[0]} ${allPrompts} ${AI_ENDPOINT}`;
+    const packedAi = `revision_status${markers.filter((m) => m.group === 'commands').map((m) => m.text).join('')}kalem ${HOSTS[0]} ${allPrompts} ${AI_ENDPOINT} ${sync} ${publish}`;
     expectPass('an AI exe whose command names are packed back to back passes the positive control', world({}, { exe: packedAi }));
     expectFail('a command name in UTF-16LE in the plain exe', world({ exe: Buffer.concat([Buffer.from(innocent), Buffer.from(` ${cmd} `, 'utf16le')]) }), 'plain exe has no AI marker', new RegExp(`holds commands marker "${cmd}"`));
     expectFail('a host planted in the plain exe', world(planted('https://api.anthropic.com/v1')), 'plain exe has no AI marker', /hosts marker "api\.anthropic\.com"/);
     expectFail('a host in UTF-16LE in the plain exe', world({ exe: Buffer.concat([Buffer.from(innocent), Buffer.from(' openrouter.ai ', 'utf16le')]) }), 'plain exe has no AI marker', /hosts marker "openrouter\.ai"/);
     expectFail('the local Ollama address planted', world(planted('127.0.0.1:11434')), 'plain exe has no AI marker', /hosts marker "127\.0\.0\.1:11434"/);
     expectFail('kalem-mcp planted in the plain exe', world(planted('x/kalem-mcp.exe')), 'plain exe has no AI marker', /mcp marker "kalem-mcp"/);
-    expectFail('the sync engine marker planted in the plain exe', world(planted(sync)), 'plain exe has no sync marker', /sync engine marker/);
-    expectFail('the sync engine marker planted in the AI exe', world({}, { exe: `${aiBody} ${sync}` }), 'AI exe has no sync marker', /sync engine marker/);
-    expectFail('the sync engine marker in UTF-16LE in the plain exe', world({ exe: Buffer.concat([Buffer.from(innocent), Buffer.from(` ${sync} `, 'utf16le')]) }), 'plain exe has no sync marker', /sync engine marker/);
+    expectFail('the sync engine marker missing from the plain exe', world({ exe: `MZ plain exe: ${PLAIN_ENDPOINT}; ${publish}; ` }), 'plain exe holds the sync marker', /missing the sync engine marker/);
+    expectFail('the sync engine marker missing from the AI exe', world({}, { exe: aiBody.replace(sync, '') }), 'AI exe holds the sync marker', /missing the sync engine marker/);
+    expectFail('the publish client marker missing from the plain exe', world({ exe: `MZ plain exe: ${PLAIN_ENDPOINT}; ${sync}; ` }), 'plain exe holds the publish marker', /missing the publish client marker/);
+    expectPass('the sync engine marker in UTF-16LE in the plain exe passes', world({ exe: Buffer.concat([Buffer.from(`MZ plain exe: ${PLAIN_ENDPOINT}; ${publish}; `), Buffer.from(` ${sync} `, 'utf16le')]) }));
     expectFail('mcpServers planted in the plain dist', world({ js: `${innocent} {"mcpServers":{}}` }), 'plain dist has no AI marker', /a\.js holds mcp marker "mcpServers"/);
     expectFail('an AI i18n key planted in the plain dist', world({ js: `${innocent} t("${key}")` }), 'plain dist has no AI marker', new RegExp(`holds i18n marker "${key.replace(/\./g, '\\.')}"`));
     if (long) expectFail('a long AI string value planted in the plain dist', world({ js: `${innocent} "${long}"` }), 'plain dist has no AI marker', /holds i18n marker/);
@@ -665,7 +697,7 @@ function selfTest(root = '.'): number {
     expectFail('a brand packed between enum names in the plain exe', world({ exe: `${innocent}OpenrouterChatgptOllamaGemini tail` }), 'plain exe has no AI marker', /brand marker "Ollama"/);
     expectFail('kalem-mcp packed in the plain exe', world({ exe: `${innocent}usagekalem-mcpserver tail` }), 'plain exe has no AI marker', /mcp marker "kalem-mcp"/);
     expectFail('a host packed in UTF-16LE in the plain exe', world({ exe: Buffer.concat([Buffer.from(innocent), Buffer.from('xapi.anthropic.comx', 'utf16le')]) }), 'plain exe has no AI marker', /hosts marker "api\.anthropic\.com"/);
-    const packedHosts = `${markers.filter((m) => m.group === 'commands').map((m) => m.text).join(' ')} https://api.anthropic.comhttps://openrouter.aiAnthropicChatgptOllama ${allPrompts} ${AI_ENDPOINT}`;
+    const packedHosts = `${markers.filter((m) => m.group === 'commands').map((m) => m.text).join(' ')} https://api.anthropic.comhttps://openrouter.aiAnthropicChatgptOllama ${allPrompts} ${AI_ENDPOINT} ${sync} ${publish}`;
     expectPass('an AI exe whose hosts and brands are packed passes the positive control (all reported)', world({}, { exe: packedHosts }));
     expectPass('a plain exe at the last milestone + the jump allowance passes', world({ exeSize: Z.last.exe + Z.jump - Buffer.byteLength(innocent) }));
     expectFail('a plain exe grown past the jump allowance', world({ exeSize: Z.last.exe + Z.jump + 1 - Buffer.byteLength(innocent) }), 'plain exe size', /grew more than/);
@@ -709,8 +741,9 @@ function selfTest(root = '.'): number {
     const good = payloads(slt('kalem.exe', 'uninstall.exe'), slt('kalem.exe', 'kalem-mcp.exe', 'uninstall.exe'));
     expectPass('the plain setup installs kalem.exe only, the AI one kalem-mcp.exe beside it', good);
     expectFail('the plain setup installs kalem-mcp.exe', payloads(slt('kalem.exe', 'kalem-mcp.exe'), slt('kalem.exe', 'kalem-mcp.exe')), 'plain setup installs no kalem-mcp', /installs kalem-mcp\.exe/);
-    expectFail('the sync engine marker planted in the plain setup', payloads(`${slt('kalem.exe')}${sync}`, slt('kalem.exe', 'kalem-mcp.exe')), 'plain setup has no sync marker', /sync engine marker/);
-    expectFail('the sync engine marker planted in the AI setup', payloads(slt('kalem.exe'), `${slt('kalem.exe', 'kalem-mcp.exe')}${sync}`), 'AI setup has no sync marker', /sync engine marker/);
+    expectFail('the sync engine marker missing from the plain setup', { ...good, readSetupBinaries: (_f, ai) => [Buffer.from(ai ? aiBody : `MZ plain exe: ${PLAIN_ENDPOINT} ${publish}`)] }, 'plain setup holds the sync marker', /missing the sync engine marker/);
+    expectFail('the sync engine marker missing from the AI setup', { ...good, readSetupBinaries: (_f, ai) => [Buffer.from(ai ? aiBody.replace(sync, '') : innocent)] }, 'AI setup holds the sync marker', /missing the sync engine marker/);
+    expectFail('the sync marker only in kalem-mcp does not satisfy the AI setup check', { ...good, readSetupBinaries: (_f, ai) => (ai ? [Buffer.from(aiBody.replace(sync, '')), Buffer.from(`mcp ${sync}`)] : [Buffer.from(innocent)]) }, 'AI setup holds the sync marker', /missing the sync engine marker/);
     expectFail('the AI setup lacks kalem-mcp.exe', payloads(slt('kalem.exe'), slt('kalem.exe', 'uninstall.exe')), 'AI setup installs kalem-mcp', /kalem-mcp at \[\]/);
     expectFail('the AI setup puts kalem-mcp.exe in another folder', payloads(slt('kalem.exe'), slt('kalem.exe', 'bin\\kalem-mcp.exe')), 'AI setup installs kalem-mcp', /not one each in the same folder/);
     expectFail('a setup 7-Zip cannot list', { ...good, list: () => { throw new Error('7-Zip not found at nowhere'); } }, 'plain setup installs no kalem-mcp', /7-Zip not found/);

@@ -200,6 +200,7 @@ impl Inner {
             if target_order != target.children {
                 self.write_order(parent, &target_order)?;
             }
+            self.store.set_children(parent, &target_order);
         } else {
             let (stem, ext) = split_name(node);
             let name = unique_name(stem, ext, &self.disk.names(&target.path)?);
@@ -216,10 +217,15 @@ impl Inner {
             self.store.relocate(id, &to, false);
             self.store.reparent(id, Some(parent));
             self.store.set_children(&old_parent, &old_order);
-            self.write_order(&old_parent, &old_order)?;
-            self.write_order(parent, &target_order)?;
+            self.store.set_children(parent, &target_order);
+            if let Err(err) = self
+                .write_order(&old_parent, &old_order)
+                .and_then(|()| self.write_order(parent, &target_order))
+            {
+                let _ = self.rescan();
+                return Err(err);
+            }
         }
-        self.store.set_children(parent, &target_order);
         self.rescan();
         Ok(())
     }
@@ -262,5 +268,161 @@ impl Inner {
             self.rescan();
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod move_reconcile_tests {
+    use std::io;
+    use std::path::Path;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    use crate::fs::{Entry, ProjectFs, StdFs, WatchFn, WatchGuard};
+    use crate::model::NodeKind;
+    use crate::project::Project;
+    use crate::project::format::FOLDER_FILE;
+
+    struct OrderFaultFs {
+        inner: StdFs,
+        order_writes: AtomicUsize,
+        fail_on_write: usize,
+        fail_list: AtomicBool,
+    }
+
+    impl OrderFaultFs {
+        fn new(fail_on_write: usize, fail_list_after_fault: bool) -> Self {
+            Self {
+                inner: StdFs,
+                order_writes: AtomicUsize::new(0),
+                fail_on_write,
+                fail_list: AtomicBool::new(fail_list_after_fault),
+            }
+        }
+
+        fn tripped(&self) -> bool {
+            self.order_writes.load(Ordering::SeqCst) >= self.fail_on_write
+        }
+    }
+
+    impl ProjectFs for OrderFaultFs {
+        fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+            self.inner.read(path)
+        }
+        fn write_synced(&self, path: &Path, data: &[u8]) -> io::Result<()> {
+            if path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.contains(FOLDER_FILE))
+            {
+                let n = self.order_writes.fetch_add(1, Ordering::SeqCst) + 1;
+                if n == self.fail_on_write {
+                    return Err(io::Error::other("injected folder order write failure"));
+                }
+            }
+            self.inner.write_synced(path, data)
+        }
+        fn rename_once(&self, from: &Path, to: &Path) -> io::Result<()> {
+            self.inner.rename_once(from, to)
+        }
+        fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+            self.inner.sync_dir(dir)
+        }
+        fn create_dir_all(&self, path: &Path) -> io::Result<()> {
+            self.inner.create_dir_all(path)
+        }
+        fn append(&self, path: &Path, data: &[u8]) -> io::Result<()> {
+            self.inner.append(path, data)
+        }
+        fn list(&self, dir: &Path) -> io::Result<Vec<Entry>> {
+            if self.fail_list.load(Ordering::SeqCst) && self.tripped() {
+                return Err(io::Error::other("injected rescan list failure"));
+            }
+            self.inner.list(dir)
+        }
+        fn remove_file(&self, path: &Path) -> io::Result<()> {
+            self.inner.remove_file(path)
+        }
+        fn remove_dir(&self, path: &Path) -> io::Result<()> {
+            self.inner.remove_dir(path)
+        }
+        fn stat(&self, path: &Path) -> io::Result<Option<Entry>> {
+            self.inner.stat(path)
+        }
+        fn is_link(&self, path: &Path) -> io::Result<bool> {
+            self.inner.is_link(path)
+        }
+        fn remove_link(&self, path: &Path) -> io::Result<()> {
+            self.inner.remove_link(path)
+        }
+        fn watch(&self, root: &Path, on_change: WatchFn) -> io::Result<WatchGuard> {
+            self.inner.watch(root, on_change)
+        }
+        fn retry_delays(&self) -> &[Duration] {
+            &[]
+        }
+    }
+
+    fn setup_two_folders(
+        root: &Path,
+        fail_on_write: usize,
+        fail_rescan: bool,
+    ) -> (Project, String, String, String) {
+        let mut p = Project::create(root, "Book").unwrap();
+        let ms = p.binder_tree().unwrap().manuscript.id;
+        let f1 = p
+            .node_create(&ms, NodeKind::Folder, "Ch 1", None, None)
+            .unwrap()
+            .id;
+        let f2 = p
+            .node_create(&ms, NodeKind::Folder, "Ch 2", None, None)
+            .unwrap()
+            .id;
+        let s1 = p
+            .node_create(&f1, NodeKind::Doc, "Scene 1", None, None)
+            .unwrap()
+            .id;
+        p.close().unwrap();
+        let fs: Arc<dyn ProjectFs> = Arc::new(OrderFaultFs::new(fail_on_write, fail_rescan));
+        let opened = Project::open_with(fs, root).unwrap();
+        (opened, f1, f2, s1)
+    }
+
+    fn child_ids(project: &Project, folder_id: &str) -> Vec<String> {
+        let tree = project.binder_tree().unwrap();
+        tree.manuscript
+            .children
+            .iter()
+            .find(|n| n.id == folder_id)
+            .map(|f| f.children.iter().map(|c| c.id.clone()).collect())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn cross_parent_move_keeps_scene_in_dest_when_first_order_write_fails() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut p, f1, f2, s1) = setup_two_folders(&tmp.path().join("b1"), 1, false);
+        assert!(p.node_move(&s1, &f2, 0).is_err());
+        assert!(child_ids(&p, &f1).is_empty());
+        assert_eq!(child_ids(&p, &f2), vec![s1]);
+    }
+
+    #[test]
+    fn cross_parent_move_keeps_scene_in_dest_when_second_order_write_fails() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut p, f1, f2, s1) = setup_two_folders(&tmp.path().join("b2"), 2, false);
+        assert!(p.node_move(&s1, &f2, 0).is_err());
+        assert!(child_ids(&p, &f1).is_empty());
+        assert_eq!(child_ids(&p, &f2), vec![s1]);
+    }
+
+    #[test]
+    fn cross_parent_move_keeps_scene_in_dest_when_order_write_and_rescan_fail() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut p, f1, f2, s1) = setup_two_folders(&tmp.path().join("b3"), 1, true);
+        assert!(p.node_move(&s1, &f2, 0).is_err());
+        assert!(child_ids(&p, &f1).is_empty());
+        assert_eq!(child_ids(&p, &f2), vec![s1]);
     }
 }

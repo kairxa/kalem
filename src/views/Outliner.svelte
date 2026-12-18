@@ -1,7 +1,10 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { viewFade } from '../lib/actions/motion';
+  import { canMultiSelect, handleOutlinerMultiClick, handleOutlinerMultiKey } from '../lib/components/binder/binderSelection';
   import BoardHeader from '../lib/components/board/BoardHeader.svelte';
+
+  const loadBatchBar = () => import('../lib/components/binder/BatchBar.svelte');
   import { totalText } from '../lib/components/board/text';
   import CellEditor from '../lib/components/outliner/CellEditor.svelte';
   import ColumnMenu from '../lib/components/outliner/ColumnMenu.svelte';
@@ -46,6 +49,11 @@
   let active = $state<{ row: string; col: string } | null>(null);
   let editing = $state(false);
   let editMetrics = $state<{ height: number; top: number } | null>(null);
+  const keptKeywords = new Map<string, string>();
+  $effect(() => {
+    void project.session;
+    keptKeywords.clear();
+  });
   let columnsOpen = $state(false);
   let fieldFormOpen = $state(false);
   let MobileOutliner = $state.raw<typeof MobileOutlinerComponent | null>(null);
@@ -226,44 +234,34 @@
     return { row: sceneIds[r], col: visible[delta > 0 ? 0 : visible.length - 1] };
   }
 
+  function navCellForKey(key: string, row: string, col: string): { row: string; col: string } | null {
+    const r = sceneIds.indexOf(row);
+    const c = visible.indexOf(col);
+    if (key === 'ArrowDown') return { row: sceneIds[Math.min(r + 1, sceneIds.length - 1)], col };
+    if (key === 'ArrowUp') return { row: sceneIds[Math.max(r - 1, 0)], col };
+    if (key === 'ArrowRight') return { row, col: visible[Math.min(c + 1, visible.length - 1)] };
+    if (key === 'ArrowLeft') return { row, col: visible[Math.max(c - 1, 0)] };
+    if (key === 'Home') return { row, col: visible[0] };
+    if (key === 'End') return { row, col: visible.at(-1)! };
+    return null;
+  }
+
   function onCellKey(e: KeyboardEvent, row: string, col: string) {
     if (isImeKey(e) || e.target !== e.currentTarget) return;
+    if (!editing && handleOutlinerMultiKey(e, row, col, sceneIds, focusCell)) return;
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       void openScene(row);
       return;
     }
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const r = sceneIds.indexOf(row);
-    const c = visible.indexOf(col);
-    let next: { row: string; col: string } | null = null;
-    switch (e.key) {
-      case 'ArrowDown':
-        next = { row: sceneIds[Math.min(r + 1, sceneIds.length - 1)], col };
-        break;
-      case 'ArrowUp':
-        next = { row: sceneIds[Math.max(r - 1, 0)], col };
-        break;
-      case 'ArrowRight':
-        next = { row, col: visible[Math.min(c + 1, visible.length - 1)] };
-        break;
-      case 'ArrowLeft':
-        next = { row, col: visible[Math.max(c - 1, 0)] };
-        break;
-      case 'Home':
-        next = { row, col: visible[0] };
-        break;
-      case 'End':
-        next = { row, col: visible.at(-1)! };
-        break;
-      case 'Enter':
-      case 'F2':
-        e.preventDefault();
-        startEdit(row, col);
-        return;
-      default:
-        return;
+    if (e.key === 'Enter' || e.key === 'F2') {
+      e.preventDefault();
+      startEdit(row, col);
+      return;
     }
+    const next = navCellForKey(e.key, row, col);
+    if (!next) return;
     e.preventDefault();
     void focusCell(next.row, next.col);
   }
@@ -271,6 +269,32 @@
   function onSortClick(col: string) {
     sort = nextSort(sort, col);
   }
+
+  const outlinerMulti = $derived(canMultiSelect() && binder.isMulti && binder.multiSurface === 'outliner');
+  const outlinerSelectedIds = $derived(outlinerMulti ? sceneIds.filter((id) => binder.multiIds.has(id)) : []);
+  const scopeMarker = $derived(`${board.current ? scopeKey(board.current) : ''}|${collections.shownId ?? ''}`);
+  let lastScopeMarker = '';
+
+  $effect(() => {
+    const marker = scopeMarker;
+    if (lastScopeMarker && marker !== lastScopeMarker) {
+      untrack(() => {
+        if (binder.multiSurface === 'outliner') binder.clearMulti();
+      });
+    }
+    lastScopeMarker = marker;
+  });
+
+  $effect(() => {
+    const visibleIds = new Set(sceneIds);
+    untrack(() => {
+      if (binder.isMulti && binder.multiSurface === 'outliner') binder.reconcileMulti('outliner', visibleIds);
+    });
+  });
+
+  onDestroy(() => {
+    if (binder.multiSurface === 'outliner') binder.clearMulti();
+  });
 
   async function fieldSaved(def: FieldDef) {
     fieldFormOpen = false;
@@ -342,7 +366,7 @@
         />
       {/if}
     {:else}
-    <table class="grid" role="grid" aria-labelledby="{uid}-title" data-testid="outliner-grid" bind:this={grid}>
+    <table class="grid" role="grid" aria-multiselectable={canMultiSelect() ? 'true' : undefined} aria-labelledby="{uid}-title" data-testid="outliner-grid" bind:this={grid}>
     <thead>
       <tr>
         {#each visible as col (col)}
@@ -370,10 +394,11 @@
           <tr
             class="row"
             class:is-open={editorSession.activeId === node.id}
+            class:is-multi-selected={outlinerMulti && binder.multiIds.has(node.id)}
             data-testid="outliner-row"
             data-node-id={node.id}
             aria-label={node.title}
-            aria-selected={cell?.row === node.id}
+            aria-selected={outlinerMulti ? binder.multiIds.has(node.id) : cell?.row === node.id}
           >
             {#each visible as col (col)}
               {@const on = cell?.row === node.id && cell.col === col}
@@ -389,8 +414,10 @@
                 data-testid="outliner-cell"
                 data-col={col}
                 data-active={on ? 'true' : undefined}
-                onclick={() => {
+                onclick={(e) => {
                   if (on && editing) return;
+                  if (!editing && handleOutlinerMultiClick(e, node.id, cell?.row ?? null, sceneIds)) return;
+                  if (outlinerMulti || binder.selectionAnchor) binder.clearMulti();
                   if (isMobileOs() && on && editable(col)) {
                     startEdit(node.id, col);
                     return;
@@ -410,6 +437,8 @@
                     label={colName(col)}
                     restingHeight={col === 'synopsis' ? (editMetrics?.height ?? 0) : 0}
                     restingTop={col === 'synopsis' ? (editMetrics?.top ?? 0) : 0}
+                    kept={col === 'keywords' ? keptKeywords.get(node.id) : undefined}
+                    onkeep={col === 'keywords' ? (text) => { if (text === null) keptKeywords.delete(node.id); else keptKeywords.set(node.id, text); } : undefined}
                     onclose={stopEdit}
                   />
                 {:else if col === 'status' || col === 'label'}
@@ -419,6 +448,9 @@
                   {/if}
                 {:else if col === 'title'}
                   <span class="title-cell">
+                    {#if outlinerMulti && binder.multiIds.has(node.id)}
+                      <span class="mcheck" aria-hidden="true">✓</span>
+                    {/if}
                     <span class="v">{cellText(node, col)}</span>
                     <button
                       type="button"
@@ -449,6 +481,21 @@
       {/each}
     </tbody>
   </table>
+    {/if}
+    {#if outlinerMulti && outlinerSelectedIds.length >= 2}
+      {#await loadBatchBar() then mod}
+        <mod.default
+          variant="outliner"
+          ids={outlinerSelectedIds}
+          onSingleOutliner={(sole) => void focusCell(sole, cell?.col ?? visible[0] ?? 'title')}
+          onClear={() => {
+            const targetRow = cell?.row ?? outlinerSelectedIds[0];
+            const targetCol = cell?.col ?? visible[0] ?? 'title';
+            binder.clearMulti();
+            if (targetRow) void focusCell(targetRow, targetCol);
+          }}
+        />
+      {/await}
     {/if}
   </div>
 </section>
@@ -586,6 +633,16 @@
     justify-content: space-between;
     gap: 8px;
     min-width: 0;
+  }
+  tr.row.is-multi-selected td {
+    background: color-mix(in oklch, var(--ink) 7%, transparent);
+  }
+  .mcheck {
+    font-size: 10px;
+    line-height: 1;
+    color: var(--ink-2);
+    margin-right: 4px;
+    flex: none;
   }
   .title-cell .v {
     min-width: 0;

@@ -25,6 +25,7 @@
   import { mobile } from '../../mobile/hooks.svelte';
   import { settings } from '../../stores/settings.svelte';
   import { isMobileOs } from '../../platform';
+  import { isAppShortcut } from '../../stores/shortcuts';
   import CodexSection from '../codex/CodexSection.svelte';
   import CollectionsSection from '../collections/CollectionsSection.svelte';
   import ResearchSection from '../research/ResearchSection.svelte';
@@ -32,7 +33,10 @@
   import Icon from '../ui/Icon.svelte';
   import IconTile from '../ui/IconTile.svelte';
   import { chunkRows, type ChunkState } from './chunks';
+  import { attachRenameCommit, canMultiSelect, commitBinderRename, handleBinderMultiClick, handleBinderMultiKey } from './binderSelection';
   import RowMenu, { type MenuCloseReason, type MenuItem } from './RowMenu.svelte';
+
+  const loadBatchBar = () => import('./BatchBar.svelte');
   import { tagGroup } from './tagMenu';
   import { confirmTrashDelete } from './trashConfirm';
   import { confirmTrashFolder, trashBinderWithUndo } from '../../app/trashUndo';
@@ -116,7 +120,22 @@
     return out;
   });
   const leftOut = (id: string, node: BinderNode): 'own' | 'folder' | null => (node.compile === false ? 'own' : leftByFolder.has(id) ? 'folder' : null);
-  const focusId = $derived(rows.some((r) => r.node.id === binder.selectedId) ? binder.selectedId : (rows[0]?.node.id ?? null));
+  const binderMulti = $derived(canMultiSelect() && binder.isMulti && binder.multiSurface === 'binder');
+  const binderSelectedIds = $derived(binderMulti ? rows.map((r) => r.node.id).filter((id) => binder.multiIds.has(id)) : []);
+  const focusId = $derived.by(() => {
+    const first = rows[0]?.node.id ?? null;
+    if (binderMulti && binder.selectionFocusId && rows.some((r) => r.node.id === binder.selectionFocusId)) {
+      return binder.selectionFocusId;
+    }
+    return rows.some((r) => r.node.id === binder.selectedId) ? binder.selectedId : first;
+  });
+
+  $effect(() => {
+    const visible = new Set(rows.map((r) => r.node.id));
+    untrack(() => {
+      if (binder.isMulti && binder.multiSurface === 'binder') binder.reconcileMulti('binder', visible);
+    });
+  });
 
   const statusOf = (id: string | null) => findTag(project.info?.statuses ?? [], id);
   const labelOf = (id: string | null) => findTag(project.info?.labels ?? [], id);
@@ -302,6 +321,7 @@
   async function onRowKey(e: KeyboardEvent, row: Row) {
     if (isImeKey(e) || e.target !== e.currentTarget) return;
     const id = row.node.id;
+    if (handleBinderMultiKey(e, id, rows, focusRow)) return;
     if (handleRowModifierKey(e, id)) return;
 
     const i = rows.findIndex((r) => r.node.id === id);
@@ -322,7 +342,8 @@
     }
     e.preventDefault();
     if (next) {
-      await selectRow(next);
+      if (binderMulti) binder.selectionFocusId = next;
+      else await selectRow(next);
       await focusRow(next);
     }
   }
@@ -332,13 +353,13 @@
     const input = e.currentTarget as HTMLInputElement;
     if (e.key === 'Enter') {
       e.preventDefault();
-      void binder.rename(id, input.value).then(() => focusRow(id));
+      void commitBinderRename(id, input.value).then(() => focusRow(id));
     } else if (e.key === 'Escape') {
       e.preventDefault();
       binder.renamingId = null;
       void focusRow(id);
     }
-    e.stopPropagation();
+    if (!isAppShortcut(e)) e.stopPropagation();
   }
   const JUMP_SECTIONS: readonly { id: ContentsSection; label: MessageKey; icon: IconName }[] = [
     { id: 'manuscript', label: 'binder.manuscript', icon: 'book' },
@@ -422,8 +443,17 @@
   {/each}
 </div>
 
+<div class="manuscript-sec">
 <div class="sec">
-  <button type="button" class="sec-head" data-section-head="manuscript" onclick={() => (binder.selectedId = null)}>{t('binder.manuscript')}</button>
+  <button
+    type="button"
+    class="sec-head"
+    data-section-head="manuscript"
+    onclick={() => {
+      binder.clearMulti();
+      binder.selectedId = null;
+    }}
+  >{t('binder.manuscript')}</button>
   {#if binder.tree}
     <span class="total" data-testid="binder-total">{formatNumber(stats.pick(binder.tree.manuscript.counts))}</span>
   {/if}
@@ -453,23 +483,32 @@
 <div
   class="tree"
   role={chunks.length ? 'tree' : 'group'}
+  aria-multiselectable={chunks.length && canMultiSelect() ? 'true' : undefined}
   aria-label={t('binder.manuscript')}
   data-testid="binder-tree"
   bind:this={treeEl}
   onclick={(e) => {
-    if (!(e.target as Element).closest('.row')) binder.selectedId = null;
+    if (!(e.target as Element).closest('.row')) {
+      binder.clearMulti();
+      binder.selectedId = null;
+    }
   }}
   onkeydown={(e) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    if (binder.renamingId || menuFor || trashMenuFor || ui.narrowContentsOpen || mobile.contentsOpen) return;
-    if (!binder.selectedId) return;
+    if (binder.renamingId || menuFor || trashMenuFor) return;
+    if (binderMulti) {
+      binder.clearMulti();
+      e.preventDefault();
+      return;
+    }
+    if (ui.narrowContentsOpen || mobile.contentsOpen || !binder.selectedId) return;
     binder.selectedId = null;
     e.preventDefault();
   }}
   use:sortable={{
     onDrop: (id, target, pos) => void binder.drop(id, target, pos).then(() => focusRow(id)),
     canDrop: (id, target, pos) => binder.canDrop(id, target, pos),
-    disabled: binder.renamingId !== null,
+    disabled: binder.renamingId !== null || binderMulti,
   }}
 >
   {#each chunks as chunk (chunk.key)}
@@ -489,6 +528,7 @@
           class="wrap"
           role="none"
           data-sortable-id={id}
+          data-drag-disabled={binderMulti ? 'true' : undefined}
           data-sortable-folder={folder || undefined}
           data-sortable-expanded={(folder && row.expanded && row.node.children.length > 0) || undefined}
           data-sortable-depth={row.depth}
@@ -497,6 +537,7 @@
           <div
             class="row"
             class:is-selected={binder.selectedId === id}
+            class:is-multi-selected={binderMulti && binder.multiIds.has(id)}
             class:is-open={editorSession.activeId === id}
             class:menu-open={menuFor === id}
             class:strong={folder && row.depth === 0}
@@ -504,7 +545,7 @@
             data-menu-open={menuFor === id ? 'true' : undefined}
             role="treeitem"
             aria-level={row.depth + 1}
-            aria-selected={binder.selectedId === id}
+            aria-selected={binderMulti ? binder.multiIds.has(id) : binder.selectedId === id}
             aria-expanded={folder ? row.expanded : undefined}
             tabindex={focusId === id ? 0 : -1}
             style="--d:{row.depth}"
@@ -528,8 +569,10 @@
               }
               const el = e.target as Element;
               if (el.closest('[data-no-drag], [data-sortable-handle]')) return;
-              if (el.closest('.chev')) binder.toggle(id);
-              else if (isMobileOs() && row.node.kind === 'folder') binder.toggle(id);
+              if (el.closest('.chev')) return void binder.toggle(id);
+              if (handleBinderMultiClick(e, id, rows)) return;
+              binder.clearMulti();
+              if (isMobileOs() && row.node.kind === 'folder') binder.toggle(id);
               else void choose(id, mobile.isCompact);
             }}
             ondblclick={(e) => {
@@ -559,6 +602,9 @@
             {:else}
               <span class="chev-sp"></span>
             {/if}
+            {#if binderMulti && binder.multiIds.has(id)}
+              <span class="mcheck" aria-hidden="true">✓</span>
+            {/if}
             <IconTile icon={iconOf(row)} tint={tint(row)} />
             {#if binder.renamingId === id}
               <input
@@ -568,9 +614,10 @@
                 aria-label={t('binder.renameLabel')}
                 value={row.node.title}
                 use:focusSelect
+                use:attachRenameCommit={id}
                 onkeydown={(e) => onRenameKey(e, id)}
                 onblur={(e) => {
-                  if (binder.renamingId === id) void binder.rename(id, e.currentTarget.value);
+                  if (binder.renamingId === id) void commitBinderRename(id, e.currentTarget.value);
                 }}
                 onclick={(e) => e.stopPropagation()}
               />
@@ -634,6 +681,20 @@
   {:else}
     <p class="empty">{t('binder.empty')}</p>
   {/each}
+</div>
+{#if binderMulti && binderSelectedIds.length >= 2}
+  {#await loadBatchBar() then mod}
+    <mod.default
+      variant="binder"
+      ids={binderSelectedIds}
+      onClear={() => {
+        const target = focusId;
+        binder.clearMulti();
+        void focusRow(target);
+      }}
+    />
+  {/await}
+{/if}
 </div>
 
 <CodexSection />
@@ -910,6 +971,17 @@
   .row.is-selected {
     background: var(--bg-hover);
     color: var(--ink);
+  }
+  .row.is-multi-selected {
+    background: color-mix(in oklch, var(--ink) 7%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 22%, transparent);
+    color: var(--ink);
+  }
+  .mcheck {
+    font-size: 10px;
+    line-height: 1;
+    color: var(--ink-2);
+    margin-right: 2px;
   }
   .row.menu-open {
     background: var(--bg-raise);

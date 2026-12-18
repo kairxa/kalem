@@ -18,6 +18,9 @@ pub(super) fn portal_open(
     let Some(current) = feed.current_account() else {
         return Err(sign_in_first());
     };
+    if start.platform == Platform::Android {
+        return Ok(Reply::PortalOpen(SyncOpen::Hidden));
+    }
     let token = match token_of(start, &current) {
         Ok(Some(token)) => token,
         Ok(None) => return Err(sign_in_first()),
@@ -46,6 +49,9 @@ pub(super) fn checkout_open(
     let Some(current) = feed.current_account() else {
         return Err(sign_in_first());
     };
+    if start.platform == Platform::Android {
+        return Ok(Reply::CheckoutOpen(SyncOpen::Hidden));
+    }
     if !start.checkout {
         return Ok(Reply::CheckoutOpen(SyncOpen::Refused));
     }
@@ -103,7 +109,76 @@ pub(super) fn notice_open(
     if !check(Link::Notice, &link, &start.pin_host) {
         return Ok(Reply::NoticeOpen(SyncOpen::Refused));
     }
+    if start.platform == Platform::Android && is_billing_path(&link) {
+        return Ok(Reply::NoticeOpen(SyncOpen::Refused));
+    }
     Ok(Reply::NoticeOpen(open_url(start, &link)))
+}
+
+fn is_billing_path(url: &str) -> bool {
+    let Some(after_scheme) = url.split_once("://").map(|(_, rest)| rest) else {
+        return true;
+    };
+    let raw_before_qf = after_scheme.split(['?', '#']).next().unwrap_or("");
+    let raw_path = raw_before_qf
+        .find(['/', '\\'])
+        .map(|i| &raw_before_qf[i..])
+        .unwrap_or("");
+    if raw_path.contains('%') || raw_path.contains('\\') || raw_path.contains(';') {
+        return true;
+    }
+    let Ok(parsed) = url::Url::parse(url) else {
+        return true;
+    };
+    let path = parsed.path();
+    if path.contains('%') || path.contains('\\') || path.contains(';') {
+        return true;
+    }
+    let lower = path.to_ascii_lowercase();
+    let segments: Vec<&str> = lower.split('/').filter(|s| !s.is_empty()).collect();
+    if segments.is_empty() {
+        return true;
+    }
+    let rest = if matches!(segments[0], "en" | "id") {
+        &segments[1..]
+    } else {
+        &segments[..]
+    };
+    let Some(&first) = rest.first() else {
+        return true;
+    };
+    let first_stem = first.split('.').next().unwrap_or("");
+    let allowed_section = matches!(
+        first_stem,
+        "terms" | "privacy" | "status" | "blog" | "changelog" | "docs" | "help" | "notices"
+    );
+    if !allowed_section {
+        return true;
+    }
+    rest.iter().any(|segment| {
+        let stem = segment.split('.').next().unwrap_or("");
+        matches!(
+            stem,
+            "checkout"
+                | "price"
+                | "prices"
+                | "pricing"
+                | "plan"
+                | "plans"
+                | "billing"
+                | "subscribe"
+                | "subscription"
+                | "subscriptions"
+                | "upgrade"
+                | "buy"
+                | "pay"
+                | "payment"
+                | "payments"
+                | "purchase"
+                | "portal"
+                | "redeem"
+        )
+    })
 }
 
 fn notice_link_of(file: &serde_json::Value, id: &str) -> Option<String> {
@@ -393,4 +468,62 @@ pub(super) fn report_context(start: &Start, feed: &dyn Feed) -> Result<Reply, Ip
         books: feed.driven_books(),
         live_off: snap.live_off,
     }))
+}
+
+#[cfg(test)]
+mod billing_path_tests {
+    use super::is_billing_path;
+
+    #[test]
+    fn android_notice_filter_blocks_billing_and_allows_non_billing_paths() {
+        for blocked in [
+            "https://kalem.ink",
+            "https://kalem.ink/",
+            "https://kalem.ink/id/",
+            "https://kalem.ink/prices",
+            "https://kalem.ink/id/prices",
+            "https://kalem.ink/sync/checkout",
+            "https://kalem.ink/sync/checkout#account=abc",
+            "https://kalem.ink/sync/checkout.html",
+            "https://kalem.ink/id/pricing",
+            "https://kalem.ink/en/pricing",
+            "https://kalem.ink/Pricing/bundle",
+            "https://kalem.ink/pricing.html",
+            "https://kalem.ink/pricing;v=2",
+            "https://kalem.ink/billing",
+            "https://kalem.ink/sync/billing",
+            "https://kalem.ink/plans",
+            "https://kalem.ink/sync/plans",
+            "https://kalem.ink/checkout",
+            "https://kalem.ink/subscribe",
+            "https://kalem.ink/upgrade",
+            "https://kalem.ink/buy",
+            "https://kalem.ink/pay",
+            "https://kalem.ink/payment",
+            "https://kalem.ink/portal",
+            "https://kalem.ink/redeem",
+            "https://kalem.ink//pricing",
+            "https://kalem.ink//sync/checkout",
+            "https://kalem.ink/%70ricing",
+            "https://kalem.ink/sync/%63heckout",
+            "https://kalem.ink/docs\\intro",
+            "https://kalem.ink/docs/%2e/intro",
+            "https://kalem.ink/pricing\\%2e%2e/terms",
+            "https://kalem.ink/blog/pricing",
+            "https://kalem.ink/unknown-section",
+            "not a url",
+        ] {
+            assert!(is_billing_path(blocked), "should block {blocked}");
+        }
+        for allowed in [
+            "https://kalem.ink/terms",
+            "https://kalem.ink/id/privacy",
+            "https://kalem.ink/blog/sync-launch",
+            "https://kalem.ink/status",
+            "https://kalem.ink/en/changelog",
+            "https://kalem.ink/notices/2026-limits",
+        ] {
+            assert!(!is_billing_path(allowed), "should allow {allowed}");
+        }
+    }
 }

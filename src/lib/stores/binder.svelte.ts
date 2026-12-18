@@ -7,8 +7,15 @@ import { settings } from './settings.svelte';
 import { project } from './project.svelte';
 import { assets } from './assets.svelte';
 import { codex } from './codex.svelte';
+import { metaPatchFields, patchTree } from './binderPatch';
 import { collections } from './collections.svelte';
 import { editorSession } from './editorSession.svelte';
+import {
+  rangeMultiSelection,
+  reconcileSelection,
+  toggleMultiSelection,
+  type MultiSurface,
+} from './selection';
 import {
   ancestors,
   dropToMove,
@@ -34,7 +41,16 @@ class BinderStore {
   selectedId = $state<string | null>(null);
   renamingId = $state<string | null>(null);
   collapsed = new SvelteSet<string>();
+  multiIds = new SvelteSet<string>();
+  multiSurface = $state<MultiSurface | null>(null);
+  selectionAnchor = $state<string | null>(null);
+  selectionFocusId = $state<string | null>(null);
+  #anchorSurface: MultiSurface | null = null;
   #lastRows: Row[] = [];
+
+  get isMulti(): boolean {
+    return this.multiIds.size >= 2;
+  }
   rows = $derived.by(() => {
     const rows = this.tree ? flatten(this.tree.manuscript, this.collapsed, this.#lastRows) : [];
     this.#lastRows = rows;
@@ -63,6 +79,17 @@ class BinderStore {
     const idx = this.#index;
     if (this.selectedId && !idx.has(this.selectedId)) this.selectedId = null;
     if (this.renamingId && !idx.has(this.renamingId)) this.renamingId = null;
+    if (this.multiIds.size) {
+      const kept = [...this.multiIds].filter((id) => {
+        const at = idx.get(id);
+        return !!at && !at.inTrash && id !== tree.manuscript.id;
+      });
+      if (kept.length < 2) this.clearMulti();
+      else if (kept.length !== this.multiIds.size) {
+        this.multiIds.clear();
+        for (const id of kept) this.multiIds.add(id);
+      }
+    }
     for (const id of Object.keys(editorSession.docs)) {
       const at = idx.get(id);
       if (at) editorSession.setTitle(id, at.node.title);
@@ -76,6 +103,58 @@ class BinderStore {
     this.selectedId = null;
     this.renamingId = null;
     this.collapsed.clear();
+    this.clearMulti();
+    this.#metaFailedIds.clear();
+    this.#backupFailedMeta.clear();
+  }
+
+  clearMulti(): void {
+    this.multiIds.clear();
+    this.multiSurface = null;
+    this.selectionAnchor = null;
+    this.selectionFocusId = null;
+    this.#anchorSurface = null;
+  }
+
+  setMulti(surface: MultiSurface, ids: readonly string[], anchor: string | null, focusId: string | null): void {
+    this.multiIds.clear();
+    this.selectionAnchor = anchor;
+    this.selectionFocusId = focusId;
+    if (ids.length < 2) {
+      this.multiSurface = null;
+      this.#anchorSurface = anchor ? surface : null;
+      return;
+    }
+    this.multiSurface = surface;
+    this.#anchorSurface = surface;
+    for (const id of ids) this.multiIds.add(id);
+  }
+
+  toggleMulti(surface: MultiSurface, id: string, validIds: ReadonlySet<string>, seedId: string | null = this.selectedId): void {
+    if ((this.multiSurface && this.multiSurface !== surface) || (this.#anchorSurface && this.#anchorSurface !== surface)) this.clearMulti();
+    const res = toggleMultiSelection(this.multiIds, this.selectionAnchor, seedId, id, validIds);
+    this.setMulti(surface, res.ids, res.anchor, res.focusId);
+  }
+
+  rangeMulti(surface: MultiSurface, visibleOrder: readonly string[], id: string, additive: boolean, validIds: ReadonlySet<string>, seedId: string | null = this.selectedId): void {
+    if ((this.multiSurface && this.multiSurface !== surface) || (this.#anchorSurface && this.#anchorSurface !== surface)) this.clearMulti();
+    const res = rangeMultiSelection(visibleOrder, this.selectionAnchor, seedId, id, additive, validIds, this.multiIds);
+    this.setMulti(surface, res.ids, res.anchor, res.focusId);
+  }
+
+  reconcileMulti(surface: MultiSurface, visibleIds: ReadonlySet<string>): string | null {
+    if (this.multiSurface !== surface || !this.multiIds.size) return null;
+    const res = reconcileSelection(this.multiIds, visibleIds);
+    if (res.ids.length < 2) {
+      this.clearMulti();
+      return res.singleRemaining;
+    }
+    if (res.ids.length !== this.multiIds.size) {
+      this.multiIds.clear();
+      for (const id of res.ids) this.multiIds.add(id);
+    }
+    if (this.selectionFocusId && !visibleIds.has(this.selectionFocusId)) this.selectionFocusId = res.ids[0];
+    return null;
   }
 
   find(id: string) {
@@ -248,7 +327,20 @@ class BinderStore {
 
   setMeta(id: string, patch: MetaPatch | ((node: BinderNode) => MetaPatch | null)): Promise<boolean> {
     const session = project.session;
-    const run = (this.#metaQueue.get(id) ?? Promise.resolve(true)).then(() => this.#setMetaNow(id, patch, session));
+    const run = (this.#metaQueue.get(id) ?? Promise.resolve(true)).then(async () => {
+      const { ok, fields } = await this.#setMetaNow(id, patch, session);
+      if (session === project.session) {
+        const keys = fields.length ? fields.map((f) => `${id}:${f}`) : [`${id}:*`];
+        if (ok) {
+          this.#metaFailedIds.delete(id);
+          for (const k of keys) this.#backupFailedMeta.delete(k);
+        } else {
+          this.#metaFailedIds.add(id);
+          for (const k of keys) this.#backupFailedMeta.add(k);
+        }
+      }
+      return ok;
+    });
     this.#metaQueue.set(id, run);
     void run.then(() => {
       if (this.#metaQueue.get(id) === run) this.#metaQueue.delete(id);
@@ -263,35 +355,53 @@ class BinderStore {
     return ok;
   }
 
-  async settleMeta(): Promise<void> {
+  acknowledgeMetaFailure(id: string): void {
+    this.#metaFailedIds.delete(id);
+  }
+
+  async settleMeta(opts?: { consume?: boolean }): Promise<boolean> {
     while (this.#metaQueue.size) await Promise.all([...this.#metaQueue.values()]);
+    if (opts?.consume === false) {
+      return this.#backupFailedMeta.size === 0;
+    }
+    const ok = this.#metaFailedIds.size === 0;
+    this.#metaFailedIds.clear();
+    return ok;
   }
 
   #metaQueue = new Map<string, Promise<boolean>>();
+  #metaFailedIds = new Set<string>();
+  #backupFailedMeta = new Set<string>();
 
-  async #setMetaNow(id: string, patch: MetaPatch | ((node: BinderNode) => MetaPatch | null), session: number): Promise<boolean> {
-    if (session !== project.session || project.busy) return false;
+  async #setMetaNow(
+    id: string,
+    patch: MetaPatch | ((node: BinderNode) => MetaPatch | null),
+    session: number,
+  ): Promise<{ ok: boolean; fields: string[] }> {
+    const rawFields = typeof patch === 'function' ? [] : metaPatchFields(patch);
+    if (session !== project.session || project.busy) return { ok: false, fields: rawFields };
     let p: MetaPatch | null = patch as MetaPatch;
     if (typeof patch === 'function') {
       const node = this.find(id)?.node;
       p = node ? patch(node) : null;
-      if (!p) return true;
+      if (!p) return { ok: true, fields: [] };
     }
+    const fields = metaPatchFields(p);
     for (let attempt = 1; ; attempt++) {
-      if (session !== project.session || project.busy) return false;
+      if (session !== project.session || project.busy) return { ok: false, fields };
       try {
         const meta = await ipc.docSetMeta(id, p);
-        if (session !== project.session || project.busy) return false;
+        if (session !== project.session || project.busy) return { ok: false, fields };
         this.applyMeta(id, meta);
-        return true;
+        return { ok: true, fields };
       } catch (e) {
-        if (session !== project.session || project.busy) return false;
+        if (session !== project.session || project.busy) return { ok: false, fields };
         if (isBusy(e) && attempt < META_BUSY_TRIES) {
           await new Promise((r) => setTimeout(r, META_BUSY_MS));
           continue;
         }
         ui.report(e);
-        return false;
+        return { ok: false, fields };
       }
     }
   }
@@ -383,6 +493,12 @@ class BinderStore {
   }
 
   #moves: Promise<unknown> = Promise.resolve();
+  runMoveJob<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.#moves.then(fn);
+    this.#moves = run.catch(() => {});
+    return run;
+  }
+
   #queueMove(id: string, targetOf: () => MoveTarget | null | undefined): Promise<boolean> {
     const run = this.#moves.then(async () => {
       const target = targetOf();
@@ -414,32 +530,6 @@ class BinderStore {
       return null;
     }
   }
-}
-
-function patchTree(tree: BinderTree, id: string, fn: (n: BinderNode) => BinderNode): BinderTree {
-  const manuscript = patchNode(tree.manuscript, id, fn);
-  if (manuscript) return { ...tree, manuscript };
-  for (let i = 0; i < tree.trash.length; i++) {
-    const hit = patchNode(tree.trash[i], id, fn);
-    if (hit) return { ...tree, trash: tree.trash.map((n, j) => (j === i ? hit : n)) };
-  }
-  return tree;
-}
-
-function patchNode(node: BinderNode, id: string, fn: (n: BinderNode) => BinderNode): BinderNode | null {
-  if (node.id === id) return fn(node);
-  for (let i = 0; i < node.children.length; i++) {
-    const old = node.children[i];
-    const hit = patchNode(old, id, fn);
-    if (!hit) continue;
-    const children = node.children.map((c, j) => (j === i ? hit : c));
-    const counts = {
-      words: node.counts.words + hit.counts.words - old.counts.words,
-      chars: node.counts.chars + hit.counts.chars - old.counts.chars,
-    };
-    return { ...node, children, counts };
-  }
-  return null;
 }
 
 export const binder = new BinderStore();

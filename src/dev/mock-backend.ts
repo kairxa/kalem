@@ -1476,6 +1476,23 @@ export class MockBackend {
       case 'project_flush':
         this.flushProject();
         return null;
+      case 'project_export_backup': {
+        this.need();
+        const override = (globalThis as Record<string, unknown>).__kalemMockBackupExport as
+          | (() => unknown)
+          | undefined;
+        if (override) return override();
+        return { kind: 'saved' };
+      }
+      case 'project_import_backup': {
+        const override = (globalThis as Record<string, unknown>).__kalemMockBackupImport as
+          | ((create: (title?: string) => ProjectSnapshot) => unknown)
+          | undefined;
+        const makeCopy = (title = 'Restored Backup') =>
+          this.projectCreate(`/mock/restored-${Date.now()}`, title, null, null);
+        if (override) return override(makeCopy);
+        return { kind: 'restored', snapshot: makeCopy() };
+      }
       case 'recent_projects':
         return this.recents.filter((r) => this.projects.has(r.path));
       case 'project_startup':

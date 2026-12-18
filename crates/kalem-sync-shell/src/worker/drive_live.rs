@@ -399,8 +399,11 @@ impl Worker {
                 Net::Ok
             }
             RecheckOut::Checkout(checkout) => {
-                self.govs
-                    .note_checkout_for(account, session, !cfg!(kalem_staging) && checkout);
+                self.govs.note_checkout_for(
+                    account,
+                    session,
+                    crate::account::CHECKOUT_ALLOWED && checkout,
+                );
                 Net::Quiet
             }
             RecheckOut::Flow(error) => Self::net_of_flow(&error),

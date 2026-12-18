@@ -969,5 +969,111 @@
     "where": "Buka di komputermu: Bilah bab › Ekspor › Ekspor PDF…"
    }
   }
+ },
+ {
+  "slug": "quick-switcher",
+  "topic": 4,
+  "show": "contents",
+  "en": {
+   "q": "How do I jump quickly between scenes, notes, or commands?",
+   "a": "Press Ctrl+P (⌘P on Mac) to open Quick Switcher. Type any part of a scene, chapter, Codex entry, or research item to jump straight there, or press Ctrl+Shift+P (or type >) to run views and actions.",
+   "where": "Book title menu › Quick Switcher…",
+   "keys": "Ctrl P · Ctrl Shift P",
+   "android": {
+    "a": "On a phone or tablet, switch scenes and chapters from Contents in the bottom bar. With a hardware keyboard attached, Ctrl+P also opens Quick Switcher.",
+    "where": "Bottom bar › Contents",
+    "keys": ""
+   },
+   "androidTopBar": {
+    "a": "On a tablet, switch scenes and chapters from Contents on the left. With a hardware keyboard attached, Ctrl+P also opens Quick Switcher.",
+    "where": "Left rail › Contents",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara berpindah cepat antar adegan, catatan, atau perintah?",
+   "a": "Tekan Ctrl+P (⌘P di Mac) untuk membuka Pindah Cepat. Ketik sebagian judul adegan, bab, entri Kodeks, atau berkas riset untuk langsung melompat ke sana, atau tekan Ctrl+Shift+P (atau ketik >) untuk menjalankan tampilan dan perintah.",
+   "where": "Menu judul buku › Pindah Cepat…",
+   "keys": "Ctrl P · Ctrl Shift P",
+   "android": {
+    "a": "Di ponsel atau tablet, pindah adegan dan bab lewat Isi di bilah bawah. Jika keyboard eksternal terpasang, Ctrl+P juga membuka Pindah Cepat.",
+    "where": "Bilah bawah › Isi",
+    "keys": ""
+   },
+   "androidTopBar": {
+    "a": "Di tablet, pindah adegan dan bab lewat Isi di sisi kiri. Jika keyboard eksternal terpasang, Ctrl+P juga membuka Pindah Cepat.",
+    "where": "Bilah kiri › Isi",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "batch-edit",
+  "topic": 4,
+  "show": "contents",
+  "en": {
+   "q": "How do I select and edit several scenes at once?",
+   "a": "In Contents or Outliner, Shift+Click a range or Ctrl+Click (⌘+Click on Mac) individual items—or use Shift+Arrow and Space from the keyboard—to select multiple chapters or scenes. A batch bar appears so you can change status, label, compile inclusion, move them to a folder, or move them to Trash together with one Undo.",
+   "where": "Contents or Outliner: Shift+Click or Ctrl+Click rows",
+   "keys": "Shift ↑↓ · Space · Esc",
+   "android": {
+    "a": "Multi-select batch editing is on the desktop app. On Android, edit one scene at a time from its row menu in Contents.",
+    "where": "Desktop: Contents or Outliner",
+    "keys": ""
+   },
+   "androidTopBar": {
+    "a": "Multi-select batch editing is on the desktop app. On Android, edit one scene at a time from its row menu in Contents.",
+    "where": "Desktop: Contents or Outliner",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara memilih dan mengubah beberapa adegan sekaligus?",
+   "a": "Di Daftar Isi atau Outliner, tekan Shift+Klik untuk rentang atau Ctrl+Klik (⌘+Klik di Mac) pada item tertentu—atau pakai Shift+Panah dan Spasi dari keyboard—untuk memilih beberapa bab atau adegan. Bilah tindakan massal akan muncul untuk mengubah status, label, keikutsertaan kompilasi, memindahkan ke folder, atau memindahkan ke Sampah sekaligus dengan satu Urungkan.",
+   "where": "Daftar Isi atau Outliner: Shift+Klik atau Ctrl+Klik baris",
+   "keys": "Shift ↑↓ · Spasi · Esc",
+   "android": {
+    "a": "Pengeditan massal multi-pilih tersedia di aplikasi desktop. Di Android, ubah adegan satu per satu lewat menu baris di Isi.",
+    "where": "Desktop: Daftar Isi atau Outliner",
+    "keys": ""
+   },
+   "androidTopBar": {
+    "a": "Pengeditan massal multi-pilih tersedia di aplikasi desktop. Di Android, ubah adegan satu per satu lewat menu baris di Isi.",
+    "where": "Desktop: Daftar Isi atau Outliner",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "android-backup",
+  "topic": 12,
+  "en": {
+   "q": "How do I back up or restore a book on Android?",
+   "a": "On Android, tap Save backup (.zip)… at the bottom of Contents on a phone (or in the book title menu on a tablet in landscape) to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to open a .zip backup as a fresh independent copy. Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
+   "where": "Android: Contents › Save backup (.zip)… or Welcome › Restore backup (.zip)…",
+   "keys": "",
+   "android": {
+    "a": "Tap Save backup (.zip)… at the bottom of Contents to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy. Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
+    "where": "Contents › Save backup (.zip)…; Welcome › Restore backup (.zip)…"
+   },
+   "androidTopBar": {
+    "a": "Tap Save backup (.zip)… in the book title menu (or at the bottom of Contents on a phone) to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy. Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
+    "where": "Book title menu › Save backup (.zip)…; Welcome › Restore backup (.zip)…"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara mencadangkan atau memulihkan buku di Android?",
+   "a": "Di Android, ketuk Simpan cadangan (.zip)… di bagian bawah Isi pada ponsel (atau di menu judul buku pada tablet lanskap) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk membuka cadangan .zip sebagai salinan baru yang terpisah. File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
+   "where": "Android: Isi › Simpan cadangan (.zip)… atau Selamat Datang › Pulihkan cadangan (.zip)…",
+   "keys": "",
+   "android": {
+    "a": "Ketuk Simpan cadangan (.zip)… di bagian bawah Isi untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah. File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
+    "where": "Isi › Simpan cadangan (.zip)…; Selamat Datang › Pulihkan cadangan (.zip)…"
+   },
+   "androidTopBar": {
+    "a": "Ketuk Simpan cadangan (.zip)… di menu judul buku (atau di bagian bawah Isi pada ponsel) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah. File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
+    "where": "Menu judul buku › Simpan cadangan (.zip)…; Selamat Datang › Pulihkan cadangan (.zip)…"
+   }
+  }
  }
 ]

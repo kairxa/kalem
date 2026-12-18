@@ -2,7 +2,6 @@ use std::sync::OnceLock;
 
 use jni::JNIEnv;
 use jni::JavaVM;
-#[cfg(any(feature = "sync", feature = "publish"))]
 use jni::objects::JString;
 use jni::objects::{GlobalRef, JClass, JObject, JValue};
 use jni::sys::jboolean;
@@ -148,7 +147,6 @@ pub(crate) fn share_file(path: &str, mime: &str, title: &str) -> Result<(), Stri
     })
 }
 
-#[cfg(any(feature = "sync", feature = "publish"))]
 fn read_jstring(env: &mut JNIEnv<'_>, obj: JObject<'_>) -> Result<String, String> {
     if obj.is_null() {
         return Err("null_reply".into());
@@ -303,10 +301,122 @@ fn parse_get_reply(reply: &str) -> Result<Option<Zeroizing<String>>, String> {
     }
 }
 
-#[cfg(any(feature = "sync", feature = "publish"))]
 fn parse_unit_reply(reply: &str) -> Result<(), String> {
     if reply == "OK" {
         Ok(())
+    } else if let Some(code) = reply.strip_prefix("E:") {
+        Err(code.to_owned())
+    } else {
+        Err("unexpected_reply".into())
+    }
+}
+
+pub(crate) fn pick_backup_save_uri(suggested_name: &str) -> Result<Option<String>, String> {
+    let reply = with_android_context(|env, context| {
+        let bridge = resolve_bridge_class(env, context)?;
+        let jname = env
+            .new_string(suggested_name)
+            .map_err(|_| "jni_string_failed".to_owned())?;
+        let cls = <&JClass>::from(bridge.as_obj());
+        let obj = env
+            .call_static_method(
+                cls,
+                "pickBackupSaveUri",
+                "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
+                &[JValue::Object(context), JValue::Object(&jname)],
+            )
+            .and_then(|v| v.l())
+            .map_err(|_| "jni_call_failed".to_owned())?;
+        read_jstring(env, obj)
+    })?;
+    if reply == "CANCELLED" {
+        Ok(None)
+    } else if let Some(token) = reply.strip_prefix("OK:") {
+        Ok(Some(token.to_owned()))
+    } else if let Some(code) = reply.strip_prefix("E:") {
+        Err(code.to_owned())
+    } else {
+        Err("unexpected_reply".into())
+    }
+}
+
+pub(crate) fn discard_save_token(token: &str) {
+    let _ = with_android_context(|env, context| {
+        let bridge = resolve_bridge_class(env, context)?;
+        let jtoken = env
+            .new_string(token)
+            .map_err(|_| "jni_string_failed".to_owned())?;
+        let cls = <&JClass>::from(bridge.as_obj());
+        let _ = env.call_static_method(
+            cls,
+            "discardSaveToken",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&jtoken)],
+        );
+        Ok(())
+    });
+}
+
+pub(crate) fn write_staged_backup_to_token(
+    token: &str,
+    staged_zip_path: &str,
+) -> Result<(), String> {
+    let reply = with_android_context(|env, context| {
+        let bridge = resolve_bridge_class(env, context)?;
+        let jtoken = env
+            .new_string(token)
+            .map_err(|_| "jni_string_failed".to_owned())?;
+        let jpath = env
+            .new_string(staged_zip_path)
+            .map_err(|_| "jni_string_failed".to_owned())?;
+        let cls = <&JClass>::from(bridge.as_obj());
+        let obj = env
+            .call_static_method(
+                cls,
+                "writeStagedBackupToToken",
+                "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+                &[
+                    JValue::Object(context),
+                    JValue::Object(&jtoken),
+                    JValue::Object(&jpath),
+                ],
+            )
+            .and_then(|v| v.l())
+            .map_err(|_| "jni_call_failed".to_owned())?;
+        read_jstring(env, obj)
+    })?;
+    parse_unit_reply(&reply)
+}
+
+pub(crate) fn pick_and_stage_backup_import(
+    dest_path: &str,
+    max_bytes: u64,
+) -> Result<bool, String> {
+    let reply = with_android_context(|env, context| {
+        let bridge = resolve_bridge_class(env, context)?;
+        let jpath = env
+            .new_string(dest_path)
+            .map_err(|_| "jni_string_failed".to_owned())?;
+        let cls = <&JClass>::from(bridge.as_obj());
+        let obj = env
+            .call_static_method(
+                cls,
+                "pickAndStageBackupImport",
+                "(Landroid/content/Context;Ljava/lang/String;J)Ljava/lang/String;",
+                &[
+                    JValue::Object(context),
+                    JValue::Object(&jpath),
+                    JValue::Long(i64::try_from(max_bytes).unwrap_or(i64::MAX)),
+                ],
+            )
+            .and_then(|v| v.l())
+            .map_err(|_| "jni_call_failed".to_owned())?;
+        read_jstring(env, obj)
+    })?;
+    if reply == "CANCELLED" {
+        Ok(false)
+    } else if reply == "OK" {
+        Ok(true)
     } else if let Some(code) = reply.strip_prefix("E:") {
         Err(code.to_owned())
     } else {
