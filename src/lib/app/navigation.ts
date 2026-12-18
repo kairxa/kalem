@@ -189,6 +189,7 @@ export function hasAppModal(): boolean {
     !!ui.templatePicker ||
     ui.compileOpen ||
     ui.publishOpen ||
+    ui.quoteCardOpen ||
     !!ui.confirm ||
     ui.importOpen ||
     clip.open ||
@@ -207,6 +208,7 @@ export function hasOtherAppModal(): boolean {
     !!ui.templatePicker ||
     ui.compileOpen ||
     ui.publishOpen ||
+    ui.quoteCardOpen ||
     !!ui.confirm ||
     ui.importOpen ||
     clip.open ||
@@ -288,6 +290,16 @@ function dismissModalEscape(
     else ui.closeSwitcher();
     return true;
   }
+  if (!e.defaultPrevented && ui.quoteCardOpen) {
+    e.preventDefault();
+    const opener = ui.quoteCardOpener;
+    ui.closeQuoteCard();
+    void tick().then(() => {
+      if (opener?.isConnected) opener.focus();
+      else giveKeysToActiveView();
+    });
+    return true;
+  }
   if (!e.defaultPrevented && ui.view === 'write' && ui.comicDialogClose) {
     e.preventDefault();
     ui.comicDialogClose();
@@ -325,7 +337,32 @@ export function handleEscapeKey(
     dismissNarrowContents(opts.giveKeysToView);
     return;
   }
-  if (ui.focus) {
+  if (!otherModal && ui.veilPopoverOpen) {
+    e.preventDefault();
+    ui.veilPopoverOpen = false;
+    void tick().then(() => opts.giveKeysToView());
+    return;
+  }
+  if (!otherModal && ui.sprintPopoverOpen) {
+    e.preventDefault();
+    ui.sprintPopoverOpen = false;
+    void tick().then(() => {
+      const target = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-testid="focus-sprint-btn"], [data-testid="target-meter-sprint-btn"], [data-testid="sprint-floating-pill"], [data-testid="mobile-focus-sprint"], [data-testid="mobile-session-count"]',
+        ),
+      ].find(
+        (el) =>
+          el.getClientRects().length > 0 &&
+          getComputedStyle(el).visibility !== 'hidden' &&
+          !el.closest('[inert]'),
+      );
+      if (target) target.focus();
+      else opts.giveKeysToView();
+    });
+    return;
+  }
+  if (!otherModal && ui.focus) {
     e.preventDefault();
     void opts.exitFocus();
   }

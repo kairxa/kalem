@@ -165,6 +165,12 @@ class UiStore {
   viewModalCount = $state(0);
   viewModalLockedCount = $state(0);
   focus = $state(false);
+  veilPopoverOpen = $state(false);
+  sprintPopoverOpen = $state(false);
+  sprintAnchor = $state<'focus' | 'meter' | 'mobile' | 'center'>('center');
+  quoteCardOpen = $state(false);
+  quoteCardInitialText = $state('');
+  quoteCardOpener: HTMLElement | null = null;
   narrowContentsOpen = $state(false);
   titlebarMoreOpen = $state(false);
   settingsOpen = $state(false);
@@ -175,6 +181,7 @@ class UiStore {
   openConflict: ((id: string, instance?: string) => void) | null = null;
   modalOpen: () => boolean = () => false;
   focusView: (() => void) | null = null;
+  requestFocus: ((on: boolean) => Promise<void>) | null = null;
 
   closeNarrowContents(): void {
     this.narrowContentsOpen = false;
@@ -286,6 +293,7 @@ class UiStore {
   contentsSection = $state<ContentsSection>('manuscript');
   contentsPin: { section: ContentsSection; top: number } | null = null;
   #rereadSection: (() => void) | null = null;
+  #focusListeners = new Set<(on: boolean) => void>();
   #next = 1;
   #viewModalEpoch = 0;
   #timers = new Map<number, { handle: ReturnType<typeof setTimeout> | null; remaining: number; startedAt: number; hover: boolean; focus: boolean }>();
@@ -297,9 +305,37 @@ class UiStore {
     this.view = 'timeline';
   }
 
+  registerFocusListener(fn: (on: boolean) => void): () => void {
+    this.#focusListeners.add(fn);
+    return () => {
+      this.#focusListeners.delete(fn);
+    };
+  }
+
+  openQuoteCard(text: string, opener: HTMLElement | null = null): void {
+    this.veilPopoverOpen = false;
+    this.sprintPopoverOpen = false;
+    this.editorMenu = null;
+    this.linkPopover = null;
+    this.thesaurusPopover = null;
+    this.grammarPopover = null;
+    this.quoteCardInitialText = text;
+    this.quoteCardOpener = opener;
+    this.quoteCardOpen = true;
+  }
+
+  closeQuoteCard(): void {
+    this.quoteCardOpen = false;
+    this.quoteCardInitialText = '';
+    this.quoteCardOpener = null;
+  }
+
   setFocus(on: boolean): void {
     if (this.focus === on) return;
     this.focus = on;
+    this.veilPopoverOpen = false;
+    this.sprintPopoverOpen = false;
+    for (const fn of this.#focusListeners) fn(on);
     void setFullscreen(on);
   }
 
@@ -411,6 +447,12 @@ class UiStore {
     this.toasts = [];
     this.perfOverlay = false;
     if (this.focus) this.setFocus(false);
+    this.veilPopoverOpen = false;
+    this.sprintPopoverOpen = false;
+    this.sprintAnchor = 'center';
+    this.quoteCardOpen = false;
+    this.quoteCardInitialText = '';
+    this.quoteCardOpener = null;
     this.settingsOpen = false;
     this.switcherOpen = false;
     this.switcherMode = 'all';

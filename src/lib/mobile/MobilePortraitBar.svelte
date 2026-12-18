@@ -8,6 +8,7 @@
   import { stats } from '../stores/stats.svelte';
   import { ui } from '../stores/ui.svelte';
   import Icon from '../components/ui/Icon.svelte';
+  import MobileSessionPill from './MobileSessionPill.svelte';
   import { mobile } from './hooks.svelte';
   import { ROOM_META, SAVE_LABEL, TABLET_VIEWS, computeViewsFade } from './spineFormat';
 
@@ -231,16 +232,7 @@
         {@render saveSyncStatus()}
       </div>
       {#if settings.showTargets && inWrite}
-        {@const when = stats.sessionWhen}
-        {@const idx = when ? sessionDisplay.lastIndexOf(when) : -1}
-        <div class="m-bar" aria-hidden="true"><span style:width="{progressPct}%"></span></div>
-        <span class="m-sess" data-testid="mobile-session-count">
-          {#if idx > 0}
-            <span class="m-sess-num">{sessionDisplay.slice(0, idx)}</span><span class="m-sess-when">{when}</span>
-          {:else}
-            {sessionDisplay}
-          {/if}
-        </span>
+        <MobileSessionPill {sessionDisplay} {progressPct} showBar splitWhen disabled={sheetOpen || timelineDetailOnly} />
       {/if}
     </div>
   {/if}
@@ -334,7 +326,7 @@
         {@render saveSyncStatus()}
       </div>
       {#if duoKbTight && settings.showTargets && inWrite}
-        <span class="m-sess" data-testid="mobile-session-count">{sessionDisplay}</span>
+        <MobileSessionPill {sessionDisplay} {progressPct} disabled={sheetOpen || timelineDetailOnly} interactive={false} />
       {/if}
     </div>
     {#if duoKbTight}
@@ -379,7 +371,7 @@
         </button>
       </div>
     {:else if settings.showTargets && inWrite}
-      <span class="m-sess" data-testid="mobile-session-count">{sessionDisplay}</span>
+      <MobileSessionPill {sessionDisplay} {progressPct} disabled={sheetOpen || timelineDetailOnly} />
     {/if}
   </div>
 {/if}
@@ -634,33 +626,6 @@
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
   }
-  .m-bar {
-    width: 104px;
-    max-width: 100%;
-    height: 1px;
-    border-radius: 2px;
-    background: color-mix(in oklch, var(--ink-3) 40%, transparent);
-    overflow: visible;
-    position: relative;
-    pointer-events: none;
-  }
-  .m-bar span {
-    display: block;
-    height: 2px;
-    margin-top: -0.5px;
-    border-radius: 2px;
-    background: var(--akari);
-  }
-  .m-sess {
-    font-size: 12px;
-    color: var(--ink-3);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-    font-variant-numeric: tabular-nums;
-    pointer-events: none;
-  }
   .m-views {
     display: flex;
     align-items: center;
@@ -769,7 +734,7 @@
     .m-spine.tablet .m-mid {
       padding-right: 0;
     }
-    .m-spine.tablet .m-sess {
+    .m-spine.tablet :global(.m-sess) {
       font-size: 11px;
     }
   }
@@ -810,11 +775,11 @@
       grid-column: 3;
       grid-row: 2;
     }
-    :global(html[data-platform='ios']) .m-spine.tablet .m-bar {
+    :global(html[data-platform='ios']) .m-spine.tablet :global(.m-bar) {
       width: 72px;
       flex: none;
     }
-    :global(html[data-platform='ios']) .m-spine.tablet .m-sess {
+    :global(html[data-platform='ios']) .m-spine.tablet :global(.m-sess) {
       font-size: 11px;
       line-height: 18px;
     }
@@ -871,12 +836,12 @@
     line-height: 44px;
     justify-content: center;
   }
-  :global(html[data-platform='ios']) .m-spine:has(:global([data-testid='sync-state'])) .m-bar {
+  :global(html[data-platform='ios']) .m-spine:has(:global([data-testid='sync-state'])) :global(.m-bar) {
     width: min(72px, 14vw);
     min-width: 24px;
     flex: 0 1 72px;
   }
-  :global(html[data-platform='ios']) .m-spine:has(:global([data-testid='sync-state'])) .m-sess {
+  :global(html[data-platform='ios']) .m-spine:has(:global([data-testid='sync-state'])) :global(.m-sess) {
     font-size: 11px;
     line-height: 18px;
     flex: 0 1 auto;
@@ -891,7 +856,7 @@
     :global(html[data-platform='ios']) .m-spine:has(:global([data-testid='sync-state'])) > .m-mid {
       gap: 8px;
     }
-    :global(html[data-platform='ios']) .m-spine:has(:global([data-testid='sync-state'])) .m-bar {
+    :global(html[data-platform='ios']) .m-spine:has(:global([data-testid='sync-state'])) :global(.m-bar) {
       width: 32px;
       flex: 0 1 32px;
     }
@@ -1019,24 +984,30 @@
   :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine[data-mode='bar'] .m-save i {
     flex: none;
   }
-  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine[data-mode='bar'] .m-bar {
+  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine[data-mode='bar'] :global(.m-bar) {
     width: 34px;
     flex: none;
   }
-  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine[data-mode='bar'] .m-sess {
+  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine[data-mode='bar'] :global(.m-sess) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
     font-size: 11px;
     line-height: 1.2;
     white-space: normal;
     text-align: center;
     max-width: 72px;
   }
-  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine[data-mode='bar'] .m-sess-num {
+  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine[data-mode='bar'] :global(.m-sess-num) {
     display: block;
     white-space: normal;
     text-wrap: balance;
     max-width: 100%;
   }
-  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine[data-mode='bar'] .m-sess-when {
+  :global(html[data-platform='ios'][data-mobile-form='phone']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-spine[data-mode='bar'] :global(.m-sess-when) {
     display: block;
     white-space: nowrap;
     max-width: 100%;
@@ -1182,12 +1153,16 @@
     line-height: 18px;
     height: 18px;
   }
-  :global(html[data-platform='ios'][data-mobile-form='phone'][data-kb='open']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-duo-kb-bar .m-sess {
+  :global(html[data-platform='ios'][data-mobile-form='phone'][data-kb='open']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-duo-kb-bar :global(.m-sess) {
+    min-width: 44px;
+    min-height: 44px;
     max-width: none;
     white-space: nowrap;
     font-size: 11.5px;
   }
-  :global(html[data-platform='ios'][data-mobile-form='phone'][data-kb='open']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-duo-kb-bar.tight .m-sess {
+  :global(html[data-platform='ios'][data-mobile-form='phone'][data-kb='open']:is([data-duo-rail='trailing'], [data-duo-rail='leading'])) .m-duo-kb-bar.tight :global(.m-sess) {
+    min-width: 0;
+    min-height: 0;
     max-width: 100%;
     font-size: 11px;
     line-height: 15px;

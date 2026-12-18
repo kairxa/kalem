@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
 export const STARTUP_LAST = {
-  name: 'Settings overhaul, Welcome/mobile book delete, and symmetric comic creation (bilingual strings + IPC + Binder/Welcome)',
-  bytes: 1_361_067,
+  name: 'Drafting Comfort (#31): Focus Veil, Typewriter, Sprint, bilingual strings, and Quote Card extraction (QuoteCardModal, SprintHost, FocusComfortBar lazy) + Mobile Comic UX',
+  bytes: 1_393_632,
 } as const;
 export const STARTUP_JUMP = 16_384;
 export const PLAIN_STARTUP_BEFORE_M9B = 1_064_846;
@@ -28,6 +28,7 @@ export const PUBLISH_SHEET_MARKER = 'data-testid="publish-sheet"';
 export const PUBLISH_SETTINGS_MARKER = 'data-testid="settings-publish"';
 export const PUBLISH_COMPILE_CARD_MARKER = 'data-testid="publish-compile-card"';
 export const QUICK_SWITCHER_MARKER = 'data-testid="quick-switcher"';
+export const QUOTE_CARD_MARKER = 'data-testid="quote-card-modal"';
 export const LAZY_VIEWS = [
   ['Research view', RESEARCH_MARKER],
   ['Plot view', PLOT_MARKER],
@@ -46,6 +47,7 @@ export const LAZY_VIEWS = [
   ['Publish settings', PUBLISH_SETTINGS_MARKER],
   ['Publish compile card', PUBLISH_COMPILE_CARD_MARKER],
   ['Quick switcher', QUICK_SWITCHER_MARKER],
+  ['Quote card modal', QUOTE_CARD_MARKER],
 ] as const;
 
 function walk(dir: string): string[] {
@@ -225,6 +227,7 @@ const LAZY: Record<string, string> = {
   'assets/PublishSettings-wxy901.js': `const t = '<section ${PUBLISH_SETTINGS_MARKER}>';`,
   'assets/PublishCompileCard-zab234.js': `const t = '<section ${PUBLISH_COMPILE_CARD_MARKER}>';`,
   'assets/QuickSwitcher-cde567.js': `const t = '<div ${QUICK_SWITCHER_MARKER}>';`,
+  'assets/QuoteCardModal-fgh890.js': `const t = '<div ${QUOTE_CARD_MARKER}>';`,
 };
 const SHARED = 'assets/i18n-shared1.js';
 

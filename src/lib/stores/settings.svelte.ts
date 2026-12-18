@@ -4,7 +4,9 @@ import { isLocale } from '../i18n/locales';
 import { applyTypography } from '../editor/typography';
 import { smartDashes } from '../editor/extensions/dashes';
 import { smartQuotes } from '../editor/extensions/quotes';
-import { setFormattingMarks } from '../editor/setup';
+import { setFormattingMarks, setTypewriterScroll } from '../editor/setup';
+import type { VeilScope } from '../editor/extensions/veil';
+import { QUOTE_CARD_THEME_IDS, type QuoteCardAspect } from '../themes/quoteCardIds';
 import type { Commonness, GenderFilter, SessionMode } from '../ipc';
 import type { DrawingExportBackground } from '../ipc/types/DrawingExportBackground';
 import type { DrawingExportFormat } from '../ipc/types/DrawingExportFormat';
@@ -100,6 +102,11 @@ export interface Settings {
   grammarEnabled: boolean;
   grammarDialect: GrammarDialect;
   grammarPreset: GrammarPreset;
+  typewriterScroll: boolean;
+  veilScope: VeilScope;
+  quoteCardTheme: string;
+  quoteCardAspect: QuoteCardAspect;
+  quoteCardColophon: boolean;
 }
 
 export type PlotOrder = 'manuscript' | 'story';
@@ -145,6 +152,11 @@ export const DEFAULT_SETTINGS: Settings = {
   grammarEnabled: false,
   grammarDialect: 'american',
   grammarPreset: 'fiction',
+  typewriterScroll: false,
+  veilScope: 'line',
+  quoteCardTheme: 'paper',
+  quoteCardAspect: 'square',
+  quoteCardColophon: false,
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -210,6 +222,11 @@ const VALID: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
   grammarEnabled: (v): v is boolean => typeof v === 'boolean',
   grammarDialect: (v): v is GrammarDialect => v === 'american' || v === 'british' || v === 'canadian' || v === 'australian',
   grammarPreset: (v): v is GrammarPreset => v === 'fiction' || v === 'standard',
+  typewriterScroll: (v): v is boolean => typeof v === 'boolean',
+  veilScope: (v): v is VeilScope => v === 'line' || v === 'paragraph' || v === 'full',
+  quoteCardTheme: (v): v is string => typeof v === 'string' && QUOTE_CARD_THEME_IDS.includes(v),
+  quoteCardAspect: (v): v is QuoteCardAspect => v === 'square' || v === 'portrait' || v === 'wide',
+  quoteCardColophon: (v): v is boolean => typeof v === 'boolean',
 };
 
 const LIGHT_QUERY = '(prefers-color-scheme: light)';
@@ -249,6 +266,11 @@ export class SettingsStore {
   grammarEnabled = $state(DEFAULT_SETTINGS.grammarEnabled);
   grammarDialect = $state<GrammarDialect>(DEFAULT_SETTINGS.grammarDialect);
   grammarPreset = $state<GrammarPreset>(DEFAULT_SETTINGS.grammarPreset);
+  typewriterScroll = $state(DEFAULT_SETTINGS.typewriterScroll);
+  veilScope = $state<VeilScope>(DEFAULT_SETTINGS.veilScope);
+  quoteCardTheme = $state(DEFAULT_SETTINGS.quoteCardTheme);
+  quoteCardAspect = $state<QuoteCardAspect>(DEFAULT_SETTINGS.quoteCardAspect);
+  quoteCardColophon = $state(DEFAULT_SETTINGS.quoteCardColophon);
   effectiveTheme = $state<Theme>('dark');
   systemLight = $state(false);
   #store: Store | null = null;
@@ -284,6 +306,7 @@ export class SettingsStore {
     this.#applyTheme();
     applyTypography(this.typography);
     setFormattingMarks(this.formattingMarks);
+    setTypewriterScroll(this.typewriterScroll);
     smartDashes.on = this.smartDashes;
     smartQuotes.on = this.smartQuotes;
   }
@@ -308,6 +331,7 @@ export class SettingsStore {
     if (key === 'sessionMode') void stats.refresh();
     if ((TYPOGRAPHY_KEYS as readonly string[]).includes(key)) applyTypography(this.typography);
     if (key === 'formattingMarks') setFormattingMarks(this.formattingMarks);
+    if (key === 'typewriterScroll') setTypewriterScroll(this.typewriterScroll);
     if (key === 'smartDashes') smartDashes.on = this.smartDashes;
     if (key === 'smartQuotes') smartQuotes.on = this.smartQuotes;
   }

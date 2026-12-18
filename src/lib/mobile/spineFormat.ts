@@ -70,12 +70,15 @@ export function splitFormatBarItems(
   thesaurusItem: FormatItem | undefined,
   availWidth: number,
   hasExtraOverflow = false,
+  extraOverflowItems: readonly FormatItem[] = [],
 ): { primary: FormatItem[]; overflow: FormatItem[]; firstNoteIdx: number } {
-  const moved = computeOverflowFormatIds(allItems, availWidth, !!thesaurusItem || hasExtraOverflow);
+  const extraCount = (thesaurusItem ? 1 : 0) + extraOverflowItems.length;
+  const moved = computeOverflowFormatIds(allItems, availWidth, extraCount > 0 || hasExtraOverflow);
   const primary = allItems.filter((item) => !moved.has(item.id));
   const overflow = [
     ...allItems.filter((item) => moved.has(item.id)),
     ...(thesaurusItem ? [thesaurusItem] : []),
+    ...extraOverflowItems,
   ];
   const firstNoteIdx = primary.findIndex((item) => isNoteFormatId(item.id));
   return { primary, overflow, firstNoteIdx };
@@ -136,7 +139,7 @@ export function runSpineFormat(
   item.run(view);
   opts.onTick();
   if (!item.opens) view.focus();
-  else if (wasMore) opts.moreBtn?.focus({ preventScroll: true });
+  else if (wasMore && item.id !== 'quote-card') opts.moreBtn?.focus({ preventScroll: true });
 }
 
 export function observeDuoRail(onChange: (active: boolean, top: number) => void): () => void {

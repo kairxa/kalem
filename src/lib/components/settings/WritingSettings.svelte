@@ -178,6 +178,17 @@
       <input type="checkbox" data-testid="settings-smart-quotes" checked={settings.smartQuotes} onchange={(e) => settings.set('smartQuotes', e.currentTarget.checked)} />
       {t('settings.smartQuotes')}
     </label>
+    <label class="choice check">
+      <input
+        type="checkbox"
+        data-testid="settings-typewriter-scroll"
+        checked={settings.typewriterScroll}
+        aria-describedby="{uid}-typewriter"
+        onchange={(e) => settings.set('typewriterScroll', e.currentTarget.checked)}
+      />
+      {t('settings.typewriterScroll')}
+    </label>
+    <p id="{uid}-typewriter" class="hint">{t('settings.typewriterScrollHint')}</p>
 
     <label class="choice file-names">
       <input

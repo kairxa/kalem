@@ -5,6 +5,9 @@ import { Compartment, EditorState, Transaction, type Extension, type StateEffect
 import { drawSelection, EditorView, type KeyBinding } from '@codemirror/view';
 import { getLocale, type Locale } from '../i18n';
 import { focusDim } from './extensions/focus';
+import { createTypewriterExtension } from './extensions/typewriter';
+import { NO_VEIL, veilExtensionFor, type VeilScope } from './extensions/veil';
+import { mobile } from '../mobile/hooks.svelte';
 import { imageDocId, imageSyncEffect, images } from './extensions/images';
 import { COMIC_MODE_OFF, COMIC_MODE_ON, NO_PARAGRAPHS, pinnedRoughsField } from './extensions/comicMode';
 import { markdownHighlight } from './extensions/highlight';
@@ -47,6 +50,8 @@ export const compartments = {
   mobileNotes: new Compartment(),
   comicMode: new Compartment(),
   comicExt: new Compartment(),
+  veil: new Compartment(),
+  typewriter: new Compartment(),
 };
 
 function revStyle(ink: string, line: string) {
@@ -312,6 +317,8 @@ export const editorMode: {
   mobileNotes: Extension;
   isComic: (id: string | null) => boolean;
   comicExt: Extension;
+  veil: VeilScope | null;
+  typewriter: boolean;
 } = {
   theme: 'dark',
   focus: false,
@@ -324,13 +331,20 @@ export const editorMode: {
   mobileNotes: [],
   isComic: () => false,
   comicExt: COMIC_MODE_OFF,
+  veil: null,
+  typewriter: false,
 };
+
+const typewriterExt = createTypewriterExtension(() => mobile.kbOpen);
+const NO_TYPEWRITER: Extension = [];
 
 export function applyEditorMode(view: EditorView): void {
   const isComic = editorMode.isComic(view.state.facet(imageDocId));
   const pairs: readonly [Compartment, Extension][] = [
     [compartments.theme, editorThemes[editorMode.theme]],
     [compartments.focus, editorMode.focus ? focusMode : []],
+    [compartments.veil, editorMode.focus ? veilExtensionFor(editorMode.veil) : NO_VEIL],
+    [compartments.typewriter, editorMode.typewriter ? typewriterExt : NO_TYPEWRITER],
     [compartments.strings, editorStrings(editorMode.locale)],
     [compartments.paragraphs, isComic ? NO_PARAGRAPHS : paragraphsFor[editorMode.paragraphs]],
     [compartments.comicMode, isComic ? COMIC_MODE_ON : COMIC_MODE_OFF],
@@ -411,6 +425,18 @@ export function setComicExtension(ext: Extension): void {
   for (const view of liveViews) applyEditorMode(view);
 }
 
+export function setVeilMode(scope: VeilScope | null): void {
+  if (editorMode.veil === scope) return;
+  editorMode.veil = scope;
+  for (const view of liveViews) applyEditorMode(view);
+}
+
+export function setTypewriterScroll(on: boolean): void {
+  if (editorMode.typewriter === on) return;
+  editorMode.typewriter = on;
+  for (const view of liveViews) applyEditorMode(view);
+}
+
 export function proseDialect(): Extension {
   return new LanguageSupport(proseLanguage);
 }
@@ -442,6 +468,8 @@ export function editorExtensions(opts: EditorOptions = {}): Extension[] {
     compartments.highlight.of(markdownHighlight),
     compartments.live.of(liveStyling),
     compartments.focus.of(editorMode.focus ? focusMode : []),
+    compartments.veil.of(editorMode.focus ? veilExtensionFor(editorMode.veil) : NO_VEIL),
+    compartments.typewriter.of(editorMode.typewriter ? typewriterExt : NO_TYPEWRITER),
     compartments.paragraphs.of(paragraphsFor[editorMode.paragraphs]),
     compartments.codex.of(editorMode.codex),
     compartments.marks.of(marksFor[editorMode.marks]),

@@ -10,6 +10,7 @@
   import { stats } from '../stores/stats.svelte';
   import { ui } from '../stores/ui.svelte';
   import Icon from '../components/ui/Icon.svelte';
+  import MobileSessionPill from './MobileSessionPill.svelte';
   import IconTile from '../components/ui/IconTile.svelte';
   import { collapseEditorSelection } from './editorHistory';
   import { mobile } from './hooks.svelte';
@@ -232,8 +233,7 @@
             <Pill modal={false} />
           {/if}
           {#if settings.showTargets && inWrite}
-            <div class="m-bar" aria-hidden="true"><span style:width="{progressPct}%"></span></div>
-            <span class="m-sess" data-testid="mobile-session-count">{stats.mobileSessionText}</span>
+            <MobileSessionPill sessionDisplay={stats.mobileSessionText} {progressPct} showBar disabled={sheetOpen} />
           {/if}
         </div>
         {#if typingProse}
@@ -488,32 +488,6 @@
   .m-save-retry:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
-  }
-  .m-bar {
-    width: 104px;
-    max-width: 100%;
-    height: 1px;
-    border-radius: 2px;
-    background: color-mix(in oklch, var(--ink-3) 40%, transparent);
-    position: relative;
-    pointer-events: none;
-  }
-  .m-bar span {
-    display: block;
-    height: 2px;
-    margin-top: -0.5px;
-    border-radius: 2px;
-    background: var(--akari);
-  }
-  .m-sess {
-    font-size: 12px;
-    color: var(--ink-3);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-    font-variant-numeric: tabular-nums;
-    pointer-events: none;
   }
   .m-pad {
     display: grid;

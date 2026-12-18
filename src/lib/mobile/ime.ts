@@ -1,5 +1,8 @@
 import { editorView } from '../editor/codemirror';
+import { isComposing } from '../editor/ime';
+import { shouldTypewriterCenter } from '../editor/extensions/typewriter';
 import { onViewUpdate } from '../editor/viewUpdates';
+import { settings } from '../stores/settings.svelte';
 import { ui } from '../stores/ui.svelte';
 import { mobile } from './hooks.svelte';
 
@@ -54,7 +57,7 @@ function positionCaret(): void {
   if (!coords) return;
   const rect = scroller.getBoundingClientRect();
   if (rect.height <= 0) return;
-  const targetRatio = ui.focus ? 0.5 : 0.65;
+  const targetRatio = settings.typewriterScroll ? 0.45 : ui.focus ? 0.5 : 0.65;
   const targetY = rect.top + rect.height * targetRatio;
   const caretMid = (coords.top + coords.bottom) / 2;
   const delta = caretMid - targetY;
@@ -146,7 +149,13 @@ export function installImeBridge(): () => void {
   };
 
   const offView = onViewUpdate((u) => {
-    if (!mobile.kbOpen || !u.docChanged) return;
+    if (!mobile.kbOpen) return;
+    if (settings.typewriterScroll) {
+      if (isComposing(u.view) || !shouldTypewriterCenter(u.transactions)) return;
+      keepCaretVisible();
+      return;
+    }
+    if (!u.docChanged) return;
     keepCaretVisible();
   });
 

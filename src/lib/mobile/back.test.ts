@@ -154,4 +154,33 @@ describe('Android Back hands sheets their own Escape', () => {
     expect(scriptBacked).toBe(true);
     expect(isBackLayerOpen()).toBe(false);
   });
+
+  it('Android Back dismisses Veil popover, Sprint popover, and Quote Card modal before exiting Focus mode', () => {
+    ui.view = 'write';
+    ui.setFocus(true);
+    ui.veilPopoverOpen = true;
+    ui.sprintPopoverOpen = true;
+
+    expect(isBackLayerOpen()).toBe(true);
+    back.sync(isBackLayerOpen());
+
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(ui.veilPopoverOpen).toBe(false);
+    expect(ui.sprintPopoverOpen).toBe(true);
+    expect(ui.focus).toBe(true);
+
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(ui.sprintPopoverOpen).toBe(false);
+    expect(ui.focus).toBe(true);
+
+    ui.openQuoteCard('A lantern on the water.');
+    expect(ui.quoteCardOpen).toBe(true);
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(ui.quoteCardOpen).toBe(false);
+    expect(ui.focus).toBe(true);
+
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(ui.focus).toBe(false);
+    expect(isBackLayerOpen()).toBe(false);
+  });
 });

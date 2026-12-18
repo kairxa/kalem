@@ -1132,7 +1132,7 @@ test('the bubble buttons name their letter in aria-keyshortcuts, after the short
 });
 
 test.describe('editor menu (#10)', () => {
-  const ITEMS = ['bold', 'italic', 'strike', 'heading', 'quote', 'link', 'create-entry', 'comment', 'footnote', 'image', 'thesaurus'];
+  const ITEMS = ['bold', 'italic', 'strike', 'heading', 'quote', 'link', 'create-entry', 'comment', 'footnote', 'image', 'thesaurus', 'quote-card'];
 
   async function rightClickDrummed(page: Page) {
     const at = await pointOfText(page, 'drummed');
@@ -1223,11 +1223,11 @@ test.describe('editor menu (#10)', () => {
     await rightClickDrummed(page);
     await expect(u.format.editorMenuItem('bold')).toBeFocused();
     await page.keyboard.press('ArrowUp');
-    await expect(u.format.editorMenuItem('thesaurus'), 'ArrowUp from the first wraps to the last').toBeFocused();
+    await expect(u.format.editorMenuItem('quote-card'), 'ArrowUp from the first wraps to the last').toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(u.format.editorMenuItem('bold')).toBeFocused();
     await page.keyboard.press('End');
-    await expect(u.format.editorMenuItem('thesaurus')).toBeFocused();
+    await expect(u.format.editorMenuItem('quote-card')).toBeFocused();
     await page.keyboard.press('Home');
     for (const id of ['italic', 'strike', 'heading']) {
       await page.keyboard.press('ArrowDown');

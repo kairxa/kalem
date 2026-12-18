@@ -1,10 +1,16 @@
 import { tick } from 'svelte';
 import type { SwitcherCommandId } from './quickSwitcher';
 import { giveKeysToActiveView, hasOtherAppModal, leaveSearchForNav } from './navigation';
+import { editorView } from '../editor/codemirror';
+import { activeParagraph } from '../editor/extensions/focus';
+import { editorMode } from '../editor/setup';
+import { extractQuoteText } from '../quoteCard/extract';
 import { publishHooks } from '../publish/hooks';
 import { binder } from '../stores/binder.svelte';
 import { board } from '../stores/board.svelte';
 import { codex } from '../stores/codex.svelte';
+import { drafting } from '../stores/drafting.svelte';
+import { editorSession } from '../stores/editorSession.svelte';
 import { project } from '../stores/project.svelte';
 import { research } from '../stores/research.svelte';
 import { settings } from '../stores/settings.svelte';
@@ -115,6 +121,38 @@ export function dispatchSwitcherCommand(id: SwitcherCommandId, deps: SwitcherCom
     'action:publish': () => publishHooks.openSheet(),
     'action:settings': () => void deps.openSettings(),
     'action:focus': () => void deps.setFocus(!ui.focus),
+    'action:veil': () => {
+      if (!ui.focus) {
+        void deps.setFocus(true).then(() => {
+          if (ui.focus) drafting.setVeil(true);
+        });
+      } else {
+        drafting.toggleVeil();
+      }
+    },
+    'action:typewriter': () => settings.set('typewriterScroll', !settings.typewriterScroll),
+    'action:sprint': () => {
+      ui.veilPopoverOpen = false;
+      ui.sprintAnchor = ui.focus ? 'focus' : 'meter';
+      ui.sprintPopoverOpen = true;
+    },
+    'action:quote-card': () => {
+      if (!editorSession.activeId || editorMode.isComic(editorSession.activeId)) return;
+      const view = editorView();
+      if (!view) return;
+      const sel = view.state.selection.main;
+      let text = '';
+      if (!sel.empty) {
+        text = extractQuoteText(view.state, sel.from, sel.to);
+      } else {
+        const [first, last] = activeParagraph(view.state);
+        const from = view.state.doc.line(first).from;
+        const to = view.state.doc.line(last).to;
+        text = extractQuoteText(view.state, from, to);
+        if (!text) text = extractQuoteText(view.state, 0, Math.min(view.state.doc.length, 800));
+      }
+      ui.openQuoteCard(text, view.contentDOM);
+    },
     'action:contents': () => {
       if (deps.narrowContents()) ui.narrowContentsOpen = !ui.narrowContentsOpen;
       else settings.toggleContents();

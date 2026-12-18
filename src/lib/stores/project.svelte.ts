@@ -462,6 +462,9 @@ class ProjectStore {
     ui.pendingComicBoardFocus = null;
     ui.thesaurusPopover = null;
     ui.grammarPopover = null;
+    ui.veilPopoverOpen = false;
+    ui.sprintPopoverOpen = false;
+    ui.closeQuoteCard();
   }
 
   async #load(fn: () => Promise<ProjectSnapshot>, opts: OpenOptions = {}): Promise<boolean> {

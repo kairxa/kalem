@@ -11,6 +11,7 @@
   let {
     allItems,
     thesaurusItem,
+    extraOverflowItems = [],
     formatTick,
     spineInert = false,
     canUndo = false,
@@ -21,6 +22,7 @@
   }: {
     allItems: FormatItem[];
     thesaurusItem: FormatItem | undefined;
+    extraOverflowItems?: FormatItem[];
     formatTick: number;
     spineInert?: boolean;
     canUndo?: boolean;
@@ -59,7 +61,7 @@
 
   const fmtAvailWidth = $derived(fmtInnerWidth > 0 ? fmtInnerWidth : Math.max(0, mobile.viewportWidth - 12));
   const hasHistoryOverflow = $derived(!!onundo || !!onredo);
-  const split = $derived(splitFormatBarItems(allItems, thesaurusItem, fmtAvailWidth, hasHistoryOverflow));
+  const split = $derived(splitFormatBarItems(allItems, thesaurusItem, fmtAvailWidth, hasHistoryOverflow, extraOverflowItems));
   const hasOverflow = $derived(split.overflow.length > 0 || hasHistoryOverflow);
 
   function handleRun(item: FormatItem): void {

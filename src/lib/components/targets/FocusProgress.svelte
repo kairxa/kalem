@@ -1,17 +1,29 @@
 <script lang="ts">
+  import { t } from '../../i18n';
   import { project } from '../../stores/project.svelte';
   import { settings } from '../../stores/settings.svelte';
+  import { sprint } from '../../stores/sprint.svelte';
   import { stats } from '../../stores/stats.svelte';
 
-  const progress = $derived(stats.sessionProgress);
+  const activeSprint = $derived(sprint.status !== 'idle');
+  const progress = $derived(activeSprint ? sprint.progress : stats.sessionProgress);
+  const label = $derived.by(() => {
+    if (sprint.status === 'running') {
+      return t('sprint.focusRunning', { left: sprint.remainingLabel, delta: sprint.deltaLabel });
+    }
+    if (sprint.status === 'reached') {
+      return t('sprint.focusReached', { min: sprint.durationMin, delta: sprint.deltaLabel });
+    }
+    return stats.sessionText;
+  });
 </script>
 
-{#if settings.showTargets && project.info}
+{#if project.info && (settings.showTargets || activeSprint)}
   <div class="fprog" data-testid="focus-progress">
     {#if progress !== null}
       <div class="bar" aria-hidden="true" style:--p={progress}></div>
     {/if}
-    {stats.sessionText}
+    {label}
   </div>
 {/if}
 

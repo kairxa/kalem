@@ -652,23 +652,49 @@
   "show": "focus",
   "en": {
    "q": "How do I write without distractions?",
-   "a": "Turn on Focus mode. Only your scene stays on screen; press Esc or click the hint at the top left to return to the desk.",
-   "where": "Focus mode",
+   "a": "Turn on Focus mode. Only your scene stays on screen; press Esc or click the hint at the top left to return to the desk. Inside Focus mode, you can also turn on Focus Veil (Active line, Paragraph, or Full veil — hold Left Alt or the Peek button to glance back), turn on Typewriter scrolling (also in Settings › General › Writing), or start a timed writing sprint (also available from the session meter in Write).",
+   "where": "Focus mode · Veil & Sprint controls at top right · Settings › General › Writing",
    "keys": "Ctrl .",
    "android": {
-    "a": "While viewing a scene with the keyboard down, tap Focus mode in the bottom bar. Only your scene stays on screen. To leave focus mode, tap Return to the desk at the bottom left, or go Back. Back closes what's on top: a menu, a card, or a sheet, then focus mode. With nothing open, it puts Kalem in the background; your text is already saved.",
-    "where": "Write bottom bar (keyboard down): Focus mode; Return to the desk or Back",
+    "a": "While viewing a scene with the keyboard down, tap Focus mode in the bottom bar. Only your scene stays on screen. Inside Focus mode, use Veil (Active line, Paragraph, or Full veil — press and hold Peek to glance back), Typewriter scrolling, or the Sprint timer (also opened by tapping the session counter in Write). To leave focus mode, tap Return to the desk at the bottom left, or go Back. Back closes what's on top: a menu, a card, or a sheet, then focus mode. With nothing open, it puts Kalem in the background; your text is already saved.",
+    "where": "Write bottom bar (keyboard down): Focus mode; Focus bar: Veil, Peek, Sprint; Return to the desk or Back",
     "keys": ""
    }
   },
   "id": {
    "q": "Bagaimana cara menulis tanpa gangguan?",
-   "a": "Nyalakan Mode fokus. Hanya adeganmu yang tampil di layar; tekan Esc atau klik petunjuk di kiri atas untuk kembali ke meja.",
-   "where": "Mode fokus",
+   "a": "Nyalakan Mode fokus. Hanya adeganmu yang tampil di layar; tekan Esc atau klik petunjuk di kiri atas untuk kembali ke meja. Di dalam Mode fokus, kamu juga bisa menyalakan Tirai Fokus (Baris aktif, Paragraf, atau Tirai penuh — tahan Alt kiri atau tombol Intip untuk melihat sebentar), menyalakan Gulir mesin ketik (juga ada di Pengaturan › Umum › Menulis), atau memulai sprint menulis berwaktu (juga bisa dibuka dari meteran sesi di Tulis).",
+   "where": "Mode fokus · Kontrol Tirai & Sprint di kanan atas · Pengaturan › Umum › Menulis",
    "keys": "Ctrl .",
    "android": {
-    "a": "Saat membuka adegan dengan papan ketik tertutup, ketuk Mode fokus di bilah bawah. Hanya adeganmu yang tampil di layar. Untuk keluar dari mode fokus, ketuk Kembali ke meja di kiri bawah, atau pakai Kembali. Kembali menutup yang paling atas: menu, kartu, atau lembar, lalu mode fokus. Kalau tak ada yang terbuka, Kalem pindah ke latar belakang; tulisanmu sudah tersimpan.",
-    "where": "Bilah bawah Tulis (papan ketik tertutup): Mode fokus; Kembali ke meja atau Kembali",
+    "a": "Saat membuka adegan dengan papan ketik tertutup, ketuk Mode fokus di bilah bawah. Hanya adeganmu yang tampil di layar. Di dalam Mode fokus, pakai Tirai (Baris aktif, Paragraf, atau Tirai penuh — tekan dan tahan Intip untuk melihat sebentar), Gulir mesin ketik, atau timer Sprint (juga dibuka dengan mengetuk hitungan sesi di Tulis). Untuk keluar dari mode fokus, ketuk Kembali ke meja di kiri bawah, atau pakai Kembali. Kembali menutup yang paling atas: menu, kartu, atau lembar, lalu mode fokus. Kalau tak ada yang terbuka, Kalem pindah ke latar belakang; tulisanmu sudah tersimpan.",
+    "where": "Bilah bawah Tulis (papan ketik tertutup): Mode fokus; Bilah fokus: Tirai, Intip, Sprint; Kembali ke meja atau Kembali",
+    "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "quote-card",
+  "topic": 9,
+  "en": {
+   "q": "How do I save or share a quote card image?",
+   "a": "Select a passage in a prose scene, right-click it, and choose Make quote card… (or open Quick Switcher with Ctrl+P and run Make quote card…). Pick from sixteen stationery and painterly themes, choose Square, Portrait, or Wide, edit the passage or title if you like, and click Save PNG… or Copy image. Everything renders locally on your device.",
+   "where": "Right-click selected prose › Make quote card… · Quick Switcher (Ctrl+P)",
+   "keys": "",
+   "android": {
+    "a": "Select a passage in a prose scene, tap the overflow menu (⋯) in the formatting bar, and choose Make quote card…. Pick a theme and format, edit the passage or title if you like, and tap Share PNG to hand it to Android's share sheet. Everything renders locally on your device.",
+    "where": "Selected prose › Formatting bar › ⋯ › Make quote card…",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara membuat dan membagikan kartu kutipan?",
+   "a": "Pilih potongan kalimat di adegan prosa, klik kanan, lalu pilih Buat kartu kutipan… (atau buka Pengalih Cepat dengan Ctrl+P lalu jalankan Buat kartu kutipan…). Pilih salah satu dari enam belas tema kertas dan latar lukis, pilih format Persegi, Potret, atau Lebar, ubah kutipan atau judul bila perlu, lalu klik Simpan PNG… atau Salin gambar. Semuanya dirender lokal di perangkatmu.",
+   "where": "Klik kanan teks prosa terpilih › Buat kartu kutipan… · Pengalih Cepat (Ctrl+P)",
+   "keys": "",
+   "android": {
+    "a": "Pilih potongan kalimat di adegan prosa, ketuk menu lainnya (⋯) di bilah format, lalu pilih Buat kartu kutipan…. Pilih tema dan formatnya, ubah kutipan atau judul bila perlu, lalu ketuk Bagikan PNG ke lembar berbagi Android. Semuanya dirender lokal di perangkatmu.",
+    "where": "Teks prosa terpilih › Bilah format › ⋯ › Buat kartu kutipan…",
     "keys": ""
    }
   }

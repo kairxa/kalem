@@ -74,10 +74,17 @@
       { id: 'action:snapshot', title: t('snapshot.take'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}Shift+S` },
       { id: 'action:settings', title: t('settings.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel},` },
       { id: 'action:focus', title: t('focus.label'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}.` },
+      { id: 'action:veil', title: t('drafting.veilCommand'), subtitle: t('switcher.kind.command') },
+      { id: 'action:typewriter', title: t('drafting.typewriterCommand'), subtitle: t('switcher.kind.command') },
+      { id: 'action:sprint', title: t('sprint.command'), subtitle: t('switcher.kind.command') },
       { id: 'action:contents', title: t('binder.contents'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}\\` },
       { id: 'action:search', title: t('search.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}Shift+F` },
       { id: 'action:help', title: t('help.open'), subtitle: t('switcher.kind.command'), shortcut: 'F1' },
     ];
+    const activeNode = editorSession.activeId ? binder.find(editorSession.activeId) : null;
+    if (ui.view === 'write' && activeNode && !activeNode.inTrash && activeNode.node.kind === 'doc' && activeNode.node.doc_type !== 'comic') {
+      list.push({ id: 'action:quote-card', title: t('quoteCard.command'), subtitle: t('switcher.kind.command') });
+    }
     if (!isMobileOs() && !mobile.active) {
       list.push({ id: 'action:compile', title: t('compile.open'), subtitle: t('switcher.kind.command') });
     }
@@ -139,7 +146,13 @@
   async function execute(item: SwitcherItem) {
     onclose(false);
     await tick();
-    const keepFocus = item.kind === 'scene' || item.commandId === 'action:focus';
+    const keepFocus =
+      item.kind === 'scene' ||
+      item.commandId === 'action:focus' ||
+      item.commandId === 'action:veil' ||
+      item.commandId === 'action:typewriter' ||
+      item.commandId === 'action:sprint' ||
+      item.commandId === 'action:quote-card';
     if (ui.focus && !keepFocus) await onexitfocus();
 
     if (item.kind === 'scene') {

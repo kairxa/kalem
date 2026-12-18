@@ -14,9 +14,13 @@ import { acceptAll, acceptSuggestion, rejectAll, rejectSuggestion, suggestionAt,
 import { notesHere, runComment, runFootnote } from '../components/notes/run';
 import type { GlyphName } from '../components/format/glyphs';
 import { wordAtPos } from '../writing/word';
+import { extractQuoteText } from '../quoteCard/extract';
+import { editorMode } from './setup';
+import { editorSession } from '../stores/editorSession.svelte';
+import { ui } from '../stores/ui.svelte';
 
-export type FormatGroup = 'format' | 'insert' | 'review' | 'extension';
-const GROUPS: FormatGroup[] = ['format', 'insert', 'review', 'extension'];
+export type FormatGroup = 'format' | 'insert' | 'review' | 'share' | 'extension';
+const GROUPS: FormatGroup[] = ['format', 'insert', 'review', 'share', 'extension'];
 
 export interface FormatItem {
   id: string;
@@ -54,6 +58,19 @@ const hasWord = (state: EditorState): true | { note: string } => {
   const line = state.doc.lineAt(sel.from);
   if (sel.to > line.to) return { note: t('thesaurus.noWord') };
   return wordAtPos(line.text, sel.from - line.from, sel.to - line.from) ? true : { note: t('thesaurus.noWord') };
+};
+const quoteCardEnabled = (state: EditorState): true | { note: string } => {
+  if (editorMode.isComic(editorSession.activeId)) return { note: t('quoteCard.proseOnly') };
+  const sel = state.selection.main;
+  if (sel.empty) return { note: t('quoteCard.selectPassage') };
+  return extractQuoteText(state, sel.from, sel.to).length > 0 ? true : { note: t('quoteCard.selectPassage') };
+};
+const openQuoteCardFromView = (view: EditorView): boolean => {
+  const sel = view.state.selection.main;
+  const text = extractQuoteText(view.state, sel.from, sel.to);
+  if (!text) return false;
+  ui.openQuoteCard(text, view.contentDOM);
+  return true;
 };
 
 export const shown = (k: MessageKey | (() => string)): string => (typeof k === 'function' ? k() : t(k));
@@ -121,6 +138,17 @@ const BUILT_IN: FormatItem[] = [
   { id: 'reject', group: 'review', label: 'suggest.rejectOne', bubble: false, run: (view) => rejectSuggestion(view), enabled: atSuggestion, hideWhenOff: true },
   { id: 'accept-all', group: 'review', label: 'suggest.acceptAll', bubble: false, run: acceptAll, enabled: anySuggestion, hideWhenOff: true },
   { id: 'reject-all', group: 'review', label: 'suggest.rejectAll', bubble: false, run: rejectAll, enabled: anySuggestion, hideWhenOff: true },
+  {
+    id: 'quote-card',
+    group: 'share',
+    label: 'quoteCard.menuAction',
+    icon: 'quote',
+    bubble: false,
+    opens: true,
+    run: openQuoteCardFromView,
+    enabled: quoteCardEnabled,
+    hideWhenOff: true,
+  },
 ];
 
 let items: FormatItem[] = [...BUILT_IN];

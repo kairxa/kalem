@@ -69,9 +69,9 @@ describe('searchHelp', () => {
 });
 
 describe('the bundled entries', () => {
-  it('are 40, with unique slugs and topics 1–12', () => {
-    expect(entries).toHaveLength(40);
-    expect(new Set(entries.map((e) => e.slug)).size).toBe(40);
+  it('are 41, with unique slugs and topics 1–12', () => {
+    expect(entries).toHaveLength(41);
+    expect(new Set(entries.map((e) => e.slug)).size).toBe(41);
     for (const e of entries) expect(e.topic).toBeGreaterThanOrEqual(1);
     for (const e of entries) expect(e.topic).toBeLessThanOrEqual(12);
   });

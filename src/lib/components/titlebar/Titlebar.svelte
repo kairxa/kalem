@@ -171,6 +171,7 @@
       !!ui.templatePicker ||
       ui.compileOpen ||
       ui.publishOpen ||
+      ui.quoteCardOpen ||
       !!ui.confirm ||
       ui.importOpen ||
       clip.open ||

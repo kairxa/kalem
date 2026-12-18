@@ -1,4 +1,4 @@
-html:is([data-platform='android'], [data-platform='ios']) button:where(:not(.chip):not(.pill):not(.alias-ct):not(.alias-x):not([data-testid='sync-state']):not([data-testid='name-part-lock']):not([data-testid='settings-font-button']):not(.m-btn-ok):not(.m-draft-btn):not(.m-nkind):not(.m-nact):not(.m-inline-chip)),
+html:is([data-platform='android'], [data-platform='ios']) button:where(:not(.chip):not(.pill):not(.alias-ct):not(.alias-x):not([data-testid='sync-state']):not([data-testid='name-part-lock']):not([data-testid='settings-font-button']):not(.m-btn-ok):not(.m-draft-btn):not(.m-nkind):not(.m-nact):not(.m-inline-chip):not(.m-vswitch):not(.m-sess)),
 html:is([data-platform='android'], [data-platform='ios']) :is([role='tab'], [role='menuitem']),
 html:is([data-platform='android'], [data-platform='ios']) summary {
   min-height: 44px;

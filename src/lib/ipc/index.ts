@@ -372,7 +372,18 @@ export const IPC_LOG_CAP = 500;
 const REDACTED = '[redacted]';
 const SYNC_PRIVATE_FIELDS = ['password', 'currentPassword', 'newPassword', 'recoveryKey', 'code', 'label', 'root', 'folder', 'path'];
 
+const isQuoteCardCmd = (cmd: string) => cmd === 'quote_card_save' || cmd === 'quote_card_share';
+
+function redactQuoteCard(args: Record<string, unknown>): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...args };
+  if ('pngBase64' in next) next.pngBase64 = REDACTED;
+  if ('outPath' in next) next.outPath = REDACTED;
+  if ('fileName' in next) next.fileName = REDACTED;
+  return next;
+}
+
 const redact = (cmd: string, args?: Record<string, unknown>) => {
+  if (args && isQuoteCardCmd(cmd)) return redactQuoteCard(args);
   let out = args && 'key' in args ? { ...args, key: REDACTED } : args;
   if (out && cmd.startsWith('sync_')) {
     const next: Record<string, unknown> = { ...out };
@@ -403,7 +414,7 @@ function redactError(error: unknown): unknown {
 }
 
 function redactResult(cmd: string, result: unknown): unknown {
-  if (cmd === 'sync_kit' || cmd === 'sync_passphrase' || cmd === 'sync_most_synced') return REDACTED;
+  if (cmd === 'sync_kit' || cmd === 'sync_passphrase' || cmd === 'sync_most_synced' || isQuoteCardCmd(cmd)) return REDACTED;
   if (!result) return result;
   if (cmd === 'sync_books') {
     const reply = result as SyncBooks;
@@ -459,7 +470,7 @@ function logIpc(entry: IpcLogEntry): void {
   if (!import.meta.env.DEV && import.meta.env.MODE !== 'mock') return;
   entry.args = redact(entry.cmd, entry.args as Record<string, unknown> | undefined);
   entry.result = redactResult(entry.cmd, entry.result);
-  if (entry.cmd.startsWith('sync_') && entry.error !== undefined) entry.error = redactError(entry.error);
+  if ((entry.cmd.startsWith('sync_') || isQuoteCardCmd(entry.cmd)) && entry.error !== undefined) entry.error = redactError(entry.error);
   const log = (window.__kalemIpcLog ??= []);
   log.push(entry);
   if (log.length > IPC_LOG_CAP) log.splice(0, log.length - IPC_LOG_CAP);
@@ -787,6 +798,10 @@ export const ipc = {
     options: DrawingExportOptions,
   ) =>
     call<DrawingShareResult>('storyboard_share_drawing_page', { docId, blockIndex, options }),
+  quoteCardSave: (outPath: string, pngBase64: string) =>
+    call<string>('quote_card_save', { outPath, pngBase64 }),
+  quoteCardShare: (fileName: string, pngBase64: string) =>
+    call<string>('quote_card_share', { fileName, pngBase64 }),
 } as const;
 
 export function on<T>(name: string, cb: (payload: T) => void): Promise<UnlistenFn> {

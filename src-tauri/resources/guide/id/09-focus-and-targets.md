@@ -2,9 +2,15 @@
 
 Docs memenuhi layarmu dengan menu. Saat kamu hanya mau kata, nyalakan Mode fokus. Yang lain minggir, dan hanya adeganmu yang tinggal. Tekan Esc, atau klik petunjuk di kiri atas, untuk kembali ke meja kalau sudah selesai.
 
+Di dalam Mode fokus, ada dua alat opsional untuk membantumu terus maju. Nyalakan Tirai Fokus di kanan atas untuk mengaburkan tulisan sebelumnya secara lembut — menyisakan baris aktif, paragraf sekarang, atau tirai penuh. Tahan Alt kiri (atau klik Tahan untuk mengintip) kapan pun kamu mau menengok sebentar. Kalau kamu suka kursor tetap stabil di tengah layar, nyalakan Gulir mesin ketik dari jendela Tirai atau di Pengaturan › Umum › Menulis.
+
+Saat ingin menulis dengan batasan waktu, buka Sprint di kanan atas Mode fokus atau klik meteran sesi di Tulis. Pilih 10, 15, atau 25 menit (atau atur sendiri) lalu mulai menulis. Kalem menghitung mundur per menit tanpa bunyi alarm saat waktunya selesai.
+
 Target itu seperti janji yang lembut. Atur Target proyek untuk seluruh buku, Target sesi untuk hari ini, atau keduanya. Pilih menghitung Kata atau Karakter, dan pilih arti sesi: Sejak Kalem dibuka, atau Sejak tengah malam. Meter kecil menunjukkan progresmu sambil kamu menulis.
 
 Buka Pengaturan, masuk ke Umum, cari Target, lalu nyalakan Tampilkan target supaya meternya terlihat. Isi angka yang kamu mau, atau biarkan kosong kalau tanpa target. Kalem menghitung tulisanmu, dan tidak pernah mengomel.
+
+Kalau suatu saat kamu ingin menyimpan atau membagikan kutipan favorit sebagai gambar, pilih teksnya di adegan prosa, klik kanan, lalu pilih Buat kartu kutipan…. Semuanya dirender lokal di perangkatmu.
 
 Coba sekarang. Atur target sesi seratus kata, nyalakan Mode fokus, dan lihat meternya bergerak.
 

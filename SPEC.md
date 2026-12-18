@@ -151,7 +151,7 @@ Scrivener has no Linux build, looks dated, and has too many features. Kalem keep
   - Keep the repo private until dogfooding is done. Licence (decided 2026-10-31): GPL-3.0-or-later; the app is free to download (optional donations), and outside contributions come under a DCO sign-off (`CONTRIBUTING.md`), not a CLA: no commercial dual licence, which also keeps free open-source code signing (SignPath) possible.
 
 ## Deliberately left out (for now)
-- Scrivenings, split editor, typewriter scrolling.
+- Scrivenings, split editor.
 - Dictation, linguistic focus.
 - Deadline-based targets, text statistics, automatic zip backups (git covers most of this).
 - Scapple integration.

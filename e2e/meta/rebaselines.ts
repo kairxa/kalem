@@ -3473,11 +3473,24 @@ const SETTINGS_OVERHAUL_AND_COMIC_2026: RebaselineRecord = {
   },
 };
 
+const DRAFTING_COMFORT_31: RebaselineRecord = {
+  id: 'DRAFTING_COMFORT_31',
+  entries: {
+    [APP_DIR + 'focus.png']: 'Focus mode gains the top-right Veil and Sprint comfort triggers (kairxa/kalem#31)',
+    [APP_DIR + 'editor-menu.png']: 'Editor right-click menu gains the Make quote card… share item over a prose selection (kairxa/kalem#31)',
+    [APP_DIR + 'settings-writing.png']: 'Settings › Writing › Typing & files gains the opt-in Typewriter scrolling checkbox (kairxa/kalem#31)',
+    [APP_DIR + 'settings-writing-light.png']: 'Settings › Writing › Typing & files (light) gains the opt-in Typewriter scrolling checkbox (kairxa/kalem#31)',
+    [APP_DIR + 'settings-writing-marks.png']: 'Settings › Writing › Formatting marks shows the opt-in Typewriter scrolling checkbox beneath smart quotes (kairxa/kalem#31)',
+    [APP_DIR + 'settings-writing-marks-light.png']: 'Settings › Writing › Formatting marks (light) shows the opt-in Typewriter scrolling checkbox beneath smart quotes (kairxa/kalem#31)',
+    [APP_DIR + 'font-picker.png']: 'Settings › Writing font picker view shows the opt-in Typewriter scrolling checkbox beneath smart quotes (kairxa/kalem#31)',
+  },
+};
+
 export const REBASELINES: RebaselineRecord[] = [
   P2, M6A, M6B, M7A, M7B, M9B, RENAME, M10, ID_CASUAL, DOT, FONT, REVIEW, GRAIN, RETENTION, AI_TILE,
-  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS, BETA1_WAVE1_ALIGN, BETA1_WAVE3_MARKS_COPY, BETA1_WAVE4_DESIGN, STORYBOARD_020, STORYBOARD_CANVAS_020, BUTTON_RADIUS_21, UTSUWA_UX_2026, SETTINGS_OVERHAUL_AND_COMIC_2026,
+  COMMA, ITCH, ENDPOINT, GLASS_TABS, ALPHA2, UIUX, CUSTOM_KINDS, U345, DESK, LOOK, ROOMS, GUIDE, POLISH, A4_GEAR, GPL, HOLDER, EFF_WORDLIST, TITLEBAR, UI_BATCH, SETTINGS_POLISH, LANGUAGE_PACKS, CODEX_SLICE_1, DESIGN_POLISH_WAVE_1, DESIGN_POLISH_WAVE_2, TIMELINE_30, PLOT_49, SYNC_COMING_SOON_50, ABOUT_TRADEMARK, INDONESIAN_PACKS, BETA1_WAVE1_ALIGN, BETA1_WAVE3_MARKS_COPY, BETA1_WAVE4_DESIGN, STORYBOARD_020, STORYBOARD_CANVAS_020, BUTTON_RADIUS_21, UTSUWA_UX_2026, SETTINGS_OVERHAUL_AND_COMIC_2026, DRAFTING_COMFORT_31,
 ];
 
-export const CURRENT_REBASELINE_IDS = ['UTSUWA_UX_2026', 'SETTINGS_OVERHAUL_AND_COMIC_2026'];
+export const CURRENT_REBASELINE_IDS = ['UTSUWA_UX_2026', 'SETTINGS_OVERHAUL_AND_COMIC_2026', 'DRAFTING_COMFORT_31'];
 
-export const CURRENT_CHANGE_LABEL = 'Settings overhaul, Welcome/mobile book delete, and symmetric comic creation';
+export const CURRENT_CHANGE_LABEL = 'Drafting Comfort: Focus Veil, Typewriter scrolling, Timed Sprint, and Quote Card PNG export (#31)';

@@ -613,7 +613,7 @@ const MUTATING = new Set([
   'project_storyboard_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_drawing_folder', 'storyboard_export_drawing_page', 'storyboard_share_drawing_page', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'recent_remove', 'project_delete_preflight', 'project_delete_local', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_drawing_folder', 'storyboard_export_drawing_page', 'storyboard_share_drawing_page', 'quote_card_save', 'quote_card_share', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'recent_remove', 'project_delete_preflight', 'project_delete_local', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1800,6 +1800,10 @@ export class MockBackend {
           Number(a.blockIndex),
           a.options as DrawingExportOptions,
         );
+      case 'quote_card_save':
+        return this.quoteCardSave(s('outPath'), s('pngBase64'));
+      case 'quote_card_share':
+        return this.quoteCardShare(s('fileName'), s('pngBase64'));
       case 'plotlines_set':
         return this.plotlinesSet(a.plotlines as PlotlineDef[]);
       case 'plot_set':
@@ -3544,6 +3548,64 @@ export class MockBackend {
       existing: 0,
       skipped: 0,
     };
+  }
+
+  private validateQuoteCardPng(pngBase64: string): void {
+    const trimmed = pngBase64.trim();
+    if (!trimmed || trimmed.length > 22_369_624) throw err('invalid', 'quote card image is invalid');
+    let raw: string;
+    try {
+      raw = atob(trimmed);
+    } catch {
+      throw err('invalid', 'quote card base64 is invalid');
+    }
+    if (raw.length < 33 || raw.length > 16 * 1024 * 1024) throw err('invalid', 'quote card PNG is invalid');
+    const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    for (let i = 0; i < sig.length; i++) {
+      if (raw.charCodeAt(i) !== sig[i]) throw err('invalid', 'quote card must be a valid PNG');
+    }
+    const w =
+      ((raw.charCodeAt(16) << 24) |
+        (raw.charCodeAt(17) << 16) |
+        (raw.charCodeAt(18) << 8) |
+        raw.charCodeAt(19)) >>>
+      0;
+    const h =
+      ((raw.charCodeAt(20) << 24) |
+        (raw.charCodeAt(21) << 16) |
+        (raw.charCodeAt(22) << 8) |
+        raw.charCodeAt(23)) >>>
+      0;
+    const allowed =
+      (w === 1080 && h === 1080) ||
+      (w === 1080 && h === 1350) ||
+      (w === 1600 && h === 900);
+    if (!allowed) throw err('invalid', `unsupported quote card dimensions ${w}x${h}`);
+  }
+
+  private quoteCardSave(outPath: string, pngBase64: string): string {
+    this.validateQuoteCardPng(pngBase64);
+    const trimmed = outPath.trim();
+    if (!trimmed) throw err('invalid', 'output path is empty');
+    const extForced = !trimmed.toLowerCase().endsWith('.png');
+    const finalPath = extForced ? `${trimmed}.png` : trimmed;
+    const p = this.open;
+    if (p && (insideProject(trimmed, p.root) || insideProject(finalPath, p.root))) {
+      throw err('invalid', 'Cannot save inside a Kalem project folder');
+    }
+    if (extForced && this.hostFiles.has(finalPath)) {
+      throw err('already_exists', 'a file already exists at that path');
+    }
+    this.hostFiles.set(finalPath, { b64: pngBase64.trim(), large: false });
+    return finalPath;
+  }
+
+  private quoteCardShare(fileName: string, pngBase64: string): string {
+    this.validateQuoteCardPng(pngBase64);
+    const base = (fileName.split(/[\\/]/).pop() ?? '').replace(/\.png$/i, '').replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 64) || 'kalem-quote';
+    const safeName = `${base}.png`;
+    this.hostFiles.set(`share://${safeName}`, { b64: pngBase64.trim(), large: false });
+    return safeName;
   }
 
   private storyboardShareDrawingPage(

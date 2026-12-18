@@ -17,6 +17,7 @@
   import ConfirmSheet from './lib/components/ui/ConfirmSheet.svelte';
   import IconSprite from './lib/components/ui/IconSprite.svelte';
   import Toasts from './lib/components/ui/Toasts.svelte';
+  import DraftingHost from './lib/components/write/DraftingHost.svelte';
   import { editorView } from './lib/editor/codemirror';
   import { isImeKey } from './lib/editor/ime';
   import { imageDocId, setImageHost } from './lib/editor/extensions/images';
@@ -509,6 +510,7 @@
 
   onMount(() => {
     ui.modalOpen = modal;
+    ui.requestFocus = setFocus;
     ui.focusView = () => {
       giveKeysToView();
       if (document.activeElement === document.body) {
@@ -618,7 +620,7 @@
         </div>
       </nav>
     {/if}
-    <main class="desk" data-page inert={ui.switcherOpen || ui.settingsOpen || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (!!mobile.notYetView && !focus) || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard))}>
+    <main class="desk" data-page inert={ui.switcherOpen || ui.settingsOpen || ui.quoteCardOpen || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (!!mobile.notYetView && !focus) || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard))}>
       <Write visible={ui.view === 'write'} onExitFocus={() => void setFocus(false)} />
       {#if ui.view === 'corkboard' && project.info}
         <Corkboard />
@@ -740,6 +742,7 @@
     <mod.default open={ui.publishOpen} opener={publishOpener} onclose={() => { ui.publishOpen = false; publishOpener = null; }} />
   {:catch}{/await}
 {/if}
+<DraftingHost inert={modal()} onrestore={restoreOpener} />
 {#if smartShown}
   {#await loadSmartEditor() then mod}
     <mod.default opener={smartOpener} />

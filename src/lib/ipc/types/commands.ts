@@ -170,6 +170,8 @@ export const COMMANDS = [
   "storyboard_export_drawing_folder",
   "storyboard_export_drawing_page",
   "storyboard_share_drawing_page",
+  "quote_card_save",
+  "quote_card_share",
 ] as const;
 
 export type CommandName = (typeof COMMANDS)[number];

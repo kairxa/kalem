@@ -31,11 +31,13 @@
   import { formatHooks } from '../lib/editor/formatKeys';
   import { onViewUpdate } from '../lib/editor/viewUpdates';
   import { noteEdit } from '../lib/editor/noteSession';
+  import { isRecentProgrammaticEditorScroll } from '../lib/editor/extensions/typewriter';
   import { setSearchMarks } from '../lib/editor/extensions/searchMarks';
   import { setWritingTarget } from '../lib/editor/extensions/grammar';
   import { getLocale, t } from '../lib/i18n';
   import { binder } from '../lib/stores/binder.svelte';
   import { codex } from '../lib/stores/codex.svelte';
+  import { drafting } from '../lib/stores/drafting.svelte';
   import { editorSession } from '../lib/stores/editorSession.svelte';
   import { besideRoom, deskRoom, hasWideMargin, settingsSideWidth, TEXT_MIN } from '../lib/stores/media.svelte';
   import { hasAnyLiveDoc, isComicProject } from '../lib/stores/binderComic';
@@ -129,6 +131,15 @@
   $effect(() => {
     void activeId;
     editingTitle = false;
+  });
+
+  $effect(() => {
+    if (!ui.focus) return;
+    untrack(() => {
+      if (!editingTitle) return;
+      if (titleInputEl instanceof HTMLTextAreaElement) commitTitle(titleInputEl.value);
+      else editingTitle = false;
+    });
   });
 
   let titleRange: [number, number] | null = null;
@@ -235,6 +246,7 @@
   });
 
   function onScrollerScroll() {
+    if (isRecentProgrammaticEditorScroll()) return;
     if (mobile.active && performance.now() - mobile.imeScrollAt < 500) return;
     if (ui.thesaurusPopover) ui.thesaurusPopover = null;
     if (ui.grammarPopover) ui.grammarPopover = null;
@@ -388,6 +400,8 @@
   aria-hidden={!visible}
   data-testid="write-view"
   data-desk={desk}
+  data-veil={drafting.effectiveVeil ?? undefined}
+  data-typewriter={settings.typewriterScroll ? 'true' : undefined}
   bind:this={sectionEl}
   onkeydown={onDeskKeydown}
 >
@@ -1060,9 +1074,26 @@
       transform: translateY(4px);
     }
   }
+  .write[data-veil='paragraph'] :global(.cm-line.cm-focus-dim),
+  .write[data-veil='line'] :global(.cm-veil-blur) {
+    filter: blur(4.8px);
+    transition: filter 0.14s var(--ease);
+  }
+  .write[data-veil='full'] :global(.cm-line) {
+    filter: blur(6.2px);
+    transition: filter 0.14s var(--ease);
+  }
+  .write[data-typewriter='true'] :global(.cm-content) {
+    padding-top: 28vh;
+    padding-bottom: 50vh;
+  }
   @media (prefers-reduced-motion: reduce) {
-    :global(.settling) .textcol {
+    :global(.settling) .textcol,
+    .write[data-veil='paragraph'] :global(.cm-line.cm-focus-dim),
+    .write[data-veil='line'] :global(.cm-veil-blur),
+    .write[data-veil='full'] :global(.cm-line) {
       animation: none;
+      transition: none;
     }
   }
 </style>

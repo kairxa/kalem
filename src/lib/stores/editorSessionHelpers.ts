@@ -33,6 +33,16 @@ export interface DocEntry {
 
 export const fromDisk = Annotation.define<boolean>();
 
+type DocCountDeltaListener = (id: string, prev: Counts, next: Counts) => void;
+const docCountDeltaListeners = new Set<DocCountDeltaListener>();
+
+export function registerDocCountDeltaListener(fn: DocCountDeltaListener): () => void {
+  docCountDeltaListeners.add(fn);
+  return () => {
+    docCountDeltaListeners.delete(fn);
+  };
+}
+
 export const SAVE_HINT: Record<SaveError, MessageKey> = {
   locked: 'save.hint.locked',
   disk_full: 'save.hint.diskFull',
@@ -170,7 +180,12 @@ export function applyWrittenDoc(
   entry.hash = res.hash;
   setBase();
   entry.failures = 0;
+  const hit = binder.find(id);
+  const prevCounts = hit && !hit.inTrash && hit.node.kind === 'doc' ? { ...hit.node.counts } : null;
   binder.setCounts(id, res.counts);
+  if (prevCounts) {
+    for (const fn of docCountDeltaListeners) fn(id, prevCounts, res.counts);
+  }
   stats.refreshSoon();
   for (const fn of savedListeners) fn(id);
   if (entry.error) ui.dismissKey(`save:${id}`);

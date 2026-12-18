@@ -40,6 +40,7 @@ const GOOD = {
   'assets/PublishSettings-s.js': '<section data-testid="settings-publish">',
   'assets/PublishCompileCard-t.js': '<section data-testid="publish-compile-card">',
   'assets/QuickSwitcher-u.js': '<div data-testid="quick-switcher">',
+  'assets/QuoteCardModal-v.js': '<div data-testid="quote-card-modal">',
   'assets/pdf.worker.min-d.mjs': 'x',
   'pdfjs/standard_fonts/LiberationSans-Regular.ttf': 'f',
 };

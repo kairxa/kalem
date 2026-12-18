@@ -46,7 +46,15 @@ function hasOpenInlineEditor(): boolean {
 }
 
 function hasOpenUiPopover(): boolean {
-  return !!(ui.editorMenu || ui.linkPopover || ui.thesaurusPopover || ui.grammarPopover || ui.codexCreate);
+  return !!(
+    ui.editorMenu ||
+    ui.linkPopover ||
+    ui.thesaurusPopover ||
+    ui.grammarPopover ||
+    ui.codexCreate ||
+    ui.veilPopoverOpen ||
+    ui.sprintPopoverOpen
+  );
 }
 
 function hasOpenUiSheet(): boolean {
@@ -57,6 +65,7 @@ function hasOpenUiSheet(): boolean {
     ui.familyPanel ||
     ui.reportOpen ||
     ui.compileOpen ||
+    ui.quoteCardOpen ||
     ui.importOpen ||
     ui.templatePicker ||
     ui.snapshotOpen ||
@@ -154,6 +163,14 @@ function dismissUiPopover(): boolean {
     ui.codexKindSheet = null;
     return true;
   }
+  if (ui.veilPopoverOpen) {
+    ui.veilPopoverOpen = false;
+    return true;
+  }
+  if (ui.sprintPopoverOpen) {
+    ui.sprintPopoverOpen = false;
+    return true;
+  }
   return false;
 }
 
@@ -168,6 +185,10 @@ function dismissUiSheet(): boolean {
   }
   if (ui.compileOpen) {
     ui.compileOpen = false;
+    return true;
+  }
+  if (ui.quoteCardOpen) {
+    if (!escapeTo('[data-testid="quote-card-modal"]')) ui.closeQuoteCard();
     return true;
   }
   if (ui.importOpen) {

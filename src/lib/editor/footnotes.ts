@@ -80,7 +80,7 @@ function definitionPlace(state: EditorState, index: DialectIndex, refPos: number
 const INDENTED = /^(?: {4}|\t)/;
 const BLANK = /^[ \t]*$/;
 
-function continuationEnd(doc: Text, defTo: number): number {
+export function continuationEnd(doc: Text, defTo: number): number {
   let end = defTo;
   let n = doc.lineAt(defTo).number + 1;
   for (;;) {

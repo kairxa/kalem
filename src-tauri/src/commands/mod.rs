@@ -24,6 +24,7 @@ mod project;
 pub(crate) mod project_delete;
 #[cfg(feature = "publish")]
 mod publish;
+mod quote_card;
 pub(crate) mod report;
 mod research;
 mod revision;
@@ -269,6 +270,8 @@ commands![
     storyboard::storyboard_export_drawing_folder,
     storyboard::storyboard_export_drawing_page,
     storyboard::storyboard_share_drawing_page,
+    quote_card::quote_card_save,
+    quote_card::quote_card_share,
   ],
   ai: [
     ai::ai_overview,

@@ -24,6 +24,10 @@ export type SwitcherCommandId =
   | 'action:publish'
   | 'action:settings'
   | 'action:focus'
+  | 'action:veil'
+  | 'action:typewriter'
+  | 'action:sprint'
+  | 'action:quote-card'
   | 'action:contents'
   | 'action:search'
   | 'action:help';

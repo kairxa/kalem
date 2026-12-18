@@ -21,6 +21,7 @@ pub mod packs;
 pub mod platform;
 pub mod project;
 pub mod publish_model;
+pub mod quote_card;
 pub mod recent;
 pub mod report;
 pub mod research;

@@ -197,7 +197,21 @@
 
   const allItems = $derived(turned ? bubbleGroups().flat().filter((item) => item.group !== 'extension') : []);
   const thesaurusItem = $derived(turned ? formatItems().find((item) => item.id === 'thesaurus') : undefined);
-  const landItems = $derived(thesaurusItem ? [...allItems, thesaurusItem] : allItems);
+  const quoteCardItem = $derived.by(() => {
+    void formatTick;
+    if (!turned) return undefined;
+    const item = formatItems().find((i) => i.id === 'quote-card');
+    if (!item) return undefined;
+    const view = editorView();
+    if (!view || (item.enabled && item.enabled(view.state) !== true)) return undefined;
+    return item;
+  });
+  const extraOverflowItems = $derived(quoteCardItem ? [quoteCardItem] : []);
+  const landItems = $derived([
+    ...allItems,
+    ...(thesaurusItem ? [thesaurusItem] : []),
+    ...extraOverflowItems,
+  ]);
 
   function toggleMargin(): void {
     if (marginDisabled) return;
@@ -247,6 +261,7 @@
     <MobileFormatBar
       {allItems}
       {thesaurusItem}
+      {extraOverflowItems}
       {formatTick}
       {spineInert}
       {canUndo}

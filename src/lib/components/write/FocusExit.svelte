@@ -3,11 +3,15 @@
   import FocusProgress from '../targets/FocusProgress.svelte';
 
   let { onexit }: { onexit: () => void } = $props();
+  const loadComfortBar = () => import('./FocusComfortBar.svelte');
 </script>
 
 <button type="button" class="fhint" data-testid="focus-hint" onclick={onexit}>
   <kbd>{t('focus.exitKey')}</kbd>{t('focus.exitHint')}
 </button>
+{#await loadComfortBar() then mod}
+  <mod.default />
+{:catch}{/await}
 <div class="fprog-slot">
   <FocusProgress />
 </div>
