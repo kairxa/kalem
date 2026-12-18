@@ -252,7 +252,7 @@ fn hosted_smoke_twin() {
         meta(&fx.http, &fx.gov, fx.now)
             .expect("meta answers")
             .contract,
-        "0.15",
+        "0.17",
         "the contract pin holds"
     );
     let token_b = match fx.signin_here(Fx::LOGIN, &fx.auth, None) {

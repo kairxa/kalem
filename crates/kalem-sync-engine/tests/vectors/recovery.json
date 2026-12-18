@@ -1,6 +1,6 @@
 {
   "about": "CONTRACT \u00a78.1 recovery key: R (16 bytes) as 26 Crockford base32 characters with two leading zero bits, then 2 check characters (the first 10 bits of BLAKE3(R)), shown as 7 groups of 4 joined by \"-\". Cases have a `type`: encode or decode. README.md.",
-  "contract": "0.15",
+  "contract": "0.17",
   "cases": [
     {
       "type": "encode",

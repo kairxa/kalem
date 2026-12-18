@@ -1,5 +1,5 @@
 {
-  "contract": "0.15",
+  "contract": "0.17",
   "cadence": [
     {"id": "full", "counter": 1, "confirmed": 0, "parent": null, "full": true},
     {"id": "confirmation-49", "counter": 83, "confirmed": 48, "parent": 1, "full": false},

@@ -23,7 +23,7 @@ fn file(name: &str, text: &str) -> Value {
     let v: Value = serde_json::from_str(text).expect("valid vector JSON");
     assert_eq!(
         v.get("contract").and_then(Value::as_str),
-        Some("0.15"),
+        Some("0.17"),
         "{name}: contract"
     );
     v

@@ -1,6 +1,6 @@
 {
   "about": "CONTRACT \u00a78.1 master = Argon2id(utf8(NFC(password)), salt, m, t, p, version 0x13, 32 bytes). The first case is RFC 9106 \u00a75.3; the next use our settings (m = 65536 KiB, t = 3, p = 4, no secret, no AD) and chain from login and serverSalt to authKey and unlockKey. The `type: \"params\"` cases are parameter verdicts at the floor and the ceiling (\u00a73.2), with no Argon2 run: a client refuses the invalid ones without attempting them. README.md.",
-  "contract": "0.15",
+  "contract": "0.17",
   "cases": [
     {
       "name": "RFC 9106 \u00a75.3, Argon2id (with a secret and associated data, which Kalem never uses)",

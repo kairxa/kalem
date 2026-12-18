@@ -1,6 +1,6 @@
 {
   "about": "CONTRACT \u00a73.1 login_skel: skeleton(fold(login)), UTS #39 with Unicode 15.1 confusables.txt (skel_v 1). `collide` says whether the two skeletons are equal. README.md.",
-  "contract": "0.15",
+  "contract": "0.17",
   "cases": [
     {
       "name": "Latin a and Cyrillic \u0430",

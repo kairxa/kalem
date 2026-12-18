@@ -1,6 +1,6 @@
 {
   "about": "CONTRACT \u00a74.2 an object's hash: one part is the SHA-256 of the bytes; 2 or more parts give the SHA-256 of the parts' raw SHA-256 digests in order. `contractPartSize` false marks an illustrative part size; uploads use 16,777,216. README.md.",
-  "contract": "0.15",
+  "contract": "0.17",
   "cases": [
     {
       "name": "one part: the plain SHA-256",

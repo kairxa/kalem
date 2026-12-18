@@ -1,6 +1,6 @@
 {
   "about": "CONTRACT \u00a73.1 fold(s), Unicode 15.1. `fold` is null when the server answers 400 login_invalid; `username` is the same for a username, which also may not be 16 ASCII digits once U+0020 and U+002D are removed. README.md.",
-  "contract": "0.15",
+  "contract": "0.17",
   "cases": [
     {
       "name": "\u00df folds to ss",

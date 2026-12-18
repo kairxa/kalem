@@ -1,6 +1,6 @@
 {
   "about": "CONTRACT \u00a78.1 salt = derive(\"kalem-sync/v1 salt\", utf8(fold(login)) || 0x00 || serverSalt)[0..16]. Own storage (`own`: true) uses the empty string itself, not fold(\"\"), which is refused: its input is 0x00 || serverSalt. README.md.",
-  "contract": "0.15",
+  "contract": "0.17",
   "cases": [
     {
       "name": "a username",

@@ -1,6 +1,6 @@
 {
   "about": "CONTRACT \u00a78.1, every derive row: derive(ctx, input) is BLAKE3 derive_key with the context string, 32 bytes. `derive` is the full output and `output` the value (salt keeps the first 16 bytes). README.md.",
-  "contract": "0.15",
+  "contract": "0.17",
   "cases": [
     {
       "value": "salt",

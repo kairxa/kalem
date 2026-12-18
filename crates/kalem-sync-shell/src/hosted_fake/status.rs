@@ -76,7 +76,7 @@ fn hosted_meta_pin_and_426_recheck() {
         return;
     };
     let viewed = meta(&fx.http, &fx.gov, fx.now).expect("meta answers");
-    assert_eq!(viewed.contract, "0.15", "the contract pin holds");
+    assert_eq!(viewed.contract, "0.17", "the contract pin holds");
     assert!(meta_sizes_ok(&viewed), "the sizes match the compiled ones");
     assert_eq!(viewed.api, 1, "the api version crosses");
     assert_eq!(

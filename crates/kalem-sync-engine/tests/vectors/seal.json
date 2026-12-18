@@ -1,6 +1,6 @@
 {
   "about": "CONTRACT \u00a78.3 envelopes for every purpose, sealed with fixed keys and a fixed nonce prefix. `meta` and `payload` are the exact bytes sealed; `content` is what a deflated payload inflates to. README.md.",
-  "contract": "0.15",
+  "contract": "0.17",
   "cases": [
     {
       "id": "file-inline",

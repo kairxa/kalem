@@ -1,6 +1,6 @@
 {
   "about": "CONTRACT \u00a78.2 foldPath, oid, iid, and bid, and \u00a72 IDs: 16 bytes as 26 lowercase RFC 4648 base32 characters with exactly one spelling. Cases have a `type`: foldPath, oid, iid, bid, id, idDecode. README.md.",
-  "contract": "0.15",
+  "contract": "0.17",
   "cases": [
     {
       "type": "foldPath",

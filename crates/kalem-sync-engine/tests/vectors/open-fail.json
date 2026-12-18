@@ -1,6 +1,6 @@
 {
   "about": "CONTRACT \u00a78.3 must-fail objects (\u00a711 item 9 and the rest of the reader rules): edits of a seal.json case (`base`, `mutations`) or fresh seals of a bad plaintext (`p`). Each names the reference reader's reason. README.md.",
-  "contract": "0.15",
+  "contract": "0.17",
   "cases": [
     {
       "id": "tag-bit",

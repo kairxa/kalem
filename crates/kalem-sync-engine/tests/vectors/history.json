@@ -1,6 +1,6 @@
 {
   "about": "Authenticated History v2 and first-Thin reader behavior. Context describes the required object cut.",
-  "contract": "0.15",
+  "contract": "0.17",
   "cases": [
     {
       "id": "prior-full",

@@ -26,7 +26,7 @@ use super::live::{Action, Live};
 
 use super::staging_file::{Mode, SECRET_VAR, Secrets, resolve};
 
-const CONTRACT_PIN: &str = "0.15";
+const CONTRACT_PIN: &str = "0.17";
 
 struct Step {
     name: &'static str,
