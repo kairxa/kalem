@@ -83,6 +83,7 @@ function hasOpenMobileLayer(): boolean {
 function hasActiveBackView(): boolean {
   if (BACK_TO_WRITE_VIEWS.has(ui.view) || (ui.view === 'write' && ui.codexReturn)) return true;
   if (ui.view === 'write' && ui.comicReadExit) return true;
+  if (ui.view === 'write' && ui.comicScriptBack) return true;
   if (mobile.isCompact && mobile.hasSelection && ui.view === 'write') return true;
   return ui.focus;
 }
@@ -328,6 +329,10 @@ function dismissViewOrSelection(): boolean {
       view.dispatch({ selection: { anchor: head, head } });
     }
     mobile.hasSelection = false;
+    return true;
+  }
+  if (ui.view === 'write' && ui.comicScriptBack) {
+    ui.comicScriptBack();
     return true;
   }
   if (ui.focus) {

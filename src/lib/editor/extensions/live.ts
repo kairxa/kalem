@@ -5,7 +5,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { t } from '../../i18n';
 import { imeSafeDecorations } from '../ime';
 import { editorLocale } from '../locale';
-import { comicMode, ROUGH_DIRECTIVE_RE } from './comicMode';
+import { comicMode, isComicShotCueLink, ROUGH_DIRECTIVE_RE } from './comicMode';
 
 export type MarksMode = 'active-line' | 'never';
 export const marksMode = Facet.define<MarksMode, MarksMode>({ combine: (values) => values[0] ?? 'active-line' });
@@ -209,6 +209,7 @@ function visitHeaderMark(ctx: LiveCtx, node: SyntaxNode): void {
 }
 
 function visitLink(ctx: LiveCtx, node: SyntaxNode): void {
+  if (isComicShotCueLink(ctx.state, node)) return;
   if (!ctx.untouched(node)) {
     ctx.address(node);
     return;

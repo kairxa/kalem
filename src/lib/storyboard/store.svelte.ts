@@ -6,7 +6,6 @@ import type { ComicMetaPatch } from '../ipc/types/ComicMetaPatch';
 import type { RefreshDecision } from '../ipc/types/RefreshDecision';
 import type { RefreshScanPlan } from '../ipc/types/RefreshScanPlan';
 import type { UnusedRoughInfo } from '../ipc/types/UnusedRoughInfo';
-import { mobile } from '../mobile/hooks.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
 import { project } from '../stores/project.svelte';
 import { ui } from '../stores/ui.svelte';
@@ -104,7 +103,7 @@ class StoryboardStore {
     if (docChanged) {
       const forcedScript = ui.comicScriptIntent === docId;
       ui.comicScriptIntent = null;
-      this.mode = defaultComicMode(format, ui.focus, mobile.isCompact, forcedScript);
+      this.mode = defaultComicMode(format, ui.focus, forcedScript);
       this.previewReturnMode = this.mode;
       this.focusReturnMode = null;
       this.#focusReturnDocId = null;
@@ -137,10 +136,6 @@ class StoryboardStore {
       return;
     }
     if (next === 'storyboard') {
-      if (mobile.isCompact) {
-        this.mode = 'script';
-        return;
-      }
       if (this.mode !== 'storyboard') {
         this.#boardEnteredBlock = this.selectedBlock;
       }
@@ -182,9 +177,9 @@ class StoryboardStore {
     this.focusReturnMode = null;
     this.#focusReturnDocId = null;
     if (saved !== null) {
-      this.mode = this.activeFormat === 'webtoon' || mobile.isCompact ? 'script' : saved;
+      this.mode = this.activeFormat === 'webtoon' ? 'script' : saved;
     } else {
-      this.mode = defaultComicMode(this.activeFormat, false, mobile.isCompact, false);
+      this.mode = defaultComicMode(this.activeFormat, false, false);
     }
   }
 

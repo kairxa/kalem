@@ -847,8 +847,8 @@
    "where": "Welcome: Manga / Comic; Studio: Pages + Panel cards · Preview; Footer: Chapter notes → / Full script →",
    "keys": "Ctrl+Enter",
    "android": {
-    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details › Advanced. On phones and portrait tablets, write pages with ## Page and spreads with ## Spread in Script mode, use the collapsible companion strip to sketch, and tap Preview to swipe one page at a time in portrait on a phone (with a Left / Right / Spread badge) or facing spreads in landscape and on tablets, and open the Dialogue drawer. Turn a large Android tablet to landscape (and tap ← Pages if a chapter is already open) to use the side-by-side Pages Studio with live editable Panel cards.",
-    "where": "Welcome: Manga / Comic; Chapter bar: Script · Preview (landscape tablets: Pages + Panel cards)",
+    "a": "Start a new project with Manga / Comic, or switch a scene's Document type to Comic chapter in Margin › Details › Advanced. On phones and portrait tablets, manga and Western comic chapters open directly in Pages so you can pace the chapter visually: phones show single-column page cards with Page turn dividers, one-tap Sketch and Panels buttons, + Add page / + Blank, and a bottom sheet for panel edits and page order; portrait tablets show 2-up spreads with a slide-over Panels inspector. Switch between Pages and Script in the chapter bar (where the bottom bar adds + Page, + Panel, and Sketch p. N), open Layout or Chapter sheet from the chapter bar (or ⋯ on phones), and tap Preview to swipe page by page or across spreads. Webtoon chapters stay in Script mode.",
+    "where": "Welcome: Manga / Comic; Chapter bar: Pages | Script · Preview · ⋯ (Layout, Chapter sheet)",
     "keys": ""
    },
    "androidTopBar": {
@@ -862,8 +862,8 @@
    "where": "Beranda: Manga / Komik; Studio: Halaman + Kartu panel · Pratinjau; Bawah: Catatan bab → / Naskah lengkap →",
    "keys": "Ctrl+Enter",
    "android": {
-    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail › Lanjutan. Di ponsel dan tablet potret, tulis halaman dengan ## Page dan bentangan dengan ## Spread di mode Naskah, pakai bilah pendamping untuk menggambar sketsa, lalu ketuk Pratinjau untuk mengusap satu halaman sekaligus di ponsel potret (dengan tanda Kiri / Kanan / Bentangan) atau bentangan berpasangan di lanskap dan tablet, lalu buka laci Dialog. Putar tablet Android besar ke lanskap (lalu ketuk ← Halaman jika bab sudah terbuka) untuk memakai Studio Halaman berdampingan dengan kartu Panel yang bisa langsung disunting.",
-    "where": "Beranda: Manga / Komik; Bilah bab: Naskah · Pratinjau (tablet lanskap: Halaman + Kartu panel)",
+    "a": "Mulai proyek baru dengan Manga / Komik, atau ubah Jenis dokumen adegan ke Bab komik di Margin › Detail › Lanjutan. Di ponsel dan tablet potret, bab manga dan komik Barat langsung terbuka di tampilan Halaman agar kamu bisa mengatur ritme secara visual: ponsel menampilkan kartu satu kolom dengan pemisah Balik halaman, tombol Sketsa dan Panel sekali ketuk, + Tambah halaman / + Kosong, serta lembar bawah untuk menyunting panel dan urutan halaman; tablet potret menampilkan bentangan berpasangan dengan laci Panel geser. Beralih antara Halaman dan Naskah dari bilah bab (di Naskah tersedia tombol + Halaman, + Panel, dan Sketsa hal. N di bagian bawah), buka Tata letak atau Lembar bab dari bilah bab (atau ⋯ di ponsel), dan ketuk Pratinjau untuk mengusap tiap halaman atau bentangan. Bab Webtoon tetap di mode Naskah.",
+    "where": "Beranda: Manga / Komik; Bilah bab: Halaman | Naskah · Pratinjau · ⋯ (Tata letak, Lembar bab)",
     "keys": ""
    },
    "androidTopBar": {
@@ -881,8 +881,8 @@
    "where": "Studio / Preview: Edit sketch; Export: Export for drawing app…; Chapter bar ⋯: Refresh roughs",
    "keys": "P / E / B / K, 1–4, [ / ], L, G, D, ?, Ctrl+Enter",
    "android": {
-    "a": "On phones and portrait tablets, tap Sketch on any page or spread in Preview (or the collapsible companion strip in Script) to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Draft and Lines layers with opacity presets, Panel Box, straight or diagonal Gutter Knife, Guides, Dim paper, and a live editable Panels drawer). Turn a tablet to landscape (and tap ← Pages if a chapter is already open) to edit Panel cards beside facing spreads in the Pages Studio. Inside Sketch, tap ⋯ › Share page… to send a single layered PSD or transparent rough PNG to another drawing app. Rough links fold into compact thumbnails in Script until your cursor enters the line, and sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting whole-chapter drawing folders, and pruning unused roughs stay on your computer.",
-    "where": "Chapter bar: Preview › Sketch › ⋯ › Share page… (whole-chapter export and Refresh stay on your computer)",
+    "a": "On phones and portrait tablets, tap Sketch on any page card in Pages, tap Sketch p. N or a Rough sketch chip in Script, or tap Sketch in Preview to draw roughs with touch or stylus (automatic palm rejection in Pen mode, pinch zoom, Draft and Lines layers with opacity presets, Panel Box, straight or diagonal Gutter Knife, Guides, Dim paper, and a live editable Panels drawer). Tap a page card or Panels (N) to edit panel beats, dialogue, and page order in the Panels sheet. Inside Sketch, tap ⋯ › Share page… to send a single layered PSD or transparent rough PNG to another drawing app. Rough sketch links appear as tappable Rough sketch chips in Script until your cursor enters the line, and sketch-only edits appear under Whole project in History. Attaching external images, scanning a linked folder in Refresh roughs, exporting whole-chapter drawing folders, and pruning unused roughs stay on your computer.",
+    "where": "Pages card: Sketch / Panels; Script: Sketch p. N or Rough sketch chip; Sketch: ⋯ › Share page…",
     "keys": ""
    },
    "androidTopBar": {
@@ -896,8 +896,8 @@
    "where": "Studio / Pratinjau: Edit sketsa; Ekspor: Ekspor untuk aplikasi gambar…; Bilah bab ⋯: Segarkan sketsa",
    "keys": "P / E / B / K, 1–4, [ / ], L, G, D, ?, Ctrl+Enter",
    "android": {
-    "a": "Di ponsel dan tablet potret, ketuk Sketsa di halaman atau bentangan pada Pratinjau (atau bilah pendamping di Naskah) untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Draf dan Garis dengan pilihan opasitas, Kotak Panel, Pisau Parit lurus atau miring, Panduan, Redupkan kertas, serta laci Panel yang bisa langsung disunting). Putar tablet ke lanskap (lalu ketuk ← Halaman jika bab sudah terbuka) untuk menyunting kartu Panel di samping bentangan halaman pada Studio Halaman. Di dalam Sketsa, ketuk ⋯ › Bagikan halaman… untuk mengirim satu halaman PSD berlapis atau PNG lapisan sketsa transparan ke aplikasi gambar lain. Tautan sketsa terlipat menjadi pratinjau ringkas di Naskah sampai kursor masuk ke barisnya, dan perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, ekspor folder bab untuk aplikasi gambar, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
-    "where": "Bilah bab: Pratinjau › Sketsa › ⋯ › Bagikan halaman… (ekspor satu bab dan Segarkan tetap ada di komputermu)",
+    "a": "Di ponsel dan tablet potret, ketuk Sketsa di kartu halaman mana saja pada tampilan Halaman, ketuk Sketsa hal. N atau chip Sketsa kasar di Naskah, atau ketuk Sketsa di Pratinjau untuk menggambar sketsa kasar dengan jari atau stylus (penolakan telapak otomatis di mode Pena, cubit untuk perbesar, lapisan Draf dan Garis dengan pilihan opasitas, Kotak Panel, Pisau Parit lurus atau miring, Panduan, Redupkan kertas, serta laci Panel yang bisa langsung disunting). Ketuk kartu halaman atau Panel (N) untuk menyunting aksi panel, dialog, dan urutan halaman di lembar Panel. Di dalam Sketsa, ketuk ⋯ › Bagikan halaman… untuk mengirim satu halaman PSD berlapis atau PNG lapisan sketsa transparan ke aplikasi gambar lain. Tautan sketsa tampil sebagai chip Sketsa kasar yang bisa diketuk di Naskah sampai kursor masuk ke barisnya, dan perubahan khusus sketsa tercatat di Riwayat pada cakupan Seluruh proyek. Melampirkan gambar luar, memindai folder tertaut di Segarkan sketsa, ekspor folder bab untuk aplikasi gambar, dan membersihkan sketsa tak terpakai tetap ada di komputermu.",
+    "where": "Kartu Halaman: Sketsa / Panel; Naskah: Sketsa hal. N atau chip Sketsa kasar; Sketsa: ⋯ › Bagikan halaman…",
     "keys": ""
    },
    "androidTopBar": {
@@ -915,12 +915,12 @@
    "where": "Chapter bar: Export › Chapter sheet",
    "keys": "",
    "android": {
-    "a": "Tap Chapter sheet from the chapter bar and choose Lettering, Balloons, or Full script. Balloons outputs blank-line-separated paragraphs ready to paste into Clip Studio Paint's Story Editor or lettering tools, with optional SFX and Show as text. Tap Copy chapter or Copy page. Saving a .txt file stays on your computer.",
-    "where": "Chapter bar: Chapter sheet (saving .txt stays on your computer)"
+    "a": "Open Chapter sheet from the chapter bar (or ⋯ on phones) and choose Lettering, Balloons, or Full script. Balloons outputs blank-line-separated paragraphs ready to paste into Clip Studio Paint's Story Editor or lettering tools, with optional SFX and Show as text. Tap Copy chapter or Copy page. Saving a .txt file stays on your computer.",
+    "where": "Chapter bar (or ⋯ on phones): Chapter sheet (saving .txt stays on your computer)"
    },
    "androidTopBar": {
-    "a": "Tap Chapter sheet from the chapter bar and choose Lettering, Balloons, or Full script. Balloons outputs blank-line-separated paragraphs ready to paste into Clip Studio Paint's Story Editor or lettering tools, with optional SFX and Show as text. Tap Copy chapter or Copy page. Saving a .txt file stays on your computer.",
-    "where": "Chapter bar: Chapter sheet (saving .txt stays on your computer)"
+    "a": "Open Chapter sheet from the chapter bar (or ⋯ on phones) and choose Lettering, Balloons, or Full script. Balloons outputs blank-line-separated paragraphs ready to paste into Clip Studio Paint's Story Editor or lettering tools, with optional SFX and Show as text. Tap Copy chapter or Copy page. Saving a .txt file stays on your computer.",
+    "where": "Chapter bar (or ⋯ on phones): Chapter sheet (saving .txt stays on your computer)"
    }
   },
   "id": {
@@ -929,12 +929,12 @@
    "where": "Bilah bab: Ekspor › Lembar bab",
    "keys": "",
    "android": {
-    "a": "Ketuk Lembar bab dari bilah bab lalu pilih Teks balon, Balon siap tempel, atau Naskah lengkap. Mode Balon siap tempel menghasilkan paragraf terpisah baris kosong yang siap ditempel ke Story Editor Clip Studio Paint atau alat lettering lain, lengkap dengan pilihan Sertakan SFX dan Tampilkan sebagai teks. Ketuk Salin bab atau Salin halaman. Menyimpan file .txt tetap ada di komputermu.",
-    "where": "Bilah bab: Lembar bab (menyimpan .txt tetap ada di komputermu)"
+    "a": "Buka Lembar bab dari bilah bab (atau ⋯ di ponsel) lalu pilih Teks balon, Balon siap tempel, atau Naskah lengkap. Mode Balon siap tempel menghasilkan paragraf terpisah baris kosong yang siap ditempel ke Story Editor Clip Studio Paint atau alat lettering lain, lengkap dengan pilihan Sertakan SFX dan Tampilkan sebagai teks. Ketuk Salin bab atau Salin halaman. Menyimpan file .txt tetap ada di komputermu.",
+    "where": "Bilah bab (atau ⋯ di ponsel): Lembar bab (menyimpan .txt tetap ada di komputermu)"
    },
    "androidTopBar": {
-    "a": "Ketuk Lembar bab dari bilah bab lalu pilih Teks balon, Balon siap tempel, atau Naskah lengkap. Mode Balon siap tempel menghasilkan paragraf terpisah baris kosong yang siap ditempel ke Story Editor Clip Studio Paint atau alat lettering lain, lengkap dengan pilihan Sertakan SFX dan Tampilkan sebagai teks. Ketuk Salin bab atau Salin halaman. Menyimpan file .txt tetap ada di komputermu.",
-    "where": "Bilah bab: Lembar bab (menyimpan .txt tetap ada di komputermu)"
+    "a": "Buka Lembar bab dari bilah bab (atau ⋯ di ponsel) lalu pilih Teks balon, Balon siap tempel, atau Naskah lengkap. Mode Balon siap tempel menghasilkan paragraf terpisah baris kosong yang siap ditempel ke Story Editor Clip Studio Paint atau alat lettering lain, lengkap dengan pilihan Sertakan SFX dan Tampilkan sebagai teks. Ketuk Salin bab atau Salin halaman. Menyimpan file .txt tetap ada di komputermu.",
+    "where": "Bilah bab (atau ⋯ di ponsel): Lembar bab (menyimpan .txt tetap ada di komputermu)"
    }
   }
  },

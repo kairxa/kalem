@@ -158,6 +158,7 @@ class UiStore {
   comicScriptIntent = $state<string | null>(null);
   comicDialogClose = $state<(() => void) | null>(null);
   comicReadExit = $state<(() => void) | null>(null);
+  comicScriptBack = $state<(() => void) | null>(null);
   comicExitToScript: ((docId: string, opts?: { marginTab?: 'page' | 'notes' }) => 'exited' | 'already-script' | null) | null = null;
   comicFocusBoard: (() => boolean) | null = null;
   pendingComicBoardFocus = $state<string | null>(null);
@@ -436,6 +437,7 @@ class UiStore {
     this.codexKindSheet = null;
     this.fieldReveal = null;
     this.comicScriptIntent = null;
+    this.comicScriptBack = null;
     this.contentsSection = 'manuscript';
     this.contentsPin = null;
     this.narrowContentsOpen = false;

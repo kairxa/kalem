@@ -2,9 +2,9 @@ import type { Page } from '@playwright/test';
 
 import { expect } from '../fixtures';
 import { ipcMark, mock, waitForIpc } from '../helpers/ipc';
-import { openMobileComicScene, openMobileScene } from '../helpers/mobile';
+import { openMobileComicScene } from '../helpers/mobile';
 import { drawViewBoxStroke, findSketchRelPaths, readMockSketch, readPaperAspectParity, zoomAndPanSketch } from '../helpers/sketch';
-import { settled, ui } from '../helpers/ui';
+import { settled } from '../helpers/ui';
 import {
   assertBaseInvariants,
   createComicProject,
@@ -120,13 +120,8 @@ async function runTabletStep(
     await page.setViewportSize({ width: next.width, height: next.height });
     state.vp = next;
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', next.expectedForm);
-    if (next.expectedForm === 'tablet') {
-      await expect(page.getByTestId('storyboard-board')).toHaveCount(0);
-      await expect(ui(page).editor).toBeVisible();
-    } else {
-      const boardBtn = page.getByTestId('storyboard-mode-board');
-      if (await boardBtn.isVisible()) await boardBtn.click();
-      await expect(page.getByTestId('storyboard-board')).toBeVisible();
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+    if (next.expectedForm === 'tablet-land') {
       await expect(page.getByTestId('storyboard-inspector')).toBeVisible();
     }
     state.stats.rotations += 1;
@@ -405,6 +400,7 @@ async function runPhoneStep(
   }
   if (action === 'chapter-sheet') {
     await closePhoneSketchToScript(page);
+    await page.getByTestId('storyboard-more-btn').click();
     await page.getByTestId('storyboard-sheet-btn').click();
     await expect(page.getByTestId('chapter-sheet-dialog')).toBeVisible();
     await page.getByTestId('sheet-mode-balloons').click();
@@ -462,7 +458,7 @@ export async function runPhoneSketchMonkey(
   try {
     await page.setViewportSize({ width: state.vp.width, height: state.vp.height });
     await createComicProject(page, 'Phone Sketch Chaos', { android: true });
-    await openMobileScene(page, 'Chapter 1');
+    await openMobileComicScene(page, 'Chapter 1');
     await expect(page.getByTestId('storyboard-bar')).toBeVisible();
     await settled(page);
     record(0, `open phone comic vp=${state.vp.label}`);

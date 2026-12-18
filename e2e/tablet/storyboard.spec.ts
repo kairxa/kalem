@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { axe } from '../helpers/axe';
 import { ipcMark, mock, waitForIpc } from '../helpers/ipc';
-import { openMobileComicScene, openMobileScene } from '../helpers/mobile';
+import { openMobileComicScene } from '../helpers/mobile';
 import { ui } from '../helpers/ui';
 
 type MobileWindow = Window & {
@@ -29,24 +29,32 @@ async function createComicProject(page: Page, title: string): Promise<void> {
   await u.welcomeCreate.click();
 }
 
-test.describe('Tablet Storyboard parity (Portrait Script + Landscape Side-by-Side Comic Studio)', () => {
-  test('portrait tablet stays on Script + Companion + Read with desktop-only controls hidden and Back returning to Script', async ({ page }, testInfo) => {
+test.describe('Tablet Storyboard parity (Portrait Pages + Landscape Side-by-Side Comic Studio)', () => {
+  test('portrait tablet opens in Pages with 2-up spreads, slide-over Inspector, Layout, Script quick-insert, and Back', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'tablet', 'portrait tablet project only');
     await createComicProject(page, 'Tablet Portrait Ink');
-    const u = await openMobileScene(page, 'Chapter 1');
+    const u = await openMobileComicScene(page, 'Chapter 1');
 
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet');
     await expect(page.getByTestId('storyboard-bar')).toBeVisible();
-    await expect(page.getByTestId('storyboard-board')).toHaveCount(0);
-    await expect(page.getByTestId('storyboard-mode-board')).toHaveCount(0);
-    await expect(page.getByTestId('storyboard-layout-btn')).toHaveCount(0);
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+    await expect(page.getByTestId('storyboard-mode-board')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('storyboard-mode-script')).toBeVisible();
+    await expect(page.getByTestId('storyboard-layout-btn')).toBeVisible();
     await expect(page.getByTestId('storyboard-pdf-btn')).toHaveCount(0);
     await expect(page.getByTestId('storyboard-refresh-btn')).toHaveCount(0);
+    await expect(page.getByTestId('card-sketch-btn-0')).toBeVisible();
 
-    await page.getByTestId('companion-toggle').click();
-    await expect(page.getByTestId('companion-body')).toBeVisible();
-    await expect(page.getByTestId('companion-body')).not.toContainText('Drop rough');
-    await expect(page.getByTestId('companion-body').getByRole('button')).toHaveCount(0);
+    await page.getByTestId('storyboard-card-0').locator('.card-select').click();
+    await expect(page.getByTestId('storyboard-inspector')).toBeVisible();
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('storyboard-inspector')).toBeHidden();
+
+    await page.getByTestId('storyboard-mode-script').click();
+    await expect(u.editor).toBeVisible();
+    await expect(page.getByTestId('script-quick-insert')).toBeVisible();
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
 
     await page.getByTestId('storyboard-mode-read').click();
     await expect(page.getByTestId('storyboard-read')).toBeVisible();
@@ -55,7 +63,7 @@ test.describe('Tablet Storyboard parity (Portrait Script + Landscape Side-by-Sid
 
     expect(await pressBack(page)).toBe(true);
     await expect(page.getByTestId('storyboard-read')).toHaveCount(0);
-    await expect(u.editor).toBeVisible();
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
     expect(await axe(page)).toEqual([]);
   });
 
@@ -246,13 +254,16 @@ test.describe('Tablet Storyboard parity (Portrait Script + Landscape Side-by-Sid
 
     await page.setViewportSize({ width: 825, height: 1318 });
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet');
-    await expect(page.getByTestId('storyboard-board')).toHaveCount(0);
-    await expect(u.editor).toBeVisible();
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+
+    await page.setViewportSize({ width: 960, height: 600 });
+    await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet');
+    await expect(page.getByTestId('storyboard-board')).toBeVisible();
+    await expect(page.getByTestId('storyboard-inspector')).toBeVisible();
+    await expect(page.getByTestId('storyboard-drawer-toggle')).toBeHidden();
 
     await page.setViewportSize({ width: 1318, height: 825 });
     await expect(page.locator('html')).toHaveAttribute('data-mobile-form', 'tablet-land');
-    await expect(page.getByTestId('storyboard-mode-board')).toBeVisible();
-    await page.getByTestId('storyboard-mode-board').click();
     await expect(page.getByTestId('storyboard-board')).toBeVisible();
   });
 });

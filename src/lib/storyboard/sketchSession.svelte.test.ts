@@ -263,6 +263,74 @@ describe('SketchSession state machine', () => {
     session.dispose();
   });
 
+  it('refuses close when a newer stroke arrives during the final deferred recovery await', async () => {
+    const created = await ipc.storyboardSketchCreate('page', 'manga_b5');
+    const relLink = `../${created.rel_path}`;
+    const { docId, docPath } = await setupComicDoc(`## Page\n![rough](${relLink})\n\n### Panel\nA.\n`);
+    const session = new SketchSession();
+    await session.open({
+      docId,
+      docPath,
+      blockIndex: 0,
+      format: 'manga',
+      blockKind: 'page',
+      existingRoughRaw: relLink,
+      existingUnderlayRaw: null,
+    });
+
+    vi.spyOn(ipc, 'storyboardSketchSave').mockRejectedValue(
+      new KalemError('storyboard_sketch_save', 'io', 'disk full'),
+    );
+
+    let releaseRecovery!: () => void;
+    let rejectFinalRecovery!: () => void;
+    let recoveryCall = 0;
+    const realRecovery = ipc.storyboardSketchKeepRecovery.bind(ipc);
+    vi.spyOn(ipc, 'storyboardSketchKeepRecovery').mockImplementation((path, doc) => {
+      recoveryCall += 1;
+      if (recoveryCall === 1) {
+        return Promise.reject(new KalemError('storyboard_sketch_keep_recovery', 'io', 'busy'));
+      }
+      if (recoveryCall === 2) {
+        return new Promise((resolve, reject) => {
+          releaseRecovery = () => {
+            void realRecovery(path, doc).then(resolve, reject);
+          };
+        });
+      }
+      if (recoveryCall === 3 || recoveryCall === 4) {
+        return Promise.reject(new KalemError('storyboard_sketch_keep_recovery', 'io', 'disk full'));
+      }
+      if (recoveryCall === 5) {
+        return Promise.reject(new KalemError('storyboard_sketch_keep_recovery', 'io', 'disk full'));
+      }
+      if (recoveryCall === 6) {
+        return new Promise((_, reject) => {
+          rejectFinalRecovery = () => reject(new KalemError('storyboard_sketch_keep_recovery', 'io', 'disk full'));
+        });
+      }
+      return Promise.reject(new KalemError('storyboard_sketch_keep_recovery', 'io', 'disk full'));
+    });
+
+    session.commitCommand(makeStroke(120));
+    const closeRecovery = session.flush({ closing: true, allowDiscard: true });
+    await vi.waitFor(() => expect(recoveryCall).toBe(2));
+    session.commitCommand(makeStroke(240));
+    releaseRecovery();
+    expect(await closeRecovery).toBe(false);
+
+    expect(await session.flush({ closing: true, allowDiscard: true })).toBe(false);
+    expect(recoveryCall).toBe(4);
+
+    const closeDiscard = session.flush({ closing: true, allowDiscard: true });
+    await vi.waitFor(() => expect(recoveryCall).toBe(6));
+    session.commitCommand(makeStroke(360));
+    rejectFinalRecovery();
+    expect(await closeDiscard).toBe(false);
+
+    session.dispose();
+  });
+
   it('reloads cleanly on external ASSETS_CHANGED when clean and resolves .kalem/conflicts/ copy via combine', async () => {
     const { emit } = await import('@tauri-apps/api/event');
     const { events } = await import('../ipc');

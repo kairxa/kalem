@@ -1,106 +1,33 @@
-import { t } from '../i18n';
 import { editorSession } from '../stores/editorSession.svelte';
 import { project } from '../stores/project.svelte';
-import { ui } from '../stores/ui.svelte';
 import { parseStoryboard, type BlockKind, type PageBlock, type StoryboardDoc } from './index';
 import type { UpdateBlockOutcome } from './mutations';
 import {
   blockSiblingAnchor,
   buildUpdateLeadingNotesSpec,
   buildUpdatePanelSpec,
-  extractLeadingNotesText,
-  extractPanelBodyText,
   panelTextIssue,
-  type PanelTextIssue,
 } from './mutationsPanel';
+import {
+  anchorMatchesLive,
+  buildDraftEntry,
+  draftKey,
+  findFirstUnresolved,
+  findOrphanedDrafts,
+  isTailSlot,
+  issueMessageFor,
+  normalizeDraft,
+  readLivePart,
+  toastOnce,
+  toastUnresolvedDraft,
+  type PanelDraftEntry,
+  type PanelDraftKey,
+  type UnresolvedPanelDraft,
+} from './panelDraftHelpers';
 
-export type PanelDraftKey = number | 'leading';
-
-interface PanelDraftEntry {
-  docId: string;
-  blockIndex: number;
-  blockKind: BlockKind;
-  panelKey: PanelDraftKey;
-  siblingAnchor: string;
-  baseBody: string;
-  draft: string;
-  dirty: boolean;
-  stale: boolean;
-  anchorLost: boolean;
-  invalidReason: PanelTextIssue | null;
-  toastedIssue: PanelTextIssue | null;
-  onCommit?: () => void;
-}
+export { issueMessageFor, type PanelDraftEntry, type PanelDraftKey };
 
 const DEBOUNCE_MS = 300;
-
-function draftKey(docId: string, blockIndex: number, blockKind: BlockKind, panelKey: PanelDraftKey): string {
-  return `${docId}:${blockIndex}:${blockKind}:${panelKey}`;
-}
-
-export function issueMessageFor(issue: PanelTextIssue): string {
-  if (issue === 'block_header') return t('storyboard.errBodyBlockHeader');
-  if (issue === 'panel_header') return t('storyboard.errPanelHeader');
-  return t('storyboard.errBodyUnclosed');
-}
-
-function toastOnce(entry: PanelDraftEntry, issue: PanelTextIssue): void {
-  if (entry.toastedIssue === issue) return;
-  entry.toastedIssue = issue;
-  ui.toast(issueMessageFor(issue), 'warn');
-}
-
-function readLivePart(src: string, parsed: StoryboardDoc, blockIndex: number, panelKey: PanelDraftKey): string {
-  return panelKey === 'leading'
-    ? extractLeadingNotesText(src, parsed, blockIndex)
-    : extractPanelBodyText(src, parsed, blockIndex, panelKey);
-}
-
-function isTailSlot(parsed: StoryboardDoc, blockIndex: number, panelKey: PanelDraftKey): boolean {
-  const blk = parsed.blocks[blockIndex];
-  if (!blk || blockIndex !== parsed.blocks.length - 1) return false;
-  return panelKey === 'leading' ? blk.panels.length === 0 : panelKey === blk.panels.length - 1;
-}
-
-function anchorMatchesLive(entry: PanelDraftEntry, src: string, parsed: StoryboardDoc): boolean {
-  const blk = parsed.blocks[entry.blockIndex];
-  if (!blk || blk.kind !== entry.blockKind) return false;
-  if (typeof entry.panelKey === 'number' && !blk.panels[entry.panelKey]) return false;
-  return blockSiblingAnchor(src, parsed, entry.blockIndex, entry.panelKey) === entry.siblingAnchor;
-}
-
-function normalizeDraft(draft: string, panelKey: PanelDraftKey): string {
-  const lf = draft.replace(/\r\n|\r/g, '\n');
-  return panelKey === 'leading' ? lf.trimEnd() : lf.replace(/\n+$/, '');
-}
-
-function buildDraftEntry(
-  docId: string,
-  block: PageBlock,
-  panelKey: PanelDraftKey,
-  siblingAnchor: string,
-  baseBody: string,
-  draft: string,
-  dirty: boolean,
-  existing?: PanelDraftEntry,
-  onCommit?: () => void,
-): PanelDraftEntry {
-  return {
-    docId,
-    blockIndex: block.index,
-    blockKind: block.kind,
-    panelKey,
-    siblingAnchor,
-    baseBody,
-    draft,
-    dirty,
-    stale: dirty ? (existing?.stale ?? false) : false,
-    anchorLost: dirty ? (existing?.anchorLost ?? false) : false,
-    invalidReason: null,
-    toastedIssue: dirty ? (existing?.toastedIssue ?? null) : null,
-    onCommit: onCommit ?? existing?.onCommit,
-  };
-}
 
 class PanelDraftStore {
   version = $state(0);
@@ -272,7 +199,23 @@ class PanelDraftStore {
       const ok = await this.#commitEntry(k, false);
       if (!ok) allOk = false;
     }
-    return allOk;
+    return allOk && this.firstUnresolved(docId) === null;
+  }
+
+  firstUnresolved(docId: string, preferredBlockIndex?: number | null): UnresolvedPanelDraft | null {
+    this.#ensureSession();
+    void this.version;
+    return findFirstUnresolved(this.#entries.values(), docId, preferredBlockIndex);
+  }
+
+  orphanedFor(docId: string, parsed: StoryboardDoc, blockIndex?: number | null): PanelDraftEntry[] {
+    this.#ensureSession();
+    void this.version;
+    return findOrphanedDrafts(this.#entries.values(), docId, parsed, blockIndex);
+  }
+
+  toastUnresolved(u: UnresolvedPanelDraft): void {
+    toastUnresolvedDraft(u);
   }
 
   async keepMine(
@@ -390,6 +333,61 @@ class PanelDraftStore {
     }
   }
 
+  #applyCommitOutcome(
+    key: string,
+    live: PanelDraftEntry,
+    outcome: UpdateBlockOutcome | null,
+    draftSnap: string,
+    preSrc: string,
+    preParsed: StoryboardDoc,
+  ): boolean {
+    if (outcome === 'applied' || outcome === 'noop') {
+      const postSrc = editorSession.bodyOf(live.docId) ?? '';
+      const postParsed = parseStoryboard(postSrc);
+      const actualSaved = readLivePart(postSrc, postParsed, live.blockIndex, live.panelKey);
+      live.baseBody = actualSaved;
+      live.stale = false;
+      live.anchorLost = false;
+      live.blocked = false;
+      live.invalidReason = null;
+      live.toastedIssue = null;
+      this.#refreshSiblingAnchors(live.docId, live.blockIndex, live.blockKind, preSrc, preParsed, postSrc, postParsed);
+      if (live.draft === draftSnap) {
+        live.dirty = false;
+        if (this.#focusedKey !== key || live.draft === actualSaved) this.#entries.delete(key);
+      }
+      if (outcome === 'applied') live.onCommit?.();
+      this.version++;
+      return true;
+    }
+    if (outcome === 'invalid') {
+      const postSrc = editorSession.bodyOf(live.docId) ?? '';
+      const postParsed = parseStoryboard(postSrc);
+      const nextIssue =
+        panelTextIssue(live.draft, isTailSlot(postParsed, live.blockIndex, live.panelKey)) ?? 'unclosed_block';
+      live.invalidReason = nextIssue;
+      live.blocked = false;
+      toastOnce(live, nextIssue);
+      this.version++;
+      return false;
+    }
+    if (outcome === 'stale') {
+      const postSrc = editorSession.bodyOf(live.docId) ?? '';
+      const postParsed = parseStoryboard(postSrc);
+      live.stale = true;
+      live.blocked = false;
+      live.anchorLost = !anchorMatchesLive(live, postSrc, postParsed);
+      this.version++;
+      return false;
+    }
+    if (outcome === 'blocked') {
+      live.blocked = true;
+      this.version++;
+      return false;
+    }
+    return false;
+  }
+
   async #commitEntryNow(key: string, forceKeep: boolean): Promise<boolean> {
     const entry = this.#entries.get(key);
     if (!entry) return true;
@@ -428,45 +426,7 @@ class PanelDraftStore {
 
     const live = this.#entries.get(key);
     if (!live) return ok;
-    if (outcome === 'applied' || outcome === 'noop') {
-      const postSrc = editorSession.bodyOf(live.docId) ?? '';
-      const postParsed = parseStoryboard(postSrc);
-      const actualSaved = readLivePart(postSrc, postParsed, live.blockIndex, live.panelKey);
-      live.baseBody = actualSaved;
-      live.stale = false;
-      live.anchorLost = false;
-      live.invalidReason = null;
-      live.toastedIssue = null;
-      this.#refreshSiblingAnchors(live.docId, live.blockIndex, live.blockKind, preSrc, preParsed, postSrc, postParsed);
-      if (live.draft === draftSnap) {
-        live.dirty = false;
-        if (this.#focusedKey !== key || live.draft === actualSaved) {
-          this.#entries.delete(key);
-        }
-      }
-      if (outcome === 'applied') live.onCommit?.();
-      this.version++;
-      return true;
-    }
-    if (outcome === 'invalid') {
-      const postSrc = editorSession.bodyOf(live.docId) ?? '';
-      const postParsed = parseStoryboard(postSrc);
-      const nextIssue =
-        panelTextIssue(live.draft, isTailSlot(postParsed, live.blockIndex, live.panelKey)) ?? 'unclosed_block';
-      live.invalidReason = nextIssue;
-      toastOnce(live, nextIssue);
-      this.version++;
-      return false;
-    }
-    if (outcome === 'stale') {
-      const postSrc = editorSession.bodyOf(live.docId) ?? '';
-      const postParsed = parseStoryboard(postSrc);
-      live.stale = true;
-      live.anchorLost = !anchorMatchesLive(live, postSrc, postParsed);
-      this.version++;
-      return false;
-    }
-    return false;
+    return this.#applyCommitOutcome(key, live, outcome, draftSnap, preSrc, preParsed);
   }
 }
 

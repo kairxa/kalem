@@ -2,6 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import { Decoration, type DecorationSet, type EditorView } from '@codemirror/view';
 import type { Range } from '@codemirror/state';
 import { imeSafeDecorations } from '../ime';
+import { comicMode, isComicShotCueLink } from './comicMode';
 
 const MD_CLASSES: Record<string, string> = {
   ATXHeading1: 'cm-md-h1',
@@ -49,6 +50,9 @@ export function buildHighlight(view: EditorView): DecorationSet {
       from,
       to,
       enter(node) {
+        if (node.name === 'Link' && isComicShotCueLink(view.state, node.node)) {
+          return false;
+        }
         if (node.name === 'HardBreak') {
           if (view.state.sliceDoc(node.from, node.from + 1) === '\\') push(node.from, node.from + 1, 'cm-md-mark');
           return;
@@ -70,5 +74,9 @@ export function buildHighlight(view: EditorView): DecorationSet {
 }
 
 export const markdownHighlight = imeSafeDecorations(buildHighlight, {
-  needsRebuild: (u) => u.docChanged || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state),
+  needsRebuild: (u) =>
+    u.docChanged ||
+    u.viewportChanged ||
+    syntaxTree(u.startState) !== syntaxTree(u.state) ||
+    u.startState.facet(comicMode) !== u.state.facet(comicMode),
 });

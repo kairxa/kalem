@@ -189,6 +189,7 @@ export class SketchSession {
     this.#editGen++;
     this.dirty = true;
     this.capWarning = null;
+    this.#discardUntil = 0;
     this.renderRev++;
     this.#cancelTimer();
     this.#cancelAutosave = later('storyboard.sketchAutosave', AUTOSAVE_MS, () => {
@@ -228,20 +229,12 @@ export class SketchSession {
     return true;
   }
 
-  undo(): boolean {
-    return this.#stepHistory('undo');
-  }
-
-  redo(): boolean {
-    return this.#stepHistory('redo');
-  }
+  undo(): boolean { return this.#stepHistory('undo'); }
+  redo(): boolean { return this.#stepHistory('redo'); }
 
   #commitLayerPref(cmd: SketchCommand): void {
     if (!this.doc) return;
-    if (!this.#isUntouchedBlank()) {
-      this.commitCommand(cmd);
-      return;
-    }
+    if (!this.#isUntouchedBlank()) { this.commitCommand(cmd); return; }
     const next = this.#history.commit(this.doc, cmd);
     if (next) {
       this.doc = next;
@@ -463,6 +456,7 @@ export class SketchSession {
     const needed = this.#needsDocFlush;
     this.#needsDocFlush = false;
     await ops.flushLinkedMarkdownIfNeeded(this.#meta.docId, needed);
+    if (this.dirty) return false;
     this.#recoveredHash = null;
     this.#discardUntil = 0;
     return true;
@@ -477,8 +471,10 @@ export class SketchSession {
     if (this.dirty && !this.liveConflict) await this.#runSaveQueue();
     if (!this.dirty && !this.liveConflict && !this.errorMessage) return this.#settleCleanFlush();
 
+    const genBeforeRecovery = this.#editGen;
     const backed = await this.#backupRecovery();
     ops.toastRecoveryIfSaved(backed);
+    if (this.#editGen !== genBeforeRecovery) return false;
     if (this.relPath && (backed === 'already' || backed === 'saved')) return true;
     const verdict = ops.evaluateDiscardClose(opts, this.#discardUntil, DISCARD_WINDOW_MS);
     this.#discardUntil = verdict.nextDiscardUntil;

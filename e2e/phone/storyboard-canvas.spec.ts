@@ -4,7 +4,7 @@ import { expect, test } from '../fixtures';
 import { axe } from '../helpers/axe';
 import { MOCK_IMAGES } from '../helpers/images';
 import { mock } from '../helpers/ipc';
-import { openMobileScene, openMobileSettings } from '../helpers/mobile';
+import { openMobileComicScene, openMobileSettings } from '../helpers/mobile';
 import {
   attachSyntheticRough,
   drawViewBoxStroke,
@@ -39,7 +39,7 @@ test.describe('Phone 2.75x DPR Storyboard Canvas crosshair, swipe isolation, & A
     await u.welcomeTitle.fill('Phone Sketch');
     await mock.dialog(page, '/home/writer/kalem-projects');
     await u.welcomeCreate.click();
-    await openMobileScene(page, 'Chapter 1');
+    await openMobileComicScene(page, 'Chapter 1');
 
     await attachSyntheticRough(page, 'Chapter 1', 0, MOCK_IMAGES.lanterns.b64);
     await page.getByTestId('storyboard-mode-read').click();
@@ -195,7 +195,7 @@ test.describe('Phone 2.75x DPR Storyboard Canvas crosshair, swipe isolation, & A
     await u.welcomeTitle.fill('Compact Phone');
     await mock.dialog(page, '/home/writer/kalem-projects');
     await u.welcomeCreate.click();
-    await openMobileScene(page, 'Chapter 1');
+    await openMobileComicScene(page, 'Chapter 1');
 
     const checkTopBar = async () => {
       await page.getByTestId('storyboard-mode-read').click();

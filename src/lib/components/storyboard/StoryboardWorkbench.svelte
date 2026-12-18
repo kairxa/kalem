@@ -13,12 +13,15 @@
   import { codex } from '../../stores/codex.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
-  import { flushStoryboardDrafts, registerStoryboardDraftFlush } from '../../stores/sketchFlush';
+  import { registerStoryboardDraftFlush } from '../../stores/sketchFlush';
   import { ui } from '../../stores/ui.svelte';
   import { drawingExport } from '../../storyboard/drawingExport.svelte';
   import { layoutStoryboard, parseStoryboard, type SpreadLayout, type StoryboardDoc } from '../../storyboard/index';
   import { panelDrafts } from '../../storyboard/panelDrafts.svelte';
+  import { insertPageFromScript, insertPanelFromScript } from '../../storyboard/scriptInsert';
   import { storyboardStore, type SketchTarget } from '../../storyboard/store.svelte';
+  import { runGuardedStoryboardTransition } from '../../storyboard/transitions';
+  import Icon from '../ui/Icon.svelte';
   import ChapterSheetDialog from './ChapterSheetDialog.svelte';
   import ComicPdfDialog from './ComicPdfDialog.svelte';
   import DrawingExportDialog from './DrawingExportDialog.svelte';
@@ -40,11 +43,32 @@
   let { doc }: { doc: BinderNode } = $props();
   let SketchSheetComp = $state.raw<SketchSheetComponent | null>(null);
   let sketchBackHandler = $state.raw<(() => void) | null>(null);
+  let boardDrawerClose = $state.raw<(() => void) | null>(null);
+  let boardRevealInspector = $state.raw<((idx: number | null) => void) | null>(null);
   let companionExpanded = $state(false);
   let promptEl = $state<HTMLElement>();
   let promptOpener: HTMLElement | null = null;
   let caretTimer: ReturnType<typeof setTimeout> | null = null;
-  const phoneLandInlineRough = $derived(mobile.active && mobile.form === 'phone-land' && storyboardStore.mode === 'script');
+  const isCompactMobile = $derived(mobile.active && mobile.isCompact);
+  const isPhoneLand = $derived(mobile.active && mobile.form === 'phone-land');
+  const showQuickInsert = $derived(
+    isCompactMobile &&
+      storyboardStore.mode === 'script' &&
+      !ui.focus &&
+      !mobile.hasSelection &&
+      !(isPhoneLand && mobile.kbOpen),
+  );
+  const scriptReadOnly = $derived(Boolean(editorSession.isPaused));
+
+  function revealUnresolvedOnBoard(blockIndex: number | null): void {
+    if (blockIndex !== null) storyboardStore.selectedBlock = blockIndex;
+    if (storyboardStore.mode !== 'storyboard' && format !== 'webtoon') {
+      storyboardStore.setMode('storyboard');
+    }
+    void tick().then(() => {
+      boardRevealInspector?.(blockIndex);
+    });
+  }
 
   $effect(() => {
     if (storyboardStore.sketchPrompt) {
@@ -140,19 +164,22 @@
       return;
     }
     storyboardStore.pendingExport = null;
-    void (async () => {
-      await flushStoryboardDrafts();
-      if (!stillCurrent()) return;
-      if (req.kind === 'pdf') {
-        storyboardStore.pdfOpen = true;
-      } else if (req.kind === 'sheet') {
-        storyboardStore.sheetOpen = true;
-      } else if (!isMobileOs()) {
-        await editorSession.flush(curId, { force: true });
+    void runGuardedStoryboardTransition(
+      curId,
+      async () => {
         if (!stillCurrent()) return;
-        drawingExport.openDialog('chapter', null);
-      }
-    })();
+        if (req.kind === 'pdf') {
+          storyboardStore.pdfOpen = true;
+        } else if (req.kind === 'sheet') {
+          storyboardStore.sheetOpen = true;
+        } else if (!isMobileOs()) {
+          await editorSession.flush(curId, { force: true });
+          if (!stillCurrent()) return;
+          drawingExport.openDialog('chapter', null);
+        }
+      },
+      { onRevealUnresolved: revealUnresolvedOnBoard },
+    );
   });
 
   const defaults = $derived(project.info?.storyboard);
@@ -186,12 +213,19 @@
       for (const slot of row.slots) {
         if (slot.kind === 'block' && slot.block_index === selectedBlock.index) {
           return slot.folio_start === slot.folio_end
-            ? `p. ${slot.folio_start}`
-            : `pp. ${slot.folio_start}–${slot.folio_end}`;
+            ? t('storyboard.pageHeading', { folio: slot.folio_start })
+            : t('storyboard.spreadHeading', { start: slot.folio_start, end: slot.folio_end });
         }
       }
     }
     return '';
+  });
+  const canInsertPanel = $derived(Boolean(!scriptReadOnly && selectedBlock && selectedBlock.kind !== 'blank'));
+  const scriptSketchLabel = $derived.by(() => {
+    if (!selectedFolio) return selectedRoughIsSketch ? t('storyboard.editSketch') : t('storyboard.sketch');
+    return selectedRoughIsSketch
+      ? t('storyboard.editSketchPageFolio', { folio: selectedFolio })
+      : t('storyboard.sketchPageFolio', { folio: selectedFolio });
   });
 
   $effect(() => {
@@ -234,15 +268,13 @@
     return registerStoryboardDraftFlush(() => panelDrafts.flushDoc(id));
   });
 
+  let lastMobileForm = $state(mobile.form);
   $effect(() => {
-    if (!mobile.isCompact) return;
-    if (storyboardStore.layoutOpen) storyboardStore.layoutOpen = false;
-    if (storyboardStore.previewReturnMode === 'storyboard') {
-      storyboardStore.previewReturnMode = 'script';
-    }
-    if (storyboardStore.mode === 'storyboard') {
-      storyboardStore.exitToScriptSilent();
-    }
+    const curForm = mobile.form;
+    if (curForm === lastMobileForm) return;
+    lastMobileForm = curForm;
+    storyboardStore.layoutOpen = false;
+    storyboardStore.menuClose?.();
   });
 
   $effect(() => {
@@ -265,6 +297,8 @@
       close = storyboardStore.menuClose;
     } else if (storyboardStore.layoutOpen) {
       close = () => { storyboardStore.layoutOpen = false; };
+    } else if (boardDrawerClose !== null) {
+      close = boardDrawerClose;
     }
     ui.comicDialogClose = close;
     return () => {
@@ -281,6 +315,19 @@
       if (exit && ui.comicReadExit === exit) ui.comicReadExit = null;
     };
   });
+
+  $effect(() => {
+    const back =
+      isCompactMobile && format !== 'webtoon' && storyboardStore.mode === 'script' && !ui.focus
+        ? () => {
+            storyboardStore.setMode('storyboard');
+          }
+        : null;
+    ui.comicScriptBack = back;
+    return () => {
+      if (back && ui.comicScriptBack === back) ui.comicScriptBack = null;
+    };
+  });
 </script>
 
 {#if storyboardStore.mode !== 'read' && !ui.focus}
@@ -291,10 +338,8 @@
     {firstFolio}
     {pageTarget}
     totalPages={spreadLayout.page_count}
-    inlineRough={phoneLandInlineRough}
-    roughExpanded={companionExpanded && !mobile.kbOpen}
-    onToggleRough={phoneLandInlineRough ? () => (companionExpanded = !companionExpanded) : undefined}
-    onSketch={phoneLandInlineRough && selectedBlock && selectedBlock.kind !== 'blank'
+    {selectedFolio}
+    onSketch={selectedBlock && selectedBlock.kind !== 'blank'
       ? () =>
           storyboardStore.requestSketchForBlock(
             doc.id,
@@ -305,11 +350,12 @@
           )
       : null}
     sketchIsEdit={selectedRoughIsSketch}
+    onRevealUnresolved={revealUnresolvedOnBoard}
   />
 {/if}
 
 {#if storyboardStore.mode === 'script'}
-  {#if !ui.focus}
+  {#if !isCompactMobile && !ui.focus}
     <ScriptCompanion
       docId={doc.id}
       docPath={doc.path}
@@ -317,15 +363,65 @@
       block={selectedBlock}
       folioLabel={selectedFolio}
       bind:expanded={companionExpanded}
-      bodyOnly={phoneLandInlineRough}
     />
+  {/if}
+  {#if showQuickInsert}
+    <div class="sb-quick-insert" role="toolbar" aria-label={t('storyboard.modeScript')} data-testid="script-quick-insert">
+      <button
+        type="button"
+        class="qi-btn"
+        disabled={scriptReadOnly}
+        data-testid="script-insert-page"
+        onclick={() => void insertPageFromScript(doc.id)}
+      >{t('storyboard.insertPageShort')}</button>
+      <button
+        type="button"
+        class="qi-btn"
+        disabled={!canInsertPanel}
+        data-testid="script-insert-panel"
+        onclick={() => void insertPanelFromScript(doc.id)}
+      >{t('storyboard.insertPanelShort')}</button>
+      {#if selectedBlock && selectedBlock.kind !== 'blank'}
+        <button
+          type="button"
+          class="qi-btn is-sketch"
+          data-testid="script-bar-sketch"
+          onclick={() =>
+            void runGuardedStoryboardTransition(
+              doc.id,
+              () =>
+                storyboardStore.requestSketchForBlock(
+                  doc.id,
+                  doc.path,
+                  selectedBlock.index,
+                  format,
+                  selectedBlock.rough?.path ?? null,
+                ),
+              { onRevealUnresolved: revealUnresolvedOnBoard },
+            )
+          }
+        >
+          <Icon name="pen" size={13} />
+          <span>{scriptSketchLabel}</span>
+        </button>
+      {/if}
+    </div>
   {/if}
 {:else}
   <div class="sb-surface" data-testid="storyboard-surface">
     <h1 class="visually-hidden">{doc.title}</h1>
     {#if storyboardStore.mode === 'storyboard'}
       {#key doc.id}
-        <StoryboardBoard docId={doc.id} docPath={doc.path} {format} {body} {parsed} {spreadLayout} />
+        <StoryboardBoard
+          docId={doc.id}
+          docPath={doc.path}
+          {format}
+          {body}
+          {parsed}
+          {spreadLayout}
+          onregisterdrawerclose={(fn) => (boardDrawerClose = fn)}
+          onregisterreveal={(fn) => (boardRevealInspector = fn)}
+        />
       {/key}
     {:else}
       <StoryboardRead docId={doc.id} docPath={doc.path} {format} {parsed} {spreadLayout} />
@@ -457,6 +553,47 @@
     inset: auto;
     flex: 1 1 auto;
     min-height: 0;
+  }
+  .sb-quick-insert {
+    order: 2;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--line);
+    background: var(--bg-raise);
+    font-family: var(--sans);
+  }
+  .qi-btn {
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-btn);
+    background: var(--bg);
+    color: var(--ink);
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .qi-btn.is-sketch {
+    margin-left: auto;
+    border-color: color-mix(in oklch, var(--akari) 52%, var(--line));
+    background: color-mix(in oklch, var(--akari) 10%, var(--bg));
+  }
+  .qi-btn:disabled {
+    opacity: 0.42;
+    cursor: default;
+  }
+  .qi-btn:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .sb-surface {
     flex: 1 1 auto;

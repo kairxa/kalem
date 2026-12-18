@@ -408,10 +408,19 @@
     mobile.openCommentComposer(draft.quote, from, to, draft.docId, draft.kind, draft.draftId, draft.prefix, draft.suffix);
   }
 
-  function jumpTo(pos: number, id: string): void {
+  async function jumpTo(pos: number, id: string): Promise<void> {
     mobile.marginHighlightId = id;
+    const targetDoc = activeId;
+    if (targetDoc && ui.comicExitToScript) {
+      const switched = ui.revealComicScript(targetDoc);
+      if (switched === 'exited') {
+        await tick();
+        if (editorSession.activeId !== targetDoc) return;
+      }
+    }
     const view = editorView();
     if (!view) return;
+    view.requestMeasure();
     view.dispatch({ effects: setNoteFocus.of(id) });
     if (isLand) {
       view.dispatch({ effects: EditorView.scrollIntoView(Math.min(pos, view.state.doc.length), { y: 'center' }) });

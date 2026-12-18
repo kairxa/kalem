@@ -1,4 +1,5 @@
-import { Facet, StateField, type Extension, type Text, type Transaction } from '@codemirror/state';
+import { Facet, StateField, type EditorState, type Extension, type Text, type Transaction } from '@codemirror/state';
+import type { SyntaxNode } from '@lezer/common';
 import { resolveAsset } from '../../assets';
 
 export const comicMode = Facet.define<boolean, boolean>({
@@ -64,4 +65,62 @@ export function isRoughImageSpot(alt: string, src: string): boolean {
   }
   const resolved = resolveAsset('', src);
   return Boolean(resolved && resolved.startsWith('_assets/roughs/'));
+}
+
+const SHOT_CUE_TOKEN_RE = /^[a-z0-9_-]{1,24}$/;
+
+const SHOT_CUE_FORBIDDEN_ANCESTORS = new Set([
+  'CriticInsert',
+  'CriticDelete',
+  'CriticSubstitute',
+  'CriticComment',
+  'CriticHighlight',
+  'FencedCode',
+  'CodeBlock',
+  'HTMLBlock',
+  'CommentBlock',
+  'ATXHeading1',
+  'ATXHeading2',
+  'ATXHeading3',
+  'ATXHeading4',
+  'ATXHeading5',
+  'ATXHeading6',
+  'SetextHeading1',
+  'SetextHeading2',
+]);
+
+export function leadingShotCueRanges(lineText: string): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  let i = 0;
+  const len = lineText.length;
+  while (i < len && (lineText[i] === ' ' || lineText[i] === '\t')) i++;
+  while (i < len && lineText[i] === '[') {
+    const close = lineText.indexOf(']', i + 1);
+    if (close === -1) break;
+    const token = lineText.slice(i + 1, close);
+    const after = close + 1;
+    if (!SHOT_CUE_TOKEN_RE.test(token)) break;
+    if (after < len && lineText[after] !== ' ' && lineText[after] !== '\t') break;
+    out.push([i, after]);
+    i = after;
+    while (i < len && (lineText[i] === ' ' || lineText[i] === '\t')) i++;
+  }
+  return out;
+}
+
+export function isComicShotCueLink(state: EditorState, node: SyntaxNode): boolean {
+  if (!state.facet(comicMode) || node.name !== 'Link') return false;
+  if (node.getChild('URL') || node.getChild('LinkLabel')) return false;
+  if (node.getChildren('LinkMark').length !== 2) return false;
+  for (let p = node.parent; p; p = p.parent) {
+    if (SHOT_CUE_FORBIDDEN_ANCESTORS.has(p.name)) return false;
+  }
+  const line = state.doc.lineAt(node.from);
+  if (node.to > line.to) return false;
+  const relFrom = node.from - line.from;
+  const relTo = node.to - line.from;
+  for (const [a, b] of leadingShotCueRanges(line.text)) {
+    if (a === relFrom && b === relTo) return true;
+  }
+  return false;
 }

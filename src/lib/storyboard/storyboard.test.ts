@@ -311,16 +311,15 @@ describe('storyboard contract vectors', () => {
     expect(lf.slice(p2PanelPos, p2PanelPos + 9)).toBe('### Panel');
   });
 
-  it('defaults desktop and tablet-land manga/comic to Studio and keeps compact mobile/webtoon/focus/intent in Script', () => {
-    expect(defaultComicMode('manga', false, false, false)).toBe('storyboard');
-    expect(defaultComicMode('comic', false, false, false)).toBe('storyboard');
-    expect(defaultComicMode('webtoon', false, false, false)).toBe('script');
-    expect(defaultComicMode('manga', true, false, false)).toBe('script');
-    expect(defaultComicMode('manga', false, true, false)).toBe('script');
-    expect(defaultComicMode('manga', false, false, true)).toBe('script');
+  it('defaults manga/comic to Pages across desktop and mobile and keeps webtoon/focus/intent in Script', () => {
+    expect(defaultComicMode('manga', false, false)).toBe('storyboard');
+    expect(defaultComicMode('comic', false, false)).toBe('storyboard');
+    expect(defaultComicMode('webtoon', false, false)).toBe('script');
+    expect(defaultComicMode('manga', true, false)).toBe('script');
+    expect(defaultComicMode('manga', false, true)).toBe('script');
   });
 
-  it('routes StoryboardStore syncDoc and exitFocus by mobile.isCompact (tablet-land vs compact)', () => {
+  it('routes StoryboardStore syncDoc and exitFocus cleanly across tablet-land and compact mobile', () => {
     const prevActive = mobile.active;
     const prevForm = mobile.form;
     const parsed = parseStoryboard('## Page — P1\n### Panel\nA\n');
@@ -337,12 +336,14 @@ describe('storyboard contract vectors', () => {
       expect(storyboardStore.mode).toBe('storyboard');
 
       storyboardStore.enterFocus('t1');
-      mobile.form = 'tablet';
+      mobile.form = 'phone';
       storyboardStore.exitFocus('t1');
-      expect(storyboardStore.mode).toBe('script');
+      expect(storyboardStore.mode).toBe('storyboard');
 
-      storyboardStore.setMode('storyboard');
+      storyboardStore.setMode('script');
       expect(storyboardStore.mode).toBe('script');
+      storyboardStore.setMode('storyboard');
+      expect(storyboardStore.mode).toBe('storyboard');
     } finally {
       mobile.active = prevActive;
       mobile.form = prevForm;

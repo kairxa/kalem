@@ -1,10 +1,13 @@
 import { expect, test } from '../fixtures';
+import { MOCK_IMAGES } from '../helpers/images';
 import { mock } from '../helpers/ipc';
-import { openMobileSample, openMobileScene, openMobileSettings, openMobileView } from '../helpers/mobile';
+import { openMobileComicScene, openMobileSample, openMobileScene, openMobileSettings, openMobileView } from '../helpers/mobile';
+import { attachSyntheticRough } from '../helpers/sketch';
 import { selectText, ui } from '../helpers/ui';
 
 type MobileWindow = Window & {
   __kalemOnImeInset?: (imePx: number, nativeResized?: boolean, fullHeightDp?: number) => void;
+  __kalemAndroidBack?: { press: () => boolean };
 };
 
 test.describe('Mobile UX invariants (F1-F27)', () => {
@@ -275,7 +278,7 @@ test.describe('Mobile UX invariants (F1-F27)', () => {
     });
   });
 
-  test('phone Storyboard Preview shows single-page side badge and scoped dialogue drawer', async ({ page }) => {
+  test('phone Storyboard bar fits 320px in EN/ID and Preview shows single-page side badge and scoped dialogue drawer', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto('/');
     const u = ui(page);
@@ -283,8 +286,36 @@ test.describe('Mobile UX invariants (F1-F27)', () => {
     await u.welcomeTitle.fill('Single Page Phone');
     await mock.dialog(page, '/home/writer/kalem-projects');
     await u.welcomeCreate.click();
-    await openMobileScene(page, 'Chapter 1');
+    await openMobileComicScene(page, 'Chapter 1');
 
+    const checkBarFit = async (label: string) => {
+      const overflow = await page.evaluate(() => {
+        const bar = document.querySelector<HTMLElement>('[data-testid="storyboard-bar"]');
+        return bar ? bar.scrollWidth - bar.clientWidth : 0;
+      });
+      expect(overflow, `320px storyboard-bar fits without overflow (${label})`).toBeLessThanOrEqual(1);
+    };
+
+    await checkBarFit('en pages');
+    await page.getByTestId('storyboard-mode-script').click();
+    await checkBarFit('en script');
+
+    await openMobileSettings(page, 'general');
+    const idRadio = u.choice('language', 'id');
+    await idRadio.scrollIntoViewIfNeeded();
+    await idRadio.check();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'id');
+    await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press());
+    await expect(u.settingsSheet).toBeHidden();
+    if (await page.getByTestId('mobile-contents-scrim').isVisible()) {
+      await page.evaluate(() => (window as MobileWindow).__kalemAndroidBack?.press());
+      await expect(page.getByTestId('mobile-contents-scrim')).toBeHidden();
+    }
+    await checkBarFit('id script');
+    await page.getByTestId('storyboard-mode-board').click();
+    await checkBarFit('id pages');
+
+    await attachSyntheticRough(page, 'Chapter 1', 0, MOCK_IMAGES.lanterns.b64);
     await page.getByTestId('storyboard-mode-read').click();
     await expect(page.getByTestId('storyboard-read')).toBeVisible();
     await expect(page.getByTestId('read-page-0').getByTestId('read-side-badge')).toBeVisible();

@@ -2,6 +2,7 @@
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { t } from '../../i18n';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
+  import { mobile } from '../../mobile/hooks.svelte';
   import { isMobileOs } from '../../platform';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
@@ -33,7 +34,9 @@
   } from '../../storyboard/mutations';
   import { panelDrafts } from '../../storyboard/panelDrafts.svelte';
   import { remapReorderIndex, storyboardStore } from '../../storyboard/store.svelte';
+  import { runGuardedStoryboardTransition } from '../../storyboard/transitions';
   import Icon from '../ui/Icon.svelte';
+  import OrphanedPanelDrafts from './OrphanedPanelDrafts.svelte';
   import PanelNotesEditor from './PanelNotesEditor.svelte';
 
   let {
@@ -59,15 +62,17 @@
     onselect: (idx: number | null) => void;
     onfixblank: (idx: number) => void;
     onfixmove: (idx: number) => void;
-    onclose?: () => void;
+    onclose?: (opts?: { skipGuard?: boolean }) => void | Promise<boolean | void>;
   } = $props();
 
   const android = isMobileOs();
+  const isCompactMobile = $derived(mobile.active && mobile.isCompact);
   let labelDraft = $state('');
   let labelBase = $state<string | null>(null);
   let labelFocused = $state(false);
   let moreOpen = $state(false);
   let moreWrapEl = $state<HTMLDivElement>();
+  let moreBtnEl = $state<HTMLButtonElement>();
   let lastTargetKey = '';
   let lastSnap: TargetSnap | null = null;
   let lastRemapVersion = storyboardStore.heldDraftVersion;
@@ -235,8 +240,18 @@
       .then((ok) => {
         if (!ok && outcome === 'invalid') {
           ui.toast(t('storyboard.errBodyUnclosed'), 'warn');
+          return false;
         }
-        return ok;
+        if (!ok && outcome === 'stale') {
+          ui.toast(t('storyboard.errBodyChanged'), 'warn');
+          storyboardStore.deleteHeldDraft(docId, snapIdx, snapKind);
+          if (block && block.index === snapIdx && block.kind === snapKind) {
+            labelBase = block.label ?? null;
+            labelDraft = block.label ?? '';
+          }
+          return true;
+        }
+        return ok || outcome === 'noop';
       })
       .finally(() => {
         if (labelSaveInFlight === req) labelSaveInFlight = null;
@@ -245,45 +260,76 @@
     return req;
   }
 
+  function revealUnresolvedBlock(idx: number | null): void {
+    if (idx !== null) onselect(idx);
+  }
+
   async function toggleReveal(): Promise<void> {
     if (!block) return;
-    await panelDrafts.flushDoc(docId);
-    const ok = await runEdit((state) =>
-      buildUpdateBlockSpec(state, block.index, { hasReveal: !block.has_reveal }),
+    const idx = block.index;
+    const nextReveal = !block.has_reveal;
+    await runGuardedStoryboardTransition(
+      docId,
+      async () => {
+        const ok = await runEdit((state) =>
+          buildUpdateBlockSpec(state, idx, { hasReveal: nextReveal }),
+        );
+        if (ok) panelDrafts.bumpForceSync();
+      },
+      { onRevealUnresolved: revealUnresolvedBlock },
     );
-    if (ok) panelDrafts.bumpForceSync();
   }
 
   async function selectPage(idx: number): Promise<void> {
-    await panelDrafts.flushDoc(docId);
-    onselect(idx);
+    await runGuardedStoryboardTransition(
+      docId,
+      () => onselect(idx),
+      { onRevealUnresolved: revealUnresolvedBlock },
+    );
   }
 
   async function openSketch(): Promise<void> {
     if (!block || block.kind === 'blank') return;
-    await panelDrafts.flushDoc(docId);
-    storyboardStore.requestSketchForBlock(
+    const idx = block.index;
+    const roughPath = block.rough?.path ?? null;
+    await runGuardedStoryboardTransition(
       docId,
-      docPath,
-      block.index,
-      format,
-      block.rough?.path ?? null,
+      () => {
+        storyboardStore.requestSketchForBlock(docId, docPath, idx, format, roughPath);
+      },
+      { onRevealUnresolved: revealUnresolvedBlock },
     );
   }
 
   async function openChapterNotes(): Promise<void> {
-    await panelDrafts.flushDoc(docId);
-    ui.revealComicScript(docId, 'notes');
-    await tick();
-    const syn = document.querySelector<HTMLElement>('[data-testid="inspector-synopsis"]');
-    if (syn) syn.focus();
-    else editorSession.focus();
+    await runGuardedStoryboardTransition(
+      docId,
+      async () => {
+        if (isCompactMobile) {
+          if (onclose) await onclose({ skipGuard: true });
+          mobile.openMargin();
+          return;
+        }
+        ui.revealComicScript(docId, 'notes');
+        await tick();
+        const syn = document.querySelector<HTMLElement>('[data-testid="inspector-synopsis"]');
+        if (syn) syn.focus();
+        else editorSession.focus();
+      },
+      { allowBlocked: true, onRevealUnresolved: revealUnresolvedBlock },
+    );
   }
 
   async function openFullScript(): Promise<void> {
-    await panelDrafts.flushDoc(docId);
-    if (block) await storyboardStore.jumpToScript(docId, block.index);
-    else storyboardStore.setMode('script');
+    const idx = block?.index ?? null;
+    await runGuardedStoryboardTransition(
+      docId,
+      async () => {
+        if (idx !== null) await storyboardStore.jumpToScript(docId, idx);
+        else storyboardStore.setMode('script');
+      },
+      { allowBlocked: true, onRevealUnresolved: revealUnresolvedBlock },
+    );
   }
 
   async function runWithRemap(
@@ -293,11 +339,16 @@
   ): Promise<void> {
     if (lastSnap) stashLabelDraft(lastSnap, labelDraft, labelBase);
     clearLabelTimer();
-    await panelDrafts.flushDoc(docId);
-    if (await edit()) {
-      storyboardStore.remapHeldDrafts(docId, remap);
-      onselect(nextIdx);
-    }
+    await runGuardedStoryboardTransition(
+      docId,
+      async () => {
+        if (await edit()) {
+          storyboardStore.remapHeldDrafts(docId, remap);
+          onselect(nextIdx);
+        }
+      },
+      { onRevealUnresolved: revealUnresolvedBlock },
+    );
   }
 
   async function moveBlock(delta: -1 | 1): Promise<void> {
@@ -335,10 +386,15 @@
   }
 
   async function executeMergeSpread(leadIdx: number, a: PageBlock, b: PageBlock): Promise<void> {
-    await panelDrafts.flushDoc(docId);
-    await runMergeSpreadAction(docId, docPath, format, leadIdx, a, b, runEdit, (nextIdx) => {
-      onselect(nextIdx);
-    });
+    await runGuardedStoryboardTransition(
+      docId,
+      async () => {
+        await runMergeSpreadAction(docId, docPath, format, leadIdx, a, b, runEdit, (nextIdx) => {
+          onselect(nextIdx);
+        });
+      },
+      { onRevealUnresolved: revealUnresolvedBlock },
+    );
   }
 
   async function mergeSpread(): Promise<void> {
@@ -355,25 +411,49 @@
 
   async function splitSpread(): Promise<void> {
     if (!block || block.kind !== 'spread') return;
-    await panelDrafts.flushDoc(docId);
-    await runSplitSpreadAction(docId, docPath, block, runEdit, (nextIdx) => {
-      onselect(nextIdx);
-    });
+    const targetBlock = block;
+    await runGuardedStoryboardTransition(
+      docId,
+      async () => {
+        await runSplitSpreadAction(docId, docPath, targetBlock, runEdit, (nextIdx) => {
+          onselect(nextIdx);
+        });
+      },
+      { onRevealUnresolved: revealUnresolvedBlock },
+    );
   }
 
   async function deletePage(): Promise<void> {
     if (!block) return;
     moreOpen = false;
-    await panelDrafts.flushDoc(docId);
-    await runDeletePageAction(docId, parsed.blocks.length, block.index, runEdit, (nextIdx) => {
-      onselect(nextIdx);
-    });
+    const targetIdx = block.index;
+    const blockCount = parsed.blocks.length;
+    await runGuardedStoryboardTransition(
+      docId,
+      async () => {
+        await runDeletePageAction(docId, blockCount, targetIdx, runEdit, (nextIdx) => {
+          onselect(nextIdx);
+        });
+      },
+      { onRevealUnresolved: revealUnresolvedBlock },
+    );
+  }
+
+  function onInspMenuKeydown(e: KeyboardEvent): void {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    moreOpen = false;
+    moreBtnEl?.focus();
   }
 </script>
 
 <aside class="sb-insp" aria-label={t('storyboard.selected')} data-testid="storyboard-inspector">
   {#if !block}
-    <p class="empty-msg">{t('storyboard.selectPrompt')}</p>
+    <div class="insp-body">
+      <OrphanedPanelDrafts {docId} {parsed} blockIndex={null} />
+      <p class="empty-msg">{t('storyboard.selectPrompt')}</p>
+    </div>
   {:else}
     <div class="insp-top">
       <div class="insp-row1">
@@ -423,7 +503,7 @@
               aria-label={t('storyboard.close')}
               title={t('storyboard.close')}
               data-testid="inspector-drawer-close"
-              onclick={onclose}
+              onclick={() => void onclose?.()}
             >×</button>
           {/if}
         </div>
@@ -454,6 +534,7 @@
           <button
             type="button"
             class="btn icon-only"
+            bind:this={moreBtnEl}
             aria-label={t('storyboard.moreActions')}
             title={t('storyboard.moreActions')}
             aria-haspopup="menu"
@@ -462,7 +543,7 @@
             onclick={() => (moreOpen = !moreOpen)}
           ><Icon name="more" size={14} /></button>
           {#if moreOpen}
-            <div class="insp-menu" role="menu" data-testid="inspector-more-menu">
+            <div class="insp-menu" role="menu" tabindex="-1" data-testid="inspector-more-menu" onkeydown={onInspMenuKeydown}>
               {#if !android && block.kind !== 'blank'}
                 <button
                   type="button"
@@ -542,6 +623,7 @@
     </div>
 
     <div class="insp-body">
+      <OrphanedPanelDrafts {docId} {parsed} blockIndex={block.index} />
       {#if isStraddle}
         <div class="straddle-box">
           <span>{t('storyboard.straddleWarn')}</span>
@@ -699,7 +781,7 @@
   .narrow-close {
     display: none;
   }
-  @container sb-wrap (max-width: 919px) {
+  @container sb-wrap (max-width: 911px) {
     .narrow-close {
       display: inline-flex;
     }

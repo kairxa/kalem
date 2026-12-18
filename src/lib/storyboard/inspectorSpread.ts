@@ -1,16 +1,22 @@
+import { undo } from '@codemirror/commands';
 import { resolveAsset } from '../assets';
+import { editorView } from '../editor/codemirror';
 import { t } from '../i18n';
 import { ipc } from '../ipc';
 import { open } from '../ipc/dialog';
 import type { ComicFormat } from '../ipc/types/ComicFormat';
+import { editorSession } from '../stores/editorSession.svelte';
+import { project } from '../stores/project.svelte';
 import { ui } from '../stores/ui.svelte';
-import type { PageBlock } from './index';
+import { parseStoryboard, type PageBlock } from './index';
 import {
+  blockMutationBlocked,
   buildDeleteBlockSpec,
   buildMergeSpreadSpec,
   buildSplitSpreadSpec,
 } from './mutations';
 import { resolveSplitRoughs } from './mutationsBlock';
+import { panelDrafts } from './panelDrafts.svelte';
 import { aspectForFormat, isSketchPath, isValidSketchRelPath } from './sketch';
 import { storyboardStore, toRelativeRoughLink } from './store.svelte';
 
@@ -41,6 +47,29 @@ export function promptMergePriorConflict(onConfirm: () => void): void {
   };
 }
 
+function preflightUnblocked(docId: string, targets: number[]): boolean {
+  const body = editorSession.bodyOf(docId) ?? '';
+  const blocked = blockMutationBlocked(parseStoryboard(body), targets);
+  if (blocked === 'conflict') ui.toast(t('storyboard.conflictNotice'), 'warn');
+  else if (blocked === 'unterminated') ui.toast(t('storyboard.unterminatedCommentNotice'), 'warn');
+  else if (blocked === 'critic') ui.toast(t('storyboard.criticBoundaryNotice'), 'warn');
+  return blocked === null;
+}
+
+async function revalidateBeforeStructuralEdit(
+  docId: string,
+  session: number,
+  openSeq: number,
+  preBody: string,
+): Promise<boolean> {
+  if (project.session !== session || editorSession.openSeq !== openSeq || editorSession.activeId !== docId) {
+    return false;
+  }
+  const flushed = await panelDrafts.flushDoc(docId);
+  if (!flushed || panelDrafts.firstUnresolved(docId) !== null) return false;
+  return (editorSession.bodyOf(docId) ?? '') === preBody;
+}
+
 export async function runMergeSpreadAction(
   docId: string,
   docPath: string,
@@ -51,10 +80,15 @@ export async function runMergeSpreadAction(
   runEdit: InspectorEditRunner,
   onDone: (nextIdx: number) => void,
 ): Promise<void> {
+  if (!preflightUnblocked(docId, [idx, idx + 1])) return;
+  const session = project.session;
+  const openSeq = editorSession.openSeq;
+  const preBody = editorSession.bodyOf(docId) ?? '';
   const aPath = a.rough?.path ?? null;
   const bPath = b.rough?.path ?? null;
   const seeded = await seedMergedSpreadSketch(docPath, format, aPath, bPath);
   if (!seeded.ok) return;
+  if (!(await revalidateBeforeStructuralEdit(docId, session, openSeq, preBody))) return;
   const ok = await runEdit(
     (state) =>
       buildMergeSpreadSpec(state, idx, {
@@ -80,11 +114,16 @@ export async function runSplitSpreadAction(
   onDone: (nextIdx: number) => void,
 ): Promise<void> {
   const idx = block.index;
+  if (!preflightUnblocked(docId, [idx])) return;
+  const session = project.session;
+  const openSeq = editorSession.openSeq;
+  const preBody = editorSession.bodyOf(docId) ?? '';
   const { p1Rough, p2Rough } = resolveSplitRoughs(block);
   const [p1Underlay, p2Underlay] = await Promise.all([
     readSketchUnderlayLink(docPath, p1Rough),
     readSketchUnderlayLink(docPath, p2Rough),
   ]);
+  if (!(await revalidateBeforeStructuralEdit(docId, session, openSeq, preBody))) return;
   if (await runEdit((state) => buildSplitSpreadSpec(state, idx, { p1Underlay, p2Underlay }))) {
     storyboardStore.remapHeldDrafts(docId, (i) => (i === idx ? null : i > idx ? i + 1 : i));
     onDone(idx);
@@ -98,11 +137,42 @@ export async function runDeletePageAction(
   runEdit: InspectorEditRunner,
   onDone: (nextIdx: number | null) => void,
 ): Promise<void> {
+  const session = project.session;
+  const openSeq = editorSession.openSeq;
   const nextIdx = blockCount <= 1 ? null : Math.max(0, Math.min(idx, blockCount - 2));
-  if (await runEdit((state) => buildDeleteBlockSpec(state, idx))) {
-    storyboardStore.remapHeldDrafts(docId, (i) => (i === idx ? null : i > idx ? i - 1 : i));
-    onDone(nextIdx);
-  }
+  if (!(await runEdit((state) => buildDeleteBlockSpec(state, idx)))) return;
+  const postView = editorView();
+  const postDeleteDoc = postView?.state.doc ?? null;
+  const revAfterDelete = editorSession.docRev;
+  storyboardStore.remapHeldDrafts(docId, (i) => (i === idx ? null : i > idx ? i - 1 : i));
+  onDone(nextIdx);
+  ui.toast(t('storyboard.pageRemoved'), 'info', {
+    action: {
+      label: t('storyboard.undoLayout'),
+      run: () => {
+        void (async () => {
+          if (project.session !== session || editorSession.openSeq !== openSeq || editorSession.activeId !== docId) {
+            return;
+          }
+          await panelDrafts.flushDoc(docId);
+          const view = editorView();
+          if (
+            !view ||
+            !postDeleteDoc ||
+            editorSession.docRev !== revAfterDelete ||
+            !view.state.doc.eq(postDeleteDoc)
+          ) {
+            ui.toast(t('storyboard.errBodyChanged'), 'warn');
+            return;
+          }
+          if (!undo(view)) return;
+          storyboardStore.remapHeldDrafts(docId, (i) => (i >= idx ? i + 1 : i));
+          panelDrafts.bumpForceSync();
+          onDone(idx);
+        })();
+      },
+    },
+  });
 }
 
 export function hasPreservedPriorConflict(a: PageBlock, b: PageBlock): boolean {

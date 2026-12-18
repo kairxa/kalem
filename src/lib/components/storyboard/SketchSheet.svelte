@@ -15,7 +15,9 @@
   import { fingerprintBlock, SketchSession } from '../../storyboard/sketchSession.svelte';
   import { handleSketchKeydown, stepSketchSize } from '../../storyboard/sketchShortcuts';
   import { storyboardStore, toRelativeRoughLink, type SketchTarget } from '../../storyboard/store.svelte';
+  import { checkSketchSheetDrafts } from '../../storyboard/transitions';
   import Icon, { type IconName } from '../ui/Icon.svelte';
+  import OrphanedPanelDrafts from './OrphanedPanelDrafts.svelte';
   import PanelNotesEditor from './PanelNotesEditor.svelte';
   import SketchCanvas, { type SketchTool } from './SketchCanvas.svelte';
   import SketchHelpPopover from './SketchHelpPopover.svelte';
@@ -234,58 +236,56 @@
     session.refreshBlockFingerprint(latest);
   }
 
-  async function requestClose(): Promise<boolean> {
+  async function redirectToDraftBlock(blockIndex: number): Promise<boolean> {
+    const ok = await session.flush({ closing: false });
+    if (!ok || session.dirty || session.hasBlockingConflict) return false;
+    storyboardStore.selectedBlock = blockIndex;
+    currentTarget = { docId: effectiveTarget.docId, docPath: effectiveTarget.docPath, blockIndex, format: effectiveTarget.format as ComicFormat };
+    canvasRef?.resetZoom();
+    return true;
+  }
+
+  async function guardDraftsBeforeLeave(allowBlocked: boolean): Promise<boolean> {
+    const guard = await checkSketchSheetDrafts(effectiveTarget.docId, effectiveTarget.blockIndex, allowBlocked);
+    if (guard.ok) return true;
+    if (guard.redirectBlockIndex !== null && !(await redirectToDraftBlock(guard.redirectBlockIndex))) return false;
+    scriptOpen = true;
+    return false;
+  }
+
+  async function requestClose(allowBlocked = false): Promise<boolean> {
     if (closingPromise) return closingPromise;
     closingPromise = (async () => {
-      await panelDrafts.flushDoc(effectiveTarget.docId);
+      if (!(await guardDraftsBeforeLeave(allowBlocked))) return false;
       const ok = await session.flush({ closing: true, allowDiscard: true });
-      if (!ok || session.hasBlockingConflict) {
-        return false;
-      }
+      if (!ok || session.hasBlockingConflict) return false;
       onclose();
       return true;
     })();
-    try {
-      return await closingPromise;
-    } finally {
-      closingPromise = null;
-    }
+    try { return await closingPromise; } finally { closingPromise = null; }
   }
 
   function unwindOrClose(): void {
     if (closePopovers()) return;
-    if (scriptOpen && window.innerWidth < 720) {
-      scriptOpen = false;
-      return;
-    }
+    if (scriptOpen && window.innerWidth < 720) { scriptOpen = false; return; }
     void requestClose();
   }
 
   async function navigateBlock(nextIndex: number | null): Promise<void> {
     if (nextIndex === null) return;
     closePopovers();
-    await panelDrafts.flushDoc(effectiveTarget.docId);
-    const ok = await session.flush({ closing: false });
-    if (!ok || session.hasBlockingConflict) return;
-    storyboardStore.selectedBlock = nextIndex;
-    currentTarget = {
-      docId: effectiveTarget.docId,
-      docPath: effectiveTarget.docPath,
-      blockIndex: nextIndex,
-      format: effectiveTarget.format as ComicFormat,
-    };
-    canvasRef?.resetZoom();
+    if (!(await guardDraftsBeforeLeave(false))) return;
+    await redirectToDraftBlock(nextIndex);
   }
 
   async function editScript(): Promise<void> {
-    if (await requestClose()) {
-      await storyboardStore.jumpToScript(effectiveTarget.docId, effectiveTarget.blockIndex);
-    }
+    if (await requestClose(true)) await storyboardStore.jumpToScript(effectiveTarget.docId, effectiveTarget.blockIndex);
   }
 
   const hasShareContent = $derived(
     Boolean(session.doc && (session.doc.strokes.length || session.doc.frames.length || session.doc.underlay)),
   );
+  const orphanedDrafts = $derived(panelDrafts.orphanedFor(effectiveTarget.docId, parsed, effectiveTarget.blockIndex));
 
   async function openDrawingHandoff(): Promise<void> {
     menuOpen = false;
@@ -757,7 +757,7 @@
       {/if}
     </div>
 
-    {#if scriptOpen && currentBlock && currentBlock.kind !== 'blank'}
+    {#if scriptOpen && ((currentBlock && currentBlock.kind !== 'blank') || orphanedDrafts.length > 0)}
       <aside class="sk-script" aria-label={t('storyboard.panels')} data-testid="sketch-script-panel">
         <div class="sk-script-head">
           <strong>{folioHeading}</strong>
@@ -769,14 +769,17 @@
           ><span>{t('storyboard.sheetFull')}</span><span aria-hidden="true">→</span></button>
         </div>
         <div class="sk-script-body">
-          <PanelNotesEditor
-            docId={effectiveTarget.docId}
-            {parsed}
-            block={currentBlock}
-            compact
-            oncommit={refreshFingerprintAfterPanelEdit}
-            onopenscript={() => void editScript()}
-          />
+          <OrphanedPanelDrafts docId={effectiveTarget.docId} {parsed} blockIndex={effectiveTarget.blockIndex} />
+          {#if currentBlock && currentBlock.kind !== 'blank'}
+            <PanelNotesEditor
+              docId={effectiveTarget.docId}
+              {parsed}
+              block={currentBlock}
+              compact
+              oncommit={refreshFingerprintAfterPanelEdit}
+              onopenscript={() => void editScript()}
+            />
+          {/if}
         </div>
       </aside>
     {/if}

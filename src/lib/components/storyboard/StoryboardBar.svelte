@@ -6,10 +6,10 @@
   import { mobile } from '../../mobile/hooks.svelte';
   import { isMobileOs } from '../../platform';
   import { editorSession } from '../../stores/editorSession.svelte';
-  import { flushStoryboardDrafts } from '../../stores/sketchFlush';
   import { publishHooks } from '../../publish/hooks';
   import { drawingExport } from '../../storyboard/drawingExport.svelte';
   import { storyboardStore, type StoryboardViewMode } from '../../storyboard/store.svelte';
+  import { runGuardedStoryboardTransition } from '../../storyboard/transitions';
   import Icon from '../ui/Icon.svelte';
   import LayoutPopover from './LayoutPopover.svelte';
 
@@ -20,11 +20,10 @@
     firstFolio,
     pageTarget,
     totalPages,
-    inlineRough = false,
-    roughExpanded = false,
-    onToggleRough,
-    onSketch,
+    selectedFolio = '',
+    onSketch = null,
     sketchIsEdit = false,
+    onRevealUnresolved,
   }: {
     docId: string;
     format: ComicFormat;
@@ -32,18 +31,22 @@
     firstFolio: number;
     pageTarget: number;
     totalPages: number;
-    inlineRough?: boolean;
-    roughExpanded?: boolean;
-    onToggleRough?: () => void;
+    selectedFolio?: string;
     onSketch?: (() => void) | null;
     sketchIsEdit?: boolean;
+    onRevealUnresolved?: (blockIndex: number | null) => void;
   } = $props();
 
   const android = isMobileOs();
-  const compactMobile = $derived(mobile.isCompact);
+  const isPhonePortrait = $derived(mobile.active && mobile.form === 'phone');
+  const isPhoneLand = $derived(mobile.active && mobile.form === 'phone-land');
+  const isTabletPortrait = $derived(mobile.active && mobile.form === 'tablet');
+  const isCompactMobile = $derived(mobile.active && mobile.isCompact);
   let exportOpen = $state(false);
   let moreOpen = $state(false);
   let barEl = $state<HTMLDivElement>();
+  let moreBtn = $state<HTMLButtonElement>();
+  let exportBtn = $state<HTMLButtonElement>();
 
   const formatShort = $derived(
     format === 'manga'
@@ -59,30 +62,65 @@
       : t('storyboard.pagesOnly', { count: totalPages }),
   );
 
+  const compactPageMeter = $derived(
+    pageTarget > 0 ? `${totalPages}/${pageTarget}` : `${totalPages}p`,
+  );
+  const compactDir = $derived(format === 'manga' ? 'RTL' : format === 'comic' ? 'LTR' : '');
+
+  const sketchFolioLabel = $derived.by(() => {
+    if (!selectedFolio) return sketchIsEdit ? t('storyboard.editSketch') : t('storyboard.sketch');
+    return sketchIsEdit
+      ? t('storyboard.editSketchPageFolio', { folio: selectedFolio })
+      : t('storyboard.sketchPageFolio', { folio: selectedFolio });
+  });
+
   function closeMenus(): void {
     exportOpen = false;
     moreOpen = false;
   }
 
+  function onMenuKeydown(e: KeyboardEvent, opener?: HTMLButtonElement): void {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeMenus();
+    opener?.focus();
+  }
+
   async function openPreview(): Promise<void> {
     closeMenus();
     storyboardStore.menuClose?.();
-    await flushStoryboardDrafts();
-    storyboardStore.enterPreview();
+    await runGuardedStoryboardTransition(docId, () => storyboardStore.enterPreview(), {
+      onRevealUnresolved,
+    });
   }
 
   async function openChapterSheet(): Promise<void> {
     closeMenus();
     storyboardStore.menuClose?.();
     storyboardStore.layoutOpen = false;
-    await flushStoryboardDrafts();
-    storyboardStore.sheetOpen = true;
+    await runGuardedStoryboardTransition(docId, () => {
+      storyboardStore.sheetOpen = true;
+    }, { onRevealUnresolved });
   }
 
   async function switchMode(next: StoryboardViewMode): Promise<void> {
     closeMenus();
-    await flushStoryboardDrafts();
-    storyboardStore.setMode(next);
+    if (next === storyboardStore.mode) return;
+    await runGuardedStoryboardTransition(docId, () => storyboardStore.setMode(next), {
+      allowBlocked: next === 'script',
+      onRevealUnresolved,
+    });
+  }
+
+  async function openBarSketch(): Promise<void> {
+    if (!onSketch) return;
+    closeMenus();
+    storyboardStore.menuClose?.();
+    storyboardStore.layoutOpen = false;
+    await runGuardedStoryboardTransition(docId, () => onSketch(), {
+      onRevealUnresolved,
+    });
   }
 
   async function openDrawingExport(): Promise<void> {
@@ -90,9 +128,10 @@
     closeMenus();
     storyboardStore.menuClose?.();
     storyboardStore.layoutOpen = false;
-    await flushStoryboardDrafts();
-    await editorSession.flush(docId, { force: true });
-    drawingExport.openDialog('chapter', storyboardStore.selectedBlock);
+    await runGuardedStoryboardTransition(docId, async () => {
+      await editorSession.flush(docId, { force: true });
+      drawingExport.openDialog('chapter', storyboardStore.selectedBlock);
+    }, { onRevealUnresolved });
   }
 
   $effect(() => {
@@ -107,6 +146,7 @@
   onMount(() => {
     const onDown = (e: PointerEvent) => {
       if (!exportOpen && !moreOpen && !storyboardStore.layoutOpen) return;
+      if (e.target instanceof Element && e.target.closest('[data-testid="storyboard-layout-popover"]')) return;
       if (barEl && e.target instanceof Node && barEl.contains(e.target)) return;
       closeMenus();
       storyboardStore.layoutOpen = false;
@@ -122,7 +162,30 @@
 
 <div class="sb-bar" role="toolbar" aria-label={t('storyboard.modePages')} data-testid="storyboard-bar" bind:this={barEl}>
   <div class="sb-left">
-    {#if !compactMobile && format !== 'webtoon'}
+    {#if isCompactMobile}
+      {#if format !== 'webtoon'}
+        <div class="sb-seg" role="group" aria-label={t('storyboard.viewMode')}>
+          <button
+            type="button"
+            class="sb-btn sb-seg-btn"
+            class:is-active={storyboardStore.mode === 'storyboard'}
+            aria-pressed={storyboardStore.mode === 'storyboard'}
+            data-testid="storyboard-mode-board"
+            onclick={() => void switchMode('storyboard')}
+          >{t('storyboard.modePages')}</button>
+          <button
+            type="button"
+            class="sb-btn sb-seg-btn"
+            class:is-active={storyboardStore.mode === 'script'}
+            aria-pressed={storyboardStore.mode === 'script'}
+            data-testid="storyboard-mode-script"
+            onclick={() => void switchMode('script')}
+          >{t('storyboard.modeScript')}</button>
+        </div>
+      {:else}
+        <span class="sb-quiet-mode" data-testid="storyboard-mode-script">{t('storyboard.modeScript')}</span>
+      {/if}
+    {:else if format !== 'webtoon'}
       {#if storyboardStore.mode === 'script'}
         <button
           type="button"
@@ -135,54 +198,61 @@
       <span class="sb-quiet-mode" data-testid="storyboard-mode-script">{t('storyboard.modeScript')}</span>
     {/if}
 
-    <div class="sb-meta" data-testid="storyboard-page-meter">
-      <span>{pageCountText}</span>
-      <span class="sb-sep" aria-hidden="true">·</span>
-      <span class="sb-fmt">{formatShort}</span>
-    </div>
+    {#if isPhonePortrait}
+      <button
+        type="button"
+        class="sb-meta sb-meta-btn"
+        aria-label={`${compactPageMeter}${compactDir ? ` · ${compactDir}` : ''} — ${t('storyboard.layout')}`}
+        title={t('storyboard.layout')}
+        data-testid="storyboard-page-meter"
+        onclick={() => {
+          closeMenus();
+          storyboardStore.layoutOpen = true;
+        }}
+      >
+        <span>{compactPageMeter}</span>
+        {#if compactDir}
+          <span class="sb-compact-dir">· {compactDir}</span>
+        {/if}
+      </button>
+    {:else}
+      <div class="sb-meta" data-testid="storyboard-page-meter">
+        <span>{pageCountText}</span>
+        <span class="sb-sep" aria-hidden="true">·</span>
+        <span class="sb-fmt">{formatShort}</span>
+      </div>
+    {/if}
   </div>
 
   <div class="sb-actions">
-    {#if inlineRough}
-      {#if onToggleRough}
-        <button
-          type="button"
-          class="sb-btn"
-          aria-expanded={roughExpanded}
-          data-testid="companion-toggle"
-          onclick={onToggleRough}
-        >
-          <span>{t('storyboard.roughToggle')}</span>
-          <Icon name="chev" size={11} class={roughExpanded ? 'sb-chev open' : 'sb-chev'} />
-        </button>
-      {/if}
-      {#if onSketch}
-        <button
-          type="button"
-          class="sb-btn sb-sketch-btn"
-          data-testid="companion-sketch-btn"
-          onclick={onSketch}
-        >
-          <Icon name="pen" size={12} />
-          <span>{sketchIsEdit ? t('storyboard.editSketch') : t('storyboard.sketch')}</span>
-        </button>
-      {/if}
+    {#if (isTabletPortrait || isPhoneLand) && storyboardStore.mode === 'script' && onSketch}
+      <button
+        type="button"
+        class="sb-btn sb-sketch-btn"
+        data-testid="storyboard-bar-sketch"
+        onclick={() => void openBarSketch()}
+      >
+        <Icon name="pen" size={12} />
+        <span>{sketchFolioLabel}</span>
+      </button>
     {/if}
+
     {#if format !== 'webtoon'}
       <button
         type="button"
         class="sb-btn sb-preview-btn"
+        aria-label={t('storyboard.modePreview')}
         data-testid="storyboard-mode-read"
         onclick={() => void openPreview()}
       >
         <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
           <path d="M3 2.2v7.6L9.8 6z" />
         </svg>
-        <span>{t('storyboard.modePreview')}</span>
+        <span class="sb-preview-lbl">{t('storyboard.modePreview')}</span>
       </button>
     {/if}
 
-    {#if !compactMobile}
+    {#if !isPhonePortrait && !isPhoneLand}
       <div class="pop-wrap">
         <button
           type="button"
@@ -203,6 +273,7 @@
             {firstSide}
             {firstFolio}
             {pageTarget}
+            {onRevealUnresolved}
             onclose={() => (storyboardStore.layoutOpen = false)}
           />
         {/if}
@@ -214,6 +285,7 @@
         <button
           type="button"
           class="sb-btn"
+          bind:this={exportBtn}
           data-testid="storyboard-export-btn"
           aria-haspopup="menu"
           aria-expanded={exportOpen}
@@ -226,7 +298,7 @@
           }}
         ><span>{t('storyboard.exportMenu')}</span><span class="caret" aria-hidden="true">▾</span></button>
         {#if exportOpen}
-          <div class="sb-menu" role="menu" data-testid="storyboard-export-menu">
+          <div class="sb-menu" role="menu" tabindex="-1" data-testid="storyboard-export-menu" onkeydown={(e) => onMenuKeydown(e, exportBtn)}>
             <button
               type="button"
               role="menuitem"
@@ -260,6 +332,7 @@
         <button
           type="button"
           class="sb-btn sb-icon-btn"
+          bind:this={moreBtn}
           aria-label={t('storyboard.moreActions')}
           title={t('storyboard.moreActions')}
           aria-haspopup="menu"
@@ -274,7 +347,7 @@
           }}
         ><Icon name="more" size={14} /></button>
         {#if moreOpen}
-          <div class="sb-menu" role="menu" data-testid="storyboard-more-menu">
+          <div class="sb-menu" role="menu" tabindex="-1" data-testid="storyboard-more-menu" onkeydown={(e) => onMenuKeydown(e, moreBtn)}>
             {#if format !== 'webtoon' && storyboardStore.mode !== 'script'}
               <button
                 type="button"
@@ -295,6 +368,66 @@
           </div>
         {/if}
       </div>
+    {:else if isPhonePortrait || isPhoneLand}
+      <div class="pop-wrap">
+        <button
+          type="button"
+          class="sb-btn sb-icon-btn sb-phone-more"
+          bind:this={moreBtn}
+          aria-label={t('storyboard.moreActions')}
+          title={t('storyboard.moreActions')}
+          aria-haspopup="menu"
+          aria-expanded={moreOpen}
+          data-testid="storyboard-more-btn"
+          onclick={() => {
+            const next = !moreOpen;
+            if (next) storyboardStore.menuClose?.();
+            closeMenus();
+            storyboardStore.layoutOpen = false;
+            moreOpen = next;
+          }}
+        ><Icon name="more" size={16} /></button>
+        {#if moreOpen}
+          <div class="sb-menu" role="menu" tabindex="-1" data-testid="storyboard-more-menu" onkeydown={(e) => onMenuKeydown(e, moreBtn)}>
+            {#if isPhonePortrait && storyboardStore.mode === 'script' && onSketch}
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="storyboard-bar-sketch"
+                onclick={() => void openBarSketch()}
+              >{sketchFolioLabel}</button>
+            {/if}
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="storyboard-layout-btn"
+              onclick={() => {
+                closeMenus();
+                storyboardStore.layoutOpen = true;
+              }}
+            >{t('storyboard.layout')}</button>
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="storyboard-sheet-btn"
+              onclick={() => void openChapterSheet()}
+            >{t('storyboard.chapterSheet')}</button>
+          </div>
+        {/if}
+        {#if storyboardStore.layoutOpen}
+          <LayoutPopover
+            {docId}
+            {format}
+            {firstSide}
+            {firstFolio}
+            {pageTarget}
+            modal={isPhonePortrait}
+            returnFocusEl={moreBtn}
+            {onRevealUnresolved}
+            onclose={() => (storyboardStore.layoutOpen = false)}
+          />
+        {/if}
+      </div>
     {:else}
       <button
         type="button"
@@ -302,7 +435,7 @@
         data-testid="storyboard-sheet-btn"
         onclick={() => void openChapterSheet()}
       >{t('storyboard.chapterSheet')}</button>
-      {#if !compactMobile && format !== 'webtoon' && storyboardStore.mode === 'storyboard'}
+      {#if !isCompactMobile && format !== 'webtoon' && storyboardStore.mode === 'storyboard'}
         <button
           type="button"
           class="sb-btn"
@@ -335,8 +468,41 @@
   .sb-left {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     min-width: 0;
+  }
+  .sb-seg {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-btn);
+    background: var(--bg);
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .sb-seg .sb-seg-btn {
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    padding: 4px 10px;
+    border-radius: calc(var(--radius-btn) - 2px);
+    font-weight: 500;
+  }
+  .sb-seg .sb-seg-btn:hover {
+    border-color: transparent;
+    color: var(--ink);
+  }
+  .sb-seg .sb-seg-btn.is-active {
+    background: color-mix(in oklch, var(--akari) 16%, var(--bg-raise));
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .sb-phone-more {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0;
   }
   .sb-back-btn {
     font-weight: 500;
@@ -349,11 +515,33 @@
   .sb-meta {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     color: var(--ink-3);
     font-size: 0.78rem;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+  .sb-meta-btn {
+    border: 0;
+    background: transparent;
+    padding: 4px 6px;
+    min-height: 44px;
+    border-radius: var(--radius-btn);
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sb-meta-btn:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .sb-compact-dir {
+    color: var(--ink-3);
+    letter-spacing: 0.02em;
+  }
+  @media (max-width: 345px) {
+    .sb-compact-dir {
+      display: none;
+    }
   }
   .sb-sep {
     opacity: 0.55;
@@ -447,6 +635,25 @@
     .sb-fmt,
     .sb-sep {
       display: none;
+    }
+  }
+  @media (max-width: 390px) {
+    .sb-preview-lbl {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+    .sb-preview-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      justify-content: center;
     }
   }
 </style>

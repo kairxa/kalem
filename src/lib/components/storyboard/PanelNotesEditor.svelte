@@ -101,7 +101,11 @@
     fn: (state: import('@codemirror/state').EditorState) => import('@codemirror/state').TransactionSpec | null,
   ): Promise<boolean> {
     if (blockedReason) return false;
-    if (!(await panelDrafts.flushDoc(docId))) return false;
+    if (!(await panelDrafts.flushDoc(docId))) {
+      const unresolved = panelDrafts.firstUnresolved(docId, block.index);
+      if (unresolved) panelDrafts.toastUnresolved(unresolved);
+      return false;
+    }
     const expected = project.session;
     const ok = await editorSession.edit(docId, fn, () => project.session === expected);
     if (ok) oncommit?.();

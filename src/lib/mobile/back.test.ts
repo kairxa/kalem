@@ -130,4 +130,28 @@ describe('Android Back hands sheets their own Escape', () => {
     expect(readExited).toBe(true);
     expect(isBackLayerOpen()).toBe(false);
   });
+
+  it('Android Back arms on ui.comicScriptBack and returns from Script to Pages after higher layers', () => {
+    ui.view = 'write';
+    let dialogClosed = false;
+    let scriptBacked = false;
+    ui.comicDialogClose = () => {
+      dialogClosed = true;
+      ui.comicDialogClose = null;
+    };
+    ui.comicScriptBack = () => {
+      scriptBacked = true;
+      ui.comicScriptBack = null;
+    };
+    expect(isBackLayerOpen()).toBe(true);
+    back.sync(isBackLayerOpen());
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(dialogClosed).toBe(true);
+    expect(scriptBacked).toBe(false);
+
+    expect(isBackLayerOpen()).toBe(true);
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(scriptBacked).toBe(true);
+    expect(isBackLayerOpen()).toBe(false);
+  });
 });

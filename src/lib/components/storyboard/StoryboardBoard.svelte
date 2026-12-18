@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { redo, undo } from '@codemirror/commands';
   import { t } from '../../i18n';
   import type { ComicFormat } from '../../ipc/types/ComicFormat';
+  import { mobile } from '../../mobile/hooks.svelte';
   import { isMobileOs } from '../../platform';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { project } from '../../stores/project.svelte';
@@ -20,9 +21,10 @@
     buildReorderBlockSpec,
     hasUnterminatedComment,
   } from '../../storyboard/mutations';
-  import { panelDrafts } from '../../storyboard/panelDrafts.svelte';
   import { aspectRatioCss, remapReorderIndex, storyboardStore } from '../../storyboard/store.svelte';
+  import { runGuardedStoryboardTransition } from '../../storyboard/transitions';
   import Icon from '../ui/Icon.svelte';
+  import PhonePageList from './PhonePageList.svelte';
   import SketchThumb from './SketchThumb.svelte';
   import StoryboardInspector from './StoryboardInspector.svelte';
 
@@ -32,6 +34,8 @@
     format,
     parsed,
     spreadLayout,
+    onregisterdrawerclose,
+    onregisterreveal,
   }: {
     docId: string;
     docPath: string;
@@ -39,26 +43,119 @@
     body?: string;
     parsed: StoryboardDoc;
     spreadLayout: SpreadLayout;
+    onregisterdrawerclose?: (fn: (() => void) | null) => void;
+    onregisterreveal?: (fn: ((idx: number | null) => void) | null) => void;
   } = $props();
 
   const android = isMobileOs();
+  const isPhonePortrait = $derived(mobile.active && mobile.form === 'phone');
+  const isPhoneLand = $derived(mobile.active && mobile.form === 'phone-land');
+  const isTabletPortrait = $derived(mobile.active && mobile.form === 'tablet');
+  const isCompactMobile = $derived(mobile.active && mobile.isCompact);
   let boardEl = $state<HTMLDivElement>();
+  let inspSlotEl = $state<HTMLDivElement>();
   let dragFrom = $state<number | null>(null);
   let dropTarget = $state<number | null>(null);
   let fileHoverBlock = $state<number | null>(null);
   let drawerOpen = $state(false);
+  let inspectorDocked = $state(!mobile.isCompact);
+  let drawerOpener: HTMLElement | null = null;
+
+  function syncInspectorDocked(): void {
+    if (!boardEl) return;
+    const dockAt = mobile.active ? (mobile.form === 'tablet-land' ? 780 : 912) : 912;
+    const docked = boardEl.clientWidth >= dockAt;
+    inspectorDocked = docked;
+    if (docked && drawerOpen) {
+      drawerOpen = false;
+      drawerOpener = null;
+    }
+  }
+
+  function revealInspector(idx: number | null): void {
+    if (idx !== null) storyboardStore.selectedBlock = idx;
+    if (!inspectorDocked) {
+      storyboardStore.layoutOpen = false;
+      drawerOpen = true;
+    }
+  }
+
+  async function openDrawerFor(blockIndex: number): Promise<void> {
+    await runGuardedStoryboardTransition(
+      docId,
+      () => {
+        storyboardStore.selectedBlock = blockIndex;
+        if (!inspectorDocked) {
+          storyboardStore.layoutOpen = false;
+          drawerOpen = true;
+        }
+      },
+      { onRevealUnresolved: revealInspector },
+    );
+  }
+
+  async function selectCard(blockIndex: number): Promise<void> {
+    if (isCompactMobile && !inspectorDocked) {
+      await openDrawerFor(blockIndex);
+      return;
+    }
+    await runGuardedStoryboardTransition(
+      docId,
+      () => {
+        storyboardStore.selectedBlock = blockIndex;
+      },
+      { onRevealUnresolved: revealInspector },
+    );
+  }
+
+  async function closeDrawer(opts?: { skipGuard?: boolean }): Promise<boolean> {
+    if (!drawerOpen) return true;
+    if (!opts?.skipGuard) {
+      const ok = await runGuardedStoryboardTransition(
+        docId,
+        () => {
+          drawerOpen = false;
+        },
+        { onRevealUnresolved: revealInspector },
+      );
+      if (!ok) return false;
+    } else {
+      drawerOpen = false;
+    }
+    await tick();
+    const target = drawerOpener;
+    drawerOpener = null;
+    if (target?.isConnected) target.focus({ preventScroll: true });
+    return true;
+  }
 
   onMount(() => {
     boardEl?.focus({ preventScroll: true });
+    syncInspectorDocked();
     if (!boardEl || typeof ResizeObserver === 'undefined') return;
-    const wideAt = android ? 780 : 920;
-    const ro = new ResizeObserver(() => {
-      if (drawerOpen && boardEl && boardEl.clientWidth >= wideAt) {
-        drawerOpen = false;
-      }
-    });
+    const ro = new ResizeObserver(() => syncInspectorDocked());
     ro.observe(boardEl);
     return () => ro.disconnect();
+  });
+
+  $effect(() => {
+    void mobile.form;
+    void mobile.active;
+    syncInspectorDocked();
+  });
+
+  $effect(() => {
+    if (!drawerOpen || inspectorDocked) return;
+    if (!drawerOpener && document.activeElement instanceof HTMLElement && !inspSlotEl?.contains(document.activeElement)) {
+      drawerOpener = document.activeElement;
+    }
+    void tick().then(() => {
+      if (!drawerOpen || inspectorDocked) return;
+      const closeBtn =
+        inspSlotEl?.querySelector<HTMLElement>('[data-testid="inspector-drawer-close"]') ??
+        inspSlotEl?.querySelector<HTMLElement>('button:not([disabled])');
+      closeBtn?.focus({ preventScroll: true });
+    });
   });
 
   $effect(() => {
@@ -86,12 +183,22 @@
   });
 
   $effect(() => {
-    if (!drawerOpen) return;
-    const close = () => { drawerOpen = false; };
-    storyboardStore.menuClose = close;
-    return () => {
-      if (storyboardStore.menuClose === close) storyboardStore.menuClose = null;
+    if (!onregisterdrawerclose) return;
+    if (!drawerOpen || inspectorDocked) {
+      onregisterdrawerclose(null);
+      return;
+    }
+    const close = () => {
+      void closeDrawer();
     };
+    onregisterdrawerclose(close);
+    return () => onregisterdrawerclose(null);
+  });
+
+  $effect(() => {
+    if (!onregisterreveal) return;
+    onregisterreveal(revealInspector);
+    return () => onregisterreveal(null);
   });
 
   const selectedBlock = $derived.by<PageBlock | null>(() => {
@@ -139,9 +246,16 @@
       ui.toast(t('storyboard.criticBoundaryNotice'), 'warn');
       return false;
     }
-    await panelDrafts.flushDoc(docId);
-    const expected = project.session;
-    return editorSession.edit(docId, fn, () => project.session === expected);
+    let edited = false;
+    await runGuardedStoryboardTransition(
+      docId,
+      async () => {
+        const expected = project.session;
+        edited = await editorSession.edit(docId, fn, () => project.session === expected);
+      },
+      { onRevealUnresolved: revealInspector },
+    );
+    return edited;
   }
 
   async function addBlockAfter(kind: 'page' | 'blank', anchorIdx: number | null, before = false) {
@@ -183,8 +297,13 @@
 
   async function openSketchFor(blk: PageBlock) {
     if (blk.kind === 'blank') return;
-    await panelDrafts.flushDoc(docId);
-    storyboardStore.requestSketchForBlock(docId, docPath, blk.index, format, blk.rough?.path ?? null);
+    await runGuardedStoryboardTransition(
+      docId,
+      () => {
+        storyboardStore.requestSketchForBlock(docId, docPath, blk.index, format, blk.rough?.path ?? null);
+      },
+      { onRevealUnresolved: revealInspector },
+    );
   }
 
   function handleUndoKey(e: KeyboardEvent): boolean {
@@ -214,6 +333,7 @@
   }
 
   function onBoardKeydown(e: KeyboardEvent) {
+    if (drawerOpen && !inspectorDocked) return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (handleUndoKey(e)) return;
@@ -274,17 +394,31 @@
   bind:this={boardEl}
   onkeydown={onBoardKeydown}
 >
-  <div class="sb-main">
+  <div class="sb-main" inert={drawerOpen && !inspectorDocked}>
     <div class="narrow-bar">
+      {#if isPhoneLand && selectedBlock && selectedBlock.kind !== 'blank'}
+        <button
+          type="button"
+          class="narrow-btn narrow-sketch"
+          data-testid="storyboard-narrow-sketch"
+          onclick={() => void openSketchFor(selectedBlock)}
+        >
+          <Icon name="pen" size={13} />
+          <span>{t('storyboard.sketch')}</span>
+        </button>
+      {/if}
       <button
         type="button"
         class="narrow-btn"
         aria-expanded={drawerOpen}
         data-testid="storyboard-drawer-toggle"
         onclick={() => {
-          const next = !drawerOpen;
-          if (next) storyboardStore.layoutOpen = false;
-          drawerOpen = next;
+          if (drawerOpen) {
+            void closeDrawer();
+          } else {
+            storyboardStore.layoutOpen = false;
+            drawerOpen = true;
+          }
         }}
       >
         <Icon name="aside" size={14} />
@@ -346,6 +480,21 @@
         </div>
       {/if}
 
+      {#if isPhonePortrait}
+        <PhonePageList
+          {docPath}
+          {parsed}
+          {spreadLayout}
+          selectedIndex={selectedBlock?.index ?? null}
+          {pageAspect}
+          {spreadAspect}
+          onopeninspector={(idx) => void openDrawerFor(idx)}
+          onsketch={(blk) => void openSketchFor(blk)}
+          onappend={(kind) => void appendBlockAtEnd(kind)}
+          onfixblank={(idx) => void fixInsertBlankBefore(idx)}
+          onfixmove={(idx) => void fixMovePrevAfter(idx)}
+        />
+      {:else}
       <div class="book-stack">
         {#each spreadLayout.rows as row, rowIdx (rowIdx)}
           {@const isLastRow = rowIdx === spreadLayout.rows.length - 1}
@@ -401,10 +550,7 @@
                     <button
                       type="button"
                       class="card-select"
-                      onclick={() => {
-                        void panelDrafts.flushDoc(docId);
-                        storyboardStore.selectedBlock = blk.index;
-                      }}
+                      onclick={() => void selectCard(blk.index)}
                       ondblclick={() => void openSketchFor(blk)}
                     >
                       <div class="b5-head">
@@ -468,6 +614,19 @@
                         {/if}
                       </div>
                     </button>
+                    {#if (isTabletPortrait || isPhoneLand) && blk.kind !== 'blank'}
+                      <div class="card-sketch-foot">
+                        <button
+                          type="button"
+                          class="card-sketch-btn"
+                          data-testid={`card-sketch-btn-${blk.index}`}
+                          onclick={() => void openSketchFor(blk)}
+                        >
+                          <Icon name="pen" size={12} />
+                          <span>{isSketch ? t('storyboard.editSketchShort') : t('storyboard.sketch')}</span>
+                        </button>
+                      </div>
+                    {/if}
                   </article>
                 {/if}
               {/if}
@@ -543,15 +702,16 @@
           </div>
         {/if}
       </div>
+      {/if}
     {/if}
   </div>
 
-  {#if drawerOpen}
+  {#if drawerOpen && !inspectorDocked}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="insp-backdrop" data-testid="storyboard-drawer-backdrop" onclick={() => (drawerOpen = false)}></div>
+    <div class="insp-backdrop" data-testid="storyboard-drawer-backdrop" onclick={() => void closeDrawer()}></div>
   {/if}
 
-  <div class="insp-slot" class:is-open={drawerOpen}>
+  <div class="insp-slot" class:is-open={drawerOpen && !inspectorDocked} bind:this={inspSlotEl}>
     <StoryboardInspector
       {docId}
       {docPath}
@@ -563,7 +723,7 @@
       onselect={(idx) => (storyboardStore.selectedBlock = idx)}
       onfixblank={(idx) => void fixInsertBlankBefore(idx)}
       onfixmove={(idx) => void fixMovePrevAfter(idx)}
-      onclose={() => (drawerOpen = false)}
+      onclose={(opts) => closeDrawer(opts)}
     />
   </div>
 </div>
@@ -599,6 +759,12 @@
     display: none;
     width: 100%;
     justify-content: flex-end;
+    gap: 8px;
+  }
+  .narrow-sketch {
+    border-color: color-mix(in oklch, var(--akari) 50%, var(--line));
+    background: color-mix(in oklch, var(--akari) 10%, var(--bg-raise));
+    font-weight: 500;
   }
   .narrow-btn {
     border: 1px solid var(--line);
@@ -710,6 +876,8 @@
   }
   .b5-card {
     position: relative;
+    width: 100%;
+    box-sizing: border-box;
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
     background: var(--bg-raise);
@@ -968,6 +1136,29 @@
     flex-shrink: 0;
     display: flex;
   }
+  .card-sketch-foot {
+    padding: 6px 8px 8px;
+    border-top: 1px solid var(--line-soft);
+    display: flex;
+  }
+  .card-sketch-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    border: 1px solid color-mix(in oklch, var(--akari) 48%, var(--line));
+    border-radius: var(--radius-btn);
+    background: color-mix(in oklch, var(--akari) 10%, var(--bg));
+    color: var(--ink);
+    padding: 6px 10px;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .card-sketch-btn:focus-visible,
   .card-select:focus-visible,
   .add-main:focus-visible,
   .add-blank-sub:focus-visible,

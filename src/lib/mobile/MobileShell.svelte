@@ -108,6 +108,7 @@
       search.open,
       ui.comicDialogClose,
       ui.comicReadExit,
+      ui.comicScriptBack,
     ];
     backCtrl?.sync(isBackLayerOpen());
   });

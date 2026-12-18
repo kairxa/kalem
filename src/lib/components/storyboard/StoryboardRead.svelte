@@ -177,6 +177,25 @@
   );
 
   const activeEntry = $derived(entries[entryIdx] ?? null);
+  const activeHasVisual = $derived.by(() => {
+    if (!activeEntry) return false;
+    for (const slot of activeEntry.slots) {
+      if (slot.kind !== 'block') continue;
+      const blk = parsed.blocks[slot.block_index];
+      if (!blk || blk.kind === 'blank' || !blk.rough) continue;
+      const isSketch = storyboardStore.isSketchPath(blk.rough.path);
+      const hasFile = storyboardStore.hasRough(docPath, blk.rough.path);
+      const src = storyboardStore.roughImageSrc(docPath, blk.rough.path);
+      if (src || (isSketch && hasFile)) return true;
+    }
+    return false;
+  });
+
+  $effect(() => {
+    if (!activeHasVisual && drawerOpen) {
+      drawerOpen = false;
+    }
+  });
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -245,13 +264,15 @@
     <div class="read-nav-right">
       {#if entries.length > 0}
         {#if android}
-          <button
-            type="button"
-            class="nav-btn"
-            aria-expanded={drawerOpen}
-            data-testid="read-dialogue-drawer-btn"
-            onclick={() => (drawerOpen = !drawerOpen)}
-          >{t('storyboard.readDialogueDrawer')}</button>
+          {#if activeHasVisual}
+            <button
+              type="button"
+              class="nav-btn"
+              aria-expanded={drawerOpen}
+              data-testid="read-dialogue-drawer-btn"
+              onclick={() => (drawerOpen = !drawerOpen)}
+            >{t('storyboard.readDialogueDrawer')}</button>
+          {/if}
         {:else}
           <label class="script-toggle">
             <input type="checkbox" bind:checked={showScript} />
