@@ -168,6 +168,14 @@
   "publish.settings.bookNotLinked": "This book is not linked to a Publish site yet.",
   "publish.settings.openPublishSheet": "Open Publish…",
 
+  "publish.quoteLinks.heading": "Shared quote links",
+  "publish.quoteLinks.hint": "Hosted OpenGraph quote links point readers directly to your published chapters. Revoking removes the link immediately.",
+  "publish.quoteLinks.loading": "Loading quote links…",
+  "publish.quoteLinks.empty": "No hosted quote links yet. Select text in a published chapter and choose Make quote card… to share one.",
+  "publish.quoteLinks.revoke": "Revoke",
+  "publish.quoteLinks.copiedToast": "Quote link copied to clipboard.",
+  "publish.quoteLinks.revokedToast": "Quote link revoked.",
+
   "publish.err.unknown": "Publishing failed. Your local manuscript is untouched.",
   "publish.err.busy": "Another Publish operation is already running for this book.",
   "publish.err.network": "Network error while contacting Kalem Publish. Check your connection and try again.",
@@ -220,5 +228,10 @@
   "publish.err.domain_in_use": "Detach your custom domain in Publish Studio before deleting this site.",
   "publish.err.domain_pending": "Wait for your custom domain change in Publish Studio before deleting this site.",
   "publish.err.io": "Could not read or write local publish state.",
-  "publish.err.invalid_response": "Unexpected response from Kalem Publish."
+  "publish.err.invalid_response": "Unexpected response from Kalem Publish.",
+  "publish.err.quote_not_published": "That passage does not match the published chapter yet. Publish your latest edits first.",
+  "publish.err.quote_links_disabled": "Hosted quote links are disabled for gated, hidden, mature, or reader-disabled chapters.",
+  "publish.err.quota_quote_links": "You have reached the quote link limit for this site. Revoke an older link to make room.",
+  "publish.err.quote_links_unsupported": "This Publish server does not support hosted quote links yet.",
+  "publish.err.quote_link_legal_hold": "This quote link cannot be removed while a legal hold is active on this site."
 }

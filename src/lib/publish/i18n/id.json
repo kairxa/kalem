@@ -168,6 +168,14 @@
   "publish.settings.bookNotLinked": "Buku ini belum terhubung ke situs Publish.",
   "publish.settings.openPublishSheet": "Buka Terbitkan…",
 
+  "publish.quoteLinks.heading": "Tautan kutipan dibagikan",
+  "publish.quoteLinks.hint": "Tautan kutipan OpenGraph mengarahkan pembaca langsung ke bab yang terbit. Mencabut tautan akan segera menonaktifkannya.",
+  "publish.quoteLinks.loading": "Memuat tautan kutipan…",
+  "publish.quoteLinks.empty": "Belum ada tautan kutipan daring. Pilih teks di bab yang terbit lalu pilih Buat kartu kutipan… untuk membagikannya.",
+  "publish.quoteLinks.revoke": "Cabut",
+  "publish.quoteLinks.copiedToast": "Tautan kutipan disalin ke papan klip.",
+  "publish.quoteLinks.revokedToast": "Tautan kutipan dicabut.",
+
   "publish.err.unknown": "Penerbitan gagal. Naskah lokalmu tetap aman.",
   "publish.err.busy": "Operasi Publish lain sedang berjalan untuk buku ini.",
   "publish.err.network": "Galat jaringan saat menghubungi Kalem Publish. Periksa koneksi lalu coba lagi.",
@@ -220,5 +228,10 @@
   "publish.err.domain_in_use": "Lepaskan domain khusus di Publish Studio sebelum menghapus situs ini.",
   "publish.err.domain_pending": "Tunggu perubahan domain khusus di Publish Studio selesai sebelum menghapus situs ini.",
   "publish.err.io": "Gagal membaca atau menulis status terbit lokal.",
-  "publish.err.invalid_response": "Respons tak terduga dari Kalem Publish."
+  "publish.err.invalid_response": "Respons tak terduga dari Kalem Publish.",
+  "publish.err.quote_not_published": "Kutipan ini belum cocok dengan bab yang terbit. Terbitkan suntingan terbarumu terlebih dahulu.",
+  "publish.err.quote_links_disabled": "Tautan kutipan daring tidak tersedia untuk bab berbatas, tersembunyi, dewasa, atau yang menonaktifkan kartu kutipan.",
+  "publish.err.quota_quote_links": "Batas tautan kutipan untuk situs ini sudah tercapai. Cabut tautan lama untuk memberi ruang.",
+  "publish.err.quote_links_unsupported": "Server Publish ini belum mendukung tautan kutipan daring.",
+  "publish.err.quote_link_legal_hold": "Tautan kutipan ini tidak dapat dihapus saat penahanan hukum aktif pada situs ini."
 }

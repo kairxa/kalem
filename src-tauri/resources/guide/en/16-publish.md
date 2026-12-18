@@ -8,4 +8,6 @@ Once your book is linked, a Publish button appears in the titlebar. Your next re
 
 You can take a single chapter offline from Live & unchanged, or take the whole site offline or delete it from the site actions menu. Taking chapters or sites offline never deletes your local files in Kalem. For themes, custom domains, reader gating, and comic or manga chapter uploads, open Publish Studio from the Publish sheet, Settings › Publish, or a comic chapter's Export menu.
 
+When you make a quote card from a published public prose chapter, you can also opt in to Share quote link to create a hosted OpenGraph preview card on your kalem.page site that opens directly to that chapter. Unpublished drafts never leave your device, and you can copy or revoke any shared quote link at any time under Shared quote links in the Publish sheet.
+
 You can ignore this until you're ready to share your book.

@@ -6,8 +6,13 @@ import type { PublishChapterItem } from '../lib/ipc/types/PublishChapterItem';
 import type { PublishChapterState } from '../lib/ipc/types/PublishChapterState';
 import type { PublishClashChapter } from '../lib/ipc/types/PublishClashChapter';
 import type { PublishCreateSiteInput } from '../lib/ipc/types/PublishCreateSiteInput';
+import type { PublishDeleteQuoteLinkOutcome } from '../lib/ipc/types/PublishDeleteQuoteLinkOutcome';
 import type { PublishNodeCue } from '../lib/ipc/types/PublishNodeCue';
 import type { PublishPlanSummary } from '../lib/ipc/types/PublishPlanSummary';
+import type { PublishQuoteLinkInput } from '../lib/ipc/types/PublishQuoteLinkInput';
+import type { PublishQuoteLinkItem } from '../lib/ipc/types/PublishQuoteLinkItem';
+import type { PublishQuoteLinkOutcome } from '../lib/ipc/types/PublishQuoteLinkOutcome';
+import type { PublishQuoteLinksListOutcome } from '../lib/ipc/types/PublishQuoteLinksListOutcome';
 import type { PublishRollbackOutcome } from '../lib/ipc/types/PublishRollbackOutcome';
 import type { PublishRunInput } from '../lib/ipc/types/PublishRunInput';
 import type { PublishRunOutcome } from '../lib/ipc/types/PublishRunOutcome';
@@ -50,6 +55,7 @@ interface ProjectPublishState {
   nextRunClash: PublishClashChapter[] | null;
   nextRunCleanRebase: boolean;
   rollbackCrossesSource: boolean;
+  quoteLinks: PublishQuoteLinkItem[];
 }
 
 const PUBLISH_CMD_SET = new Set<string>(PUBLISH_COMMANDS);
@@ -180,6 +186,7 @@ export class MockPublish {
         nextRunClash: null,
         nextRunCleanRebase: false,
         rollbackCrossesSource: seed?.rollbackCrossesSource ?? false,
+        quoteLinks: [],
       };
       this.projects.set(id, st);
     } else {
@@ -274,6 +281,16 @@ export class MockPublish {
     return cues;
   }
 
+  private buildDocChapterIds(st: ProjectPublishState | null): Record<string, string> {
+    const out: Record<string, string> = {};
+    if (!st?.site || st.site.state !== 'published') return out;
+    for (const doc of this.host.openProjectDocs()) {
+      if (doc.docType === 'comic' || doc.docType === 'vn') continue;
+      if (st.liveBodies.has(doc.id)) out[doc.id] = doc.id;
+    }
+    return out;
+  }
+
   private buildStatus(): PublishStatusSnapshot {
     const st = this.currentProject();
     return {
@@ -284,6 +301,7 @@ export class MockPublish {
       site: st?.site ? { ...st.site } : null,
       book_meta: st ? { ...st.meta } : null,
       node_cues: this.buildCues(st),
+      doc_chapter_ids: this.buildDocChapterIds(st),
       busy: false,
       offline: false,
       last_error: null,
@@ -532,6 +550,7 @@ export class MockPublish {
       st.nextRunClash = null;
       st.nextRunCleanRebase = false;
       st.rollbackCrossesSource = false;
+      st.quoteLinks = [];
       this.syncSitesUsed();
     }
     this.emitState();
@@ -595,6 +614,86 @@ export class MockPublish {
         if (typeof args.url === 'string') this.liveUrlsOpened.push(args.url);
         else if (st?.site) this.liveUrlsOpened.push(st.site.live_url);
         return null;
+      }
+      case 'publish_create_quote_link': {
+        const input = args.input as PublishQuoteLinkInput;
+        const st = this.currentProject();
+        if (!st?.site || st.site.state !== 'published') {
+          return {
+            kind: 'error',
+            error: {
+              code: 'quote_not_published',
+              message: 'Publish this chapter before creating a hosted quote link.',
+              retry_after_secs: null,
+              chapter_titles: [],
+              hard_stop: false,
+            },
+          } satisfies PublishQuoteLinkOutcome;
+        }
+        const liveBody = st.liveBodies.get(input.doc_id);
+        const norm = (s: string) =>
+          s
+            .replace(/[*_`~#]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        const quote = norm(input.quote_text);
+        if (!liveBody || !quote || !norm(liveBody).includes(quote)) {
+          return {
+            kind: 'error',
+            error: {
+              code: 'quote_not_published',
+              message: 'That passage does not match the published chapter text.',
+              retry_after_secs: null,
+              chapter_titles: [],
+              hard_stop: false,
+            },
+          } satisfies PublishQuoteLinkOutcome;
+        }
+        const showColophon = this.account.plan === 'free' ? true : input.show_colophon;
+        const existing = st.quoteLinks.find(
+          (q) =>
+            q.node_id === input.doc_id &&
+            q.quote_text === quote &&
+            q.theme_id === input.theme_id &&
+            q.show_colophon === showColophon,
+        );
+        if (existing) {
+          return { kind: 'created', result: { item: existing, reused: true } } satisfies PublishQuoteLinkOutcome;
+        }
+        const alphabet = 'abcdefghijklmnopqrstuvwxyz234567';
+        let n = ++this.releaseSeq;
+        let encoded = '';
+        while (n > 0) {
+          encoded = alphabet[n % 32] + encoded;
+          n = Math.floor(n / 32);
+        }
+        const quoteId = `q${encoded.padStart(24, 'a')}a`.slice(0, 26);
+        const host = `${st.site.slug}.kalem.page`;
+        const now = Date.now();
+        const item: PublishQuoteLinkItem = {
+          quote_id: quoteId,
+          node_id: input.doc_id,
+          theme_id: input.theme_id,
+          quote_text: quote,
+          show_colophon: showColophon,
+          url: `https://${host}/q/${quoteId}`,
+          image_url: `https://${host}/_quotes/${quoteId}.png`,
+          chapter_url: `https://${host}/c/${input.doc_id}`,
+          created_at: now,
+          updated_at: now,
+        };
+        st.quoteLinks = [item, ...st.quoteLinks];
+        return { kind: 'created', result: { item, reused: false } } satisfies PublishQuoteLinkOutcome;
+      }
+      case 'publish_list_quote_links': {
+        const st = this.currentProject();
+        return { kind: 'loaded', items: st ? [...st.quoteLinks] : [] } satisfies PublishQuoteLinksListOutcome;
+      }
+      case 'publish_delete_quote_link': {
+        const quoteId = String(args.quoteId ?? '');
+        const st = this.currentProject();
+        if (st) st.quoteLinks = st.quoteLinks.filter((q) => q.quote_id !== quoteId);
+        return { kind: 'deleted' } satisfies PublishDeleteQuoteLinkOutcome;
       }
       default:
         throw new Error(`unknown publish command ${cmd}`);

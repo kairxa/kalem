@@ -70,6 +70,26 @@ describe('Quote Card extraction', () => {
     const contFrom = doc.indexOf('Private second');
     expect(extractQuoteText(state, contFrom, contFrom + 14)).toBe('');
   });
+
+  it('decodes HTML entities and strips raw HTML tags without destroying escaped prose or inline code', () => {
+    const doc = 'She&nbsp;said &ldquo;hello&rdquo; &mdash; <em>quietly</em>&#x2019;s <span class="x">world</span>.';
+    const state = EditorState.create({ doc });
+    expect(extractQuoteText(state, 0, doc.length)).toBe('She said “hello” — quietly’s world.');
+
+    const sign = 'The sign read &lt;keep out&gt; in red.';
+    expect(extractQuoteText(EditorState.create({ doc: sign }), 0, sign.length)).toBe(
+      'The sign read <keep out> in red.',
+    );
+
+    const code = 'Type `a <b> c` carefully.';
+    expect(extractQuoteText(EditorState.create({ doc: code }), 0, code.length)).toBe('Type a <b> c carefully.');
+
+    const escaped = String.raw`Literal \<b\> tag.`;
+    expect(extractQuoteText(EditorState.create({ doc: escaped }), 0, escaped.length)).toBe('Literal <b> tag.');
+
+    const blockHtml = '<div>Block <!-- secret --> inner text</div>';
+    expect(extractQuoteText(EditorState.create({ doc: blockHtml }), 0, blockHtml.length)).toBe('Block inner text');
+  });
 });
 
 describe('Quote Card wrapping and export safety', () => {

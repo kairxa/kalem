@@ -6,6 +6,7 @@ pub mod http;
 pub mod plan;
 pub mod publish_assets;
 pub mod publish_html;
+pub mod quote_links;
 pub mod rebase;
 pub mod state;
 

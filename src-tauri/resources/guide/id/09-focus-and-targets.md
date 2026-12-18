@@ -10,7 +10,7 @@ Target itu seperti janji yang lembut. Atur Target proyek untuk seluruh buku, Tar
 
 Buka Pengaturan, masuk ke Umum, cari Target, lalu nyalakan Tampilkan target supaya meternya terlihat. Isi angka yang kamu mau, atau biarkan kosong kalau tanpa target. Kalem menghitung tulisanmu, dan tidak pernah mengomel.
 
-Kalau suatu saat kamu ingin menyimpan atau membagikan kutipan favorit sebagai gambar, pilih teksnya di adegan prosa, klik kanan, lalu pilih Buat kartu kutipan…. Semuanya dirender lokal di perangkatmu.
+Kalau suatu saat kamu ingin menyimpan atau membagikan kutipan favorit sebagai gambar, pilih teksnya di adegan prosa, klik kanan, lalu pilih Buat kartu kutipan…. PNG dirender lokal di perangkatmu, dan kalau bab ini sudah terbit di Kalem Publish kamu juga bisa memilih membagikan tautan daring di situs kalem.page-mu.
 
 Coba sekarang. Atur target sesi seratus kata, nyalakan Mode fokus, dan lihat meternya bergerak.
 

@@ -7,7 +7,7 @@ use crate::core::project::Project;
 use crate::core::project::format::{KALEM_DIR, PROJECT_FILE};
 use crate::core::{Error, Result};
 
-const BASE_GUIDE_VERSION: u32 = 26;
+const BASE_GUIDE_VERSION: u32 = 27;
 pub const GUIDE_VERSION: u32 = BASE_GUIDE_VERSION + if cfg!(feature = "sync") { 14 } else { 0 };
 const ANDROID_GUIDE_VERSION: u32 = 25;
 

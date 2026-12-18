@@ -4,11 +4,13 @@ use std::time::Duration;
 use kalem_publish_client::errors::PublishApiError;
 use kalem_publish_client::wire::{
     AccountResponse, AccountSnapshot, AuthExchangeResponse, CommitReleaseResponse,
-    CreateSiteRequest, ListSitesResponse, MetaResponse, PublishPreflightResponse, RollbackRequest,
-    SiteResponse, SiteSnapshotResponse, SiteSummary, StudioCodeResponse,
+    CreateQuoteLinkRequest, CreateQuoteLinkResponse, CreateSiteRequest, ListQuoteLinksResponse,
+    ListSitesResponse, MetaResponse, PublishPreflightResponse, QuoteSourceResponse,
+    RollbackRequest, SiteResponse, SiteSnapshotResponse, SiteSummary, StudioCodeResponse,
 };
 use kalem_publish_client::{
-    CONTRACT_VERSION, MAX_JSON_RESPONSE_BYTES, MAX_SNAPSHOT_RESPONSE_BYTES,
+    CONTRACT_VERSION, MAX_JSON_RESPONSE_BYTES, MAX_QUOTE_LINKS_LIST_RESPONSE_BYTES,
+    MAX_QUOTE_SOURCE_RESPONSE_BYTES, MAX_SNAPSHOT_RESPONSE_BYTES,
 };
 use reqwest::StatusCode;
 use reqwest::blocking::{Client, Response};
@@ -415,6 +417,93 @@ impl PublishHttp {
             retry,
         ))
     }
+
+    pub fn get_quote_source(
+        &self,
+        token: &Zeroizing<String>,
+        site_id: &str,
+        node_id: &str,
+    ) -> Result<QuoteSourceResponse, PublishApiError> {
+        validate_base32_path_id("site_id", site_id)?;
+        validate_path_id("node_id", node_id)?;
+        let resp = self
+            .apply_common_headers(
+                self.client
+                    .get(self.url(&format!("/v1/sites/{site_id}/nodes/{node_id}/quote-source"))),
+                Some(token),
+            )
+            .send()
+            .map_err(map_reqwest_err)?;
+        parse_json_response(resp, MAX_QUOTE_SOURCE_RESPONSE_BYTES)
+    }
+
+    pub fn create_quote_link(
+        &self,
+        token: &Zeroizing<String>,
+        site_id: &str,
+        req: &CreateQuoteLinkRequest,
+    ) -> Result<CreateQuoteLinkResponse, PublishApiError> {
+        validate_base32_path_id("site_id", site_id)?;
+        let body =
+            serde_json::to_vec(req).map_err(|e| PublishApiError::InvalidResponse(e.to_string()))?;
+        let resp = self
+            .apply_common_headers(
+                self.client
+                    .post(self.url(&format!("/v1/sites/{site_id}/quote-links"))),
+                Some(token),
+            )
+            .header(CONTENT_TYPE, "application/json; charset=utf-8")
+            .body(body)
+            .send()
+            .map_err(map_reqwest_err)?;
+        parse_json_response(resp, MAX_JSON_RESPONSE_BYTES)
+    }
+
+    pub fn list_quote_links(
+        &self,
+        token: &Zeroizing<String>,
+        site_id: &str,
+    ) -> Result<ListQuoteLinksResponse, PublishApiError> {
+        validate_base32_path_id("site_id", site_id)?;
+        let resp = self
+            .apply_common_headers(
+                self.client
+                    .get(self.url(&format!("/v1/sites/{site_id}/quote-links"))),
+                Some(token),
+            )
+            .send()
+            .map_err(map_reqwest_err)?;
+        parse_json_response(resp, MAX_QUOTE_LINKS_LIST_RESPONSE_BYTES)
+    }
+
+    pub fn delete_quote_link(
+        &self,
+        token: &Zeroizing<String>,
+        site_id: &str,
+        quote_id: &str,
+    ) -> Result<(), PublishApiError> {
+        validate_base32_path_id("site_id", site_id)?;
+        validate_base32_path_id("quote_id", quote_id)?;
+        let resp = self
+            .apply_common_headers(
+                self.client
+                    .delete(self.url(&format!("/v1/sites/{site_id}/quote-links/{quote_id}"))),
+                Some(token),
+            )
+            .send()
+            .map_err(map_reqwest_err)?;
+        let status = resp.status();
+        if status == StatusCode::NO_CONTENT || status.is_success() {
+            return Ok(());
+        }
+        let retry = parse_retry_after(&resp);
+        let body = read_bounded(resp, MAX_JSON_RESPONSE_BYTES)?;
+        Err(PublishApiError::from_http_error(
+            status.as_u16(),
+            &body,
+            retry,
+        ))
+    }
 }
 
 fn build_client(connect_timeout: Duration, timeout: Duration) -> Client {
@@ -523,6 +612,15 @@ fn parse_json_secret_response<T: serde::de::DeserializeOwned>(
     serde_json::from_slice(&body).map_err(|_| {
         PublishApiError::InvalidResponse("invalid server response on auth endpoint".to_string())
     })
+}
+
+fn validate_base32_path_id(label: &str, value: &str) -> Result<(), PublishApiError> {
+    if !crate::browser::is_valid_base32_id(value) {
+        return Err(PublishApiError::InvalidResponse(format!(
+            "invalid {label} identifier"
+        )));
+    }
+    Ok(())
 }
 
 fn validate_path_id(label: &str, value: &str) -> Result<(), PublishApiError> {

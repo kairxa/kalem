@@ -88,6 +88,23 @@
         "where": "Pengaturan › Publish › Publish Studio",
         "keys": ""
       }
+    },
+    {
+      "slug": "publish-quote-links",
+      "topic": 14,
+      "show": "publish-sheet",
+      "en": {
+        "q": "How do hosted quote card links work?",
+        "a": "When you open Make quote card… on a published public prose chapter, you can opt in to Share quote link. Kalem checks that the passage matches your published chapter on your device — unpublished drafts never leave Kalem — and creates a shareable kalem.page/q/… link with a 1200×630 OpenGraph preview card that opens directly to the chapter. You can copy, open, or revoke any shared quote link at any time under Shared quote links in the Publish sheet.",
+        "where": "Quote card › Share quote link · Publish › Shared quote links",
+        "keys": ""
+      },
+      "id": {
+        "q": "Bagaimana cara kerja tautan kartu kutipan daring?",
+        "a": "Saat kamu membuka Buat kartu kutipan… di bab prosa publik yang sudah terbit, kamu bisa memilih Bagikan tautan kutipan. Kalem memastikan kutipan cocok dengan bab yang terbit di perangkatmu — draf yang belum terbit tidak pernah keluar dari Kalem — lalu membuat tautan kalem.page/q/… dengan kartu pratinjau OpenGraph 1200×630 yang langsung membuka bab tersebut. Kamu bisa menyalin, membuka, atau mencabut tautan kutipan kapan saja di Tautan kutipan dibagikan pada lembar Terbitkan.",
+        "where": "Kartu kutipan › Bagikan tautan kutipan · Terbitkan › Tautan kutipan dibagikan",
+        "keys": ""
+      }
     }
   ]
 }

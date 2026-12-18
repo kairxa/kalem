@@ -170,6 +170,7 @@ class UiStore {
   sprintAnchor = $state<'focus' | 'meter' | 'mobile' | 'center'>('center');
   quoteCardOpen = $state(false);
   quoteCardInitialText = $state('');
+  quoteCardDocId = $state<string | null>(null);
   quoteCardOpener: HTMLElement | null = null;
   narrowContentsOpen = $state(false);
   titlebarMoreOpen = $state(false);
@@ -312,7 +313,7 @@ class UiStore {
     };
   }
 
-  openQuoteCard(text: string, opener: HTMLElement | null = null): void {
+  openQuoteCard(text: string, opener: HTMLElement | null = null, docId: string | null = null): void {
     this.veilPopoverOpen = false;
     this.sprintPopoverOpen = false;
     this.editorMenu = null;
@@ -320,6 +321,7 @@ class UiStore {
     this.thesaurusPopover = null;
     this.grammarPopover = null;
     this.quoteCardInitialText = text;
+    this.quoteCardDocId = docId;
     this.quoteCardOpener = opener;
     this.quoteCardOpen = true;
   }
@@ -327,6 +329,7 @@ class UiStore {
   closeQuoteCard(): void {
     this.quoteCardOpen = false;
     this.quoteCardInitialText = '';
+    this.quoteCardDocId = null;
     this.quoteCardOpener = null;
   }
 
@@ -452,6 +455,7 @@ class UiStore {
     this.sprintAnchor = 'center';
     this.quoteCardOpen = false;
     this.quoteCardInitialText = '';
+    this.quoteCardDocId = null;
     this.quoteCardOpener = null;
     this.settingsOpen = false;
     this.switcherOpen = false;

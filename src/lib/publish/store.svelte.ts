@@ -10,9 +10,12 @@ import type { PublishRunOutcome } from '../ipc/types/PublishRunOutcome';
 import type { PublishStatusSnapshot } from '../ipc/types/PublishStatusSnapshot';
 import type { PublishUiError } from '../ipc/types/PublishUiError';
 import type { PublishUpdateMetaInput } from '../ipc/types/PublishUpdateMetaInput';
+import type { PublishQuoteTarget } from '../publish-hooks';
 import { ui } from '../stores/ui.svelte';
+import { toUiError } from './errorUtils';
 import { publishErrorText, tp } from './i18n';
 import { publishIpc } from './ipc';
+import { publishQuoteLinks } from './quoteLinks.svelte';
 
 interface PublishReceipt {
   releaseId: string;
@@ -65,6 +68,20 @@ class PublishStore {
     return this.status?.node_cues?.[id] ?? null;
   }
 
+  quoteTarget(docId: string | null): PublishQuoteTarget | null {
+    if (!docId || !this.status?.signed_in || !this.status.site) return null;
+    if (this.status.site.state !== 'published') return null;
+    const nodeId = this.status.doc_chapter_ids?.[docId] ?? null;
+    if (!nodeId) return null;
+    const plan = this.status.account?.plan ?? 'free';
+    return {
+      slug: this.status.site.slug,
+      nodeId,
+      isFree: plan === 'free',
+      customDomain: this.status.site.custom_domain ?? null,
+    };
+  }
+
   async startListeners(): Promise<void> {
     if (this.#started) return;
     this.#started = true;
@@ -114,12 +131,14 @@ class PublishStore {
       this.focusChapterId = null;
       this.focusIntent = null;
       this.error = null;
+      publishQuoteLinks.reset();
       if (this.status) {
         this.status = {
           ...this.status,
           site: null,
           book_meta: null,
           node_cues: {},
+          doc_chapter_ids: {},
         };
       }
       void this.refreshStatus();
@@ -247,6 +266,7 @@ class PublishStore {
       this.receipt = null;
       this.clash = null;
       this.offlineConfirm = null;
+      publishQuoteLinks.reset();
     } catch (err) {
       if (epoch !== this.#projectEpoch) return;
       this.error = toUiError(err);
@@ -388,6 +408,7 @@ class PublishStore {
       if (epoch !== this.#projectEpoch) return;
       this.plan = nextPlan;
       this.receipt = null;
+      publishQuoteLinks.reset();
     } catch (err) {
       if (epoch !== this.#projectEpoch) return;
       this.error = toUiError(err);
@@ -408,6 +429,7 @@ class PublishStore {
       if (epoch !== this.#projectEpoch) return;
       this.plan = nextPlan;
       this.receipt = null;
+      publishQuoteLinks.reset();
     } catch (err) {
       if (epoch !== this.#projectEpoch) return;
       this.error = toUiError(err);
@@ -487,39 +509,6 @@ class PublishStore {
     }
     this.error = outcome.error;
   }
-}
-
-function classifyErrorCode(kind: string | null, msg: string): string {
-  const apiMatch = /publish api error \d+:\s*([a-z_]+)/i.exec(msg);
-  if (apiMatch) return apiMatch[1].toLowerCase();
-  if (kind === 'busy') return 'busy';
-  const lower = msg.toLowerCase();
-  if (lower.includes('timed out') || lower.includes('timeout')) return 'timeout';
-  if (lower.includes('network error') || lower.includes('failed to connect')) return 'network';
-  return 'unknown';
-}
-
-function toUiError(err: unknown): PublishUiError {
-  if (err && typeof err === 'object' && 'message' in err) {
-    const rec = err as { message: unknown; kind?: unknown };
-    const msg = String(rec.message);
-    const kind = typeof rec.kind === 'string' ? rec.kind : null;
-    const code = classifyErrorCode(kind, msg);
-    return {
-      code,
-      message: publishErrorText(code, msg),
-      retry_after_secs: null,
-      chapter_titles: [],
-      hard_stop: false,
-    };
-  }
-  return {
-    code: 'unknown',
-    message: tp('publish.err.unknown'),
-    retry_after_secs: null,
-    chapter_titles: [],
-    hard_stop: false,
-  };
 }
 
 export const publishStore = new PublishStore();

@@ -4,6 +4,7 @@ import type { BinderNode } from '../ipc/types/BinderNode';
 import type { MenuItem } from '../components/binder/RowMenu.svelte';
 import type { publishCapabilities as PublishCapabilitiesType } from './capabilities.svelte';
 import { tp } from './i18n';
+import { publishQuoteLinks } from './quoteLinks.svelte';
 import { publishStore } from './store.svelte';
 import PublishCompileCard from './components/PublishCompileCard.svelte';
 import PublishStoryboardMenuItem from './components/PublishStoryboardMenuItem.svelte';
@@ -53,6 +54,10 @@ export async function startPublishRuntime(caps: typeof PublishCapabilitiesType):
   caps.nodeCue = (id: string) => publishStore.nodeCue(id);
   caps.binderMenu = binderItemsFor;
   caps.titlebarLabel = () => tp('publish.titlebar.label');
+  caps.quoteTarget = (docId: string | null) => publishStore.quoteTarget(docId);
+  caps.createQuoteLink = (input) => publishQuoteLinks.create(input);
+  caps.deleteQuoteLink = (quoteId) => publishQuoteLinks.remove(quoteId);
+  caps.openLiveUrl = (url?: string) => publishStore.openLiveUrl(url);
   caps.openSheet = () => publishStore.openSheet();
   caps.refresh = () => publishStore.onProjectChanged();
   $effect.root(() => {

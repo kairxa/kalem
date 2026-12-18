@@ -370,6 +370,9 @@ commands![
     publish::publish_refresh_snapshot,
     publish::publish_studio_handoff,
     publish::publish_open_live_url,
+    publish::publish_create_quote_link,
+    publish::publish_list_quote_links,
+    publish::publish_delete_quote_link,
   ],
 ];
 

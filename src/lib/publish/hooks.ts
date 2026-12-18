@@ -1,9 +1,12 @@
 import type { Component } from 'svelte';
 
 import type { BinderNode } from '../ipc/types/BinderNode';
+import type { PublishDeleteQuoteLinkOutcome } from '../ipc/types/PublishDeleteQuoteLinkOutcome';
 import type { PublishNodeCue } from '../ipc/types/PublishNodeCue';
+import type { PublishQuoteLinkInput } from '../ipc/types/PublishQuoteLinkInput';
+import type { PublishQuoteLinkOutcome } from '../ipc/types/PublishQuoteLinkOutcome';
 import type { MenuItem } from '../components/binder/RowMenu.svelte';
-import type { PublishHooks } from '../publish-hooks';
+import type { PublishHooks, PublishQuoteTarget } from '../publish-hooks';
 import { publishCapabilities } from './capabilities.svelte';
 
 export const publishHooks: PublishHooks = {
@@ -40,6 +43,45 @@ export const publishHooks: PublishHooks = {
   binderMenuItems(node: BinderNode): MenuItem[] {
     if (!publishCapabilities.enabled || !publishCapabilities.binderMenu) return [];
     return publishCapabilities.binderMenu(node);
+  },
+  quoteTarget(docId: string | null): PublishQuoteTarget | null {
+    if (!publishCapabilities.enabled || !publishCapabilities.quoteTarget) return null;
+    return publishCapabilities.quoteTarget(docId);
+  },
+  async createQuoteLink(input: PublishQuoteLinkInput): Promise<PublishQuoteLinkOutcome> {
+    if (!publishCapabilities.enabled || !publishCapabilities.createQuoteLink) {
+      return {
+        kind: 'error',
+        error: {
+          code: 'quote_links_unsupported',
+          message: 'Publish is not available.',
+          retry_after_secs: null,
+          chapter_titles: [],
+          hard_stop: false,
+        },
+      };
+    }
+    return publishCapabilities.createQuoteLink(input);
+  },
+  async deleteQuoteLink(quoteId: string): Promise<PublishDeleteQuoteLinkOutcome> {
+    if (!publishCapabilities.enabled || !publishCapabilities.deleteQuoteLink) {
+      return {
+        kind: 'error',
+        error: {
+          code: 'quote_links_unsupported',
+          message: 'Publish is not available.',
+          retry_after_secs: null,
+          chapter_titles: [],
+          hard_stop: false,
+        },
+      };
+    }
+    return publishCapabilities.deleteQuoteLink(quoteId);
+  },
+  async openLiveUrl(url?: string): Promise<void> {
+    if (publishCapabilities.enabled && publishCapabilities.openLiveUrl) {
+      await publishCapabilities.openLiveUrl(url);
+    }
   },
   openSheet(): void {
     if (publishCapabilities.enabled) publishCapabilities.openSheet?.();

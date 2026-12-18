@@ -151,7 +151,7 @@ export function dispatchSwitcherCommand(id: SwitcherCommandId, deps: SwitcherCom
         text = extractQuoteText(view.state, from, to);
         if (!text) text = extractQuoteText(view.state, 0, Math.min(view.state.doc.length, 800));
       }
-      ui.openQuoteCard(text, view.contentDOM);
+      ui.openQuoteCard(text, view.contentDOM, editorSession.activeId);
     },
     'action:contents': () => {
       if (deps.narrowContents()) ui.narrowContentsOpen = !ui.narrowContentsOpen;

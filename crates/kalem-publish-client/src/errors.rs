@@ -60,6 +60,9 @@ pub enum PublishErrorCode {
     CsrfInvalid,
     TurnstileFailed,
     PreviewExpired,
+    QuoteNotPublished,
+    QuoteLinksDisabled,
+    QuotaQuoteLinks,
 }
 
 impl PublishErrorCode {
@@ -120,6 +123,9 @@ impl PublishErrorCode {
         Self::CsrfInvalid,
         Self::TurnstileFailed,
         Self::PreviewExpired,
+        Self::QuoteNotPublished,
+        Self::QuoteLinksDisabled,
+        Self::QuotaQuoteLinks,
     ];
 
     #[must_use]
@@ -181,6 +187,9 @@ impl PublishErrorCode {
             Self::CsrfInvalid => "csrf_invalid",
             Self::TurnstileFailed => "turnstile_failed",
             Self::PreviewExpired => "preview_expired",
+            Self::QuoteNotPublished => "quote_not_published",
+            Self::QuoteLinksDisabled => "quote_links_disabled",
+            Self::QuotaQuoteLinks => "quota_quote_links",
         }
     }
 

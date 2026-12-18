@@ -17,6 +17,9 @@ export const PUBLISH_COMMANDS = [
   "publish_refresh_snapshot",
   "publish_studio_handoff",
   "publish_open_live_url",
+  "publish_create_quote_link",
+  "publish_list_quote_links",
+  "publish_delete_quote_link",
 ] as const;
 
 export type PublishCommandName = (typeof PUBLISH_COMMANDS)[number];

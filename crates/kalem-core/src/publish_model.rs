@@ -145,6 +145,8 @@ pub struct PublishStatusSnapshot {
     pub site: Option<PublishSiteLink>,
     pub book_meta: Option<PublishBookMeta>,
     pub node_cues: BTreeMap<String, PublishNodeCue>,
+    #[serde(default)]
+    pub doc_chapter_ids: BTreeMap<String, String>,
     pub busy: bool,
     pub offline: bool,
     pub last_error: Option<PublishUiError>,
@@ -161,6 +163,7 @@ impl PublishStatusSnapshot {
             site: None,
             book_meta: None,
             node_cues: BTreeMap::new(),
+            doc_chapter_ids: BTreeMap::new(),
             busy: false,
             offline: false,
             last_error: None,
@@ -296,6 +299,63 @@ pub struct PublishProgressEvent {
 pub struct PublishStudioHandoffResult {
     pub opened: bool,
     pub studio_base_url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PublishQuoteLinkInput {
+    pub doc_id: String,
+    pub quote_text: String,
+    pub theme_id: String,
+    pub show_colophon: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PublishQuoteLinkItem {
+    pub quote_id: String,
+    pub node_id: String,
+    pub theme_id: String,
+    pub quote_text: String,
+    pub show_colophon: bool,
+    pub url: String,
+    pub image_url: String,
+    pub chapter_url: String,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    #[ts(type = "number")]
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PublishQuoteLinkResult {
+    pub item: PublishQuoteLinkItem,
+    pub reused: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export)]
+pub enum PublishQuoteLinkOutcome {
+    Created { result: PublishQuoteLinkResult },
+    Error { error: PublishUiError },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export)]
+pub enum PublishQuoteLinksListOutcome {
+    Loaded { items: Vec<PublishQuoteLinkItem> },
+    Error { error: PublishUiError },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export)]
+pub enum PublishDeleteQuoteLinkOutcome {
+    Deleted,
+    Error { error: PublishUiError },
 }
 
 #[cfg(test)]

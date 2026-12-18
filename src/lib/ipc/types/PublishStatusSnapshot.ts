@@ -5,4 +5,4 @@ import type { PublishNodeCue } from "./PublishNodeCue";
 import type { PublishSiteLink } from "./PublishSiteLink";
 import type { PublishUiError } from "./PublishUiError";
 
-export type PublishStatusSnapshot = { signed_in: boolean, sync_signed_in: boolean, keychain_ok: boolean, account: PublishAccountView | null, site: PublishSiteLink | null, book_meta: PublishBookMeta | null, node_cues: { [key in string]: PublishNodeCue }, busy: boolean, offline: boolean, last_error: PublishUiError | null, };
+export type PublishStatusSnapshot = { signed_in: boolean, sync_signed_in: boolean, keychain_ok: boolean, account: PublishAccountView | null, site: PublishSiteLink | null, book_meta: PublishBookMeta | null, node_cues: { [key in string]: PublishNodeCue }, doc_chapter_ids: { [key in string]: string }, busy: boolean, offline: boolean, last_error: PublishUiError | null, };

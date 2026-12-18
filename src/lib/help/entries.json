@@ -678,7 +678,7 @@
   "topic": 9,
   "en": {
    "q": "How do I save or share a quote card image?",
-   "a": "Select a passage in a prose scene, right-click it, and choose Make quote card… (or open Quick Switcher with Ctrl+P and run Make quote card…). Pick from sixteen stationery and painterly themes, choose Square, Portrait, or Wide, edit the passage or title if you like, and click Save PNG… or Copy image. Everything renders locally on your device.",
+   "a": "Select a passage in a prose scene, right-click it, and choose Make quote card… (or open Quick Switcher with Ctrl+P and run Make quote card…). Pick from sixteen stationery and painterly themes, choose Square, Portrait, or Wide, edit the passage or title if you like, and click Save PNG… or Copy image. PNGs render locally on your device. If the chapter is published on Kalem Publish, you can also opt in to Share quote link to create a hosted preview link on your kalem.page site.",
    "where": "Right-click selected prose › Make quote card… · Quick Switcher (Ctrl+P)",
    "keys": "",
    "android": {
@@ -689,7 +689,7 @@
   },
   "id": {
    "q": "Bagaimana cara membuat dan membagikan kartu kutipan?",
-   "a": "Pilih potongan kalimat di adegan prosa, klik kanan, lalu pilih Buat kartu kutipan… (atau buka Pengalih Cepat dengan Ctrl+P lalu jalankan Buat kartu kutipan…). Pilih salah satu dari enam belas tema kertas dan latar lukis, pilih format Persegi, Potret, atau Lebar, ubah kutipan atau judul bila perlu, lalu klik Simpan PNG… atau Salin gambar. Semuanya dirender lokal di perangkatmu.",
+   "a": "Pilih potongan kalimat di adegan prosa, klik kanan, lalu pilih Buat kartu kutipan… (atau buka Pengalih Cepat dengan Ctrl+P lalu jalankan Buat kartu kutipan…). Pilih salah satu dari enam belas tema kertas dan latar lukis, pilih format Persegi, Potret, atau Lebar, ubah kutipan atau judul bila perlu, lalu klik Simpan PNG… atau Salin gambar. PNG dirender lokal di perangkatmu. Kalau bab ini sudah terbit di Kalem Publish, kamu juga bisa memilih Bagikan tautan kutipan untuk membuat tautan pratinjau daring di situs kalem.page-mu.",
    "where": "Klik kanan teks prosa terpilih › Buat kartu kutipan… · Pengalih Cepat (Ctrl+P)",
    "keys": "",
    "android": {

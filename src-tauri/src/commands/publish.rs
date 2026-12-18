@@ -8,9 +8,10 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use super::AppState;
 use crate::core::error::ErrorKind;
 use crate::core::publish_model::{
-    PublishAccountView, PublishBookMeta, PublishCreateSiteInput, PublishPlanSummary,
-    PublishRollbackOutcome, PublishRunInput, PublishRunOutcome, PublishStatusSnapshot,
-    PublishStudioHandoffResult, PublishUpdateMetaInput,
+    PublishAccountView, PublishBookMeta, PublishCreateSiteInput, PublishDeleteQuoteLinkOutcome,
+    PublishPlanSummary, PublishQuoteLinkInput, PublishQuoteLinkOutcome,
+    PublishQuoteLinksListOutcome, PublishRollbackOutcome, PublishRunInput, PublishRunOutcome,
+    PublishStatusSnapshot, PublishStudioHandoffResult, PublishUpdateMetaInput,
 };
 use crate::core::{Error, IpcError, events};
 use crate::net::browser::launch_browser;
@@ -132,7 +133,7 @@ async fn build_status_snapshot(
             .map(|a| a.max_asset_bytes)
             .unwrap_or(5_000_000);
 
-        let (site, book_meta, node_cues, busy) = if let Some(snap) = maybe_snap {
+        let (site, book_meta, node_cues, doc_chapter_ids, busy) = if let Some(snap) = maybe_snap {
             let busy = is_book_busy(&snap.root);
             let binding = config::read_binding(&snap.project_file);
             let meta = config::read_book_meta(&snap.project_file);
@@ -152,20 +153,24 @@ async fn build_status_snapshot(
             let site_link = binding
                 .as_ref()
                 .map(|b| engine::build_site_link(b, local_state.as_ref()));
-            let cues = if binding.is_some() {
+            let (cues, doc_map) = if binding.is_some() {
                 let (_, cues) = crate::publish::plan::compute_plan_and_cues_snapshot(
                     &snap,
                     local_state.as_ref(),
                     &meta,
                     max_asset_bytes,
                 );
-                cues
+                let doc_map = crate::publish::quote_links::doc_chapter_id_map(
+                    &snap.plan,
+                    local_state.as_ref(),
+                );
+                (cues, doc_map)
             } else {
-                Default::default()
+                (Default::default(), Default::default())
             };
-            (site_link, Some(meta), cues, busy)
+            (site_link, Some(meta), cues, doc_map, busy)
         } else {
-            (None, None, Default::default(), false)
+            (None, None, Default::default(), Default::default(), false)
         };
 
         PublishStatusSnapshot {
@@ -176,6 +181,7 @@ async fn build_status_snapshot(
             site,
             book_meta,
             node_cues,
+            doc_chapter_ids,
             busy,
             offline: false,
             last_error,
@@ -738,7 +744,16 @@ pub async fn publish_open_live_url(
     })?;
     let target =
         url.unwrap_or_else(|| engine::live_url_for(&binding.slug, custom_domain.as_deref()));
-    if !check_published_site(&target, &binding.slug, custom_domain.as_deref()) {
+    let valid_url = if target.contains("/q/") {
+        crate::publish::browser::check_quote_link_open_url(
+            &target,
+            &binding.slug,
+            custom_domain.as_deref(),
+        )
+    } else {
+        check_published_site(&target, &binding.slug, custom_domain.as_deref())
+    };
+    if !valid_url {
         return Err(IpcError {
             kind: ErrorKind::Invalid,
             message: "Refused to open an unverified site URL.".into(),
@@ -747,5 +762,99 @@ pub async fn publish_open_live_url(
     launch_browser(&target).map_err(|message| IpcError {
         kind: ErrorKind::Io,
         message,
+    })
+}
+
+#[tauri::command]
+pub async fn publish_create_quote_link(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: PublishQuoteLinkInput,
+) -> Result<PublishQuoteLinkOutcome, IpcError> {
+    let store = secret_store(&app);
+    let token = require_token(store.as_ref())?;
+    let (snap, binding) = state.with_project(|project| {
+        let snap =
+            crate::core::export::publish_html::PublishProjectSnapshot::from_project(project)?;
+        let binding = config::read_binding(&snap.project_file)
+            .ok_or_else(|| Error::Invalid("project is not linked to a Publish site".into()))?;
+        Ok((snap, binding))
+    })?;
+    let _book_guard = BookPublishGuard::acquire(&snap.root)?;
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let http = PublishHttp::new(crate::publish::api_base_url());
+        crate::publish::quote_links::create_quote_link_for_doc(
+            &http,
+            &token,
+            &snap.root,
+            &binding.site_id,
+            &binding.slug,
+            &snap.plan,
+            &input,
+        )
+    })
+    .await
+    .map_err(|e| IpcError {
+        kind: ErrorKind::Io,
+        message: e.to_string(),
+    })?;
+    drop(_book_guard);
+    Ok(outcome)
+}
+
+#[tauri::command]
+pub async fn publish_list_quote_links(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<PublishQuoteLinksListOutcome, IpcError> {
+    let store = secret_store(&app);
+    let token = require_token(store.as_ref())?;
+    let binding = state.with_project(|project| {
+        let file = project.publish_project_file()?;
+        config::read_binding(&file)
+            .ok_or_else(|| Error::Invalid("project is not linked to a Publish site".into()))
+    })?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let http = PublishHttp::new(crate::publish::api_base_url());
+        crate::publish::quote_links::list_quote_links_for_site(
+            &http,
+            &token,
+            &binding.site_id,
+            &binding.slug,
+        )
+    })
+    .await
+    .map_err(|e| IpcError {
+        kind: ErrorKind::Io,
+        message: e.to_string(),
+    })
+}
+
+#[tauri::command]
+pub async fn publish_delete_quote_link(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    quote_id: String,
+) -> Result<PublishDeleteQuoteLinkOutcome, IpcError> {
+    let store = secret_store(&app);
+    let token = require_token(store.as_ref())?;
+    let binding = state.with_project(|project| {
+        let file = project.publish_project_file()?;
+        config::read_binding(&file)
+            .ok_or_else(|| Error::Invalid("project is not linked to a Publish site".into()))
+    })?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let http = PublishHttp::new(crate::publish::api_base_url());
+        crate::publish::quote_links::delete_quote_link_for_site(
+            &http,
+            &token,
+            &binding.site_id,
+            &quote_id,
+        )
+    })
+    .await
+    .map_err(|e| IpcError {
+        kind: ErrorKind::Io,
+        message: e.to_string(),
     })
 }

@@ -10,7 +10,7 @@ Targets work like a gentle promise. Set a Project target for the whole book, a S
 
 Open Settings, go to General, find Targets, and turn on Show targets to see the meter. Fill in the numbers you want, or leave them empty for no target at all. Kalem counts what you write, and never nags.
 
-If you ever want to keep or share a favourite passage as an image, select it in a prose scene, right-click, and choose Make quote card…. Everything renders locally on your device.
+If you ever want to keep or share a favourite passage as an image, select it in a prose scene, right-click, and choose Make quote card…. PNGs render locally on your device, and if the chapter is published on Kalem Publish you can also opt in to share a hosted link on your kalem.page site.
 
 Try it now. Set a session target of one hundred words, turn on Focus mode, and watch the meter move.
 

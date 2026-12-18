@@ -46,6 +46,57 @@ pub fn check_published_site(url: &str, slug: &str, custom_domain: Option<&str>) 
     false
 }
 
+#[must_use]
+pub fn is_valid_base32_id(id: &str) -> bool {
+    kalem_publish_client::slug::validate_base32_id(id)
+}
+
+#[must_use]
+pub fn is_valid_node_id(id: &str) -> bool {
+    kalem_publish_client::slug::validate_node_id(id)
+}
+
+#[must_use]
+pub fn check_quote_link_open_url(url: &str, slug: &str, custom_domain: Option<&str>) -> bool {
+    let Some(authority) = strict(url) else {
+        return false;
+    };
+    if !check_published_site(url, slug, custom_domain) {
+        return false;
+    }
+    let prefix = format!("https://{authority}/q/");
+    let Some(quote_id) = url.strip_prefix(&prefix) else {
+        return false;
+    };
+    is_valid_base32_id(quote_id)
+}
+
+#[must_use]
+pub fn check_quote_link_urls(
+    slug: &str,
+    quote_id: &str,
+    node_id: &str,
+    url: &str,
+    chapter_url: &str,
+    image_url: &str,
+) -> bool {
+    if kalem_publish_client::slug::validate_site_slug_syntax(slug).is_err() {
+        return false;
+    }
+    if !is_valid_base32_id(quote_id) || !is_valid_node_id(node_id) {
+        return false;
+    }
+    let expected_url = format!("https://{slug}.kalem.page/q/{quote_id}");
+    let expected_chapter = format!("https://{slug}.kalem.page/c/{node_id}");
+    let expected_image = format!("https://{slug}.kalem.page/_quotes/{quote_id}.png");
+    url == expected_url
+        && chapter_url == expected_chapter
+        && image_url == expected_image
+        && strict(url).is_some()
+        && strict(chapter_url).is_some()
+        && strict(image_url).is_some()
+}
+
 #[cfg(any(test, not(target_os = "android")))]
 #[must_use]
 pub fn check_publish_connect(url: &str, allowed_host: &str) -> bool {
@@ -115,5 +166,52 @@ mod tests {
                 "refused: {bad}"
             );
         }
+    }
+
+    #[test]
+    fn quote_link_urls_pin_exact_slug_paths_and_ids() {
+        let qid = "abcdefghijklmnopqrstuvwxya";
+        assert!(check_quote_link_urls(
+            "my-novel",
+            qid,
+            "ch_1",
+            "https://my-novel.kalem.page/q/abcdefghijklmnopqrstuvwxya",
+            "https://my-novel.kalem.page/c/ch_1",
+            "https://my-novel.kalem.page/_quotes/abcdefghijklmnopqrstuvwxya.png",
+        ));
+        assert!(check_quote_link_open_url(
+            "https://my-novel.kalem.page/q/abcdefghijklmnopqrstuvwxya",
+            "my-novel",
+            None,
+        ));
+        assert!(!check_quote_link_open_url(
+            "https://my-novel.kalem.page/q/abcdefghijklmnopqrstuvwxya?next=evil",
+            "my-novel",
+            None,
+        ));
+        assert!(!check_quote_link_urls(
+            "my-novel",
+            "abcdefghijklmnopqrstuvwxyz",
+            "ch_1",
+            "https://my-novel.kalem.page/q/abcdefghijklmnopqrstuvwxyz",
+            "https://my-novel.kalem.page/c/ch_1",
+            "https://my-novel.kalem.page/_quotes/abcdefghijklmnopqrstuvwxyz.png",
+        ));
+        assert!(!check_quote_link_urls(
+            "my-novel",
+            "bad-id",
+            "ch_1",
+            "https://my-novel.kalem.page/q/bad-id",
+            "https://my-novel.kalem.page/c/ch_1",
+            "https://my-novel.kalem.page/_quotes/bad-id.png",
+        ));
+        assert!(!check_quote_link_urls(
+            "my-novel",
+            qid,
+            "ch_1",
+            "https://evil.example/q/abcdefghijklmnopqrstuvwxya",
+            "https://my-novel.kalem.page/c/ch_1",
+            "https://my-novel.kalem.page/_quotes/abcdefghijklmnopqrstuvwxya.png",
+        ));
     }
 }

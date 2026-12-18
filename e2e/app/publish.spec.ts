@@ -162,7 +162,7 @@ test.describe('Publish capability on: wizard, weekly drop, undo, clash, offline,
     expect(opened).toBe(1);
 
     await page.getByTestId('settings-tab-help').click();
-    await expect(page.locator('[data-testid="help-entry"][data-slug^="publish-"]')).toHaveCount(5);
+    await expect(page.locator('[data-testid="help-entry"][data-slug^="publish-"]')).toHaveCount(6);
   });
 
   test('offers Publish Studio handoff in Comic Storyboard Export menu', async ({ page }) => {
@@ -231,5 +231,56 @@ test.describe('Publish capability on: wizard, weekly drop, undo, clash, offline,
     await expect(page.getByTestId('publish-wizard')).toHaveAttribute('data-step', '1');
     await expect(page.getByTestId('publish-wizard-title')).toHaveValue('Second Novel');
     await expect(page.getByTestId('publish-weekly-drop')).toHaveCount(0);
+  });
+
+  test('creates, lists, and revokes opt-in hosted quote card links for published prose chapters', async ({ page }) => {
+    await openSample(page);
+    await page.getByTestId('compile-open').click();
+    await page.getByTestId('publish-compile-cta').click();
+    await page.getByTestId('publish-signin-browser').click();
+    await page.getByTestId('publish-wizard-slug').fill('lantern-quote-links');
+    await page.getByTestId('publish-wizard-title').fill('Lantern Quotes');
+    await page.getByTestId('publish-wizard-author').fill('Nadia Tan');
+    await page.getByTestId('publish-wizard-next-1').click();
+    await page.getByTestId('publish-wizard-next-2').click();
+    await page.getByTestId('publish-wizard-launch').click();
+    await expect(page.getByTestId('publish-weekly-drop')).toBeVisible();
+    await page.getByTestId('publish-close').click();
+
+    const u = ui(page);
+    await u.node('Platform at Dusk').click();
+    await expect(u.editor).toBeVisible();
+    await u.editor.click();
+    await page.keyboard.press('Control+a');
+    const box = (await u.lines.first().boundingBox())!;
+    await page.mouse.click(box.x + 20, box.y + box.height / 2, { button: 'right' });
+    await page.getByTestId('editor-menu-quote-card').click();
+    await expect(page.getByTestId('quote-card-modal')).toBeVisible();
+    await expect(page.getByTestId('quote-card-link-section')).toBeVisible();
+    await expect(page.getByTestId('quote-card-share-link')).toBeEnabled();
+
+    await page.getByTestId('quote-card-share-link').click();
+    await expect(page.getByTestId('quote-card-link-result')).toBeInViewport();
+    const urlText = (await page.getByTestId('quote-card-link-url').textContent())?.trim() ?? '';
+    expect(urlText).toMatch(/^https:\/\/lantern-quote-links\.kalem\.page\/q\/[a-z2-7]{26}$/);
+
+    await page.setViewportSize({ width: 390, height: 740 });
+    await expect(page.getByTestId('quote-card-link-result')).toBeInViewport();
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await page.getByTestId('quote-card-text').fill('UNPUBLISHED_LOCAL_DRAFT_TEXT');
+    await expect(page.getByTestId('quote-card-link-result')).toBeInViewport();
+    await expect(page.getByTestId('quote-card-link-stale')).toBeInViewport();
+    await page.getByTestId('quote-card-share-link').click();
+    await expect(page.getByTestId('quote-card-link-error')).toBeInViewport();
+    await page.getByTestId('quote-card-close').click();
+
+    await page.getByTestId('publish-open').click();
+    await expect(page.getByTestId('publish-quote-links-section')).toBeVisible();
+    await page.getByTestId('publish-quote-links-toggle').click();
+    const rows = page.locator('[data-testid^="publish-quote-link-row-"]');
+    await expect(rows).toHaveCount(1);
+    await page.locator('[data-testid^="publish-quote-link-revoke-"]').first().click();
+    await expect(page.getByTestId('publish-quote-links-empty')).toBeVisible();
   });
 });

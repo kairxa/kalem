@@ -31,6 +31,10 @@ pub struct LiveNodeCache {
     pub asset_hashes: Vec<String>,
     #[serde(default)]
     pub cached_plain_text: Option<String>,
+    #[serde(default)]
+    pub cached_canonical_quote_text: Option<String>,
+    #[serde(default)]
+    pub cached_canonical_quote_version: Option<u32>,
 }
 
 impl LiveNodeCache {
@@ -109,6 +113,10 @@ impl LocalPublishState {
                     updated_at: node.updated_at,
                     asset_hashes: prev.map(|p| p.asset_hashes.clone()).unwrap_or_default(),
                     cached_plain_text: prev.and_then(|p| p.cached_plain_text.clone()),
+                    cached_canonical_quote_text: prev
+                        .and_then(|p| p.cached_canonical_quote_text.clone()),
+                    cached_canonical_quote_version: prev
+                        .and_then(|p| p.cached_canonical_quote_version),
                 },
             );
         }

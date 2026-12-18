@@ -6,6 +6,7 @@
   import { publishStore } from '../store.svelte';
   import PublishAuthGate from './PublishAuthGate.svelte';
   import PublishClashView from './PublishClashView.svelte';
+  import PublishQuoteLinksSection from './PublishQuoteLinksSection.svelte';
   import PublishWeeklyDrop from './PublishWeeklyDrop.svelte';
   import PublishWizard from './PublishWizard.svelte';
 
@@ -19,7 +20,11 @@
   function tabbables(): HTMLElement[] {
     if (!sheet) return [];
     const all = sheet.querySelectorAll<HTMLElement>('button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])');
-    return [...all].filter((el) => !el.matches(':disabled') && el.getAttribute('tabindex') !== '-1');
+    return [...all].filter((el) => {
+      if (el.matches(':disabled') || el.getAttribute('tabindex') === '-1') return false;
+      if (typeof el.checkVisibility === 'function') return el.checkVisibility();
+      return el.offsetParent !== null;
+    });
   }
 
   $effect(() => {
@@ -107,6 +112,7 @@
         <PublishWizard />
       {:else}
         <PublishWeeklyDrop />
+        <PublishQuoteLinksSection />
       {/if}
     </div>
   </div>

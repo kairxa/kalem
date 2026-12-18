@@ -259,8 +259,8 @@ fn patch_and_fingerprint_vectors_pass() {
 }
 
 #[test]
-fn all_56_error_codes_and_contract_version_check() {
-    assert_eq!(PublishErrorCode::ALL.len(), 56);
+fn all_59_error_codes_and_contract_version_check() {
+    assert_eq!(PublishErrorCode::ALL.len(), 59);
     for &code in PublishErrorCode::ALL {
         assert_eq!(PublishErrorCode::from_wire(code.as_wire()), Some(code));
     }
@@ -275,6 +275,19 @@ fn all_56_error_codes_and_contract_version_check() {
     assert!(contract_supports_snapshot("0.12"));
     assert!(contract_supports_snapshot("0.13"));
     assert!(!contract_supports_snapshot("1.0"));
+
+    assert!(!kalem_publish_client::wire::contract_supports_quote_links(
+        "0.18"
+    ));
+    assert!(kalem_publish_client::wire::contract_supports_quote_links(
+        "0.19"
+    ));
+    assert!(kalem_publish_client::wire::contract_supports_quote_links(
+        "0.20"
+    ));
+    assert!(!kalem_publish_client::wire::contract_supports_quote_links(
+        "1.0"
+    ));
 }
 
 fn sample_meta(title: &str) -> SiteMetadata {

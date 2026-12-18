@@ -1,7 +1,9 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { t } from '../../i18n';
+  import type { PublishQuoteLinkItem } from '../../ipc/types/PublishQuoteLinkItem';
   import { isMobileOs } from '../../platform';
+  import { publishHooks } from '../../publish/hooks';
   import { copyQuoteCardImage, saveOrShareQuoteCard } from '../../quoteCard/export';
   import { QUOTE_CARD_SOFT_LIMIT, renderQuoteCardCanvas } from '../../quoteCard/render';
   import { project } from '../../stores/project.svelte';
@@ -25,6 +27,7 @@
   } = $props();
 
   const SOFT_CHAR_LIMIT = QUOTE_CARD_SOFT_LIMIT;
+  const LINK_CHAR_LIMIT = 600;
   const ASPECTS: readonly { id: QuoteCardAspect; key: 'quoteCard.aspectSquare' | 'quoteCard.aspectPortrait' | 'quoteCard.aspectWide'; ratio: string }[] = [
     { id: 'square', key: 'quoteCard.aspectSquare', ratio: '1:1' },
     { id: 'portrait', key: 'quoteCard.aspectPortrait', ratio: '4:5' },
@@ -34,12 +37,26 @@
   let dialogEl = $state<HTMLDivElement>();
   let canvasEl = $state<HTMLCanvasElement>();
   let textEl = $state<HTMLTextAreaElement>();
+  let shareLinkBtnEl = $state<HTMLButtonElement>();
+  let linkCopyBtnEl = $state<HTMLButtonElement>();
   let quoteText = $state('');
   let bookTitle = $state('');
   let author = $state('');
   let busy = $state(false);
+  let linkBusy = $state(false);
+  let revokingLink = $state(false);
+  let linkResult = $state<PublishQuoteLinkItem | null>(null);
+  let linkResultContext = $state<string | null>(null);
+  let linkResultInputKey = $state<string | null>(null);
+  let linkReused = $state(false);
+  let linkError = $state<string | null>(null);
+  let linkErrorContext = $state<string | null>(null);
+  let linkErrorInputKey = $state<string | null>(null);
+  let linkCopied = $state(false);
   let wasOpen = false;
+  let openSeq = 0;
   let renderGen = 0;
+  let linkGen = 0;
 
   const isMobile = isMobileOs();
   const activeTheme = $derived(findQuoteCardTheme(settings.quoteCardTheme));
@@ -47,13 +64,43 @@
   const canExport = $derived(quoteText.trim().length > 0 && !busy);
   const charCount = $derived([...quoteText.trim()].length);
   const overSoftLimit = $derived(charCount > SOFT_CHAR_LIMIT);
+  const overLinkLimit = $derived(charCount > LINK_CHAR_LIMIT);
+  const quoteTarget = $derived(open ? publishHooks.quoteTarget(ui.quoteCardDocId) : null);
+  const modalContextKey = $derived(`${project.info?.root ?? ''}\0${quoteTarget?.slug ?? ''}\0${ui.quoteCardDocId ?? ''}`);
+  const linkInputKey = $derived(`${quoteText.trim()}\0${activeTheme.id}\0${settings.quoteCardColophon}`);
+  const visibleLinkResult = $derived(
+    linkResult && linkResultContext === modalContextKey ? linkResult : null,
+  );
+  const linkResultStale = $derived(visibleLinkResult !== null && linkResultInputKey !== linkInputKey);
+  const visibleLinkError = $derived(
+    linkError && linkErrorContext === modalContextKey && linkErrorInputKey === linkInputKey ? linkError : null,
+  );
+  const canShareLink = $derived(
+    quoteTarget !== null && quoteText.trim().length > 0 && !overLinkLimit && !linkBusy && !revokingLink,
+  );
+
+  function clearLinkState(): void {
+    linkGen += 1;
+    linkBusy = false;
+    revokingLink = false;
+    linkResult = null;
+    linkResultContext = null;
+    linkResultInputKey = null;
+    linkReused = false;
+    linkError = null;
+    linkErrorContext = null;
+    linkErrorInputKey = null;
+    linkCopied = false;
+  }
 
   $effect(() => {
     if (open && !wasOpen) {
       wasOpen = true;
+      openSeq += 1;
       quoteText = ui.quoteCardInitialText;
       bookTitle = project.info?.title ?? '';
       author = '';
+      clearLinkState();
       void tick().then(() => {
         if (!textEl) return;
         textEl.focus();
@@ -62,6 +109,8 @@
       });
     } else if (!open && wasOpen) {
       wasOpen = false;
+      openSeq += 1;
+      clearLinkState();
     }
   });
 
@@ -210,6 +259,167 @@
       busy = false;
     }
   }
+
+  function linkErrorMessage(code: string, fallback: string): string {
+    if (code === 'quote_not_published') return t('quoteCard.linkErrNotPublished');
+    if (code === 'quote_links_disabled') return t('quoteCard.linkErrDisabled');
+    if (code === 'quota_quote_links') return t('quoteCard.linkErrQuota');
+    if (code === 'quote_links_unsupported') return t('quoteCard.linkErrUnsupported');
+    if (code === 'rate') return t('quoteCard.linkErrRate');
+    return fallback || t('quoteCard.linkErrGeneric');
+  }
+
+  function isSameLinkModal(seq: number, gen: number, ctx: string): boolean {
+    return open && openSeq === seq && gen === linkGen && modalContextKey === ctx;
+  }
+
+  async function applyCreatedQuoteLink(
+    item: PublishQuoteLinkItem,
+    reused: boolean,
+    seq: number,
+    gen: number,
+    ctx: string,
+    submittedKey: string,
+  ): Promise<void> {
+    linkResult = item;
+    linkResultContext = ctx;
+    linkResultInputKey = submittedKey;
+    linkReused = reused;
+    if (submittedKey !== linkInputKey) {
+      ui.toast(t('quoteCard.linkCreatedToast'), 'info');
+      void tick().then(() => linkCopyBtnEl?.focus());
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(item.url);
+      if (isSameLinkModal(seq, gen, ctx) && submittedKey === linkInputKey) {
+        linkCopied = true;
+        ui.toast(t('quoteCard.linkCopiedToast'), 'info');
+      }
+    } catch {
+      if (isSameLinkModal(seq, gen, ctx)) {
+        ui.toast(t('quoteCard.linkCreatedToast'), 'info');
+      }
+    }
+    if (isSameLinkModal(seq, gen, ctx)) {
+      void tick().then(() => linkCopyBtnEl?.focus());
+    }
+  }
+
+  async function handleShareLink(): Promise<void> {
+    const docId = ui.quoteCardDocId;
+    if (!canShareLink || !docId) return;
+    const gen = ++linkGen;
+    const submittedOpenSeq = openSeq;
+    const submittedProjectPath = project.info?.root;
+    const submittedCtx = modalContextKey;
+    const text = quoteText.trim();
+    const themeId = activeTheme.id;
+    const showColophon = settings.quoteCardColophon;
+    const submittedKey = `${text}\0${themeId}\0${showColophon}`;
+    linkBusy = true;
+    linkError = null;
+    linkErrorContext = null;
+    linkErrorInputKey = null;
+    linkCopied = false;
+    try {
+      const out = await publishHooks.createQuoteLink({
+        doc_id: docId,
+        quote_text: text,
+        theme_id: themeId,
+        show_colophon: showColophon,
+      });
+      if (project.info?.root !== submittedProjectPath) return;
+      const sameModal = isSameLinkModal(submittedOpenSeq, gen, submittedCtx);
+      if (out.kind === 'created') {
+        if (!sameModal) {
+          ui.toast(t('quoteCard.linkCreatedBackgroundToast'), 'info');
+          return;
+        }
+        await applyCreatedQuoteLink(
+          out.result.item,
+          out.result.reused,
+          submittedOpenSeq,
+          gen,
+          submittedCtx,
+          submittedKey,
+        );
+      } else if (sameModal) {
+        linkError = linkErrorMessage(out.error.code, out.error.message);
+        linkErrorContext = submittedCtx;
+        linkErrorInputKey = submittedKey;
+      }
+    } catch (e) {
+      if (isSameLinkModal(submittedOpenSeq, gen, submittedCtx)) {
+        linkError = e instanceof Error ? e.message : t('quoteCard.linkErrGeneric');
+        linkErrorContext = submittedCtx;
+        linkErrorInputKey = submittedKey;
+      }
+    } finally {
+      if (gen === linkGen) linkBusy = false;
+    }
+  }
+
+  async function handleCopyLink(): Promise<void> {
+    if (!visibleLinkResult) return;
+    try {
+      await navigator.clipboard.writeText(visibleLinkResult.url);
+      linkCopied = true;
+      ui.toast(t('quoteCard.linkCopiedToast'), 'info');
+    } catch (e) {
+      ui.report(e);
+    }
+  }
+
+  async function handleRevokeLink(): Promise<void> {
+    if (!visibleLinkResult || revokingLink || linkBusy) return;
+    const id = visibleLinkResult.quote_id;
+    const submittedOpenSeq = openSeq;
+    const submittedProjectPath = project.info?.root;
+    const submittedCtx = modalContextKey;
+    const submittedKey = linkInputKey;
+    const gen = ++linkGen;
+    revokingLink = true;
+    linkError = null;
+    linkErrorContext = null;
+    linkErrorInputKey = null;
+    try {
+      const out = await publishHooks.deleteQuoteLink(id);
+      if (project.info?.root !== submittedProjectPath) return;
+      const sameModal = isSameLinkModal(submittedOpenSeq, gen, submittedCtx);
+      if (out.kind === 'deleted') {
+        if (sameModal) {
+          linkResult = null;
+          linkResultContext = null;
+          linkResultInputKey = null;
+          linkReused = false;
+          linkCopied = false;
+          void tick().then(() => shareLinkBtnEl?.focus());
+        }
+        ui.toast(t('quoteCard.linkRevokedToast'), 'info');
+      } else {
+        const msg = linkErrorMessage(out.error.code, out.error.message);
+        if (sameModal) {
+          linkError = msg;
+          linkErrorContext = submittedCtx;
+          linkErrorInputKey = submittedKey;
+        } else {
+          ui.toast(msg, 'error');
+        }
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : t('quoteCard.linkErrGeneric');
+      if (isSameLinkModal(submittedOpenSeq, gen, submittedCtx)) {
+        linkError = msg;
+        linkErrorContext = submittedCtx;
+        linkErrorInputKey = submittedKey;
+      } else if (project.info?.root === submittedProjectPath) {
+        ui.toast(msg, 'error');
+      }
+    } finally {
+      if (gen === linkGen) revokingLink = false;
+    }
+  }
 </script>
 
 {#if open}
@@ -233,7 +443,11 @@
       <header class="qc-head">
         <div class="qc-head-copy">
           <h2 id="qc-title">{t('quoteCard.title')}</h2>
-          <p class="qc-sub">{t('quoteCard.localNote')}</p>
+          <p class="qc-sub">
+            {quoteTarget
+              ? t('quoteCard.localOrLinkNote', { host: `${quoteTarget.slug}.kalem.page` })
+              : t('quoteCard.localNote')}
+          </p>
         </div>
         <button
           type="button"
@@ -369,10 +583,94 @@
             />
             <span>{t('quoteCard.colophon')}</span>
           </label>
+
+          {#if quoteTarget}
+            <div class="qc-link-box" data-testid="quote-card-link-section">
+              <p class="qc-link-note">
+                {t('quoteCard.linkNote', { host: `${quoteTarget.slug}.kalem.page` })}
+                {#if quoteTarget.isFree && !settings.quoteCardColophon}
+                  {' '}{t('quoteCard.linkFreeColophonNote')}
+                {/if}
+              </p>
+            </div>
+          {/if}
         </div>
       </div>
 
+      {#if quoteTarget && (overLinkLimit || visibleLinkError || visibleLinkResult)}
+        <div class="qc-link-tray" data-testid="quote-card-link-tray">
+          {#if overLinkLimit}
+            <p class="qc-link-warn" role="status" data-testid="quote-card-link-limit">
+              {t('quoteCard.linkTooLong', { max: LINK_CHAR_LIMIT })}
+            </p>
+          {/if}
+
+          {#if visibleLinkError}
+            <p class="qc-link-err" role="alert" data-testid="quote-card-link-error">
+              {visibleLinkError}
+            </p>
+          {/if}
+
+          {#if visibleLinkResult}
+            <div class="qc-link-result" role="status" aria-live="polite" data-testid="quote-card-link-result">
+              <div class="qc-link-row">
+                <span class="qc-link-url" title={visibleLinkResult.url} data-testid="quote-card-link-url">
+                  {visibleLinkResult.url}
+                </span>
+                <div class="qc-link-actions">
+                  <button
+                    bind:this={linkCopyBtnEl}
+                    type="button"
+                    class="qc-link-mini"
+                    data-testid="quote-card-link-copy"
+                    onclick={() => void handleCopyLink()}
+                  >
+                    {linkCopied ? t('quoteCard.linkCopied') : t('quoteCard.linkCopy')}
+                  </button>
+                  <button
+                    type="button"
+                    class="qc-link-mini"
+                    data-testid="quote-card-link-open"
+                    onclick={() => void publishHooks.openLiveUrl(visibleLinkResult.url)}
+                  >
+                    {t('quoteCard.linkOpen')}
+                  </button>
+                  <button
+                    type="button"
+                    class="qc-link-mini danger"
+                    disabled={revokingLink || linkBusy}
+                    data-testid="quote-card-link-revoke"
+                    onclick={() => void handleRevokeLink()}
+                  >
+                    {t('quoteCard.linkRevoke')}
+                  </button>
+                </div>
+              </div>
+              {#if linkResultStale}
+                <span class="qc-link-reused" data-testid="quote-card-link-stale">
+                  {t('quoteCard.linkChangedNote')}
+                </span>
+              {:else if linkReused}
+                <span class="qc-link-reused">{t('quoteCard.linkReused')}</span>
+              {/if}
+            </div>
+          {/if}
+        </div>
+      {/if}
+
       <footer class="qc-foot">
+        {#if quoteTarget}
+          <button
+            bind:this={shareLinkBtnEl}
+            type="button"
+            class="qc-btn qc-btn-link"
+            disabled={!canShareLink}
+            data-testid="quote-card-share-link"
+            onclick={() => void handleShareLink()}
+          >
+            {linkBusy ? t('quoteCard.creatingLink') : t('quoteCard.shareLink')}
+          </button>
+        {/if}
         {#if isMobile}
           <button
             type="button"
@@ -740,6 +1038,98 @@
   .qc-btn:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
+  }
+  .qc-btn-link {
+    margin-right: auto;
+  }
+  .qc-link-tray {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 18px;
+    border-top: 1px solid var(--line-soft);
+    background: var(--bg-drawer);
+  }
+  .qc-link-box {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .qc-link-note {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--ink-3);
+  }
+  .qc-link-warn {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--akari);
+  }
+  .qc-link-err {
+    margin: 0;
+    font-size: 12px;
+    color: var(--shu);
+  }
+  .qc-link-result {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--bg-raise);
+  }
+  .qc-link-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .qc-link-url {
+    font-family: ui-monospace, monospace;
+    font-size: 11.5px;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1 1 180px;
+  }
+  .qc-link-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .qc-link-mini {
+    padding: 3px 8px;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .qc-link-mini:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--ink);
+  }
+  .qc-link-mini.danger {
+    color: var(--shu);
+    border-color: color-mix(in oklch, var(--shu) 40%, var(--line));
+  }
+  .qc-link-mini.danger:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--shu) 10%, transparent);
+  }
+  .qc-link-reused {
+    font-size: 11px;
+    color: var(--ink-3);
   }
   @media (max-width: 779px) {
     .qc-backdrop {

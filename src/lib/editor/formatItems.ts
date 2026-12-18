@@ -69,7 +69,7 @@ const openQuoteCardFromView = (view: EditorView): boolean => {
   const sel = view.state.selection.main;
   const text = extractQuoteText(view.state, sel.from, sel.to);
   if (!text) return false;
-  ui.openQuoteCard(text, view.contentDOM);
+  ui.openQuoteCard(text, view.contentDOM, editorSession.activeId);
   return true;
 };
 

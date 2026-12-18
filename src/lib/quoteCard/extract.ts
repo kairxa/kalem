@@ -25,7 +25,55 @@ const MARK_NODES = new Set([
   'FencedCode',
   'Comment',
   'CommentBlock',
+  'HTMLTag',
 ]);
+
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  mdash: '\u2014',
+  ndash: '\u2013',
+  hellip: '\u2026',
+  lsquo: '\u2018',
+  rsquo: '\u2019',
+  ldquo: '\u201C',
+  rdquo: '\u201D',
+};
+
+function isValidScalar(cp: number): boolean {
+  return cp > 0 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff);
+}
+
+function decodeHtmlEntities(raw: string): string {
+  if (!raw.includes('&')) return raw;
+  return raw.replace(/&(?:#[xX]([0-9a-fA-F]{1,6})|#([0-9]{1,7})|([a-zA-Z]{2,10}));/g, (full, hex, dec, name) => {
+    if (hex) {
+      const cp = Number.parseInt(hex, 16);
+      return isValidScalar(cp) ? String.fromCodePoint(cp) : full;
+    }
+    if (dec) {
+      const cp = Number.parseInt(dec, 10);
+      return isValidScalar(cp) ? String.fromCodePoint(cp) : full;
+    }
+    if (name && Object.hasOwn(NAMED_ENTITIES, name)) {
+      return NAMED_ENTITIES[name]!;
+    }
+    return full;
+  });
+}
+
+function pushHtmlBlockTagExclusions(raw: string, baseOffset: number, ops: SpanReplacement[]): void {
+  const tokenRe = /<!--[\s\S]*?-->|<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+(?:"[^"]*"|'[^']*'|[^<>'"])*)?\/?>/g;
+  for (const m of raw.matchAll(tokenRe)) {
+    if (m.index !== undefined) {
+      ops.push({ from: baseOffset + m.index, to: baseOffset + m.index + m[0].length, text: '' });
+    }
+  }
+}
 
 function collectExclusions(state: EditorState): SpanReplacement[] {
   const docStr = state.doc.toString();
@@ -77,6 +125,10 @@ function collectExclusions(state: EditorState): SpanReplacement[] {
         ops.push({ from: node.from, to: node.from + 1, text: '' });
         return false;
       }
+      if (node.name === 'HTMLBlock') {
+        pushHtmlBlockTagExclusions(state.doc.sliceString(node.from, node.to), node.from, ops);
+        return false;
+      }
       if (MARK_NODES.has(node.name)) {
         ops.push({ from: node.from, to: node.to, text: '' });
         return false;
@@ -118,7 +170,7 @@ function extractQuoteRange(state: EditorState, rangeFrom: number, rangeTo: numbe
   if (cursor < to) {
     out += state.doc.sliceString(cursor, to);
   }
-  return out
+  return decodeHtmlEntities(out)
     .replace(/\r\n/g, '\n')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n[ \t]+/g, '\n')

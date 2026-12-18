@@ -63,6 +63,10 @@ pub struct PlanLimits {
     pub can_gate_manga: bool,
     #[serde(default)]
     pub max_support_tickets_per_day: u32,
+    #[serde(default)]
+    pub max_quote_links_per_day: u32,
+    #[serde(default)]
+    pub max_quote_links_per_site: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -404,20 +408,82 @@ pub struct RollbackRequest {
     pub confirm_whole_site: Option<bool>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteSourceResponse {
+    pub node_id: String,
+    pub html_sha256: String,
+    pub canonical_text: String,
+    pub extract_version: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateQuoteLinkRequest {
+    pub node_id: String,
+    pub expected_html_sha256: String,
+    pub extract_version: u32,
+    pub start: u32,
+    pub length: u32,
+    pub expected_quote_sha256: String,
+    pub theme_id: String,
+    pub show_colophon: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteLinkItemWire {
+    pub quote_id: String,
+    pub node_id: String,
+    pub theme_id: String,
+    pub quote_text: String,
+    pub show_colophon: bool,
+    pub url: String,
+    pub image_url: String,
+    pub chapter_url: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateQuoteLinkResponse {
+    pub quote_id: String,
+    pub node_id: String,
+    pub theme_id: String,
+    pub quote_text: String,
+    pub show_colophon: bool,
+    pub url: String,
+    pub image_url: String,
+    pub chapter_url: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub reused: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListQuoteLinksResponse {
+    pub quote_links: Vec<QuoteLinkItemWire>,
+}
+
+fn parse_contract_major_minor(contract: &str) -> Option<(u32, u32)> {
+    let trimmed = contract.trim();
+    let (maj, rest) = trimmed.split_once('.')?;
+    let min_str = rest.split(['.', '-', '+']).next().unwrap_or("");
+    let major = maj.parse::<u32>().ok()?;
+    let minor = min_str.parse::<u32>().ok()?;
+    Some((major, minor))
+}
+
 #[must_use]
 pub fn contract_supports_snapshot(contract: &str) -> bool {
-    let trimmed = contract.trim();
-    let Some((maj, rest)) = trimmed.split_once('.') else {
-        return false;
-    };
-    let min_str = rest.split(['.', '-', '+']).next().unwrap_or("");
-    let Ok(major) = maj.parse::<u32>() else {
-        return false;
-    };
-    let Ok(minor) = min_str.parse::<u32>() else {
-        return false;
-    };
-    major == 0 && minor >= 12
+    matches!(parse_contract_major_minor(contract), Some((0, minor)) if minor >= 12)
+}
+
+#[must_use]
+pub fn contract_supports_quote_links(contract: &str) -> bool {
+    matches!(parse_contract_major_minor(contract), Some((0, minor)) if minor >= 19)
 }
 
 #[must_use]
