@@ -1174,7 +1174,7 @@
   "clip.why.http": "Halamannya merespons dengan error.",
   "clip.why.too_large": "Halamannya terlalu besar untuk dikliping.",
   "clip.why.unsupported": "Jenis halaman ini tidak bisa dikliping Kalem.",
-  "clip.why.redirect": "Halaman ini mengalihkan ke alamat yang nggak mau diikuti Kalem.",
+  "clip.why.redirect": "Kalem nggak mau membuka atau mengikuti alamat itu.",
   "clip.why.no_article": "Kalem tidak menemukan artikel di halaman ini.",
   "clip.why.cancelled": "Kliping dibatalkan.",
   "clip.fallbackHint": "Tempel teks artikelnya di bawah ini. Menyimpan akan membuat catatan riset berisi judul, teks, dan tautan sumber opsional ini.",

@@ -350,6 +350,17 @@ fn the_redirect_table() {
         (&u("http://localhost/"), "http://192.168.1.1/", true),
         (&u("http://192.168.1.1/"), "http://10.0.0.1/", true),
         (&u("http://127.0.0.1/"), "file:///etc/passwd", false),
+        (&public, "http://0.0.0.1/", false),
+        (&public, "http://[::127.0.0.1]/", false),
+        (&public, "http://[64:ff9b::127.0.0.1]/", false),
+        (&public, "http://[64:ff9b:1::a00:1]/", false),
+        (&public, "http://198.18.0.1/", false),
+        (&public, "http://[fec0::1]/", false),
+        (
+            &u("http://[64:ff9b::127.0.0.1]/"),
+            "http://127.0.0.1/",
+            false,
+        ),
     ];
     assert!(cases.len() >= 15);
     for (from, to, want) in cases {
@@ -801,4 +812,132 @@ fn a_fetch_stops_between_reads_when_cancelled() {
         &cancel,
     );
     assert_eq!(r.unwrap_err().reason, ClipFailure::Cancelled);
+}
+
+#[test]
+fn redirect_to_hostname_resolving_local_is_rejected() {
+    for proxy in [false, true] {
+        let secret = Server::start(Arc::new(|_| {
+            Reply::Ok(Some("text/plain"), b"secret".to_vec())
+        }));
+        let hop = Server::start(Arc::new({
+            let to = format!("http://rebind.internal:{}/secret", secret.port);
+            move |_| Reply::Redirect(to.clone())
+        }));
+        let pub_ip: std::net::IpAddr = "127.0.0.1".parse().unwrap();
+        let local_ip: std::net::IpAddr = "127.0.0.2".parse().unwrap();
+        let fetch = HttpFetch::with_test_resolver(
+            limits(),
+            proxy,
+            Arc::new(move |host| {
+                let ip = if host == "rebind.internal" {
+                    local_ip
+                } else {
+                    pub_ip
+                };
+                Ok(vec![std::net::SocketAddr::new(ip, 0)])
+            }),
+            Arc::new(move |ip| ip == local_ip),
+        )
+        .unwrap();
+        let url = Url::parse(&format!("http://public.example:{}/start", hop.port)).unwrap();
+        let err = fetch
+            .get(
+                &url,
+                crate::research::net::Want::Page,
+                &AtomicBool::new(false),
+            )
+            .unwrap_err();
+        assert_eq!(err.reason, ClipFailure::Redirect, "proxy={proxy}");
+        assert_eq!(secret.hits("/secret"), 0, "proxy={proxy}");
+    }
+}
+
+#[test]
+fn proxy_mode_rejects_initial_hostname_resolving_local() {
+    let secret = Server::start(Arc::new(|_| {
+        Reply::Ok(Some("text/plain"), b"secret".to_vec())
+    }));
+    let local_ip: std::net::IpAddr = "127.0.0.1".parse().unwrap();
+    let fetch = HttpFetch::with_test_resolver(
+        limits(),
+        true,
+        Arc::new(move |_| Ok(vec![std::net::SocketAddr::new(local_ip, 0)])),
+        Arc::new(move |ip| ip == local_ip),
+    )
+    .unwrap();
+    let url = Url::parse(&format!(
+        "http://local-alias.example:{}/secret",
+        secret.port
+    ))
+    .unwrap();
+    let err = fetch
+        .get(
+            &url,
+            crate::research::net::Want::Page,
+            &AtomicBool::new(false),
+        )
+        .unwrap_err();
+    assert_eq!(err.reason, ClipFailure::Redirect);
+    assert_eq!(secret.hits("/secret"), 0);
+}
+
+#[test]
+fn local_start_redirecting_through_public_cannot_return_to_local() {
+    let u = |s: &str| Url::parse(s).unwrap();
+    let local = u("http://127.0.0.1:3000/out");
+    let public = u("http://example.org/bounce");
+    let lan = u("http://192.168.1.1/secret");
+    assert!(crate::research::net::redirect_chain_allowed(
+        std::slice::from_ref(&local),
+        &u("http://localhost:8080/next")
+    ));
+    assert!(crate::research::net::redirect_chain_allowed(
+        std::slice::from_ref(&local),
+        &public
+    ));
+    assert!(!crate::research::net::redirect_chain_allowed(
+        &[local, public],
+        &lan
+    ));
+}
+
+#[test]
+fn public_page_skips_literal_local_ip_picture() {
+    let secret = Server::start(Arc::new(|_| {
+        Reply::Ok(Some("image/png"), fixture("pic.png"))
+    }));
+    let body = format!(
+        "<!doctype html><html><head><title>Pic</title></head><body><article>\
+         <h1>Pic</h1>{PROSE}<p><img src=\"http://127.0.0.1:{}/secret.png\" alt=\"s\"></p>\
+         {PROSE}</article></body></html>",
+        secret.port
+    );
+    let page = Server::start(Arc::new(move |_| {
+        Reply::Ok(Some("text/html; charset=utf-8"), body.clone().into_bytes())
+    }));
+    let pub_ip: std::net::IpAddr = "127.0.0.1".parse().unwrap();
+    let local_ip: std::net::IpAddr = "127.0.0.2".parse().unwrap();
+    let fetch: Arc<dyn Fetch> = Arc::new(
+        HttpFetch::with_test_resolver(
+            limits(),
+            false,
+            Arc::new(move |_| Ok(vec![std::net::SocketAddr::new(pub_ip, 0)])),
+            Arc::new(move |ip| ip == local_ip),
+        )
+        .unwrap(),
+    );
+    let (_t, root, mut p) = project();
+    let r = p
+        .web_clip(
+            &fetch,
+            &format!("http://public.example:{}/article.html", page.port),
+            true,
+            &Arc::new(AtomicBool::new(false)),
+        )
+        .unwrap();
+    let (_item, _text, saved_imgs, skipped) = saved(&root, &r);
+    assert_eq!(saved_imgs, 0);
+    assert_eq!(skipped, 1);
+    assert_eq!(secret.hits("/secret.png"), 0);
 }

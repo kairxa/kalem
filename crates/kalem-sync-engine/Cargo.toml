@@ -68,7 +68,7 @@ sha2 = "=0.11.1"
 # float value. The envelope's meta check moved to kalem-sync-crypto with
 # `strict.rs`. The same version the app already ships, so the lock gains only an
 # edge (a feature flag changes no pin). MIT OR Apache-2.0.
-serde_json = { version = "=1.0.154", features = ["raw_value"] }
+serde_json = { version = "=1.0.157", features = ["raw_value"] }
 # `hist/codec.rs` serializes History records through `Serialize`,
 # `SerializeMap`, and `Serializer`. The visitor-based meta check moved to
 # kalem-sync-crypto. The app's own version, so the lock gains only an edge.

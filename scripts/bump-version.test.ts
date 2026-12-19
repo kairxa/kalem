@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { androidVersionCode } from './android-version';
-import { bumpVersion, GENERATED_ANDROID_PROPERTIES, VERSION_FILES } from './bump-version';
+import { bumpVersion, FUZZ_LOCKFILE, GENERATED_ANDROID_PROPERTIES, VERSION_FILES } from './bump-version';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -82,6 +82,44 @@ describe('bumpVersion', () => {
       expect(after.length, f).toBe(old.length);
       expect(after.filter((line, n) => line !== old[n]).length, f).toBe(1);
     });
+  });
+
+  it('syncs only workspace-versioned packages present in fuzz/Cargo.lock when present', () => {
+    const root = world();
+    writeFileSync(
+      join(root, 'Cargo.toml'),
+      '[workspace]\nresolver = "3"\nmembers = ["src-tauri", "crates/kalem-core", "crates/kalem-sync-crypto", "crates/kalem-sync-engine"]\n\n[workspace.package]\nversion = "0.1.0-alpha.5"\n',
+    );
+    mkdirSync(join(root, 'crates', 'kalem-core'), { recursive: true });
+    writeFileSync(
+      join(root, 'crates', 'kalem-core', 'Cargo.toml'),
+      '[package]\nname = "kalem-core"\nversion.workspace = true\n',
+    );
+    mkdirSync(join(root, 'crates', 'kalem-sync-crypto'), { recursive: true });
+    writeFileSync(
+      join(root, 'crates', 'kalem-sync-crypto', 'Cargo.toml'),
+      '[package]\nname = "kalem-sync-crypto"\nversion = "0.1.0"\n',
+    );
+    mkdirSync(join(root, 'crates', 'kalem-sync-engine'), { recursive: true });
+    writeFileSync(
+      join(root, 'crates', 'kalem-sync-engine', 'Cargo.toml'),
+      '[package]\nname = "kalem-sync-engine"\nversion = "0.1.0"\n',
+    );
+    writeFileSync(
+      join(root, 'Cargo.lock'),
+      '[[package]]\nname = "kalem"\nversion = "0.1.0-alpha.5"\n\n[[package]]\nname = "kalem-core"\nversion = "0.1.0-alpha.5"\n\n[[package]]\nname = "kalem-sync-crypto"\nversion = "0.1.0"\n\n[[package]]\nname = "kalem-sync-engine"\nversion = "0.1.0"\n',
+    );
+    const fuzzLock = join(root, FUZZ_LOCKFILE);
+    mkdirSync(dirname(fuzzLock), { recursive: true });
+    writeFileSync(
+      fuzzLock,
+      '[[package]]\nname = "kalem-core"\nversion = "0.1.0-alpha.5"\n\n[[package]]\nname = "kalem-sync-crypto"\nversion = "0.1.0"\n\n[[package]]\nname = "kalem-sync-engine"\nversion = "0.1.0"\n',
+    );
+    bumpVersion(root, '0.1.0-beta.9');
+    const updated = readFileSync(fuzzLock, 'utf8');
+    expect(updated).toContain('name = "kalem-core"\nversion = "0.1.0-beta.9"');
+    expect(updated).toContain('name = "kalem-sync-crypto"\nversion = "0.1.0"');
+    expect(updated).toContain('name = "kalem-sync-engine"\nversion = "0.1.0"');
   });
 
   it("refreshes an Android build's generated properties when present", () => {

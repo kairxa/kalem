@@ -11,6 +11,7 @@ export const VERSION_FILES = [
 ] as const;
 
 export const GENERATED_ANDROID_PROPERTIES = 'src-tauri/gen/android/app/tauri.properties';
+export const FUZZ_LOCKFILE = 'fuzz/Cargo.lock';
 
 function replaceOnce(text: string, pattern: RegExp, replacement: string, file: string): string {
   const matches = text.match(new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`));
@@ -56,6 +57,20 @@ export function bumpVersion(root: string, version: string): { file: string; valu
     'Cargo.lock': nextLock,
     'src-tauri/tauri.android.conf.json': replaceOnce(read('src-tauri/tauri.android.conf.json'), /("versionCode": )\d+/, `$1${code}`, 'tauri.android.conf.json'),
   };
+  const fuzzLockPath = join(root, FUZZ_LOCKFILE);
+  let nextFuzzLock: string | undefined;
+  if (existsSync(fuzzLockPath)) {
+    const fuzzText = readFileSync(fuzzLockPath, 'utf8');
+    let updated = fuzzText;
+    for (const pkg of lockPackages) {
+      const escaped = pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pattern = new RegExp(`(\\[\\[package\\]\\]\\nname = "${escaped}"\\nversion = )"[^"]*"`);
+      if (pattern.test(updated)) {
+        updated = replaceOnce(updated, pattern, `$1"${version}"`, `${FUZZ_LOCKFILE} (${pkg})`);
+      }
+    }
+    if (updated !== fuzzText) nextFuzzLock = updated;
+  }
   const generated = join(root, GENERATED_ANDROID_PROPERTIES);
   let properties: string | undefined;
   if (existsSync(generated)) {
@@ -64,8 +79,10 @@ export function bumpVersion(root: string, version: string): { file: string; valu
     properties = replaceOnce(properties, /^(tauri\.android\.versionCode=).*$/m, `$1${code}`, 'tauri.properties');
   }
   for (const file of VERSION_FILES) writeFileSync(join(root, file), next[file]!);
+  if (nextFuzzLock !== undefined) writeFileSync(fuzzLockPath, nextFuzzLock);
   if (properties !== undefined) writeFileSync(generated, properties);
   const written = VERSION_FILES.map((file) => ({ file, value: file.endsWith('android.conf.json') ? String(code) : version }));
+  if (nextFuzzLock !== undefined) written.push({ file: FUZZ_LOCKFILE, value: version });
   if (properties !== undefined) written.push({ file: GENERATED_ANDROID_PROPERTIES, value: `${version} / ${code}` });
   return written;
 }

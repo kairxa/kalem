@@ -19,6 +19,108 @@ pub const SCRIVENER_2: &str =
     "This is a Scrivener 2 project. Open it once in Scrivener 3, then import it.";
 
 pub const MAX_RTF: u64 = 50 * 1024 * 1024;
+const MAX_XML_DEPTH: usize = 256;
+const MAX_BINDER_DEPTH: usize = 256;
+
+fn check_xml_depth(text: &str, max_depth: usize) -> bool {
+    let b = text.as_bytes();
+    let mut i = 0usize;
+    let mut depth = 0usize;
+    while i < b.len() {
+        let Some(off) = b[i..].iter().position(|&c| c == b'<') else {
+            break;
+        };
+        i += off + 1;
+        if b[i..].starts_with(b"!--") {
+            let Some(end) = b[i + 3..].windows(3).position(|w| w == b"-->") else {
+                return true;
+            };
+            i += 3 + end + 3;
+            continue;
+        }
+        if b[i..].starts_with(b"![CDATA[") {
+            let Some(end) = b[i + 8..].windows(3).position(|w| w == b"]]>") else {
+                return true;
+            };
+            i += 8 + end + 3;
+            continue;
+        }
+        if b[i..].starts_with(b"?") {
+            let Some(end) = b[i + 1..].windows(2).position(|w| w == b"?>") else {
+                return true;
+            };
+            i += 1 + end + 2;
+            continue;
+        }
+        if b[i..].starts_with(b"!") {
+            i = skip_xml_decl(b, i + 1);
+            continue;
+        }
+        let closing = b.get(i) == Some(&b'/');
+        if closing {
+            i += 1;
+        }
+        let (next, self_closing) = scan_xml_tag(b, i);
+        i = next;
+        if closing {
+            depth = depth.saturating_sub(1);
+        } else if !self_closing {
+            depth += 1;
+            if depth > max_depth {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn skip_xml_decl(b: &[u8], mut i: usize) -> usize {
+    let mut quote: Option<u8> = None;
+    let mut bracket = 0usize;
+    while i < b.len() {
+        let c = b[i];
+        if let Some(q) = quote {
+            if c == q {
+                quote = None;
+            }
+        } else {
+            match c {
+                b'"' | b'\'' => quote = Some(c),
+                b'[' => bracket += 1,
+                b']' => bracket = bracket.saturating_sub(1),
+                b'>' if bracket == 0 => return i + 1,
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    b.len()
+}
+
+fn scan_xml_tag(b: &[u8], mut i: usize) -> (usize, bool) {
+    let mut quote: Option<u8> = None;
+    let mut last_non_ws = 0u8;
+    while i < b.len() {
+        let c = b[i];
+        if let Some(q) = quote {
+            if c == q {
+                quote = None;
+            }
+        } else {
+            match c {
+                b'"' | b'\'' => {
+                    quote = Some(c);
+                    last_non_ws = c;
+                }
+                b'>' => return (i + 1, last_non_ws == b'/'),
+                _ if !c.is_ascii_whitespace() => last_non_ws = c,
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    (b.len(), false)
+}
 
 pub fn find_scrivx(fs: &dyn ProjectFs, source: &Path) -> Result<PathBuf> {
     if !through_link(fs, source, &["Files", "Docs"])
@@ -54,6 +156,9 @@ pub fn read(fs: &dyn ProjectFs, source: &Path, scrivx: &Path, progress: Progress
         path: scrivx.to_path_buf(),
         message,
     };
+    if !check_xml_depth(text, MAX_XML_DEPTH) {
+        return Err(format("XML nested too deeply in the .scrivx".into()));
+    }
     let doc = Document::parse(text).map_err(|e| format(format!("not XML: {e}")))?;
     let root = doc.root_element();
     let binder = child(root, "Binder").ok_or_else(|| format("no Binder in the .scrivx".into()))?;
@@ -96,23 +201,23 @@ pub fn read(fs: &dyn ProjectFs, source: &Path, scrivx: &Path, progress: Progress
         match item.attribute("Type").unwrap_or("") {
             "DraftFolder" => {
                 cx.tick();
-                let kids = cx.items(item)?;
+                let kids = cx.items(item, 0)?;
                 cx.plan.manuscript.extend(kids);
             }
             "TrashFolder" => {
                 cx.tick();
-                let kids = cx.items(item)?;
+                let kids = cx.items(item, 0)?;
                 cx.plan.trash.extend(kids);
             }
             "ResearchFolder" => {
                 cx.tick();
-                let kids = cx.items(item)?;
+                let kids = cx.items(item, 0)?;
                 let mut f = Front::default();
                 f.extra.insert("compile".into(), JsonValue::Bool(false));
                 others.push(Item::folder(&title_of(item), f, kids));
             }
             _ => {
-                if let Some(mut it) = cx.item(item)? {
+                if let Some(mut it) = cx.item(item, 0)? {
                     it.front
                         .extra
                         .insert("compile".into(), JsonValue::Bool(false));
@@ -149,11 +254,17 @@ impl Cx<'_, '_> {
         (self.progress)(ImportStage::Reading, self.done, self.total);
     }
 
-    fn items(&mut self, parent: Node) -> Result<Vec<Item>> {
+    fn items(&mut self, parent: Node, depth: usize) -> Result<Vec<Item>> {
+        if depth > MAX_BINDER_DEPTH {
+            return Err(Error::Format {
+                path: self.data.clone(),
+                message: "binder nested too deeply".into(),
+            });
+        }
         let mut out = Vec::new();
         if let Some(c) = child(parent, "Children") {
             for item in children(c, "BinderItem") {
-                if let Some(it) = self.item(item)? {
+                if let Some(it) = self.item(item, depth + 1)? {
                     out.push(it);
                 }
             }
@@ -161,7 +272,13 @@ impl Cx<'_, '_> {
         Ok(out)
     }
 
-    fn item(&mut self, node: Node) -> Result<Option<Item>> {
+    fn item(&mut self, node: Node, depth: usize) -> Result<Option<Item>> {
+        if depth > MAX_BINDER_DEPTH {
+            return Err(Error::Format {
+                path: self.data.clone(),
+                message: "binder nested too deeply".into(),
+            });
+        }
         self.tick();
         let title = title_of(node);
         let kind = node.attribute("Type").unwrap_or("Text");
@@ -189,7 +306,7 @@ impl Cx<'_, '_> {
             .as_deref()
             .map(|dir| self.body(&title, dir))
             .unwrap_or_default();
-        let kids = self.items(node)?;
+        let kids = self.items(node, depth + 1)?;
         let compile_off = front.extra.get("compile") == Some(&JsonValue::Bool(false));
         if kids.is_empty() && kind == "Text" {
             return Ok(Some(Item::doc(&title, front, body)));
@@ -430,7 +547,11 @@ impl Cx<'_, '_> {
             return out;
         };
         let text = String::from_utf8_lossy(&raw);
-        let Ok(doc) = Document::parse(text.trim_start_matches('\u{feff}')) else {
+        let text = text.trim_start_matches('\u{feff}');
+        if !check_xml_depth(text, MAX_XML_DEPTH) {
+            return out;
+        }
+        let Ok(doc) = Document::parse(text) else {
             return out;
         };
         for c in doc.descendants().filter(|n| n.has_tag_name("Comment")) {

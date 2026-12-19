@@ -2237,6 +2237,7 @@ async function main() {
       }
       await reopenProject();
       await page.evaluate(() => {
+        if (!Object.isFrozen(Object.prototype)) throw new Error('Object.prototype is not frozen');
         window.__csp = [];
         document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
       });

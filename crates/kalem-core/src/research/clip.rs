@@ -152,7 +152,7 @@ pub fn clip(
             let article = extract(html, &resp.url)?;
             let mut pictures = Vec::new();
             if images {
-                pictures = fetch_pictures(fetch, &article.markdown, &limits, cancel)?;
+                pictures = fetch_pictures(fetch, &resp.url, &article.markdown, &limits, cancel)?;
             }
             Ok(Clipped::Note {
                 url: resp.url,
@@ -187,6 +187,7 @@ pub fn clip(
 
 fn fetch_pictures(
     fetch: &Arc<dyn Fetch>,
+    page_url: &Url,
     markdown: &str,
     limits: &super::net::Limits,
     cancel: &Arc<AtomicBool>,
@@ -213,14 +214,18 @@ fn fetch_pictures(
                 Some(b) => Some(b).filter(|b| b.len() as u64 <= limits.picture),
                 None => {
                     let u = Url::parse(&span.dest).expect("checked above");
-                    let seg = last_segment(&u);
-                    if !seg.is_empty() {
-                        pic.name = seg;
-                    }
-                    match get(fetch, &u, Want::Picture, cancel) {
-                        Ok(r) => Some(r.bytes),
-                        Err(f) if f.reason == ClipFailure::Cancelled => return Err(f),
-                        Err(_) => None,
+                    if !super::net::redirect_allowed(page_url, &u) {
+                        None
+                    } else {
+                        let seg = last_segment(&u);
+                        if !seg.is_empty() {
+                            pic.name = seg;
+                        }
+                        match get(fetch, &u, Want::Picture, cancel) {
+                            Ok(r) => Some(r.bytes),
+                            Err(f) if f.reason == ClipFailure::Cancelled => return Err(f),
+                            Err(_) => None,
+                        }
                     }
                 }
             };

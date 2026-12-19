@@ -373,8 +373,13 @@ mod tests {
             "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; \
              connect-src 'self' ipc: http://ipc.localhost kalem-asset: \
              http://kalem-asset.localhost; img-src 'self' data: blob: kalem-asset: \
-             http://kalem-asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:",
+             http://kalem-asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; \
+             object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
             "no other directive changed"
+        );
+        assert_eq!(
+            conf["app"]["security"]["freezePrototype"],
+            serde_json::Value::Bool(true)
         );
     }
 

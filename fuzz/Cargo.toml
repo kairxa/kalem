@@ -4,6 +4,7 @@
 name = "kalem-sync-fuzz"
 version = "0.0.0"
 edition = "2024"
+license = "GPL-3.0-or-later"
 publish = false
 
 [package.metadata]
@@ -14,8 +15,10 @@ ignored = ["libfuzzer-sys"]
 
 [dependencies]
 libfuzzer-sys = "0.4"
+kalem-core = { path = "../crates/kalem-core" }
 kalem-sync-crypto = { path = "../crates/kalem-sync-crypto", features = ["vectors"] }
 kalem-sync-engine = { path = "../crates/kalem-sync-engine" }
+tempfile = "=3.27.0"
 zeroize = "=1.9.1"
 
 [[bin]]
@@ -28,6 +31,34 @@ bench = false
 [[bin]]
 name = "sync_decode"
 path = "fuzz_targets/sync_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rtf_to_markdown"
+path = "fuzz_targets/rtf_to_markdown.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "frontmatter_parse"
+path = "fuzz_targets/frontmatter_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "zip_parsers"
+path = "fuzz_targets/zip_parsers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "webclip_extract"
+path = "fuzz_targets/webclip_extract.rs"
 test = false
 doc = false
 bench = false

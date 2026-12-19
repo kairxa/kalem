@@ -84,7 +84,12 @@ function runChecks(root: string, tracked: string[]): Row[] {
   const granting = caps.filter((f) => /"updater:/.test(readFileSync(join(capDir, f), 'utf8')));
   push('no capability grants updater:*', granting.length === 0, granting.length ? granting.join(', ') : `${caps.length} capability files`);
   const csp = createHash('sha256').update(JSON.stringify(conf.app?.security?.csp ?? null)).digest('hex');
-  push('the CSP is unchanged since M9b', csp === CSP_SHA256, csp === CSP_SHA256 ? 'sha256 matches' : `sha256 ${csp.slice(0, 12)}…, expected ${CSP_SHA256.slice(0, 12)}…`);
+  push('the CSP matches the pinned policy', csp === CSP_SHA256, csp === CSP_SHA256 ? 'sha256 matches' : `sha256 ${csp.slice(0, 12)}…, expected ${CSP_SHA256.slice(0, 12)}…`);
+  push('freezePrototype is enabled', conf.app?.security?.freezePrototype === true, `freezePrototype=${String(conf.app?.security?.freezePrototype)}`);
+  const securityOverlays = readdirSync(join(root, 'src-tauri'))
+    .filter((f) => /^tauri\..+\.conf\.json$/.test(f))
+    .filter((f) => json(`src-tauri/${f}`).app?.security !== undefined);
+  push('no config overlay overrides app.security', securityOverlays.length === 0, securityOverlays.length ? securityOverlays.join(', ') : 'none');
   const commands = readFileSync(join(root, 'src/lib/ipc/types/commands.ts'), 'utf8');
   const aiCommands = existsSync(join(root, 'src/lib/ipc/types/ai-commands.ts')) ? readFileSync(join(root, 'src/lib/ipc/types/ai-commands.ts'), 'utf8') : '';
   const missing = UPDATE_COMMANDS.filter((c) => !commands.includes(`"${c}"`));
@@ -1122,7 +1127,7 @@ function report(rows: Row[]): number {
   return bad ? 1 : 0;
 }
 
-const CSP_SHA256 = 'fa8f85d8175249c65cf48cb4d1fad160ad3f0e2f86e09259d58301c034202af5';
+const CSP_SHA256 = 'fad3fbd733ae5956d9b114cd95deba68e5aa865c8f22091a1f000309fbb8adc9';
 const UPDATE_COMMANDS = ['update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart'];
 
 const COPY = ['package.json', 'Cargo.toml', 'src-tauri/tauri.conf.json', 'src-tauri/tauri.ai.conf.json', 'src-tauri/tauri.update-test.conf.json', 'src/lib/ipc/types/commands.ts', 'src/lib/ipc/types/ai-commands.ts', 'src-tauri/Cargo.toml', 'Cargo.lock', `src-tauri/${AI_HOOK}`, STUB_CONFIG, UPDATE_STORE, UPDATE_SMOKE_MJS, ...TEST_KEYS.map((k) => `${k}.pub`), ...TEST_KEYS];
@@ -1332,7 +1337,7 @@ function selfTest(root = '.'): number {
       const f = join(d, 'src/lib/ipc/types/ai-commands.ts');
       writeFileSync(f, readFileSync(f, 'utf8').replace('[', '["update_check", '));
     }), 'update commands are in COMMANDS, not AI_COMMANDS');
-    expect('a changed CSP', world((d) => editJson(d, 'src-tauri/tauri.conf.json', (o) => (o.app.security.csp += "; frame-src 'self'"))), 'the CSP is unchanged since M9b');
+    expect('a changed CSP', world((d) => editJson(d, 'src-tauri/tauri.conf.json', (o) => (o.app.security.csp += "; frame-src 'self'"))), 'the CSP matches the pinned policy');
     expect('updater:default granted', world((d) => editJson(d, 'src-tauri/capabilities/default.json', (o) => o.permissions.push('updater:default'))), 'no capability grants updater:*');
     expect('a version that differs in package.json', world((d) => editJson(d, 'package.json', (o) => (o.version = `${o.version}-drift`))), 'one version everywhere');
     expect('a copy of test.key under docs/', world((d) => {

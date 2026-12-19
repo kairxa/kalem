@@ -25,12 +25,12 @@ reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-n
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 semver = "=1.0.28"
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 socket2 = "=0.6.5"
 tempfile = { version = "=3.27.0", optional = true }
 tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 unicode-normalization = "=0.1.26"
-url = "=2.5.8"
+url = "=2.5.9"
 zeroize = "=1.9.1"
 
 [target.'cfg(unix)'.dependencies]

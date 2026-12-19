@@ -43,6 +43,18 @@ describe('build-receipt', () => {
     }
   });
 
+  it('invalidates the receipt when bunfig.toml changes', () => {
+    const env = makeRepo();
+    try {
+      writeFileSync(join(env.root, 'bunfig.toml'), '[install]\nminimumReleaseAge = 604800\n');
+      writeReceipt(env.root, env.dest, 'win-plain', '0.1.0-alpha.6', ['kalem.exe']);
+      writeFileSync(join(env.root, 'bunfig.toml'), '[install]\nminimumReleaseAge = 0\n');
+      expect(() => verifyReceipt(env.root, env.dest, 'win-plain', '0.1.0-alpha.6', ['kalem.exe'])).toThrow(/source_sha256/);
+    } finally {
+      env.cleanup();
+    }
+  });
+
   it('rejects tampered artifacts, missing receipts, wrong kind or version, and symlinks', () => {
     const env = makeRepo();
     try {

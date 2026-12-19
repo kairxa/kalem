@@ -1036,3 +1036,90 @@ fn markdown_skips_link_cycles_dangling_links_and_links_out() {
     );
     assert_no_secret(&dest);
 }
+
+#[test]
+fn scrivener_rejects_deeply_nested_scrivx_without_overflow() {
+    let tmp = tempfile::tempdir().unwrap();
+    let src = tmp.path().join("Deep.scriv");
+    let depth = 5_000;
+    let mut xml = String::from("<?xml version=\"1.0\"?><ScrivenerProject><Binder>");
+    for _ in 0..depth {
+        xml.push_str("<BinderItem>");
+    }
+    for _ in 0..depth {
+        xml.push_str("</BinderItem>");
+    }
+    xml.push_str("</Binder></ScrivenerProject>");
+    put(&src, "Deep.scrivx", &xml);
+    let dest = tmp.path().join("out").join("Deep");
+    let (r, _) = run(ImportKind::Scrivener, &src, &dest, "en");
+    let err = r.unwrap_err();
+    assert!(
+        matches!(err, crate::Error::Format { .. }),
+        "expected Format error, got {err:?}"
+    );
+}
+
+#[test]
+fn scrivener_ignores_deeply_nested_content_comments_without_overflow() {
+    let run_case = |comments: &str, name: &str| {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join(format!("{name}.scriv"));
+        let scrivx = r#"<?xml version="1.0" encoding="UTF-8"?>
+<ScrivenerProject Version="2.0">
+  <Binder>
+    <BinderItem UUID="11111111-1111-1111-1111-111111111111" Type="DraftFolder">
+      <Title>Draft</Title>
+      <Children>
+        <BinderItem UUID="22222222-2222-2222-2222-222222222222" Type="Text">
+          <Title>Scene</Title>
+        </BinderItem>
+      </Children>
+    </BinderItem>
+  </Binder>
+</ScrivenerProject>"#;
+        put(&src, &format!("{name}.scrivx"), scrivx);
+        put(
+            &src,
+            "Files/Data/22222222-2222-2222-2222-222222222222/content.rtf",
+            r#"{\rtf1\ansi The {\field{\*\fldinst{HYPERLINK "scrivcmt://c1"}}{\fldrslt old pier}}.\par}"#,
+        );
+        put(
+            &src,
+            "Files/Data/22222222-2222-2222-2222-222222222222/content.comments",
+            comments,
+        );
+        let dest = tmp.path().join("out").join(name);
+        let (r, _) = run(ImportKind::Scrivener, &src, &dest, "en");
+        let report = r.unwrap();
+        assert_eq!(report.docs, 1);
+        files(&dest)
+            .into_iter()
+            .find(|(p, _)| p.starts_with("manuscript/") && p.ends_with(".md"))
+            .map(|(_, b)| String::from_utf8(b).unwrap())
+            .unwrap()
+    };
+
+    let shallow = r#"<?xml version="1.0"?><Comments><Comment ID="C1"><RTF>{\rtf1\ansi SHALLOW LINKED COMMENT}</RTF></Comment></Comments>"#;
+    let shallow_md = run_case(shallow, "ShallowComments");
+    assert!(
+        shallow_md.contains("SHALLOW LINKED COMMENT"),
+        "expected shallow control comment in {shallow_md:?}"
+    );
+
+    let depth = 5_000;
+    let mut deep = String::from("<?xml version=\"1.0\"?><Comments>");
+    for _ in 0..depth {
+        deep.push_str("<Wrap>");
+    }
+    deep.push_str(r#"<Comment ID="C1"><RTF>{\rtf1\ansi DEEP LINKED COMMENT}</RTF></Comment>"#);
+    for _ in 0..depth {
+        deep.push_str("</Wrap>");
+    }
+    deep.push_str("</Comments>");
+    let deep_md = run_case(&deep, "DeepComments");
+    assert!(
+        !deep_md.contains("DEEP LINKED COMMENT"),
+        "expected deep comments file to be ignored, got {deep_md:?}"
+    );
+}

@@ -1,0 +1,31 @@
+[advisories]
+yanked = "warn"
+unmaintained = "workspace"
+unsound = "all"
+ignore = [
+  { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.45 is marked unmaintained; direct dependency tracked for migration away from chrono" },
+  { id = "RUSTSEC-2024-0429", reason = "glib 0.18.5 VariantStrIter unsoundness is transitive via GTK/WebKitGTK stack; no safe 0.18.x patch exists until wry/gtk-rs upgrades" },
+  { id = "RUSTSEC-2026-0194", reason = "quick-xml 0.38.4 is transitive via citationberg/typst; Typst template is built in, book text passes as JSON, and other files are refused" },
+  { id = "RUSTSEC-2026-0195", reason = "quick-xml 0.38.4 NsReader allocation is transitive via citationberg/typst; Typst template is built in, book text passes as JSON, and other files are refused" },
+  { id = "RUSTSEC-2026-0367", reason = "zip 8.6.0 held by docx-rs 0.4.22 and kalem-core pin; Kalem never calls ZipArchive::extract or preserves SUID/SGID bits" },
+  { id = "RUSTSEC-2026-0368", reason = "zip 8.6.0 held by docx-rs 0.4.22 and kalem-core pin; Kalem never calls ZipArchive::extract" },
+  { id = "RUSTSEC-2026-0369", reason = "zip 8.6.0 held by docx-rs 0.4.22 and kalem-core pin; Kalem never calls ZipStreamReader::extract or ZipArchive::extract" },
+  { id = "RUSTSEC-2026-0429", reason = "zip 8.6.0 held by docx-rs 0.4.22 and kalem-core pin; Kalem never calls ZipArchive::extract" },
+  { id = "RUSTSEC-2026-0545", reason = "zip 8.6.0 AES feature is disabled; kalem-core enables only default-features=false with deflate" },
+  { id = "RUSTSEC-2026-0546", reason = "zip 8.6.0 held by docx-rs 0.4.22 and kalem-core pin; Kalem never calls ZipArchive::extract" },
+  { id = "RUSTSEC-2026-0547", reason = "zip 8.6.0 legacy Shrink/Reduce/Implode decoders are disabled; only deflate is enabled" },
+  { id = "RUSTSEC-2026-0548", reason = "zip 8.6.0 held by docx-rs 0.4.22 and kalem-core pin; Kalem never uses ZipStreamReader" },
+  { id = "RUSTSEC-2026-0457", reason = "rmcp 3.5.1 OAuth client SSRF is unreachable; kalem-ai enables only server, transport-io, macros (no HTTP client/OAuth)" },
+  { id = "RUSTSEC-2026-0461", reason = "rmcp 3.5.1 Streamable HTTP server cache is unreachable; kalem-ai enables only stdio transport-io" },
+  { id = "RUSTSEC-2026-0462", reason = "rmcp 3.5.1 Streamable HTTP client buffering is unreachable; kalem-ai enables only server stdio transport-io" },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

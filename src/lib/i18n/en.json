@@ -1174,7 +1174,7 @@
   "clip.why.http": "The page answered with an error.",
   "clip.why.too_large": "The page is too large to clip.",
   "clip.why.unsupported": "Kalem can't clip this kind of page.",
-  "clip.why.redirect": "The page sent Kalem somewhere it won't follow.",
+  "clip.why.redirect": "Kalem won't open or follow that address.",
   "clip.why.no_article": "Kalem couldn't find an article on this page.",
   "clip.why.cancelled": "Clipping was cancelled.",
   "clip.fallbackHint": "Paste the article's text below. Saving creates a research note with this title, text, and optional source link.",

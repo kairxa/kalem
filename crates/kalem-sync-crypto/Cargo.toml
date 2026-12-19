@@ -39,7 +39,7 @@ unicode-normalization = "=0.1.26"
 # the `v` check compare the token's bytes instead of its float value.
 # The same version the app already ships, so the lock gains only an edge
 # (a feature flag changes no pin). MIT OR Apache-2.0.
-serde_json = { version = "=1.0.154", features = ["raw_value"] }
+serde_json = { version = "=1.0.157", features = ["raw_value"] }
 # The meta check's visitor (E1 crypto-skeptic fix #2): `v` is read with a
 # visitor that skips every other field (`IgnoredAny`), so secret meta (a
 # wrap's `ak`) is never built into a `serde_json::Value`. The app's own

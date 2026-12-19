@@ -15,6 +15,7 @@ const SOURCE_FILES = [
   'Cargo.lock',
   'package.json',
   'bun.lock',
+  'bunfig.toml',
   'vite.config.ts',
   'svelte.config.js',
   'tsconfig.json',

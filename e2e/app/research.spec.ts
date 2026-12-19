@@ -734,6 +734,31 @@ test.describe('the PDF viewer (#16)', () => {
     expect(net.foreign(), 'requests that left the app').toEqual([]);
   });
 
+  test('under frozen Object.prototype and the app CSP, startup, typing, and PDF rendering produce no errors', async ({ page }) => {
+    await page.addInitScript(() => Object.freeze(Object.prototype));
+    await watchPage(page);
+    await withAppCsp(page);
+    const u = await openSample(page);
+    expect(await page.evaluate(() => Object.isFrozen(Object.prototype))).toBe(true);
+    await u.research.row('Lantern festival notes').click();
+    await expect(u.editor).toBeVisible();
+    const mark = await ipcMark(page);
+    await u.editor.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' Frozen prototype check.');
+    const id = (await mock.research(page)).items.find((i) => i.title === 'Lantern festival notes')!.id;
+    const saved = await waitForIpc(page, 'doc_write', {
+      since: mark,
+      match: (e) => (e.args as { id: string; body: string }).id === id && (e.args as { body: string }).body.includes('Frozen prototype check.'),
+    });
+    expect((saved.result as { kind: string }).kind).toBe('written');
+    await openPdf(page);
+    await expect(u.research.page.first()).toHaveAttribute('data-rendered', 'true');
+    await u.research.row('Lantern festival notes').click();
+    await expect(u.editor).toContainText('Frozen prototype check.');
+    expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
+  });
+
   test('the PDF is read through the asset scheme (convertFileSrc), nothing else', async ({ page }) => {
     await openSample(page);
     await openPdf(page);
