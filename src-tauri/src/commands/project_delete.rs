@@ -166,33 +166,33 @@ pub(super) fn is_deletable_local_book_for_app(
         return false;
     };
     let state = app.state::<AppState>();
-    if state
+    let free = !state
         .root()
         .is_some_and(|open| root_keys_match(&open, &verified.safe_target))
-        || state.lifecycle.is_reserved(&verified.safe_target)
-    {
-        return false;
-    }
+        && !state.lifecycle.is_reserved(&verified.safe_target);
     #[cfg(feature = "sync")]
     {
+        if !free {
+            return false;
+        }
         let Ok(base) = app.path().app_local_data_dir() else {
             return false;
         };
         let paths = kalem_sync_shell::store::SyncPaths::new(&base, crate::profile().as_deref());
         let key = kalem_sync_shell::store::root_key(&verified.safe_target);
-        if kalem_sync_shell::store::check_root_unbound_static(
+        kalem_sync_shell::store::check_root_unbound_static(
             &crate::core::fs::StdFs,
             &paths,
             &key,
             &verified.project_id,
             None,
         )
-        .is_err()
-        {
-            return false;
-        }
+        .is_ok()
     }
-    true
+    #[cfg(not(feature = "sync"))]
+    {
+        free
+    }
 }
 
 #[cfg(any(target_os = "android", all(test, unix)))]

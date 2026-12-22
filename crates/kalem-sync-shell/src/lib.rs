@@ -122,15 +122,14 @@ pub fn identity_available(identifier: &str) -> bool {
 }
 
 pub fn runtime_available(identifier: &str) -> bool {
-    if !identity_available(identifier) {
-        return false;
-    }
     #[cfg(kalem_staging)]
     {
-        staging_file::header().is_some()
+        identity_available(identifier) && staging_file::header().is_some()
     }
     #[cfg(not(kalem_staging))]
-    true
+    {
+        identity_available(identifier)
+    }
 }
 
 #[cfg(test)]

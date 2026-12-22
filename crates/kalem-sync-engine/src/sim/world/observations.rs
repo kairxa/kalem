@@ -362,8 +362,8 @@ impl World {
     pub(super) fn trace_op(&mut self, op: Op) {
         let digest = self.digest();
         let mut counts = String::new();
-        for dev in 0..self.devices.len() {
-            let seen = self.devices[dev].counts;
+        for (dev, device) in self.devices.iter().enumerate() {
+            let seen = device.counts;
             counts.push_str(&format!(
                 " d{dev}:p{}g{}l{}s{}",
                 seen.puts, seen.gets, seen.lists, seen.scans

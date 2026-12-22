@@ -564,9 +564,9 @@ fn s7_trash_ops_leave_the_trash_root_without_a_folder_file(hosted: bool) {
     ];
     let mut world = World::new(0, hosted);
     world.run(&ops);
-    for dev in 0..world.devices.len() {
+    for (dev, device) in world.devices.iter().enumerate() {
         assert!(
-            world.devices[dev].local.get("trash/_folder.yaml").is_none(),
+            device.local.get("trash/_folder.yaml").is_none(),
             "hosted={hosted} dev={dev}: no Trash writes the trash root's folder file"
         );
     }

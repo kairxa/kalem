@@ -2135,8 +2135,8 @@ impl Rig {
     pub(super) fn trace_op(&mut self, top: Top) {
         let log = self.remote_log.borrow();
         let mut counts = String::new();
-        for dev in 0..3 {
-            let local = self.devs[dev].log.borrow();
+        for (dev, device) in self.devs.iter().enumerate() {
+            let local = device.log.borrow();
             counts.push_str(&format!(
                 " d{dev}:p{}s{}b{}",
                 log.puts.iter().filter(|put| put.dev == dev).count(),
@@ -2742,10 +2742,9 @@ impl Rig {
             insensitive.push(false);
         }
         let mut ordered: Vec<(usize, usize, usize)> = Vec::new();
-        for dev in 0..3 {
-            for (seq, _) in self.devs[dev].log.borrow().batches.iter().enumerate() {
-                let op = self.devs[dev].log.borrow().batches[seq].op;
-                ordered.push((op, dev, seq));
+        for (dev, device) in self.devs.iter().enumerate() {
+            for (seq, batch) in device.log.borrow().batches.iter().enumerate() {
+                ordered.push((batch.op, dev, seq));
             }
         }
         ordered.sort();
@@ -2756,10 +2755,9 @@ impl Rig {
             batches.push(self.batch_seen(dev, &record));
         }
         let mut scan_order: Vec<(usize, usize, usize)> = Vec::new();
-        for dev in 0..3 {
-            for (seq, _) in self.devs[dev].log.borrow().scans.iter().enumerate() {
-                let op = self.devs[dev].log.borrow().scans[seq].op;
-                scan_order.push((op, dev, seq));
+        for (dev, device) in self.devs.iter().enumerate() {
+            for (seq, scan) in device.log.borrow().scans.iter().enumerate() {
+                scan_order.push((scan.op, dev, seq));
             }
         }
         scan_order.sort();

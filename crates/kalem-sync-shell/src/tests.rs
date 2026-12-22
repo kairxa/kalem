@@ -346,8 +346,8 @@ fn seed_digest(seed: u64) -> String {
         d.push_str(&format!("reads {op} get={gets} list={lists}\n"));
     }
     drop(log);
-    for dev in 0..3 {
-        let local = rig.devs[dev].log.borrow();
+    for (dev, device) in rig.devs.iter().enumerate() {
+        let local = device.log.borrow();
         for batch in &local.batches {
             let outcomes: Vec<String> = batch.outcomes.iter().map(outcome_str).collect();
             d.push_str(&format!(
@@ -358,8 +358,8 @@ fn seed_digest(seed: u64) -> String {
             ));
         }
     }
-    for dev in 0..3 {
-        match &rig.devs[dev].driver {
+    for (dev, device) in rig.devs.iter().enumerate() {
+        match &device.driver {
             None => d.push_str(&format!("d{dev}: closed\n")),
             Some(driver) => {
                 for (key, entry) in &driver.engine().state().entries {

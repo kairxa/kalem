@@ -72,8 +72,8 @@ fn run_stepcrash(scenario: &Scenario) {
         (step.run)(&mut count);
     }
     let mut points: Vec<(CrashHook, String)> = Vec::new();
-    for dev in 0..count.effect_kinds.len() {
-        for (i, kind) in count.effect_kinds[dev].iter().enumerate() {
+    for (dev, kinds) in count.effect_kinds.iter().enumerate() {
+        for (i, kind) in kinds.iter().enumerate() {
             let at = (i + 1) as u64;
             points.push((
                 CrashHook::AfterEffect { dev, at },

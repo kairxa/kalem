@@ -232,7 +232,17 @@ fn cutoff_and_resume_spend_two_driver_requests_and_reserve_the_range() {
     let device = rig.host.paths.device(ACCOUNT).unwrap();
     let slot = Arc::clone(&rig.host.slot);
     let clock = rig.host.clock.clone();
+    let hold_writes = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+    let hold_writes_stub = Arc::clone(&hold_writes);
     let stub = stub::Stub::start(move |req| {
+        if req.method != "GET" {
+            let (lock, cvar) = &*hold_writes_stub;
+            let mut released = lock.lock().unwrap();
+            while !*released {
+                released = cvar.wait(released).unwrap();
+            }
+            return stub::Answer::disconnect();
+        }
         let now = clock.now();
         let gov = slot
             .govs()
@@ -288,6 +298,14 @@ fn cutoff_and_resume_spend_two_driver_requests_and_reserve_the_range() {
             .header("Kalem-Hash", HASH)
             .header(VAULT_EPOCH_HEADER, "epoch-1")
     });
+    struct ReleaseOnDrop(Arc<(Mutex<bool>, std::sync::Condvar)>);
+    impl Drop for ReleaseOnDrop {
+        fn drop(&mut self) {
+            *self.0.0.lock().unwrap() = true;
+            self.0.1.notify_all();
+        }
+    }
+    let release_writes = ReleaseOnDrop(Arc::clone(&hold_writes));
     rig.host.set_door_base(stub.base());
     let (_tmp, _root, project, _) = book("Kitab");
     let handle = rig.host.start();
@@ -359,6 +377,7 @@ fn cutoff_and_resume_spend_two_driver_requests_and_reserve_the_range() {
         assert_eq!(pace, resume.pace - 1_000);
         assert_eq!(bytes, bytes_after_cut - 6);
     }
+    drop(release_writes);
     rig.host.slot.shutdown();
 }
 
