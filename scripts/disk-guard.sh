@@ -39,7 +39,8 @@ fi
 if [[ ${1:-} == --android ]]; then
   check_free || ok=0
   label=${KALEM_ANDROID_LABEL:-kalem-android}
-  root=${KALEM_ANDROID_ROOT:-}
+  explicit_root=${KALEM_ANDROID_ROOT:-}
+  root=$explicit_root
   if [ -z "$root" ]; then
     root=$(findmnt -rn -o TARGET -S "LABEL=$label" 2>/dev/null | awk '{print $1; exit}')
   fi
@@ -56,8 +57,24 @@ if [[ ${1:-} == --android ]]; then
   else
     source=""
   fi
-  if [ -z "$root" ] || [ -z "$source" ] || [ "$(lsblk -no LABEL -- "$source" 2>/dev/null)" != "$label" ]; then
-    echo "disk-guard: the Android disk is not mounted${root:+ at $root} (mount the labelled ext4 volume or set KALEM_ANDROID_ROOT)" >&2
+  mounted_volume=0
+  if [ -n "$root" ] && [ -n "$source" ] && [ "$(lsblk -no LABEL -- "$source" 2>/dev/null)" = "$label" ]; then
+    mounted_volume=1
+  fi
+  native_dir=0
+  if [ "$mounted_volume" -eq 0 ] && [ -n "$explicit_root" ] && [ -d "$root" ]; then
+    fstab_target=$(findmnt --fstab -rn -o TARGET -S "LABEL=$label" 2>/dev/null | awk 'NR==1 { print $1 }')
+    root_real=$(realpath -- "$root" 2>/dev/null || printf '%s' "$root")
+    fstab_real=$([ -n "$fstab_target" ] && { realpath -- "$fstab_target" 2>/dev/null || printf '%s' "$fstab_target"; } || true)
+    if [ -z "$fstab_real" ] || [ "$root_real" != "$fstab_real" ]; then
+      fstype=$(findmnt -n -o FSTYPE --target "$root" 2>/dev/null | awk 'NR==1 { print $1 }')
+      case "$fstype" in
+        ext4|btrfs|xfs|f2fs|zfs) native_dir=1 ;;
+      esac
+    fi
+  fi
+  if [ "$mounted_volume" -eq 0 ] && [ "$native_dir" -eq 0 ]; then
+    echo "disk-guard: the Android disk is not mounted${root:+ at $root} (mount the labelled ext4 volume or set KALEM_ANDROID_ROOT to a native Linux directory)" >&2
     exit 1
   fi
   free=$(gb "$root")

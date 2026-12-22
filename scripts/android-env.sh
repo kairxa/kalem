@@ -10,7 +10,11 @@ if [[ -z "$android_root" ]]; then
     printf 'android-env: set KALEM_ANDROID_ROOT or mount an ext4 volume labelled %s\n' "$label" >&2
     exit 1
 fi
-KALEM_ANDROID_ROOT="$android_root" KALEM_ANDROID_LABEL="$label" scripts/disk-guard.sh --android
+if [[ -n "${KALEM_ANDROID_ROOT:-}" ]]; then
+    KALEM_ANDROID_ROOT="$android_root" KALEM_ANDROID_LABEL="$label" scripts/disk-guard.sh --android
+else
+    KALEM_ANDROID_LABEL="$label" scripts/disk-guard.sh --android
+fi
 
 ndk_version=30.0.16248370
 sdk_api=36

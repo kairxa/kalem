@@ -22,7 +22,7 @@ function fixture() {
   }
   helper('du', IS_DARWIN
     ? '[[ $1 == -sk ]] || exit 2\nshift\n/usr/bin/du -sk "$@" | awk \'{ kb = $1 > 0 ? $1 : 1; printf "%d\\t%s\\n", kb * 8192, $2 }\''
-    : '[[ $2 == --block-size=1G ]] || exit 2\nshift 2\nexec /usr/bin/du -s --block-size=128K "$@"');
+    : '[[ $2 == --block-size=1G ]] || exit 2\nshift 2\n/usr/bin/du -s --block-size=128K "$@" | sed -z \'s/^0\\t/1\\t/\'');
   helper('rustc', '[[ $1 == --version ]] && echo "rustc test-version"');
   helper('cargo', '[[ $1 == --version ]] && echo "cargo test-version"');
 
@@ -46,6 +46,7 @@ function fixture() {
         KALEM_TARGET_DIR: target,
         KALEM_MAX_TARGET_GB: '1',
         KALEM_MIN_FREE_GB: '0',
+        KALEM_ANDROID_ROOT: '',
       },
     }),
     guardEnv: (extra: Record<string, string>, ...args: string[]) => spawnSync('bash', ['scripts/disk-guard.sh', ...args], {
@@ -57,6 +58,7 @@ function fixture() {
         KALEM_TARGET_DIR: target,
         KALEM_MAX_TARGET_GB: '1',
         KALEM_MIN_FREE_GB: '0',
+        KALEM_ANDROID_ROOT: '',
         ...extra,
       },
     }),
@@ -109,6 +111,50 @@ describe('disk-guard.sh', () => {
       const r = android(fixture(), { fstype: 'ext4', label: 'kalem-android' }, 3);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain('free on the Android disk');
+    });
+
+    it('passes when KALEM_ANDROID_ROOT points to an existing native Linux directory with room', () => {
+      const f = fixture();
+      const dir = join(f.target, 'android-root');
+      mkdirSync(dir);
+      f.helper('findmnt', 'if [[ $* == *--target* ]]; then echo "btrfs"; else exit 1; fi');
+      f.helper('lsblk', 'exit 1');
+      f.helper('df', IS_DARWIN
+        ? `echo "Filesystem 1024-blocks Used Available Capacity Mounted"; echo "/dev/nvme 999999999 0 ${120 * 1048576} 10% /"`
+        : 'echo Avail; echo "120G"');
+      const r = f.guardEnv({ KALEM_ANDROID_ROOT: dir }, '--android');
+      expect(r.status).toBe(0);
+    });
+
+    it('refuses KALEM_ANDROID_ROOT on a non-POSIX filesystem such as ntfs3', () => {
+      const f = fixture();
+      const dir = join(f.target, 'android-ntfs');
+      mkdirSync(dir);
+      f.helper('findmnt', 'if [[ $* == *--target* ]]; then echo "ntfs3"; else exit 1; fi');
+      f.helper('lsblk', 'exit 1');
+      const r = f.guardEnv({ KALEM_ANDROID_ROOT: dir }, '--android');
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('the Android disk is not mounted');
+    });
+
+    it('refuses KALEM_ANDROID_ROOT when the directory does not exist', () => {
+      const f = fixture();
+      f.helper('findmnt', 'if [[ $* == *--target* ]]; then echo "btrfs"; else exit 1; fi');
+      f.helper('lsblk', 'exit 1');
+      const r = f.guardEnv({ KALEM_ANDROID_ROOT: join(f.target, 'missing') }, '--android');
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('the Android disk is not mounted');
+    });
+
+    it('refuses KALEM_ANDROID_ROOT when it points at an unmounted fstab mountpoint for the Android label', () => {
+      const f = fixture();
+      const stub = join(f.target, 'unmounted-stub');
+      mkdirSync(stub);
+      f.helper('findmnt', `if [[ $* == *--fstab* ]]; then echo "${stub}"; elif [[ $* == *--target* ]]; then echo "ext4"; else exit 1; fi`);
+      f.helper('lsblk', 'exit 1');
+      const r = f.guardEnv({ KALEM_ANDROID_ROOT: stub }, '--android');
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('the Android disk is not mounted');
     });
   });
 
