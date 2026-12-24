@@ -18,6 +18,7 @@ ignore = [
   { id = "RUSTSEC-2026-0457", reason = "rmcp 3.5.1 OAuth client SSRF is unreachable; kalem-ai enables only server, transport-io, macros (no HTTP client/OAuth)" },
   { id = "RUSTSEC-2026-0461", reason = "rmcp 3.5.1 Streamable HTTP server cache is unreachable; kalem-ai enables only stdio transport-io" },
   { id = "RUSTSEC-2026-0462", reason = "rmcp 3.5.1 Streamable HTTP client buffering is unreachable; kalem-ai enables only server stdio transport-io" },
+  { id = "RUSTSEC-2026-0706", reason = "git2 0.21.0 DiffBinaryFile::data() null-pointer UB is unreachable; kalem-sync-shell only reads commits, trees, and blobs and never uses git2 diff APIs" },
 ]
 
 [bans]
