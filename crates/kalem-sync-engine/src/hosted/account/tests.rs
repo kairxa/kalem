@@ -482,6 +482,46 @@ fn parse_ticket_reads_opaque() {
 }
 
 #[test]
+fn parse_publish_assertion_validates_strictly_and_zeroizes() {
+    let mut ok_res = res(
+        200,
+        r#"{"assertion":"kpa_secret_123","expiresAt":1793500060000,"extra":true}"#,
+    );
+    let parsed = parse_publish_assertion(&ok_res).expect("valid assertion parses");
+    assert_eq!(parsed.expose(), "kpa_secret_123");
+    ok_res.zeroize_body();
+    assert!(ok_res.body().iter().all(|&b| b == 0));
+
+    let moved = parsed.into_zeroizing();
+    assert_eq!(moved.as_str(), "kpa_secret_123");
+
+    for bad in [
+        r#"{"assertion":"","expiresAt":1793500060000}"#,
+        r#"{"assertion":"abc"}"#,
+        r#"{"expiresAt":1793500060000}"#,
+        r#"{"assertion":"a","assertion":"b","expiresAt":1793500060000}"#,
+        r#"{"assertion":"a","expiresAt":1,"expiresAt":2}"#,
+        r#"{"assertion":"a","expiresAt":1.5}"#,
+        r#"{"assertion":"a","expiresAt":1e3}"#,
+        r#"{"assertion":"a","expiresAt":"1793500060000"}"#,
+        r#"{"assertion":"a","expiresAt":-1}"#,
+        r#"{"assertion":"a","expiresAt":9007199254740992}"#,
+        r#"{"assertion":"a","expiresAt":01}"#,
+        r#"{"assertion":"a","expiresAt":10} trailing"#,
+        r#"[]"#,
+        "oops",
+    ] {
+        assert!(
+            matches!(
+                parse_publish_assertion(&res(200, bad)),
+                Err(HostedError::Refused(200))
+            ),
+            "{bad:?} must refuse"
+        );
+    }
+}
+
+#[test]
 fn account_errors_carry_no_ids() {
     let bodies = [
         ACCOUNT.replace(r#""state":"trial""#, r#""state":"lapsed""#),

@@ -121,6 +121,7 @@ pub const RESERVED_SLUGS: &[&str] = &[
     "desktop",
     "well-known",
     "staging",
+    "staging-edge",
     "stage",
     "dev",
     "devel",

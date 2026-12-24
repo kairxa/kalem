@@ -1,5 +1,5 @@
 import { call, on } from '../ipc/index';
-import { PUBLISH_PROGRESS, PUBLISH_STATE } from '../ipc/types/events';
+import { PUBLISH_PROGRESS, PUBLISH_STATE, SYNC_STATUS } from '../ipc/types/events';
 import type { PublishAccountView } from '../ipc/types/PublishAccountView';
 import type { PublishBookMeta } from '../ipc/types/PublishBookMeta';
 import type { PublishCreateSiteInput } from '../ipc/types/PublishCreateSiteInput';
@@ -15,15 +15,16 @@ import type { PublishRunOutcome } from '../ipc/types/PublishRunOutcome';
 import type { PublishStatusSnapshot } from '../ipc/types/PublishStatusSnapshot';
 import type { PublishStudioHandoffResult } from '../ipc/types/PublishStudioHandoffResult';
 import type { PublishUpdateMetaInput } from '../ipc/types/PublishUpdateMetaInput';
+import type { SyncSnapshot } from '../ipc/types/SyncSnapshot';
 
 const PUBLISH_PROGRESS_EVENT = PUBLISH_PROGRESS;
 const PUBLISH_STATE_EVENT = PUBLISH_STATE;
+const SYNC_STATUS_EVENT = SYNC_STATUS;
 
 export const publishIpc = {
   status: () => call<PublishStatusSnapshot>('publish_status'),
   account: () => call<PublishAccountView | null>('publish_account'),
   signInSync: () => call<PublishStatusSnapshot>('publish_sign_in_sync'),
-  signInBrowser: () => call<PublishStatusSnapshot>('publish_sign_in_browser'),
   signOut: () => call<PublishStatusSnapshot>('publish_sign_out'),
   createSite: (input: PublishCreateSiteInput) => call<PublishRunOutcome>('publish_create_site', { input }),
   updateMetadata: (patch: PublishUpdateMetaInput) => call<PublishBookMeta>('publish_update_metadata', { patch }),
@@ -42,4 +43,5 @@ export const publishIpc = {
   deleteQuoteLink: (quoteId: string) => call<PublishDeleteQuoteLinkOutcome>('publish_delete_quote_link', { quoteId }),
   onProgress: (handler: (ev: PublishProgressEvent) => void) => on<PublishProgressEvent>(PUBLISH_PROGRESS_EVENT, handler),
   onState: (handler: (ev: PublishStatusSnapshot) => void) => on<PublishStatusSnapshot>(PUBLISH_STATE_EVENT, handler),
+  onSyncStatus: (handler: (ev: SyncSnapshot) => void) => on<SyncSnapshot>(SYNC_STATUS_EVENT, handler),
 };

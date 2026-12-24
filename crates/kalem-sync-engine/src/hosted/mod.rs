@@ -147,6 +147,11 @@ impl Response {
     pub fn body(&self) -> &[u8] {
         &self.body
     }
+
+    pub fn zeroize_body(&mut self) {
+        use zeroize::Zeroize as _;
+        self.body.zeroize();
+    }
 }
 
 pub(crate) fn json_body(map: serde_json::Map<String, serde_json::Value>) -> String {

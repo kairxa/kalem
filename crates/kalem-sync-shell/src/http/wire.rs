@@ -98,11 +98,14 @@ fn map_send_error(error: reqwest::Error) -> (SendError, String) {
     (SendError::Network, detail)
 }
 
+const MAX_ASSERTION_RESPONSE_BYTES: usize = 16 * 1024;
+
 fn read_reply(
     built: reqwest::blocking::RequestBuilder,
     cancel: CancelFlag,
-    tx: std::sync::mpsc::Sender<Msg>,
+    tx: std::sync::mpsc::SyncSender<Msg>,
     capture: Option<ReceiptCapture>,
+    max_body: Option<usize>,
 ) {
     if cancel.is_cancelled() {
         let _ = tx.send(Msg::Fail(SendError::Cancelled, String::new()));
@@ -142,7 +145,8 @@ fn read_reply(
     if tx.send(Msg::Head(status, headers)).is_err() {
         return;
     }
-    let mut buf = vec![0u8; 65536];
+    let mut buf = Zeroizing::new(vec![0u8; 65536]);
+    let mut total_read: usize = 0;
     loop {
         if cancel.is_cancelled() {
             let _ = tx.send(Msg::Fail(SendError::Cancelled, String::new()));
@@ -155,10 +159,21 @@ fn read_reply(
                 return;
             }
             Ok(n) => {
+                total_read = total_read.saturating_add(n);
+                if max_body.is_some_and(|limit| total_read > limit) {
+                    let _ = tx.send(Msg::Fail(
+                        SendError::Network,
+                        "response too large".to_owned(),
+                    ));
+                    return;
+                }
                 if let Some((capture, date)) = metered_chunk {
                     capture.charge(date, n as u64);
                 }
-                if tx.send(Msg::Data(buf[..n].to_vec())).is_err() {
+                if tx
+                    .send(Msg::Data(Zeroizing::new(buf[..n].to_vec())))
+                    .is_err()
+                {
                     return;
                 }
             }
@@ -284,9 +299,11 @@ impl Http {
         let first_limit = timeouts.first_byte_limit(tap_body.len());
         let stall = timeouts.stall;
         let poll = timeouts.poll;
-        let (tx, rx) = std::sync::mpsc::channel();
+        let (tx, rx) = std::sync::mpsc::sync_channel(8);
         let capture = accounting.capture.clone();
-        std::thread::spawn(move || read_reply(built, cancel, tx, capture));
+        let max_body =
+            (route_of(req.path()) == "publish-assertion").then_some(MAX_ASSERTION_RESPONSE_BYTES);
+        std::thread::spawn(move || read_reply(built, cancel, tx, capture, max_body));
         let started = Instant::now();
         let mut last = started;
         let mut head: Option<(u16, Vec<(String, String)>)> = None;

@@ -22,7 +22,8 @@ use kalem_sync_engine::crypto::wrap::{
 };
 use kalem_sync_engine::gov::{SessionId, SharedGovernor};
 use kalem_sync_engine::hosted::account::{
-    AccountView, MetaView, Notice, NoticeKind, NoticesFile, Severity, Ticket, checkout_open_url,
+    AccountView, MetaView, Notice, NoticeKind, NoticesFile, PublishAssertion, Severity, Ticket,
+    checkout_open_url,
 };
 use kalem_sync_engine::hosted::auth::{
     Challenge, Device, DeviceToken, RecoverFinish as FinishArgs, RecoveryPair, ServerParams,
@@ -82,8 +83,8 @@ use self::notices::{
 use self::session::{
     Adopt, account, account_key_of, adopt, billing, confirmed_pending_of, drop_kit_day,
     drop_pending, guard_adopt, hold_busy, keys_retry, login_scope, note_lobby_meta,
-    note_worker_day, now_of, pending_of, prev_for_adopt, probe_store, reap_hold, recheck_lobby,
-    redeem, revoke_stale_token, signout, token_of, unconfirmed_of,
+    note_worker_day, now_of, pending_of, prev_for_adopt, probe_store, publish_assertion, reap_hold,
+    recheck_lobby, redeem, revoke_stale_token, signout, token_of, unconfirmed_of,
 };
 use super::worker;
 
@@ -229,6 +230,7 @@ pub enum Req {
         git_dir: Option<PathBuf>,
     },
     ReportContext,
+    PublishAssertion,
     NoteDeleteOn {
         account: String,
         session: SessionId,
@@ -271,6 +273,7 @@ pub enum Reply {
     NoticeDismiss,
     Sizes(SyncSizes),
     ReportContext(SyncReportContext),
+    PublishAssertion(PublishAssertion),
     Noted,
     #[cfg(test)]
     HeldIds {
@@ -650,6 +653,7 @@ fn handle_req(
         Req::NoticeDismiss { id } => notice_dismiss(start, feed, &id),
         Req::Sizes { root, git_dir } => sizes(start, feed, root.as_deref(), git_dir.as_deref()),
         Req::ReportContext => report_context(start, feed),
+        Req::PublishAssertion => publish_assertion(state, start, feed),
         Req::NoteDeleteOn {
             account,
             session,

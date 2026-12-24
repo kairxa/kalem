@@ -174,6 +174,8 @@ pub struct LocalPublishAccount {
     pub account_id: String,
     pub device_id: String,
     pub auth_mode: PublishAuthMode,
+    #[serde(default)]
+    pub token_sha256: Option<String>,
     pub snapshot: AccountSnapshot,
 }
 
@@ -434,6 +436,7 @@ mod tests {
             account_id: "acc_1".to_string(),
             device_id: "dev_1".to_string(),
             auth_mode: PublishAuthMode::SyncLinked,
+            token_sha256: None,
             snapshot,
         }
     }

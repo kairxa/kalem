@@ -27,6 +27,7 @@ test.describe('Publish capability on: wizard, weekly drop, undo, clash, offline,
       capabilities: { publish: true },
       publish: {
         signedIn: false,
+        syncSignedIn: true,
         takenSlugs: ['taken-book'],
       },
     },
@@ -43,7 +44,8 @@ test.describe('Publish capability on: wizard, weekly drop, undo, clash, offline,
     await expect(page.getByTestId('publish-sheet')).toBeVisible();
     await expect(page.getByTestId('publish-auth-gate')).toBeVisible();
     await expect(page.getByTestId('publish-public-notice')).toBeVisible();
-    await page.getByTestId('publish-signin-browser').click();
+    await expect(page.getByTestId('publish-signin-browser')).toHaveCount(0);
+    await page.getByTestId('publish-signin-sync').click();
 
     await expect(page.getByTestId('publish-wizard')).toHaveAttribute('data-step', '1');
     await page.getByTestId('publish-wizard-slug').fill('taken-book');
@@ -192,7 +194,8 @@ test.describe('Publish capability on: wizard, weekly drop, undo, clash, offline,
     await page.getByTestId('compile-open').click();
     await page.getByTestId('publish-compile-cta').click();
     await expect(page.getByTestId('publish-sheet')).toBeVisible();
-    await page.getByTestId('publish-signin-browser').click();
+    await expect(page.getByTestId('publish-signin-browser')).toHaveCount(0);
+    await page.getByTestId('publish-signin-sync').click();
     await page.getByTestId('publish-wizard-slug').fill('lantern-switch-test');
     await page.getByTestId('publish-wizard-title').fill('Lantern Switch');
     await page.getByTestId('publish-wizard-author').fill('Nadia Tan');
@@ -237,7 +240,8 @@ test.describe('Publish capability on: wizard, weekly drop, undo, clash, offline,
     await openSample(page);
     await page.getByTestId('compile-open').click();
     await page.getByTestId('publish-compile-cta').click();
-    await page.getByTestId('publish-signin-browser').click();
+    await expect(page.getByTestId('publish-signin-browser')).toHaveCount(0);
+    await page.getByTestId('publish-signin-sync').click();
     await page.getByTestId('publish-wizard-slug').fill('lantern-quote-links');
     await page.getByTestId('publish-wizard-title').fill('Lantern Quotes');
     await page.getByTestId('publish-wizard-author').fill('Nadia Tan');
@@ -282,5 +286,33 @@ test.describe('Publish capability on: wizard, weekly drop, undo, clash, offline,
     await expect(rows).toHaveCount(1);
     await page.locator('[data-testid^="publish-quote-link-revoke-"]').first().click();
     await expect(page.getByTestId('publish-quote-links-empty')).toBeVisible();
+  });
+});
+
+test.describe('Publish capability on: signed out of Sync prompts Sync settings without browser path', () => {
+  test.use({
+    mockConfig: {
+      capabilities: { publish: true, sync: true },
+      publish: {
+        signedIn: false,
+        syncSignedIn: false,
+      },
+    },
+  });
+
+  test('hides dead browser sign-in and routes users to Settings › Sync when Sync is signed out', async ({ page }) => {
+    const u = await openSample(page);
+    await page.getByTestId('compile-open').click();
+    await page.getByTestId('publish-compile-cta').click();
+    await expect(page.getByTestId('publish-auth-gate')).toBeVisible();
+    await expect(page.getByTestId('publish-signin-browser')).toHaveCount(0);
+    await expect(page.getByTestId('publish-signin-sync')).toHaveCount(0);
+    await expect(page.getByTestId('publish-sync-required')).toBeVisible();
+    await expect(page.getByTestId('publish-open-sync-settings')).toBeVisible();
+
+    await page.getByTestId('publish-open-sync-settings').click();
+    await expect(page.getByTestId('publish-sheet')).toHaveCount(0);
+    await expect(u.settingsSheet).toBeVisible();
+    await expect(page.getByTestId('settings-sync')).toBeVisible();
   });
 });

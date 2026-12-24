@@ -316,7 +316,7 @@
   "sync.passwordChange.done": "Kata sandi diubah.",
   "sync.delete.entry": "Hapus akun…",
   "sync.delete.title": "Hapus akun Sync-mu?",
-  "sync.delete.body": "Ini akan menghapus salinan bukumu yang tersinkron selamanya. Folder di perangkat ini tetap seperti semula.",
+  "sync.delete.body": "Ini akan menghapus selamanya salinan bukumu yang tersinkron dan situs Kalem Publish yang terhubung. Folder di perangkat ini tetap seperti semula.",
   "sync.delete.ask": "Masukkan kata sandimu untuk menghapus akun.",
   "sync.delete.action": "Hapus akun",
   "sync.delete.onlyInSync": "Buku apa pun yang hanya ada di Sync akan hilang selamanya.",

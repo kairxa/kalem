@@ -571,10 +571,10 @@ export class MockPublish {
         this.emitState();
         return this.buildStatus();
       case 'publish_sign_in_browser':
-        this.signedIn = true;
-        this.account = { ...this.account, auth_mode: 'browser_pkce' };
-        this.emitState();
-        return this.buildStatus();
+        throw {
+          kind: 'not_implemented',
+          message: 'Browser sign-in is not available yet; sign in with your Kalem account instead.',
+        };
       case 'publish_sign_out':
         this.signedIn = false;
         this.emitState();

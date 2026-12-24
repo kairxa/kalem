@@ -15,7 +15,7 @@ export const AI_ENDPOINT = `https://updates.kalem.ink/${CHANNEL}-ai.json`;
 const TEST_ENDPOINT = 'http://127.0.0.1:47613';
 const TEST_IDENTIFIER = 'ink.kalem.updatetest';
 const NOTES_MAX = 2000;
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 export type Flavour = 'plain' | 'ai';
 export const setupName = (flavour: Flavour, version: string) => `${flavour === 'ai' ? 'kalem-ai' : 'kalem'}_${version}_x64-setup.exe`;
@@ -27,7 +27,15 @@ const TEST_PUBKEYS = [`${TEST_KEY}.pub`, 'src-tauri/tests/fixtures/update/foreig
 const STAGING_HOST = ['sync-staging', 'kalem.ink'].join('.');
 const PUBLISH_STAGING_HOST = ['publish-api-staging', 'kalem.ink'].join('.');
 const STUDIO_STAGING_HOST = ['studio-staging', 'kalem.ink'].join('.');
-const STAGING_STRINGS = [`https://${STAGING_HOST}`, STAGING_HOST, PUBLISH_STAGING_HOST, STUDIO_STAGING_HOST, 'KALEM_SYNC_' + 'STAGING_BUILD_V1'];
+const CONNECT_STAGING_HOST = ['staging', 'kalem.ink'].join('.');
+const STAGING_STRINGS = [
+  `https://${STAGING_HOST}`,
+  STAGING_HOST,
+  PUBLISH_STAGING_HOST,
+  STUDIO_STAGING_HOST,
+  CONNECT_STAGING_HOST,
+  'KALEM_SYNC_' + 'STAGING_BUILD_V1',
+];
 const BUNDLE_TYPE_UNK = Buffer.from('BUNDLE_TYPE_VAR_UNK');
 const BUNDLE_TYPE_NSS = Buffer.from('BUNDLE_TYPE_VAR_NSS');
 const BUNDLE_TYPE_DEB = Buffer.from('BUNDLE_TYPE_VAR_DEB');
@@ -541,6 +549,170 @@ function stagingCargoConfig(): string | undefined {
   }
 }
 
+function stripJsoncLineComments(raw: string): string {
+  let out = '';
+  let inStr = false;
+  let escape = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (inStr) {
+      out += ch;
+      if (escape) escape = false;
+      else if (ch === '\\') escape = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') {
+      inStr = true;
+      out += ch;
+      continue;
+    }
+    if (ch === '/' && raw[i + 1] === '/') {
+      while (i < raw.length && raw[i] !== '\n' && raw[i] !== '\r') i++;
+      if (i < raw.length) out += raw[i];
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function assertNoDuplicateJsonKeys(src: string): void {
+  let i = 0;
+  const skipWs = () => {
+    while (i < src.length && /\s/.test(src[i])) i++;
+  };
+  const readString = (): string => {
+    const start = i;
+    i++;
+    while (i < src.length) {
+      const ch = src[i++];
+      if (ch === '\\') {
+        i++;
+      } else if (ch === '"') {
+        return JSON.parse(src.slice(start, i)) as string;
+      }
+    }
+    throw new Error('unterminated JSON string');
+  };
+  const parseValue = (): void => {
+    skipWs();
+    if (i >= src.length) throw new Error('unexpected end of JSON');
+    const ch = src[i];
+    if (ch === '{') {
+      i++;
+      const keys = new Set<string>();
+      skipWs();
+      if (src[i] === '}') {
+        i++;
+        return;
+      }
+      while (i < src.length) {
+        skipWs();
+        if (src[i] !== '"') throw new Error('expected JSON object key');
+        const key = readString();
+        if (keys.has(key)) throw new Error(`duplicate JSON key "${key}"`);
+        keys.add(key);
+        skipWs();
+        if (src[i] !== ':') throw new Error('expected ":" after JSON key');
+        i++;
+        parseValue();
+        skipWs();
+        if (src[i] === ',') {
+          i++;
+          continue;
+        }
+        if (src[i] === '}') {
+          i++;
+          return;
+        }
+        throw new Error('expected "," or "}" in JSON object');
+      }
+      throw new Error('unterminated JSON object');
+    }
+    if (ch === '[') {
+      i++;
+      skipWs();
+      if (src[i] === ']') {
+        i++;
+        return;
+      }
+      while (i < src.length) {
+        parseValue();
+        skipWs();
+        if (src[i] === ',') {
+          i++;
+          continue;
+        }
+        if (src[i] === ']') {
+          i++;
+          return;
+        }
+        throw new Error('expected "," or "]" in JSON array');
+      }
+      throw new Error('unterminated JSON array');
+    }
+    if (ch === '"') {
+      readString();
+      return;
+    }
+    while (i < src.length && !/[\s,\]\}]/.test(src[i])) i++;
+  };
+  parseValue();
+}
+
+function compareReleaseSemver(a: string, b: string): number {
+  const parse = (s: string) => {
+    const m = SEMVER.exec(s);
+    if (!m) throw new Error(`invalid semver ${s}`);
+    const noBuild = s.split('+', 1)[0];
+    const dash = noBuild.indexOf('-');
+    return {
+      core: [BigInt(m[1]), BigInt(m[2]), BigInt(m[3])],
+      pre: dash >= 0 ? noBuild.slice(dash + 1).split('.') : [],
+    };
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  for (let i = 0; i < 3; i++) {
+    if (pa.core[i] !== pb.core[i]) return pa.core[i] < pb.core[i] ? -1 : 1;
+  }
+  if (pa.pre.length === 0 && pb.pre.length === 0) return 0;
+  if (pa.pre.length === 0) return 1;
+  if (pb.pre.length === 0) return -1;
+  const len = Math.max(pa.pre.length, pb.pre.length);
+  for (let i = 0; i < len; i++) {
+    const xa = pa.pre[i];
+    const xb = pb.pre[i];
+    if (xa === undefined) return -1;
+    if (xb === undefined) return 1;
+    if (xa === xb) continue;
+    const na = /^(0|[1-9]\d*)$/.test(xa);
+    const nb = /^(0|[1-9]\d*)$/.test(xb);
+    if (na && nb) {
+      const ba = BigInt(xa);
+      const bb = BigInt(xb);
+      return ba < bb ? -1 : 1;
+    }
+    if (na !== nb) return na ? -1 : 1;
+    return xa < xb ? -1 : 1;
+  }
+  return 0;
+}
+
+function assertPublishMinClient(version: string, wranglerJsonc: string): void {
+  const stripped = stripJsoncLineComments(wranglerJsonc);
+  assertNoDuplicateJsonKeys(stripped);
+  const parsed = JSON.parse(stripped) as { vars?: { MIN_CLIENT?: string } };
+  const minClient = parsed.vars?.MIN_CLIENT;
+  if (typeof minClient !== 'string' || !SEMVER.test(minClient)) {
+    throw new Error('../kalem-publish/wrangler.api.jsonc is missing a valid vars.MIN_CLIENT');
+  }
+  if (compareReleaseSemver(version, minClient) < 0) {
+    throw new Error(`release version ${version} is below kalem-publish MIN_CLIENT ${minClient}; bump Kalem or lower MIN_CLIENT before releasing`);
+  }
+}
+
 function main(argv: string[]): number {
   if (process.env[STAGING_ENV] !== undefined) throw new Error(`unset ${STAGING_ENV} before building a release`);
   const stagingConfig = stagingCargoConfig();
@@ -566,9 +738,15 @@ function main(argv: string[]): number {
   const out = join(a.out ?? (a.overlay ? 'src-tauri/target/update-test/out' : 'src-tauri/target/release-out'), a.version);
   const dest = a.overlay ? 'src-tauri/target/update-test/build' : WIN_DEST;
   const notes = a.notes ? readFileSync(a.notes, 'utf8') : `Kalem ${a.version}`;
+  if (!a.overlay && !a.testKey && existsSync('../kalem-publish/wrangler.api.jsonc')) {
+    assertPublishMinClient(a.version, readFileSync('../kalem-publish/wrangler.api.jsonc', 'utf8'));
+  }
   if (a.dryRun) {
     console.log(`dry run: would ${a.reuseFlavours ? 'verify and reuse the prebuilt' : 'build'} ${a.version} (${a.overlay ? 'test overlay' : 'shipped config'}) ${a.reuseFlavours ? 'in' : 'into'} ${dest}, sign with ${a.testKey ? 'the test key' : 'the real key (password at the terminal)'}${a.overlay || a.skipLinux ? '' : ', add the Linux .debs'}, write ${out}`);
     return 0;
+  }
+  if (!a.overlay && existsSync('../kalem-publish/wrangler.api.jsonc')) {
+    assertPublishMinClient(a.version, readFileSync('../kalem-publish/wrangler.api.jsonc', 'utf8'));
   }
   if (!a.overlay && existsSync(out)) {
     throw new Error(`${out} already exists; remove it or pass a fresh --out directory`);
@@ -706,6 +884,28 @@ function selfTest(): number {
   flipped[100] ^= 1;
   ok('one flipped byte fails', !verifyMinisign(pub, sig, flipped).ok);
   ok('another key fails', !verifyMinisign(foreign, sig, blob).ok);
+  const sampleWrangler = '// comment with https://example.com\r{\n  "vars": { "MIN_CLIENT": "0.1.0-beta.2" }\n}\n';
+  const throwsFor = (fn: () => void) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  ok('release below publish MIN_CLIENT is blocked', throwsFor(() => assertPublishMinClient('0.1.0-beta.1', sampleWrangler)));
+  ok('duplicate MIN_CLIENT key in wrangler JSONC is rejected', throwsFor(() => assertPublishMinClient('0.1.0-beta.2', '{"vars":{"MIN_CLIENT":"0.1.0-beta.2","MIN_CLIENT":"0.1.0-beta.1"}}')));
+  ok('leading-zero prerelease version is rejected', throwsFor(() => assertPublishMinClient('0.1.0-01', sampleWrangler)));
+  ok('large numeric prerelease compares accurately via BigInt', throwsFor(() => assertPublishMinClient('0.1.0-alpha.9007199254740992', '{"vars":{"MIN_CLIENT":"0.1.0-alpha.9007199254740993"}}')));
+  let minAllowed = true;
+  try {
+    assertPublishMinClient('0.1.0-beta.2', sampleWrangler);
+    assertPublishMinClient('0.1.0-beta.2+build.7', sampleWrangler);
+    assertPublishMinClient('0.1.0', sampleWrangler);
+  } catch {
+    minAllowed = false;
+  }
+  ok('release at or above publish MIN_CLIENT is allowed', minAllowed);
   const tmp = mkdtempSync(join(tmpdir(), 'kalem-release-'));
   try {
     writeFileSync(join(tmp, 'x'), 'x');

@@ -55,6 +55,7 @@ class PublishStore {
   #started = false;
   #projectEpoch = 0;
   #awaitingProjectStatus = false;
+  #lastSyncReady: boolean | null = null;
 
   get signedIn(): boolean {
     return this.status?.signed_in ?? false;
@@ -92,7 +93,23 @@ class PublishStore {
       });
       await publishIpc.onState((snap) => {
         if (this.#awaitingProjectStatus) return;
+        const wasSignedIn = this.status?.signed_in ?? false;
         this.status = snap;
+        if (wasSignedIn && !snap.signed_in) {
+          this.receipt = null;
+          this.clash = null;
+          this.offlineConfirm = null;
+          this.rollbackWholeSitePending = false;
+          publishQuoteLinks.reset();
+        }
+      });
+      await publishIpc.onSyncStatus((syncSnap) => {
+        const ready = Boolean(syncSnap.account) && syncSnap.keychain_ok && syncSnap.stop !== 'unauthorized' && syncSnap.stop !== 'client_too_old';
+        if (ready === this.#lastSyncReady) return;
+        this.#lastSyncReady = ready;
+        if (this.status && !this.status.signed_in && this.status.sync_signed_in !== ready) {
+          void this.refreshStatus();
+        }
       });
     } catch {
       this.#started = false;
@@ -153,7 +170,11 @@ class PublishStore {
       const snap = await publishIpc.status();
       if (epoch !== this.#projectEpoch) return;
       this.status = snap;
-      if (this.status.signed_in && this.status.site) {
+      if (this.status.signed_in) {
+        await this.refreshAccount();
+        if (epoch !== this.#projectEpoch) return;
+      }
+      if (this.status?.signed_in && this.status.site) {
         try {
           const refreshed = await publishIpc.refreshSnapshot();
           if (epoch !== this.#projectEpoch) return;
@@ -217,9 +238,11 @@ class PublishStore {
       }
       this.#awaitingProjectStatus = false;
       this.status = snap;
-      const nextPlan = await publishIpc.plan();
-      if (epoch !== this.#projectEpoch) return;
-      this.plan = nextPlan;
+      if (snap.book_meta) {
+        const nextPlan = await publishIpc.plan();
+        if (epoch !== this.#projectEpoch) return;
+        this.plan = nextPlan;
+      }
     } catch (err) {
       if (epoch !== this.#projectEpoch) return;
       this.error = toUiError(err);
@@ -228,26 +251,19 @@ class PublishStore {
     }
   }
 
-  async signInBrowser(): Promise<void> {
+  async refreshAccount(): Promise<void> {
     const epoch = this.#projectEpoch;
-    this.signingIn = true;
-    this.error = null;
+    if (!this.status?.signed_in) return;
     try {
-      const snap = await publishIpc.signInBrowser();
-      if (epoch !== this.#projectEpoch) {
-        void this.refreshStatus();
-        return;
+      const acct = await publishIpc.account();
+      if (epoch !== this.#projectEpoch || !this.status?.signed_in) return;
+      if (acct) {
+        this.status = { ...this.status, account: acct };
+      } else {
+        await this.refreshStatus();
       }
-      this.#awaitingProjectStatus = false;
-      this.status = snap;
-      const nextPlan = await publishIpc.plan();
-      if (epoch !== this.#projectEpoch) return;
-      this.plan = nextPlan;
-    } catch (err) {
-      if (epoch !== this.#projectEpoch) return;
-      this.error = toUiError(err);
-    } finally {
-      this.signingIn = false;
+    } catch {
+      return;
     }
   }
 

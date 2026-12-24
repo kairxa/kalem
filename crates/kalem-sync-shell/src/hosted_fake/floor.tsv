@@ -32,6 +32,7 @@ PUT	uploadPart	200
 POST	uploadComplete	201
 DELETE	uploadAbort	204
 POST	liveTicket	200
+POST	publishAssertion	200
 GET	notices	200
 GET	meta	200
 POST	params	400	login_invalid

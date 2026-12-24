@@ -31,4 +31,16 @@ Run this on real hardware **before** `bun scripts/release-upload.ts ... --go` (a
 
 ## 5. Conditional Checks *(only when enabled in this release)*
 
-- [ ] **Sync / Publish (when shipped on):** Sign in via system browser OAuth loop, verify OS keychain persistence across restart, run one publish/sync cycle and confirm real network TLS + disconnect recovery.
+### Kalem Sync (Desktop + Android)
+
+- [ ] **Sign-up & recovery kit:** Create a Sync account on a clean test profile, confirm OS keychain persistence across restart, save the recovery kit PDF/file, and verify the kit banner clears after confirmation.
+- [ ] **Second-device sync & offline recovery:** Sign in on a second device (desktop or Android) with the same account, join the test book, verify edits converge in both directions, toggle network offline/online, and confirm clean reconnect without duplicate scenes.
+- [ ] **Invite / license code redeem:** Redeem a valid test code in **Settings › Sync** and verify account tier/status updates without restarting the app.
+- [ ] **Account deletion:** Trigger **Delete account…** on the disposable test account — confirm the dialog explicitly warns that both synced copies and any linked Kalem Publish sites are deleted for good while local folders stay untouched, complete deletion, and verify local book files remain intact and both Sync and Publish report signed out.
+
+### Kalem Publish (Desktop) *(requires `PUBLISH_ENV` enabled on `kalem-sync` and Kalem version `>= MIN_CLIENT` `0.1.0-beta.2`)*
+
+- [ ] **Sync-federated sign-in (Path A):** While signed in to Kalem Sync, open **Compile › Publish online…** (or **Settings › Publish**) and confirm **Continue with your Kalem account** signs in via the Sync assertion exchange, persists across app restart via OS keychain, and shows no dead browser sign-in button.
+- [ ] **Publish & weekly drop:** Create a site on `*.kalem.page`, publish one prose chapter, verify the live public page loads cleanly with expected typography/images and zero Codex/Research/draft leakage, then edit the chapter and run a follow-up release + **Undo release**.
+- [ ] **Hosted quote card link:** From a published public prose chapter, open **Make quote card…**, opt in to **Share quote link**, open the generated `kalem.page/q/…` link in a real browser (verify chapter jump + OpenGraph card metadata), and revoke it under **Shared quote links**.
+- [ ] **Unpublish & revocation (`401`) hygiene:** Unpublish the test site, confirm readers no longer see the live book, and revoke the Publish device (or sign out of Sync) — confirm desktop Publish clears its local session and returns to the signed-out state instead of serving stale cached account data.

@@ -150,7 +150,11 @@ build_android() {
       exit 1
     }
   local manifest="$staging_app/intermediates/merged_manifest/universal${variant_name}/processUniversal${variant_name}MainManifest/AndroidManifest.xml"
-  python3 scripts/check-android-backup.py "$manifest" "$apk" "$aapt2"
+  local backup_flags=()
+  if [[ "$variant" == release ]]; then
+    backup_flags+=(--release)
+  fi
+  python3 scripts/check-android-backup.py "${backup_flags[@]}" "$manifest" "$apk" "$aapt2"
   local out_apk="$host_dest/kalem-staging-$abi-$variant.apk"
   cp "$apk" "$out_apk"
   rm -f "$android_cleanup_jni" "$android_cleanup_tmp"

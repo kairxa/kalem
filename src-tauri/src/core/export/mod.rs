@@ -1,4 +1,4 @@
 pub use kalem_core::export::*;
 
-#[cfg(feature = "publish")]
+#[cfg(all(feature = "publish", not(target_os = "android")))]
 pub use kalem_publish::{publish_assets, publish_html};

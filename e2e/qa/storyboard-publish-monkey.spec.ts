@@ -94,6 +94,7 @@ test.describe('Desktop Kalem Publish monkey', () => {
       capabilities: { publish: true },
       publish: {
         signedIn: false,
+        syncSignedIn: true,
         takenSlugs: ['taken-book'],
       },
     },

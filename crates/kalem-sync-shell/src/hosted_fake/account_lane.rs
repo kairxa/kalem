@@ -265,6 +265,7 @@ fn each_token_command_sends_its_route_once() {
             vec![("POST", "redeem")],
         ),
         (Req::Billing, vec![("GET", "billing")]),
+        (Req::PublishAssertion, vec![("POST", "publishAssertion")]),
         (Req::Signout, vec![("POST", "signOut")]),
     ];
     for (req, expected) in cases {
@@ -301,7 +302,7 @@ fn each_token_command_sends_its_route_once() {
         .iter()
         .flat_map(Http::take_tap)
         .collect();
-    assert_eq!(taps.len(), 8, "every request tapped once");
+    assert_eq!(taps.len(), 9, "every request tapped once");
     for tap in &taps {
         let auth = tap
             .headers
@@ -945,6 +946,15 @@ fn no_secret_reaches_the_log_in_an_account_flow() {
     a.lane
         .call(Req::KitDone)
         .expect("the marked account confirms the kit");
+    let publish_assertion = match a
+        .lane
+        .call(Req::PublishAssertion)
+        .expect("publish assertion mints")
+    {
+        Reply::PublishAssertion(out) => out.into_zeroizing(),
+        _ => panic!("the publish assertion answers"),
+    };
+    assert!(!publish_assertion.is_empty());
     let book_title = super::two_profile::marker("kalem.yaml");
     let book_root = a.tmp.path().join(super::two_profile::marker("book folder"));
     let book = kalem_core::project::Project::create(&book_root, book_title).unwrap();
@@ -1082,7 +1092,14 @@ fn no_secret_reaches_the_log_in_an_account_flow() {
         for marker in [login, password, new_password, label] {
             assert!(!spills(marker, wire.as_bytes()), "a reply: {wire}");
         }
-        for secret in [&token, &ticket, &challenge, &auth_b64, &stored_key] {
+        for secret in [
+            &token,
+            &ticket,
+            &challenge,
+            &auth_b64,
+            &stored_key,
+            &publish_assertion,
+        ] {
             assert!(
                 !spills(secret, wire.as_bytes()),
                 "a reply holds a secret: {wire}"
@@ -1117,7 +1134,14 @@ fn no_secret_reaches_the_log_in_an_account_flow() {
         for marker in [login, password, new_password, label, &kit, &kit2] {
             assert!(!spills(marker, shot), "a snapshot");
         }
-        for secret in [&token, &ticket, &challenge, &auth_b64, &stored_key] {
+        for secret in [
+            &token,
+            &ticket,
+            &challenge,
+            &auth_b64,
+            &stored_key,
+            &publish_assertion,
+        ] {
             assert!(!spills(secret, shot), "a snapshot holds a secret");
         }
     }
@@ -1125,7 +1149,14 @@ fn no_secret_reaches_the_log_in_an_account_flow() {
         for marker in [login, password, new_password, label, &kit, &kit2] {
             assert!(!spills(marker, line.as_bytes()), "a log line: {line}");
         }
-        for secret in [&token, &ticket, &challenge, &auth_b64, &stored_key] {
+        for secret in [
+            &token,
+            &ticket,
+            &challenge,
+            &auth_b64,
+            &stored_key,
+            &publish_assertion,
+        ] {
             assert!(
                 !spills(secret, line.as_bytes()),
                 "a log line holds a secret: {line}"
@@ -1284,6 +1315,57 @@ fn sign_out_waits_for_the_kit_a_sign_up_made() {
     assert!(
         matches!(out, Reply::Signout(SyncSignout::SignedOut { .. })),
         "then the sign-out lands"
+    );
+    a.shutdown();
+}
+
+#[test]
+fn publish_assertion_requires_sign_in_and_clears_on_401() {
+    let Some(fx) = Fx::setup(serde_json::json!({})) else {
+        return;
+    };
+    let a = profile(&fx);
+    let err = a
+        .lane
+        .call(Req::PublishAssertion)
+        .err()
+        .expect("signed-out assertion must fail");
+    assert_eq!(err.kind, kalem_core::error::ErrorKind::Invalid);
+
+    let out = signup_via_lane(&a.lane, &fx, "pubassertwriter", PASSWORD);
+    assert!(matches!(out, SyncSignup::SignedUp { .. }), "signs up");
+    a.lane.call(Req::KitDone).expect("kit confirmed");
+
+    let minted = match a
+        .lane
+        .call(Req::PublishAssertion)
+        .expect("signed-in assertion mints")
+    {
+        Reply::PublishAssertion(out) => out.into_zeroizing(),
+        _ => panic!("expected PublishAssertion reply"),
+    };
+    assert!(!minted.is_empty());
+
+    let account_id = a.handle.current_account().expect("account id");
+    let token = a
+        .secrets
+        .get(&token_user(&account_id))
+        .unwrap()
+        .expect("stored token");
+    let gov = crate::hosted_governor();
+    crate::hosted::signout(&fx.http, &gov, fx.now, &token).expect("revoke token remotely");
+
+    let revoked = a
+        .lane
+        .call(Req::PublishAssertion)
+        .err()
+        .expect("revoked token must fail");
+    assert_eq!(revoked.kind, kalem_core::error::ErrorKind::Busy);
+    assert!(
+        worker_tests::wait_for(std::time::Duration::from_secs(10), || {
+            a.handle.snapshot().stop == Some(kalem_core::sync_model::SyncStop::Unauthorized)
+        }),
+        "401 updates Sync stop state to Unauthorized"
     );
     a.shutdown();
 }

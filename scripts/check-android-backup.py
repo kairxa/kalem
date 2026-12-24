@@ -14,10 +14,18 @@ DOMAINS = {
     "device_root", "device_file", "device_database", "device_sharedpref",
 }
 RULES = {"fullBackupContent": "backup_rules", "dataExtractionRules": "data_extraction_rules"}
+SECURITY_ATTR_IDS = {
+    0x01010280: "allowBackup",
+    0x010104EB: "fullBackupContent",
+    0x0101063E: "dataExtractionRules",
+    0x010104EC: "usesCleartextTraffic",
+    0x0101000F: "debuggable",
+    0x01010527: "networkSecurityConfig",
+}
 PROTO_XML_FILE_TYPE = 3
 
 
-def check_manifest(manifest, references, version_code=None):
+def check_manifest(manifest, references, version_code=None, release=False):
     if version_code is not None and manifest.get(ANDROID + "versionCode") != str(version_code):
         raise ValueError(
             f"manifest must declare android:versionCode={version_code} "
@@ -29,6 +37,22 @@ def check_manifest(manifest, references, version_code=None):
     application = applications[0]
     if application.get(ANDROID + "allowBackup") != "false":
         raise ValueError("application must declare android:allowBackup=false")
+    if release:
+        cleartext = application.get(ANDROID + "usesCleartextTraffic")
+        if cleartext != "false":
+            raise ValueError(
+                f"release application must declare android:usesCleartextTraffic=false (got {cleartext!r})"
+            )
+        debuggable = application.get(ANDROID + "debuggable")
+        if debuggable not in (None, "false"):
+            raise ValueError(
+                f"release application must not be debuggable (got android:debuggable={debuggable!r})"
+            )
+        net_sec = application.get(ANDROID + "networkSecurityConfig")
+        if net_sec is not None:
+            raise ValueError(
+                f"release application must not declare android:networkSecurityConfig (got {net_sec!r})"
+            )
     for attr, reference in references.items():
         if application.get(ANDROID + attr) != reference:
             raise ValueError(f"application must use {reference} for {attr}")
@@ -170,6 +194,7 @@ def _decode_compiled_item(item_bytes):
 def _decode_proto_element(elem_bytes):
     name = None
     attrs = {}
+    seen_res_ids = set()
     children = []
     for fnum, wire, val in _decode_pb(elem_bytes):
         if fnum == 3 and wire == 2:
@@ -182,6 +207,7 @@ def _decode_proto_element(elem_bytes):
             attr_name = None
             raw_value = ""
             seen_raw = False
+            res_id = None
             has_compiled = False
             compiled = None
             for af, aw, av in _decode_pb(val):
@@ -199,11 +225,25 @@ def _decode_proto_element(elem_bytes):
                         raise ValueError("duplicate XmlAttribute.value field")
                     seen_raw = True
                     raw_value = _pb_text(av)
+                elif af == 5 and aw == 0:
+                    if res_id is not None:
+                        raise ValueError("duplicate XmlAttribute.resource_id field")
+                    res_id = av & 0xFFFFFFFF
                 elif af == 6 and aw == 2:
                     if has_compiled:
                         raise ValueError("duplicate XmlAttribute.compiled_item field")
                     has_compiled = True
                     compiled = _decode_compiled_item(av)
+            if res_id is not None and res_id != 0:
+                if res_id in seen_res_ids:
+                    raise ValueError(f"duplicate compiled XML attribute resource_id 0x{res_id:08x}")
+                seen_res_ids.add(res_id)
+                expected = SECURITY_ATTR_IDS.get(res_id)
+                if expected is not None and (ns != ANDROID_URI or attr_name != expected):
+                    raise ValueError(
+                        f"security attribute resource_id 0x{res_id:08x} must use android:{expected} "
+                        f"(got {{{ns}}}{attr_name})"
+                    )
             if attr_name is not None:
                 key = f"{{{ns}}}{attr_name}" if ns else attr_name
                 if key in attrs:
@@ -356,6 +396,7 @@ def _extract_aab_rule_resources(table_bytes):
 def from_aapt_tree(tree):
     """Read the element hierarchy and attributes from aapt2's compiled XML dump."""
     stack = []
+    seen_res_ids = []
     root = None
     for line in tree.splitlines():
         width = len(line) - len(line.lstrip())
@@ -363,23 +404,38 @@ def from_aapt_tree(tree):
         if line.startswith("E: "):
             while stack and width <= stack[-1][0]:
                 stack.pop()
+                seen_res_ids.pop()
             node = ET.Element(line.split()[1])
             if stack:
                 stack[-1][1].append(node)
             else:
                 root = node
             stack.append((width, node))
+            seen_res_ids.append(set())
         elif line.startswith("A: "):
             key, value = line[3:].split("=", 1)
-            key = re.sub(r"\(0x[0-9a-f]+\)$", "", key)
+            res_match = re.search(r"\((0x[0-9a-fA-F]+)\)$", key)
+            res_id = int(res_match.group(1), 16) if res_match else None
+            key = re.sub(r"\(0x[0-9a-fA-F]+\)$", "", key)
             key = key.replace("http://schemas.android.com/apk/res/android:", ANDROID)
+            if res_id is not None and res_id != 0:
+                if res_id in seen_res_ids[-1]:
+                    raise ValueError(f"duplicate compiled XML attribute resource_id 0x{res_id:08x}")
+                seen_res_ids[-1].add(res_id)
+                expected = SECURITY_ATTR_IDS.get(res_id)
+                if expected is not None and key != ANDROID + expected:
+                    raise ValueError(
+                        f"security attribute resource_id 0x{res_id:08x} must use android:{expected} (got {key})"
+                    )
+            if key in node.attrib:
+                raise ValueError(f"duplicate compiled XML attribute {key}")
             node.set(key, value.split('"')[1] if value.startswith('"') else value)
     if root is None:
         raise ValueError("aapt2 did not dump an XML document")
     return root
 
 
-def check_apk(aapt2, apk):
+def check_apk(aapt2, apk, version_code=None, release=False):
     def dump(*args):
         return subprocess.check_output([aapt2, "dump", args[0], apk, *args[1:]], text=True)
 
@@ -397,13 +453,18 @@ def check_apk(aapt2, apk):
             raise ValueError(f"APK must hold one unqualified xml/{name}")
         references[attr] = "@" + entry[1]
         documents[attr] = xml(files[0])
-    check_manifest(xml("AndroidManifest.xml"), references)
+    check_manifest(xml("AndroidManifest.xml"), references, version_code=version_code, release=release)
     check_rules(documents["fullBackupContent"], documents["dataExtractionRules"])
 
 
-def check_aab(manifest_path, aab_path, version_code=None):
+def check_aab(manifest_path, aab_path, version_code=None, release=False):
     merged_refs = {attr: "@xml/" + name for attr, name in RULES.items()}
-    check_manifest(ET.parse(manifest_path).getroot(), merged_refs, version_code=version_code)
+    check_manifest(
+        ET.parse(manifest_path).getroot(),
+        merged_refs,
+        version_code=version_code,
+        release=release,
+    )
     with zipfile.ZipFile(aab_path) as archive:
         try:
             table_bytes = archive.read("base/resources.pb")
@@ -422,7 +483,12 @@ def check_aab(manifest_path, aab_path, version_code=None):
             except KeyError as missing:
                 raise ValueError(f"AAB is missing referenced XML resource {entry_path}") from missing
             documents[attr] = from_proto_xml(rule_bytes)
-    check_manifest(from_proto_xml(manifest_bytes), proto_refs, version_code=version_code)
+    check_manifest(
+        from_proto_xml(manifest_bytes),
+        proto_refs,
+        version_code=version_code,
+        release=release,
+    )
     check_rules(documents["fullBackupContent"], documents["dataExtractionRules"])
 
 
@@ -450,12 +516,14 @@ def _pb_str(field_no, text):
     return _pb_msg(field_no, text.encode("utf-8"))
 
 
-def _enc_xml_attr(name, value, ns="", compiled=None):
+def _enc_xml_attr(name, value, ns="", compiled=None, resource_id=None):
     parts = []
     if ns:
         parts.append(_pb_str(1, ns))
     parts.append(_pb_str(2, name))
     parts.append(_pb_str(3, value))
+    if resource_id is not None:
+        parts.append(_pb_varint_field(5, resource_id))
     if compiled is not None:
         parts.append(_pb_msg(6, compiled))
     return _pb_msg(4, b"".join(parts))
@@ -496,14 +564,15 @@ def _enc_extraction_rules(domains):
 
 
 def _enc_proto_manifest(version_code, allow_backup, backup_ref, extraction_ref,
-                        *, duplicate_allow_backup_prim=False, attr_ref_type=0):
+                        *, duplicate_allow_backup_prim=False, attr_ref_type=0,
+                        uses_cleartext=None, debuggable=None):
     allow_prim = _pb_varint_field(8, 1 if allow_backup else 0)
     if duplicate_allow_backup_prim:
         allow_prim = _pb_varint_field(8, 0) + _pb_varint_field(8, 1)
     backup_ref_payload = _pb_varint_field(2, backup_ref)
     if attr_ref_type:
         backup_ref_payload = _pb_varint_field(1, attr_ref_type) + backup_ref_payload
-    app = _enc_xml_elem("application", [
+    app_attrs = [
         _enc_xml_attr(
             "allowBackup",
             "true" if allow_backup else "false",
@@ -522,7 +591,26 @@ def _enc_proto_manifest(version_code, allow_backup, backup_ref, extraction_ref,
             ns=ANDROID_URI,
             compiled=_pb_msg(1, _pb_varint_field(2, extraction_ref)),
         ),
-    ])
+    ]
+    if uses_cleartext is not None:
+        app_attrs.append(
+            _enc_xml_attr(
+                "usesCleartextTraffic",
+                "true" if uses_cleartext else "false",
+                ns=ANDROID_URI,
+                compiled=_pb_msg(7, _pb_varint_field(8, 1 if uses_cleartext else 0)),
+            )
+        )
+    if debuggable is not None:
+        app_attrs.append(
+            _enc_xml_attr(
+                "debuggable",
+                "true" if debuggable else "false",
+                ns=ANDROID_URI,
+                compiled=_pb_msg(7, _pb_varint_field(8, 1 if debuggable else 0)),
+            )
+        )
+    app = _enc_xml_elem("application", app_attrs)
     root = _enc_xml_elem("manifest", [
         _enc_xml_attr(
             "versionCode",
@@ -574,7 +662,8 @@ def _enc_resources_pb(extra_qualified_backup=False, *, conflict_item_ref=False, 
 def _write_test_aab(path, *, version_code=100301, allow_backup=False, backup_domains=DOMAINS,
                     extraction_domains=DOMAINS, extra_qualified_backup=False,
                     duplicate_allow_backup_prim=False, attr_ref_type=0,
-                    conflict_xml_node_text=False, conflict_item_ref=False, conflict_compound=False):
+                    conflict_xml_node_text=False, conflict_item_ref=False, conflict_compound=False,
+                    uses_cleartext=None, debuggable=None):
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr(
             "base/resources.pb",
@@ -593,6 +682,8 @@ def _write_test_aab(path, *, version_code=100301, allow_backup=False, backup_dom
                 0x7F010001,
                 duplicate_allow_backup_prim=duplicate_allow_backup_prim,
                 attr_ref_type=attr_ref_type,
+                uses_cleartext=uses_cleartext,
+                debuggable=debuggable,
             ),
         )
         rules_bytes = _enc_backup_rules(backup_domains)
@@ -711,6 +802,129 @@ def self_test():
         else:
             raise ValueError("AAB guard accepted conflicting Value item+compound_value")
 
+        release_good = ET.Element("manifest", {ANDROID + "versionCode": "100301"})
+        release_app = ET.SubElement(release_good, "application", {ANDROID + attr: ref for attr, ref in references.items()})
+        release_app.set(ANDROID + "allowBackup", "false")
+        release_app.set(ANDROID + "usesCleartextTraffic", "false")
+        check_manifest(release_good, references, version_code=100301, release=True)
+        release_app.set(ANDROID + "debuggable", "false")
+        check_manifest(release_good, references, version_code=100301, release=True)
+        release_manifest = tmp_dir / "AndroidManifest-release.xml"
+        ET.ElementTree(release_good).write(release_manifest, encoding="utf-8", xml_declaration=True)
+
+        valid_release_aab = tmp_dir / "valid-release.aab"
+        _write_test_aab(valid_release_aab, uses_cleartext=False, debuggable=None)
+        check_aab(release_manifest, valid_release_aab, version_code=100301, release=True)
+
+        cleartext_aab = tmp_dir / "cleartext-release.aab"
+        _write_test_aab(cleartext_aab, uses_cleartext=True, debuggable=False)
+        try:
+            check_aab(release_manifest, cleartext_aab, version_code=100301, release=True)
+        except ValueError as error:
+            if "usesCleartextTraffic" not in str(error):
+                raise
+        else:
+            raise ValueError("release AAB guard accepted usesCleartextTraffic=true")
+
+        missing_cleartext_aab = tmp_dir / "missing-cleartext-release.aab"
+        _write_test_aab(missing_cleartext_aab, uses_cleartext=None, debuggable=False)
+        try:
+            check_aab(release_manifest, missing_cleartext_aab, version_code=100301, release=True)
+        except ValueError as error:
+            if "usesCleartextTraffic" not in str(error):
+                raise
+        else:
+            raise ValueError("release AAB guard accepted missing usesCleartextTraffic")
+
+        debuggable_aab = tmp_dir / "debuggable-release.aab"
+        _write_test_aab(debuggable_aab, uses_cleartext=False, debuggable=True)
+        try:
+            check_aab(release_manifest, debuggable_aab, version_code=100301, release=True)
+        except ValueError as error:
+            if "debuggable" not in str(error):
+                raise
+        else:
+            raise ValueError("release AAB guard accepted debuggable=true")
+        check_aab(merged_manifest, debuggable_aab, version_code=100301, release=False)
+
+        aapt_release_ok = (
+            "E: manifest (line=1)\n"
+            "  E: application (line=2)\n"
+            "    A: http://schemas.android.com/apk/res/android:allowBackup(0x01010280)=false\n"
+            "    A: http://schemas.android.com/apk/res/android:usesCleartextTraffic(0x010104ec)=false\n"
+            "    A: http://schemas.android.com/apk/res/android:fullBackupContent(0x010104eb)=@0x7f010000\n"
+            "    A: http://schemas.android.com/apk/res/android:dataExtractionRules(0x0101063e)=@0x7f010001\n"
+        )
+        aapt_refs = {"fullBackupContent": "@0x7f010000", "dataExtractionRules": "@0x7f010001"}
+        check_manifest(from_aapt_tree(aapt_release_ok), aapt_refs, release=True)
+        aapt_debuggable = aapt_release_ok + "    A: http://schemas.android.com/apk/res/android:debuggable(0x0101000f)=true\n"
+        try:
+            check_manifest(from_aapt_tree(aapt_debuggable), aapt_refs, release=True)
+        except ValueError as error:
+            if "debuggable" not in str(error):
+                raise
+        else:
+            raise ValueError("release APK guard accepted debuggable=true")
+
+        aapt_dup_debuggable = (
+            aapt_release_ok
+            + "    A: http://schemas.android.com/apk/res/android:debuggable(0x0101000f)=true\n"
+            + "    A: http://schemas.android.com/apk/res/android:debuggable(0x0101000f)=false\n"
+        )
+        try:
+            from_aapt_tree(aapt_dup_debuggable)
+        except ValueError as error:
+            if "duplicate" not in str(error):
+                raise
+        else:
+            raise ValueError("aapt parser accepted duplicate debuggable attributes")
+
+        aapt_spoof_id = aapt_release_ok + "    A: spoofed(0x0101000f)=true\n"
+        try:
+            from_aapt_tree(aapt_spoof_id)
+        except ValueError as error:
+            if "0x0101000f" not in str(error):
+                raise
+        else:
+            raise ValueError("aapt parser accepted spoofed debuggable resource_id")
+
+        aapt_netsec = aapt_release_ok + "    A: http://schemas.android.com/apk/res/android:networkSecurityConfig(0x01010527)=@0x7f010099\n"
+        try:
+            check_manifest(from_aapt_tree(aapt_netsec), aapt_refs, release=True)
+        except ValueError as error:
+            if "networkSecurityConfig" not in str(error):
+                raise
+        else:
+            raise ValueError("release APK guard accepted networkSecurityConfig")
+
+        spoof_proto_doc = _enc_xml_doc(
+            _enc_xml_elem(
+                "manifest",
+                [],
+                [
+                    _enc_xml_elem(
+                        "application",
+                        [
+                            _enc_xml_attr(
+                                "spoofed",
+                                "true",
+                                ns=ANDROID_URI,
+                                resource_id=0x0101000F,
+                                compiled=_pb_msg(7, _pb_varint_field(8, 1)),
+                            )
+                        ],
+                    )
+                ],
+            )
+        )
+        try:
+            from_proto_xml(spoof_proto_doc)
+        except ValueError as error:
+            if "0x0101000f" not in str(error):
+                raise
+        else:
+            raise ValueError("proto XML decoder accepted spoofed debuggable resource_id")
+
     try:
         _read_varint(b"\x80" * 9 + b"\x02", 0)
     except ValueError as error:
@@ -741,26 +955,33 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--aab", action="store_true")
+    parser.add_argument("--apk-only", action="store_true")
+    parser.add_argument("--release", action="store_true")
     parser.add_argument("--version-code", type=int, default=None)
     parser.add_argument("files", nargs="*", metavar="FILE")
     args = parser.parse_args()
     if args.self_test and not args.files:
         self_test()
-    elif args.aab and len(args.files) == 2 and not args.self_test:
+    elif args.aab and len(args.files) == 2 and not args.self_test and not args.apk_only:
         manifest, aab = args.files
-        check_aab(manifest, aab, version_code=args.version_code)
+        check_aab(manifest, aab, version_code=args.version_code, release=args.release)
         print(f"Backups disabled and versionCode verified in merged manifest and packaged {aab}")
-    elif len(args.files) == 3 and not args.self_test and not args.aab:
+    elif args.apk_only and len(args.files) == 2 and not args.self_test and not args.aab:
+        apk, aapt2 = args.files
+        check_apk(aapt2, apk, version_code=args.version_code, release=args.release)
+        print(f"Backups and manifest policy verified in {apk}")
+    elif len(args.files) == 3 and not args.self_test and not args.aab and not args.apk_only:
         manifest, apk, aapt2 = args.files
         check_manifest(
             ET.parse(manifest).getroot(),
             {attr: "@xml/" + name for attr, name in RULES.items()},
             version_code=args.version_code,
+            release=args.release,
         )
-        check_apk(aapt2, apk)
+        check_apk(aapt2, apk, version_code=args.version_code, release=args.release)
         print(f"Backups disabled in merged manifest and {apk}")
     else:
-        parser.error("expected --self-test, [--version-code N] MERGED_MANIFEST APK AAPT2, or --aab [--version-code N] MERGED_MANIFEST AAB")
+        parser.error("expected --self-test, [--release] [--version-code N] MERGED_MANIFEST APK AAPT2, --apk-only [--release] APK AAPT2, or --aab [--release] [--version-code N] MERGED_MANIFEST AAB")
 
 
 if __name__ == "__main__":

@@ -1853,6 +1853,7 @@ fn every_account_request_passes_an_admitting_door() {
             "params",
             "password",
             "portal",
+            "publish_assertion",
             "recover_begin",
             "recover_finish",
             "recovery",

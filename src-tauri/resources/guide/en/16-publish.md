@@ -2,7 +2,7 @@
 
 Share finished prose chapters on the web at kalem.page without exposing your workspace. Kalem Publish is separate from Kalem Sync: Sync is private encrypted backup for your whole project, while Publish is public web hosting for only the compiled chapters and cleaned images you choose to send. Your Codex, Research, Trash, comments, and uncompiled drafts stay private on this device.
 
-To publish a book for the first time, open Compile and choose Publish online… in the Online at kalem.page card. Sign in with your Kalem account or browser, choose a site address, enter your author name and language, pick which chapters to share, and launch. Kalem saves your site address and book details in kalem.yaml so future releases know where to go.
+To publish a book for the first time, open Compile and choose Publish online… in the Online at kalem.page card. Sign in with your Kalem account, choose a site address, enter your author name and language, pick which chapters to share, and launch. Kalem saves your site address and book details in kalem.yaml so future releases know where to go.
 
 Once your book is linked, a Publish button appears in the titlebar. Your next ready chapter is highlighted under NEXT UP. Chapters you edited after they went live appear under EDITED SINCE LIVE and stay unchecked until you choose to update them. After a release, you can undo it with Undo release.
 

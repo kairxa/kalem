@@ -458,7 +458,7 @@ const PINNED: [string, string, string][] = [
   ['sync.passwordChange.done', 'Password changed.', 'Kata sandi diubah.'],
   ['sync.delete.entry', 'Delete account…', 'Hapus akun…'],
   ['sync.delete.title', 'Delete your Sync account?', 'Hapus akun Sync-mu?'],
-  ['sync.delete.body', 'This deletes the synced copies of your books for good. The folders on this device stay as they are.', 'Ini akan menghapus salinan bukumu yang tersinkron selamanya. Folder di perangkat ini tetap seperti semula.'],
+  ['sync.delete.body', 'This deletes the synced copies of your books and any linked Kalem Publish sites for good. The folders on this device stay as they are.', 'Ini akan menghapus selamanya salinan bukumu yang tersinkron dan situs Kalem Publish yang terhubung. Folder di perangkat ini tetap seperti semula.'],
   ['sync.delete.ask', 'Enter your password to delete the account.', 'Masukkan kata sandimu untuk menghapus akun.'],
   ['sync.delete.action', 'Delete account', 'Hapus akun'],
   ['sync.delete.onlyInSync', 'Any book that lives only in Sync is gone for good.', 'Buku apa pun yang hanya ada di Sync akan hilang selamanya.'],

@@ -27,13 +27,13 @@
       "show": "publish-sheet",
       "en": {
         "q": "How do I publish my book online for the first time?",
-        "a": "Open Compile and choose Publish online… in the Online at kalem.page card. Sign in with your Kalem account or browser, pick a site address, enter your author name and language, choose which chapters to include, and launch. Your site address and book metadata are saved in kalem.yaml.",
+        "a": "Open Compile and choose Publish online… in the Online at kalem.page card. Sign in with your Kalem account, pick a site address, enter your author name and language, choose which chapters to include, and launch. Your site address and book metadata are saved in kalem.yaml.",
         "where": "Compile › Online at kalem.page",
         "keys": ""
       },
       "id": {
         "q": "Bagaimana cara menerbitkan bukuku daring untuk pertama kali?",
-        "a": "Buka Kompilasi lalu pilih Terbitkan daring… di kartu Daring di kalem.page. Masuk dengan akun Kalem atau peramban, pilih alamat situs, masukkan nama penulis dan bahasa, pilih bab yang disertakan, lalu luncurkan. Alamat situs dan metadata buku disimpan di kalem.yaml.",
+        "a": "Buka Kompilasi lalu pilih Terbitkan daring… di kartu Daring di kalem.page. Masuk dengan akun Kalem, pilih alamat situs, masukkan nama penulis dan bahasa, pilih bab yang disertakan, lalu luncurkan. Alamat situs dan metadata buku disimpan di kalem.yaml.",
         "where": "Kompilasi › Daring di kalem.page",
         "keys": ""
       }

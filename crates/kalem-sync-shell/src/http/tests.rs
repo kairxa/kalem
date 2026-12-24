@@ -88,6 +88,7 @@ fn routes_name_the_template_never_the_path() {
         ("/v1/devices", "devices"),
         ("/v1/devices/aaaaaaaaaaaaaaaaaaaaaaaaaa", "device"),
         ("/v1/live/ticket", "live-ticket"),
+        ("/v1/publish/assertion", "publish-assertion"),
         ("/v1/vaults", "vaults"),
         (
             "/v1/vaults?after=aaaaaaaaaaaaaaaaaaaaaaaaaa&limit=1000",
@@ -1324,4 +1325,72 @@ fn authorization_header_is_sensitive_and_invalid_token_fails_without_leaking() {
             "no token fragment reaches the log: {line}"
         );
     }
+}
+
+#[test]
+fn publish_assertion_503_does_not_freeze_sync_account_calls() {
+    let stub = Stub::start(|seen| match seen.path.as_str() {
+        "/v1/publish/assertion" => {
+            Answer::json(503, r#"{"error":"unavailable"}"#).header("Retry-After", "600")
+        }
+        "/v1/account" => Answer::json(200, r#"{"ok":true}"#),
+        "/v1/auth/sign-out" => Answer::status(204),
+        other => panic!("unexpected path {other}"),
+    });
+    let http = door(&stub);
+    let gov = crate::hosted_governor();
+    let now = Millis::from_u64(1_000);
+    let assert_req = Request::new(Method::Post, "/v1/publish/assertion".to_owned())
+        .json(r#"{"use":"desktop"}"#.to_owned());
+    let first = http
+        .call(&gov, now, AccountCall::Token, &assert_req, Some(TOKEN))
+        .ok_msg("503 returns response");
+    assert_eq!(first.status(), 503);
+
+    let acct_req = Request::new(Method::Get, "/v1/account".to_owned());
+    let second = http
+        .call(
+            &gov,
+            Millis::from_u64(1_001),
+            AccountCall::Token,
+            &acct_req,
+            Some(TOKEN),
+        )
+        .ok_msg("account call stays admitted after publish-assertion 503");
+    assert_eq!(second.status(), 200);
+
+    let signout_req = Request::new(Method::Post, "/v1/auth/sign-out".to_owned());
+    let third = http
+        .call(
+            &gov,
+            Millis::from_u64(1_002),
+            AccountCall::Token,
+            &signout_req,
+            Some(TOKEN),
+        )
+        .ok_msg("sign-out stays admitted after publish-assertion 503");
+    assert_eq!(third.status(), 204);
+}
+
+#[test]
+fn publish_assertion_oversized_response_is_rejected() {
+    let huge = format!(
+        r#"{{"assertion":"{}","expiresAt":9999999999}}"#,
+        "a".repeat(20_000)
+    );
+    let stub = Stub::start(move |_| Answer::json(200, &huge));
+    let http = door(&stub);
+    let gov = crate::hosted_governor();
+    let req = Request::new(Method::Post, "/v1/publish/assertion".to_owned())
+        .json(r#"{"use":"desktop"}"#.to_owned());
+    let err = http
+        .call(
+            &gov,
+            Millis::from_u64(1_000),
+            AccountCall::Token,
+            &req,
+            Some(TOKEN),
+        )
+        .err_msg("oversized assertion response fails");
+    assert!(matches!(err, CallError::Network));
 }

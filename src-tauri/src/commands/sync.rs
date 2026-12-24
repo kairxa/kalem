@@ -421,6 +421,56 @@ async fn ask(lane: &Arc<Lane>, req: Req) -> Result<Reply, IpcError> {
         })?
 }
 
+#[cfg(all(feature = "publish", not(target_os = "android")))]
+pub(super) fn worker_handle(
+    app: &AppHandle,
+    state: &AppState,
+) -> Option<Arc<crate::sync::worker::Handle>> {
+    worker(app, state)
+}
+
+#[cfg(all(feature = "publish", not(target_os = "android")))]
+pub(super) async fn mint_publish_assertion(
+    app: &AppHandle,
+    state: &AppState,
+) -> Result<Zeroizing<String>, IpcError> {
+    let lane = account_lane(app, state).ok_or_else(not_running_here)?;
+    match ask(&lane, Req::PublishAssertion).await? {
+        Reply::PublishAssertion(assertion) => Ok(assertion.into_zeroizing()),
+        _ => Err(mismatch()),
+    }
+}
+
+async fn ask_auth(
+    app: &AppHandle,
+    state: &State<'_, AppState>,
+    lane: &Arc<Lane>,
+    req: Req,
+) -> Result<Reply, IpcError> {
+    #[cfg(all(feature = "publish", not(target_os = "android")))]
+    {
+        let handle = worker(app, state);
+        let prev = handle.as_ref().map(|w| w.account_session());
+        let res = ask(lane, req).await;
+        let now = handle.as_ref().map(|w| w.account_session());
+        if let (Some((prev_epoch, prev_acct)), Some((now_epoch, now_acct))) = (prev, now) {
+            if let Some(ref retired_id) = prev_acct
+                && (now_acct.as_deref() != Some(retired_id.as_str()) || now_epoch != prev_epoch)
+            {
+                super::publish::on_sync_account_retired(app, state, retired_id.clone()).await;
+            } else if now_acct != prev_acct || now_epoch != prev_epoch {
+                super::publish::emit_status_best_effort(app, state).await;
+            }
+        }
+        res
+    }
+    #[cfg(not(all(feature = "publish", not(target_os = "android"))))]
+    {
+        let _ = (app, state);
+        ask(lane, req).await
+    }
+}
+
 #[tauri::command]
 pub async fn sync_account(
     app: AppHandle,
@@ -466,7 +516,7 @@ pub async fn sync_device_remove(
     id: String,
 ) -> Result<SyncDeviceRemove, IpcError> {
     let lane = account_lane(&app, &state).ok_or_else(not_running_here)?;
-    match ask(&lane, Req::DeviceRemove { id }).await? {
+    match ask_auth(&app, &state, &lane, Req::DeviceRemove { id }).await? {
         Reply::DeviceRemove(answer) => Ok(answer),
         _ => Err(mismatch()),
     }
@@ -504,7 +554,7 @@ pub async fn sync_signout(
     state: State<'_, AppState>,
 ) -> Result<SyncSignout, IpcError> {
     let lane = account_lane(&app, &state).ok_or_else(not_running_here)?;
-    match ask(&lane, Req::Signout).await? {
+    match ask_auth(&app, &state, &lane, Req::Signout).await? {
         Reply::Signout(answer) => Ok(answer),
         _ => Err(mismatch()),
     }
@@ -543,7 +593,7 @@ pub async fn sync_signup_finish(
 ) -> Result<SyncSignup, IpcError> {
     let password = Zeroizing::new(password);
     let lane = account_lane(&app, &state).ok_or_else(not_running_here)?;
-    match ask(&lane, Req::SignupFinish { login, password }).await? {
+    match ask_auth(&app, &state, &lane, Req::SignupFinish { login, password }).await? {
         Reply::SignupFinish(answer) => Ok(answer),
         _ => Err(mismatch()),
     }
@@ -558,7 +608,7 @@ pub async fn sync_signin(
 ) -> Result<SyncSignin, IpcError> {
     let password = Zeroizing::new(password);
     let lane = account_lane(&app, &state).ok_or_else(not_running_here)?;
-    match ask(&lane, Req::Signin { login, password }).await? {
+    match ask_auth(&app, &state, &lane, Req::Signin { login, password }).await? {
         Reply::Signin(answer) => Ok(answer),
         _ => Err(mismatch()),
     }
@@ -571,7 +621,7 @@ pub async fn sync_signin_replace(
     id: String,
 ) -> Result<SyncSignin, IpcError> {
     let lane = account_lane(&app, &state).ok_or_else(not_running_here)?;
-    match ask(&lane, Req::SigninReplace { id }).await? {
+    match ask_auth(&app, &state, &lane, Req::SigninReplace { id }).await? {
         Reply::SigninReplace(answer) => Ok(answer),
         _ => Err(mismatch()),
     }
@@ -608,7 +658,7 @@ pub async fn sync_recover_finish(
 ) -> Result<SyncRecoverFinish, IpcError> {
     let new_password = Zeroizing::new(new_password);
     let lane = account_lane(&app, &state).ok_or_else(not_running_here)?;
-    match ask(&lane, Req::RecoverFinish { new_password }).await? {
+    match ask_auth(&app, &state, &lane, Req::RecoverFinish { new_password }).await? {
         Reply::RecoverFinish(answer) => Ok(answer),
         _ => Err(mismatch()),
     }
@@ -662,7 +712,7 @@ pub async fn sync_account_delete(
 ) -> Result<SyncAccountDelete, IpcError> {
     let password = Zeroizing::new(password);
     let lane = account_lane(&app, &state).ok_or_else(not_running_here)?;
-    match ask(&lane, Req::AccountDelete { password }).await? {
+    match ask_auth(&app, &state, &lane, Req::AccountDelete { password }).await? {
         Reply::AccountDelete(answer) => Ok(answer),
         _ => Err(mismatch()),
     }
@@ -720,7 +770,7 @@ pub async fn sync_keys_retry(
     choice: SyncKeysChoice,
 ) -> Result<SyncKeysRetry, IpcError> {
     let lane = account_lane(&app, &state).ok_or_else(not_running_here)?;
-    match ask(&lane, Req::KeysRetry { choice }).await? {
+    match ask_auth(&app, &state, &lane, Req::KeysRetry { choice }).await? {
         Reply::KeysRetry(answer) => Ok(answer),
         _ => Err(mismatch()),
     }

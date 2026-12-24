@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { ui } from '../../stores/ui.svelte';
+  import { publishCapabilities } from '../capabilities.svelte';
   import { formatPublishBytes, publishErrorText, tp } from '../i18n';
   import { publishStore } from '../store.svelte';
   import Icon from '../../components/ui/Icon.svelte';
@@ -29,7 +30,9 @@
   }
 
   onMount(() => {
-    void publishStore.refreshStatus();
+    void publishStore.refreshStatus().then(() => {
+      if (publishStore.signedIn) void publishStore.refreshAccount();
+    });
   });
 
   function openPublishSheet() {
@@ -79,25 +82,30 @@
       </div>
     {:else}
       <p class="meta">{tp('publish.settings.signedOut')}</p>
+      {#if !status?.sync_signed_in && status?.keychain_ok !== false}
+        <p class="note">{publishCapabilities.syncEnabled ? tp('publish.auth.syncRequired') : tp('publish.err.sync_unavailable')}</p>
+      {/if}
       <div class="row">
         {#if status?.sync_signed_in}
           <button
             type="button"
             class="btn-action"
+            data-testid="publish-settings-signin-sync"
             disabled={publishStore.signingIn || status?.keychain_ok === false}
             onclick={() => void publishStore.signInSync()}
           >
-            {tp('publish.auth.continueSync')}
+            {publishStore.signingIn ? tp('publish.auth.signingIn') : tp('publish.auth.continueSync')}
+          </button>
+        {:else if publishCapabilities.syncEnabled}
+          <button
+            type="button"
+            class="btn-secondary"
+            data-testid="publish-settings-open-sync"
+            onclick={() => ui.openSettings?.('sync')}
+          >
+            {tp('publish.auth.openSyncSettings')}
           </button>
         {/if}
-        <button
-          type="button"
-          class="btn-secondary"
-          disabled={publishStore.signingIn || status?.keychain_ok === false}
-          onclick={() => void publishStore.signInBrowser()}
-        >
-          {tp('publish.auth.signInBrowser')}
-        </button>
       </div>
     {/if}
   </div>

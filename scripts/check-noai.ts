@@ -303,11 +303,13 @@ function updateTestHits(buf: Buffer, root = '.'): string[] {
 const STAGING_HOST = ['sync-staging', 'kalem.ink'].join('.');
 const PUBLISH_STAGING_HOST = ['publish-api-staging', 'kalem.ink'].join('.');
 const STUDIO_STAGING_HOST = ['studio-staging', 'kalem.ink'].join('.');
+const CONNECT_STAGING_HOST = ['staging', 'kalem.ink'].join('.');
 const STAGING_STRINGS = {
   URL: `https://${STAGING_HOST}`,
   host: STAGING_HOST,
   publishHost: PUBLISH_STAGING_HOST,
   studioHost: STUDIO_STAGING_HOST,
+  connectHost: CONNECT_STAGING_HOST,
   marker: 'KALEM_SYNC_' + 'STAGING_BUILD_V1',
 };
 
@@ -337,6 +339,7 @@ function stagingSelfTest(): number {
   const fixtures = {
     URL: 'https://' + 'sync-staging.' + 'kalem.ink',
     host: 'sync-staging.' + 'kalem.ink',
+    connectHost: 'staging.' + 'kalem.ink',
     marker: 'KALEM_SYNC_' + 'STAGING_BUILD_V1',
   };
   let failed = 0;

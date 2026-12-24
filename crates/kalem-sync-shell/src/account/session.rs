@@ -567,6 +567,31 @@ pub(super) fn billing(
     Ok(Reply::Billing(SyncBilling::Listed { rows }))
 }
 
+pub(super) fn publish_assertion(
+    state: &mut State,
+    start: &Start,
+    feed: &dyn Feed,
+) -> Result<Reply, IpcError> {
+    let Some(current) = feed.current_account() else {
+        return Err(sign_in_first());
+    };
+    let token = match token_of(start, &current) {
+        Ok(Some(token)) => token,
+        Ok(None) => return Err(sign_in_first()),
+        Err(_) => return Err(keychain_unreadable()),
+    };
+    let gov = start.govs.get_or(&current, || (start.fresh_gov)());
+    let assertion = match hosted::publish_assertion(&state.door, &gov, now_of(start), &token) {
+        Ok(assertion) => assertion,
+        Err(error) => {
+            feed.refresh();
+            return Err(flow_error(error));
+        }
+    };
+    feed.refresh();
+    Ok(Reply::PublishAssertion(assertion))
+}
+
 pub(super) fn signout(
     state: &mut State,
     start: &Start,

@@ -18,6 +18,20 @@ impl Ticket {
     }
 }
 
+pub struct PublishAssertion(Zeroizing<String>);
+
+impl PublishAssertion {
+    #[must_use]
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+
+    #[must_use]
+    pub fn into_zeroizing(self) -> Zeroizing<String> {
+        self.0
+    }
+}
+
 pub(crate) fn parse_ticket_text(text: Zeroizing<String>) -> Option<Ticket> {
     (!text.is_empty()).then_some(Ticket(text))
 }
@@ -463,6 +477,97 @@ pub fn parse_ticket(res: &Response) -> Result<Ticket, HostedError> {
     let map = strict::object(res.body()).ok_or(HostedError::Refused(status))?;
     let text = Zeroizing::new(strict::string(&map, "ticket").ok_or(HostedError::Refused(status))?);
     parse_ticket_text(text).ok_or(HostedError::Refused(status))
+}
+
+struct ZeroizingString(Zeroizing<String>);
+
+impl<'de> serde::Deserialize<'de> for ZeroizingString {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct StrVisitor;
+
+        impl serde::de::Visitor<'_> for StrVisitor {
+            type Value = ZeroizingString;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a JSON string")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> {
+                Ok(ZeroizingString(Zeroizing::new(v.to_owned())))
+            }
+
+            fn visit_string<E: serde::de::Error>(self, v: String) -> Result<Self::Value, E> {
+                Ok(ZeroizingString(Zeroizing::new(v)))
+            }
+        }
+
+        deserializer.deserialize_string(StrVisitor)
+    }
+}
+
+struct PublishAssertionPayload {
+    assertion: Zeroizing<String>,
+}
+
+impl<'de> serde::Deserialize<'de> for PublishAssertionPayload {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct MapVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for MapVisitor {
+            type Value = PublishAssertionPayload;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a publish assertion object")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut assertion: Option<Zeroizing<String>> = None;
+                let mut expires_at: Option<u64> = None;
+                while let Some(key) = map.next_key::<String>()? {
+                    match key.as_str() {
+                        "assertion" => {
+                            if assertion.is_some() {
+                                return Err(serde::de::Error::duplicate_field("assertion"));
+                            }
+                            let val = map.next_value::<ZeroizingString>()?.0;
+                            if val.is_empty() {
+                                return Err(serde::de::Error::custom("empty assertion"));
+                            }
+                            assertion = Some(val);
+                        }
+                        "expiresAt" => {
+                            if expires_at.is_some() {
+                                return Err(serde::de::Error::duplicate_field("expiresAt"));
+                            }
+                            let raw = map.next_value::<Box<RawValue>>()?;
+                            let parsed = strict::integer_raw(raw.get())
+                                .ok_or_else(|| serde::de::Error::custom("invalid expiresAt"))?;
+                            expires_at = Some(parsed);
+                        }
+                        _ => {
+                            let _ = map.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                let assertion =
+                    assertion.ok_or_else(|| serde::de::Error::missing_field("assertion"))?;
+                let _ = expires_at.ok_or_else(|| serde::de::Error::missing_field("expiresAt"))?;
+                Ok(PublishAssertionPayload { assertion })
+            }
+        }
+
+        deserializer.deserialize_map(MapVisitor)
+    }
+}
+
+pub fn parse_publish_assertion(res: &Response) -> Result<PublishAssertion, HostedError> {
+    let status = res.status();
+    let payload: PublishAssertionPayload =
+        serde_json::from_slice(res.body()).map_err(|_| HostedError::Refused(status))?;
+    Ok(PublishAssertion(payload.assertion))
 }
 
 #[cfg(test)]

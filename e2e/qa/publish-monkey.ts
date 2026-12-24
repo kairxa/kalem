@@ -83,7 +83,7 @@ async function openPublishViaTitlebarOrCompile(page: Page, linked: boolean): Pro
 async function ensureSignedIn(page: Page, st: PublishMonkeyState): Promise<void> {
   const gate = page.getByTestId('publish-auth-gate');
   if (await gate.isVisible()) {
-    await page.getByTestId('publish-signin-browser').click();
+    await page.getByTestId('publish-signin-sync').click();
     await expect(gate).toHaveCount(0);
     st.signedIn = true;
   }
@@ -93,7 +93,7 @@ async function runInitialWizardWith409(page: Page, st: PublishMonkeyState, slug:
   await openPublishViaTitlebarOrCompile(page, false);
   await expect(page.getByTestId('publish-auth-gate')).toBeVisible();
   await expect(page.getByTestId('publish-public-notice')).toBeVisible();
-  await page.getByTestId('publish-signin-browser').click();
+  await page.getByTestId('publish-signin-sync').click();
   st.signedIn = true;
 
   await expect(page.getByTestId('publish-wizard')).toHaveAttribute('data-step', '1');
@@ -362,7 +362,7 @@ async function runStudioAndSettingsAction(page: Page, kind: 'studio-handoff' | '
   await expect(ui(page).settingsSheet).toBeHidden();
   await openPublishViaTitlebarOrCompile(page, st.linked);
   await expect(page.getByTestId('publish-auth-gate')).toBeVisible();
-  await page.getByTestId('publish-signin-browser').click();
+  await page.getByTestId('publish-signin-sync').click();
   await expect(page.getByTestId('publish-auth-gate')).toHaveCount(0);
   st.signedIn = true;
   await closePublishSheet(page);

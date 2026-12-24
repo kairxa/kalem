@@ -1,10 +1,18 @@
 <script lang="ts">
+  import { ui } from '../../stores/ui.svelte';
+  import { publishCapabilities } from '../capabilities.svelte';
   import { tp } from '../i18n';
   import { publishStore } from '../store.svelte';
 
   const status = $derived(publishStore.status);
   const syncSignedIn = $derived(status?.sync_signed_in ?? false);
+  const syncAvailable = $derived(publishCapabilities.syncEnabled);
   const keychainOk = $derived(status?.keychain_ok ?? true);
+
+  function openSyncSettings() {
+    ui.publishOpen = false;
+    ui.openSettings?.('sync');
+  }
 </script>
 
 <div class="auth-gate" data-testid="publish-auth-gate">
@@ -29,16 +37,21 @@
       >
         {publishStore.signingIn ? tp('publish.auth.signingIn') : tp('publish.auth.continueSync')}
       </button>
+    {:else if syncAvailable}
+      {#if keychainOk}
+        <p class="sync-note" data-testid="publish-sync-required">{tp('publish.auth.syncRequired')}</p>
+      {/if}
+      <button
+        type="button"
+        class="btn-primary"
+        data-testid="publish-open-sync-settings"
+        onclick={openSyncSettings}
+      >
+        {tp('publish.auth.openSyncSettings')}
+      </button>
+    {:else}
+      <p class="sync-note" data-testid="publish-sync-unavailable">{tp('publish.err.sync_unavailable')}</p>
     {/if}
-    <button
-      type="button"
-      class={syncSignedIn ? 'btn-secondary' : 'btn-primary'}
-      data-testid="publish-signin-browser"
-      disabled={publishStore.signingIn || !keychainOk}
-      onclick={() => void publishStore.signInBrowser()}
-    >
-      {publishStore.signingIn ? tp('publish.auth.signingIn') : tp('publish.auth.signInBrowser')}
-    </button>
   </div>
 </div>
 
@@ -68,7 +81,8 @@
     font-weight: 600;
     color: var(--ink);
   }
-  .notice-body {
+  .notice-body,
+  .sync-note {
     margin: 0;
     font-size: 12px;
     line-height: 1.45;
@@ -84,8 +98,7 @@
     flex-direction: column;
     gap: 8px;
   }
-  .btn-primary,
-  .btn-secondary {
+  .btn-primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -96,8 +109,6 @@
     font-size: 12.5px;
     font-weight: 500;
     cursor: pointer;
-  }
-  .btn-primary {
     border: 1px solid color-mix(in srgb, var(--akari) 55%, transparent);
     background: color-mix(in srgb, var(--akari) 12%, transparent);
     color: var(--ink);
@@ -105,15 +116,6 @@
   .btn-primary:hover:not(:disabled) {
     background: color-mix(in srgb, var(--akari) 20%, transparent);
     border-color: var(--akari);
-  }
-  .btn-secondary {
-    border: 1px solid var(--line);
-    background: transparent;
-    color: var(--ink-2);
-  }
-  .btn-secondary:hover:not(:disabled) {
-    background: var(--bg-hover);
-    color: var(--ink);
   }
   button:disabled {
     opacity: 0.45;

@@ -247,17 +247,38 @@ impl PublishApiError {
                 let min_client = val
                     .get("minClient")
                     .and_then(Value::as_str)
+                    .filter(|s| {
+                        !s.is_empty()
+                            && s.len() <= 64
+                            && s.bytes().all(|b| {
+                                b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'+')
+                            })
+                    })
                     .map(str::to_string);
                 return Self::ClientTooOld { min_client };
             }
+            let details = if matches!(
+                code,
+                PublishErrorCode::Unauthorized | PublishErrorCode::InvalidAssertion
+            ) {
+                None
+            } else {
+                Some(val)
+            };
             return Self::Api {
                 status,
                 code,
-                details: Some(val),
+                details,
                 retry_after_secs,
             };
         }
         match status {
+            401 => Self::Api {
+                status: 401,
+                code: PublishErrorCode::Unauthorized,
+                details: None,
+                retry_after_secs,
+            },
             426 => Self::ClientTooOld { min_client: None },
             429 => Self::WafRateLimited { retry_after_secs },
             500..=599 => Self::ServiceUnavailable { retry_after_secs },
@@ -277,6 +298,18 @@ impl PublishApiError {
             Self::ContractMismatch { .. } => "contract_mismatch",
             Self::InvalidResponse(_) => "invalid_response",
         }
+    }
+
+    #[must_use]
+    pub fn is_unauthorized(&self) -> bool {
+        matches!(
+            self,
+            Self::Api {
+                status: 401,
+                code,
+                ..
+            } if *code != PublishErrorCode::InvalidAssertion
+        )
     }
 
     #[must_use]

@@ -145,6 +145,12 @@ pub fn ticket_request() -> Request {
 }
 
 #[must_use]
+pub fn publish_assertion_request() -> Request {
+    Request::new(Method::Post, "/v1/publish/assertion".to_owned())
+        .json(r#"{"use":"desktop"}"#.to_owned())
+}
+
+#[must_use]
 pub fn object_delete_request(vault: &str, key: &str, version: &Version) -> Request {
     Request::new(Method::Delete, format!("/v1/vaults/{vault}/o/{key}"))
         .header("If-Match", quote_etag(version))

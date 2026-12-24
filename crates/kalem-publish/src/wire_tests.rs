@@ -1511,3 +1511,236 @@ fn corrupt_pending_journal_fails_closed_without_blind_publish() {
         "expected corrupt_state error, got {second:?}"
     );
 }
+
+fn strip_jsonc_line_comments(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for line in raw.lines() {
+        let mut in_string = false;
+        let mut escaped = false;
+        let bytes = line.as_bytes();
+        let mut cut = line.len();
+        let mut i = 0;
+        while i < bytes.len() {
+            let b = bytes[i];
+            if in_string {
+                if escaped {
+                    escaped = false;
+                } else if b == b'\\' {
+                    escaped = true;
+                } else if b == b'"' {
+                    in_string = false;
+                }
+            } else if b == b'"' {
+                in_string = true;
+            } else if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                cut = i;
+                break;
+            }
+            i += 1;
+        }
+        out.push_str(&line[..cut]);
+        out.push('\n');
+    }
+    out
+}
+
+#[test]
+fn workspace_version_matches_publish_min_client_contract() {
+    let fake = FakePublishServer::start();
+    let http = fake.http();
+    let workspace_ver = env!("CARGO_PKG_VERSION");
+
+    let (st_eq, _) = fake.post_json(
+        "/__fake/client-policy",
+        &json!({ "minClient": workspace_ver }),
+        None,
+    );
+    assert_eq!(st_eq, 200);
+    assert!(
+        http.get_account(&fake.token).is_ok(),
+        "real workspace version {workspace_ver} must be accepted at floor"
+    );
+    assert!(auth::preflight_min_client_check(&http, workspace_ver).is_ok());
+
+    let (st_hi, _) = fake.post_json(
+        "/__fake/client-policy",
+        &json!({ "minClient": "99.0.0" }),
+        None,
+    );
+    assert_eq!(st_hi, 200);
+    let meta = http
+        .get_meta()
+        .expect("/v1/meta must succeed even below floor");
+    assert_eq!(meta.min_client, "99.0.0");
+    assert!(matches!(
+        http.get_account(&fake.token),
+        Err(PublishApiError::ClientTooOld { min_client: Some(ref m) }) if m == "99.0.0"
+    ));
+    assert!(matches!(
+        auth::preflight_min_client_check(&http, workspace_ver),
+        Err(PublishApiError::ClientTooOld { min_client: Some(ref m) }) if m == "99.0.0"
+    ));
+
+    let wrangler = resolve_kalem_publish_dir().join("wrangler.api.jsonc");
+    if let Ok(raw) = std::fs::read_to_string(&wrangler) {
+        let stripped = strip_jsonc_line_comments(&raw);
+        let parsed: Value = serde_json::from_str(&stripped).expect("parse wrangler.api.jsonc");
+        let min_client = parsed["vars"]["MIN_CLIENT"]
+            .as_str()
+            .expect("wrangler.api.jsonc vars.MIN_CLIENT");
+        let (st_wr, _) = fake.post_json(
+            "/__fake/client-policy",
+            &json!({ "minClient": min_client }),
+            None,
+        );
+        assert_eq!(st_wr, 200);
+        let expected_ok = auth::compare_semver_versions(workspace_ver, min_client)
+            .expect("valid semver")
+            != std::cmp::Ordering::Less;
+        let got = http.get_account(&fake.token);
+        if expected_ok {
+            assert!(
+                got.is_ok(),
+                "workspace {workspace_ver} >= wrangler MIN_CLIENT {min_client} must pass: {got:?}"
+            );
+        } else {
+            assert!(
+                matches!(
+                    got,
+                    Err(PublishApiError::ClientTooOld { min_client: Some(ref m) }) if m == min_client
+                ),
+                "workspace {workspace_ver} < wrangler MIN_CLIENT {min_client} must return 426: {got:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn refresh_account_clears_session_on_401_and_keeps_cache_offline() {
+    let fake = FakePublishServer::start();
+    let (status, _) = fake.post_json(
+        "/__fake/register-assertion",
+        &json!({ "assertion": "test-401-refresh-001" }),
+        None,
+    );
+    assert_eq!(status, 200);
+
+    let secrets = MemorySecrets::new("kalem-publish-401-test");
+    let data_dir = tempfile::tempdir().expect("data dir");
+    let http = fake.http();
+
+    let local = auth::exchange_assertion_and_store(
+        &http,
+        &secrets,
+        data_dir.path(),
+        &Zeroizing::new("test-401-refresh-001".to_string()),
+        None,
+        PublishAuthMode::SyncLinked,
+    )
+    .expect("sign in");
+    let token = auth::load_token(&secrets).unwrap().expect("stored token");
+
+    let closed_listener = TcpListener::bind("127.0.0.1:0").expect("bind closed");
+    let dead_addr = closed_listener.local_addr().expect("dead addr");
+    drop(closed_listener);
+    let dead_http = PublishHttp::new(format!("http://{dead_addr}"));
+
+    let (offline_view, offline_cleared) = auth::refresh_account_or_clear(
+        &dead_http,
+        &secrets,
+        data_dir.path(),
+        &token,
+        Some(local.clone()),
+    );
+    assert!(!offline_cleared, "network error must not clear session");
+    assert!(offline_view.is_some(), "offline keeps cached account view");
+    assert!(auth::load_token(&secrets).unwrap().is_some());
+
+    http.auth_sign_out(&token)
+        .expect("revoke token on fake server");
+
+    let (revoked_view, revoked_cleared) =
+        auth::refresh_account_or_clear(&http, &secrets, data_dir.path(), &token, Some(local));
+    assert!(revoked_cleared, "401 must clear local session");
+    assert!(revoked_view.is_none(), "401 must not return stale account");
+    assert!(auth::load_token(&secrets).unwrap().is_none());
+    assert!(state::read_account(data_dir.path()).unwrap().is_none());
+}
+
+#[test]
+fn stale_401_does_not_wipe_newer_token_and_stale_gen_refuses_store() {
+    let fake = FakePublishServer::start();
+    let (s1, _) = fake.post_json(
+        "/__fake/register-assertion",
+        &json!({ "assertion": "test-race-a" }),
+        None,
+    );
+    let (s2, _) = fake.post_json(
+        "/__fake/register-assertion",
+        &json!({ "assertion": "test-race-b" }),
+        None,
+    );
+    assert_eq!(s1, 200);
+    assert_eq!(s2, 200);
+
+    let secrets = MemorySecrets::new("kalem-publish-race-test");
+    let data_dir = tempfile::tempdir().expect("data dir");
+    let http = fake.http();
+
+    auth::exchange_assertion_and_store(
+        &http,
+        &secrets,
+        data_dir.path(),
+        &Zeroizing::new("test-race-a".to_string()),
+        None,
+        PublishAuthMode::SyncLinked,
+    )
+    .expect("sign in A");
+    let token_a = auth::load_token(&secrets).unwrap().expect("token A");
+
+    let gen_before = auth::auth_generation();
+    let exchanged_b = http
+        .auth_exchange(&Zeroizing::new("test-race-b".to_string()), None)
+        .expect("exchange B");
+    assert!(
+        auth::store_exchanged_session_if_gen(
+            &secrets,
+            data_dir.path(),
+            &exchanged_b,
+            PublishAuthMode::SyncLinked,
+            Some(gen_before),
+        )
+        .expect("store B")
+        .is_some()
+    );
+    let token_b = auth::load_token(&secrets).unwrap().expect("token B");
+    assert_ne!(token_a.as_str(), token_b.as_str());
+
+    let cleared = auth::clear_local_session_if_token_matches(&secrets, data_dir.path(), &token_a);
+    assert!(!cleared, "stale token A 401 must not wipe newer token B");
+    assert_eq!(
+        auth::load_token(&secrets)
+            .unwrap()
+            .as_deref()
+            .map(String::as_str),
+        Some(token_b.as_str())
+    );
+    assert!(state::read_account(data_dir.path()).unwrap().is_some());
+
+    let (taken, del_res) = auth::take_and_clear_local_session(&secrets, data_dir.path());
+    assert!(del_res.is_ok());
+    assert_eq!(taken.as_deref().map(String::as_str), Some(token_b.as_str()));
+    let stale_store = auth::store_exchanged_session_if_gen(
+        &secrets,
+        data_dir.path(),
+        &exchanged_b,
+        PublishAuthMode::SyncLinked,
+        Some(gen_before),
+    )
+    .expect("stale gen check");
+    assert!(
+        stale_store.is_none(),
+        "in-flight exchange must not overwrite after sign-out bumped generation"
+    );
+    assert!(auth::load_token(&secrets).unwrap().is_none());
+}

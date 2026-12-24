@@ -106,7 +106,7 @@ const traces = [
   { signin: 'b', from: 'a' },
   { vault: 'v', as: 'a' },
   { GET: '/meta', headers: { 'Kalem-Client': OLD_CLIENT }, note: 'an old app still reads the floor',
-    expect: { status: 200, json: { contract: '0.15', minClient: meta.minClient } } },
+    expect: { status: 200, json: { contract: '0.17', minClient: meta.minClient } } },
   { PUT: '/vaults/${v}/o/f/older', as: 'a', ifNoneMatch: '*', body: 'KALEM-CANARY-7Q2X older',
     headers: { 'Kalem-Client': OLD_CLIENT, 'Kalem-Vault-Epoch': null }, note: 'an E4 app below the floor',
     expect: { status: 426, json: { error: 'client_too_old' } } },

@@ -299,3 +299,34 @@ pub fn ticket(
         flow_error_of(map_error(&res), res.status()),
     ))
 }
+
+pub fn publish_assertion(
+    http: &Http,
+    gov: &SharedGovernor,
+    now: Millis,
+    token: &str,
+) -> Result<PublishAssertion, FlowError> {
+    let mut res = http
+        .call(
+            gov,
+            now,
+            AccountCall::Token,
+            &publish_assertion_request(),
+            Some(token),
+        )
+        .map_err(|error| log_failure("publish-assertion", error.into()))?;
+    let status = res.status();
+    if status == 200 {
+        let parsed = parse_publish_assertion(&res);
+        res.zeroize_body();
+        return parsed.map_err(|_| {
+            log_failure("publish-assertion", FlowError::Failed { status: Some(200) })
+        });
+    }
+    let mapped = map_error(&res);
+    res.zeroize_body();
+    Err(log_failure(
+        "publish-assertion",
+        flow_error_of(mapped, status),
+    ))
+}

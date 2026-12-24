@@ -11,6 +11,7 @@ import type { PublishQuoteTarget } from '../publish-hooks';
 
 class PublishCapabilities {
   enabled = $state(false);
+  syncEnabled = $state(false);
   linked = $state(false);
   titlebarBtn = $state.raw<Component<{ inert?: boolean; tabindex?: number }> | null>(null);
   compileCard = $state.raw<Component<{ onopen: () => void }> | null>(null);
@@ -30,10 +31,12 @@ class PublishCapabilities {
     if (this.#asked) return;
     this.#asked = true;
     try {
-      const { publish } = await fetchAppCapabilities();
+      const { publish, sync } = await fetchAppCapabilities();
       this.enabled = Boolean(publish);
+      this.syncEnabled = Boolean(sync);
     } catch {
       this.enabled = false;
+      this.syncEnabled = false;
     }
   }
 
@@ -41,6 +44,7 @@ class PublishCapabilities {
     this.#asked = false;
     resetAppCapabilitiesCache();
     this.enabled = false;
+    this.syncEnabled = false;
     this.linked = false;
     this.titlebarBtn = null;
     this.compileCard = null;

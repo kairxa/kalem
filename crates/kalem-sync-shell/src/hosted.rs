@@ -6,8 +6,8 @@ use kalem_sync_engine::crypto::secret::{
 };
 use kalem_sync_engine::gov::{AccountCall, AccountStamp, SharedGovernor};
 use kalem_sync_engine::hosted::account::{
-    AccountView, MetaView, NoticesFile, Ticket, parse_account, parse_meta, parse_notices,
-    parse_ticket,
+    AccountView, MetaView, NoticesFile, PublishAssertion, Ticket, parse_account, parse_meta,
+    parse_notices, parse_publish_assertion, parse_ticket,
 };
 use kalem_sync_engine::hosted::auth::{
     BillingView, Challenge, Device, ParamsError, PortalView, RecoverBegun, RecoverFinish,
@@ -60,7 +60,7 @@ mod vaults;
 pub use self::account_calls::account;
 pub use self::account_calls::{
     AccountDeleteOut, PatchOut, PortalOut, RedeemOut, account_delete, account_stamped, billing,
-    device_delete, device_patch, devices, meta, portal, redeem, ticket,
+    device_delete, device_patch, devices, meta, portal, publish_assertion, redeem, ticket,
 };
 pub use self::auth::{
     AuthReceipt, ChallengePoll, ParamsOut, PasswordOut, RecoverBeginOut, RecoverFinishOut,
@@ -76,7 +76,7 @@ pub(super) use self::remote::other_key_version;
 pub(crate) use self::remote::{HistoryLog, with_history_log};
 pub use self::remote::{
     HostedRemote, account_request, meta_clears_426, meta_request, note_fresh_account,
-    notices_request, ticket_request,
+    notices_request, publish_assertion_request, ticket_request,
 };
 #[allow(unused_imports)]
 pub use self::remote::{meta_sizes_ok, object_delete_request};

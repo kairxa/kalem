@@ -22,7 +22,7 @@ mod packs;
 mod plot;
 mod project;
 pub(crate) mod project_delete;
-#[cfg(feature = "publish")]
+#[cfg(all(feature = "publish", not(target_os = "android")))]
 mod publish;
 mod quote_card;
 pub(crate) mod report;
@@ -75,7 +75,7 @@ macro_rules! commands {
             let ai_handler = as_handler(tauri::generate_handler![$($aimodule::$ainame),*]);
             #[cfg(feature = "sync")]
             let sync_handler = as_handler(tauri::generate_handler![$($syncmodule::$syncname),*]);
-            #[cfg(feature = "publish")]
+            #[cfg(all(feature = "publish", not(target_os = "android")))]
             let publish_handler = as_handler(tauri::generate_handler![$($pubmodule::$pubname),*]);
 
             move |invoke: tauri::ipc::Invoke| {
@@ -88,7 +88,7 @@ macro_rules! commands {
                 if SYNC_COMMANDS.contains(&cmd) {
                     return sync_handler(invoke);
                 }
-                #[cfg(feature = "publish")]
+                #[cfg(all(feature = "publish", not(target_os = "android")))]
                 if PUBLISH_COMMANDS.contains(&cmd) {
                     return publish_handler(invoke);
                 }

@@ -441,6 +441,7 @@ pub fn route_of(path: &str) -> &'static str {
         ["", "v1", "devices"] => "devices",
         ["", "v1", "devices", _] => "device",
         ["", "v1", "live", "ticket"] => "live-ticket",
+        ["", "v1", "publish", "assertion"] => "publish-assertion",
         ["", "v1", "vaults"] => "vaults",
         ["", "v1", "vaults", _] => "vault-create",
         ["", "v1", "vaults", _, "delete"] => "vault-delete",
@@ -495,7 +496,7 @@ fn parse_content_range(value: &str) -> Option<(u64, u64, u64)> {
 
 enum Msg {
     Head(u16, Vec<(String, String)>),
-    Data(Vec<u8>),
+    Data(kalem_sync_engine::crypto::secret::Zeroizing<Vec<u8>>),
     End(Option<AccountReceipt>),
     Fail(SendError, String),
 }
@@ -804,7 +805,14 @@ impl Http {
         #[cfg(test)]
         let reply = self.script_account_reply(req, reply);
         let (outcome, result) = match reply {
-            Ok(res) => (account_outcome(&res), Ok(res)),
+            Ok(res) => {
+                let outcome = if route == "publish-assertion" && res.status() == 503 {
+                    AccountOutcome::Neutral
+                } else {
+                    account_outcome(&res)
+                };
+                (outcome, Ok(res))
+            }
             Err((SendError::Cancelled, _)) => (AccountOutcome::Neutral, Err(CallError::Cancelled)),
             Err((error, true)) => (
                 AccountOutcome::UnusableResponse,

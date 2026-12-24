@@ -40,5 +40,6 @@ trap 'rm -rf -- "$scratch"' EXIT
 certificates=$("$apk_tools/apksigner" verify --print-certs "$scratch/signed.apk")
 actual=$(sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' <<<"$certificates")
 [[ "$actual" == "$certificate_sha256" ]] || die 'signed APK certificate does not match the pinned release digest'
+python3 "$(dirname "$0")/check-android-backup.py" --release --apk-only "$scratch/signed.apk" "$apk_tools/aapt2"
 ln -T -- "$scratch/signed.apk" "$out"
 printf 'Signed APK: %s\n' "$out"

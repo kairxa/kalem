@@ -316,7 +316,7 @@
   "sync.passwordChange.done": "Password changed.",
   "sync.delete.entry": "Delete account…",
   "sync.delete.title": "Delete your Sync account?",
-  "sync.delete.body": "This deletes the synced copies of your books for good. The folders on this device stay as they are.",
+  "sync.delete.body": "This deletes the synced copies of your books and any linked Kalem Publish sites for good. The folders on this device stay as they are.",
   "sync.delete.ask": "Enter your password to delete the account.",
   "sync.delete.action": "Delete account",
   "sync.delete.onlyInSync": "Any book that lives only in Sync is gone for good.",

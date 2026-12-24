@@ -71,6 +71,7 @@ fn args_of(req: &Req) -> Value {
         Req::Sizes { root, git_dir } => json!({"root": root, "gitDir": git_dir}),
         Req::HeldIds => json!({}),
         Req::NoteDeleteOn { .. } => json!({}),
+        Req::PublishAssertion => json!({}),
     }
 }
 
@@ -116,6 +117,7 @@ fn reply_of(reply: &Reply) -> Value {
             "challenge": challenge.as_deref().map(|_| REDACTED),
             "ticket": ticket.as_deref().map(|_| REDACTED),
         }),
+        Reply::PublishAssertion(_) => json!({"assertion": REDACTED}),
     }
 }
 

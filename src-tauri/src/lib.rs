@@ -12,12 +12,12 @@ pub mod update_source;
 pub use kalem_net as net;
 #[cfg(any(feature = "sync", feature = "publish"))]
 const _: () = assert!(cfg!(kalem_staging) == kalem_net::IS_STAGING);
-#[cfg(feature = "publish")]
+#[cfg(all(feature = "publish", not(target_os = "android")))]
 #[used]
 static PUBLISH_CLIENT_LINK: &[u8] = kalem_publish_client::KALEM_PUBLISH_CLIENT_MARKER;
-#[cfg(feature = "publish")]
+#[cfg(all(feature = "publish", not(target_os = "android")))]
 pub use kalem_publish as publish;
-#[cfg(feature = "publish")]
+#[cfg(all(feature = "publish", not(target_os = "android")))]
 const _: () = assert!(cfg!(kalem_staging) == kalem_publish::IS_STAGING);
 #[cfg(feature = "sync")]
 #[used]
