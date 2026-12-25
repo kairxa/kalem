@@ -1,0 +1,99 @@
+# Maintainer: Kalem Contributors <https://github.com/kairxa/kalem>
+_flavour="${KALEM_FLAVOUR:-plain}"
+_upstream_ver=0.1.0-beta.1
+
+pkgver=0.1.0beta.1
+pkgrel=1
+arch=('x86_64')
+url="https://kalem.ink"
+license=('GPL-3.0-or-later')
+depends=(
+  'webkit2gtk-4.1'
+  'gtk3'
+  'hicolor-icon-theme'
+)
+optdepends=(
+  'org.freedesktop.secrets: store Sync, Publish, or AI credentials in the system keyring'
+)
+options=('!strip' '!debug')
+
+if [ "$_flavour" = "ai" ]; then
+  pkgname=kalem-ai
+  pkgdesc="A serene place to write your novel (with optional AI assistants and MCP)"
+  provides=("kalem=$pkgver")
+  conflicts=('kalem')
+elif [ "$_flavour" = "plain" ]; then
+  pkgname=kalem
+  pkgdesc="A serene place to write your novel"
+  conflicts=('kalem-ai')
+else
+  echo "KALEM_FLAVOUR must be 'plain' or 'ai' (got '$_flavour')" >&2
+  exit 2
+fi
+
+build() {
+  if [ -n "${KALEM_PREBUILT_DIR:-}" ]; then
+    [ -f "$KALEM_PREBUILT_DIR/kalem" ] || { echo "missing prebuilt kalem in $KALEM_PREBUILT_DIR" >&2; return 1; }
+    if [ "$_flavour" = "ai" ]; then
+      [ -f "$KALEM_PREBUILT_DIR/kalem-mcp" ] || { echo "missing prebuilt kalem-mcp in $KALEM_PREBUILT_DIR" >&2; return 1; }
+    elif [ -e "$KALEM_PREBUILT_DIR/kalem-mcp" ]; then
+      echo "plain Arch package must not stage kalem-mcp" >&2
+      return 1
+    fi
+    return 0
+  fi
+
+  local repo
+  repo="$(cd "$startdir/../.." && pwd)"
+  [ -f "$repo/src-tauri/tauri.conf.json" ] || { echo "run makepkg from packaging/arch inside a Kalem checkout, or use scripts/build-arch.sh" >&2; return 1; }
+  [ -f "$HOME/.cargo/env" ] && source "$HOME/.cargo/env"
+  export PATH="$HOME/.bun/bin:$PATH"
+  command -v bun >/dev/null || { echo "missing bun: see docs/build/linux.md" >&2; return 1; }
+  command -v cargo >/dev/null || { echo "missing cargo: see docs/build/linux.md" >&2; return 1; }
+
+  unset CARGO_TARGET_DIR
+  cd "$repo"
+  [ -d node_modules ] || bun install --frozen-lockfile
+  local args=()
+  if [ "$_flavour" = "ai" ]; then
+    local triple
+    triple="$(rustc -vV | sed -n 's/^host: //p')"
+    mkdir -p src-tauri/binaries
+    (cd src-tauri && cargo build --release --no-default-features --features ai --bin kalem-mcp)
+    cp "src-tauri/target/release/kalem-mcp" "src-tauri/binaries/kalem-mcp-$triple"
+    args=(--config src-tauri/tauri.ai.conf.json --config src-tauri/tauri.ai.linux.conf.json)
+    bun tauri build --no-bundle "${args[@]}"
+  else
+    env -u KALEM_AI bun tauri build --no-bundle
+  fi
+}
+
+package() {
+  local bin_dir desktop_file license_file icons_dir
+  if [ -n "${KALEM_PREBUILT_DIR:-}" ]; then
+    bin_dir="$KALEM_PREBUILT_DIR"
+    desktop_file="$KALEM_PREBUILT_DIR/kalem.desktop"
+    license_file="$KALEM_PREBUILT_DIR/LICENSE"
+    icons_dir="$KALEM_PREBUILT_DIR/icons"
+  else
+    local repo
+    repo="$(cd "$startdir/../.." && pwd)"
+    bin_dir="$repo/src-tauri/target/release"
+    desktop_file="$repo/packaging/arch/kalem.desktop"
+    license_file="$repo/LICENSE"
+    icons_dir="$repo/src-tauri/icons"
+  fi
+
+  install -Dm755 "$bin_dir/kalem" "$pkgdir/usr/bin/kalem"
+  if [ "$_flavour" = "ai" ]; then
+    install -Dm755 "$bin_dir/kalem-mcp" "$pkgdir/usr/bin/kalem-mcp"
+  fi
+  install -Dm644 "$desktop_file" "$pkgdir/usr/share/applications/kalem.desktop"
+  install -Dm644 "$icons_dir/32x32.png" "$pkgdir/usr/share/icons/hicolor/32x32/apps/kalem.png"
+  install -Dm644 "$icons_dir/64x64.png" "$pkgdir/usr/share/icons/hicolor/64x64/apps/kalem.png"
+  install -Dm644 "$icons_dir/128x128.png" "$pkgdir/usr/share/icons/hicolor/128x128/apps/kalem.png"
+  install -Dm644 "$icons_dir/128x128@2x.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/kalem.png"
+  install -Dm644 "$icons_dir/icon.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/kalem.png"
+  install -Dm644 "$icons_dir/source.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/kalem.svg"
+  install -Dm644 "$license_file" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -20,7 +20,7 @@
   <sub><em>The Write desk in Utsuwa — book-spine binder on the left, live-styled Markdown prose in the centre, synopsis and linked Codex cards in the margin.</em></sub>
 </p>
 
-Prebuilt releases ship for Windows, Linux (`.deb` for Ubuntu 24.04+, Debian 13+), and Android phones and tablets. macOS (Apple Silicon / Universal) builds cleanly from source ([`docs/build/macos.md`](docs/build/macos.md), ad-hoc signed until notarised releases ship); iOS is in the backlog.
+Prebuilt releases ship for Windows, Linux (`.deb` for Ubuntu 24.04+, Debian 13+; `.pkg.tar.zst` for Arch Linux / Omarchy), and Android phones and tablets. macOS (Apple Silicon / Universal) builds cleanly from source ([`docs/build/macos.md`](docs/build/macos.md), ad-hoc signed until notarised releases ship); iOS is in the backlog.
 
 Your project is a plain folder of Markdown files, so you can sync it with Dropbox, Syncthing, or a git remote. There is no server or account. Markdown stays the file format, but you never have to type it: formatting, comments, and footnotes are added from the toolbar, menus, and shortcuts.
 

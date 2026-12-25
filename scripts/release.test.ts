@@ -1,11 +1,12 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { archPkgver } from './arch-version';
 import { RECEIPT_NAME, sha256Bytes } from './build-receipt';
-import { AI_ENDPOINT, CHANNEL, debName, LINUX_DEST, manifest, manifestName, packagedMatchesLoose, PLAIN_ENDPOINT, productVersionIn, type ReuseDeps, type ReuseInput, setupName, sha256sums, sign, signerEnv, verifyMinisign, verifyReusedFlavours, WIN_DEST, type Spawn } from './release';
+import { AI_ENDPOINT, ARCH_DEST, type ArchMeta, archPkgName, CHANNEL, debName, LINUX_DEST, manifest, manifestName, packagedMatchesLoose, parsePkginfo, PLAIN_ENDPOINT, productVersionIn, readArchPkginfo, type ReuseDeps, type ReuseInput, setupName, sha256sums, sign, signerEnv, verifyMinisign, verifyReusedFlavours, WIN_DEST, type Spawn } from './release';
 
 const F = 'src-tauri/tests/fixtures/update';
 const pub = () => readFileSync(`${F}/test.key.pub`, 'utf8');
@@ -230,6 +231,8 @@ describe('--reuse-flavours', () => {
   const patchBundle = (buf: Buffer, to: 'NSS' | 'DEB') => Buffer.from(buf.toString('latin1').replace('BUNDLE_TYPE_VAR_UNK', `BUNDLE_TYPE_VAR_${to}`), 'latin1');
   const w = (f: string, n: string) => join(WIN_DEST, f, n);
   const l = (f: string, n: string) => join(LINUX_DEST, f, n);
+  const ar = (f: string, n: string) => join(ARCH_DEST, f, n);
+  const ARCH_PKGVER = `${archPkgver(V)}-1`;
 
   function makeReceipt(kind: string, entries: [string, Buffer][], source = SRC_HASH, version = V): Buffer {
     const artifacts: Record<string, string> = {};
@@ -248,6 +251,11 @@ describe('--reuse-flavours', () => {
     const aiLinBin = linApp(AI_ENDPOINT);
     const aiLinMcp = Buffer.from('ELF mcp');
     const aiLinDeb = Buffer.from('!<arch>\n ai');
+    const plainArchBin = linApp(PLAIN_ENDPOINT);
+    const plainArchPkg = Buffer.concat([Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), Buffer.from('arch-plain')]);
+    const aiArchBin = linApp(AI_ENDPOINT);
+    const aiArchMcp = Buffer.from('ELF mcp arch');
+    const aiArchPkg = Buffer.concat([Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), Buffer.from('arch-ai')]);
 
     const files = new Map<string, Buffer>([
       [w('plain', 'kalem.exe'), plainWinExe],
@@ -264,6 +272,13 @@ describe('--reuse-flavours', () => {
       [l('ai', 'kalem-mcp'), aiLinMcp],
       [l('ai', debName('ai', V)), aiLinDeb],
       [l('ai', RECEIPT_NAME), makeReceipt('linux-ai', [['kalem', aiLinBin], ['kalem-mcp', aiLinMcp], [debName('ai', V), aiLinDeb]])],
+      [ar('plain', 'kalem'), plainArchBin],
+      [ar('plain', archPkgName('plain', V)), plainArchPkg],
+      [ar('plain', RECEIPT_NAME), makeReceipt('arch-plain', [['kalem', plainArchBin], [archPkgName('plain', V), plainArchPkg]])],
+      [ar('ai', 'kalem'), aiArchBin],
+      [ar('ai', 'kalem-mcp'), aiArchMcp],
+      [ar('ai', archPkgName('ai', V)), aiArchPkg],
+      [ar('ai', RECEIPT_NAME), makeReceipt('arch-ai', [['kalem', aiArchBin], ['kalem-mcp', aiArchMcp], [archPkgName('ai', V), aiArchPkg]])],
     ]);
 
     const nsisPayloads = new Map<string, Buffer[]>([
@@ -274,7 +289,11 @@ describe('--reuse-flavours', () => {
       [l('plain', debName('plain', V)), [patchBundle(plainLinBin, 'DEB')]],
       [l('ai', debName('ai', V)), [patchBundle(aiLinBin, 'DEB'), aiLinMcp]],
     ]);
-    return { files, nsisPayloads, debPayloads };
+    const archPayloads = new Map<string, Buffer[]>([
+      [ar('plain', archPkgName('plain', V)), [Buffer.from(plainArchBin)]],
+      [ar('ai', archPkgName('ai', V)), [Buffer.from(aiArchBin), Buffer.from(aiArchMcp)]],
+    ]);
+    return { files, nsisPayloads, debPayloads, archPayloads };
   }
 
   function rebuildReceipts(files: Map<string, Buffer>, source = SRC_HASH, version = V): void {
@@ -291,13 +310,17 @@ describe('--reuse-flavours', () => {
     refresh(join(WIN_DEST, 'ai'), 'win-ai', ['kalem.exe', 'kalem-mcp.exe', setupName('ai', V)]);
     refresh(join(LINUX_DEST, 'plain'), 'linux-plain', ['kalem', debName('plain', V)]);
     refresh(join(LINUX_DEST, 'ai'), 'linux-ai', ['kalem', 'kalem-mcp', debName('ai', V)]);
+    refresh(join(ARCH_DEST, 'plain'), 'arch-plain', ['kalem', archPkgName('plain', V)]);
+    refresh(join(ARCH_DEST, 'ai'), 'arch-ai', ['kalem', 'kalem-mcp', archPkgName('ai', V)]);
   }
 
   function setup(opts?: {
     files?: Map<string, Buffer>;
     nsisPayloads?: Map<string, Buffer[]>;
     debPayloads?: Map<string, Buffer[]>;
+    archPayloads?: Map<string, Buffer[]>;
     debMeta?: Record<string, { packageName: string; version: string }>;
+    archMeta?: Record<string, ArchMeta>;
     symlinks?: Set<string>;
     failing?: string[];
   }) {
@@ -305,6 +328,7 @@ describe('--reuse-flavours', () => {
     const files = opts?.files ?? world.files;
     const nsisPayloads = opts?.nsisPayloads ?? world.nsisPayloads;
     const debPayloads = opts?.debPayloads ?? world.debPayloads;
+    const archPayloads = opts?.archPayloads ?? world.archPayloads;
     const symlinks = opts?.symlinks ?? new Set<string>();
     const failing = opts?.failing ?? [];
     const calls: string[][] = [];
@@ -324,11 +348,17 @@ describe('--reuse-flavours', () => {
         if (failing.some((f) => args.includes(f))) throw new Error(`${cmd} failed (exit 1)`);
       },
       debMeta: (p) => opts?.debMeta?.[p] ?? { packageName: 'kalem', version: V },
+      archMeta: (p) => {
+        if (opts?.archMeta?.[p]) return opts.archMeta[p];
+        const pkgname = p.includes('kalem-ai_') ? 'kalem-ai' : 'kalem';
+        return { pkgname, pkgbase: pkgname, pkgver: ARCH_PKGVER, arch: 'x86_64' };
+      },
       readNsisBinaries: (p) => nsisPayloads.get(p) ?? [],
       readDebBinaries: (p) => debPayloads.get(p) ?? [],
+      readArchBinaries: (p) => archPayloads.get(p) ?? [],
     };
     const input: ReuseInput = { version: V, pubkey: REAL, testPubkeys: TEST_PUBS, sourceHash: SRC_HASH };
-    return { calls, deps, input, files, nsisPayloads, debPayloads };
+    return { calls, deps, input, files, nsisPayloads, debPayloads, archPayloads };
   }
 
   it('accepts a complete, clean, receipt-bound set and passes explicit paths to check-noai', () => {
@@ -336,19 +366,28 @@ describe('--reuse-flavours', () => {
     expect(REAL).not.toBe('');
     expect(() => verifyReusedFlavours(input, deps)).not.toThrow();
     const scripts = calls.map((c) => c.join(' '));
-    expect(scripts.some((c) => /build-(win|linux|stub-win)\.sh/.test(c))).toBe(false);
+    expect(scripts.some((c) => /build-(win|linux|arch|stub-win)\.sh/.test(c))).toBe(false);
     expect(scripts).toEqual([
       `bun scripts/check-noai.ts --exe ${w('plain', 'kalem.exe')} --setup ${w('plain', setupName('plain', V))} --ai-exe ${w('ai', 'kalem.exe')} --ai-setup ${w('ai', setupName('ai', V))}`,
       `bun scripts/check-noai.ts --linux --exe ${l('plain', 'kalem')} --setup ${l('plain', debName('plain', V))} --ai-exe ${l('ai', 'kalem')} --ai-setup ${l('ai', debName('ai', V))}`,
+      `bun scripts/check-noai.ts --arch --exe ${ar('plain', 'kalem')} --setup ${ar('plain', archPkgName('plain', V))} --ai-exe ${ar('ai', 'kalem')} --ai-setup ${ar('ai', archPkgName('ai', V))}`,
     ]);
   });
 
-  it('with --skip-linux, needs and checks no Linux artifact', () => {
+  it('with --skip-linux or --skip-arch, needs and checks only the enabled targets', () => {
     const world = goodWorld();
     for (const p of [...world.files.keys()]) if (p.startsWith(LINUX_DEST)) world.files.delete(p);
-    const { calls, deps, input } = setup(world);
-    expect(() => verifyReusedFlavours({ ...input, skipLinux: true }, deps)).not.toThrow();
-    expect(calls.map((c) => c.join(' ')).some((c) => c.includes('--linux'))).toBe(false);
+    const a = setup(world);
+    expect(() => verifyReusedFlavours({ ...a.input, skipLinux: true }, a.deps)).not.toThrow();
+    expect(a.calls.map((c) => c.join(' ')).some((c) => c.includes('--linux'))).toBe(false);
+    expect(a.calls.map((c) => c.join(' ')).some((c) => c.includes('--arch'))).toBe(true);
+
+    const noArch = goodWorld();
+    for (const p of [...noArch.files.keys()]) if (p.startsWith(ARCH_DEST)) noArch.files.delete(p);
+    const b = setup(noArch);
+    expect(() => verifyReusedFlavours({ ...b.input, skipArch: true }, b.deps)).not.toThrow();
+    expect(b.calls.map((c) => c.join(' ')).some((c) => c.includes('--arch'))).toBe(false);
+    expect(b.calls.map((c) => c.join(' ')).some((c) => c.includes('--linux'))).toBe(true);
   });
 
   it('refuses --overlay and --test-key before looking at any file', () => {
@@ -375,6 +414,8 @@ describe('--reuse-flavours', () => {
     ['the plain receipt', w('plain', RECEIPT_NAME)],
     ['the AI .deb', l('ai', debName('ai', V))],
     ['the Linux plain binary', l('plain', 'kalem')],
+    ['the AI Arch package', ar('ai', archPkgName('ai', V))],
+    ['the Arch plain binary', ar('plain', 'kalem')],
   ])('fails closed when %s is missing, empty, or a symlink', (_, path) => {
     const missing = goodWorld();
     missing.files.delete(path);
@@ -415,13 +456,22 @@ describe('--reuse-flavours', () => {
     badDeb.debPayloads.set(l('plain', debName('plain', V)), [Buffer.from(`ELF BUNDLE_TYPE_VAR_DEB ${REAL} ${AI_ENDPOINT}`)]);
     const c = setup(badDeb);
     expect(() => verifyReusedFlavours(c.input, c.deps)).toThrow(/packaged kalem does not match/);
+
+    const badArch = goodWorld();
+    badArch.archPayloads.set(ar('plain', archPkgName('plain', V)), [Buffer.from(`ELF BUNDLE_TYPE_VAR_UNK ${REAL} ${AI_ENDPOINT}`)]);
+    const d = setup(badArch);
+    expect(() => verifyReusedFlavours(d.input, d.deps)).toThrow(/packaged kalem does not match/);
+    expect(packagedMatchesLoose(Buffer.from('ELF BUNDLE_TYPE_VAR_UNK'), Buffer.from('ELF BUNDLE_TYPE_VAR_DEB'), 'arch')).toBe(false);
+    expect(packagedMatchesLoose(Buffer.from('ELF BUNDLE_TYPE_VAR_UNK'), Buffer.from('ELF BUNDLE_TYPE_VAR_UNK'), 'arch')).toBe(true);
   });
 
-  it('fails closed when check-noai fails on Windows or exact requested Linux .deb path', () => {
+  it('fails closed when check-noai fails on Windows, Linux .deb, or Arch package path', () => {
     const win = setup({ failing: [w('plain', setupName('plain', V))] });
     expect(() => verifyReusedFlavours(win.input, win.deps)).toThrow(/check-noai failed on the reused Windows artifacts/);
     const linux = setup({ failing: [l('plain', debName('plain', V))] });
     expect(() => verifyReusedFlavours(linux.input, linux.deps)).toThrow(/check-noai failed on the reused Linux artifacts/);
+    const arch = setup({ failing: [ar('plain', archPkgName('plain', V))] });
+    expect(() => verifyReusedFlavours(arch.input, arch.deps)).toThrow(/check-noai failed on the reused Arch artifacts/);
   });
 
   it('fails closed on a wrong ProductVersion in an exe or setup', () => {
@@ -435,12 +485,74 @@ describe('--reuse-flavours', () => {
     }
   });
 
-  it('fails closed on wrong .deb Version or Package name', () => {
+  it('fails closed on wrong .deb or Arch .PKGINFO Version or Package name', () => {
     const deb = l('plain', debName('plain', V));
     const a = setup({ debMeta: { [deb]: { packageName: 'kalem', version: '0.1.0-alpha.5' } } });
     expect(() => verifyReusedFlavours(a.input, a.deps)).toThrow(`${deb} has Debian Version 0.1.0-alpha.5, not ${V}`);
     const b = setup({ debMeta: { [deb]: { packageName: 'other-pkg', version: V } } });
     expect(() => verifyReusedFlavours(b.input, b.deps)).toThrow(`${deb} has Debian Package other-pkg, not kalem`);
+
+    const archPkg = ar('ai', archPkgName('ai', V));
+    const c = setup({ archMeta: { [archPkg]: { pkgname: 'kalem-ai', pkgbase: 'kalem-ai', pkgver: '0.1.0alpha.5-1', arch: 'x86_64' } } });
+    expect(() => verifyReusedFlavours(c.input, c.deps)).toThrow(`${archPkg} has Arch pkgver 0.1.0alpha.5-1, not ${ARCH_PKGVER}`);
+    const d = setup({ archMeta: { [archPkg]: { pkgname: 'kalem', pkgbase: 'kalem', pkgver: ARCH_PKGVER, arch: 'x86_64' } } });
+    expect(() => verifyReusedFlavours(d.input, d.deps)).toThrow(`${archPkg} has Arch pkgname kalem, not kalem-ai`);
+    const e = setup({ archMeta: { [archPkg]: { pkgname: 'kalem-ai', pkgbase: 'kalem', pkgver: ARCH_PKGVER, arch: 'x86_64' } } });
+    expect(() => verifyReusedFlavours(e.input, e.deps)).toThrow(`${archPkg} has Arch pkgbase kalem, not kalem-ai`);
+    const f = setup({ archMeta: { [archPkg]: { pkgname: 'kalem-ai', pkgbase: 'kalem-ai', pkgver: ARCH_PKGVER, arch: 'aarch64' } } });
+    expect(() => verifyReusedFlavours(f.input, f.deps)).toThrow(`${archPkg} has Arch arch aarch64, not x86_64`);
+  });
+
+  it('parsePkginfo and readArchPkginfo reject duplicate keys, duplicate tar members, and symlink .PKGINFO', () => {
+    expect(parsePkginfo('# comment\npkgname = kalem\npkgbase = kalem\npkgver = 0.1.0beta.1-1\narch = x86_64\ndepend = gtk3\ndepend = webkit2gtk-4.1\n')).toEqual({
+      pkgname: 'kalem',
+      pkgbase: 'kalem',
+      pkgver: '0.1.0beta.1-1',
+      arch: 'x86_64',
+    });
+    expect(() => parsePkginfo('pkgname = kalem\npkgname = spoofed\npkgbase = kalem\npkgver = 0.1.0beta.1-1\narch = x86_64\n')).toThrow(/duplicate key "pkgname"/);
+    expect(() => parsePkginfo('pkgname = kalem\npkgbase = kalem\npkgver = 0.1.0beta.1-1\npkgver = 99.0-1\narch = x86_64\n')).toThrow(/duplicate key "pkgver"/);
+
+    const dir = mkdtempSync(join(tmpdir(), 'kalem-pkginfo-'));
+    try {
+      const useBsdtar = spawnSync('bsdtar', ['--version'], { stdio: 'ignore' }).status === 0;
+      const pack = (out: string, cwd: string, members: string[]) => {
+        if (useBsdtar) execFileSync('bsdtar', ['-C', cwd, '--zstd', '-cf', out, ...members]);
+        else execFileSync('tar', ['-C', cwd, '--zstd', '-cf', out, ...members]);
+      };
+      const goodDir = join(dir, 'good');
+      mkdirSync(goodDir);
+      writeFileSync(join(goodDir, '.PKGINFO'), 'pkgname = kalem\npkgbase = kalem\npkgver = 0.1.0beta.1-1\narch = x86_64\n');
+      const goodPkg = join(dir, 'good.pkg.tar.zst');
+      pack(goodPkg, goodDir, ['.PKGINFO']);
+      expect(readArchPkginfo(goodPkg)).toEqual({ pkgname: 'kalem', pkgbase: 'kalem', pkgver: '0.1.0beta.1-1', arch: 'x86_64' });
+
+      const dupPkg = join(dir, 'dup.pkg.tar.zst');
+      pack(dupPkg, goodDir, ['.PKGINFO', './.PKGINFO']);
+      expect(() => readArchPkginfo(dupPkg)).toThrow(/duplicate Arch archive entry/);
+
+      const nestedDotPkg = join(dir, 'nested-dot.pkg.tar.zst');
+      pack(nestedDotPkg, goodDir, ['.PKGINFO', '././.PKGINFO']);
+      expect(() => readArchPkginfo(nestedDotPkg)).toThrow(/unsafe Arch archive path/);
+
+      const leakyDir = join(dir, 'leaky');
+      mkdirSync(leakyDir);
+      writeFileSync(join(leakyDir, '.PKGINFO'), 'pkgname = kalem\npkgbase = kalem\npkgver = 0.1.0beta.1-1\narch = x86_64\n');
+      writeFileSync(join(leakyDir, '.BUILDINFO'), 'format = 2\ninstalled = omarchy-99.0-1-any\n');
+      const leakyPkg = join(dir, 'leaky.pkg.tar.zst');
+      pack(leakyPkg, leakyDir, ['.PKGINFO', '.BUILDINFO']);
+      expect(() => readArchPkginfo(leakyPkg)).toThrow(/installed-package entries/);
+
+      const linkDir = join(dir, 'link');
+      mkdirSync(linkDir);
+      writeFileSync(join(linkDir, 'real'), 'pkgname = kalem\npkgbase = kalem\npkgver = 0.1.0beta.1-1\narch = x86_64\n');
+      symlinkSync('real', join(linkDir, '.PKGINFO'));
+      const linkPkg = join(dir, 'link.pkg.tar.zst');
+      pack(linkPkg, linkDir, ['real', '.PKGINFO']);
+      expect(() => readArchPkginfo(linkPkg)).toThrow(/must be a regular file/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('fails closed without the real pubkey, with a test pubkey, or with wrong/staging endpoints', () => {

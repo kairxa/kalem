@@ -114,6 +114,26 @@ describe('release-upload', () => {
     expect(() => check(stray, pub, [])).toThrow(/missing from SHA256SUMS/);
   });
 
+  it('an Arch .pkg.tar.zst in the folder is checked, summed and uploaded as application/zstd', () => {
+    const withArch = (bytes: Buffer, name = `kalem_${V}_x86_64.pkg.tar.zst`) =>
+      folder((dir) => {
+        writeFileSync(join(dir, name), bytes);
+        const sums = readFileSync(join(dir, 'SHA256SUMS'), 'utf8');
+        writeFileSync(join(dir, 'SHA256SUMS'), sums + sha256sums([{ name, bytes }]));
+      });
+    const pkg = Buffer.concat([Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), Buffer.from('zstd-payload')]);
+    const dir = withArch(pkg);
+    expect(check(dir, pub, [])).toBe(V);
+    const aiDir = withArch(pkg, `kalem-ai_${V}_x86_64.pkg.tar.zst`);
+    expect(check(aiDir, pub, [])).toBe(V);
+    const put = plan(dir, V).find((s) => s.kind === 'put' && s.key.endsWith('.pkg.tar.zst'));
+    expect(put?.headers['Content-Type']).toBe('application/zstd');
+    expect(() => check(withArch(Buffer.from('!<arch>\n not zstd')), pub, [])).toThrow(/not a \.pkg\.tar\.zst/);
+    expect(() => check(withArch(pkg, 'kalem_0.0.9_x86_64.pkg.tar.zst'), pub, [])).toThrow(/unexpected file/);
+    const stray = folder((d) => writeFileSync(join(d, `kalem_${V}_x86_64.pkg.tar.zst`), pkg));
+    expect(() => check(stray, pub, [])).toThrow(/missing from SHA256SUMS/);
+  });
+
   it('refuses a test pubkey, a test build, a dirty commit, a wrong sum, and missing manifest platforms', () => {
     expect(() => check(folder(), pub, [pub])).toThrow(/test key/);
     expect(() => check(folder((d) => writeFileSync(join(d, 'RELEASE.txt'), `clean true\noverlay test\nkey real\n`)), pub, [])).toThrow(/overlay/);

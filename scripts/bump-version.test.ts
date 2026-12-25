@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { androidVersionCode } from './android-version';
+import { archPkgver } from './arch-version';
 import { bumpVersion, FUZZ_LOCKFILE, GENERATED_ANDROID_PROPERTIES, VERSION_FILES } from './bump-version';
 
 const dirs: string[] = [];
@@ -16,6 +17,7 @@ const FIXTURES: string[] = [
   '[workspace]\nresolver = "3"\nmembers = ["src-tauri"]\n\n[workspace.package]\nversion = "0.1.0-alpha.5"\n',
   '[[package]]\nname = "kalem"\nversion = "0.1.0-alpha.5"\n\n[[package]]\nname = "serde"\nversion = "1.0.0"\n',
   '{\n  "bundle": {\n    "android": {\n      "versionCode": 100005,\n      "minSdkVersion": 30\n    }\n  }\n}\n',
+  '_upstream_ver=0.1.0-alpha.5\npkgver=0.1.0alpha.5\npkgrel=1\n',
 ];
 
 function world(): string {
@@ -34,15 +36,17 @@ function world(): string {
 }
 
 describe('bumpVersion', () => {
-  it('writes the version and the Android versionCode into all five files', () => {
+  it('writes the version, Android versionCode, and Arch PKGBUILD pkgver into all six files', () => {
     const root = world();
     bumpVersion(root, '0.1.0-alpha.77');
-    const [pkg, conf, toml, lock, android] = VERSION_FILES.map((f) => readFileSync(join(root, f), 'utf8'));
+    const [pkg, conf, toml, lock, android, pkgbuild] = VERSION_FILES.map((f) => readFileSync(join(root, f), 'utf8'));
     expect(JSON.parse(pkg!).version).toBe('0.1.0-alpha.77');
     expect(JSON.parse(conf!).version).toBe('0.1.0-alpha.77');
     expect(toml).toMatch(/^\[workspace\.package\][\s\S]*?^version = "0\.1\.0-alpha\.77"/m);
     expect(lock).toMatch(/\[\[package\]\]\nname = "kalem"\nversion = "0\.1\.0-alpha\.77"/);
     expect(JSON.parse(android!).bundle.android.versionCode).toBe(androidVersionCode('0.1.0-alpha.77'));
+    expect(pkgbuild).toContain('_upstream_ver=0.1.0-alpha.77\n');
+    expect(pkgbuild).toContain(`pkgver=${archPkgver('0.1.0-alpha.77')}\n`);
   });
 
   it('bumps every workspace member inheriting version.workspace = true in Cargo.lock', () => {
@@ -80,7 +84,7 @@ describe('bumpVersion', () => {
       const after = readFileSync(join(root, f), 'utf8').split('\n');
       const old = before[i]!.split('\n');
       expect(after.length, f).toBe(old.length);
-      expect(after.filter((line, n) => line !== old[n]).length, f).toBe(1);
+      expect(after.filter((line, n) => line !== old[n]).length, f).toBe(f.endsWith('PKGBUILD') ? 2 : 1);
     });
   });
 

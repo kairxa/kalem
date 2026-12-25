@@ -90,7 +90,7 @@ if [[ ${1:-} == --space-only ]]; then
   exit "$((1 - ok))"
 fi
 
-KEEP=(flavours flavours-linux flavours-mac compile-fixtures release-out update-test)
+KEEP=(flavours flavours-linux flavours-arch flavours-mac compile-fixtures release-out update-test)
 target=${KALEM_TARGET_DIR:-src-tauri/target}
 [[ "$target" != -* ]] || target=./$target
 

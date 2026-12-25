@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { closeSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
@@ -188,10 +188,17 @@ interface Options {
   payload?: (pkg: string) => string[];
 }
 
-const SEVEN_ZIP_COMMAND = process.env.KALEM_7Z ?? '/mnt/c/Program Files/7-Zip/7z.exe';
+function resolveSevenZip(): string {
+  if (process.env.KALEM_7Z) return Bun.which(process.env.KALEM_7Z) ?? process.env.KALEM_7Z;
+  for (const name of ['7z', '7zz']) {
+    const found = Bun.which(name);
+    if (found) return found;
+  }
+  return '/mnt/c/Program Files/7-Zip/7z.exe';
+}
 
 function sevenZip(command: string[], setup: string, files: string[] = []): Buffer {
-  const executable = Bun.which(SEVEN_ZIP_COMMAND) ?? SEVEN_ZIP_COMMAND;
+  const executable = resolveSevenZip();
   if (!exists(executable)) throw new Error(`7-Zip not found at ${executable} (install it, or set KALEM_7Z)`);
   const path = executable.endsWith('.exe')
     ? execFileSync('wslpath', ['-w', setup], { encoding: 'utf8' }).trim()
@@ -261,8 +268,108 @@ function debPayload(listing: string): string[] {
     .filter((p): p is string => !!p);
 }
 
+const ARCH_META_FILES = new Set(['.PKGINFO', '.BUILDINFO', '.MTREE', '.CHANGELOG']);
+
+export interface ArchArchiveEntry {
+  mode: string;
+  rawPath: string;
+  path: string;
+}
+
+let cachedHasBsdtar: boolean | null = null;
+function hasBsdtar(): boolean {
+  if (cachedHasBsdtar === null) {
+    cachedHasBsdtar = spawnSync('bsdtar', ['--version'], { stdio: 'ignore' }).status === 0;
+  }
+  return cachedHasBsdtar;
+}
+
+function listArchArchive(pkg: string): string {
+  const env = { ...process.env, LC_ALL: 'C' };
+  if (hasBsdtar()) return execFileSync('bsdtar', ['-tvf', pkg], { encoding: 'utf8', env, maxBuffer: 16 * 1024 * 1024 });
+  return execFileSync('tar', ['--zstd', '--full-time', '-tvf', pkg], { encoding: 'utf8', env, maxBuffer: 16 * 1024 * 1024 });
+}
+
+export function extractArchEntry(pkg: string, entry: string): Buffer {
+  const env = { ...process.env, LC_ALL: 'C' };
+  if (hasBsdtar()) return execFileSync('bsdtar', ['-xOf', pkg, '--', entry], { env, maxBuffer: 100 * 1024 * 1024 });
+  return execFileSync('tar', ['--zstd', '--no-wildcards', '-xOf', pkg, '--', entry], { env, maxBuffer: 100 * 1024 * 1024 });
+}
+
+const GNU_TAR_LINE = /^([bcdhlps-])[-rwxstST]{9}\s+\S+\s+\d+\s+\d{4}-\d{2}-\d{2}\s+\d\d:\d\d(?::\d\d(?:\.\d+)?)?\s+(.+)$/;
+const BSD_TAR_LINE = /^([bcdhlps-])[-rwxstST]{9}\s+\d+\s+\S+\s+\S+\s+\d+\s+[A-Z][a-z]{2}\s+\d{1,2}\s+(?:\d\d:\d\d|\d{4})\s+(.+)$/;
+
+function parseArchArchiveListing(listing: string): ArchArchiveEntry[] {
+  const seen = new Set<string>();
+  const out: ArchArchiveEntry[] = [];
+  for (const rawLine of listing.split('\n')) {
+    const line = rawLine.replace(/\r$/, '');
+    if (!line.trim()) continue;
+    const m = GNU_TAR_LINE.exec(line) ?? BSD_TAR_LINE.exec(line);
+    if (!m) throw new Error(`unparseable Arch archive listing line: ${line}`);
+    const mode = m[1];
+    let rawPath = m[2];
+    if (mode === 'l') {
+      const arrow = rawPath.indexOf(' -> ');
+      if (arrow >= 0) rawPath = rawPath.slice(0, arrow);
+    } else if (mode === 'h') {
+      const linkTo = rawPath.indexOf(' link to ');
+      if (linkTo >= 0) rawPath = rawPath.slice(0, linkTo);
+    }
+    if (rawPath.startsWith('/')) {
+      throw new Error(`unsafe Arch archive path: ${rawPath}`);
+    }
+    const stripped = rawPath.startsWith('./') ? rawPath.slice(2) : rawPath;
+    const normalized = mode === 'd' ? stripped.replace(/\/$/, '') : stripped;
+    const segments = normalized.split('/');
+    if (!normalized || segments.some((s) => !s || s === '.' || s === '..')) {
+      throw new Error(`unsafe Arch archive path: ${rawPath}`);
+    }
+    if (normalized === '.INSTALL') {
+      throw new Error('Arch package must not contain an .INSTALL scriptlet');
+    }
+    if (seen.has(normalized)) {
+      throw new Error(`duplicate Arch archive entry: ${normalized}`);
+    }
+    seen.add(normalized);
+    out.push({ mode, rawPath, path: normalized });
+  }
+  return out;
+}
+
+export function listArchEntries(pkg: string): ArchArchiveEntry[] {
+  return parseArchArchiveListing(listArchArchive(pkg));
+}
+
+function archPayload(listing: string): string[] {
+  return parseArchArchiveListing(listing)
+    .filter((e) => e.mode !== 'd' && !ARCH_META_FILES.has(e.path))
+    .map((e) => e.path);
+}
+
+export function readArchBinaries(pkg: string, ai: boolean): Buffer[] {
+  const all = listArchEntries(pkg);
+  for (const entry of all) {
+    if (entry.mode !== '-' && entry.mode !== 'd') {
+      throw new Error(`Arch package contains unsupported entry type '${entry.mode}' at ${entry.path}`);
+    }
+  }
+  const regular = all.filter((e) => e.mode === '-' && !ARCH_META_FILES.has(e.path));
+  const byPath = new Map(regular.map((e) => [e.path, e.rawPath]));
+  return installedBinaries(regular.map((e) => e.path), ai, '').map((path) => {
+    if (!/^usr\/bin\/kalem(-mcp)?$/.test(path)) throw new Error('unexpected Arch executable path');
+    const rawPath = byPath.get(path)!;
+    const contents = extractArchEntry(pkg, rawPath);
+    if (!contents.subarray(0, 4).equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46]))) {
+      throw new Error('the Arch package did not extract an ELF executable');
+    }
+    return contents;
+  });
+}
+
 function packagePayload(pkg: string, list: (setup: string) => string = list7z): string[] {
   if (pkg.endsWith('.deb')) return debPayload(execFileSync('dpkg-deb', ['-c', pkg], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }));
+  if (pkg.endsWith('.pkg.tar.zst')) return archPayload(listArchArchive(pkg));
   return setupPayload(list(pkg));
 }
 
@@ -422,6 +529,66 @@ function stagingSelfTest(): number {
 
     writeFileSync(pkg, 'broken package');
     check('broken Debian package fails', !scanSetupStaging(pkg, (file) => readDebBinaries(file, false)).ok);
+
+    const archRoot = join(dir, 'arch-pkg');
+    const archBin = join(archRoot, 'usr/bin');
+    mkdirSync(archBin, { recursive: true });
+    writeFileSync(join(archRoot, '.PKGINFO'), 'pkgname = kalem\npkgbase = kalem\npkgver = 0.1.0beta.1-1\narch = x86_64\n');
+    const archPkg = join(dir, 'control.pkg.tar.zst');
+    const makeArch = (extra: string[] = []) => {
+      rmSync(archPkg, { force: true });
+      if (hasBsdtar()) execFileSync('bsdtar', ['-C', archRoot, '--zstd', '-cf', archPkg, '.PKGINFO', 'usr', ...extra]);
+      else execFileSync('tar', ['-C', archRoot, '--zstd', '-cf', archPkg, '.PKGINFO', 'usr', ...extra]);
+    };
+    const bigElf = Buffer.concat([elf, Buffer.alloc(4096, 0x41)]);
+    const bigPlanted = Buffer.concat([bigElf, planted, Buffer.alloc(4096, 0x42)]);
+    writeFileSync(join(archBin, 'kalem'), bigElf);
+    makeArch();
+    check('clean Arch package passes', scanSetupStaging(archPkg, (file) => readArchBinaries(file, false)).ok);
+    check('Arch package missing the companion fails', !scanSetupStaging(archPkg, (file) => readArchBinaries(file, true)).ok);
+    writeFileSync(join(archBin, 'kalem'), bigPlanted);
+    makeArch();
+    check('only the compressed Arch app holds the marker',
+      !readFileSync(archPkg).includes(planted) &&
+      scanSetupStaging(archPkg, (file) => readArchBinaries(file, false)).detail === 'holds staging marker');
+    writeFileSync(join(archBin, 'kalem'), bigElf);
+    writeFileSync(join(archBin, 'kalem-mcp'), bigPlanted);
+    makeArch();
+    check('only the compressed Arch companion holds the marker',
+      !readFileSync(archPkg).includes(planted) &&
+      scanSetupStaging(archPkg, (file) => readArchBinaries(file, true)).detail === 'holds staging marker');
+    rmSync(join(archBin, 'kalem-mcp'), { force: true });
+    linkSync(join(archBin, 'kalem'), join(archBin, 'kalem-mcp'));
+    makeArch();
+    check('hardlinked Arch companion fails', !scanSetupStaging(archPkg, (file) => readArchBinaries(file, false)).ok);
+    rmSync(join(archBin, 'kalem-mcp'), { force: true });
+    symlinkSync('/bin/true', join(archBin, 'kalem-link'));
+    makeArch();
+    check('symlink in Arch package fails', !scanSetupStaging(archPkg, (file) => readArchBinaries(file, false)).ok);
+    rmSync(join(archBin, 'kalem-link'), { force: true });
+    writeFileSync(join(archRoot, '.INSTALL'), 'post_install() { :; }\n');
+    makeArch(['.INSTALL']);
+    check('Arch package with .INSTALL scriptlet fails', !scanSetupStaging(archPkg, (file) => readArchBinaries(file, false)).ok);
+    rmSync(join(archRoot, '.INSTALL'), { force: true });
+    let nonCanonicalBlocked = false;
+    try {
+      parseArchArchiveListing(
+        '-rw-r--r--  0 root root 10 Dec 25 15:00 usr/share/applications/kalem.desktop\n' +
+        '-rw-r--r--  0 root root 10 Dec 25 15:00 usr//share/applications/kalem.desktop\n',
+      );
+    } catch {
+      nonCanonicalBlocked = true;
+    }
+    check('Arch listing rejects non-canonical // path segments', nonCanonicalBlocked);
+    let dotDotSlashBlocked = false;
+    try {
+      parseArchArchiveListing('-rw-r--r--  0 root root 10 Dec 25 15:00 ././.INSTALL\n');
+    } catch {
+      dotDotSlashBlocked = true;
+    }
+    check('Arch listing rejects ././.INSTALL path bypass', dotDotSlashBlocked);
+    writeFileSync(archPkg, 'broken arch package');
+    check('broken Arch package fails', !scanSetupStaging(archPkg, (file) => readArchBinaries(file, false)).ok);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -518,8 +685,9 @@ function runChecks(o: Options, markers: Marker[] = buildMarkers(o.root), packed:
       if (typeof plain === 'string') push('plain setup installs no kalem-mcp', pair.plain, false, plain);
       else {
         const mcp = plain.filter((p) => stem(p) === 'kalem-mcp');
-        const ok = mcp.length === 0 && plain.some((p) => stem(p) === 'kalem');
-        push('plain setup installs no kalem-mcp', pair.plain, ok, ok ? `installs ${brief(plain)}` : mcp.length ? `installs ${mcp.join(', ')}` : `no kalem in [${brief(plain)}]`);
+        const app = plain.filter((p) => stem(p) === 'kalem');
+        const ok = mcp.length === 0 && app.length === 1;
+        push('plain setup installs no kalem-mcp', pair.plain, ok, ok ? `installs ${brief(plain)}` : mcp.length ? `installs ${mcp.join(', ')}` : `kalem at [${app.join(', ')}]`);
       }
       const ai = payload(pair.ai);
       if (typeof ai === 'string') push('AI setup installs kalem-mcp', pair.ai, false, ai);
@@ -539,7 +707,11 @@ function runChecks(o: Options, markers: Marker[] = buildMarkers(o.root), packed:
         const readBins = (file: string) =>
           o.readSetupBinaries
             ? o.readSetupBinaries(file, ai)
-            : file.endsWith('.deb') ? readDebBinaries(file, ai) : readNsisBinaries(file, ai, o.list);
+            : file.endsWith('.deb')
+              ? readDebBinaries(file, ai)
+              : file.endsWith('.pkg.tar.zst')
+                ? readArchBinaries(file, ai)
+                : readNsisBinaries(file, ai, o.list);
         let bins: Buffer[] | null = null;
         let readErr: string | null = null;
         try {
@@ -769,6 +941,32 @@ function selfTest(root = '.'): number {
     expectPass('Linux: the plain .deb holds kalem only, the AI one kalem-mcp beside it', linux(D, DA));
     expectFail('Linux: the plain .deb installs kalem-mcp', linux(DA, DA), 'plain setup installs no kalem-mcp', /installs usr\/bin\/kalem-mcp/);
     expectFail('Linux: the AI .deb lacks kalem-mcp', linux(D, D), 'AI setup installs kalem-mcp', /kalem-mcp at \[\]/);
+
+    const archListing = (...paths: string[]) => [
+      '-rw-r--r--  0 root root   320 Dec 25 15:00 .PKGINFO',
+      '-rw-r--r--  0 root root   180 Dec 25 15:00 .MTREE',
+      '-rw-r--r--  0 root root   400 Dec 25 15:00 .BUILDINFO',
+      'drwxr-xr-x  0 root root     0 Dec 25 15:00 usr/',
+      'drwxr-xr-x  0 root root     0 Dec 25 15:00 usr/bin/',
+      ...paths.map((p, i) => `-rwxr-xr-x  0 root root     4 ${i % 2 ? 'Jan  2  2024' : 'Dec 25 15:00'} ${p}`),
+    ].join('\n');
+    const archParsed = archPayload(archListing('usr/bin/kalem', 'usr/share/applications/kalem.desktop')).join('|') === 'usr/bin/kalem|usr/share/applications/kalem.desktop';
+    console.log(`${archParsed ? 'ok  ' : 'FAIL'} an Arch .pkg.tar.zst listing (bsdtar -tvf, time or year, ignoring .PKGINFO/.MTREE/.BUILDINFO) reads as its files`);
+    if (!archParsed) failed++;
+    const archWorld = (plainPkg: string, aiPkg: string): Options => {
+      const w = world({});
+      const files = new Map<string, string[]>();
+      const pk = (rel: string, listing: string) => {
+        const f = put(`w${n++}/${rel}`, '');
+        files.set(f, archPayload(listing));
+        return f;
+      };
+      return { ...w, setup: pk('plain/kalem_0.1.0_x86_64.pkg.tar.zst', plainPkg), aiSetup: pk('ai/kalem-ai_0.1.0_x86_64.pkg.tar.zst', aiPkg), payload: (f) => files.get(f) ?? [] };
+    };
+    const A = archListing('usr/bin/kalem'), AA = archListing('usr/bin/kalem', 'usr/bin/kalem-mcp');
+    expectPass('Arch: the plain .pkg.tar.zst holds kalem only, the AI one kalem-mcp beside it', archWorld(A, AA));
+    expectFail('Arch: the plain .pkg.tar.zst installs kalem-mcp', archWorld(AA, AA), 'plain setup installs no kalem-mcp', /installs usr\/bin\/kalem-mcp/);
+    expectFail('Arch: the AI .pkg.tar.zst lacks kalem-mcp', archWorld(A, A), 'AI setup installs kalem-mcp', /kalem-mcp at \[\]/);
     {
       const rows = runChecks({ ...world({}), distOnly: true }, markers);
       const ok = rows.length === 4 && rows.every((r) => r.ok && /dist/.test(r.check));
@@ -797,8 +995,21 @@ if (import.meta.main) {
     process.exit(stagingSelfTest() || base);
   }
   const linux = args.includes('--linux');
-  const plainDir = linux ? 'src-tauri/target/flavours-linux/plain' : 'src-tauri/target/flavours/plain';
-  const aiDir = linux ? 'src-tauri/target/flavours-linux/ai' : 'src-tauri/target/flavours/ai';
+  const arch = args.includes('--arch');
+  if (linux && arch) {
+    console.error('pass either --linux or --arch, not both');
+    process.exit(2);
+  }
+  const plainDir = linux
+    ? 'src-tauri/target/flavours-linux/plain'
+    : arch
+      ? 'src-tauri/target/flavours-arch/plain'
+      : 'src-tauri/target/flavours/plain';
+  const aiDir = linux
+    ? 'src-tauri/target/flavours-linux/ai'
+    : arch
+      ? 'src-tauri/target/flavours-arch/ai'
+      : 'src-tauri/target/flavours/ai';
   const find = (d: string, re: RegExp, fallback: string) => {
     const f = dirExists(d) ? readdirSync(d).find((x) => re.test(x)) : undefined;
     return f ? `${d}/${f}` : `${d}/${fallback}`;
@@ -812,9 +1023,18 @@ if (import.meta.main) {
     aiSetup: arg(args, '--ai-setup') ?? find(aiDir, /^kalem-ai_.*_amd64\.deb$/, 'kalem-ai_<version>_amd64.deb'),
     sizes: LINUX_SIZE_LIMITS,
   });
+  const archOptions = (): Options => ({
+    exe: arg(args, '--exe') ?? `${plainDir}/kalem`,
+    dist: arg(args, '--dist') ?? 'dist',
+    setup: arg(args, '--setup') ?? find(plainDir, /^kalem_.*_x86_64\.pkg\.tar\.zst$/, 'kalem_<version>_x86_64.pkg.tar.zst'),
+    aiExe: arg(args, '--ai-exe') ?? `${aiDir}/kalem`,
+    aiDist: arg(args, '--ai-dist') ?? 'dist-ai',
+    aiSetup: arg(args, '--ai-setup') ?? find(aiDir, /^kalem-ai_.*_x86_64\.pkg\.tar\.zst$/, 'kalem-ai_<version>_x86_64.pkg.tar.zst'),
+    sizes: LINUX_SIZE_LIMITS,
+  });
   const setupGlob = dirExists(plainDir) ? readdirSync(plainDir).find((f) => /^kalem_.*_x64-setup\.exe$/.test(f)) : undefined;
   const aiSetupGlob = dirExists(aiDir) ? readdirSync(aiDir).find((f) => /^kalem-ai_.*_x64-setup\.exe$/.test(f)) : undefined;
-  const o: Options = linux ? linuxOptions() : {
+  const o: Options = linux ? linuxOptions() : arch ? archOptions() : {
     exe: arg(args, '--exe') ?? `${plainDir}/kalem.exe`,
     dist: arg(args, '--dist') ?? 'dist',
     setup: arg(args, '--setup') ?? (setupGlob ? `${plainDir}/${setupGlob}` : `${plainDir}/kalem_<version>_x64-setup.exe`),

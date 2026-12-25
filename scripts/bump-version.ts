@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { androidVersionCode } from './android-version';
+import { archPkgver } from './arch-version';
 
 export const VERSION_FILES = [
   'package.json',
@@ -8,6 +9,7 @@ export const VERSION_FILES = [
   'Cargo.toml',
   'Cargo.lock',
   'src-tauri/tauri.android.conf.json',
+  'packaging/arch/PKGBUILD',
 ] as const;
 
 export const GENERATED_ANDROID_PROPERTIES = 'src-tauri/gen/android/app/tauri.properties';
@@ -37,6 +39,7 @@ function workspaceVersionedPackages(root: string, workspaceToml: string): string
 
 export function bumpVersion(root: string, version: string): { file: string; value: string }[] {
   const code = androidVersionCode(version);
+  const pkgver = archPkgver(version);
   const read = (f: string) => readFileSync(join(root, f), 'utf8');
   const workspaceToml = read('Cargo.toml');
   const lockPackages = workspaceVersionedPackages(root, workspaceToml);
@@ -50,12 +53,19 @@ export function bumpVersion(root: string, version: string): { file: string; valu
       `Cargo.lock (${pkg})`,
     );
   }
+  const nextPkgbuild = replaceOnce(
+    replaceOnce(read('packaging/arch/PKGBUILD'), /^(_upstream_ver=)[^\s]+$/m, `$1${version}`, 'packaging/arch/PKGBUILD (_upstream_ver)'),
+    /^(pkgver=)[^\s]+$/m,
+    `$1${pkgver}`,
+    'packaging/arch/PKGBUILD (pkgver)',
+  );
   const next: Record<string, string> = {
     'package.json': replaceOnce(read('package.json'), /^(\s*"version": )"[^"]*"/m, `$1"${version}"`, 'package.json'),
     'src-tauri/tauri.conf.json': replaceOnce(read('src-tauri/tauri.conf.json'), /^(\s*"version": )"[^"]*"/m, `$1"${version}"`, 'tauri.conf.json'),
     'Cargo.toml': replaceOnce(workspaceToml, /^(\[workspace\.package\][\s\S]*?^version = )"[^"]*"/m, `$1"${version}"`, 'Cargo.toml'),
     'Cargo.lock': nextLock,
     'src-tauri/tauri.android.conf.json': replaceOnce(read('src-tauri/tauri.android.conf.json'), /("versionCode": )\d+/, `$1${code}`, 'tauri.android.conf.json'),
+    'packaging/arch/PKGBUILD': nextPkgbuild,
   };
   const fuzzLockPath = join(root, FUZZ_LOCKFILE);
   let nextFuzzLock: string | undefined;
@@ -81,7 +91,10 @@ export function bumpVersion(root: string, version: string): { file: string; valu
   for (const file of VERSION_FILES) writeFileSync(join(root, file), next[file]!);
   if (nextFuzzLock !== undefined) writeFileSync(fuzzLockPath, nextFuzzLock);
   if (properties !== undefined) writeFileSync(generated, properties);
-  const written = VERSION_FILES.map((file) => ({ file, value: file.endsWith('android.conf.json') ? String(code) : version }));
+  const written = VERSION_FILES.map((file) => ({
+    file,
+    value: file.endsWith('android.conf.json') ? String(code) : file.endsWith('PKGBUILD') ? `${version} / ${pkgver}` : version,
+  }));
   if (nextFuzzLock !== undefined) written.push({ file: FUZZ_LOCKFILE, value: version });
   if (properties !== undefined) written.push({ file: GENERATED_ANDROID_PROPERTIES, value: `${version} / ${code}` });
   return written;

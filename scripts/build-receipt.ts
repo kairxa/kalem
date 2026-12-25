@@ -24,14 +24,19 @@ const SOURCE_FILES = [
   'src-tauri/Cargo.toml',
   'src-tauri/Cargo.lock',
   'src-tauri/build.rs',
+  'scripts/arch-version.ts',
   'scripts/build-win.sh',
   'scripts/build-stub-win.sh',
   'scripts/build-linux.sh',
+  'scripts/build-arch.sh',
   'scripts/build-staging.sh',
   'scripts/build-receipt.ts',
   'scripts/check-noai.ts',
   'scripts/release.ts',
   'scripts/web-build.ts',
+  'LICENSE',
+  'packaging/arch/PKGBUILD',
+  'packaging/arch/kalem.desktop',
 ];
 
 const STAGING_ORDER_SOURCE_FILES = [

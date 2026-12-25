@@ -4,8 +4,9 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSyn
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
+import { archPkgver } from './arch-version';
 import { RECEIPT_NAME, sourceSha256, verifyReceiptBytes } from './build-receipt';
-import { readDebBinaries, readNsisBinaries } from './check-noai';
+import { extractArchEntry, listArchEntries, readArchBinaries, readDebBinaries, readNsisBinaries } from './check-noai';
 
 const REAL_PUBKEY_SOURCE = 'src-tauri/tauri.conf.json';
 const TEST_KEY = 'src-tauri/tests/fixtures/update/test.key';
@@ -21,8 +22,10 @@ export type Flavour = 'plain' | 'ai';
 export const setupName = (flavour: Flavour, version: string) => `${flavour === 'ai' ? 'kalem-ai' : 'kalem'}_${version}_x64-setup.exe`;
 export const manifestName = (flavour: Flavour) => (flavour === 'ai' ? `${CHANNEL}-ai.json` : `${CHANNEL}.json`);
 export const debName = (flavour: Flavour, version: string) => `${flavour === 'ai' ? 'kalem-ai' : 'kalem'}_${version}_amd64.deb`;
+export const archPkgName = (flavour: Flavour, version: string) => `${flavour === 'ai' ? 'kalem-ai' : 'kalem'}_${version}_x86_64.pkg.tar.zst`;
 export const WIN_DEST = 'src-tauri/target/flavours';
 export const LINUX_DEST = 'src-tauri/target/flavours-linux';
+export const ARCH_DEST = 'src-tauri/target/flavours-arch';
 const TEST_PUBKEYS = [`${TEST_KEY}.pub`, 'src-tauri/tests/fixtures/update/foreign.key.pub'];
 const STAGING_HOST = ['sync-staging', 'kalem.ink'].join('.');
 const PUBLISH_STAGING_HOST = ['publish-api-staging', 'kalem.ink'].join('.');
@@ -229,9 +232,9 @@ export function productVersionIn(exe: Buffer): string | null {
   return found.size === 1 ? [...found][0] : null;
 }
 
-export function packagedMatchesLoose(loose: Buffer, packaged: Buffer, target: 'nsis' | 'deb'): boolean {
+export function packagedMatchesLoose(loose: Buffer, packaged: Buffer, target: 'nsis' | 'deb' | 'arch'): boolean {
   if (loose.length !== packaged.length) return false;
-  if (!loose.includes(BUNDLE_TYPE_UNK)) return loose.equals(packaged);
+  if (target === 'arch' || !loose.includes(BUNDLE_TYPE_UNK)) return loose.equals(packaged);
   const patched = Buffer.from(loose);
   const replacement = target === 'nsis' ? BUNDLE_TYPE_NSS : BUNDLE_TYPE_DEB;
   let at = patched.indexOf(BUNDLE_TYPE_UNK);
@@ -264,13 +267,65 @@ const holdsText = (buf: Buffer, text: string) => buf.includes(Buffer.from(text))
 
 type PathStat = { kind: 'file'; size: number } | { kind: 'symlink' } | { kind: 'other' } | null;
 
+export interface ArchMeta {
+  pkgname: string;
+  pkgbase: string;
+  pkgver: string;
+  arch: string;
+}
+
+const SINGULAR_PKGINFO_KEYS = new Set(['pkgname', 'pkgbase', 'pkgver', 'arch']);
+
+export function parsePkginfo(raw: string): ArchMeta {
+  const fields = new Map<string, string>();
+  for (const rawLine of raw.split('\n')) {
+    const line = rawLine.replace(/\r$/, '');
+    const trimmed = line.trimStart();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq <= 0) continue;
+    const k = line.slice(0, eq).trim();
+    const v = line.slice(eq + 1).trim();
+    if (SINGULAR_PKGINFO_KEYS.has(k)) {
+      if (fields.has(k)) throw new Error(`.PKGINFO contains duplicate key "${k}"`);
+      fields.set(k, v);
+    }
+  }
+  return {
+    pkgname: fields.get('pkgname') ?? '',
+    pkgbase: fields.get('pkgbase') ?? '',
+    pkgver: fields.get('pkgver') ?? '',
+    arch: fields.get('arch') ?? '',
+  };
+}
+
+export function readArchPkginfo(path: string): ArchMeta {
+  const entries = listArchEntries(path);
+  const matches = entries.filter((e) => e.path === '.PKGINFO');
+  if (matches.length !== 1) throw new Error(`.PKGINFO must appear exactly once (found ${matches.length})`);
+  if (matches[0].mode !== '-') throw new Error(`.PKGINFO must be a regular file (got mode '${matches[0].mode}')`);
+  const buildinfoEntries = entries.filter((e) => e.path === '.BUILDINFO');
+  if (buildinfoEntries.length > 1) throw new Error(`.BUILDINFO must appear at most once (found ${buildinfoEntries.length})`);
+  if (buildinfoEntries.length === 1) {
+    if (buildinfoEntries[0].mode !== '-') throw new Error(`.BUILDINFO must be a regular file (got mode '${buildinfoEntries[0].mode}')`);
+    const buildinfo = extractArchEntry(path, buildinfoEntries[0].rawPath).toString('utf8');
+    if (/^installed\s*=/m.test(buildinfo)) {
+      throw new Error('.BUILDINFO contains workstation installed-package entries');
+    }
+  }
+  const raw = extractArchEntry(path, matches[0].rawPath).toString('utf8');
+  return parsePkginfo(raw);
+}
+
 export interface ReuseDeps {
   stat(path: string): PathStat;
   read(path: string): Buffer;
   run(cmd: string, args: string[]): void;
   debMeta(path: string): { packageName: string; version: string };
+  archMeta(path: string): ArchMeta;
   readNsisBinaries(setup: string, ai: boolean): Buffer[];
   readDebBinaries(pkg: string, ai: boolean): Buffer[];
+  readArchBinaries(pkg: string, ai: boolean): Buffer[];
 }
 
 export interface ReuseInput {
@@ -278,11 +333,13 @@ export interface ReuseInput {
   overlay?: string;
   testKey?: boolean;
   skipLinux?: boolean;
+  skipArch?: boolean;
   pubkey: string;
   testPubkeys: string[];
   sourceHash: string;
   winDest?: string;
   linuxDest?: string;
+  archDest?: string;
 }
 
 export function verifyReusedFlavours(i: ReuseInput, deps: ReuseDeps): void {
@@ -294,8 +351,10 @@ export function verifyReusedFlavours(i: ReuseInput, deps: ReuseDeps): void {
   if (!i.pubkey.trim()) throw new Error('--reuse-flavours: no real updater pubkey to compare with');
   const winDest = i.winDest ?? WIN_DEST;
   const linuxDest = i.linuxDest ?? LINUX_DEST;
+  const archDest = i.archDest ?? ARCH_DEST;
   const win = (f: Flavour, name: string) => join(winDest, f, name);
   const linux = (f: Flavour, name: string) => join(linuxDest, f, name);
+  const arch = (f: Flavour, name: string) => join(archDest, f, name);
   const winFiles = {
     plain: {
       exe: win('plain', 'kalem.exe'),
@@ -324,9 +383,24 @@ export function verifyReusedFlavours(i: ReuseInput, deps: ReuseDeps): void {
       extra: [linux('ai', 'kalem-mcp')],
     },
   };
+  const archFiles = {
+    plain: {
+      exe: arch('plain', 'kalem'),
+      pkg: arch('plain', archPkgName('plain', i.version)),
+      receipt: arch('plain', RECEIPT_NAME),
+      extra: [] as string[],
+    },
+    ai: {
+      exe: arch('ai', 'kalem'),
+      pkg: arch('ai', archPkgName('ai', i.version)),
+      receipt: arch('ai', RECEIPT_NAME),
+      extra: [arch('ai', 'kalem-mcp')],
+    },
+  };
   const required = [
     ...Object.values(winFiles).flatMap((w) => [w.exe, w.setup, w.receipt, ...w.extra]),
     ...(i.skipLinux ? [] : Object.values(linuxFiles).flatMap((l) => [l.exe, l.deb, l.receipt, ...l.extra])),
+    ...(i.skipArch ? [] : Object.values(archFiles).flatMap((a) => [a.exe, a.pkg, a.receipt, ...a.extra])),
   ];
   for (const path of required) {
     const st = deps.stat(path);
@@ -345,6 +419,9 @@ export function verifyReusedFlavours(i: ReuseInput, deps: ReuseDeps): void {
   noai(['--exe', winFiles.plain.exe, '--setup', winFiles.plain.setup, '--ai-exe', winFiles.ai.exe, '--ai-setup', winFiles.ai.setup], 'Windows');
   if (!i.skipLinux) {
     noai(['--linux', '--exe', linuxFiles.plain.exe, '--setup', linuxFiles.plain.deb, '--ai-exe', linuxFiles.ai.exe, '--ai-setup', linuxFiles.ai.deb], 'Linux');
+  }
+  if (!i.skipArch) {
+    noai(['--arch', '--exe', archFiles.plain.exe, '--setup', archFiles.plain.pkg, '--ai-exe', archFiles.ai.exe, '--ai-setup', archFiles.ai.pkg], 'Arch');
   }
   const forbidden = [
     ...i.testPubkeys.map((k) => ({ text: k.trim(), what: 'a test updater pubkey' })),
@@ -399,38 +476,78 @@ export function verifyReusedFlavours(i: ReuseInput, deps: ReuseDeps): void {
       clean(`${w.setup}::kalem-mcp.exe`, pkgMcp);
     }
 
-    if (i.skipLinux) continue;
-    const l = linuxFiles[f];
-    const bin = deps.read(l.exe);
-    const debBytes = deps.read(l.deb);
-    const lExtra = l.extra.map((p) => [p, deps.read(p)] as const);
-    const lMap = new Map<string, Buffer>([
-      ['kalem', bin],
-      [debName(f, i.version), debBytes],
-      ...lExtra.map(([p, b]) => [basename(p), b] as const),
-    ]);
-    try {
-      verifyReceiptBytes(deps.read(l.receipt), i.sourceHash, `linux-${f}`, i.version, lMap, l.receipt);
-    } catch (e) {
-      fail(l.receipt, `failed build receipt check (${(e as Error).message})`);
+    if (!i.skipLinux) {
+      const l = linuxFiles[f];
+      const bin = deps.read(l.exe);
+      const debBytes = deps.read(l.deb);
+      const lExtra = l.extra.map((p) => [p, deps.read(p)] as const);
+      const lMap = new Map<string, Buffer>([
+        ['kalem', bin],
+        [debName(f, i.version), debBytes],
+        ...lExtra.map(([p, b]) => [basename(p), b] as const),
+      ]);
+      try {
+        verifyReceiptBytes(deps.read(l.receipt), i.sourceHash, `linux-${f}`, i.version, lMap, l.receipt);
+      } catch (e) {
+        fail(l.receipt, `failed build receipt check (${(e as Error).message})`);
+      }
+      const meta = deps.debMeta(l.deb);
+      if (meta.packageName.trim() !== 'kalem') fail(l.deb, `has Debian Package ${meta.packageName.trim() || 'none'}, not kalem`);
+      if (meta.version.trim() !== i.version) fail(l.deb, `has Debian Version ${meta.version.trim() || 'none'}, not ${i.version}`);
+      updater(l.exe, bin, f);
+      clean(l.exe, bin);
+      for (const [path, buf] of lExtra) clean(path, buf);
+      const debBins = deps.readDebBinaries(l.deb, f === 'ai');
+      const wantDebCount = f === 'ai' ? 2 : 1;
+      if (debBins.length !== wantDebCount) fail(l.deb, `extracted ${debBins.length} binaries, expected ${wantDebCount}`);
+      const pkgLinApp = debBins[0];
+      if (!packagedMatchesLoose(bin, pkgLinApp, 'deb')) fail(l.deb, `packaged kalem does not match ${l.exe}`);
+      updater(`${l.deb}::kalem`, pkgLinApp, f);
+      clean(`${l.deb}::kalem`, pkgLinApp);
+      if (f === 'ai') {
+        const pkgLinMcp = debBins[1];
+        if (!lExtra[0][1].equals(pkgLinMcp)) fail(l.deb, `packaged kalem-mcp does not match ${lExtra[0][0]}`);
+        clean(`${l.deb}::kalem-mcp`, pkgLinMcp);
+      }
     }
-    const meta = deps.debMeta(l.deb);
-    if (meta.packageName.trim() !== 'kalem') fail(l.deb, `has Debian Package ${meta.packageName.trim() || 'none'}, not kalem`);
-    if (meta.version.trim() !== i.version) fail(l.deb, `has Debian Version ${meta.version.trim() || 'none'}, not ${i.version}`);
-    updater(l.exe, bin, f);
-    clean(l.exe, bin);
-    for (const [path, buf] of lExtra) clean(path, buf);
-    const debBins = deps.readDebBinaries(l.deb, f === 'ai');
-    const wantDebCount = f === 'ai' ? 2 : 1;
-    if (debBins.length !== wantDebCount) fail(l.deb, `extracted ${debBins.length} binaries, expected ${wantDebCount}`);
-    const pkgLinApp = debBins[0];
-    if (!packagedMatchesLoose(bin, pkgLinApp, 'deb')) fail(l.deb, `packaged kalem does not match ${l.exe}`);
-    updater(`${l.deb}::kalem`, pkgLinApp, f);
-    clean(`${l.deb}::kalem`, pkgLinApp);
-    if (f === 'ai') {
-      const pkgLinMcp = debBins[1];
-      if (!lExtra[0][1].equals(pkgLinMcp)) fail(l.deb, `packaged kalem-mcp does not match ${lExtra[0][0]}`);
-      clean(`${l.deb}::kalem-mcp`, pkgLinMcp);
+
+    if (!i.skipArch) {
+      const a = archFiles[f];
+      const bin = deps.read(a.exe);
+      const pkgBytes = deps.read(a.pkg);
+      const aExtra = a.extra.map((p) => [p, deps.read(p)] as const);
+      const aMap = new Map<string, Buffer>([
+        ['kalem', bin],
+        [archPkgName(f, i.version), pkgBytes],
+        ...aExtra.map(([p, b]) => [basename(p), b] as const),
+      ]);
+      try {
+        verifyReceiptBytes(deps.read(a.receipt), i.sourceHash, `arch-${f}`, i.version, aMap, a.receipt);
+      } catch (e) {
+        fail(a.receipt, `failed build receipt check (${(e as Error).message})`);
+      }
+      const meta = deps.archMeta(a.pkg);
+      const wantPkgname = f === 'ai' ? 'kalem-ai' : 'kalem';
+      const wantPkgver = `${archPkgver(i.version)}-1`;
+      if (meta.pkgname.trim() !== wantPkgname) fail(a.pkg, `has Arch pkgname ${meta.pkgname.trim() || 'none'}, not ${wantPkgname}`);
+      if (meta.pkgbase.trim() !== wantPkgname) fail(a.pkg, `has Arch pkgbase ${meta.pkgbase.trim() || 'none'}, not ${wantPkgname}`);
+      if (meta.pkgver.trim() !== wantPkgver) fail(a.pkg, `has Arch pkgver ${meta.pkgver.trim() || 'none'}, not ${wantPkgver}`);
+      if (meta.arch.trim() !== 'x86_64') fail(a.pkg, `has Arch arch ${meta.arch.trim() || 'none'}, not x86_64`);
+      updater(a.exe, bin, f);
+      clean(a.exe, bin);
+      for (const [path, buf] of aExtra) clean(path, buf);
+      const archBins = deps.readArchBinaries(a.pkg, f === 'ai');
+      const wantArchCount = f === 'ai' ? 2 : 1;
+      if (archBins.length !== wantArchCount) fail(a.pkg, `extracted ${archBins.length} binaries, expected ${wantArchCount}`);
+      const pkgArchApp = archBins[0];
+      if (!packagedMatchesLoose(bin, pkgArchApp, 'arch')) fail(a.pkg, `packaged kalem does not match ${a.exe}`);
+      updater(`${a.pkg}::kalem`, pkgArchApp, f);
+      clean(`${a.pkg}::kalem`, pkgArchApp);
+      if (f === 'ai') {
+        const pkgArchMcp = archBins[1];
+        if (!aExtra[0][1].equals(pkgArchMcp)) fail(a.pkg, `packaged kalem-mcp does not match ${aExtra[0][0]}`);
+        clean(`${a.pkg}::kalem-mcp`, pkgArchMcp);
+      }
     }
   }
 }
@@ -456,8 +573,16 @@ const realReuseDeps: ReuseDeps = {
     );
     return { packageName: lines.Package ?? '', version: lines.Version ?? '' };
   },
+  archMeta: (path) => {
+    try {
+      return readArchPkginfo(path);
+    } catch (e) {
+      throw new Error(`--reuse-flavours: cannot read .PKGINFO from ${path} (${(e as Error).message})`);
+    }
+  },
   readNsisBinaries: (setup, ai) => readNsisBinaries(setup, ai),
   readDebBinaries: (pkg, ai) => readDebBinaries(pkg, ai),
+  readArchBinaries: (pkg, ai) => readArchBinaries(pkg, ai),
 };
 
 function snapshotRegularFile(src: string, dest: string): void {
@@ -473,10 +598,15 @@ function snapshotRegularFile(src: string, dest: string): void {
   copyFileSync(src, dest);
 }
 
-function snapshotReusedFlavours(version: string, skipLinux: boolean): { root: string; winDest: string; linuxDest: string } {
+function snapshotReusedFlavours(
+  version: string,
+  skipLinux: boolean,
+  skipArch: boolean,
+): { root: string; winDest: string; linuxDest: string; archDest: string } {
   const root = mkdtempSync(join(tmpdir(), 'kalem-release-snap-'));
   const winDest = join(root, 'flavours');
   const linuxDest = join(root, 'flavours-linux');
+  const archDest = join(root, 'flavours-arch');
   try {
     for (const f of ['plain', 'ai'] as const) {
       const wNames = ['kalem.exe', setupName(f, version), RECEIPT_NAME, ...(f === 'ai' ? ['kalem-mcp.exe'] : [])];
@@ -485,8 +615,12 @@ function snapshotReusedFlavours(version: string, skipLinux: boolean): { root: st
         const lNames = ['kalem', debName(f, version), RECEIPT_NAME, ...(f === 'ai' ? ['kalem-mcp'] : [])];
         for (const n of lNames) snapshotRegularFile(join(LINUX_DEST, f, n), join(linuxDest, f, n));
       }
+      if (!skipArch) {
+        const aNames = ['kalem', archPkgName(f, version), RECEIPT_NAME, ...(f === 'ai' ? ['kalem-mcp'] : [])];
+        for (const n of aNames) snapshotRegularFile(join(ARCH_DEST, f, n), join(archDest, f, n));
+      }
     }
-    return { root, winDest, linuxDest };
+    return { root, winDest, linuxDest, archDest };
   } catch (e) {
     rmSync(root, { recursive: true, force: true });
     throw e;
@@ -498,7 +632,7 @@ function looksLikeSecretKey(text: string): boolean {
   return head.startsWith(['untrusted comment:', 'rsign', 'encrypted', 'secret', 'key'].join(' '));
 }
 
-interface Args { version: string; key?: string; testKey: boolean; overlay?: 'test'; base: string; notes?: string; out?: string; dryRun: boolean; skipLinux?: boolean; reuseFlavours?: boolean }
+interface Args { version: string; key?: string; testKey: boolean; overlay?: 'test'; base: string; notes?: string; out?: string; dryRun: boolean; skipLinux?: boolean; skipArch?: boolean; reuseFlavours?: boolean }
 
 function parseArgs(argv: string[]): Args {
   const a: Args = { version: '', testKey: false, base: 'https://dl.kalem.ink', dryRun: false };
@@ -514,6 +648,7 @@ function parseArgs(argv: string[]): Args {
     else if (k === '--out') a.out = next();
     else if (k === '--dry-run') a.dryRun = true;
     else if (k === '--skip-linux') a.skipLinux = true;
+    else if (k === '--skip-arch') a.skipArch = true;
     else if (k === '--reuse-flavours') a.reuseFlavours = true;
     else throw new Error(`unknown argument ${k}`);
   }
@@ -742,11 +877,14 @@ function main(argv: string[]): number {
     assertPublishMinClient(a.version, readFileSync('../kalem-publish/wrangler.api.jsonc', 'utf8'));
   }
   if (a.dryRun) {
-    console.log(`dry run: would ${a.reuseFlavours ? 'verify and reuse the prebuilt' : 'build'} ${a.version} (${a.overlay ? 'test overlay' : 'shipped config'}) ${a.reuseFlavours ? 'in' : 'into'} ${dest}, sign with ${a.testKey ? 'the test key' : 'the real key (password at the terminal)'}${a.overlay || a.skipLinux ? '' : ', add the Linux .debs'}, write ${out}`);
+    console.log(`dry run: would ${a.reuseFlavours ? 'verify and reuse the prebuilt' : 'build'} ${a.version} (${a.overlay ? 'test overlay' : 'shipped config'}) ${a.reuseFlavours ? 'in' : 'into'} ${dest}, sign with ${a.testKey ? 'the test key' : 'the real key (password at the terminal)'}${a.overlay || a.skipLinux ? '' : ', add the Linux .debs'}${a.overlay || a.skipArch ? '' : ', add the Arch packages'}, write ${out}`);
     return 0;
   }
   if (!a.overlay && existsSync('../kalem-publish/wrangler.api.jsonc')) {
     assertPublishMinClient(a.version, readFileSync('../kalem-publish/wrangler.api.jsonc', 'utf8'));
+  }
+  if (!a.overlay && !a.reuseFlavours && !a.skipLinux && !a.skipArch) {
+    throw new Error('fresh builds cannot produce both Ubuntu/Debian .deb and Arch .pkg.tar.zst on one host: build flavours first (e.g. scripts/gate.sh --release) and pass --reuse-flavours, or pass --skip-linux / --skip-arch');
   }
   if (!a.overlay && existsSync(out)) {
     throw new Error(`${out} already exists; remove it or pass a fresh --out directory`);
@@ -754,30 +892,35 @@ function main(argv: string[]): number {
   const buildArgs = ['--flavour', 'both', '--dest', dest];
   if (a.overlay) buildArgs.push('--version', a.version, '--config', 'src-tauri/tauri.update-test.conf.json', '--ai-config', 'src-tauri/tauri.update-test-ai.conf.json');
   if (a.overlay && !a.testKey) buildArgs.push('--config', 'src-tauri/tauri.update-test-realkey.conf.json');
-  let snap: { root: string; winDest: string; linuxDest: string } | null = null;
+  let snap: { root: string; winDest: string; linuxDest: string; archDest: string } | null = null;
   let outStage: string | null = null;
   try {
     let activeWinDest = dest;
     let activeLinuxDest = LINUX_DEST;
+    let activeArchDest = ARCH_DEST;
     if (a.reuseFlavours) {
-      snap = snapshotReusedFlavours(a.version, Boolean(a.skipLinux));
+      snap = snapshotReusedFlavours(a.version, Boolean(a.skipLinux), Boolean(a.skipArch));
       activeWinDest = snap.winDest;
       activeLinuxDest = snap.linuxDest;
+      activeArchDest = snap.archDest;
       verifyReusedFlavours(
         {
           version: a.version,
           overlay: a.overlay,
           testKey: a.testKey,
           skipLinux: a.skipLinux,
+          skipArch: a.skipArch,
           pubkey,
           testPubkeys: TEST_PUBKEYS.map((p) => readFileSync(p, 'utf8')),
           sourceHash: sourceSha256('.'),
           winDest: activeWinDest,
           linuxDest: activeLinuxDest,
+          archDest: activeArchDest,
         },
         realReuseDeps,
       );
-      console.log(`reusing the prebuilt flavours in ${dest}${a.skipLinux ? '' : ` and ${LINUX_DEST}`}: every artifact passed its checks`);
+      const reusedDirs = [dest, ...(a.skipLinux ? [] : [LINUX_DEST]), ...(a.skipArch ? [] : [ARCH_DEST])].join(', ');
+      console.log(`reusing the prebuilt flavours in ${reusedDirs}: every artifact passed its checks`);
     } else {
       run('scripts/build-win.sh', buildArgs);
     }
@@ -834,6 +977,31 @@ function main(argv: string[]): number {
         const deb = join(activeLinuxDest, f, name);
         if (!existsSync(deb)) throw new Error(`${deb} is missing after ${a.reuseFlavours ? 'the reuse checks' : 'build-linux.sh'}`);
         const bytes = readFileSync(deb);
+        writeFileSync(join(outStage, name), bytes);
+        sums.push({ name, bytes });
+      }
+    }
+    if (!a.overlay && !a.skipArch) {
+      if (!a.reuseFlavours) {
+        run('scripts/build-arch.sh', ['--flavour', 'both']);
+        run('bun', [
+          'scripts/check-noai.ts',
+          '--arch',
+          '--exe',
+          join(activeArchDest, 'plain', 'kalem'),
+          '--setup',
+          join(activeArchDest, 'plain', archPkgName('plain', a.version)),
+          '--ai-exe',
+          join(activeArchDest, 'ai', 'kalem'),
+          '--ai-setup',
+          join(activeArchDest, 'ai', archPkgName('ai', a.version)),
+        ]);
+      }
+      for (const f of ['plain', 'ai'] as const) {
+        const name = archPkgName(f, a.version);
+        const pkg = join(activeArchDest, f, name);
+        if (!existsSync(pkg)) throw new Error(`${pkg} is missing after ${a.reuseFlavours ? 'the reuse checks' : 'build-arch.sh'}`);
+        const bytes = readFileSync(pkg);
         writeFileSync(join(outStage, name), bytes);
         sums.push({ name, bytes });
       }

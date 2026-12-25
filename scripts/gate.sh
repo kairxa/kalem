@@ -82,7 +82,7 @@ real_disk_timing() {
   run_cargo_test_nonzero "real-disk timing (kalem)" cargo test -p kalem --no-default-features --features sync-test-hooks --lib -- --ignored --test-threads=1 --nocapture timing_tests::real_disk::
 }
 
-BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-(core|net|publish|sync-shell|sync-engine|sync-crypto)/(Cargo\.toml|build\.rs)|crates/kalem-(ai|installer)/|\.cargo/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|scripts/(build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-staging\.sh|build-receipt\.ts|web-build\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
+BUILD_PATHS='^((Cargo|src-tauri/Cargo)\.(toml|lock)|crates/kalem-(core|net|publish|sync-shell|sync-engine|sync-crypto)/(Cargo\.toml|build\.rs)|crates/kalem-(ai|installer)/|\.cargo/config\.toml|src-tauri/(build\.rs|tauri[^/]*\.json|nsis/|capabilities/|resources/ai/|src/lib\.rs|src/(commands/ai|bin)/)|src/lib/(ai/|ipc/types/ai-commands\.ts)|packaging/arch/|scripts/(arch-version\.ts|build-win\.sh|build-stub-win\.sh|build-linux\.sh|build-arch\.sh|build-staging\.sh|build-receipt\.ts|web-build\.ts|check-noai(\.test)?\.ts|release\.ts)|vite\.config|package\.json|bun\.lock)'
 ANDROID_PATHS='^(src-tauri/(gen/android/|src/mobile/|tauri\.android\.conf\.json$)|crates/kalem-core/src/platform\.rs$|crates/kalem-net/|crates/kalem-sync-shell/src/(connectivity|staging_file)\.rs$|scripts/(android-[^/]+|web-build\.ts|build-android\.sh|sign-android\.sh|check-android[^/]+)$)'
 android_paths_changed() {
   local changed
@@ -466,7 +466,7 @@ remote_build_env_overrides() {
     grep -vE '^(PW_|PWTEST_|PLAYWRIGHT_|KALEM_SYNC_DIR=)' |
     grep -vE '^(LANG|LC_ALL|LC_CTYPE)=C\.UTF-8$' || true)
   if [ "${in_selftest:-0}" = 1 ]; then
-    vars=$(printf '%s\n' "$vars" | grep -vE '^(KALEM_FLAVOURS_DIR|KALEM_FLAVOURS_LINUX_DIR)=' || true)
+    vars=$(printf '%s\n' "$vars" | grep -vE '^(KALEM_FLAVOURS_DIR|KALEM_FLAVOURS_LINUX_DIR|KALEM_FLAVOURS_ARCH_DIR)=' || true)
   fi
   if [ -z "${caller_xwin_cache_dir:-}" ] && [ "${XWIN_CACHE_DIR:-}" = "$HOME/.cache/xwin" ]; then
     vars=$(printf '%s\n' "$vars" | grep -vE '^XWIN_CACHE_DIR=' || true)
@@ -1112,7 +1112,7 @@ inputs_of() {
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "no-sync deps")
       printf '%s\n' crates/kalem-core crates/kalem-ai crates/kalem-net crates/kalem-publish crates/kalem-sync-shell crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src-tauri/Cargo.toml scripts/build-win.sh scripts/build-stub-win.sh \
-        scripts/build-linux.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts \
+        scripts/build-linux.sh scripts/build-arch.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts \
         ':(glob)src-tauri/[tT]auri*' "$SELF" ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "svelte-check")
       # tsconfig's set (src/**, the vite and svelte configs), whose static imports reach the
@@ -1173,16 +1173,16 @@ inputs_of() {
     "bundle")
       # the script over the dist outputs (files_id), reading the AI command names for the startup-set check
       printf '%s\n' scripts/check-bundle.ts src/lib/ipc/types/ai-commands.ts "$SELF" ;;
-    "no-AI dist"|"no-AI gate"|"no-AI gate (Linux)")
+    "no-AI dist"|"no-AI gate"|"no-AI gate (Linux)"|"no-AI gate (Arch)")
       # the script over the build outputs (files_id), reading the marker sources: the command lists,
       # the AI and app-wide strings, the AI prompts and the test-key pubs, and importing release.ts
       # (the update endpoints, job 5); the engine joins fail closed (its strings ship in the binary
       # it is compiled into), excluding src/sim/ which is never compiled into shipped binaries
-      printf '%s\n' scripts/check-noai.ts scripts/release.ts scripts/build-receipt.ts src/lib/ipc/types src/lib/ai/i18n src/lib/i18n src/lib/sync/i18n src/lib/publish/i18n \
+      printf '%s\n' scripts/check-noai.ts scripts/release.ts scripts/arch-version.ts scripts/build-receipt.ts src/lib/ipc/types src/lib/ai/i18n src/lib/i18n src/lib/sync/i18n src/lib/publish/i18n \
         src-tauri/resources/ai src-tauri/tests/fixtures/update crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client "$SELF" \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "staging build order")
-      printf '%s\n' scripts/build-staging.sh scripts/build-receipt.ts scripts/disk-guard.sh scripts/check-noai.ts scripts/release.ts \
+      printf '%s\n' scripts/build-staging.sh scripts/build-receipt.ts scripts/disk-guard.sh scripts/check-noai.ts scripts/release.ts scripts/arch-version.ts \
         src-tauri crates/kalem-core crates/kalem-net crates/kalem-publish crates/kalem-sync-shell crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client src/lib/ipc/sync-args.json "$SELF" \
         ':(exclude)src-tauri/gen/android' ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "build-win")
@@ -1194,6 +1194,11 @@ inputs_of() {
       printf '%s\n' src public index.html src-tauri crates/kalem-core crates/kalem-ai crates/kalem-net crates/kalem-publish crates/kalem-sync-shell crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client vite.config.ts \
         svelte.config.js tsconfig.json package.json bun.lock scripts/build-linux.sh scripts/build-receipt.ts scripts/web-build.ts \
         scripts/disk-guard.sh "$SELF" ':(exclude)src-tauri/gen/android' \
+        ':(exclude)crates/kalem-sync-engine/src/sim' ;;
+    "build-arch")
+      printf '%s\n' src public index.html src-tauri crates/kalem-core crates/kalem-ai crates/kalem-net crates/kalem-publish crates/kalem-sync-shell crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client vite.config.ts \
+        svelte.config.js tsconfig.json package.json bun.lock scripts/arch-version.ts scripts/build-arch.sh scripts/build-receipt.ts scripts/web-build.ts \
+        scripts/disk-guard.sh packaging/arch "$SELF" ':(exclude)src-tauri/gen/android' \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "xbuild-spike")
       printf '%s\n' crates/xbuild-spike crates/kalem-core/src/project/gitattributes.txt "$SELF" ;;
@@ -1212,7 +1217,7 @@ FAST_STEPS=("step inputs self-test" "cargo fmt --check" "sync legibility" "comme
 # The first seven steps are quick checks. A red one stops the run unless --keep-going.
 COMMIT_ONLY_STEPS=("android gradle" "cargo test (sync)" "epubcheck" "playwright e2e" "playwright burn-in" "web build" "bundle" "no-AI dist")
 BUILD_STEPS=("build-win" "exe + setup exist" "no-AI gate")
-RELEASE_ONLY_STEPS=("playwright e2e review" "playwright perf" "build-linux" "no-AI gate (Linux)" "xbuild-spike" "staging build order")
+RELEASE_ONLY_STEPS=("playwright e2e review" "playwright perf" "build-linux" "no-AI gate (Linux)" "build-arch" "no-AI gate (Arch)" "xbuild-spike" "staging build order")
 ALL_STEPS=("${FAST_STEPS[@]}" "${COMMIT_ONLY_STEPS[@]}" "${BUILD_STEPS[@]}" "${RELEASE_ONLY_STEPS[@]}")
 declare -A stepkey0=()
 declare -A step_local_key=()
@@ -1224,7 +1229,7 @@ if [ "$plan" = 1 ]; then
   case $mode in
     fast) echo "steps:  the fast steps (the inputs self-test, Rust incl. clippy for Windows, frontend, timing)" ;;
     commit) echo "steps:  the fast steps, cargo test (sync), epubcheck, playwright e2e, playwright burn-in, web build, bundle, no-AI dist$([ "$builds" = 1 ] && echo ', build-win, exe + setup exist, no-AI gate')" ;;
-    release) echo "steps:  the fast steps, cargo test (sync), epubcheck, playwright e2e, playwright burn-in, playwright e2e review, playwright perf, web build, bundle, no-AI dist, build-win, exe + setup exist, no-AI gate, build-linux, no-AI gate (Linux), xbuild-spike, staging build order" ;;
+    release) echo "steps:  the fast steps, cargo test (sync), epubcheck, playwright e2e, playwright burn-in, playwright e2e review, playwright perf, web build, bundle, no-AI dist, build-win, exe + setup exist, no-AI gate, build-linux, no-AI gate (Linux), build-arch, no-AI gate (Arch), xbuild-spike, staging build order" ;;
   esac
   if [ "$release" = 1 ]; then
     echo "timing: simulated and real-disk Sync autosave tests (real disk needs 1-minute load at or below 1.50)"
@@ -1348,12 +1353,19 @@ tool_inputs() {
   local -a requested
   local path
   case $1 in
-    "no-AI gate") requested=${KALEM_7Z:-'/mnt/c/Program Files/7-Zip/7z.exe'} ;;
+    "no-AI gate")
+      if [ -n "${KALEM_7Z:-}" ]; then requested=("$KALEM_7Z")
+      elif command -v 7z >/dev/null 2>&1; then requested=(7z)
+      elif command -v 7zz >/dev/null 2>&1; then requested=(7zz)
+      else requested=('/mnt/c/Program Files/7-Zip/7z.exe')
+      fi ;;
     "no-AI gate (Linux)") requested=(dpkg-deb tar) ;;
+    "no-AI gate (Arch)") requested=(bsdtar tar) ;;
+    "build-arch") requested=(makepkg bsdtar) ;;
     "no-AI dist") requested=(dpkg-deb tar) ;;
     "staging build order"|"build-win"|"cargo clippy (Windows)") requested=cargo-xwin ;;
     "sync legibility"|"comment ratchet") requested=python3 ;;
-    "update config") requested=(dpkg-deb tar) ;;
+    "update config") requested=(dpkg-deb tar bsdtar) ;;
     *) return 0 ;;
   esac
   local tool
@@ -1410,6 +1422,12 @@ _linux_exe_input() {
     "$f"/ai/kalem "$f"/ai/kalem-mcp "$f"/ai/kalem-ai_*_amd64.deb 2>&1
   find "$f/plain" "$f/ai" -type f -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 -r sha256sum
 }
+_arch_exe_input() {
+  local f=${KALEM_FLAVOURS_ARCH_DIR:-src-tauri/target/flavours-arch}
+  ls -d "$f"/plain/kalem "$f"/plain/kalem_*_x86_64.pkg.tar.zst \
+    "$f"/ai/kalem "$f"/ai/kalem-mcp "$f"/ai/kalem-ai_*_x86_64.pkg.tar.zst 2>&1
+  find "$f/plain" "$f/ai" -type f -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 -r sha256sum
+}
 # _dist_input: presence and content of every file under dist/ and dist-ai/ (`web build`
 # makes them; `bundle`, `no-AI dist` and both full no-AI gates read them).
 _dist_input() {
@@ -1436,6 +1454,8 @@ files_id() {
       { _win_exe_input; _dist_input; } | sha256sum | cut -c1-16 ;;
     "build-linux")
       _linux_exe_input | sha256sum | cut -c1-16 ;;
+    "build-arch")
+      _arch_exe_input | sha256sum | cut -c1-16 ;;
     "staging build order")
       _staging_order_input | sha256sum | cut -c1-16 ;;
     "android gradle")
@@ -1451,6 +1471,8 @@ files_id() {
       } 2>&1 | sha256sum | cut -c1-16 ;;
     "no-AI gate (Linux)")
       { _linux_exe_input; _dist_input; } | sha256sum | cut -c1-16 ;;
+    "no-AI gate (Arch)")
+      { _arch_exe_input; _dist_input; } | sha256sum | cut -c1-16 ;;
     *) echo - ;;
   esac
 }
@@ -2086,6 +2108,9 @@ scripts/check-bundle.ts
 scripts/check-noai.ts
 scripts/build-win.sh
 scripts/build-linux.sh
+scripts/build-arch.sh
+scripts/arch-version.ts
+packaging/arch/PKGBUILD
 scripts/build-staging.sh
 scripts/build-receipt.ts
 scripts/web-build.ts
@@ -2414,7 +2439,9 @@ FILES
   t_round scripts/check-noai.ts "no-AI dist" "names dataset"
   t_round scripts/release.ts "no-AI dist" "names dataset"
   t_round scripts/build-win.sh "build-win" "build-linux"
-  t_round scripts/build-linux.sh "build-linux" "names dataset"
+  t_round scripts/build-linux.sh "build-linux" "build-arch" "names dataset"
+  t_round scripts/build-arch.sh "build-arch" "build-linux" "names dataset"
+  t_round packaging/arch/PKGBUILD "build-arch" "build-linux" "names dataset"
   t_round scripts/build-staging.sh "staging build order" "build-win" "build-linux"
   t_round scripts/check-noai.ts "staging build order" "build-win"
   t_round scripts/release.ts "staging build order" "build-win"
@@ -2701,7 +2728,7 @@ FILES
   # + exe + setup exist).
   f_root=$tmp/files
   mkdir -p "$f_root/flavours/plain" "$f_root/flavours/ai" "$f_root/flavours/stub" "$f_root/linux/plain" "$f_root/linux/ai" \
-    "$f_root/dist/assets" "$f_root/dist-ai" "$f_root/fixtures" ||
+    "$f_root/arch/plain" "$f_root/arch/ai" "$f_root/dist/assets" "$f_root/dist-ai" "$f_root/fixtures" ||
     { fail "files throwaway" "cannot make $f_root"; return 1; }
   printf 'plain-exe\n' >"$f_root/flavours/plain/kalem.exe"
   printf 'plain-setup\n' >"$f_root/flavours/plain/kalem_0.1.0_x64-setup.exe"
@@ -2715,6 +2742,11 @@ FILES
   printf 'kalem\n' >"$f_root/linux/ai/kalem"
   printf 'mcp\n' >"$f_root/linux/ai/kalem-mcp"
   printf 'deb\n' >"$f_root/linux/ai/kalem-ai_0.1.0_amd64.deb"
+  printf 'kalem\n' >"$f_root/arch/plain/kalem"
+  printf 'zst\n' >"$f_root/arch/plain/kalem_0.1.0_x86_64.pkg.tar.zst"
+  printf 'kalem\n' >"$f_root/arch/ai/kalem"
+  printf 'mcp\n' >"$f_root/arch/ai/kalem-mcp"
+  printf 'zst\n' >"$f_root/arch/ai/kalem-ai_0.1.0_x86_64.pkg.tar.zst"
   printf 'index\n' >"$f_root/dist/index.html"
   printf 'js\n' >"$f_root/dist/assets/app.js"
   printf 'ai-index\n' >"$f_root/dist-ai/index.html"
@@ -2722,6 +2754,7 @@ FILES
   f_id() { # <step>: files_id with the throwaway outputs standing in for the real ones
     ( fast=0 fixtures="$f_root/fixtures" \
       KALEM_FLAVOURS_DIR="$f_root/flavours" KALEM_FLAVOURS_LINUX_DIR="$f_root/linux" \
+      KALEM_FLAVOURS_ARCH_DIR="$f_root/arch" \
       KALEM_DIST_DIR="$f_root/dist" KALEM_DIST_AI_DIR="$f_root/dist-ai" \
       files_id "$1" )
   }
@@ -2758,17 +2791,18 @@ FILES
     "build-win" "build-linux" "cargo test"
   f_probe dist-ai/index.html "web build" "no-AI dist" + "build-win" "cargo test"
   f_probe fixtures/book.epub "cargo test" "epubcheck" + "build-win" "web build"
-  f_probe linux/ai/kalem "build-linux" "no-AI gate (Linux)" + "build-win" "web build" "cargo test"
+  f_probe linux/ai/kalem "build-linux" "no-AI gate (Linux)" + "build-win" "build-arch" "web build" "cargo test"
+  f_probe arch/ai/kalem "build-arch" "no-AI gate (Arch)" + "build-win" "build-linux" "web build" "cargo test"
   # an unrelated file in target/ (a test binary beside the exes) changes no step's hash
   f_unrelated() {
     local id bad=0
     local -A h0=()
     for id in "build-win" "exe + setup exist" "no-AI gate" "web build" "bundle" "no-AI dist" \
-      "build-linux" "no-AI gate (Linux)" "cargo test" "epubcheck"; do h0[$id]=$(f_id "$id"); done
+      "build-linux" "no-AI gate (Linux)" "build-arch" "no-AI gate (Arch)" "cargo test" "epubcheck"; do h0[$id]=$(f_id "$id"); done
     mkdir -p "$f_root/flavours/debug"
     printf 'test-binary\n' >"$f_root/flavours/debug/kalem-test-binary"
     for id in "build-win" "exe + setup exist" "no-AI gate" "web build" "bundle" "no-AI dist" \
-      "build-linux" "no-AI gate (Linux)" "cargo test" "epubcheck"; do
+      "build-linux" "no-AI gate (Linux)" "build-arch" "no-AI gate (Arch)" "cargo test" "epubcheck"; do
       [ "$(f_id "$id")" = "${h0[$id]}" ] || { fail "$id files" "changed by an unrelated file in target/"; bad=1; }
     done
     rm -f "$f_root/flavours/debug/kalem-test-binary"
@@ -2804,6 +2838,7 @@ FILES
   st_same "playwright burn-in" "playwright e2e"
   st_same "no-AI gate" "no-AI dist"
   st_same "no-AI gate (Linux)" "no-AI dist"
+  st_same "no-AI gate (Arch)" "no-AI dist"
   st_same "step inputs self-test" "update config"
   st_same "timing tests (JS)" "vitest"
 
@@ -3385,7 +3420,7 @@ RUNNER
   # every known step maps to a proven set, with non-empty inputs
   reps=("sync legibility" "cargo fmt --check" "cargo clippy" "cargo clippy (Android)" "android gradle" "no openssl" "no-AI deps" "cargo test" "cargo test (publish)" "cargo test (sync)" "update config" "svelte-check" "e2e typecheck"
     "vitest" "i18n lint" "names dataset" "timing tests (Rust: core)" "timing tests (Rust: sync)" "exe + setup exist" "epubcheck"
-    "playwright e2e" "web build" "bundle" "no-AI dist" "build-win" "build-linux" "xbuild-spike"
+    "playwright e2e" "web build" "bundle" "no-AI dist" "build-win" "build-linux" "build-arch" "xbuild-spike"
     "sans-IO sync" "sync wasm32" "no-sync deps" "staging build order")
   unmapped=0
   for s in "${ALL_STEPS[@]}"; do
@@ -3811,7 +3846,7 @@ run_quick_checks() {
     ["cargo fmt --check"]="bash -c 'cd src-tauri && cargo fmt --all --check -- --color never'"
     ["sync legibility"]="python3 scripts/check-sync-legibility.py"
     ["comment ratchet"]="bash -c 'python3 scripts/check-comments.py --self-test && python3 scripts/check-comments.py'"
-    ["update config"]="bash -c 'bun scripts/check-update-config.ts --self-test && bun scripts/check-update-config.ts && bun scripts/check-android-config.ts && bun scripts/check-noai.ts --staging-self-test && bun scripts/release.ts --staging-self-test'"
+    ["update config"]="bash -c 'bun scripts/check-update-config.ts --self-test && bun scripts/check-update-config.ts && bun scripts/check-android-config.ts && bun scripts/arch-version.ts && bun scripts/check-noai.ts --staging-self-test && bun scripts/release.ts --staging-self-test'"
     ["i18n lint"]="bash -c 'bun x vitest run --config scripts/vitest.config.ts && bun scripts/lint-i18n.ts'"
     ["names dataset"]="bun scripts/check-names.ts"
     ["dead code"]="bash scripts/check-dead-code.sh"
@@ -3830,7 +3865,7 @@ run_quick_checks() {
     step "cargo fmt --check"   bash -c 'cd src-tauri && cargo fmt --all --check -- --color never'
     step "sync legibility"     python3 scripts/check-sync-legibility.py
     step "comment ratchet"     bash -c 'python3 scripts/check-comments.py --self-test && python3 scripts/check-comments.py'
-    step "update config"       bash -c 'bun scripts/check-update-config.ts --self-test && bun scripts/check-update-config.ts && bun scripts/check-android-config.ts && bun scripts/check-noai.ts --staging-self-test && bun scripts/release.ts --staging-self-test'
+    step "update config"       bash -c 'bun scripts/check-update-config.ts --self-test && bun scripts/check-update-config.ts && bun scripts/check-android-config.ts && bun scripts/arch-version.ts && bun scripts/check-noai.ts --staging-self-test && bun scripts/release.ts --staging-self-test'
     step "i18n lint"           bash -c 'bun x vitest run --config scripts/vitest.config.ts && bun scripts/lint-i18n.ts'
     step "names dataset"       bun scripts/check-names.ts
     step "dead code"           bash scripts/check-dead-code.sh
@@ -4309,7 +4344,7 @@ no_sync_deps() {
     done
   done
   local hits grep_rc
-  local -a build_scripts=(scripts/build-win.sh scripts/build-stub-win.sh scripts/build-linux.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts)
+  local -a build_scripts=(scripts/build-win.sh scripts/build-stub-win.sh scripts/build-linux.sh scripts/build-arch.sh scripts/build-mac.sh scripts/build-android.sh scripts/release.ts)
   grep_rc=0
   hits=$(grep -rnE -- "(--features|-f|-F)[\"', =]*[^#]*\\b(test-hooks|sync-test-hooks)\\b|--all-features" "${build_scripts[@]}" 2>&1) || grep_rc=$?
   if [ "$grep_rc" = 0 ]; then
@@ -4968,12 +5003,19 @@ run_post_window_a() {
         step "build-linux"         remote_build_dispatch "build-linux" "${build_local_key["build-linux"]}" \
           scripts/build-linux.sh --flavour both
         step "no-AI gate (Linux)"  bun scripts/check-noai.ts --linux
+        if [ "$(uname -m)" = x86_64 ] && command -v makepkg >/dev/null 2>&1 && command -v bsdtar >/dev/null 2>&1; then
+          step "build-arch"        scripts/build-arch.sh --flavour both
+          step "no-AI gate (Arch)" bun scripts/check-noai.ts --arch
+        else
+          skip "build-arch"        "Arch x86_64 host only (no makepkg/bsdtar)"
+          skip "no-AI gate (Arch)" "Arch x86_64 host only (no makepkg/bsdtar)"
+        fi
         step "staging build order" remote_build_dispatch "staging build order" "${build_local_key["staging build order"]}" \
           scripts/build-staging.sh --order-test
         step "xbuild-spike"        remote_build_dispatch "xbuild-spike" "${build_local_key["xbuild-spike"]}" \
           bash -c 'cd crates/xbuild-spike && cargo test && cargo xwin build --release --target x86_64-pc-windows-msvc'
       else
-        for s in "build-linux" "no-AI gate (Linux)" "xbuild-spike" "staging build order"; do skip "$s" "release only"; done
+        for s in "build-linux" "no-AI gate (Linux)" "build-arch" "no-AI gate (Arch)" "xbuild-spike" "staging build order"; do skip "$s" "release only"; done
       fi
       remote_session_end
     fi
@@ -5224,7 +5266,7 @@ run_post_window_a() {
 
   skip "playwright e2e review" "release only"
   skip "playwright perf" "release only"
-  for s in "build-linux" "no-AI gate (Linux)" "xbuild-spike" "staging build order"; do skip "$s" "release only"; done
+  for s in "build-linux" "no-AI gate (Linux)" "build-arch" "no-AI gate (Arch)" "xbuild-spike" "staging build order"; do skip "$s" "release only"; done
   remote_session_end
 }
 run_post_window_a

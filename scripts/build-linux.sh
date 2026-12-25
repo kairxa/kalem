@@ -14,6 +14,22 @@ while [ $# -gt 0 ]; do
 done
 case "$flavour" in plain|ai|both) ;; *) echo "--flavour must be plain, ai or both" >&2; exit 2 ;; esac
 [ "$(uname -m)" = x86_64 ] || { echo "build-linux.sh builds x86_64 only (this is $(uname -m))" >&2; exit 2; }
+if [ "${KALEM_ALLOW_NON_DEBIAN_DEB:-0}" != 1 ]; then
+  os_id=""
+  os_like=""
+  if [ -r /etc/os-release ]; then
+    os_id=$(sed -n 's/^ID=//p' /etc/os-release | head -n 1 | tr -d "\"'\r")
+    os_like=$(sed -n 's/^ID_LIKE=//p' /etc/os-release | head -n 1 | tr -d "\"'\r")
+  fi
+  case " $os_id $os_like " in
+    *" debian "*|*" ubuntu "*) ;;
+    *)
+      echo "build-linux.sh builds .deb packages for Ubuntu 24.04+ / Debian 13+ and refuses to run on '${os_id:-unknown}' (glibc mismatch)." >&2
+      echo "Use scripts/build-arch.sh on Arch/Omarchy, build .deb on an Ubuntu/Debian host or remote build runner, or set KALEM_ALLOW_NON_DEBIAN_DEB=1 to override." >&2
+      exit 2
+      ;;
+  esac
+fi
 
 out=src-tauri/target/release
 version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' src-tauri/tauri.conf.json)

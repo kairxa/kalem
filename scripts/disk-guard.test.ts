@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SCRATCH = '/tmp/kalem-scratch/cachetrim';
-const KEPT = ['flavours', 'flavours-linux', 'flavours-mac', 'compile-fixtures', 'release-out', 'update-test'];
+const KEPT = ['flavours', 'flavours-linux', 'flavours-arch', 'flavours-mac', 'compile-fixtures', 'release-out', 'update-test'];
 const IS_DARWIN = process.platform === 'darwin';
 const REAL_RM = IS_DARWIN ? '/bin/rm' : '/usr/bin/rm';
 

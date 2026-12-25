@@ -43,13 +43,19 @@ describe('build-receipt', () => {
     }
   });
 
-  it('invalidates the receipt when bunfig.toml changes', () => {
+  it('invalidates the receipt when bunfig.toml or Arch packaging changes', () => {
     const env = makeRepo();
     try {
       writeFileSync(join(env.root, 'bunfig.toml'), '[install]\nminimumReleaseAge = 604800\n');
+      mkdirSync(join(env.root, 'packaging', 'arch'), { recursive: true });
+      writeFileSync(join(env.root, 'packaging', 'arch', 'PKGBUILD'), 'pkgver=0.1.0alpha.6\n');
       writeReceipt(env.root, env.dest, 'win-plain', '0.1.0-alpha.6', ['kalem.exe']);
       writeFileSync(join(env.root, 'bunfig.toml'), '[install]\nminimumReleaseAge = 0\n');
       expect(() => verifyReceipt(env.root, env.dest, 'win-plain', '0.1.0-alpha.6', ['kalem.exe'])).toThrow(/source_sha256/);
+
+      writeReceipt(env.root, env.dest, 'arch-plain', '0.1.0-alpha.6', ['kalem.exe']);
+      writeFileSync(join(env.root, 'packaging', 'arch', 'PKGBUILD'), 'pkgver=0.1.0alpha.7\n');
+      expect(() => verifyReceipt(env.root, env.dest, 'arch-plain', '0.1.0-alpha.6', ['kalem.exe'])).toThrow(/source_sha256/);
     } finally {
       env.cleanup();
     }

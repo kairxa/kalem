@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises';
 
 import { androidVersionCode } from './android-version';
 import { RECEIPT_NAME, sourceSha256, verifyReceiptBytes } from './build-receipt';
-import { AI_ENDPOINT, CHANNEL, debName, manifestName, PLAIN_ENDPOINT, setupName, verifyMinisign, WIN_DEST } from './release';
+import { AI_ENDPOINT, archPkgName, CHANNEL, debName, manifestName, PLAIN_ENDPOINT, setupName, verifyMinisign, WIN_DEST } from './release';
 
 const BASE = 'https://dl.kalem.ink';
 const STAGING_HOST = ['sync-staging', 'kalem.ink'].join('.');
@@ -33,6 +33,7 @@ const STUBS = ['kalem-installer.exe', 'kalem-ai-installer.exe'] as const;
 const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 const ZIP_EOCD = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
 const ZIP_CDH = Buffer.from([0x50, 0x4b, 0x01, 0x02]);
+const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
 const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?$/;
 
 export interface Step {
@@ -50,6 +51,7 @@ export interface CheckHooks {
 export function contentType(name: string): string {
   if (name.endsWith('.exe')) return 'application/octet-stream';
   if (name.endsWith('.deb')) return 'application/vnd.debian.binary-package';
+  if (name.endsWith('.pkg.tar.zst')) return 'application/zstd';
   if (name.endsWith('.apk')) return 'application/vnd.android.package-archive';
   if (name === 'SHA256SUMS' || name.endsWith('.sig') || name.endsWith('.txt') || name.endsWith('.md')) {
     return 'text/plain; charset=utf-8';
@@ -267,13 +269,15 @@ function allowedArtifactNames(version: string): Set<string> {
     `${setupName('ai', version)}.sig`,
     debName('plain', version),
     debName('ai', version),
+    archPkgName('plain', version),
+    archPkgName('ai', version),
     `kalem_${version}_arm64.apk`,
     ...STUBS,
   ]);
 }
 
 function isBinaryArtifact(name: string): boolean {
-  return name.endsWith('.deb') || name.endsWith('_x64-setup.exe') || name.endsWith('.apk') || (STUBS as readonly string[]).includes(name);
+  return name.endsWith('.deb') || name.endsWith('.pkg.tar.zst') || name.endsWith('_x64-setup.exe') || name.endsWith('.apk') || (STUBS as readonly string[]).includes(name);
 }
 
 export function check(dir: string, realPubkey: string, testPubkeys: string[], hooks?: CheckHooks): string {
@@ -327,6 +331,10 @@ export function check(dir: string, realPubkey: string, testPubkeys: string[], ho
     if (name.endsWith('.deb')) {
       if (!readFileSync(join(dir, name)).subarray(0, 8).equals(Buffer.from('!<arch>\n'))) {
         throw new Error(`${name} is not a .deb`);
+      }
+    } else if (name.endsWith('.pkg.tar.zst')) {
+      if (!readFileSync(join(dir, name)).subarray(0, 4).equals(ZSTD_MAGIC)) {
+        throw new Error(`${name} is not a .pkg.tar.zst`);
       }
     } else if (name.endsWith('.apk')) {
       const apkPath = join(dir, name);
