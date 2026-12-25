@@ -106,7 +106,7 @@ libc = "=0.2.191"
 # effects" setting (HKCU …\Themes\Personalize EnableTransparency, read only).
 # Storyboard M2 uses Win32_Storage_FileSystem for handle-based reparse-point checks.
 [target.'cfg(windows)'.dependencies]
-windows-version = "=0.1.7"
+windows-version = "=0.101.0"
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_UI_Input_KeyboardAndMouse"] }
 
 [dev-dependencies]
