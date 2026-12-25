@@ -44,7 +44,7 @@ roxmltree = "=0.21.1"
 encoding_rs = "=0.8.42"
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "blocking", "system-proxy"] }
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
-ml-kem = { version = "=0.3.4", features = ["zeroize"] }
+ml-kem = { version = "=0.3.7", features = ["zeroize"] }
 zeroize = "=1.9.1"
 dom_smoothie = "=0.18.2"
 semver = "=1.0.28"
