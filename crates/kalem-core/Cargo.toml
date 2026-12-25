@@ -32,7 +32,7 @@ fontdb = "=0.24.0"
 aho-corasick = "=1.1.5"
 comrak = { version = "=0.57.0", default-features = false }
 docx-rs = "=0.4.22"
-zip = { version = "=8.6.0", default-features = false, features = ["deflate"] }
+zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 typst = "=0.15.1"
 typst-layout = "=0.15.1"
 typst-pdf = "=0.15.1"
