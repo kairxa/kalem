@@ -5160,11 +5160,11 @@ dependencies = [
 
 [[package]]
 name = "windows-version"
-version = "0.1.7"
+version = "0.101.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e4060a1da109b9d0326b7262c8e12c84df67cc0dbc9e33cf49e01ccc2eb63631"
+checksum = "c8d861d7568bdca5d67bd1ab90c74ab2ebd8165a0353e25608b2b0b05e180762"
 dependencies = [
- "windows-link 0.2.1",
+ "windows-link 0.101.0",
 ]
 
 [[package]]
