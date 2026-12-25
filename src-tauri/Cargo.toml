@@ -46,26 +46,26 @@ required-features = ["ai"]
 
 [build-dependencies]
 tauri-build = { version = "=2.7.4", features = [] }
-tauri-utils = "=2.10.2"
+tauri-utils = "=2.10.4"
 serde_json = "=1.0.157"
 json-patch = "=4.2.0"
 
 [dependencies]
 kalem-core = { path = "../crates/kalem-core" }
 tauri = { version = "=2.12.5", features = [] }
-tauri-plugin-dialog = "=2.8.3"
-tauri-plugin-store = "=2.5.0"
+tauri-plugin-dialog = "=2.8.4"
+tauri-plugin-store = "=2.5.1"
 serde_json = "=1.0.157"
-blake3 = "=1.8.7"
-rand = "=0.10.3"
-chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
-regex = "=1.13.1"
+blake3 = "=1.8.9"
+rand = "=0.10.5"
+chrono = { version = "=0.4.46", default-features = false, features = ["clock", "std"] }
+regex = "=1.13.2"
 git2 = { version = "=0.21.0", default-features = false, features = ["vendored-libgit2"] }
 fontdb = "=0.24.0"
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
 base64 = "=0.22.1"
 window-vibrancy = "=0.8.1"
-zeroize = "=1.9.1"
+zeroize = "=1.9.2"
 semver = "=1.0.28"
 url = "=2.5.9"
 
@@ -89,12 +89,12 @@ ndk-context = "=0.1.1"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-window-state = "=2.5.0"
-tauri-plugin-single-instance = "=2.5.4"
+tauri-plugin-single-instance = "=2.5.5"
 # M10: the signed updater, both flavours (not an AI dependency). MIT OR Apache-2.0. No default
 # features (they pull a second `zip`); `rustls-tls` = reqwest's rustls-no-provider, the same ring
 # provider as web clips (no aws-lc, no OpenSSL). Only Rust goes online: the webview gets no
 # `updater:*` permission. Its one new crate is minisign-verify (MIT, no dependencies).
-tauri-plugin-updater = { version = "=2.13.3", default-features = false, features = ["rustls-tls"] }
+tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls"] }
 
 # Unix syscalls: O_NOFOLLOW/O_NONBLOCK regular-file opening for Storyboard roughs,
 # plus Sync per-thread I/O priority on Linux/64-bit Android and CLOCK_BOOTTIME on Android.

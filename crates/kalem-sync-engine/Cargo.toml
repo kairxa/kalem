@@ -55,14 +55,14 @@ tomb-proof-for-tests = []
 # (scripts/check-m1.sh › sans-IO sync).
 kalem-sync-crypto = { path = "../kalem-sync-crypto" }
 # Object IDs and the salt (already Kalem's hash). Dual MIT/Apache-2.0/CC0.
-blake3 = "=1.8.7"
+blake3 = "=1.8.9"
 # Clearing secrets from memory (already in the graph through rustls). Apache-2.0 OR MIT.
-zeroize = "=1.9.1"
+zeroize = "=1.9.2"
 # Envelope compression (E1). MIT.
 miniz_oxide = "=0.9.1"
 # E1 hashes multipart objects with it (CONTRACT §4.2). (hmac, declared ahead for
 # E5's S3 SigV4, was removed 2026-11-20 when own storage was deferred.) MIT OR Apache-2.0.
-sha2 = "=0.11.1"
+sha2 = "=0.11.3"
 # Strict JSON for the state file, object meta (`meta.rs`), hosted replies
 # (`hosted/`), and History records: `raw_value` lets a field check compare a token's bytes instead of its
 # float value. The envelope's meta check moved to kalem-sync-crypto with
@@ -73,7 +73,7 @@ serde_json = { version = "=1.0.157", features = ["raw_value"] }
 # `SerializeMap`, and `Serializer`. The visitor-based meta check moved to
 # kalem-sync-crypto. The app's own version, so the lock gains only an edge.
 # MIT OR Apache-2.0.
-serde = "=1.0.229"
+serde = "=1.0.230"
 
 [dev-dependencies]
 # Engine unit tests compile the simulator even without the sim feature.

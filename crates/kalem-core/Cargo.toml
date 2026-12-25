@@ -14,20 +14,20 @@ test-hooks = ["dep:tempfile"]
 
 [dependencies]
 ts-rs = { version = "=12.0.1", features = ["serde-json-impl", "no-serde-warnings"] }
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 serde-saphyr = "=1.3.0"
 notify = "=8.2.0"
 notify-debouncer-full = "=0.7.0"
-blake3 = "=1.8.7"
-rand = "=0.10.3"
+blake3 = "=1.8.9"
+rand = "=0.10.5"
 unicode-normalization = "=0.1.26"
-unicode-segmentation = "=1.13.3"
-chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
+unicode-segmentation = "=1.14.0"
+chrono = { version = "=0.4.46", default-features = false, features = ["clock", "std"] }
 thiserror = "=2.0.21"
-regex = "=1.13.1"
+regex = "=1.13.2"
 git2 = { version = "=0.21.0", default-features = false, features = ["vendored-libgit2"] }
-similar = "=3.2.0"
+similar = "=3.3.0"
 fontdb = "=0.24.0"
 aho-corasick = "=1.1.5"
 comrak = { version = "=0.57.0", default-features = false }
@@ -40,23 +40,23 @@ typst-kit = { version = "=0.15.1", default-features = false, features = ["scan-f
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
 tiny-skia = "=0.12.0"
 base64 = "=0.22.1"
-roxmltree = "=0.21.1"
-encoding_rs = "=0.8.42"
+roxmltree = "=0.21.3"
+encoding_rs = "=0.8.44"
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "blocking", "system-proxy"] }
-rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
-ml-kem = { version = "=0.3.4", features = ["zeroize"] }
-zeroize = "=1.9.1"
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+ml-kem = { version = "=0.3.7", features = ["zeroize"] }
+zeroize = "=1.9.2"
 dom_smoothie = "=0.18.2"
 semver = "=1.0.28"
 url = "=2.5.9"
-minisign-verify = "=0.3.0"
+minisign-verify = "=0.3.2"
 tokio = { version = "=1.54.2", default-features = false, features = ["rt"] }
 icu_calendar = { version = "=2.3.0", default-features = false, features = ["compiled_data"] }
 kalem-sync-engine = { path = "../kalem-sync-engine", optional = true }
 tempfile = { version = "=3.27.0", optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
-webpki-roots = "=1.0.11"
+webpki-roots = "=1.0.12"
 
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.191"
