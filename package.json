@@ -48,7 +48,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "svelte": "5.57.2",
     "svelte-check": "4.7.7",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.0.5"
   }
