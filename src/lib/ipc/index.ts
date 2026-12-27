@@ -55,6 +55,7 @@ import type { SearchQuery } from './types/SearchQuery';
 import type { SearchResults } from './types/SearchResults';
 import type { StatsSeries } from './types/StatsSeries';
 import type { SystemFont } from './types/SystemFont';
+import type { ImportedFont } from './types/ImportedFont';
 import type { Version } from './types/Version';
 import type { VersionDoc } from './types/VersionDoc';
 import type { Alias } from './types/Alias';
@@ -210,6 +211,7 @@ export type { DocChange } from './types/DocChange';
 export type { SearchHit } from './types/SearchHit';
 export type { SearchScope } from './types/SearchScope';
 export type { SystemFont } from './types/SystemFont';
+export type { ImportedFont } from './types/ImportedFont';
 export type { VersionKind } from './types/VersionKind';
 export type { AliasCase } from './types/AliasCase';
 export type { Commonness } from './types/Commonness';
@@ -414,6 +416,7 @@ function redactError(error: unknown): unknown {
 }
 
 function redactResult(cmd: string, result: unknown): unknown {
+  if (cmd === 'font_read') return REDACTED;
   if (cmd === 'sync_kit' || cmd === 'sync_passphrase' || cmd === 'sync_most_synced' || isQuoteCardCmd(cmd)) return REDACTED;
   if (!result) return result;
   if (cmd === 'sync_books') {
@@ -468,7 +471,7 @@ function redactResult(cmd: string, result: unknown): unknown {
 
 function logIpc(entry: IpcLogEntry): void {
   if (!import.meta.env.DEV && import.meta.env.MODE !== 'mock') return;
-  entry.args = redact(entry.cmd, entry.args as Record<string, unknown> | undefined);
+  entry.args = entry.cmd === 'font_import' ? { data: REDACTED } : redact(entry.cmd, entry.args as Record<string, unknown> | undefined);
   entry.result = redactResult(entry.cmd, entry.result);
   if ((entry.cmd.startsWith('sync_') || isQuoteCardCmd(entry.cmd)) && entry.error !== undefined) entry.error = redactError(entry.error);
   const log = (window.__kalemIpcLog ??= []);
@@ -579,6 +582,10 @@ export const ipc = {
     call<ConflictCompare>('conflict_discard', { instance, id, revision, resolution }),
 
   fontsList: () => call<SystemFont[]>('fonts_list'),
+  importedFontsList: () => call<ImportedFont[]>('imported_fonts_list'),
+  fontImport: (data: string) => call<ImportedFont>('font_import', { data }),
+  fontRead: (id: string) => call<string>('font_read', { id }),
+  fontRemove: (id: string) => call<void>('font_remove', { id }),
 
   codexList: () => call<CodexEntry[]>('codex_list'),
   codexCreate: (kind: CodexKind, customKind: string | null, title: string, aliases: Alias[], template: string | null) =>

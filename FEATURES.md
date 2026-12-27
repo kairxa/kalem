@@ -30,7 +30,7 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
   - a one-time hint for new writers.
 - **Smart dashes:** `--` becomes an em dash (—). Ctrl+Z gives `--` back, and Markdown's own dashes are left alone. It can be turned off.
 - **Paragraphs:** Enter makes a new paragraph. Two styles: spaced, or book (first-line indent, no gap).
-- **Typography settings:** bundled fonts (Literata, IBM Plex Sans, IBM Plex Mono, Atkinson Hyperlegible) or any installed font; text size, line spacing, and column width.
+- **Typography settings:** bundled fonts (Literata, IBM Plex Sans, IBM Plex Mono, Atkinson Hyperlegible) or any installed desktop font; import a single TTF/OTF locally on desktop and Android; text size, line spacing, and column width.
 - Labels and status (To Do · Draft · Revised · Done, editable per project).
 - Word targets for the project and the session. Words or characters, and "session" means since opening or since midnight.
 - Focus mode.

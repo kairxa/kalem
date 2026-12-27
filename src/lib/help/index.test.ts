@@ -18,8 +18,8 @@ describe('searchHelp', () => {
   });
 
   it('matches words in the question, case-insensitively ("bold" is the formatting topic)', () => {
-    expect(slugs(searchHelp(entries, 'bold', 'en'))).toEqual(['make-text-bold', 'make-heading', 'hide-marks']);
-    expect(slugs(searchHelp(entries, 'BOLD', 'en'))).toEqual(['make-text-bold', 'make-heading', 'hide-marks']);
+    expect(slugs(searchHelp(entries, 'bold', 'en'))).toEqual(['import-writing-font', 'make-text-bold', 'make-heading', 'hide-marks']);
+    expect(slugs(searchHelp(entries, 'BOLD', 'en'))).toEqual(['import-writing-font', 'make-text-bold', 'make-heading', 'hide-marks']);
   });
 
   it('matches the answer and the "where" too', () => {
@@ -39,7 +39,7 @@ describe('searchHelp', () => {
   });
 
   it('matches the topic name ("tebal" is the Indonesian formatting topic)', () => {
-    expect(slugs(searchHelp(entries, 'tebal', 'id'))).toEqual(['make-text-bold', 'make-heading', 'hide-marks']);
+    expect(slugs(searchHelp(entries, 'tebal', 'id'))).toEqual(['import-writing-font', 'make-text-bold', 'make-heading', 'hide-marks']);
   });
 
   it('keeps "*" so "**" still finds the marks entry', () => {
@@ -69,9 +69,9 @@ describe('searchHelp', () => {
 });
 
 describe('the bundled entries', () => {
-  it('are 41, with unique slugs and topics 1–12', () => {
-    expect(entries).toHaveLength(41);
-    expect(new Set(entries.map((e) => e.slug)).size).toBe(41);
+  it('are 42, with unique slugs and topics 1–12', () => {
+    expect(entries).toHaveLength(42);
+    expect(new Set(entries.map((e) => e.slug)).size).toBe(42);
     for (const e of entries) expect(e.topic).toBeGreaterThanOrEqual(1);
     for (const e of entries) expect(e.topic).toBeLessThanOrEqual(12);
   });

@@ -26,7 +26,7 @@ const NOT_THEME_IDS = ['auto', 'system', 'dark', 'light'];
 const LEGACY_THEMES: Record<string, string> = { dark: 'utsuwa-dark', light: 'utsuwa-light' };
 const isThemeId = (v: unknown): v is string => typeof v === 'string' && THEME_ID.test(v) && !NOT_THEME_IDS.includes(v);
 export type ParagraphStyle = 'spaced' | 'book';
-export type EditorFont = 'literata' | 'plex-sans' | 'plex-mono' | 'atkinson' | `system:${string}`;
+export type EditorFont = 'literata' | 'plex-sans' | 'plex-mono' | 'atkinson' | `system:${string}` | `custom:${string}`;
 const BUNDLED_FONTS = ['literata', 'plex-sans', 'plex-mono', 'atkinson'] as const;
 
 export const TYPE_RANGES = {
@@ -164,7 +164,7 @@ const isBoardViews = (v: unknown): v is BoardViews =>
   isRecord(v) && Object.values(v).every((m) => isRecord(m) && Object.values(m).every((x) => x === 'corkboard' || x === 'outliner'));
 const inRange = (r: { min: number; max: number }) => (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= r.min && v <= r.max;
 const isEditorFont = (v: unknown): v is EditorFont =>
-  typeof v === 'string' && ((BUNDLED_FONTS as readonly string[]).includes(v) || /^system:\S.{0,199}$/s.test(v));
+  typeof v === 'string' && ((BUNDLED_FONTS as readonly string[]).includes(v) || /^system:\S.{0,199}$/s.test(v) || /^custom:[0-9a-f]{64}$/.test(v));
 const isColumns = (v: unknown): v is OutlinerColumns =>
   isRecord(v) && Object.values(v).every((cols) => Array.isArray(cols) && cols.every((c) => typeof c === 'string'));
 const isLastScenes = (v: unknown): v is LastScenes =>

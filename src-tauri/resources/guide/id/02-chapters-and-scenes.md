@@ -11,3 +11,5 @@ Untuk mengganti judul, klik judulnya di halaman (atau tekan F2), atau buka menun
 Salah hapus? Klik Urungkan di notifikasi saat itu juga, atau buka Sampah di bagian bawah Daftar Isi lalu pilih Pulihkan. Sampah menyimpan semuanya sampai kamu memilih Kosongkan Sampah atau Hapus permanen, dan Riwayat pun biasanya masih menyimpan salinannya.
 
 Bagian ini boleh kamu lewati sampai kamu butuh.
+
+Di Pengaturan › Menulis, pilih Impor fon untuk memakai TTF atau OTF sendiri (maks. 8 MiB). Fon hanya ada di perangkat ini dan hanya mengubah prosa; tebal dan miring dibuat secara sintetis. Kompilasi memakai fon tersendiri. Pilih fon, lalu Hapus salinan impor untuk menghapus salinannya tanpa mengubah file asli.

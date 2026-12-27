@@ -26,6 +26,7 @@ const settle = async () => {
 beforeEach(() => {
   resetTypographyState();
   fontsList = vi.spyOn(ipc, 'fontsList').mockResolvedValue(FONTS);
+  vi.spyOn(ipc, 'importedFontsList').mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -76,6 +77,29 @@ describe('font picker', () => {
     expect((option('system:DejaVu Sans').querySelector('.face') as HTMLElement).style.fontFamily).toContain('"DejaVu Sans"');
     expect(option('system:DejaVu Sans Mono').textContent).toContain('Monospace');
     expect(option('system:DejaVu Sans').textContent).not.toContain('Monospace');
+  });
+
+  it('lists imported fonts without scanning their bytes and removes only the selected copy', async () => {
+    const id = 'a'.repeat(64);
+    vi.mocked(ipc.importedFontsList).mockResolvedValue([{ id, family: 'Test face' }]);
+    const read = vi.spyOn(ipc, 'fontRead').mockRejectedValue(new Error('missing'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const remove = vi.spyOn(ipc, 'fontRemove').mockResolvedValue(undefined);
+    render(WritingSettings);
+    await settle();
+    await openList();
+    expect(option(`custom:${id}`).textContent).toContain('Test face');
+    expect(read).not.toHaveBeenCalled();
+    await fireEvent.click(option(`custom:${id}`));
+    expect(settings.editorFont).toBe(`custom:${id}`);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledWith(id));
+    await vi.waitFor(() =>
+     expect(screen.getByTestId('settings-font-missing')).toBeTruthy()
+    );
+    vi.mocked(ipc.importedFontsList).mockResolvedValue([]);
+    await fireEvent.click(screen.getByTestId('settings-font-remove'));
+    await vi.waitFor(() => expect(settings.editorFont).toBe('literata'));
+    expect(remove).toHaveBeenCalledWith(id);
   });
 
   it('a click chooses, applies live and closes; in the search box the arrows move, Enter chooses, Esc closes the list only', async () => {

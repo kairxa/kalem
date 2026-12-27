@@ -7,9 +7,9 @@ use crate::core::project::Project;
 use crate::core::project::format::{KALEM_DIR, PROJECT_FILE};
 use crate::core::{Error, Result};
 
-const BASE_GUIDE_VERSION: u32 = 28;
+const BASE_GUIDE_VERSION: u32 = 29;
 pub const GUIDE_VERSION: u32 = BASE_GUIDE_VERSION + if cfg!(feature = "sync") { 14 } else { 0 };
-const ANDROID_GUIDE_VERSION: u32 = 25;
+const ANDROID_GUIDE_VERSION: u32 = 26;
 
 fn guide_stamp(android: bool, version: u32, android_version: u32) -> String {
     let suffix = if cfg!(feature = "publish") && !android {

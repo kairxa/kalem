@@ -139,6 +139,22 @@
   }
  },
  {
+  "slug": "import-writing-font",
+  "topic": 2,
+  "en": {
+   "q": "How do I use my own writing font?",
+   "a": "In Settings › Writing, choose Import font and select a single TTF or OTF file (up to 8 MiB). The imported face is selected for prose only; bold and italic are synthesized. To remove its device-local copy, select it and choose Remove imported copy. The original file is not changed. Import it again on another device; Compile uses its own fonts.",
+   "where": "Settings › Writing",
+   "keys": ""
+  },
+  "id": {
+   "q": "Bagaimana cara memakai fon menulis sendiri?",
+   "a": "Di Pengaturan › Menulis, pilih Impor fon dan pilih satu file TTF atau OTF (maks. 8 MiB). Fon ini hanya digunakan untuk prosa; tebal dan miring dibuat secara sintetis. Untuk menghapus salinan lokal, pilih fon tersebut lalu Hapus salinan impor. File asli tidak diubah. Impor ulang di perangkat lain; Kompilasi memakai fon tersendiri.",
+   "where": "Pengaturan › Menulis",
+   "keys": ""
+  }
+ },
+ {
   "slug": "new-scene",
   "topic": 2,
   "show": "contents-new",

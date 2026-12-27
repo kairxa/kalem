@@ -493,7 +493,7 @@ The UI never says git, commit, tag or branch: it says **History**, **checkpoint*
 
 ### Fonts (P1; ARCHITECTURE §14 #17)
 
-`fonts_list()` lists the installed font families (Rust `fontdb`: the OS font folders, incl. per-user fonts on Windows; on Linux fontconfig's configured dirs), one entry per family name (case-insensitive), sorted case-insensitively, blank and hidden (`.`-prefixed) names dropped. `monospace` is true when every face of the family is fixed-width. Scanned once per run on a blocking thread and cached; never fails for "no fonts" (`[]`). The chosen editor font is a per-device app setting (`settings.json` › `editorFont`: `literata` | `plex-sans` | `plex-mono` | `atkinson` | `system:<family>`), never stored in the project; a `system:` family missing from this list falls back to Literata (display only, the setting is kept).
+`fonts_list()` lists the installed font families (Rust `fontdb`: the OS font folders, incl. per-user fonts on Windows; on Linux fontconfig's configured dirs), one entry per family name (case-insensitive), sorted case-insensitively, blank and hidden (`.`-prefixed) names dropped. `monospace` is true when every face of the family is fixed-width. Scanned once per run on a blocking thread and cached; never fails for "no fonts" (`[]`). The chosen editor font is a per-device app setting (`settings.json` › `editorFont`: `literata` | `plex-sans` | `plex-mono` | `atkinson` | `system:<family>` | `custom:<digest>`), never stored in the project; a `system:` family missing from this list falls back to Literata (display only, the setting is kept).
 
 ### Paragraphs on disk (P1; ARCHITECTURE §14 #14)
 
@@ -1284,6 +1284,10 @@ Kalem Sync records `owner` and `cause` on the sidecar from the producer or the s
 | Command | Wrapper | Args | Returns | Notes / errors |
 |---|---|---|---|---|
 | `fonts_list` | `fontsList()` | — | `SystemFont[]` | § Fonts. Needs no project. `io` only if the scan thread panicked |
+| `imported_fonts_list` | `importedFontsList()` | — | `ImportedFont[]` | Device-local font copies; no project |
+| `font_import` | `fontImport(data)` | base64 TTF or OTF | `ImportedFont` | Validates and copies one font, at most 8 MiB; identical bytes deduplicate |
+| `font_read` | `fontRead(id)` | digest | base64 string | Reads one imported font only |
+| `font_remove` | `fontRemove(id)` | digest | — | Removes only the private imported copy |
 
 ### M4: Codex, mentions, templates
 
