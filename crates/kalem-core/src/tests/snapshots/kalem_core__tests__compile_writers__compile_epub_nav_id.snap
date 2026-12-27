@@ -1,5 +1,5 @@
 ---
-source: src/core/tests/compile_writers.rs
+source: crates/kalem-core/src/tests/compile_writers.rs
 expression: "entry(&files, \"OEBPS/nav.xhtml\")"
 ---
 <?xml version="1.0" encoding="UTF-8"?>
@@ -21,6 +21,15 @@ expression: "entry(&files, \"OEBPS/nav.xhtml\")"
 </ol></li>
 <li><a href="chapter-4.xhtml">Arrival</a></li>
 <li><a href="chapter-5.xhtml">Epilogue</a></li>
+</ol>
+</nav>
+<nav epub:type="landmarks" id="landmarks" hidden="">
+<h2>Penanda</h2>
+<ol>
+<li><a epub:type="titlepage" href="title.xhtml">Halaman Judul</a></li>
+<li><a epub:type="toc" href="nav.xhtml">Daftar Isi</a></li>
+<li><a epub:type="bodymatter" href="part-1.xhtml">Mulai Membaca</a></li>
+<li><a epub:type="endnotes" href="notes.xhtml">Catatan</a></li>
 </ol>
 </nav>
 </body>

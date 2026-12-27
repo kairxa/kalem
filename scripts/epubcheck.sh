@@ -60,7 +60,7 @@ for m in report.get("messages", []):
     if sev in ("FATAL", "ERROR", "WARNING"):
         loc = (m.get("locations") or [{}])[0]
         lines.append(f"  {sev:7} {m.get('ID', '?')}: {m.get('message', '')} ({loc.get('path', '')}:{loc.get('line', '')})")
-ok = count["FATAL"] == 0 and count["ERROR"] == 0
+ok = count["FATAL"] == 0 and count["ERROR"] == 0 and count["WARNING"] == 0
 print(f"{'PASS' if ok else 'FAIL'} {name}: {count['FATAL']} fatal, {count['ERROR']} errors, {count['WARNING']} warnings")
 print("\n".join(lines))
 sys.exit(0 if ok else 1)
@@ -113,7 +113,7 @@ fi
 
 if [ ${#files[@]} -eq 0 ]; then
   dir=${KALEM_COMPILE_FIXTURES_OUT:-src-tauri/target/compile-fixtures}
-  for name in en id en-marked id-marked; do
+  for name in en id en-marked id-marked en-store id-store; do
     [ -f "$dir/$name.epub" ] || { echo "FAIL: $dir/$name.epub is missing (cargo test's write_the_fixture_outputs writes it)"; exit 1; }
   done
   shopt -s nullglob

@@ -2,4 +2,4 @@
 import type { CompileFormat } from "./CompileFormat";
 import type { CompilePreset } from "./CompilePreset";
 
-export type CompileConfig = { author: string | null, last: CompileFormat | null, presets: Array<CompilePreset>, };
+export type CompileConfig = { author: string | null, last: CompileFormat | null, presets: Array<CompilePreset>, cover?: string, description?: string, series?: string, series_number?: string, };

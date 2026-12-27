@@ -1,5 +1,5 @@
 ---
-source: src/core/tests/compile_writers.rs
+source: crates/kalem-core/src/tests/compile_writers.rs
 expression: opf
 ---
 <?xml version="1.0" encoding="UTF-8"?>
@@ -28,6 +28,7 @@ expression: opf
   </manifest>
   <spine toc="ncx">
     <itemref idref="title"/>
+    <itemref idref="nav" linear="no"/>
     <itemref idref="part-1"/>
     <itemref idref="chapter-1"/>
     <itemref idref="chapter-2"/>
@@ -36,4 +37,10 @@ expression: opf
     <itemref idref="chapter-5"/>
     <itemref idref="notes"/>
   </spine>
+  <guide>
+    <reference type="title-page" title="Title Page" href="title.xhtml"/>
+    <reference type="toc" title="Contents" href="nav.xhtml"/>
+    <reference type="text" title="Beginning" href="part-1.xhtml"/>
+    <reference type="notes" title="Notes" href="notes.xhtml"/>
+  </guide>
 </package>

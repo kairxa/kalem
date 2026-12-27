@@ -152,6 +152,10 @@ fn markdown() {
         root: std::path::PathBuf::new(),
         suggestions: Default::default(),
         comments: Default::default(),
+        description: None,
+        series: None,
+        series_number: None,
+        cover: None,
     };
     let back = ir::build(&input, false, &mut |_, _| {});
     let Division::Chapter(c) = &back.divisions[0] else {
@@ -488,12 +492,22 @@ pub(super) fn validate_epub(bytes: &[u8]) -> Vec<(String, Vec<u8>, zip::Compress
         zip::CompressionMethod::Stored,
         "mimetype stored"
     );
-    let names: HashSet<&str> = files.iter().map(|(n, ..)| n.as_str()).collect();
+    let mut names: HashSet<&str> = HashSet::new();
+    for (n, ..) in &files {
+        assert!(names.insert(n.as_str()), "duplicate zip entry {n}");
+    }
     let container = entry(&files, "META-INF/container.xml");
+    xml(&container).unwrap();
     assert!(container.contains("full-path=\"OEBPS/content.opf\""));
+    let ncx = entry(&files, "OEBPS/toc.ncx");
+    xml(&ncx).unwrap();
     let opf = xml(&entry(&files, "OEBPS/content.opf")).unwrap();
     let mut manifest = HashMap::new();
+    let mut manifest_props = HashMap::new();
+    let mut seen_hrefs = HashSet::new();
     let mut spine = Vec::new();
+    let mut guide_hrefs = Vec::new();
+    let mut cover_meta: Option<String> = None;
     for (name, a) in &opf.elements {
         match name.as_str() {
             "item" => {
@@ -502,14 +516,46 @@ pub(super) fn validate_epub(bytes: &[u8]) -> Vec<(String, Vec<u8>, zip::Compress
                     "{}",
                     a["href"]
                 );
+                assert!(
+                    seen_hrefs.insert(a["href"].clone()),
+                    "duplicate manifest href {}",
+                    a["href"]
+                );
                 manifest.insert(a["id"].clone(), a["href"].clone());
+                if let Some(p) = a.get("properties") {
+                    manifest_props.insert(a["id"].clone(), p.clone());
+                }
             }
             "itemref" => spine.push(a["idref"].clone()),
+            "reference" => {
+                if let Some(h) = a.get("href") {
+                    guide_hrefs.push(h.clone());
+                }
+            }
+            "meta" if a.get("name").map(String::as_str) == Some("cover") => {
+                cover_meta = a.get("content").cloned();
+            }
             _ => {}
         }
     }
     for idref in &spine {
         assert!(manifest.contains_key(idref), "spine {idref}");
+    }
+    for href in &guide_hrefs {
+        let file = href.split('#').next().unwrap_or(href);
+        assert!(
+            seen_hrefs.contains(file),
+            "guide href {href} not in manifest"
+        );
+    }
+    if let Some(id) = cover_meta {
+        assert!(manifest.contains_key(&id), "cover meta id {id}");
+        assert!(
+            manifest_props
+                .get(&id)
+                .is_some_and(|p| p.split_whitespace().any(|tok| tok == "cover-image")),
+            "cover item {id} missing cover-image property"
+        );
     }
     let mut ids: HashMap<String, HashSet<String>> = HashMap::new();
     let mut links = Vec::new();
@@ -878,7 +924,44 @@ fn write_the_fixture_outputs() {
             std::fs::write(&path, &out.bytes).unwrap();
             assert!(out.bytes.len() > 200, "{}", path.display());
         }
+        let store_bytes = build_store_fixture_epub(lang, true);
+        validate_epub(&store_bytes);
+        std::fs::write(dir.join(format!("{lang}-store.epub")), &store_bytes).unwrap();
     }
+}
+
+fn store_fixture_project(
+    lang: &str,
+    extra_yaml: &str,
+) -> (
+    tempfile::TempDir,
+    std::path::PathBuf,
+    crate::project::Project,
+) {
+    let (t, root) = super::copy_fixture("compile");
+    let path = root.join("kalem.yaml");
+    let yaml = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("lang: en", &format!("lang: {lang}"));
+    std::fs::write(&path, format!("{yaml}{extra_yaml}")).unwrap();
+    let p = super::open(&root);
+    (t, root, p)
+}
+
+fn build_store_fixture_epub(lang: &str, front_matter: bool) -> Vec<u8> {
+    let extra = "logline: A quiet harbour holds one last ferry.\n\
+                 synopsis: Spoiler summary with the ending revealed.\n\
+                 series: Harbour Chronicles\n\
+                 series_number: 1.5\n\
+                 cover: _assets/lantern-307fe4b1130c.jpg\n";
+    let (_t, _root, p) = store_fixture_project(lang, extra);
+    let mut preset = export::default_preset(CompileFormat::Epub);
+    preset.front_matter = front_matter;
+    let input = p.compile_input(&preset).unwrap();
+    let mut book = ir::build(&input, preset.front_matter, &mut |_, _| {});
+    ir::load_images_for(&mut book, &crate::fs::StdFs, &input.root, true);
+    ir::load_cover(&mut book, &crate::fs::StdFs, &input.root);
+    epub::render(&book, &preset, MODIFIED).unwrap()
 }
 
 #[test]
@@ -901,6 +984,10 @@ fn control_characters_make_well_formed_files() {
         root: std::path::PathBuf::new(),
         suggestions: Default::default(),
         comments: Default::default(),
+        description: Some("Desc\u{1} & <tag>\u{c}here".into()),
+        series: Some("Ser\u{7}ies <1>".into()),
+        series_number: Some("2\u{1}.5".into()),
+        cover: None,
     };
     let book = ir::build(&input, true, &mut |_, _| {});
     let controls = |s: &str| {
@@ -930,6 +1017,11 @@ fn control_characters_make_well_formed_files() {
             "{format:?}"
         );
         assert!(all.contains("Ayu Lestari"), "{format:?}");
+        if format == CompileFormat::Epub {
+            assert!(all.contains("<dc:description>Desc &amp; &lt;tag&gt; here</dc:description>"));
+            assert!(all.contains("belongs-to-collection\" id=\"series\">Series &lt;1&gt;</meta>"));
+            assert!(all.contains("group-position\">2.5</meta>"));
+        }
     }
     let html = String::from_utf8(html::render(
         &book,
@@ -938,6 +1030,440 @@ fn control_characters_make_well_formed_files() {
     .unwrap();
     assert!(!controls(&html));
     xml(&html).unwrap();
+    assert!(!html.contains("epub:type="), "HTML never emits epub:type");
     let md = String::from_utf8(md::render(&book, "book-images")).unwrap();
     assert!(!controls(&md));
+}
+
+#[test]
+fn css_pagination_and_figure_indent_rules() {
+    let preset = export::default_preset(CompileFormat::Epub);
+    let shared = html::css(&preset, false, false);
+    assert!(shared.contains("page-break-after: avoid; break-after: avoid;"));
+    assert!(shared.contains("page-break-inside: avoid; break-inside: avoid;"));
+    assert!(shared.contains("overflow-wrap: break-word;"));
+    assert!(shared.contains("figure + p,"));
+    assert!(!shared.contains("background: #ffffff"));
+    assert!(!shared.contains(".cover-page"));
+    assert!(!shared.contains("nav#toc"));
+
+    let epub_no_cover = html::epub_css(&preset, false, false);
+    assert!(epub_no_cover.contains("nav#toc ol { list-style-type: none;"));
+    assert!(!epub_no_cover.contains(".cover-page"));
+
+    let epub_with_cover = html::epub_css(&preset, false, true);
+    assert!(epub_with_cover.contains(".cover-page { margin: 0;"));
+    assert!(epub_with_cover.contains("max-height: 98vh;"));
+}
+
+#[test]
+fn epub_store_metadata_cover_dedup_landmarks_and_no_front_matter() {
+    let bytes = build_store_fixture_epub("en", true);
+    let files = validate_epub(&bytes);
+    let opf = entry(&files, "OEBPS/content.opf");
+    assert!(opf.contains("<dc:description>A quiet harbour holds one last ferry.</dc:description>"));
+    assert!(!opf.contains("Spoiler summary"));
+    assert!(opf.contains(
+        "<meta property=\"belongs-to-collection\" id=\"series\">Harbour Chronicles</meta>"
+    ));
+    assert!(opf.contains("<meta refines=\"#series\" property=\"collection-type\">series</meta>"));
+    assert!(opf.contains("<meta refines=\"#series\" property=\"group-position\">1.5</meta>"));
+    assert!(opf.contains("<meta name=\"cover\" content=\"img-2\"/>"));
+    assert!(opf.contains("id=\"img-2\" href=\"images/lantern-307fe4b1130c.jpg\" media-type=\"image/jpeg\" properties=\"cover-image\""));
+    assert!(!opf.contains("id=\"cover-img\""));
+    assert!(opf.contains("<itemref idref=\"cover\" linear=\"no\"/>"));
+    assert!(opf.contains("<itemref idref=\"nav\" linear=\"no\"/>"));
+    assert!(opf.contains("<reference type=\"cover\" title=\"Cover\" href=\"cover.xhtml\"/>"));
+    assert!(
+        opf.contains("<reference type=\"title-page\" title=\"Title Page\" href=\"title.xhtml\"/>")
+    );
+    assert!(opf.contains("<reference type=\"toc\" title=\"Contents\" href=\"nav.xhtml\"/>"));
+    assert!(opf.contains("<reference type=\"text\" title=\"Beginning\" href=\"part-1.xhtml\"/>"));
+    assert!(opf.contains("<reference type=\"notes\" title=\"Notes\" href=\"notes.xhtml\"/>"));
+
+    let cover = entry(&files, "OEBPS/cover.xhtml");
+    assert!(cover.contains("epub:type=\"cover\""));
+    assert!(
+        cover.contains(
+            "<img src=\"images/lantern-307fe4b1130c.jpg\" alt=\"Lanterns on the Water\" />"
+        )
+    );
+    assert!(!cover.contains("width="));
+
+    let nav = entry(&files, "OEBPS/nav.xhtml");
+    assert!(nav.contains("<nav epub:type=\"landmarks\" id=\"landmarks\" hidden=\"\">"));
+    assert!(nav.contains("<li><a epub:type=\"cover\" href=\"cover.xhtml\">Cover</a></li>"));
+    assert!(
+        nav.contains("<li><a epub:type=\"titlepage\" href=\"title.xhtml\">Title Page</a></li>")
+    );
+    assert!(nav.contains("<li><a epub:type=\"toc\" href=\"nav.xhtml\">Contents</a></li>"));
+    assert!(nav.contains(
+        "<li><a epub:type=\"bodymatter\" href=\"part-1.xhtml\">Start of Reading</a></li>"
+    ));
+    assert!(nav.contains("<li><a epub:type=\"endnotes\" href=\"notes.xhtml\">Notes</a></li>"));
+
+    let epilogue = entry(&files, "OEBPS/chapter-5.xhtml");
+    assert!(epilogue.contains("epub:type=\"epilogue\" role=\"doc-epilogue\""));
+    let part = entry(&files, "OEBPS/part-1.xhtml");
+    assert!(part.contains("epub:type=\"part\" role=\"doc-part\""));
+
+    let id_bytes = build_store_fixture_epub("ID-id", true);
+    let id_files = validate_epub(&id_bytes);
+    let id_nav = entry(&id_files, "OEBPS/nav.xhtml");
+    assert!(id_nav.contains("<h2>Penanda</h2>"));
+    assert!(id_nav.contains("Sampul"));
+    assert!(id_nav.contains("Halaman Judul"));
+    assert!(id_nav.contains("Daftar Isi"));
+    assert!(id_nav.contains("Mulai Membaca"));
+    assert!(id_nav.contains("Catatan"));
+
+    let no_title_bytes = build_store_fixture_epub("en", false);
+    let no_title_files = validate_epub(&no_title_bytes);
+    let no_title_opf = entry(&no_title_files, "OEBPS/content.opf");
+    let no_title_nav = entry(&no_title_files, "OEBPS/nav.xhtml");
+    assert!(no_title_opf.contains("<itemref idref=\"cover\" linear=\"no\"/>"));
+    assert!(no_title_opf.contains("<itemref idref=\"nav\" linear=\"no\"/>"));
+    assert!(!no_title_opf.contains("title.xhtml"));
+    assert!(!no_title_nav.contains("title.xhtml"));
+}
+
+#[test]
+fn epub_description_override_and_series_validation() {
+    let extra = "logline: One sentence pitch.\n\
+                 description: Longer store blurb.\n\
+                 series: Night Fleet\n\
+                 series_number: Book 1\n";
+    let (_t, _root, p) = store_fixture_project("en", extra);
+    let preset = export::default_preset(CompileFormat::Epub);
+    let input = p.compile_input(&preset).unwrap();
+    let book = ir::build(&input, true, &mut |_, _| {});
+    assert_eq!(book.description.as_deref(), Some("Longer store blurb."));
+    assert_eq!(book.series.as_deref(), Some("Night Fleet"));
+    assert_eq!(book.series_number, None);
+
+    let extra_bool = "series: Night Fleet\nseries_number: true\n";
+    let (_t2, _root2, p2) = store_fixture_project("en", extra_bool);
+    let input2 = p2.compile_input(&preset).unwrap();
+    let book2 = ir::build(&input2, true, &mut |_, _| {});
+    assert_eq!(book2.series_number, None);
+
+    let extra_num = "series: Night Fleet\nseries_number: 2\n";
+    let (_t3, _root3, p3) = store_fixture_project("en", extra_num);
+    let input3 = p3.compile_input(&preset).unwrap();
+    let book3 = ir::build(&input3, true, &mut |_, _| {});
+    assert_eq!(book3.series_number.as_deref(), Some("2"));
+}
+
+#[test]
+fn epub_cover_distinct_webp_mismatch_and_non_epub_isolation() {
+    let (t, root, _) = store_fixture_project("en", "cover: _assets/cover-art.webp\n");
+    let png = std::fs::read(super::fixture_dir(
+        "compile/_assets/harbour-84e91f59d0ab.png",
+    ))
+    .unwrap();
+    let img = image::load_from_memory(&png).unwrap();
+    let mut webp_bytes = Vec::new();
+    img.write_to(&mut Cursor::new(&mut webp_bytes), image::ImageFormat::WebP)
+        .unwrap();
+    std::fs::write(root.join("_assets/cover-art.webp"), &webp_bytes).unwrap();
+    let p = super::open(&root);
+    let out = tempfile::tempdir().unwrap();
+
+    let epub_preset = export::default_preset(CompileFormat::Epub);
+    let epub_path = out.path().join("book.epub");
+    let input = p.compile_input(&epub_preset).unwrap();
+    let res = export::compile_to(
+        &input,
+        &epub_preset,
+        &epub_path,
+        &crate::fs::StdFs,
+        pdf::bundled_fonts(),
+        1,
+        &mut |_| {},
+    )
+    .unwrap();
+    assert_eq!(
+        res.warnings,
+        [crate::model::CompileWarning::ImagesSkipped { count: 2 }]
+    );
+    let files = validate_epub(&std::fs::read(&epub_path).unwrap());
+    let opf = entry(&files, "OEBPS/content.opf");
+    assert!(opf.contains(
+        "id=\"cover-img\" href=\"images/cover-art.jpg\" media-type=\"image/jpeg\" properties=\"cover-image\""
+    ));
+    assert!(opf.contains("<meta name=\"cover\" content=\"cover-img\"/>"));
+    assert!(
+        files
+            .iter()
+            .any(|(n, ..)| n == "OEBPS/images/cover-art.jpg")
+    );
+
+    let md_preset = export::default_preset(CompileFormat::Md);
+    let md_path = out.path().join("book.md");
+    let md_input = p.compile_input(&md_preset).unwrap();
+    let md_res = export::compile_to(
+        &md_input,
+        &md_preset,
+        &md_path,
+        &crate::fs::StdFs,
+        pdf::bundled_fonts(),
+        2,
+        &mut |_| {},
+    )
+    .unwrap();
+    assert_eq!(md_res.files, 3);
+    assert!(!out.path().join("book-images/cover-art.webp").exists());
+    assert!(!out.path().join("book-images/cover-art.jpg").exists());
+
+    let listed = p.assets_list().unwrap();
+    let cover_asset = listed
+        .iter()
+        .find(|a| a.path == "_assets/cover-art.webp")
+        .unwrap();
+    assert_eq!(cover_asset.refs, 1);
+    drop(t);
+
+    let (_t2, root2, _) = store_fixture_project("en", "cover: _assets/png-as-jpg.jpg\n");
+    std::fs::write(root2.join("_assets/png-as-jpg.jpg"), &png).unwrap();
+    let p2 = super::open(&root2);
+    let input2 = p2.compile_input(&epub_preset).unwrap();
+    let mut book2 = ir::build(&input2, true, &mut |_, _| {});
+    ir::load_images_for(&mut book2, &crate::fs::StdFs, &input2.root, true);
+    ir::load_cover(&mut book2, &crate::fs::StdFs, &input2.root);
+    let cover2 = book2.cover.as_ref().unwrap();
+    assert_eq!(cover2.image.mime, "image/png");
+    assert_eq!(cover2.image.file, "png-as-jpg.png");
+    let epub2 = epub::render(&book2, &epub_preset, MODIFIED).unwrap();
+    validate_epub(&epub2);
+}
+
+#[test]
+fn epub_cover_rejects_bad_paths_symlinks_oversize_and_warns_epub_only() {
+    let outside = tempfile::tempdir().unwrap();
+    let png = std::fs::read(super::fixture_dir(
+        "compile/_assets/harbour-84e91f59d0ab.png",
+    ))
+    .unwrap();
+    let outside_img = outside.path().join("secret.png");
+    std::fs::write(&outside_img, &png).unwrap();
+
+    for bad in [
+        "../secret.png",
+        ".git/cover.png",
+        "_assets/missing.png",
+        "/etc/passwd.png",
+    ] {
+        let (_t, _root, p) = store_fixture_project("en", &format!("cover: \"{bad}\"\n"));
+        let out = tempfile::tempdir().unwrap();
+        let epub_preset = export::default_preset(CompileFormat::Epub);
+        let epub_input = p.compile_input(&epub_preset).unwrap();
+        let epub_res = export::compile_to(
+            &epub_input,
+            &epub_preset,
+            &out.path().join("b.epub"),
+            &crate::fs::StdFs,
+            pdf::bundled_fonts(),
+            1,
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(
+            epub_res.warnings,
+            [crate::model::CompileWarning::ImagesSkipped { count: 3 }],
+            "bad cover {bad} warns on EPUB"
+        );
+        let pdf_preset = export::default_preset(CompileFormat::Pdf);
+        let pdf_input = p.compile_input(&pdf_preset).unwrap();
+        let pdf_res = export::compile_to(
+            &pdf_input,
+            &pdf_preset,
+            &out.path().join("b.pdf"),
+            &crate::fs::StdFs,
+            pdf::bundled_fonts(),
+            2,
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(
+            pdf_res.warnings,
+            [crate::model::CompileWarning::ImagesSkipped { count: 2 }],
+            "bad cover {bad} does NOT warn on PDF"
+        );
+    }
+
+    #[cfg(unix)]
+    {
+        let (_t, root, _) = store_fixture_project("en", "cover: _assets/linked/secret.png\n");
+        std::os::unix::fs::symlink(outside.path(), root.join("_assets/linked")).unwrap();
+        let p = super::open(&root);
+        let preset = export::default_preset(CompileFormat::Epub);
+        let input = p.compile_input(&preset).unwrap();
+        let mut book = ir::build(&input, true, &mut |_, _| {});
+        ir::load_cover(&mut book, &crate::fs::StdFs, &input.root);
+        assert!(book.cover.is_none());
+        assert!(book.cover_skipped);
+    }
+
+    let (_t, root, _) = store_fixture_project("en", "cover: _assets/huge.jpg\n");
+    let jpg = std::fs::read(super::fixture_dir(
+        "compile/_assets/lantern-307fe4b1130c.jpg",
+    ))
+    .unwrap();
+    let mut padded = jpg;
+    padded.resize(crate::assets::MAX_INPUT as usize + 1, 0);
+    std::fs::write(root.join("_assets/huge.jpg"), &padded).unwrap();
+    let p = super::open(&root);
+    let preset = export::default_preset(CompileFormat::Epub);
+    let input = p.compile_input(&preset).unwrap();
+    let mut book = ir::build(&input, true, &mut |_, _| {});
+    ir::load_cover(&mut book, &crate::fs::StdFs, &input.root);
+    assert!(book.cover.is_none());
+    assert!(book.cover_skipped);
+}
+
+#[test]
+fn epub_semantics_prologue_epilogue_and_empty_edge_cases() {
+    let input = ir::Input {
+        id: "edge1".into(),
+        title: "   ".into(),
+        author: None,
+        lang: "en".into(),
+        plan: ir::Plan {
+            items: vec![
+                ir::PlanItem::Chapter(ir::PlanChapter {
+                    title: Some("Prologue — Ash".into()),
+                    docs: vec!["s1".into()],
+                }),
+                ir::PlanItem::Chapter(ir::PlanChapter {
+                    title: Some("Prologue to Chaos".into()),
+                    docs: vec!["s2".into()],
+                }),
+                ir::PlanItem::Chapter(ir::PlanChapter {
+                    title: Some("   ".into()),
+                    docs: vec!["s3".into()],
+                }),
+                ir::PlanItem::Chapter(ir::PlanChapter {
+                    title: Some("Epilog: Dawn".into()),
+                    docs: vec!["s4".into()],
+                }),
+            ],
+            excluded: 0,
+        },
+        bodies: HashMap::from([
+            ("s1".into(), "First.".into()),
+            ("s2".into(), "Second.".into()),
+            ("s3".into(), "Third.".into()),
+            ("s4".into(), "Fourth.".into()),
+        ]),
+        paths: HashMap::new(),
+        root: std::path::PathBuf::new(),
+        suggestions: Default::default(),
+        comments: Default::default(),
+        description: Some("   ".into()),
+        series: Some("   ".into()),
+        series_number: Some("1".into()),
+        cover: None,
+    };
+    let mut book = ir::build(&input, false, &mut |_, _| {});
+    book.divisions.push(Division::Part {
+        title: "   ".into(),
+        chapters: Vec::new(),
+    });
+    let preset = export::default_preset(CompileFormat::Epub);
+    let bytes = epub::render(&book, &preset, MODIFIED).unwrap();
+    let files = validate_epub(&bytes);
+    let opf = entry(&files, "OEBPS/content.opf");
+    assert!(!opf.contains("<dc:description>"));
+    assert!(!opf.contains("belongs-to-collection"));
+    assert!(
+        entry(&files, "OEBPS/chapter-1.xhtml")
+            .contains("epub:type=\"prologue\" role=\"doc-prologue\"")
+    );
+    assert!(
+        entry(&files, "OEBPS/chapter-2.xhtml")
+            .contains("epub:type=\"chapter\" role=\"doc-chapter\"")
+    );
+    assert!(
+        entry(&files, "OEBPS/chapter-4.xhtml")
+            .contains("epub:type=\"epilogue\" role=\"doc-epilogue\"")
+    );
+    let nav = entry(&files, "OEBPS/nav.xhtml");
+    assert!(!nav.contains("<ol>\n</ol>"));
+    assert!(nav.contains(">Untitled</a>"));
+    assert!(nav.contains(">\u{2014}</a>"));
+}
+
+#[test]
+fn epub_webp_body_alpha_dot_prefix_case_collision_and_trash_protection() {
+    let (_t, root, _) = store_fixture_project("en", "cover: ./_assets/alpha-pic.webp\n");
+    let rgba = image::RgbaImage::from_pixel(4, 4, image::Rgba([20, 40, 60, 128]));
+    let mut alpha_webp = Vec::new();
+    image::DynamicImage::ImageRgba8(rgba)
+        .write_to(&mut Cursor::new(&mut alpha_webp), image::ImageFormat::WebP)
+        .unwrap();
+    std::fs::write(root.join("_assets/alpha-pic.webp"), &alpha_webp).unwrap();
+    let scene_path = root.join("manuscript/Epilogue.md");
+    let scene = std::fs::read_to_string(&scene_path).unwrap();
+    std::fs::write(
+        &scene_path,
+        format!("{scene}\n\n![Alpha](../_assets/alpha-pic.webp)\n"),
+    )
+    .unwrap();
+
+    let mut p = super::open(&root);
+    let listed = p.assets_list().unwrap();
+    let alpha_info = listed
+        .iter()
+        .find(|a| a.path == "_assets/alpha-pic.webp")
+        .unwrap();
+    assert_eq!(alpha_info.refs, 2);
+
+    let epub_preset = export::default_preset(CompileFormat::Epub);
+    let epub_input = p.compile_input(&epub_preset).unwrap();
+    let mut epub_book = ir::build(&epub_input, true, &mut |_, _| {});
+    ir::load_images_for(&mut epub_book, &crate::fs::StdFs, &epub_input.root, true);
+    ir::load_cover(&mut epub_book, &crate::fs::StdFs, &epub_input.root);
+    let epub_bytes = epub::render(&epub_book, &epub_preset, MODIFIED).unwrap();
+    let epub_files = validate_epub(&epub_bytes);
+    let opf = entry(&epub_files, "OEBPS/content.opf");
+    assert!(opf.contains(
+        "href=\"images/alpha-pic.png\" media-type=\"image/png\" properties=\"cover-image\""
+    ));
+    assert!(!opf.contains("id=\"cover-img\""));
+
+    let md_preset = export::default_preset(CompileFormat::Md);
+    let md_input = p.compile_input(&md_preset).unwrap();
+    let mut md_book = ir::build(&md_input, true, &mut |_, _| {});
+    ir::load_images_for(&mut md_book, &crate::fs::StdFs, &md_input.root, false);
+    assert!(
+        md_book
+            .assets
+            .values()
+            .any(|d| d.file == "alpha-pic.webp" && d.mime == "image/webp")
+    );
+
+    p.node_trash("scen0010").unwrap();
+    let deleted = p.trash_delete("scen0010").unwrap();
+    assert!(
+        !deleted
+            .unused_assets
+            .contains(&"_assets/alpha-pic.webp".to_string()),
+        "cover is protected from unused_assets: {:?}",
+        deleted.unused_assets
+    );
+
+    let (_t2, root2, _) = store_fixture_project("en", "cover: _assets/LANTERN-307FE4B1130C.JPG\n");
+    let jpg = std::fs::read(super::fixture_dir(
+        "compile/_assets/lantern-307fe4b1130c.jpg",
+    ))
+    .unwrap();
+    std::fs::write(root2.join("_assets/LANTERN-307FE4B1130C.JPG"), &jpg).unwrap();
+    let p2 = super::open(&root2);
+    let input2 = p2.compile_input(&epub_preset).unwrap();
+    let mut book2 = ir::build(&input2, true, &mut |_, _| {});
+    ir::load_images_for(&mut book2, &crate::fs::StdFs, &input2.root, true);
+    ir::load_cover(&mut book2, &crate::fs::StdFs, &input2.root);
+    let cover2 = book2.cover.as_ref().unwrap();
+    assert_eq!(cover2.image.file, "LANTERN-307FE4B1130C-2.JPG");
+    validate_epub(&epub::render(&book2, &epub_preset, MODIFIED).unwrap());
 }

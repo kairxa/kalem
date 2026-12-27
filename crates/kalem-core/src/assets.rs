@@ -171,6 +171,27 @@ pub fn is_image_path(path: &str) -> bool {
         .is_some_and(|(_, ext)| IMAGE_EXTS.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
+pub fn normalize_project_image_path(raw: &str) -> Option<String> {
+    let s = raw.trim();
+    if s.is_empty() || s.contains(['\\', '\0', ':']) || s.starts_with('/') || has_scheme(s) {
+        return None;
+    }
+    let mut segs = Vec::new();
+    for seg in s.split('/') {
+        if seg.is_empty() || seg == ".." || (seg.starts_with('.') && seg != ".") {
+            return None;
+        }
+        if seg != "." {
+            segs.push(seg);
+        }
+    }
+    if segs.is_empty() {
+        return None;
+    }
+    let normalized = segs.join("/");
+    is_image_path(&normalized).then_some(normalized)
+}
+
 pub const MAX_INPUT: u64 = 50 * 1024 * 1024;
 const KEEP_MAX_BYTES: usize = 10 * 1024 * 1024;
 const KEEP_MAX_EDGE: u32 = 4096;
@@ -318,7 +339,7 @@ pub(crate) fn scale_down(img: DynamicImage, max: u32) -> DynamicImage {
     img.resize_exact(w, h, image::imageops::FilterType::CatmullRom)
 }
 
-fn encode_png(img: &DynamicImage) -> Result<Vec<u8>> {
+pub(crate) fn encode_png(img: &DynamicImage) -> Result<Vec<u8>> {
     let img = if img.color().has_alpha() {
         DynamicImage::ImageRgba8(img.to_rgba8())
     } else {
@@ -330,7 +351,7 @@ fn encode_png(img: &DynamicImage) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-fn encode_jpeg(img: &DynamicImage) -> Result<Vec<u8>> {
+pub(crate) fn encode_jpeg(img: &DynamicImage) -> Result<Vec<u8>> {
     let rgb = DynamicImage::ImageRgb8(img.to_rgb8());
     let mut out = Vec::new();
     rgb.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(

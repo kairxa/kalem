@@ -41,6 +41,14 @@ pub fn doc_rough_asset_occurrences(doc_path: &str, body: &str) -> Vec<String> {
 }
 
 impl Inner {
+    fn cover_asset_path(&self) -> Option<String> {
+        self.config
+            .extra
+            .get("cover")
+            .and_then(serde_json::Value::as_str)
+            .and_then(assets::normalize_project_image_path)
+    }
+
     pub(super) fn asset_refs(&self) -> HashMap<String, u32> {
         let mut out: HashMap<String, u32> = HashMap::new();
         for n in self.store.nodes.values() {
@@ -60,6 +68,11 @@ impl Inner {
                     *out.entry(a).or_default() += 1;
                 }
             }
+        }
+        if let Some(cover) = self.cover_asset_path()
+            && cover.starts_with(&format!("{ASSETS_DIR}/"))
+        {
+            *out.entry(cover).or_default() += 1;
         }
         out
     }
@@ -85,6 +98,11 @@ impl Inner {
                     *out.entry(a).or_default() += 1;
                 }
             }
+        }
+        if let Some(cover) = self.cover_asset_path()
+            && is_valid_rough_asset_rel_path(&cover)
+        {
+            *out.entry(cover).or_default() += 1;
         }
         out
     }

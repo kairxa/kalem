@@ -12,6 +12,7 @@ import { compile } from '../../stores/compile.svelte';
 import { editorSession } from '../../stores/editorSession.svelte';
 import { project } from '../../stores/project.svelte';
 import { ui } from '../../stores/ui.svelte';
+import { sheetTabbables } from '../ui/sheet';
 import CompileSheet from './CompileSheet.svelte';
 
 const offs: (() => void)[] = [];
@@ -186,5 +187,148 @@ describe('compile checks in the Compile sheet', () => {
       outside.remove();
     }
     await waitFor(() => expect(compile.running).toBe(false));
+  });
+
+  it('shows the EPUB cover picker and collapsible E-book details only for EPUB, imports/removes cover, and validates Book #', async () => {
+    render(CompileSheet, { props: { open: true, onclose: () => {} } });
+    await waitFor(() => expect((screen.getByTestId('compile-run') as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.queryByTestId('compile-cover')).toBeNull();
+    expect(screen.queryByTestId('compile-epub-details')).toBeNull();
+
+    const epubRadio = screen.getByTestId('compile-format').querySelector('input[data-format="epub"]') as HTMLInputElement;
+    await fireEvent.click(epubRadio);
+    await waitFor(() => expect(screen.getByTestId('compile-cover')).toBeTruthy());
+    expect(screen.getByTestId('compile-epub-details')).toBeTruthy();
+    expect(screen.queryByTestId('compile-series')).toBeNull();
+
+    const pngBytes = Uint8Array.from(
+      atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8b8AAAAASUVORK5CYII='),
+      (c) => c.charCodeAt(0),
+    );
+    const file = new File([pngBytes], 'book-cover.png', { type: 'image/png' });
+    const fileInput = screen.getByTestId('compile-cover-input') as HTMLInputElement;
+    await fireEvent.change(fileInput, { target: { files: [file] } });
+    await waitFor(() => expect(screen.getByTestId('compile-cover-img')).toBeTruthy());
+    expect((await backend.config()).cover).toMatch(/^_assets\/book-cover-/);
+
+    await fireEvent.click(screen.getByTestId('compile-epub-details-toggle'));
+    const seriesInput = screen.getByTestId('compile-series') as HTMLInputElement;
+    const numInput = screen.getByTestId('compile-series-number') as HTMLInputElement;
+    const descInput = screen.getByTestId('compile-description') as HTMLTextAreaElement;
+    expect(numInput.disabled).toBe(true);
+
+    await fireEvent.input(seriesInput, { target: { value: 'Harbour Cycle' } });
+    expect(numInput.disabled).toBe(false);
+    await fireEvent.input(numInput, { target: { value: 'Book 1' } });
+    await waitFor(() => expect(screen.getByTestId('compile-series-number-error')).toBeTruthy());
+    expect((screen.getByTestId('compile-run') as HTMLButtonElement).disabled).toBe(true);
+
+    await fireEvent.input(numInput, { target: { value: '1.5' } });
+    await fireEvent.input(descInput, { target: { value: 'A quiet ferry story.' } });
+    expect(screen.queryByTestId('compile-series-number-error')).toBeNull();
+    expect((screen.getByTestId('compile-run') as HTMLButtonElement).disabled).toBe(false);
+
+    await fireEvent.click(screen.getByTestId('compile-run'));
+    await waitFor(() => expect(compile.running).toBe(false));
+    const saved = await backend.config();
+    expect(saved.series).toBe('Harbour Cycle');
+    expect(saved.series_number).toBe('1.5');
+    expect(saved.description).toBe('A quiet ferry story.');
+    expect(saved.cover).toMatch(/^_assets\/book-cover-/);
+
+    await fireEvent.click(screen.getByTestId('compile-cover-remove'));
+    await waitFor(() => expect(screen.queryByTestId('compile-cover-img')).toBeNull());
+    expect((await backend.config()).cover).toBeUndefined();
+  });
+
+  it('keeps hidden cover input out of Tab order, allows drop under App window guard, shows collapsed Book # error, does not block PDF, and persists blurb on close', async () => {
+    const windowGuard = (e: Event) => {
+      const de = e as DragEvent;
+      if (!de.dataTransfer || ![...de.dataTransfer.types].includes('Files')) return;
+      if ((de.target as Element | null)?.closest?.('[data-research-drop], [data-codex-drop], [data-storyboard-drop], [data-compile-drop]')) return;
+      de.preventDefault();
+      if (de.type === 'dragover') de.dataTransfer.dropEffect = 'none';
+    };
+    window.addEventListener('dragover', windowGuard);
+    window.addEventListener('drop', windowGuard);
+    try {
+      const view = render(CompileSheet, { props: { open: true, onclose: () => {} } });
+      await waitFor(() => expect((screen.getByTestId('compile-run') as HTMLButtonElement).disabled).toBe(false));
+      const epubRadio = screen.getByTestId('compile-format').querySelector('input[data-format="epub"]') as HTMLInputElement;
+      await fireEvent.click(epubRadio);
+      await waitFor(() => expect(screen.getByTestId('compile-cover')).toBeTruthy());
+
+      const sheet = screen.getByTestId('compile-sheet');
+      const fileInput = screen.getByTestId('compile-cover-input') as HTMLInputElement;
+      expect(fileInput.hidden).toBe(true);
+      expect(fileInput.tabIndex).toBe(-1);
+      expect(sheetTabbables(sheet)).not.toContain(fileInput);
+
+      const coverWell = screen.getByTestId('compile-cover');
+      expect(coverWell.hasAttribute('data-compile-drop')).toBe(true);
+      const pngBytes = Uint8Array.from(
+        atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8b8AAAAASUVORK5CYII='),
+        (c) => c.charCodeAt(0),
+      );
+      const dropped = new File([pngBytes], 'dropped-cover.png', { type: 'image/png' });
+      const dt = { types: ['Files'], files: [dropped], dropEffect: 'none' };
+      await fireEvent.dragOver(coverWell, { dataTransfer: dt });
+      expect(dt.dropEffect).toBe('copy');
+      await fireEvent.drop(coverWell, { dataTransfer: dt });
+      await waitFor(() => expect(screen.getByTestId('compile-cover-img')).toBeTruthy());
+
+      for (const state of ['coverBusy', 'running'] as const) {
+        compile[state] = true;
+        try {
+          const busyDt = { types: ['Files'], files: [dropped], dropEffect: 'copy' };
+          const overEvt = new Event('dragover', { bubbles: true, cancelable: true });
+          Object.defineProperty(overEvt, 'dataTransfer', { value: busyDt });
+          coverWell.dispatchEvent(overEvt);
+          expect(overEvt.defaultPrevented).toBe(true);
+          expect(busyDt.dropEffect).toBe('none');
+
+          const dropEvt = new Event('drop', { bubbles: true, cancelable: true });
+          Object.defineProperty(dropEvt, 'dataTransfer', { value: busyDt });
+          coverWell.dispatchEvent(dropEvt);
+          expect(dropEvt.defaultPrevented).toBe(true);
+        } finally {
+          compile[state] = false;
+        }
+      }
+
+      await fireEvent.click(screen.getByTestId('compile-epub-details-toggle'));
+      await fireEvent.input(screen.getByTestId('compile-series'), { target: { value: 'Harbour Cycle' } });
+      await fireEvent.input(screen.getByTestId('compile-series-number'), { target: { value: 'Book 1' } });
+      await fireEvent.click(screen.getByTestId('compile-epub-details-toggle'));
+      const collapsedErr = screen.getByTestId('compile-series-number-error');
+      const runBtn = screen.getByTestId('compile-run') as HTMLButtonElement;
+      expect(runBtn.disabled).toBe(true);
+      expect(runBtn.getAttribute('aria-describedby')).toContain(collapsedErr.id);
+
+      const pdfRadio = screen.getByTestId('compile-format').querySelector('input[data-format="pdf"]') as HTMLInputElement;
+      await fireEvent.click(pdfRadio);
+      expect(runBtn.disabled).toBe(false);
+      await fireEvent.click(runBtn);
+      await waitFor(() => expect(compile.running).toBe(false));
+      expect(screen.queryByTestId('compile-error')).toBeNull();
+
+      await fireEvent.click(epubRadio);
+      await waitFor(() => expect(screen.getByTestId('compile-series-number')).toBeTruthy());
+      await fireEvent.input(screen.getByTestId('compile-series-number'), { target: { value: '2' } });
+      await fireEvent.input(screen.getByTestId('compile-description'), {
+        target: { value: 'First paragraph.\n\nSecond paragraph.' },
+      });
+      await view.rerender({ open: false, onclose: () => {} });
+      await view.rerender({ open: true, onclose: () => {} });
+      await waitFor(() => expect((screen.getByTestId('compile-run') as HTMLButtonElement).disabled).toBe(false));
+      await fireEvent.click(screen.getByTestId('compile-format').querySelector('input[data-format="epub"]') as HTMLInputElement);
+      await waitFor(() =>
+        expect((screen.getByTestId('compile-description') as HTMLTextAreaElement).value).toBe('First paragraph.\n\nSecond paragraph.'),
+      );
+      expect((await backend.config()).description).toBe('First paragraph.\n\nSecond paragraph.');
+    } finally {
+      window.removeEventListener('dragover', windowGuard);
+      window.removeEventListener('drop', windowGuard);
+    }
   });
 });

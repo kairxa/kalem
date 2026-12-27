@@ -393,4 +393,40 @@ describe('mock compile: M6a comments and suggestions keys (own cases beside comp
     const out = writeCompileConfig(withExtra, cfg);
     expect(docxLine(out)).toMatch(/comments: keep, tweak: 3 \}$/);
   });
+
+  it('round-trips EPUB cover, description, series, and series_number and protects cover in assetRefs', async () => {
+    const { b, call } = await fromFiles({ 'kalem.yaml': writeCompileConfig(YAML, first) });
+    const added = await call<{ asset: { path: string; refs: number } }>('asset_add', {
+      name: 'cover.png',
+      data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8b8AAAAASUVORK5CYII=',
+    });
+    const cfg = structuredClone(first);
+    cfg.cover = added.asset.path;
+    cfg.description = 'A quiet ferry story.';
+    cfg.series = 'Harbour Cycle';
+    cfg.series_number = '1.5';
+    const back = await call<CompileConfig>('compile_config_set', { config: cfg });
+    expect(back).toEqual(cfg);
+    expect(readCompileConfig(b.disk()['kalem.yaml'])).toEqual(cfg);
+    const list = await call<{ path: string; refs: number }[]>('assets_list');
+    expect(list.find((a) => a.path === added.asset.path)?.refs).toBe(1);
+
+    const bad = structuredClone(cfg);
+    bad.series_number = 'Book 1';
+    await expect(call('compile_config_set', { config: bad })).rejects.toMatchObject({ kind: 'invalid' });
+
+    const badCover = structuredClone(cfg);
+    badCover.cover = '../outside.png';
+    await expect(call('compile_config_set', { config: badCover })).rejects.toMatchObject({ kind: 'invalid' });
+
+    const preExisting = `${writeCompileConfig(YAML, first)}cover: art/cover.pdf\ndescription: "Line one.\\n\\nLine two."\n`;
+    const { call: call2 } = await fromFiles({ 'kalem.yaml': preExisting });
+    const loaded = await call2<CompileConfig>('compile_config');
+    expect(loaded.cover).toBe('art/cover.pdf');
+    expect(loaded.description).toBe('Line one.\n\nLine two.');
+    loaded.last = 'pdf';
+    const saved = await call2<CompileConfig>('compile_config_set', { config: loaded });
+    expect(saved.cover).toBe('art/cover.pdf');
+    expect(saved.description).toBe('Line one.\n\nLine two.');
+  });
 });

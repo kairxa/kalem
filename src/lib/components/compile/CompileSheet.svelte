@@ -16,6 +16,7 @@
   import Select from '../ui/Select.svelte';
   import type { SelectOption } from '../ui/select';
   import { sheetTabbables, trapSheetTab } from '../ui/sheet';
+  import CompileEpubMeta from './CompileEpubMeta.svelte';
 
   let { open, opener: given = null, onclose }: { open: boolean; opener?: HTMLElement | null; onclose: () => void } = $props();
 
@@ -327,6 +328,9 @@
           <label for="{uid}-author">{t('compile.author')}</label>
           <input id="{uid}-author" type="text" class="text" data-testid="compile-author" placeholder={t('compile.authorPlaceholder')} bind:value={compile.author} autocomplete="off" />
         </div>
+        {#if USES.cover(format)}
+          <CompileEpubMeta disabled={compile.running} seriesErrorId="{uid}-series-num-err" />
+        {/if}
       </div>
 
       <div class="group" role="group" aria-labelledby="{uid}-layout">
@@ -463,8 +467,14 @@
       <button
         class="btn-action run"
         data-testid="compile-run"
-        disabled={compile.running || !preset || compile.nothing}
-        aria-describedby={[compile.nothing ? `${uid}-nothing` : null, compile.error ? `${uid}-error` : null].filter(Boolean).join(' ') || undefined}
+        disabled={compile.running || compile.coverBusy || !preset || compile.nothing || (USES.cover(format) && compile.seriesNumberInvalid)}
+        aria-describedby={[
+          compile.nothing ? `${uid}-nothing` : null,
+          compile.error ? `${uid}-error` : null,
+          USES.cover(format) && compile.seriesNumberInvalid ? `${uid}-series-num-err` : null,
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined}
         onclick={() => void compile.run()}>{t('compile.run')}</button
       >
     </footer>

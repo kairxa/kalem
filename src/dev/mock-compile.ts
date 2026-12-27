@@ -1,3 +1,4 @@
+import { isValidSeriesNumber, normalizeCoverPath } from '../lib/compile/coverPath';
 import type { CompileConfig } from '../lib/ipc/types/CompileConfig';
 import type { CompileFormat } from '../lib/ipc/types/CompileFormat';
 import type { CompilePreset } from '../lib/ipc/types/CompilePreset';
@@ -59,6 +60,23 @@ function readPreset(format: CompileFormat, v: unknown): CompilePreset {
   };
 }
 
+export { normalizeCoverPath };
+
+function readSeriesNumber(v: unknown): string | null {
+  const raw = typeof v === 'number' && Number.isFinite(v) ? String(v) : typeof v === 'string' ? v.trim() : '';
+  return raw && isValidSeriesNumber(raw) ? raw : null;
+}
+
+function trimStr(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() ? v.trim() : null;
+}
+
+function normDescription(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const s = v.replace(/\r\n?/g, '\n').trim();
+  return s || null;
+}
+
 export function readCompileConfig(yaml: string): CompileConfig {
   let y: Record<string, unknown> = {};
   try {
@@ -67,12 +85,21 @@ export function readCompileConfig(yaml: string): CompileConfig {
   } catch {
   }
   const c = isObj(y.compile) ? y.compile : {};
-  const author = typeof y.author === 'string' && y.author.trim() ? y.author.trim() : null;
+  const author = trimStr(y.author);
   const last = FORMATS.find((f) => f === c.last) ?? null;
-  return { author, last, presets: FORMATS.map((f) => readPreset(f, c[f])) };
+  const out: CompileConfig = { author, last, presets: FORMATS.map((f) => readPreset(f, c[f])) };
+  const cover = trimStr(y.cover);
+  const description = normDescription(y.description);
+  const series = trimStr(y.series);
+  const seriesNumber = series ? readSeriesNumber(y.series_number) : null;
+  if (cover) out.cover = cover;
+  if (description) out.description = description;
+  if (series) out.series = series;
+  if (seriesNumber) out.series_number = seriesNumber;
+  return out;
 }
 
-export function validateConfig(cfg: CompileConfig): void {
+export function validateConfig(cfg: CompileConfig, existingCover?: string | null): void {
   const presets = cfg?.presets;
   if (!Array.isArray(presets) || presets.length !== FORMATS.length || FORMATS.some((f) => presets.filter((p) => p.format === f).length !== 1)) {
     throw invalid('exactly one preset per format is needed');
@@ -81,6 +108,12 @@ export function validateConfig(cfg: CompileConfig): void {
     if (!p.font?.trim()) throw invalid(`the ${p.format} font is blank`);
     if (p.scope?.kind !== 'manuscript' && !(p.scope as { id?: string })?.id?.trim()) throw invalid(`the ${p.format} scope has no id`);
   }
+  const cover = cfg.cover?.trim();
+  const prevCover = existingCover?.trim() || null;
+  if (cover && cover !== prevCover && !normalizeCoverPath(cover)) throw invalid('cover must be a project image path');
+  const series = cfg.series?.trim();
+  const num = cfg.series_number?.trim();
+  if (series && num && !isValidSeriesNumber(num)) throw invalid('series number must use digits like 1 or 1.5');
 }
 
 const topKey = (l: string): string | null => /^([^\s#-][^:]*?):(\s|$)/.exec(l)?.[1] ?? null;
@@ -177,24 +210,51 @@ function oldMapping(lines: string[], e: Entry): Record<string, unknown> {
   }
 }
 
+function entryEndIndex(lines: string[], idx: number): number {
+  let end = idx + 1;
+  while (end < lines.length && (lines[end].trim() === '' || /^\s/.test(lines[end]))) end++;
+  while (end > idx + 1 && lines[end - 1].trim() === '') end--;
+  return end;
+}
+
+function setTopScalar(lines: string[], key: string, nextVal: string | null, curVal: string | null, after: readonly string[]): void {
+  const idx = lines.findIndex((l) => topKey(l) === key);
+  if (nextVal === null) {
+    if (idx >= 0) lines.splice(idx, entryEndIndex(lines, idx) - idx);
+  } else if (idx < 0 || nextVal !== curVal) {
+    const encoded = nextVal.includes('\n') ? JSON.stringify(nextVal) : plain(nextVal);
+    const line = `${key}: ${encoded}`;
+    if (idx >= 0) lines.splice(idx, entryEndIndex(lines, idx) - idx, line);
+    else {
+      let at = -1;
+      for (const a of after) {
+        const j = lines.findIndex((l) => topKey(l) === a);
+        if (j >= 0) at = Math.max(at, entryEndIndex(lines, j) - 1);
+      }
+      lines.splice(at >= 0 ? at + 1 : 0, 0, line);
+    }
+  }
+}
+
 export function writeCompileConfig(yaml: string, cfg: CompileConfig): string {
   const eol = yaml.includes('\r\n') ? '\r\n' : '\n';
   const lines = yaml.split(/\r?\n/);
   if (lines[lines.length - 1] === '') lines.pop();
   const cur = readCompileConfig(yaml);
 
-  const ai = lines.findIndex((l) => topKey(l) === 'author');
-  const author = cfg.author?.trim() || null;
-  if (author === null) {
-    if (ai >= 0) lines.splice(ai, 1);
-  } else if (ai < 0 || author !== cur.author) {
-    const line = `author: ${plain(author)}`;
-    if (ai >= 0) lines[ai] = line;
-    else {
-      const ti = lines.findIndex((l) => topKey(l) === 'title');
-      lines.splice(ti >= 0 ? ti + 1 : 0, 0, line);
-    }
-  }
+  const normWs = (v: string | null | undefined) => v?.trim().split(/\s+/).join(' ') || null;
+  const author = normWs(cfg.author);
+  const description = normDescription(cfg.description);
+  const series = normWs(cfg.series);
+  const seriesNumber = series ? cfg.series_number?.trim() || null : null;
+  const rawCover = cfg.cover?.trim() || null;
+  const cover = rawCover ? (rawCover === (cur.cover ?? null) ? rawCover : normalizeCoverPath(rawCover)) : null;
+
+  setTopScalar(lines, 'author', author, cur.author, ['format', 'id', 'title']);
+  setTopScalar(lines, 'description', description, cur.description ?? null, ['format', 'id', 'title', 'author', 'logline']);
+  setTopScalar(lines, 'series', series, cur.series ?? null, ['format', 'id', 'title', 'author', 'logline', 'description']);
+  setTopScalar(lines, 'series_number', seriesNumber, cur.series_number ?? null, ['format', 'id', 'title', 'author', 'logline', 'description', 'series']);
+  setTopScalar(lines, 'cover', cover, cur.cover ?? null, ['format', 'id', 'title', 'author', 'logline', 'description', 'series', 'series_number']);
 
   let block = blockOf(lines);
   if (!block) {
@@ -224,19 +284,25 @@ export function writeCompileConfig(yaml: string, cfg: CompileConfig): string {
   return lines.join(eol) + eol;
 }
 
-export function compileParts(yaml: string): { author: string | null; block: string[] } {
+const TOP_META = ['author', 'description', 'series', 'series_number', 'cover'] as const;
+
+export function compileParts(yaml: string): { meta: string[]; block: string[] } {
   const lines = yaml.split(/\r?\n/);
-  const ai = lines.findIndex((l) => topKey(l) === 'author');
+  const meta: string[] = [];
+  for (const k of TOP_META) {
+    const i = lines.findIndex((l) => topKey(l) === k);
+    if (i >= 0) meta.push(...lines.slice(i, entryEndIndex(lines, i)));
+  }
   const b = blockOf(lines);
-  return { author: ai >= 0 ? lines[ai] : null, block: b ? lines.slice(b.ci, b.last + 1) : [] };
+  return { meta, block: b ? lines.slice(b.ci, b.last + 1) : [] };
 }
 
-export function withCompileParts(base: string, parts: { author: string | null; block: string[] }): string {
+export function withCompileParts(base: string, parts: { meta: string[]; block: string[] }): string {
   const lines = base.split('\n');
   if (lines[lines.length - 1] === '') lines.pop();
-  if (parts.author !== null) {
+  if (parts.meta.length) {
     const ti = lines.findIndex((l) => topKey(l) === 'title');
-    lines.splice(ti >= 0 ? ti + 1 : 0, 0, parts.author);
+    lines.splice(ti >= 0 ? ti + 1 : 0, 0, ...parts.meta);
   }
   lines.push(...parts.block);
   return lines.join('\n') + '\n';

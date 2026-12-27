@@ -228,6 +228,7 @@ import {
   compileParts,
   insideProject,
   isAbsolutePath,
+  normalizeCoverPath,
   readCompileConfig,
   validateConfig,
   walkTree,
@@ -5220,8 +5221,8 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
 
   private compileConfigSet(cfg: CompileConfig): CompileConfig {
     const p = this.need();
-    validateConfig(cfg);
     const cur = this.projectYaml(p);
+    validateConfig(cfg, readCompileConfig(cur).cover ?? null);
     const next = writeCompileConfig(cur, cfg);
     if (next !== cur) {
       p.yamlRaw = next;
@@ -5292,6 +5293,13 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
         else skipped++;
       }
     }
+    if (preset.format === 'epub') {
+      const cover = readCompileConfig(this.projectYaml(p)).cover;
+      if (cover) {
+        const norm = normalizeCoverPath(cover);
+        if (!norm || !(norm in assets)) skipped++;
+      }
+    }
     if (skipped > 0) warnings.push({ kind: 'images_skipped', count: skipped });
     if (preset.format === 'docx' && preset.comments === 'keep') {
       let inNotes = 0;
@@ -5349,6 +5357,9 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       const portrait = n.codex?.portrait;
       if (portrait && !refsOf(this.path(p, n), n.body).includes(portrait)) refs.set(portrait, (refs.get(portrait) ?? 0) + 1);
     }
+    const rawCover = readCompileConfig(this.projectYaml(p)).cover;
+    const cover = rawCover ? normalizeCoverPath(rawCover) : null;
+    if (cover && cover.startsWith(`${ASSETS_DIR}/`)) refs.set(cover, (refs.get(cover) ?? 0) + 1);
     return refs;
   }
 
@@ -7117,7 +7128,7 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     p.fieldsFile = 'fields' in y ? readFields(y.fields) : null;
     this.readPlotInto(p, yaml);
     const parts = compileParts(yaml);
-    if (keepRaw || parts.author !== null || parts.block.length || /^(logline|synopsis|plot):/m.test(yaml)) {
+    if (keepRaw || parts.meta.length || parts.block.length || /^(logline|synopsis|plot):/m.test(yaml)) {
       p.yamlRaw = yaml;
       p.yamlSig = this.baseProjectYaml(p);
     } else {

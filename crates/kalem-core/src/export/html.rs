@@ -10,11 +10,11 @@ pub fn render(book: &Book, preset: &CompilePreset) -> Vec<u8> {
     let mut refs = Refs::new(Target::Html).with_images(book);
     let mut body = String::new();
     if book.title_page {
-        body.push_str(&title_page(book));
+        body.push_str(&title_page(book, false));
     }
     for (i, (part, chapter)) in chapters(book).into_iter().enumerate() {
         if let Some(p) = part {
-            body.push_str(&part_section(p));
+            body.push_str(&part_section(p, false));
         }
         body.push_str(&chapter_section(book, chapter, i + 1, "", &mut refs));
     }
@@ -76,7 +76,7 @@ pub fn css(preset: &CompilePreset, page: bool, changes: bool) -> String {
     let font = css_string(&preset.font);
     let mut s = format!(
         "body {{ font-family: {font}, serif; line-height: 1.5; }}\n\
-         h1, h2, h3, h4, h5, h6 {{ font-weight: normal; line-height: 1.25; }}\n\
+         h1, h2, h3, h4, h5, h6 {{ font-weight: normal; line-height: 1.25; page-break-after: avoid; break-after: avoid; }}\n\
          h1, h2 {{ text-align: center; margin: 2em 0 1.5em; }}\n\
          .title-page {{ text-align: center; margin: 4em 0; }}\n\
          .title-page .title {{ font-size: 2em; }}\n\
@@ -85,9 +85,9 @@ pub fn css(preset: &CompilePreset, page: bool, changes: bool) -> String {
          hr.scene-break {{ border: 0; height: 1.5em; margin: 1em 0; text-align: center; }}\n\
          hr.scene-break::after {{ content: \"\\2042\"; }}\n\
          blockquote {{ margin: 1em 2em; }}\n\
-         pre {{ white-space: pre-wrap; font-size: 0.9em; }}\n\
+         pre {{ white-space: pre-wrap; overflow-wrap: break-word; font-size: 0.9em; page-break-inside: avoid; break-inside: avoid; }}\n\
          sup {{ line-height: 0; }}\n\
-         figure.image {{ margin: 1.5em 0; text-align: center; }}\n\
+         figure.image {{ margin: 1.5em 0; text-align: center; page-break-inside: avoid; break-inside: avoid; }}\n\
          figure.image img {{ max-width: 100%; height: auto; }}\n\
          figcaption {{ font-size: 0.9em; font-style: italic; margin-top: 0.5em; text-indent: 0; }}\n\
          .notes {{ font-size: 0.9em; }}\n"
@@ -96,7 +96,7 @@ pub fn css(preset: &CompilePreset, page: bool, changes: bool) -> String {
         CompileParagraphs::Book => s.push_str(
             "p { margin: 0; text-indent: 1.5em; }\n\
              h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p, hr + p, blockquote + p, pre + p,\n\
-             ul + p, ol + p, section > p:first-child, blockquote p, li p, .notes p { text-indent: 0; }\n",
+             ul + p, ol + p, figure + p, section > p:first-child, blockquote p, li p, .notes p { text-indent: 0; }\n",
         ),
         CompileParagraphs::Spaced => s.push_str("p { margin: 0 0 1em; text-indent: 0; }\n"),
     }
@@ -112,9 +112,27 @@ pub fn css(preset: &CompilePreset, page: bool, changes: bool) -> String {
     s
 }
 
-pub fn title_page(book: &Book) -> String {
+pub fn epub_css(preset: &CompilePreset, changes: bool, has_cover: bool) -> String {
+    let mut s = css(preset, false, changes);
+    s.push_str(
+        "nav#toc ol { list-style-type: none; padding-left: 0; }\n\
+         nav#toc ol ol { padding-left: 1.3em; margin: 0.35em 0 0.8em; }\n\
+         nav#toc li { margin: 0.3em 0; }\n\
+         nav#toc a { text-decoration: none; }\n",
+    );
+    if has_cover {
+        s.push_str(
+            ".cover-page { margin: 0; padding: 0; text-align: center; }\n\
+             .cover-page img { max-width: 100%; max-height: 98vh; height: auto; display: block; margin: 0 auto; }\n",
+        );
+    }
+    s
+}
+
+pub fn title_page(book: &Book, epub: bool) -> String {
+    let kind = if epub { " epub:type=\"titlepage\"" } else { "" };
     let mut s = format!(
-        "<section class=\"title-page\">\n<h1 class=\"title\">{}</h1>\n",
+        "<section class=\"title-page\"{kind}>\n<h1 class=\"title\">{}</h1>\n",
         esc(&book.title)
     );
     if let Some(a) = &book.author {
@@ -124,11 +142,38 @@ pub fn title_page(book: &Book) -> String {
     s
 }
 
-pub fn part_section(title: &str) -> String {
+pub fn part_section(title: &str, epub: bool) -> String {
+    let kind = if epub {
+        " epub:type=\"part\" role=\"doc-part\""
+    } else {
+        ""
+    };
     format!(
-        "<section class=\"part\">\n<h1>{}</h1>\n</section>\n",
+        "<section class=\"part\"{kind}>\n<h1>{}</h1>\n</section>\n",
         esc(title)
     )
+}
+
+fn chapter_epub_kind(title: Option<&str>) -> &'static str {
+    let Some(raw) = title.map(str::trim).filter(|s| !s.is_empty()) else {
+        return "chapter";
+    };
+    let lower = raw.to_ascii_lowercase();
+    let matches_prefix = |prefixes: &[&str]| {
+        prefixes.iter().any(|p| {
+            lower.strip_prefix(p).is_some_and(|rest| {
+                let rem = rest.trim_start();
+                rem.is_empty() || rem.starts_with([':', '-', '\u{2013}', '\u{2014}'])
+            })
+        })
+    };
+    if matches_prefix(&["prologue", "prolog"]) {
+        "prologue"
+    } else if matches_prefix(&["epilogue", "epilog"]) {
+        "epilogue"
+    } else {
+        "chapter"
+    }
 }
 
 pub fn chapter_section(
@@ -138,7 +183,13 @@ pub fn chapter_section(
     notes: &str,
     refs: &mut Refs,
 ) -> String {
-    let mut s = format!("<section class=\"chapter\" id=\"ch-{n}\">\n");
+    let attrs = if refs.target == Target::Epub {
+        let kind = chapter_epub_kind(chapter.title.as_deref());
+        format!(" epub:type=\"{kind}\" role=\"doc-{kind}\"")
+    } else {
+        String::new()
+    };
+    let mut s = format!("<section class=\"chapter\" id=\"ch-{n}\"{attrs}>\n");
     if let Some(t) = &chapter.title {
         let l = book.chapter_level;
         s.push_str(&format!("<h{l}>{}</h{l}>\n", esc(t)));

@@ -408,7 +408,11 @@ pub fn fixture_book(lang: &str, format: CompileFormat) -> (Book, CompilePreset) 
     let preset = export::default_preset(format);
     let input = p.compile_input(&preset).unwrap();
     let mut book = ir::build(&input, preset.front_matter, &mut |_, _| {});
-    ir::load_images(&mut book, &StdFs, &input.root);
+    let for_epub = format == CompileFormat::Epub;
+    ir::load_images_for(&mut book, &StdFs, &input.root, for_epub);
+    if for_epub {
+        ir::load_cover(&mut book, &StdFs, &input.root);
+    }
     (book, preset)
 }
 
@@ -763,4 +767,112 @@ fn a_changed_line_keeps_its_trailing_comment() {
         text.contains("page: trade, font: Libertinus Serif, running_heads: true, page_numbers: true }  # the paperback\n"),
         "{text}"
     );
+}
+
+#[test]
+fn epub_metadata_round_trips_through_compile_config_set() {
+    let yaml = "format: 1\nid: x1\ntitle: T\n# keep comment\n";
+    let (_t, root) = yaml_project(yaml);
+    let mut p = open(&root);
+    let mut cfg = p.compile_config().unwrap();
+    cfg.cover = Some("./_assets/cover.jpg".into());
+    cfg.description = Some("A quiet sea story.".into());
+    cfg.series = Some("Harbour Cycle".into());
+    cfg.series_number = Some("1.10".into());
+    let back = p.compile_config_set(&cfg).unwrap();
+    assert_eq!(back.cover.as_deref(), Some("_assets/cover.jpg"));
+    assert_eq!(back.description.as_deref(), Some("A quiet sea story."));
+    assert_eq!(back.series.as_deref(), Some("Harbour Cycle"));
+    assert_eq!(back.series_number.as_deref(), Some("1.10"));
+    assert_eq!(p.compile_config().unwrap(), back);
+    let raw = std::fs::read_to_string(root.join("kalem.yaml")).unwrap();
+    assert!(raw.contains("# keep comment\n"), "{raw}");
+
+    let mut bad_cover = back.clone();
+    bad_cover.cover = Some("../escape.png".into());
+    assert_eq!(
+        kind_of(p.compile_config_set(&bad_cover).unwrap_err()),
+        "invalid"
+    );
+
+    let mut bad_num = back.clone();
+    bad_num.series_number = Some("Book 1".into());
+    assert_eq!(
+        kind_of(p.compile_config_set(&bad_num).unwrap_err()),
+        "invalid"
+    );
+
+    let mut cleared = back;
+    cleared.cover = None;
+    cleared.description = None;
+    cleared.series = None;
+    cleared.series_number = None;
+    let after = p.compile_config_set(&cleared).unwrap();
+    assert_eq!(after.cover, None);
+    assert_eq!(after.description, None);
+    assert_eq!(after.series, None);
+    assert_eq!(after.series_number, None);
+    let raw_after = std::fs::read_to_string(root.join("kalem.yaml")).unwrap();
+    assert!(!raw_after.contains("cover:"), "{raw_after}");
+    assert!(!raw_after.contains("series:"), "{raw_after}");
+    assert!(!raw_after.contains("series_number:"), "{raw_after}");
+}
+
+#[test]
+fn compile_config_preserves_multiline_long_description_comments_and_preexisting_cover() {
+    let yaml = "\
+format: 1
+id: x1
+title: T
+# keep comment
+cover: art/cover.pdf
+description: |
+  First paragraph.
+
+  Second paragraph.
+series_number: 1
+";
+    let (_t, root) = yaml_project(yaml);
+    let mut p = open(&root);
+
+    let mut cfg = p.compile_config().unwrap();
+    assert_eq!(cfg.cover.as_deref(), Some("art/cover.pdf"));
+    assert_eq!(
+        cfg.description.as_deref(),
+        Some("First paragraph.\n\nSecond paragraph.")
+    );
+    assert_eq!(cfg.series, None);
+    assert_eq!(cfg.series_number, None);
+
+    cfg.last = Some(CompileFormat::Pdf);
+    let saved = p.compile_config_set(&cfg).unwrap();
+    assert_eq!(saved.cover.as_deref(), Some("art/cover.pdf"));
+    assert_eq!(
+        saved.description.as_deref(),
+        Some("First paragraph.\n\nSecond paragraph.")
+    );
+    let raw = std::fs::read_to_string(root.join("kalem.yaml")).unwrap();
+    assert!(raw.contains("# keep comment\n"), "{raw}");
+    assert!(raw.contains("description: |\n"), "{raw}");
+
+    let long1 = "A long blurb with many words to pass eighty columns easily. ".repeat(4);
+    let long1 = long1.trim().to_string();
+    let long2 = format!("{long1}\n\nAnd a second paragraph after editing.");
+    let mut edit1 = saved;
+    edit1.description = Some(long1.clone());
+    edit1.series = Some("Harbour Cycle".into());
+    let after1 = p.compile_config_set(&edit1).unwrap();
+    assert_eq!(after1.description.as_deref(), Some(long1.as_str()));
+    assert_eq!(after1.series.as_deref(), Some("Harbour Cycle"));
+    assert_eq!(after1.series_number, None);
+    let raw1 = std::fs::read_to_string(root.join("kalem.yaml")).unwrap();
+    assert!(raw1.contains("# keep comment\n"), "{raw1}");
+    assert!(!raw1.contains("series_number:"), "{raw1}");
+
+    let mut edit2 = after1;
+    edit2.description = Some(long2.clone());
+    let after2 = p.compile_config_set(&edit2).unwrap();
+    assert_eq!(after2.description.as_deref(), Some(long2.as_str()));
+    let raw2 = std::fs::read_to_string(root.join("kalem.yaml")).unwrap();
+    assert!(raw2.contains("# keep comment\n"), "{raw2}");
 }

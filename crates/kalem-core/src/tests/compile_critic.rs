@@ -37,7 +37,11 @@ pub fn critic_book(
     preset.comments = comments;
     let input = p.compile_input(&preset).unwrap();
     let mut book = ir::build(&input, preset.front_matter, &mut |_, _| {});
-    ir::load_images(&mut book, &StdFs, &input.root);
+    let for_epub = format == CompileFormat::Epub;
+    ir::load_images_for(&mut book, &StdFs, &input.root, for_epub);
+    if for_epub {
+        ir::load_cover(&mut book, &StdFs, &input.root);
+    }
     (book, preset)
 }
 
@@ -293,6 +297,10 @@ fn markdown_writes_criticmarkup_as_in_the_source() {
         root: PathBuf::new(),
         suggestions: Marked,
         comments: Keep,
+        description: None,
+        series: None,
+        series_number: None,
+        cover: None,
     };
     let back = ir::build(&input, false, &mut |_, _| {});
     assert_eq!(back.notes.len(), book.notes.len());

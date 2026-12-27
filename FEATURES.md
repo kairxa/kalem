@@ -76,7 +76,7 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 - Pictures are served only from inside the open project.
 
 ### Compile
-- Markdown, HTML, DOCX (manuscript format), EPUB (passes epubcheck), and PDF (Typst, with hyphenation for English and Indonesian).
+- Markdown, HTML, DOCX (manuscript format), EPUB 3 (passes epubcheck with 0 errors and 0 warnings; includes a cover picker and optional series/description details in Compile, landmarks, `<guide>`, and semantic `epub:type`), and PDF (Typst, with hyphenation for English and Indonesian).
 - One preset per format, saved in `kalem.yaml`. Each scene can be left out of compile.
 - Pictures come through in all five formats.
 
@@ -203,7 +203,7 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 ## Backlog
 
 - **Pictures:**
-  - roles (full page, colour plates before chapter 1, cover);
+  - roles (full page, colour plates before chapter 1; cover parity for PDF/HTML — EPUB has a built-in cover picker in Compile);
   - pictures inside a paragraph;
   - a "Fix image paths" action;
   - removing unused pictures.

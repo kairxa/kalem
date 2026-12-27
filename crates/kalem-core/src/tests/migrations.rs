@@ -77,9 +77,8 @@ fn beta1_migration_fixture_opens_edits_compiles_and_preserves_unknown_yaml_and_c
     cfg.author = Some("A. Updated Writer".into());
     project
         .compile_config_set(&CompileConfig {
-            author: cfg.author,
             last: Some(CompileFormat::Html),
-            presets: cfg.presets,
+            ..cfg
         })
         .unwrap();
 

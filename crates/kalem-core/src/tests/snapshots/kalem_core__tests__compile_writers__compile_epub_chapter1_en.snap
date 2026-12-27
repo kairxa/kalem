@@ -1,5 +1,5 @@
 ---
-source: src/core/tests/compile_writers.rs
+source: crates/kalem-core/src/tests/compile_writers.rs
 expression: chapter
 ---
 <?xml version="1.0" encoding="UTF-8"?>
@@ -11,7 +11,7 @@ expression: chapter
 <link rel="stylesheet" type="text/css" href="style.css" />
 </head>
 <body>
-<section class="chapter" id="ch-1">
+<section class="chapter" id="ch-1" epub:type="chapter" role="doc-chapter">
 <h2>The Ferry</h2>
 <p>The ferry left at <em>dusk</em>, and <strong>nobody</strong> waved. It was <s>late</s> early, and the <code>lamp</code> code said <code>ON</code>.</p>
 <h4>On deck</h4>

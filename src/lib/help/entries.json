@@ -772,7 +772,7 @@
   "show": "compile",
   "en": {
    "q": "How do I export to Word?",
-   "a": "Choose Compile and pick Word (DOCX). Choose Whole manuscript, or narrow it to parts, chapters, or collections.",
+   "a": "Choose Compile and pick Word (DOCX), PDF, E-book (EPUB), Markdown, or Web page (HTML). Choose Whole manuscript, or narrow it to parts, chapters, or collections. For E-book (EPUB), you can also choose a cover image and add optional series or description details right in the Compile sheet.",
    "where": "Compile: Word (DOCX)",
    "keys": "",
    "android": {
@@ -782,7 +782,7 @@
   },
   "id": {
    "q": "Bagaimana cara mengekspor ke Word?",
-   "a": "Pilih Kompilasi lalu pilih Word (DOCX). Pilih Seluruh naskah, atau persempit ke bagian, bab, atau koleksi.",
+   "a": "Pilih Kompilasi lalu pilih Word (DOCX), PDF, E-book (EPUB), Markdown, atau Halaman web (HTML). Pilih Seluruh naskah, atau persempit ke bagian, bab, atau koleksi. Untuk E-book (EPUB), kamu juga bisa memilih gambar sampul serta menambahkan seri atau deskripsi opsional langsung di lembar Kompilasi.",
    "where": "Kompilasi: Word (DOCX)",
    "keys": "",
    "android": {

@@ -251,7 +251,7 @@
 
   function onWindowDrag(e: DragEvent) {
     if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return;
-    if ((e.target as Element | null)?.closest?.('[data-research-drop], [data-codex-drop], [data-storyboard-drop]')) return;
+    if ((e.target as Element | null)?.closest?.('[data-research-drop], [data-codex-drop], [data-storyboard-drop], [data-compile-drop]')) return;
     const inEditor = (e.target as Element | null)?.closest?.('.cm-editor');
     if (e.type === 'drop' || !inEditor) e.preventDefault();
     if (!inEditor && e.type === 'dragover') e.dataTransfer.dropEffect = 'none';

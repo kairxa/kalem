@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use super::format::{PROJECT_FILE, project_from_yaml};
+use super::plot::text_entry;
 use super::{Inner, Project, parse_config};
 use crate::export::{self, config, ir};
 use crate::fs::canonical;
@@ -38,6 +39,15 @@ impl Project {
             paths.insert(id.to_string(), node.path.clone());
         }
         let snapshot = g.snapshot().project;
+        let description =
+            text_entry(&g.config, "description").or_else(|| text_entry(&g.config, "logline"));
+        let series = text_entry(&g.config, "series");
+        let series_number = if series.is_some() {
+            config::read_series_number(&g.config)
+        } else {
+            None
+        };
+        let cover = text_entry(&g.config, "cover");
         Ok(ir::Input {
             id: snapshot.id,
             title: snapshot.title,
@@ -49,22 +59,35 @@ impl Project {
             suggestions: preset.suggestions,
             comments: preset.comments,
             root: g.disk.root.clone(),
+            description,
+            series,
+            series_number,
+            cover,
         })
     }
 }
 
 impl Inner {
     fn compile_config_set(&mut self, config: &CompileConfig) -> Result<CompileConfig> {
-        let want = config::validate(config)?;
         let raw = self.disk.read(PROJECT_FILE)?;
         let file = parse_config(&self.disk, &raw)?;
+        let existing_cover = text_entry(&file, "cover");
+        let want = config::validate_against(config, existing_cover.as_deref())?;
         let reads_back = |bytes: &Vec<u8>| {
             project_from_yaml(bytes).is_ok_and(|back| {
                 let mut a = back.clone();
                 let mut b = file.clone();
                 for f in [&mut a, &mut b] {
-                    f.extra.remove("author");
-                    f.extra.remove("compile");
+                    for key in [
+                        "author",
+                        "cover",
+                        "description",
+                        "series",
+                        "series_number",
+                        "compile",
+                    ] {
+                        f.extra.remove(key);
+                    }
                 }
                 a == b && config::read(&back) == want
             })

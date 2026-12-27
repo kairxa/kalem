@@ -1,10 +1,32 @@
+import { importCoverFile, pickCoverDialog } from '../compile/cover';
+import { isValidSeriesNumber } from '../compile/coverPath';
+import {
+  attachEpubFields,
+  BUNDLED_FONT,
+  comicDocsInScope,
+  compileErrorText,
+  countText,
+  defaultPath,
+  findBinderNode,
+  folderOptions,
+  FORMAT_LABEL,
+  FORMATS,
+  safeSeriesNumber,
+  sameConfig,
+  scopeCount,
+  scopeOf,
+  scopeValue,
+  USES,
+  warningText,
+  writeCause,
+  type ComicDocRef,
+  type ScopeCount,
+} from '../compile/helpers';
 import { save } from '../ipc/dialog';
-import { t, type MessageKey } from '../i18n';
+import { t } from '../i18n';
 import {
   ipc,
   onCompileProgress,
-  KalemError,
-  type BinderNode,
   type BinderTree,
   type CompileConfig,
   type CompileFormat,
@@ -13,205 +35,33 @@ import {
   type CompileScope,
   type CompileWarning,
 } from '../ipc';
-import { folderName } from '../paths';
-import { os } from '../platform';
 import { binder } from './binder.svelte';
 import { collections } from './collections.svelte';
 import { editorSession } from './editorSession.svelte';
 import { project } from './project.svelte';
 import { ui } from './ui.svelte';
 
-export const FORMATS: readonly CompileFormat[] = ['docx', 'pdf', 'epub', 'md', 'html'];
-export const FORMAT_LABEL: Record<CompileFormat, MessageKey> = {
-  md: 'compile.formatMd',
-  html: 'compile.formatHtml',
-  docx: 'compile.formatDocx',
-  epub: 'compile.formatEpub',
-  pdf: 'compile.formatPdf',
+export {
+  BUNDLED_FONT,
+  comicDocsInScope,
+  compileErrorText,
+  countText,
+  defaultPath,
+  folderOptions,
+  FORMAT_LABEL,
+  FORMATS,
+  scopeCount,
+  scopeOf,
+  scopeValue,
+  USES,
+  warningText,
+  writeCause,
 };
-export const BUNDLED_FONT = 'Libertinus Serif';
-
-export const USES = {
-  page: (f: CompileFormat) => f === 'pdf' || f === 'docx',
-  font: (f: CompileFormat) => f !== 'md',
-  heads: (f: CompileFormat) => f === 'pdf' || f === 'docx',
-  comments: (f: CompileFormat) => f === 'docx' || f === 'md',
-};
-
-export function scopeValue(scope: CompileScope): string {
-  return scope.kind === 'manuscript' ? 'manuscript' : `${scope.kind}:${scope.id}`;
-}
-export function scopeOf(value: string): CompileScope {
-  if (value.startsWith('folder:')) return { kind: 'folder', id: value.slice(7) };
-  if (value.startsWith('collection:')) return { kind: 'collection', id: value.slice(11) };
-  return { kind: 'manuscript' };
-}
-
-export function folderOptions(tree: BinderTree | null): { id: string; title: string; depth: number }[] {
-  const out: { id: string; title: string; depth: number }[] = [];
-  const walk = (node: BinderNode, depth: number) => {
-    for (const c of node.children) {
-      if (c.kind !== 'folder') continue;
-      out.push({ id: c.id, title: c.title, depth });
-      walk(c, depth + 1);
-    }
-  };
-  if (tree) walk(tree.manuscript, 0);
-  return out;
-}
-
-export interface ScopeCount {
-  docs: number;
-  excluded: number;
-}
-
-export function scopeCount(tree: BinderTree | null, scope: CompileScope, ids?: readonly string[] | null): ScopeCount | null {
-  if (!tree) return null;
-  const count: ScopeCount = { docs: 0, excluded: 0 };
-  const walk = (node: BinderNode, left: boolean) => {
-    const out = left || node.compile === false;
-    if (node.kind === 'folder') node.children.forEach((c) => walk(c, out));
-    else if (out || node.doc_type === 'vn' || node.doc_type === 'comic') count.excluded++;
-    else count.docs++;
-  };
-  if (scope.kind === 'manuscript') {
-    tree.manuscript.children.forEach((c) => walk(c, false));
-    return count;
-  }
-  if (scope.kind === 'folder') {
-    const folder = findNode(tree.manuscript, scope.id);
-    if (!folder || folder.kind !== 'folder') return null;
-    folder.children.forEach((c) => walk(c, false));
-    return count;
-  }
-  if (!ids) return null;
-  const state = new Map<string, boolean>();
-  const mark = (node: BinderNode, left: boolean) => {
-    const out = left || node.compile === false;
-    if (node.kind === 'doc') state.set(node.id, !out && node.doc_type !== 'vn' && node.doc_type !== 'comic');
-    node.children.forEach((c) => mark(c, out));
-  };
-  tree.manuscript.children.forEach((c) => mark(c, false));
-  for (const id of ids) {
-    const included = state.get(id);
-    if (included === undefined) continue;
-    if (included) count.docs++;
-    else count.excluded++;
-  }
-  return count;
-}
-
-export interface ComicDocRef {
-  id: string;
-  title: string;
-}
-
-export function comicDocsInScope(tree: BinderTree | null, scope: CompileScope, ids?: readonly string[] | null): ComicDocRef[] {
-  if (!tree) return [];
-  const out: ComicDocRef[] = [];
-  const collect = (node: BinderNode, folderExcluded: boolean) => {
-    if (node.kind === 'folder') {
-      const next = folderExcluded || node.compile === false;
-      node.children.forEach((c) => collect(c, next));
-    } else if (!folderExcluded && node.doc_type === 'comic') {
-      out.push({ id: node.id, title: node.title });
-    }
-  };
-  if (scope.kind === 'manuscript') {
-    tree.manuscript.children.forEach((c) => collect(c, false));
-    return out;
-  }
-  if (scope.kind === 'folder') {
-    const folder = findNode(tree.manuscript, scope.id);
-    if (!folder || folder.kind !== 'folder') return [];
-    folder.children.forEach((c) => collect(c, false));
-    return out;
-  }
-  if (!ids) return [];
-  const live = new Map<string, ComicDocRef>();
-  const index = (node: BinderNode, folderExcluded: boolean) => {
-    if (node.kind === 'folder') {
-      const next = folderExcluded || node.compile === false;
-      node.children.forEach((c) => index(c, next));
-    } else if (!folderExcluded && node.doc_type === 'comic') {
-      live.set(node.id, { id: node.id, title: node.title });
-    }
-  };
-  tree.manuscript.children.forEach((c) => index(c, false));
-  for (const id of ids) {
-    const hit = live.get(id);
-    if (hit) out.push(hit);
-  }
-  return out;
-}
-
-function findNode(node: BinderNode, id: string): BinderNode | null {
-  if (node.id === id) return node;
-  for (const c of node.children) {
-    const hit = findNode(c, id);
-    if (hit) return hit;
-  }
-  return null;
-}
-
-export function countText(c: ScopeCount): string {
-  const docs = t('compile.scopeCount', { docs: c.docs });
-  return c.excluded ? `${docs} · ${t('compile.scopeExcluded', { count: c.excluded })}` : docs;
-}
-
-export function warningText(w: CompileWarning): string {
-  switch (w.kind) {
-    case 'font_missing':
-      return t('compile.warnFont', { font: w.font });
-    case 'images_skipped':
-      return t('compile.warnImages', { count: w.count });
-    case 'comments_skipped':
-      return t('compile.warnComments', { count: w.count });
-    case 'glyphs_missing':
-      return t('compile.warnGlyphsMissing', { script: w.script });
-  }
-}
-
-export function defaultPath(root: string, title: string, format: CompileFormat): string {
-  const sep = root.includes('\\') && !root.includes('/') ? '\\' : '/';
-  const trimmed = root.replace(/[\\/]+$/, '');
-  const cut = trimmed.lastIndexOf(sep);
-  const parent = cut > 0 ? trimmed.slice(0, cut) : cut === 0 ? sep : trimmed;
-  const name = folderName(title);
-  return `${parent.endsWith(sep) ? parent : parent + sep}${name}.${format}`;
-}
-
-function messageOf(e: unknown): string {
-  if (e instanceof KalemError) return e.message.startsWith(`${e.cmd}: `) ? e.message.slice(e.cmd.length + 2) : e.message;
-  return e instanceof Error ? e.message : String(e);
-}
-
-const FORMAT_NAME: Record<CompileFormat, string> = { md: 'Markdown', html: 'HTML', docx: 'DOCX', epub: 'EPUB', pdf: 'PDF' };
-
-export function writeCause(kind: string | null, raw: string, win = os === 'win'): MessageKey | null {
-  const code = (codes: string) => win && new RegExp(`os error (${codes})\\)`).test(raw);
-  if (kind === 'busy' || /being used by another process|sharing violation|resource busy|text file busy/i.test(raw) || code('32|33')) return 'compile.errLocked';
-  if (/no space left|disk (is )?full|not enough space|quota exceeded/i.test(raw) || code('39|112')) return 'compile.errDiskFull';
-  if (/permission denied|access is denied|operation not permitted|read-only file system/i.test(raw) || code('5')) return 'compile.errDenied';
-  return null;
-}
-
-export function compileErrorText(e: unknown, format?: CompileFormat): string {
-  const raw = messageOf(e);
-  const kind = e instanceof KalemError ? e.kind : null;
-  if (kind === 'invalid') return t('compile.error', { message: /nothing to compile/i.test(raw) ? t('compile.errNothing') : t('compile.errInvalidPath') });
-  if (kind === 'not_found') return t('compile.error', { message: t('compile.errNotFound') });
-  if (kind !== 'io' && kind !== 'busy') return t('compile.error', { message: raw });
-  const cause = writeCause(kind, raw);
-  const detail = raw.charAt(0).toLowerCase() + raw.slice(1);
-  const message = cause ? t(cause) : t('compile.errIo', { detail });
-  return format ? t('compile.errSave', { format: FORMAT_NAME[format], message }) : t('compile.error', { message });
-}
 
 function scopeName(scope: CompileScope): string | null {
   if (scope.kind === 'manuscript') return null;
   if (scope.kind === 'folder') {
-    const node = binder.tree ? findNode(binder.tree.manuscript, scope.id) : null;
+    const node = binder.tree ? findBinderNode(binder.tree.manuscript, scope.id) : null;
     return node && node.kind === 'folder' ? node.title : null;
   }
   return collections.list.find((c) => c.id === scope.id)?.name ?? null;
@@ -221,18 +71,10 @@ function scopeExists(scope: CompileScope, tree: BinderTree | null, collectionIds
   if (scope.kind === 'manuscript') return true;
   if (scope.kind === 'folder') {
     if (!tree) return true;
-    const node = findNode(tree.manuscript, scope.id);
+    const node = findBinderNode(tree.manuscript, scope.id);
     return !!node && node.kind === 'folder';
   }
   return !collectionIds || collectionIds.includes(scope.id);
-}
-
-function same(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
-  const ka = Object.keys(a);
-  const kb = Object.keys(b);
-  return ka.length === kb.length && ka.every((k) => same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 }
 
 class CompileStore {
@@ -240,9 +82,14 @@ class CompileStore {
   drafts = $state<Record<CompileFormat, CompilePreset> | null>(null);
   format = $state<CompileFormat>('pdf');
   author = $state('');
+  cover = $state<string | null>(null);
+  description = $state('');
+  series = $state('');
+  seriesNumber = $state('');
   fonts = $state.raw<string[] | null>(null);
   collectionIds = $state.raw<Record<string, string[]>>({});
   running = $state(false);
+  coverBusy = $state(false);
   activeJob = $state.raw<{ format: CompileFormat; scope: CompileScope; scopeLabel: string | null } | null>(null);
   progress = $state.raw<CompileProgress | null>(null);
   error = $state<string | null>(null);
@@ -250,6 +97,7 @@ class CompileStore {
   #token = 0;
   #jobSeq = 0;
   #activeJobOrigin: { id: number; session: number; root: string } | null = null;
+  #pendingSave: Promise<void> = Promise.resolve();
 
   #isCurrentJob(): boolean {
     return (
@@ -304,6 +152,10 @@ class CompileStore {
       };
     }
     this.author = config.author ?? '';
+    this.cover = config.cover ?? null;
+    this.description = config.description ?? '';
+    this.series = config.series ?? '';
+    this.seriesNumber = config.series_number ?? '';
     this.scopeGone = [];
     this.fixScopes();
     void this.loadFonts();
@@ -316,6 +168,8 @@ class CompileStore {
     const originRoot = project.info?.root ?? null;
     if (!this.#isCurrentJob()) this.#clearJobState(true);
     this.collectionIds = {};
+    await this.#pendingSave;
+    if (!this.#sameLoadOrigin(token, originSession, originRoot)) return;
     let config: CompileConfig;
     try {
       config = await ipc.compileConfig();
@@ -350,7 +204,108 @@ class CompileStore {
     return this.count?.docs === 0;
   }
 
+  get seriesNumberInvalid(): boolean {
+    return !!this.series.trim() && !isValidSeriesNumber(this.seriesNumber);
+  }
+
+  #enqueueSave(fn: () => Promise<boolean>): Promise<boolean> {
+    const run = this.#pendingSave.then(fn, fn);
+    this.#pendingSave = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  #sameProject(session: number, root: string | null): boolean {
+    return project.session === session && (project.info?.root ?? null) === root;
+  }
+
+  async #persistCover(path: string | null, token: number, session: number, root: string | null): Promise<boolean> {
+    return this.#enqueueSave(async () => {
+      if (!this.#sameLoadOrigin(token, session, root) || !this.config) return false;
+      const next: CompileConfig = { ...this.config };
+      if (path) next.cover = path;
+      else delete next.cover;
+      try {
+        const saved = await ipc.compileConfigSet(next);
+        if (!this.#sameProject(session, root)) return false;
+        this.config = saved;
+        if (this.#sameLoadOrigin(token, session, root)) this.cover = saved.cover ?? null;
+        return true;
+      } catch (e) {
+        if (this.#sameProject(session, root)) ui.report(e);
+        return false;
+      }
+    });
+  }
+
+  async #runCoverAction(work: (isCurrent: () => boolean) => Promise<string | null | undefined>): Promise<boolean> {
+    if (this.running || this.coverBusy || !this.config) return false;
+    const token = this.#token;
+    const session = project.session;
+    const root = project.info?.root ?? null;
+    const isCurrent = () => this.#sameLoadOrigin(token, session, root);
+    this.coverBusy = true;
+    try {
+      const next = await work(isCurrent);
+      if (next === undefined || !isCurrent()) return false;
+      return await this.#persistCover(next, token, session, root);
+    } finally {
+      this.coverBusy = false;
+    }
+  }
+
+  pickCover(): Promise<boolean> {
+    return this.#runCoverAction(async (isCurrent) => (await pickCoverDialog(isCurrent)) ?? undefined);
+  }
+
+  importCover(file: File): Promise<boolean> {
+    return this.#runCoverAction(async (isCurrent) => (await importCoverFile(file, isCurrent)) ?? undefined);
+  }
+
+  removeCover(): Promise<boolean> {
+    if (!this.cover) return Promise.resolve(false);
+    return this.#runCoverAction(async () => null);
+  }
+
+  saveMeta(): Promise<boolean> {
+    if (!this.config || !this.drafts) return Promise.resolve(false);
+    const session = project.session;
+    const root = project.info?.root ?? null;
+    const description = this.description;
+    const series = this.series;
+    const seriesNumber = this.seriesNumber;
+    const invalid = this.seriesNumberInvalid;
+    return this.#enqueueSave(async () => {
+      if (!this.#sameProject(session, root) || !this.config) return false;
+      const base = this.config;
+      const next: CompileConfig = {
+        author: base.author,
+        last: base.last,
+        presets: base.presets,
+      };
+      attachEpubFields(next, {
+        cover: base.cover ?? null,
+        description,
+        series,
+        seriesNumber: safeSeriesNumber(series, seriesNumber, invalid, base),
+      });
+      if (sameConfig(next, base)) return true;
+      try {
+        const saved = await ipc.compileConfigSet(next);
+        if (!this.#sameProject(session, root)) return false;
+        this.config = saved;
+        return true;
+      } catch (e) {
+        if (this.#sameProject(session, root)) ui.report(e);
+        return false;
+      }
+    });
+  }
+
   close(): void {
+    if (!this.running && this.config && this.drafts) void this.saveMeta();
     this.#token++;
     this.drafts = null;
     this.error = null;
@@ -410,15 +365,22 @@ class CompileStore {
     const config = this.config;
     const preset = this.preset;
     if (!config || !preset) return null;
-    return {
+    const next: CompileConfig = {
       author: this.author.trim() || null,
       last: this.format,
       presets: config.presets.map((p) => (p.format === this.format ? $state.snapshot(preset) : p)),
     };
+    attachEpubFields(next, {
+      cover: this.cover,
+      description: this.description,
+      series: this.series,
+      seriesNumber: safeSeriesNumber(this.series, this.seriesNumber, this.seriesNumberInvalid, config),
+    });
+    return next;
   }
 
   async #savePendingConfig(next: CompileConfig, isOrigin: () => boolean): Promise<boolean> {
-    if (same(next, this.config)) return true;
+    if (sameConfig(next, this.config)) return true;
     const saved = await ipc.compileConfigSet(next);
     if (!isOrigin()) return false;
     this.config = saved;
@@ -474,12 +436,23 @@ class CompileStore {
     if (sameOrigin) this.fixScopes();
   }
 
+  #canRun(next: CompileConfig | null, root: string | undefined): boolean {
+    return (
+      !this.running &&
+      !this.coverBusy &&
+      !!next &&
+      !!root &&
+      !this.nothing &&
+      !(USES.cover(this.format) && this.seriesNumberInvalid)
+    );
+  }
+
   async run(): Promise<boolean> {
-    const next = this.#next();
+    const initial = this.#next();
     const root = project.info?.root;
-    if (this.running || !next || !root || this.nothing) return false;
+    if (!this.#canRun(initial, root) || !initial || !root) return false;
     const format = this.format;
-    const preset = next.presets.find((p) => p.format === format)!;
+    const preset = initial.presets.find((p) => p.format === format)!;
     const jobId = ++this.#jobSeq;
     const originSession = project.session;
     const isOrigin = () => this.#matchesOrigin(jobId, originSession, root);
@@ -492,7 +465,9 @@ class CompileStore {
     let compiling = false;
     try {
       await editorSession.flushAll();
+      await this.#pendingSave;
       if (!isOrigin()) return false;
+      const next = this.#next() ?? initial;
       if (!(await this.#savePendingConfig(next, isOrigin))) return false;
       const path = await save({
         title: t('compile.saveTitle'),

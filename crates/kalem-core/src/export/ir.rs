@@ -1,13 +1,15 @@
+mod images;
 mod plan;
 mod text;
 
+pub use images::{load_cover, load_images, load_images_for};
 pub use plan::{Plan, PlanChapter, PlanItem, plan};
 pub use text::{
     blocks_text, chapters, clean, comments_in_notes, counted, has_changes, inlines_text,
 };
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use comrak::nodes::{AstNode, ListType, NodeValue};
 use comrak::{Arena, Options, parse_document};
@@ -16,7 +18,6 @@ use serde::Serialize;
 use self::text::{html_block_text, scrub_blocks, trim_inlines};
 use super::critic::{self, Mark, Tok};
 use crate::assets;
-use crate::fs::ProjectFs;
 use crate::model::{CompileComments, CompileSuggestions};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -36,6 +37,24 @@ pub struct Book {
     #[serde(skip)]
     pub assets: BTreeMap<String, ImageData>,
     pub dropped: Vec<String>,
+    #[serde(skip)]
+    pub description: Option<String>,
+    #[serde(skip)]
+    pub series: Option<String>,
+    #[serde(skip)]
+    pub series_number: Option<String>,
+    #[serde(skip)]
+    pub cover_path: Option<String>,
+    #[serde(skip)]
+    pub cover: Option<CoverData>,
+    #[serde(skip)]
+    pub cover_skipped: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CoverData {
+    pub path: String,
+    pub image: ImageData,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -162,6 +181,22 @@ pub struct Input {
     pub root: PathBuf,
     pub suggestions: CompileSuggestions,
     pub comments: CompileComments,
+    pub description: Option<String>,
+    pub series: Option<String>,
+    pub series_number: Option<String>,
+    pub cover: Option<String>,
+}
+
+pub fn is_valid_series_number(s: &str) -> bool {
+    !s.is_empty()
+        && s.split('.')
+            .all(|seg| !seg.is_empty() && seg.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn clean_opt(v: Option<&str>) -> Option<String> {
+    v.map(clean)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
 }
 
 pub fn build(input: &Input, title_page: bool, progress: &mut dyn FnMut(u32, u32)) -> Book {
@@ -216,6 +251,19 @@ pub fn build(input: &Input, title_page: bool, progress: &mut dyn FnMut(u32, u32)
         .collect();
     let mut notes = cx.notes;
     notes.sort_by_key(|n| n.n);
+    let description = clean_opt(input.description.as_deref());
+    let series = clean_opt(input.series.as_deref());
+    let series_number = if series.is_some() {
+        clean_opt(input.series_number.as_deref()).filter(|n| is_valid_series_number(n))
+    } else {
+        None
+    };
+    let cover_path = input
+        .cover
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     Book {
         id: input.id.clone(),
         title: clean(&input.title),
@@ -231,104 +279,12 @@ pub fn build(input: &Input, title_page: bool, progress: &mut dyn FnMut(u32, u32)
         images_skipped: 0,
         assets: BTreeMap::new(),
         dropped: cx.dropped,
-    }
-}
-
-pub fn load_images(book: &mut Book, fs: &dyn ProjectFs, root: &Path) {
-    let mut wanted = Vec::new();
-    for_images(book, &mut |b| {
-        if let Block::Image { asset: Some(a), .. } = b
-            && !wanted.contains(a)
-        {
-            wanted.push(a.clone());
-        }
-    });
-    let mut files: Vec<String> = Vec::new();
-    for path in wanted {
-        let mut abs = root.to_path_buf();
-        abs.extend(path.split('/'));
-        let Some(data) = fs.read(&abs).ok().and_then(|bytes| {
-            let p = assets::probe(&bytes)?;
-            image::load_from_memory_with_format(&bytes, p.format).ok()?;
-            Some((bytes, p))
-        }) else {
-            continue;
-        };
-        let (bytes, p) = data;
-        let file = unique_file(&path, &files);
-        files.push(file.clone());
-        book.assets.insert(
-            path.clone(),
-            ImageData {
-                file,
-                mime: assets::mime(&path).unwrap_or("image/png"),
-                bytes,
-                width: p.width,
-                height: p.height,
-            },
-        );
-    }
-    let usable: Vec<String> = book.assets.keys().cloned().collect();
-    let mut skipped = 0;
-    for_images(book, &mut |b| {
-        if let Block::Image { asset, .. } = b {
-            if asset.as_ref().is_some_and(|a| !usable.contains(a)) {
-                *asset = None;
-            }
-            if asset.is_none() {
-                skipped += 1;
-            }
-        }
-    });
-    book.images_skipped = skipped;
-}
-
-fn unique_file(path: &str, taken: &[String]) -> String {
-    let rest = path
-        .strip_prefix(&format!("{}/", assets::ASSETS_DIR))
-        .unwrap_or(path);
-    let base: String = rest
-        .chars()
-        .map(|c| match c {
-            '/' => '-',
-            c if c.is_ascii_alphanumeric() || "._-".contains(c) => c,
-            _ => '-',
-        })
-        .collect();
-    let (stem, ext) = base.rsplit_once('.').unwrap_or((&base, "png"));
-    let mut name = format!("{stem}.{ext}");
-    let mut n = 2;
-    while taken.iter().any(|t| t.eq_ignore_ascii_case(&name)) {
-        name = format!("{stem}-{n}.{ext}");
-        n += 1;
-    }
-    name
-}
-
-fn for_images(book: &mut Book, f: &mut dyn FnMut(&mut Block)) {
-    fn walk(blocks: &mut [Block], f: &mut dyn FnMut(&mut Block)) {
-        for b in blocks {
-            match b {
-                Block::Quote { c } => walk(c, f),
-                Block::List { items, .. } => items.iter_mut().for_each(|i| walk(i, f)),
-                Block::Image { .. } => f(b),
-                _ => {}
-            }
-        }
-    }
-    for d in &mut book.divisions {
-        let chapters = match d {
-            Division::Part { chapters, .. } => chapters.as_mut_slice(),
-            Division::Chapter(c) => std::slice::from_mut(c),
-        };
-        for c in chapters {
-            for s in &mut c.scenes {
-                walk(&mut s.blocks, f);
-            }
-        }
-    }
-    for n in &mut book.notes {
-        walk(&mut n.blocks, f);
+        description,
+        series,
+        series_number,
+        cover_path,
+        cover: None,
+        cover_skipped: false,
     }
 }
 
@@ -838,6 +794,10 @@ mod tests {
             root: PathBuf::new(),
             suggestions: CompileSuggestions::Accept,
             comments: CompileComments::Drop,
+            description: None,
+            series: None,
+            series_number: None,
+            cover: None,
         };
         let book = build(&input, false, &mut |_, _| {});
         let Division::Chapter(c) = &book.divisions[0] else {

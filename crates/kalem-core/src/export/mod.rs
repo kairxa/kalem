@@ -57,6 +57,10 @@ pub fn default_config() -> CompileConfig {
         author: None,
         last: None,
         presets: CompileFormat::ALL.into_iter().map(default_preset).collect(),
+        cover: None,
+        description: None,
+        series: None,
+        series_number: None,
     }
 }
 
@@ -75,9 +79,11 @@ pub fn render(
     stem: &str,
 ) -> Result<Output> {
     let mut warnings = Vec::new();
-    if book.images_skipped > 0 {
+    let images_skipped =
+        book.images_skipped + u32::from(preset.format == CompileFormat::Epub && book.cover_skipped);
+    if images_skipped > 0 {
         warnings.push(CompileWarning::ImagesSkipped {
-            count: book.images_skipped,
+            count: images_skipped,
         });
     }
     let skipped = ir::comments_in_notes(book);
@@ -464,7 +470,11 @@ pub fn compile_to(
             progress(CompileStage::Reading, done, total);
         }
     });
-    ir::load_images(&mut book, fs, &input.root);
+    let for_epub = preset.format == CompileFormat::Epub;
+    ir::load_images_for(&mut book, fs, &input.root, for_epub);
+    if for_epub {
+        ir::load_cover(&mut book, fs, &input.root);
+    }
     progress(CompileStage::Writing, book.docs, book.docs);
     let modified = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
     let stem = path

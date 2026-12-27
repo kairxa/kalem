@@ -157,6 +157,10 @@ export class TestBackend {
 
   install(): this {
     mockIPC((cmd, args) => this.route(cmd, (args ?? {}) as Args), { shouldMockEvents: true });
+    const internals = (window as unknown as { __TAURI_INTERNALS__?: { convertFileSrc?: (p: string, proto?: string) => string } }).__TAURI_INTERNALS__;
+    if (internals && !internals.convertFileSrc) {
+      internals.convertFileSrc = (path: string, protocol = 'asset') => `${protocol}://localhost/${encodeURIComponent(path)}`;
+    }
     return this;
   }
 

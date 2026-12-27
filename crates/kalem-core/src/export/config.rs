@@ -1,7 +1,8 @@
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value as JsonValue};
 
-use super::default_preset;
+use super::{default_preset, ir};
+use crate::assets;
 use crate::model::{
     CompileComments, CompileConfig, CompileFormat, CompileParagraphs, CompilePreset, CompileScope,
     CompileSuggestions, PageSize,
@@ -9,7 +10,7 @@ use crate::model::{
 use crate::project::format::{
     self, ProjectFile, entry_end, scalar_text, space_braces, top_level_line, trailing_comment,
 };
-use crate::project::frontmatter::set_top_line;
+use crate::project::plot::text_entry;
 use crate::{Error, Result, log};
 
 const KEYS: [&str; 9] = [
@@ -26,6 +27,14 @@ const KEYS: [&str; 9] = [
 
 pub fn read(file: &ProjectFile) -> CompileConfig {
     let author = file.extra.get("author").and_then(author_text);
+    let cover = text_entry(file, "cover").map(|s| s.trim().to_string());
+    let description = text_entry(file, "description").and_then(|s| norm_description(&s));
+    let series = text_entry(file, "series").map(|s| s.trim().to_string());
+    let series_number = if series.is_some() {
+        read_series_number(file)
+    } else {
+        None
+    };
     let block = match file.extra.get("compile") {
         None | Some(JsonValue::Null) => None,
         Some(JsonValue::Object(m)) => Some(m),
@@ -52,10 +61,44 @@ pub fn read(file: &ProjectFile) -> CompileConfig {
         author,
         last,
         presets,
+        cover,
+        description,
+        series,
+        series_number,
+    }
+}
+
+pub fn read_series_number(file: &ProjectFile) -> Option<String> {
+    let raw = match file.extra.get("series_number") {
+        Some(JsonValue::Number(n)) => n.to_string(),
+        Some(JsonValue::String(s)) => s.trim().to_string(),
+        Some(JsonValue::Null) | None => return None,
+        Some(_) => {
+            log("kalem.yaml: `series_number` is not a number or text, ignored");
+            return None;
+        }
+    };
+    if raw.is_empty() {
+        return None;
+    }
+    if ir::is_valid_series_number(&raw) {
+        Some(raw)
+    } else {
+        log(&format!(
+            "kalem.yaml: `series_number` `{raw}` is not a valid position, ignored"
+        ));
+        None
     }
 }
 
 pub fn validate(config: &CompileConfig) -> Result<CompileConfig> {
+    validate_against(config, None)
+}
+
+pub fn validate_against(
+    config: &CompileConfig,
+    existing_cover: Option<&str>,
+) -> Result<CompileConfig> {
     let mut presets = Vec::new();
     for f in CompileFormat::ALL {
         let mut found = config.presets.iter().filter(|p| p.format == f);
@@ -87,10 +130,53 @@ pub fn validate(config: &CompileConfig) -> Result<CompileConfig> {
         .as_deref()
         .map(|a| a.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|a| !a.is_empty());
+    let existing_cover = existing_cover.map(str::trim).filter(|s| !s.is_empty());
+    let cover = match config
+        .cover
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        None => None,
+        Some(raw) if existing_cover == Some(raw) => Some(raw.to_string()),
+        Some(raw) => {
+            let norm = assets::normalize_project_image_path(raw)
+                .ok_or_else(|| Error::Invalid("cover must be a project image path".into()))?;
+            Some(norm)
+        }
+    };
+    let description = config.description.as_deref().and_then(norm_description);
+    let series = config
+        .series
+        .as_deref()
+        .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|s| !s.is_empty());
+    let series_number = match (
+        series.is_some(),
+        config
+            .series_number
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    ) {
+        (true, Some(n)) => {
+            if !ir::is_valid_series_number(n) {
+                return Err(Error::Invalid(
+                    "series number must use digits like 1 or 1.5".into(),
+                ));
+            }
+            Some(n.to_string())
+        }
+        _ => None,
+    };
     Ok(CompileConfig {
         author,
         last: config.last,
         presets,
+        cover,
+        description,
+        series,
+        series_number,
     })
 }
 
@@ -100,13 +186,77 @@ pub fn edit(raw: &[u8], file: &ProjectFile, want: &CompileConfig) -> Option<Vec<
     let mut lines: Vec<String> = text.split_inclusive('\n').map(str::to_string).collect();
     let old = read(file);
     if old.author != want.author {
-        let line = want.author.as_ref().map(|a| one_line("author", a));
-        set_top_line(
+        replace_top_entry(
             &mut lines,
             nl,
             "author",
-            line,
+            want.author.as_deref(),
             &["format", "id", "title", "author"],
+        )?;
+    }
+    if old.description != want.description {
+        replace_top_entry(
+            &mut lines,
+            nl,
+            "description",
+            want.description.as_deref(),
+            &["format", "id", "title", "author", "logline", "description"],
+        )?;
+    }
+    if old.series != want.series {
+        replace_top_entry(
+            &mut lines,
+            nl,
+            "series",
+            want.series.as_deref(),
+            &[
+                "format",
+                "id",
+                "title",
+                "author",
+                "logline",
+                "description",
+                "series",
+            ],
+        )?;
+    }
+    if old.series_number != want.series_number
+        || (want.series_number.is_none() && file.extra.contains_key("series_number"))
+    {
+        replace_top_entry(
+            &mut lines,
+            nl,
+            "series_number",
+            want.series_number.as_deref(),
+            &[
+                "format",
+                "id",
+                "title",
+                "author",
+                "logline",
+                "description",
+                "series",
+                "series_number",
+            ],
+        )?;
+    }
+    if old.cover != want.cover {
+        replace_top_entry(
+            &mut lines,
+            nl,
+            "cover",
+            want.cover.as_deref(),
+            &[
+                "format",
+                "id",
+                "title",
+                "author",
+                "logline",
+                "description",
+                "series",
+                "series_number",
+                "cover",
+            ],
         )?;
     }
     let raw_block = file.extra.get("compile").and_then(JsonValue::as_object);
@@ -143,10 +293,18 @@ pub fn edit(raw: &[u8], file: &ProjectFile, want: &CompileConfig) -> Option<Vec<
 
 pub fn reserialise(file: &ProjectFile, want: &CompileConfig) -> Vec<u8> {
     let mut file = file.clone();
-    match &want.author {
-        Some(a) => file.extra.insert("author".into(), a.clone().into()),
-        None => file.extra.remove("author"),
-    };
+    for (key, value) in [
+        ("author", &want.author),
+        ("cover", &want.cover),
+        ("description", &want.description),
+        ("series", &want.series),
+        ("series_number", &want.series_number),
+    ] {
+        match value {
+            Some(v) => file.extra.insert(key.into(), v.clone().into()),
+            None => file.extra.remove(key),
+        };
+    }
     let mut block = file
         .extra
         .get("compile")
@@ -353,10 +511,87 @@ impl Serialize for Y {
     }
 }
 
-fn one_line(key: &str, value: &str) -> String {
-    let mut m = std::collections::BTreeMap::new();
-    m.insert(key, value);
-    format::to_yaml(&m).trim_end().to_string()
+fn norm_description(s: &str) -> Option<String> {
+    let s = s.replace("\r\n", "\n").replace('\r', "\n");
+    let s = s.trim();
+    (!s.is_empty()).then(|| s.to_string())
+}
+
+fn scalar_line(value: &str) -> String {
+    let dq = |v: &str| {
+        format::to_yaml(&serde_saphyr::DoubleQuoted(v))
+            .trim_end_matches('\n')
+            .to_string()
+    };
+    if value.contains('\'') || value.contains('\n') {
+        return dq(value);
+    }
+    let plain = format::to_yaml(&value);
+    let plain = plain.trim_end_matches('\n');
+    if plain.contains('\n') {
+        dq(value)
+    } else {
+        plain.to_string()
+    }
+}
+
+fn block_entry_end(lines: &[String], i: usize) -> usize {
+    let mut end = i + 1;
+    let mut scan = end;
+    while let Some(line) = lines.get(scan) {
+        if line.starts_with([' ', '\t']) {
+            scan += 1;
+            end = scan;
+        } else if line.trim().is_empty() {
+            scan += 1;
+        } else {
+            break;
+        }
+    }
+    end
+}
+
+fn replace_top_entry(
+    lines: &mut Vec<String>,
+    nl: &str,
+    key: &str,
+    value: Option<&str>,
+    after: &[&str],
+) -> Option<()> {
+    match top_level_line(lines, key) {
+        Some(Err(())) => return None,
+        Some(Ok(i)) => {
+            let end = block_entry_end(lines, i);
+            let head = lines[i].trim_end_matches(['\n', '\r']);
+            let comment = if end == i + 1 {
+                trailing_comment(&head[key.len() + 1..]).to_string()
+            } else {
+                String::new()
+            };
+            let repl = value
+                .map(|v| vec![format!("{key}: {}{comment}{nl}", scalar_line(v))])
+                .unwrap_or_default();
+            lines.splice(i..end, repl);
+        }
+        None => {
+            let Some(v) = value else {
+                return Some(());
+            };
+            let mut at = None;
+            for k in after {
+                if let Some(Ok(j)) = top_level_line(lines, k) {
+                    let e = block_entry_end(lines, j);
+                    at = Some(at.map_or(e, |cur: usize| cur.max(e)));
+                }
+            }
+            let idx = at.unwrap_or(0);
+            if idx > 0 && !lines[idx - 1].ends_with('\n') {
+                lines[idx - 1].push_str(nl);
+            }
+            lines.insert(idx, format!("{key}: {}{nl}", scalar_line(v)));
+        }
+    }
+    Some(())
 }
 
 fn author_text(v: &JsonValue) -> Option<String> {
