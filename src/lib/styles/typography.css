@@ -234,3 +234,7 @@ kbd {
 :root[data-theme-switching] *::after {
   transition: none !important;
 }
+
+:root[data-imported-prose-font] .cm-editor .cm-scroller {
+  font-synthesis: weight style;
+}

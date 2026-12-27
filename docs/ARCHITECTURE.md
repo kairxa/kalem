@@ -2330,7 +2330,8 @@ These override anything earlier in this doc that conflicts with them.
 17. **Editor typography settings (dogfooding, 2026-10-22):** Settings › Writing. Per device, in app settings. They change only how the text is shown; Compile has its own fonts.
     - **Font:**
       - a few bundled, OFL-licensed choices: Literata (default serif), a sans (IBM Plex Sans), a typewriter-style mono (IBM Plex Mono or iA Writer Duo/Quattro), and a high-legibility face (Atkinson Hyperlegible);
-      - **plus any installed system font**, listed from Rust with `fontdb` (no network fonts);
+      - **plus any installed desktop system font**, listed from Rust with `fontdb` (no network fonts);
+      - Device-local TTF/OTF imports on desktop and Android: content-addressed single face stored in private app data, selected in settings by `custom:<digest>`; only selected bytes load in the WebView, with synthesized emphasis, no Compile integration;
       - a live preview line in each choice.
     - **Size, line spacing and column width,** as sliders with sensible steps and a "Reset to defaults".
     - **Paragraph style:** spaced or book (item 14).

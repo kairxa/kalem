@@ -957,6 +957,13 @@ pub struct SystemFont {
     pub monospace: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ImportedFont {
+    pub id: String,
+    pub family: String,
+}
+
 fn nullable<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: Deserializer<'de>,

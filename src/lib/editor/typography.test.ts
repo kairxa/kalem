@@ -112,3 +112,64 @@ describe('installed fonts', () => {
     expect(spy).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('imported writing fonts', () => {
+  const id = 'a'.repeat(64);
+  const t: Typography = { ...TYPOGRAPHY_DEFAULTS, editorFont: `custom:${id}` };
+
+  function faces() {
+    const face = { load: vi.fn() } as unknown as FontFace;
+    vi.mocked(face.load).mockResolvedValue(face);
+    const add = vi.fn();
+    const remove = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(document, 'fonts');
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { add, delete: remove } });
+    vi.stubGlobal('FontFace', class { constructor() { return face; } });
+    return { face, add, remove, restore: () => {
+      resetTypographyState();
+      if (original) Object.defineProperty(document, 'fonts', original);
+      else Reflect.deleteProperty(document, 'fonts');
+      vi.unstubAllGlobals();
+    } };
+  }
+
+  it('loads the selected face from bytes, applies it, then unregisters on switch', async () => {
+    const mock = faces();
+    try {
+      const read = vi.spyOn(ipc, 'fontRead').mockResolvedValue('AAEAAA==');
+      applyTypography(t);
+      expect(root().getPropertyValue('--prose-font')).toBe('var(--serif)');
+      await vi.waitFor(() => expect(mock.add).toHaveBeenCalledWith(mock.face));
+      expect(read).toHaveBeenCalledWith(id);
+      expect(root().getPropertyValue('--prose-font')).toContain(`kalem-imported-${id}`);
+      expect(document.documentElement.hasAttribute('data-imported-prose-font')).toBe(true);
+      applyTypography(TYPOGRAPHY_DEFAULTS);
+      expect(mock.remove).toHaveBeenCalledWith(mock.face);
+      expect(document.documentElement.hasAttribute('data-imported-prose-font')).toBe(false);
+    } finally { mock.restore(); }
+  });
+
+  it('does not register a late response after switching to a bundled face', async () => {
+    const mock = faces();
+    try {
+      let resolve!: (value: string) => void;
+      const read = vi.spyOn(ipc, 'fontRead').mockImplementation(() => new Promise((r) => { resolve = r; }));
+      applyTypography(t);
+      await vi.waitFor(() => expect(read).toHaveBeenCalled());
+      applyTypography(TYPOGRAPHY_DEFAULTS);
+      resolve('AAEAAA==');
+      await vi.waitFor(() => expect(mock.face.load).toHaveBeenCalled());
+      await settle();
+      expect(mock.add).not.toHaveBeenCalled();
+      expect(root().getPropertyValue('--prose-font')).toBe('var(--serif)');
+    } finally { mock.restore(); }
+  });
+
+  it('keeps the saved custom choice but falls back when loading fails', async () => {
+    vi.spyOn(ipc, 'fontRead').mockRejectedValue(new Error('missing'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    applyTypography(t);
+    await vi.waitFor(() => expect(missingFont()).toBe(id));
+    expect(root().getPropertyValue('--prose-font')).toBe('var(--serif)');
+  });
+});

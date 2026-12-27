@@ -52,6 +52,7 @@ import type { TimerName } from '../lib/timers';
 import type { SyncMockSeed } from './mock-sync';
 import type { MockPublishDoc, MockPublishSeed } from './mock-publish';
 import type { SystemFont } from '../lib/ipc/types/SystemFont';
+import type { ImportedFont } from '../lib/ipc/types/ImportedFont';
 import type { BinderTree } from '../lib/ipc/types/BinderTree';
 import type { Collection } from '../lib/ipc/types/Collection';
 import type { CollectionSaved } from '../lib/ipc/types/CollectionSaved';
@@ -613,7 +614,7 @@ const MUTATING = new Set([
   'project_storyboard_set',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_drawing_folder', 'storyboard_export_drawing_page', 'storyboard_share_drawing_page', 'quote_card_save', 'quote_card_share', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'recent_remove', 'project_delete_preflight', 'project_delete_local', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_drawing_folder', 'storyboard_export_drawing_page', 'storyboard_share_drawing_page', 'quote_card_save', 'quote_card_share', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'imported_fonts_list', 'font_import', 'font_read', 'font_remove', 'regex_check', 'recent_projects', 'recent_remove', 'project_delete_preflight', 'project_delete_local', 'project_startup', 'project_startup_done', 'app_capabilities']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1105,6 +1106,8 @@ export class MockBackend {
   session: Session | null = null;
   onChange: () => void = () => {};
   systemFonts: SystemFont[] = MOCK_SYSTEM_FONTS;
+  importedFonts = new Map<string, { font: ImportedFont; data: string }>();
+  nextFont = 0;
   themes = new MockThemes();
   update = new MockUpdate();
   report = new MockReport(() => ({ version: this.update.version, flavour: this.update.flavour }));
@@ -1189,6 +1192,8 @@ export class MockBackend {
     this.idState = { s: 7 };
     this.latencyMs = config.latencyMs ?? 0;
     this.systemFonts = clone(config.systemFonts ?? MOCK_SYSTEM_FONTS);
+    this.importedFonts.clear();
+    this.nextFont = 0;
     this.themes.reset(clone(config.themeFiles ?? []), config.vibrancy ?? 'none');
     this.#newUpdate(config.update);
     this.report = new MockReport(() => ({ version: this.update.version, flavour: this.update.flavour }));
@@ -1551,6 +1556,25 @@ export class MockBackend {
         return this.regexCheck(s('pattern'));
       case 'fonts_list':
         return this.systemFonts;
+      case 'imported_fonts_list':
+        return [...this.importedFonts.values()].map(({ font }) => font);
+      case 'font_import': {
+        const data = s('data');
+        const found = [...this.importedFonts.values()].find((f) => f.data === data);
+        if (found) return found.font;
+        const id = (++this.nextFont).toString(16).padStart(64, '0');
+        const font = { id, family: 'Imported font' };
+        this.importedFonts.set(id, { font, data });
+        return font;
+      }
+      case 'font_read': {
+        const found = this.importedFonts.get(s('id'));
+        if (!found) throw { kind: 'not_found', message: 'Imported font not found' };
+        return found.data;
+      }
+      case 'font_remove':
+        this.importedFonts.delete(s('id'));
+        return null;
       case 'history_status':
         return this.hist.status(this.historyOf(this.need()));
       case 'history_list':

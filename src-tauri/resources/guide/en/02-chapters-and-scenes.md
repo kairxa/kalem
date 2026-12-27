@@ -11,3 +11,5 @@ To rename one, click its title on the page (or press F2), or open its menu (… 
 Deleted something by mistake? Click Undo on the toast right away, or open Trash at the bottom of Contents and choose Restore. Trash keeps things until you choose Empty trash or Delete permanently, and even then History usually keeps a copy.
 
 You can ignore this until you need it.
+
+In Settings › Writing, choose Import font to use your own TTF or OTF (up to 8 MiB). The font is local to this device and changes prose only. Bold and italic are synthesized; Compile uses its own fonts. Select the face and choose Remove imported copy to remove it without changing the original file.

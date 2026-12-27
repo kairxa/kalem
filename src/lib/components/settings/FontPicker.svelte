@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
   import { t, type MessageKey } from '../../i18n';
-  import type { SystemFont } from '../../ipc';
-  import { BUNDLED_STACKS, loadedSystemFonts, missingFont, onMissingFontChange, quoteFamily, systemFamily, systemFonts } from '../../editor/typography';
+  import { ipc, type ImportedFont, type SystemFont } from '../../ipc';
+  import { BUNDLED_STACKS, importedId, importedStack, loadedSystemFonts, missingFont, onMissingFontChange, quoteFamily, systemFamily, systemFonts } from '../../editor/typography';
   import { settings, type EditorFont } from '../../stores/settings.svelte';
   import { isMobileOs } from '../../platform';
   import Icon from '../ui/Icon.svelte';
@@ -15,7 +15,7 @@
   const MAX_H = 360;
   const PAGE = 10;
 
-  type Bundled = Exclude<EditorFont, `system:${string}`>;
+  type Bundled = Exclude<EditorFont, `system:${string}` | `custom:${string}`>;
   const bundled: { font: Bundled; family: string; kind: MessageKey }[] = [
     { font: 'literata', family: 'Literata', kind: 'settings.fontSerif' },
     { font: 'plex-sans', family: 'IBM Plex Sans', kind: 'settings.fontSans' },
@@ -25,6 +25,12 @@
 
   let installed = $state<SystemFont[] | null>(loadedSystemFonts());
   let missing = $state(missingFont());
+  let imported = $state<ImportedFont[]>([]);
+  let fileInput = $state<HTMLInputElement>();
+  let working = $state(false);
+  let fontError = $state<MessageKey | null>(null);
+  let mounted = false;
+  let listVersion = 0;
   let query = $state('');
   let open = $state(false);
   let active = $state(-1);
@@ -36,6 +42,8 @@
 
   onMount(() => {
     let live = true;
+    mounted = true;
+    void refreshImported();
     if (isMobileOs()) {
       installed = [];
     } else {
@@ -47,6 +55,7 @@
     missing = missingFont();
     return () => {
       live = false;
+      mounted = false;
       off();
     };
   });
@@ -66,11 +75,68 @@
       .filter((f) => !q || f.family.toLocaleLowerCase().includes(q))
       .map((f) => ({ font: `system:${f.family}` as EditorFont, label: f.family, kind: f.monospace ? t('settings.fontMonospace') : null, stack: systemStack(f.family) })),
   );
-  const items = $derived([...bundledItems, ...systemItems]);
+  const importedItems = $derived<Item[]>(
+    imported
+      .filter((f) => !q || f.family.toLocaleLowerCase().includes(q))
+      .map((f) => ({ font: `custom:${f.id}` as EditorFont, label: f.family, kind: null, stack: importedStack(f.id) })),
+  );
+  const items = $derived([...bundledItems, ...systemItems, ...importedItems]);
+  const selectedImported = $derived(importedId(settings.editorFont));
+
+  async function refreshImported() {
+    const version = ++listVersion;
+    try {
+      const list = await ipc.importedFontsList();
+      if (mounted && listVersion === version) imported = list;
+    } catch (e) {
+      console.warn('[kalem] imported_fonts_list', e);
+      if (mounted && listVersion === version) fontError = 'settings.fontImportError';
+    }
+  }
+
+  async function importFile(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || working) return;
+    working = true;
+    fontError = null;
+    const previous = settings.editorFont;
+    try {
+      const font = await import('../../editor/importedFonts').then((m) => m.importFontFile(file));
+      if (!mounted) return;
+      await refreshImported();
+      if (mounted && settings.editorFont === previous) settings.set('editorFont', `custom:${font.id}`);
+    } catch {
+      if (mounted) fontError = 'settings.fontImportError';
+    } finally {
+      if (mounted) working = false;
+    }
+  }
+
+  async function removeSelected() {
+    const id = selectedImported;
+    if (!id || working) return;
+    working = true;
+    fontError = null;
+    try {
+      await ipc.fontRemove(id);
+      if (settings.editorFont === `custom:${id}`) settings.set('editorFont', 'literata');
+      if (mounted) await refreshImported();
+    } catch {
+      if (mounted) fontError = 'settings.fontRemoveError';
+    } finally {
+      if (mounted) working = false;
+    }
+  }
 
   const current = $derived.by(() => {
     const b = bundled.find((x) => x.font === settings.editorFont);
     if (b) return { label: bundledLabel(b), kind: t(b.kind), stack: BUNDLED_STACKS[b.font] };
+    if (selectedImported) {
+      const font = imported.find((f) => f.id === selectedImported);
+      return { label: font?.family ?? t('settings.fontImported'), kind: null, stack: missing ? BUNDLED_STACKS.literata : importedStack(selectedImported) };
+    }
     const family = systemFamily(settings.editorFont) ?? settings.editorFont;
     const mono = installed?.find((f) => f.family === family)?.monospace;
     return { label: family, kind: mono ? t('settings.fontMonospace') : null, stack: missing ? BUNDLED_STACKS.literata : systemStack(family) };
@@ -231,8 +297,16 @@
   </div>
 
   {#if missing}
-    <p class="note" data-testid="settings-font-missing">{t('settings.fontMissing', { font: missing })}</p>
+    <p class="note" data-testid="settings-font-missing">{selectedImported ? t('settings.fontImportedMissing') : t('settings.fontMissing', { font: missing })}</p>
   {/if}
+  <div class="font-actions">
+    <button type="button" disabled={working} onclick={() => fileInput?.click()} data-testid="settings-font-import">{t('settings.fontImport')}</button>
+    <input type="file" accept=".ttf,.otf" hidden bind:this={fileInput} onchange={importFile} data-testid="settings-font-file" />
+    {#if selectedImported && imported.some((f) => f.id === selectedImported)}
+      <button type="button" disabled={working} onclick={() => void removeSelected()} data-testid="settings-font-remove">{t('settings.fontRemove')}</button>
+    {/if}
+  </div>
+  {#if fontError}<p class="note" role="status">{t(fontError)}</p>{/if}
 </div>
 
 {#if open}
@@ -292,6 +366,14 @@
           {/each}
         {/if}
       </div>
+      {#if importedItems.length}
+        <div role="group" aria-labelledby="{uid}-gi">
+          <div class="head label-caps" id="{uid}-gi">{t('settings.fontImported')}</div>
+          {#each importedItems as item, k (item.font)}
+            {@render option(item, bundledItems.length + systemItems.length + k)}
+          {/each}
+        </div>
+      {/if}
     </div>
   </div>
 {/if}
@@ -404,6 +486,28 @@
     line-height: 1.4;
     color: var(--ink-2);
     overflow-wrap: anywhere;
+  }
+  .font-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .font-actions button {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+  .font-actions button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  @media (pointer: coarse) {
+    .font-actions button {
+      min-height: 44px;
+    }
   }
   .note {
     margin: 8px 0 0;
