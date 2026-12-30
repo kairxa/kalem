@@ -219,6 +219,15 @@ class SearchStore {
         this.replaced = res.replaced;
       }
       if (res.skipped) ui.toast(t(res.skipped === 1 ? 'search.skipped1' : 'search.skipped', { n: formatNumber(res.skipped) }), 'info', { key: 'search-skipped' });
+      if (res.skipped_ruby_boundary) {
+        ui.toast(
+          t(res.skipped_ruby_boundary === 1 ? 'furigana.replaceSkipped1' : 'furigana.replaceSkipped', {
+            n: formatNumber(res.skipped_ruby_boundary),
+          }),
+          'warn',
+          { key: 'search-ruby-skipped' },
+        );
+      }
       await this.run();
       return res.replaced > 0;
     } catch (e) {

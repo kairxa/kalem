@@ -152,6 +152,13 @@ fn inlines(c: &[Inline], start: bool) -> String {
                 s.push_str(&format!("{{=={}==}}{{>>{text}<<}}", inlines(c, false)))
             }
             Inline::Text { v } => s.push_str(&escape(v, line_start)),
+            Inline::Ruby { base, reading } => {
+                s.push('{');
+                s.push_str(base);
+                s.push('|');
+                s.push_str(reading);
+                s.push('}');
+            }
             Inline::Emph { c } => s.push_str(&format!("*{}*", inlines(c, false))),
             Inline::Strong { c } => s.push_str(&format!("**{}**", inlines(c, false))),
             Inline::Strike { c } => s.push_str(&format!("~~{}~~", inlines(c, false))),

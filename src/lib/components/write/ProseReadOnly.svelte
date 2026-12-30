@@ -44,6 +44,8 @@
       <span class="ro-link">{@render renderInlines(node.children)}</span>
     {:else if node.kind === 'footnoteRef'}
       <sup class="ro-fnref">{node.label}</sup>
+    {:else if node.kind === 'ruby'}
+      <ruby class="ro-ruby">{node.base}<rp>(</rp><rt class="ro-rt">{node.reading}</rt><rp>)</rp></ruby>
     {:else if node.kind === 'image'}
       {@const url = assetUrl(node.assetPath)}
       {#if url}
@@ -193,6 +195,15 @@
     font-size: 0.72em;
     color: var(--ink-2);
     margin-left: 1px;
+  }
+  .ro-ruby {
+    ruby-position: over;
+    ruby-align: center;
+  }
+  .ro-rt {
+    font-size: 0.55em;
+    line-height: 1;
+    color: var(--ink-2);
   }
   .ro-img {
     display: block;

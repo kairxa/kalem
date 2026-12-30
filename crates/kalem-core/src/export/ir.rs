@@ -162,6 +162,10 @@ pub enum Inline {
         text: String,
         c: Vec<Inline>,
     },
+    Ruby {
+        base: String,
+        reading: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -357,7 +361,8 @@ impl Cx {
         let (images, numbers) = (self.images, self.numbers.clone());
         let (mut blocks, sn, prepared) = loop {
             let prepared = critic::prepare(body, self.suggestions, self.comments, &plain);
-            let text = neutralise_open_comments(&prepared.text);
+            let neutralised = neutralise_open_comments(&prepared.text);
+            let (text, rubies) = crate::furigana::encode_nonchar(&neutralised);
             let arena = Arena::new();
             let root = parse_document(&arena, &text, &comrak_options());
             let lines: Vec<&str> = text.split('\n').collect();
@@ -369,6 +374,7 @@ impl Cx {
                 lines: &lines,
                 notes: &mut sn,
                 marks: &prepared.marks,
+                rubies: &rubies,
                 crossed: HashSet::new(),
             };
             let blocks = p.blocks(root);
@@ -486,6 +492,7 @@ struct Parse<'p> {
     lines: &'p [&'p str],
     notes: &'p mut SceneNotes,
     marks: &'p [Mark],
+    rubies: &'p [crate::furigana::RubyEntry],
     crossed: HashSet<u32>,
 }
 
@@ -531,6 +538,7 @@ impl Parse<'_> {
             }),
             NodeValue::CodeBlock(cb) => {
                 let v = self.scrub(cb.literal.trim_end_matches('\n'));
+                let v = crate::furigana::scrub_sentinels_to_source(&v, self.rubies);
                 out.push(Block::CodeBlock { v: clean(&v) })
             }
             NodeValue::ThematicBreak => out.push(Block::SceneBreak),
@@ -551,6 +559,7 @@ impl Parse<'_> {
                         lines: &lines,
                         notes: &mut *self.notes,
                         marks: self.marks,
+                        rubies: self.rubies,
                         crossed: HashSet::new(),
                     };
                     out.extend(sub.blocks(root));
@@ -571,11 +580,42 @@ impl Parse<'_> {
         for child in node.children() {
             self.inline(child, &mut out, images);
         }
+        let expanded = self.expand_ruby(out);
         if self.marks.is_empty() {
-            out
+            expanded
         } else {
-            self.fold(out)
+            self.fold(expanded)
         }
+    }
+
+    fn expand_ruby(&self, c: Vec<Inline>) -> Vec<Inline> {
+        if self.rubies.is_empty() {
+            return c;
+        }
+        let mut out = Vec::with_capacity(c.len());
+        for item in c {
+            let Inline::Text { v } = item else {
+                out.push(item);
+                continue;
+            };
+            if !v.contains(crate::furigana::RUBY_OPEN) {
+                push_raw(&mut out, &v);
+                continue;
+            }
+            for piece in crate::furigana::split_ruby_sentinels(&v, self.rubies) {
+                match piece {
+                    Ok(t) => push_raw(&mut out, t),
+                    Err(idx) => {
+                        let entry = &self.rubies[idx];
+                        out.push(Inline::Ruby {
+                            base: clean(&entry.base),
+                            reading: clean(&entry.reading),
+                        });
+                    }
+                }
+            }
+        }
+        out
     }
 
     fn scrub(&mut self, s: &str) -> String {
@@ -665,6 +705,7 @@ impl Parse<'_> {
             NodeValue::LineBreak => out.push(Inline::Br),
             NodeValue::Code(c) => {
                 let v = self.scrub(&c.literal);
+                let v = crate::furigana::scrub_sentinels_to_source(&v, self.rubies);
                 out.push(Inline::Code { v: clean(&v) })
             }
             NodeValue::Emph => out.push(Inline::Emph {
@@ -684,6 +725,8 @@ impl Parse<'_> {
                     .and_then(|l| l.as_bytes().get(start.column.wrapping_sub(1)))
                     == Some(&b'<');
                 let (url, title) = (self.scrub(&l.url), self.scrub(&l.title));
+                let url = crate::furigana::scrub_sentinels_to_source(&url, self.rubies);
+                let title = crate::furigana::scrub_sentinels_to_source(&title, self.rubies);
                 out.push(Inline::Link {
                     url: clean(&url),
                     title: clean(&title),

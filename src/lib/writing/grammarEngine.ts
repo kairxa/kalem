@@ -1,4 +1,5 @@
 import { compileIdRules, lintIndonesianParagraph, type CompiledIdRules, type IdGrammarRules } from './idGrammar';
+import { crossesRubyBoundary, isValidFuriganaPart, MAX_BASE_CHARS, projectBaseOnly } from '../editor/dialect/furigana';
 import { dedupeLints, looksEnglish, maskForGrammar, splitParagraphs, type GrammarLint } from './text';
 
 export interface WorkerConfig {
@@ -234,16 +235,47 @@ export class GrammarEngine {
     return rel;
   }
 
+  #placeLints(
+    all: GrammarLint[],
+    rel: readonly GrammarLint[],
+    offset: number,
+    proj: ReturnType<typeof projectBaseOnly> | null,
+    origBody: string,
+  ): void {
+    for (const item of rel) {
+      const pFrom = offset + item.from;
+      const pTo = offset + item.to;
+      if (proj && pTo > pFrom && pTo <= proj.origEnd.length) {
+        if (crossesRubyBoundary(proj, pFrom, pTo)) continue;
+        const origFrom = proj.origStart[pFrom];
+        const origTo = proj.origEnd[pTo - 1];
+        const spanIdx = proj.rubySpanOf[pFrom];
+        let suggestions = item.suggestions;
+        if (spanIdx !== null && spanIdx !== undefined) {
+          const sp = proj.spans[spanIdx];
+          const prefix = origBody.slice(sp.baseFrom, origFrom);
+          const suffix = origBody.slice(origTo, sp.baseTo);
+          suggestions = suggestions.filter((s) => isValidFuriganaPart(prefix + s + suffix, MAX_BASE_CHARS));
+        }
+        all.push({ ...item, from: origFrom, to: origTo, suggestions });
+      } else {
+        all.push({ ...item, from: pFrom, to: pTo });
+      }
+    }
+  }
+
+  #routeToIndonesian(para: { indonesian: boolean }, hasIdRules: boolean, enEnabled: boolean, sceneIsId: boolean, isEng: boolean): boolean {
+    return para.indonesian || (hasIdRules && (!enEnabled || (sceneIsId && !isEng)));
+  }
+
   lintBody(body: string): { lints: GrammarLint[]; skippedIndonesian: number } {
     const masked = maskForGrammar(body);
-    const paragraphs = splitParagraphs(masked);
+    const proj = masked.includes('{') && masked.includes('|') ? projectBaseOnly(masked) : null;
+    const paragraphs = splitParagraphs(proj ? proj.text : masked);
     let skippedIndonesian = 0;
     const enEnabled = this.#mock || this.#wasm !== null;
     const pendingEn: PendingParagraph[] = [];
     const all: GrammarLint[] = [];
-    const place = (rel: readonly GrammarLint[], offset: number) => {
-      for (const item of rel) all.push({ ...item, from: offset + item.from, to: offset + item.to });
-    };
 
     const english = paragraphs.map((para) => !para.indonesian && looksEnglish(para.text));
     const sceneIsIndonesian = this.#sceneIsIndonesian(paragraphs, english);
@@ -252,20 +284,15 @@ export class GrammarEngine {
     for (let i = 0; i < paragraphs.length; i++) {
       const para = paragraphs[i];
       const nextOpensQuote = i + 1 < paragraphs.length && startsWithOpeningQuote(paragraphs[i + 1].text);
-      const routeToId =
-        para.indonesian ||
-        (idRules !== null && !enEnabled) ||
-        (idRules !== null && sceneIsIndonesian && !english[i]);
-
-      if (routeToId) {
-        if (idRules) place(this.#lintIndonesianCached(para, nextOpensQuote, idRules), para.offset);
+      if (this.#routeToIndonesian(para, idRules !== null, enEnabled, sceneIsIndonesian, english[i])) {
+        if (idRules) this.#placeLints(all, this.#lintIndonesianCached(para, nextOpensQuote, idRules), para.offset, proj, masked);
         else if (enEnabled) skippedIndonesian++;
         continue;
       }
       if (!enEnabled) continue;
       const key = `en:${para.hash}`;
       const cached = this.#cache.get(key);
-      if (cached) place(cached, para.offset);
+      if (cached) this.#placeLints(all, cached, para.offset, proj, masked);
       else pendingEn.push({ offset: para.offset, text: para.text, key });
     }
 
@@ -273,7 +300,7 @@ export class GrammarEngine {
       const rels = this.#lintEnglish(pendingEn);
       for (let i = 0; i < pendingEn.length; i++) {
         this.#store(pendingEn[i].key, rels[i]);
-        place(rels[i], pendingEn[i].offset);
+        this.#placeLints(all, rels[i], pendingEn[i].offset, proj, masked);
       }
     }
 

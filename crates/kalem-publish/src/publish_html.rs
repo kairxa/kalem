@@ -345,6 +345,7 @@ pub struct AssetCompileCache {
 pub fn compile_chapter(
     chapter: &PublishChapterPlan,
     scene_bodies: &[(&str, Option<&str>, &str)],
+    lang: &str,
     published_chapter_ids: &HashSet<String>,
     plan: &PublishPlan,
     fs: &dyn ProjectFs,
@@ -367,6 +368,7 @@ pub fn compile_chapter(
 
     let mut emitter = HtmlEmitter {
         chapter_title: &chapter.title,
+        lang,
         published_chapter_ids,
         plan,
         fs: Some(fs),
@@ -419,6 +421,7 @@ pub fn render_blocks_to_canonical_html(blocks: &[Block], notes: &[Note]) -> Resu
     let mut assets = BTreeMap::new();
     let mut emitter = HtmlEmitter {
         chapter_title: "test",
+        lang: "en",
         published_chapter_ids: &empty_ids,
         plan: &empty_plan,
         fs: None,
@@ -446,6 +449,7 @@ pub fn render_blocks_to_canonical_html(blocks: &[Block], notes: &[Note]) -> Resu
 
 struct HtmlEmitter<'a> {
     chapter_title: &'a str,
+    lang: &'a str,
     published_chapter_ids: &'a HashSet<String>,
     plan: &'a PublishPlan,
     fs: Option<&'a dyn ProjectFs>,
@@ -634,6 +638,18 @@ impl HtmlEmitter<'_> {
             match inline {
                 Inline::Text { v } => {
                     push_text_escaped(&mut self.out, &preprocess_text(v));
+                }
+                Inline::Ruby { base, reading } => {
+                    let (rl, tl) = kalem_core::furigana::html_lang_attrs(base, reading, self.lang);
+                    self.out.push_str("<ruby");
+                    self.out.push_str(rl);
+                    self.out.push('>');
+                    push_text_escaped(&mut self.out, &preprocess_text(base));
+                    self.out.push_str("<rp>(</rp><rt");
+                    self.out.push_str(tl);
+                    self.out.push('>');
+                    push_text_escaped(&mut self.out, &preprocess_text(reading));
+                    self.out.push_str("</rt><rp>)</rp></ruby>");
                 }
                 Inline::Emph { c } => {
                     self.out.push_str("<em>");

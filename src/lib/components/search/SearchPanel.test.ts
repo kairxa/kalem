@@ -139,7 +139,7 @@ describe('search panel', () => {
   it('a title hit asks Write to open the title with the match selected', async () => {
     await fireEvent.click(q(tid('search-field-title'))!);
     await typeFind('Postmark');
-    search.results = { docs: [{ id: 's3', title: 'Postmark', path: 'manuscript/s3.md', hits: [{ field: 'title', start: 0, end: 8, line: 1, before: '', text: 'Postmark', after: '', replacement: null }] }], total: 1, truncated: false };
+    search.results = { docs: [{ id: 's3', title: 'Postmark', path: 'manuscript/s3.md', hits: [{ field: 'title', start: 0, end: 8, line: 1, before: '', text: 'Postmark', after: '', replacement: null }] }], total: 1, truncated: false, skipped_ruby_boundary: 0 };
     await settle();
     qa(tid('search-hit'))[0].click();
     await vi.waitFor(() => expect(ui.fieldReveal).toMatchObject({ id: 's3', field: 'title', start: 0, end: 8 }));
@@ -202,6 +202,7 @@ describe('search panel', () => {
       ],
       total: 1,
       truncated: false,
+      skipped_ruby_boundary: 0,
     };
     await settle();
     expect(qa(tid('search-hit'))[0].hasAttribute('aria-current')).toBe(false);

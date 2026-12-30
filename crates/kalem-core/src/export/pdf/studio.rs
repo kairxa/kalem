@@ -8,6 +8,7 @@ use typst_kit::fonts::FontStore;
 use typst_layout::PagedDocument;
 use unicode_segmentation::UnicodeSegmentation;
 
+use super::fonts::{collect_rendered_strings, detect_missing_scripts, prose_font_stack};
 use super::{BookWorld, MONO, image_path, images, messages, page_mm, prepare, typst_lang};
 use crate::export::DEFAULT_FONT;
 use crate::export::ir::{self, Block, Book, Division, Inline, Input, Plan, PlanChapter, PlanItem};
@@ -261,6 +262,7 @@ pub fn studio_book_json(
         PageNumberPos::TopOuter => "top_outer",
         PageNumberPos::None => "none",
     };
+    let font_stack = prose_font_stack(font, &book.lang, fonts);
     v["cfg"] = json!({
         "width": width,
         "height": height,
@@ -270,6 +272,7 @@ pub fn studio_book_json(
         "top_mm": interior.top_mm,
         "bottom_mm": interior.bottom_mm,
         "font": font,
+        "fonts": font_stack,
         "mono": mono,
         "size": f64::from(interior.font_size_tenths) / 10.0,
         "leading_pct": interior.leading_pct,
@@ -301,6 +304,14 @@ pub fn layout_studio(
         font = DEFAULT_FONT.to_string();
     }
     let data = studio_book_json(book, preset, &valid, &font, fonts);
+    let stack = prose_font_stack(&font, &book.lang, fonts);
+    let mut rendered_texts = Vec::new();
+    collect_rendered_strings(&data["title"], &mut rendered_texts);
+    collect_rendered_strings(&data["divisions"], &mut rendered_texts);
+    collect_rendered_strings(&data["notes"], &mut rendered_texts);
+    for script in detect_missing_scripts(fonts, &stack, &rendered_texts) {
+        warnings.push(CompileWarning::GlyphsMissing { script });
+    }
     let images: Vec<(String, Bytes)> = book
         .assets
         .values()

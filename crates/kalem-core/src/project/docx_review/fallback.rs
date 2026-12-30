@@ -119,7 +119,35 @@ pub(super) fn live_is_reversible(live_text: &str) -> bool {
         || trimmed.contains("{--")
         || trimmed.contains("{~~")
         || trimmed.contains("{>>")
-        || trimmed.contains("{=="))
+        || trimmed.contains("{==")
+        || !crate::furigana::spans(trimmed).is_empty())
+}
+
+pub(super) fn para_has_ruby(para: Option<&DocxPara>, live_text: &str, base_text: &str) -> bool {
+    para.is_some_and(|p| {
+        p.inlines
+            .iter()
+            .any(|i| matches!(i, DocxInline::Ruby { .. }))
+    }) || !crate::furigana::spans(live_text).is_empty()
+        || !crate::furigana::spans(base_text).is_empty()
+}
+
+pub(super) fn enforce_ruby_advisory(
+    start_idx: usize,
+    ui_changes: &mut [DocxChangeItem],
+    sess_changes: &mut HashMap<String, SessionChange>,
+) {
+    for item in &mut ui_changes[start_idx..] {
+        item.lossy = true;
+        item.advisory_only = true;
+        item.default_included = false;
+        item.reason = Some("lossy_ruby".into());
+        if let Some(sc) = sess_changes.get_mut(&item.id) {
+            sc.lossy = true;
+            sc.advisory_only = true;
+            sc.op = SessionChangeOp::Advisory;
+        }
+    }
 }
 
 pub(super) fn is_consecutive_clean_live_pair(
@@ -153,27 +181,30 @@ pub(super) fn whole_para_move_meta(
     let mut author = None;
     let mut date = None;
     for inl in &para.inlines {
-        if let DocxInline::Text { text, rev, .. } = inl {
-            if text.trim().is_empty() {
-                continue;
-            }
-            saw_text = true;
-            let Some(r) = rev else {
-                return None;
-            };
-            if r.kind != want {
-                return None;
-            }
-            if group.is_none() {
-                group = Some(
-                    r.move_name
-                        .clone()
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or_else(|| format!("move-{}", r.id)),
-                );
-                author = r.author.clone();
-                date = r.date.clone();
-            }
+        let (text, rev) = match inl {
+            DocxInline::Text { text, rev, .. } => (text.as_str(), rev),
+            DocxInline::Ruby { base, rev, .. } => (base.as_str(), rev),
+            _ => continue,
+        };
+        if text.trim().is_empty() {
+            continue;
+        }
+        saw_text = true;
+        let Some(r) = rev else {
+            return None;
+        };
+        if r.kind != want {
+            return None;
+        }
+        if group.is_none() {
+            group = Some(
+                r.move_name
+                    .clone()
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| format!("move-{}", r.id)),
+            );
+            author = r.author.clone();
+            date = r.date.clone();
         }
     }
     if !saw_text {
@@ -191,14 +222,17 @@ pub(super) fn whole_para_move_meta(
 pub(super) fn is_whole_para_rev(para: &DocxPara, want: DocxRevKind) -> bool {
     let mut saw_text = false;
     for inl in &para.inlines {
-        if let DocxInline::Text { text, rev, .. } = inl {
-            if text.trim().is_empty() {
-                continue;
-            }
-            saw_text = true;
-            if rev.as_ref().map(|r| r.kind) != Some(want) {
-                return false;
-            }
+        let (text, rev) = match inl {
+            DocxInline::Text { text, rev, .. } => (text.as_str(), rev),
+            DocxInline::Ruby { base, rev, .. } => (base.as_str(), rev),
+            _ => continue,
+        };
+        if text.trim().is_empty() {
+            continue;
+        }
+        saw_text = true;
+        if rev.as_ref().map(|r| r.kind) != Some(want) {
+            return false;
         }
     }
     saw_text
@@ -348,6 +382,8 @@ pub(super) fn analyze_fallback_scene(
             } => {
                 let para = paras[r_idx];
                 let live_text = block_maps[b_idx].live_text.as_str();
+                let para_ui_start = ui_changes.len();
+                let is_ruby = para_has_ruby(Some(para), live_text, live_text);
                 extract_para_comments(
                     para,
                     CommentTarget::Para(b_idx),
@@ -521,6 +557,9 @@ pub(super) fn analyze_fallback_scene(
                         }
                     }
                 }
+                if is_ruby {
+                    enforce_ruby_advisory(para_ui_start, &mut ui_changes, &mut sess_changes);
+                }
             }
             ParaAlign::Insert {
                 after_base,
@@ -639,19 +678,23 @@ pub(super) fn analyze_fallback_scene(
 pub(super) fn para_has_non_baseline_revs(para: &DocxPara, baseline: &[(String, String)]) -> bool {
     let mut bag = baseline.to_vec();
     for inl in &para.inlines {
-        if let DocxInline::Text {
-            text, rev: Some(r), ..
-        } = inl
-        {
-            let tag = match r.kind {
-                DocxRevKind::Insert | DocxRevKind::MoveTo => "ins",
-                DocxRevKind::Delete | DocxRevKind::MoveFrom => "del",
-            };
-            if let Some(pos) = bag.iter().position(|(k, t)| k == tag && t == text) {
-                bag.remove(pos);
-            } else {
-                return true;
-            }
+        let (text, r) = match inl {
+            DocxInline::Text {
+                text, rev: Some(r), ..
+            } => (text.as_str(), r),
+            DocxInline::Ruby {
+                base, rev: Some(r), ..
+            } => (base.as_str(), r),
+            _ => continue,
+        };
+        let tag = match r.kind {
+            DocxRevKind::Insert | DocxRevKind::MoveTo => "ins",
+            DocxRevKind::Delete | DocxRevKind::MoveFrom => "del",
+        };
+        if let Some(pos) = bag.iter().position(|(k, t)| k == tag && t == text) {
+            bag.remove(pos);
+        } else {
+            return true;
         }
     }
     false
@@ -659,14 +702,18 @@ pub(super) fn para_has_non_baseline_revs(para: &DocxPara, baseline: &[(String, S
 
 pub(super) fn first_rev_author(para: &DocxPara) -> Option<String> {
     para.inlines.iter().find_map(|inl| match inl {
-        DocxInline::Text { rev: Some(r), .. } => r.author.clone(),
+        DocxInline::Text { rev: Some(r), .. } | DocxInline::Ruby { rev: Some(r), .. } => {
+            r.author.clone()
+        }
         _ => None,
     })
 }
 
 pub(super) fn first_rev_date(para: &DocxPara) -> Option<String> {
     para.inlines.iter().find_map(|inl| match inl {
-        DocxInline::Text { rev: Some(r), .. } => r.date.clone(),
+        DocxInline::Text { rev: Some(r), .. } | DocxInline::Ruby { rev: Some(r), .. } => {
+            r.date.clone()
+        }
         _ => None,
     })
 }
@@ -735,4 +782,62 @@ pub(super) fn push_footnote_advisories(
         }
     }
     Ok(())
+}
+
+pub(super) fn build_block_maps(
+    ms: &crate::export::docx_manifest::DocxManifestScene,
+    live: &LiveSceneSnap,
+    base_norm_refs: &[&str],
+    live_changed: bool,
+    scene_deadline: Instant,
+) -> Vec<SessionBlockMap> {
+    let live_md_blocks = crate::export::docx_manifest::parse_md_top_blocks(&live.body);
+    let live_raw_slices: Vec<&str> = live_md_blocks
+        .iter()
+        .map(|lb| live.body.get(lb.range.0..lb.range.1).unwrap_or_default())
+        .collect();
+    let live_norm_owned: Vec<String> = live_raw_slices
+        .iter()
+        .map(|s| super::align::norm_para_key(s))
+        .collect();
+    let live_norm_refs: Vec<&str> = live_norm_owned.iter().map(String::as_str).collect();
+    let base_to_live = if live_changed {
+        super::align::align_slices_to_map(base_norm_refs, &live_norm_refs, scene_deadline)
+    } else {
+        (0..ms.blocks.len()).map(|i| Some((i, false))).collect()
+    };
+    let mut block_maps: Vec<SessionBlockMap> = Vec::with_capacity(ms.blocks.len());
+    for (idx, mb) in ms.blocks.iter().enumerate() {
+        let (live_block_index, live_range, live_text, ambiguous_live) = if !live_changed {
+            let txt = mb
+                .md_byte_range
+                .and_then(|(s, e)| live.body.get(s..e))
+                .unwrap_or(&mb.text)
+                .to_string();
+            (Some(idx), mb.md_byte_range, txt, false)
+        } else if let Some((li, amb)) = base_to_live.get(idx).copied().flatten()
+            && let Some(lb) = live_md_blocks.get(li)
+        {
+            let txt = live
+                .body
+                .get(lb.range.0..lb.range.1)
+                .unwrap_or_default()
+                .to_string();
+            (Some(li), Some(lb.range), txt, amb)
+        } else {
+            (None, None, String::new(), true)
+        };
+        let exact_raw = live_range
+            .and_then(|(s, e)| live.body.get(s..e))
+            .is_some_and(|raw| raw == mb.text);
+        let live_rev = exact_raw || (!live_text.is_empty() && live_is_reversible(&live_text));
+        block_maps.push(SessionBlockMap {
+            live_block_index,
+            live_range,
+            live_text,
+            base_text: mb.text.clone(),
+            reversible_prose: mb.reversible_prose && !ambiguous_live && live_rev,
+        });
+    }
+    block_maps
 }

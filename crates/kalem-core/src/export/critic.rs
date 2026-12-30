@@ -131,10 +131,14 @@ pub enum Tok<'a> {
     Point(u32),
 }
 
+pub fn is_critic_marker_start(c: char) -> bool {
+    matches!(c, OPEN | CLOSE | POINT)
+}
+
 pub fn tokens(s: &str) -> Vec<Tok<'_>> {
     let mut out = Vec::new();
     let mut rest = s;
-    while let Some(at) = rest.find(is_sentinel) {
+    while let Some(at) = rest.find(is_critic_marker_start) {
         if at > 0 {
             out.push(Tok::Text(&rest[..at]));
         }

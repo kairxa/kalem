@@ -160,9 +160,17 @@ class SceneFindStore {
       const idx = fresh.findIndex((m) => m.from >= anchor);
       const target = fresh[idx >= 0 ? idx : 0];
       this.#touched = true;
-      engine.applyReplaceOne(view, target, this.replacement);
+      const res = engine.applyReplaceOne(view, target, this.replacement);
+      if (res.skippedRubyBoundary) {
+        ui.toast(t('furigana.replaceSkippedBoundary', { n: '1' }), 'info', { key: 'scene-find-replace' });
+        if (this.matches.length > 1) this.step(1);
+        return false;
+      }
+      if (res.touchesRuby) {
+        ui.toast(t('furigana.replacedInsideNotice'), 'info', { key: 'scene-find-ruby' });
+      }
       await this.recompute(true);
-      return true;
+      return res.replaced;
     } finally {
       this.#replacing = false;
     }
@@ -175,13 +183,20 @@ class SceneFindStore {
     try {
       const engine = await loadEngine();
       if (!this.#canMutate(view)) return 0;
-      const count = engine.applyReplaceAll(view, this.#opts(), this.replacement);
+      const res = engine.applyReplaceAllDetailed(view, this.#opts(), this.replacement);
       await this.recompute(false);
-      if (count > 0) {
-        const msg = count === 1 ? t('search.replaced1') : t('search.replaced', { n: formatNumber(count) });
-        ui.toast(msg, 'info', { key: 'scene-find-replace' });
+      if (res.replaced > 0) {
+        const msg = res.replaced === 1 ? t('search.replaced1') : t('search.replaced', { n: formatNumber(res.replaced) });
+        const suffix = res.skippedRubyBoundary > 0
+          ? ` · ${t('furigana.replaceSkippedBoundary', { n: formatNumber(res.skippedRubyBoundary) })}`
+          : res.touchesRuby
+            ? ` · ${t('furigana.replacedInsideNotice')}`
+            : '';
+        ui.toast(`${msg}${suffix}`, 'info', { key: 'scene-find-replace' });
+      } else if (res.skippedRubyBoundary > 0) {
+        ui.toast(t('furigana.replaceSkippedBoundary', { n: formatNumber(res.skippedRubyBoundary) }), 'info', { key: 'scene-find-replace' });
       }
-      return count;
+      return res.replaced;
     } finally {
       this.#replacing = false;
     }

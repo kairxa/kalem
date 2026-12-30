@@ -114,6 +114,9 @@ pub fn render_with_export_id(
         author: book.author.clone().unwrap_or_else(|| "Kalem".into()),
         in_note: false,
         comments: 0,
+        book_lang: book.lang.clone(),
+        run_hps: BODY_SIZE,
+        rubies: Vec::new(),
     };
     if book.title_page {
         w.paras.push(
@@ -276,7 +279,7 @@ pub fn render_with_export_id(
         .pack(&mut out)
         .map_err(|e| Error::Invalid(format!("DOCX not written: {e}")))?;
     let bytes = out.into_inner();
-    let tidied = tidy(&bytes, w.comments > 0)
+    let tidied = tidy(&bytes, w.comments > 0, &w.rubies)
         .map_err(|e| Error::Invalid(format!("DOCX not written: {e}")))?;
     let anchors = emit_anchors.map(|eid| DocxExportAnchors {
         export_id: eid.to_string(),
@@ -297,7 +300,15 @@ pub fn emu(pt: f64) -> u32 {
     (pt * 12700.0).round() as u32
 }
 
-fn tidy(docx: &[u8], comments: bool) -> zip::result::ZipResult<Vec<u8>> {
+struct DocxRubyEntry {
+    base: String,
+    reading: String,
+    fmt: Fmt,
+    base_hps: usize,
+    lang: String,
+}
+
+fn tidy(docx: &[u8], comments: bool, rubies: &[DocxRubyEntry]) -> zip::result::ZipResult<Vec<u8>> {
     let mut zin = zip::ZipArchive::new(Cursor::new(docx))?;
     let mut entries = Vec::new();
     for i in 0..zin.len() {
@@ -381,6 +392,9 @@ fn tidy(docx: &[u8], comments: bool) -> zip::result::ZipResult<Vec<u8>> {
             }
             if name == "word/document.xml" && text.contains("<w:bookmarkStart ") {
                 text = renumber_bookmarks(&text, next_id);
+            }
+            if !rubies.is_empty() && text.contains(crate::furigana::RUBY_OPEN) {
+                text = expand_docx_rubies(&text, rubies);
             }
             *data = text.into_bytes();
         }
@@ -499,6 +513,106 @@ fn attr(s: &str) -> String {
         .replace('\'', "&apos;")
 }
 
+fn ruby_xml(entry: &DocxRubyEntry) -> String {
+    let base_hps = entry.base_hps.max(12);
+    let rt_hps = (base_hps / 2).max(8);
+    let raise_hps = base_hps.saturating_sub(2).max(12);
+    let is_kana = crate::furigana::is_kana_only(&entry.reading);
+    let is_cjk_rt = is_kana || crate::furigana::has_han(&entry.reading);
+    let align = if is_cjk_rt {
+        "distributeSpace"
+    } else {
+        "center"
+    };
+    let lid = if is_kana {
+        "ja-JP"
+    } else if crate::furigana::has_han(&entry.base) {
+        "zh-CN"
+    } else if entry.lang.eq_ignore_ascii_case("id") {
+        "id-ID"
+    } else {
+        "en-US"
+    };
+    let mut base_rpr = String::new();
+    let mut rt_rpr = String::new();
+    if entry.fmt.bold {
+        base_rpr.push_str("<w:b/>");
+        rt_rpr.push_str("<w:b/>");
+    }
+    if entry.fmt.italic {
+        base_rpr.push_str("<w:i/>");
+        rt_rpr.push_str("<w:i/>");
+    }
+    if entry.fmt.strike {
+        base_rpr.push_str("<w:strike/>");
+    }
+    base_rpr.push_str(&format!(
+        "<w:sz w:val=\"{base_hps}\"/><w:szCs w:val=\"{base_hps}\"/>"
+    ));
+    rt_rpr.push_str(&format!(
+        "<w:sz w:val=\"{rt_hps}\"/><w:szCs w:val=\"{rt_hps}\"/>"
+    ));
+    let t_tag = if entry.fmt.del { "w:delText" } else { "w:t" };
+    format!(
+        "<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"{align}\"/><w:hps w:val=\"{rt_hps}\"/><w:hpsRaise w:val=\"{raise_hps}\"/><w:hpsBaseText w:val=\"{base_hps}\"/><w:lid w:val=\"{lid}\"/></w:rubyPr><w:rt><w:r><w:rPr>{rt_rpr}</w:rPr><{t_tag} xml:space=\"preserve\">{}</{t_tag}></w:r></w:rt><w:rubyBase><w:r><w:rPr>{base_rpr}</w:rPr><{t_tag} xml:space=\"preserve\">{}</{t_tag}></w:r></w:rubyBase></w:ruby></w:r>",
+        attr(&entry.reading),
+        attr(&entry.base),
+    )
+}
+
+fn expand_docx_rubies(xml: &str, rubies: &[DocxRubyEntry]) -> String {
+    let mut out = String::with_capacity(xml.len());
+    let mut emit_cursor = 0usize;
+    let mut search_cursor = 0usize;
+    let marker = format!("{}KRUBY", crate::furigana::RUBY_OPEN);
+    while let Some(rel) = xml[search_cursor..].find(&marker) {
+        let m_pos = search_cursor + rel;
+        let after_m = m_pos + marker.len();
+        let Some(close_rel) = xml[after_m..].find(crate::furigana::RUBY_CLOSE) else {
+            break;
+        };
+        let hex = &xml[after_m..after_m + close_rel];
+        let Ok(idx) = usize::from_str_radix(hex, 16) else {
+            search_cursor = after_m;
+            continue;
+        };
+        let Some(entry) = rubies.get(idx) else {
+            search_cursor = after_m;
+            continue;
+        };
+        let Some(run_start_rel) = xml[emit_cursor..m_pos]
+            .rfind("<w:r>")
+            .or_else(|| xml[emit_cursor..m_pos].rfind("<w:r "))
+        else {
+            search_cursor = after_m;
+            continue;
+        };
+        let run_start = emit_cursor + run_start_rel;
+        let Some(run_end_rel) = xml[after_m + close_rel..].find("</w:r>") else {
+            break;
+        };
+        let run_end = after_m + close_rel + run_end_rel + "</w:r>".len();
+        let run_xml = &xml[run_start..run_end];
+        let token = format!(
+            "{}KRUBY{idx:06x}{}",
+            crate::furigana::RUBY_OPEN,
+            crate::furigana::RUBY_CLOSE
+        );
+        if !run_xml.contains(&format!(">{token}</w:t>"))
+            && !run_xml.contains(&format!(">{token}</w:delText>"))
+        {
+            search_cursor = after_m;
+            continue;
+        }
+        out.push_str(&xml[emit_cursor..run_start]);
+        out.push_str(&ruby_xml(entry));
+        emit_cursor = run_end;
+        search_cursor = run_end;
+    }
+    out.push_str(&xml[emit_cursor..]);
+    out
+}
+
 fn footnote_ref_style() -> Style {
     let mut s = Style::new("FootnoteReference", StyleType::Character).name("footnote reference");
     s.run_property = s.run_property.vert_align(VertAlignType::SuperScript);
@@ -529,6 +643,9 @@ struct Writer<'a> {
     author: String,
     in_note: bool,
     comments: u32,
+    book_lang: String,
+    run_hps: usize,
+    rubies: Vec<DocxRubyEntry>,
 }
 
 impl Writer<'_> {
@@ -592,7 +709,14 @@ impl Writer<'_> {
                     self.first = false;
                 }
                 Block::Heading { level, c } => {
+                    let prev_hps = self.run_hps;
+                    self.run_hps = match (*level).clamp(1, 3) {
+                        1 => 32,
+                        2 => 28,
+                        _ => 24,
+                    };
                     let children = self.inlines(book, c, Fmt::default());
+                    self.run_hps = prev_hps;
                     self.heading(*level, children, false);
                 }
                 Block::Quote { c } => {
@@ -673,6 +797,22 @@ impl Writer<'_> {
         for i in c {
             match i {
                 Inline::Text { v } => out.push(Child::run(f.text(v))),
+                Inline::Ruby { base, reading } => {
+                    let idx = self.rubies.len();
+                    self.rubies.push(DocxRubyEntry {
+                        base: base.clone(),
+                        reading: reading.clone(),
+                        fmt: f,
+                        base_hps: self.run_hps,
+                        lang: self.book_lang.clone(),
+                    });
+                    let token = format!(
+                        "{}KRUBY{idx:06x}{}",
+                        crate::furigana::RUBY_OPEN,
+                        crate::furigana::RUBY_CLOSE
+                    );
+                    out.push(Child::run(f.text(&token)));
+                }
                 Inline::Emph { c } => out.extend(self.inlines(book, c, Fmt { italic: true, ..f })),
                 Inline::Strong { c } => out.extend(self.inlines(book, c, Fmt { bold: true, ..f })),
                 Inline::Strike { c } => {
@@ -747,9 +887,13 @@ impl Writer<'_> {
             author: self.author.clone(),
             in_note: true,
             comments: 0,
+            book_lang: self.book_lang.clone(),
+            run_hps: 20,
+            rubies: std::mem::take(&mut self.rubies),
         };
         sub.blocks(book, blocks, 0);
         self.noted = sub.noted;
+        self.rubies = sub.rubies;
         sub.paras
             .into_iter()
             .map(|p| {

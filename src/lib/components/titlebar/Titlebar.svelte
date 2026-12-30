@@ -10,6 +10,7 @@
   import { collections } from '../../stores/collections.svelte';
   import { craftLenses } from '../../stores/craftLenses.svelte';
   import { cuttings } from '../../stores/cuttings.svelte';
+  import { deskDock } from '../../stores/deskDock.svelte';
   import { editorialModals } from '../../stores/editorialModals.svelte';
   import { history } from '../../stores/history.svelte';
   import { deskRoom, hasWideMargin, wideHeader } from '../../stores/media.svelte';
@@ -17,6 +18,7 @@
   import { readAloud } from '../../stores/readAloud.svelte';
   import { sceneFind } from '../../stores/sceneFind.svelte';
   import { sceneOps } from '../../stores/sceneOps.svelte';
+  import { series } from '../../stores/series.svelte';
   import { confirmAndExportBackup } from '../../stores/projectBackup';
   import { clip, research } from '../../stores/research.svelte';
   import { revision } from '../../stores/revision.svelte';
@@ -180,6 +182,15 @@
     ...(binder.tree
       ? [{ id: 'web-copy', label: t('webCopy.menu'), testid: 'project-web-copy', run: openWebCopyFromTitlebar }]
       : []),
+    { id: 'series', label: t('series.menu'), testid: 'project-series', run: () => series.openModal() },
+    ...series.siblingBooks
+      .filter((b) => b.status === 'available')
+      .map((b) => ({
+        id: `series-book-${b.project_id}`,
+        label: b.book_number ? `${b.book_number}. ${b.title}` : b.title,
+        testid: `project-series-book-${b.project_id}`,
+        run: () => void project.open(b.path),
+      })),
     {
       id: 'backup-save',
       label: t('backup.save'),
@@ -241,7 +252,7 @@
       ui.reportOpen ||
       !!ui.codexKindSheet ||
       editorialModals.anyOpen ||
-      sceneOps.hasModal ||
+      deskDock.hasDeskModal() ||
       ui.hasViewModal,
   );
   const modal = $derived(ui.settingsOpen || otherModal);
@@ -289,7 +300,14 @@
   function resolveRoomCrumb(): string | null {
     const v = ui.view;
     if (v === 'codex') {
-      const key = ui.codexTab === 'family' ? 'codex.tab.family' : ui.codexTab === 'pinboard' ? 'codex.tab.pinboard' : 'codex.browseTitle';
+      const key =
+        ui.codexTab === 'family'
+          ? 'codex.tab.family'
+          : ui.codexTab === 'pinboard'
+            ? 'codex.tab.pinboard'
+            : ui.codexTab === 'series'
+              ? 'codex.tab.series'
+              : 'codex.browseTitle';
       return t(key);
     }
     if (v === 'research') return research.currentItem?.title ?? null;

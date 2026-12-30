@@ -31,6 +31,7 @@ const MD_CLASSES: Record<string, string> = {
   QuoteMark: 'cm-md-mark',
   ListMark: 'cm-md-mark',
   HorizontalRule: 'cm-md-mark',
+  FuriganaMark: 'cm-md-mark',
 };
 
 const marks = new Map(Object.values(MD_CLASSES).map((cls) => [cls, Decoration.mark({ class: cls })]));

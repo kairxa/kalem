@@ -236,6 +236,36 @@ impl Disk {
         Ok(p)
     }
 
+    pub(crate) fn verify_no_symlink_ancestors(&self, rel: &str) -> Result<()> {
+        if self
+            .fs
+            .is_link(&self.root)
+            .map_err(|e| io_err(&self.root, e))?
+        {
+            return Err(Error::Invalid("project root is a symlink".into()));
+        }
+        if rel.is_empty() {
+            return Ok(());
+        }
+        let mut cur = self.root.clone();
+        for seg in rel.split('/') {
+            if !naming::plain_segment(seg, cfg!(windows)) {
+                return Err(Error::Invalid(format!(
+                    "unsafe project path {}",
+                    self.shown(rel)
+                )));
+            }
+            cur.push(seg);
+            if self.fs.is_link(&cur).map_err(|e| io_err(&cur, e))? {
+                return Err(Error::Invalid(format!(
+                    "symlink path refused: {}",
+                    self.shown(rel)
+                )));
+            }
+        }
+        Ok(())
+    }
+
     pub fn format_err(&self, rel: &str, message: String) -> Error {
         Error::Format {
             path: self.abs(rel),

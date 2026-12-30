@@ -1,4 +1,5 @@
 import { scanDialect } from '../editor/dialect/scan';
+import { chooseRubySpoken, parseFuriganaAt } from '../editor/dialect/furigana';
 
 export interface SpokenChunk {
   text: string;
@@ -34,12 +35,35 @@ const ABBREVIATIONS = new Set([
 interface CharMap {
   clean: string;
   srcPos: number[];
+  srcEnd: number[];
 }
 
-function appendMapped(out: { chars: string[]; pos: number[] }, text: string, baseOffset: number): void {
-  for (let i = 0; i < text.length; i++) {
+interface OutMap {
+  chars: string[];
+  pos: number[];
+  end: number[];
+}
+
+function appendMapped(out: OutMap, text: string, baseOffset: number, voiceLang: string): void {
+  let i = 0;
+  while (i < text.length) {
+    if (text.charCodeAt(i) === 123) {
+      const sp = parseFuriganaAt(text, i);
+      if (sp) {
+        const spoken = chooseRubySpoken(sp.base, sp.reading, voiceLang);
+        for (let k = 0; k < spoken.length; k++) {
+          out.chars.push(spoken[k]);
+          out.pos.push(baseOffset + sp.from);
+          out.end.push(baseOffset + sp.to);
+        }
+        i = sp.to;
+        continue;
+      }
+    }
     out.chars.push(text[i]);
     out.pos.push(baseOffset + i);
+    out.end.push(baseOffset + i + 1);
+    i++;
   }
 }
 
@@ -78,7 +102,8 @@ function markSkippedLines(docText: string, skip: Uint8Array): void {
 function tryConsumeBracket(
   docText: string,
   i: number,
-  out: { chars: string[]; pos: number[] },
+  out: OutMap,
+  voiceLang: string,
 ): number | null {
   if (docText[i] === '!' && docText[i + 1] === '[') {
     const cb = docText.indexOf('](', i + 2);
@@ -95,7 +120,7 @@ function tryConsumeBracket(
   const cb = docText.indexOf('](', i + 1);
   const cp = cb !== -1 ? docText.indexOf(')', cb + 2) : -1;
   if (cp !== -1 && !docText.slice(i, cp).includes('\n')) {
-    appendMapped(out, docText.slice(i + 1, cb), i + 1);
+    appendMapped(out, docText.slice(i + 1, cb), i + 1, voiceLang);
     return cp + 1;
   }
   return null;
@@ -129,18 +154,18 @@ function skipLeadingLineSyntax(docText: string, i: number): number | null {
   return next;
 }
 
-function buildCleanMap(docText: string): CharMap {
+function buildCleanMap(docText: string, voiceLang: string): CharMap {
   const skip = new Uint8Array(docText.length);
   const replace = new Map<number, { end: number; text: string; baseOffset: number }>();
   markCriticForReadAloud(docText, skip, replace);
   markSkippedLines(docText, skip);
 
-  const out = { chars: [] as string[], pos: [] as number[] };
+  const out: OutMap = { chars: [], pos: [], end: [] };
   let i = 0;
   while (i < docText.length) {
     const rep = replace.get(i);
     if (rep) {
-      appendMapped(out, rep.text, rep.baseOffset);
+      appendMapped(out, rep.text, rep.baseOffset, voiceLang);
       i = rep.end;
       continue;
     }
@@ -148,7 +173,20 @@ function buildCleanMap(docText: string): CharMap {
       i++;
       continue;
     }
-    const jumped = tryConsumeBracket(docText, i, out) ?? skipLeadingLineSyntax(docText, i);
+    if (docText.charCodeAt(i) === 123) {
+      const sp = parseFuriganaAt(docText, i);
+      if (sp) {
+        const spoken = chooseRubySpoken(sp.base, sp.reading, voiceLang);
+        for (let k = 0; k < spoken.length; k++) {
+          out.chars.push(spoken[k]);
+          out.pos.push(sp.from);
+          out.end.push(sp.to);
+        }
+        i = sp.to;
+        continue;
+      }
+    }
+    const jumped = tryConsumeBracket(docText, i, out, voiceLang) ?? skipLeadingLineSyntax(docText, i);
     if (jumped !== null) {
       i = jumped;
       continue;
@@ -157,11 +195,12 @@ function buildCleanMap(docText: string): CharMap {
     if (!'*_~`'.includes(ch)) {
       out.chars.push(ch);
       out.pos.push(i);
+      out.end.push(i + 1);
     }
     i++;
   }
 
-  return { clean: out.chars.join(''), srcPos: out.pos };
+  return { clean: out.chars.join(''), srcPos: out.pos, srcEnd: out.end };
 }
 
 function endsWithAbbreviation(seg: string): boolean {
@@ -257,7 +296,7 @@ export function prepareReadAloudChunks(
   lang: string,
   meta?: { sceneId?: string; blockIndex?: number },
 ): SpokenChunk[] {
-  const { clean, srcPos } = buildCleanMap(docText);
+  const { clean, srcPos, srcEnd } = buildCleanMap(docText, lang);
   if (!clean.trim()) return [];
   const chunks: SpokenChunk[] = [];
   const paraRe = /[^\n]+(?:\n(?!\n)[^\n]+)*/g;
@@ -279,7 +318,7 @@ export function prepareReadAloudChunks(
         if (!spoken) continue;
         const from = srcPos[paraOffset + a] ?? 0;
         const lastIdx = Math.min(paraOffset + b - 1, srcPos.length - 1);
-        const to = Math.min((srcPos[lastIdx] ?? from) + 1, docText.length);
+        const to = Math.min(srcEnd[lastIdx] ?? (srcPos[lastIdx] ?? from) + 1, docText.length);
         chunks.push({
           text: spoken,
           from,

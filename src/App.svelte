@@ -18,8 +18,10 @@
   import IconSprite from './lib/components/ui/IconSprite.svelte';
   import Toasts from './lib/components/ui/Toasts.svelte';
   import DraftingHost from './lib/components/write/DraftingHost.svelte';
+  import FuriganaPopoverHost from './lib/components/write/FuriganaPopoverHost.svelte';
   import SceneOpsModalsHost from './lib/components/write/SceneOpsModalsHost.svelte';
   import EditorialModalsHost from './lib/components/editorial/EditorialModalsHost.svelte';
+  import SeriesModalHost from './lib/components/series/SeriesModalHost.svelte';
   import { editorView } from './lib/editor/codemirror';
   import { isImeKey } from './lib/editor/ime';
   import { imageDocId, setImageHost } from './lib/editor/extensions/images';
@@ -44,6 +46,7 @@
   import { revision } from './lib/stores/revision.svelte';
   import { sceneOps } from './lib/stores/sceneOps.svelte';
   import { search } from './lib/stores/search.svelte';
+  import { series } from './lib/stores/series.svelte';
   import { settings } from './lib/stores/settings.svelte';
   import { themes } from './lib/stores/themes.svelte';
   import { dismissNarrowContents, dispatchRoom, giveKeysToActiveView, handleEscapeKey, handleQuestionHelp, handleSceneFindShortcut, hasNonSettingsModal, leaveCodexEntry, leaveSearchForNav, openSceneFind, rememberActiveScene, resetLastScene, syncRoomSubs, syncSearchDrawerVisibility, toggleContentsShortcut } from './lib/app/navigation';
@@ -515,6 +518,7 @@
     ui.openSettings = showSettingsPage;
     ui.closeSwitcherWithFocus = () => switcherCtrl.close(true);
     void project.loadRecent();
+    void series.refreshList();
     void themes.load();
     void packs.start();
     void update
@@ -614,7 +618,7 @@
         </div>
       </nav>
     {/if}
-    <main class="desk" data-page inert={ui.switcherOpen || ui.settingsOpen || ui.quoteCardOpen || editorialModals.anyOpen || sceneOps.hasModal || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (!!mobile.notYetView && !focus) || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard || cuttings.active))}>
+    <main class="desk" data-page inert={ui.switcherOpen || ui.settingsOpen || ui.quoteCardOpen || editorialModals.anyOpen || deskDock.hasDeskModal() || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (!!mobile.notYetView && !focus) || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard || cuttings.active))}>
       <Write visible={ui.view === 'write'} onExitFocus={() => void setFocus(false)} />
       {#if ui.view === 'corkboard' && project.info}
         <Corkboard />
@@ -733,6 +737,8 @@
 {/if}
 <EditorialModalsHost onrestore={restoreOpener} />
 <SceneOpsModalsHost />
+<FuriganaPopoverHost />
+<SeriesModalHost />
 {#if publishShown}
   {#await loadPublish() then mod}
     <mod.default open={ui.publishOpen} opener={publishOpener} onclose={() => { ui.publishOpen = false; publishOpener = null; }} />

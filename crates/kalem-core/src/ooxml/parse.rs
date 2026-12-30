@@ -7,6 +7,7 @@ use crate::Result;
 
 use super::opc::{self, REL_IMAGE, REL_OFFICE_DOC, RelMap, RelTarget};
 use super::parts::{attr_any_ns, has_nonempty_headers_or_footers, load_media_parts, read_notes};
+use super::ruby::{parse_ruby, ruby_plain_accepted};
 use super::xml::parse_xml;
 use super::zip::OoxmlZip;
 use super::{
@@ -383,17 +384,17 @@ fn read_comments(zip: &mut OoxmlZip<'_>) -> Result<(HashMap<String, DocxComment>
     Ok((roots, resolved_count))
 }
 
-struct ParseCtx<'a> {
+pub(super) struct ParseCtx<'a> {
     styles: &'a StyleTable,
     numbering: &'a NumberingTable,
     rels: &'a RelMap,
-    warnings: &'a mut Vec<DocxWarning>,
-    warned: &'a mut HashSet<DocxWarningKind>,
+    pub(super) warnings: &'a mut Vec<DocxWarning>,
+    pub(super) warned: &'a mut HashSet<DocxWarningKind>,
     media_targets: Vec<String>,
     media_seen: HashSet<Arc<str>>,
     move_from_ranges: Vec<(String, String)>,
     move_to_ranges: Vec<(String, String)>,
-    budget: OutputBudget,
+    pub(super) budget: OutputBudget,
 }
 
 fn collect_blocks(
@@ -553,6 +554,7 @@ fn parse_paragraph(p: Node<'_, '_>, ctx: &mut ParseCtx<'_>, from_table: bool) ->
             matches!(
                 i,
                 DocxInline::Text { rev: Some(_), .. }
+                    | DocxInline::Ruby { rev: Some(_), .. }
                     | DocxInline::CommentStart { .. }
                     | DocxInline::CommentRef { .. }
             )
@@ -666,6 +668,10 @@ fn collect_inlines(
             }
         } else if is_w(child, "r") {
             parse_run(child, ctx, active_rev, out)?;
+        } else if is_w(child, "ruby") {
+            parse_ruby(
+                child, ctx, active_rev, false, false, false, false, false, out,
+            )?;
         } else if is_w(child, "smartTag") || is_w(child, "sdt") {
             let target = child
                 .children()
@@ -788,6 +794,10 @@ fn parse_run(
             if let Some(id) = w_attr(child, "id") {
                 out.push(DocxInline::CommentRef { id: cap_str(id) });
             }
+        } else if is_w(child, "ruby") {
+            parse_ruby(
+                child, ctx, active_rev, bold, italic, strike, underline, code, out,
+            )?;
         } else if is_w(child, "drawing") {
             parse_drawing(child, ctx, out)?;
         } else if is_w(child, "object") || is_w(child, "pict") {
@@ -885,7 +895,11 @@ fn cap_str(s: &str) -> String {
     s[..end].to_string()
 }
 
-fn rev_meta(node: Node<'_, '_>, kind: DocxRevKind, move_name: Option<String>) -> DocxRevMeta {
+pub(super) fn rev_meta(
+    node: Node<'_, '_>,
+    kind: DocxRevKind,
+    move_name: Option<String>,
+) -> DocxRevMeta {
     DocxRevMeta {
         id: cap_str(w_attr(node, "id").unwrap_or_default()),
         kind,
@@ -895,7 +909,7 @@ fn rev_meta(node: Node<'_, '_>, kind: DocxRevKind, move_name: Option<String>) ->
     }
 }
 
-fn bool_prop(node: Node<'_, '_>) -> bool {
+pub(super) fn bool_prop(node: Node<'_, '_>) -> bool {
     !matches!(w_attr(node, "val"), Some("0" | "false" | "off"))
 }
 
@@ -913,23 +927,42 @@ pub(super) fn w_attr<'a>(node: Node<'a, 'a>, local: &str) -> Option<&'a str> {
 pub(super) fn collect_plain_text(node: Node<'_, '_>) -> String {
     let mut parts = Vec::new();
     let mut cur = String::new();
-    for d in node.descendants() {
-        if is_w(d, "p") && !cur.is_empty() {
-            parts.push(std::mem::take(&mut cur));
-        } else if is_w(d, "t") || is_w(d, "delText") {
-            if let Some(t) = d.text() {
-                cur.push_str(t);
-            }
-        } else if is_w(d, "br") || is_w(d, "cr") {
-            cur.push('\n');
-        } else if is_w(d, "tab") {
-            cur.push('\t');
-        }
-    }
+    collect_plain_node(node, false, &mut parts, &mut cur);
     if !cur.is_empty() {
         parts.push(cur);
     }
     parts.join("\n")
+}
+
+fn collect_plain_node(
+    node: Node<'_, '_>,
+    in_deleted: bool,
+    parts: &mut Vec<String>,
+    cur: &mut String,
+) {
+    for child in node.children().filter(|n| n.is_element()) {
+        let next_deleted = in_deleted || is_w(child, "del") || is_w(child, "moveFrom");
+        if is_w(child, "p") {
+            if !cur.is_empty() {
+                parts.push(std::mem::take(cur));
+            }
+            collect_plain_node(child, next_deleted, parts, cur);
+        } else if is_w(child, "ruby") {
+            if !next_deleted {
+                cur.push_str(&ruby_plain_accepted(child));
+            }
+        } else if is_w(child, "t") || is_w(child, "delText") {
+            if let Some(t) = child.text() {
+                cur.push_str(t);
+            }
+        } else if is_w(child, "br") || is_w(child, "cr") {
+            cur.push('\n');
+        } else if is_w(child, "tab") {
+            cur.push('\t');
+        } else {
+            collect_plain_node(child, next_deleted, parts, cur);
+        }
+    }
 }
 
 pub(super) fn push_warn(

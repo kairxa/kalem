@@ -13,6 +13,7 @@ export type SwitcherCommandId =
   | 'view:codex'
   | 'view:family'
   | 'view:pinboard'
+  | 'view:series'
   | 'view:names'
   | 'view:history'
   | 'view:research'
@@ -42,6 +43,7 @@ export type SwitcherCommandId =
   | 'action:chapter-flow'
   | 'action:read-aloud'
   | 'action:search'
+  | 'action:series'
   | 'action:help';
 
 export interface SwitcherItem {
@@ -55,6 +57,7 @@ export interface SwitcherItem {
   ink?: string;
   docType?: string | null;
   commandId?: SwitcherCommandId;
+  seriesBookPath?: string;
   researchItem?: ResearchItem;
   order: number;
 }
@@ -72,6 +75,7 @@ export interface SwitcherCatalogInput {
     aliases?: string[];
     shortcut?: string;
   }[];
+  seriesBooks?: readonly { project_id: string; path: string; title: string; book_number?: string; seriesTitle: string }[];
 }
 
 const MAX_RESULTS = 40;
@@ -160,6 +164,19 @@ export function buildSwitcherCatalog(input: SwitcherCatalogInput): SwitcherItem[
       aliases: cmd.aliases ?? [],
       shortcut: cmd.shortcut,
       commandId: cmd.id,
+      order: order++,
+    });
+  }
+
+  for (const book of input.seriesBooks ?? []) {
+    items.push({
+      uid: `series-book:${book.project_id}`,
+      kind: 'command',
+      id: `series-book:${book.project_id}`,
+      title: book.book_number ? `${book.book_number}. ${book.title}` : book.title,
+      subtitle: book.seriesTitle,
+      aliases: [book.title, book.seriesTitle],
+      seriesBookPath: book.path,
       order: order++,
     });
   }

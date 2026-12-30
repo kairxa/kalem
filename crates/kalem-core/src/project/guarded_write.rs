@@ -83,8 +83,9 @@ pub fn replace_guarded(
         }
         Ok(false) => Ok(GuardedOutcome::Stale),
         Err(err) => {
+            let recon_cap = MAX_GUARDED_READ_BYTES.max(out_bytes.len() as u64);
             let landed = disk
-                .read_regular_max_opt(rel, MAX_GUARDED_READ_BYTES)
+                .read_regular_max_opt(rel, recon_cap)
                 .ok()
                 .flatten()
                 .is_some_and(|b| b == out_bytes);
@@ -120,8 +121,9 @@ pub fn create_new_guarded(
         Ok(false) => Ok(GuardedOutcome::Stale),
         Err(Error::AlreadyExists(_)) => Ok(GuardedOutcome::Stale),
         Err(err) => {
+            let recon_cap = MAX_GUARDED_READ_BYTES.max(out_bytes.len() as u64);
             let landed = disk
-                .read_regular_max_opt(rel, MAX_GUARDED_READ_BYTES)
+                .read_regular_max_opt(rel, recon_cap)
                 .ok()
                 .flatten()
                 .is_some_and(|b| b == out_bytes);

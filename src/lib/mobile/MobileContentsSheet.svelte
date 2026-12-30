@@ -16,6 +16,7 @@
   import { search } from '../stores/search.svelte';
   import { sceneFind } from '../stores/sceneFind.svelte';
   import { sceneOps } from '../stores/sceneOps.svelte';
+  import { series } from '../stores/series.svelte';
   import { ui, type SettingsPage } from '../stores/ui.svelte';
   import { mobile } from './hooks.svelte';
 
@@ -281,6 +282,19 @@
         >
           <Icon name="snapshot" size={14} />
           <span>{t('mobile.snapshotShort')}</span>
+        </button>
+        <button
+          type="button"
+          class="m-book-act"
+          data-testid="mobile-series-open"
+          onclick={() => {
+            opener = null;
+            mobile.closeContents();
+            series.openModal();
+          }}
+        >
+          <Icon name="series" size={14} />
+          <span>{t('series.short')}</span>
         </button>
         {#if editorSession.activeId && !ui.comicFullMode}
           <button

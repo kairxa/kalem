@@ -7,6 +7,7 @@ import { chapterFlow } from '../stores/chapterFlow.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
 import { craftLenses } from '../stores/craftLenses.svelte';
 import { cuttings } from '../stores/cuttings.svelte';
+import { deskDock } from '../stores/deskDock.svelte';
 import { editorialModals } from '../stores/editorialModals.svelte';
 import { history } from '../stores/history.svelte';
 import { importer } from '../stores/import.svelte';
@@ -16,7 +17,6 @@ import { clip } from '../stores/research.svelte';
 import { revision } from '../stores/revision.svelte';
 import { search } from '../stores/search.svelte';
 import { sceneFind } from '../stores/sceneFind.svelte';
-import { sceneOps } from '../stores/sceneOps.svelte';
 import { ui } from '../stores/ui.svelte';
 import { mobile } from './hooks.svelte';
 
@@ -81,7 +81,7 @@ function hasOpenUiSheet(): boolean {
     clip.open ||
     revision.compare ||
     editorialModals.anyOpen ||
-    sceneOps.hasModal
+    deskDock.hasDeskModal()
   );
 }
 
@@ -113,6 +113,7 @@ export function isBackLayerOpen(): boolean {
   if (hasOpenMobileLayer() || hasOpenRowMenu() || hasOpenInlineEditor()) return true;
   if (hasOpenUiPopover() || hasOpenUiSheet()) return true;
   if (ui.hasViewModal || ui.timelineSheet || ui.settingsOpen) return true;
+  if (deskDock.hasInDeskBack()) return true;
   if (sceneFind.open) return true;
   return hasActiveBackView();
 }
@@ -192,8 +193,8 @@ function dismissUiPopover(): boolean {
 }
 
 function dismissEditorialSheet(): boolean {
-  if (sceneOps.hasModal) {
-    if (!sceneOps.busy) sceneOps.closeModals();
+  if (deskDock.hasDeskModal()) {
+    deskDock.dismissDeskModal();
     return true;
   }
   if (editorialModals.bookStudioOpen) {
@@ -441,6 +442,7 @@ function handleAndroidBack(): boolean {
     dismissViewModal() ||
     dismissMobileLayer() ||
     dismissHistoryBack() ||
+    deskDock.dismissInDeskBack() ||
     dismissInlineDom() ||
     dismissSceneFind() ||
     dismissViewOrSelection()

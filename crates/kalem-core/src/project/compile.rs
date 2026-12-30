@@ -256,6 +256,7 @@ fn collect_chapter_nodes(
 impl Inner {
     fn compile_config_set(&mut self, config: &CompileConfig) -> Result<CompileConfig> {
         let raw = self.disk.read(PROJECT_FILE)?;
+        let expected_hash = crate::store::hash(&raw);
         let file = parse_config(&self.disk, &raw)?;
         let existing_cover = text_entry(&file, "cover");
         let want = config::validate_against(config, existing_cover.as_deref())?;
@@ -284,16 +285,12 @@ impl Inner {
                 log("kalem.yaml: compile lines not editable in place, rewriting the file");
                 config::reserialise(&file, &want)
             });
-        if bytes.len() as u64 > crate::project::backup::zip_check::MAX_YAML_BYTES {
-            return Err(crate::Error::Invalid(
-                "kalem.yaml exceeds the 1 MB safety limit".into(),
-            ));
-        }
         let parsed = parse_config(&self.disk, &bytes)?;
         if bytes != raw {
-            self.disk.write(PROJECT_FILE, &bytes)?;
+            let _ = self.write_config_guarded(&expected_hash, &bytes, parsed)?;
+        } else {
+            self.config = parsed;
         }
-        self.config = parsed;
         Ok(config::read(&self.config))
     }
 }

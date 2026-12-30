@@ -20,6 +20,7 @@ import { project } from '../stores/project.svelte';
 import { readAloud } from '../stores/readAloud.svelte';
 import { research } from '../stores/research.svelte';
 import { sceneOps } from '../stores/sceneOps.svelte';
+import { series } from '../stores/series.svelte';
 import { settings } from '../stores/settings.svelte';
 import { ui, type SettingsPage, type SwitcherMode, type TabView } from '../stores/ui.svelte';
 import type { Room } from '../stores/spine';
@@ -108,6 +109,7 @@ export function dispatchSwitcherCommand(id: SwitcherCommandId, deps: SwitcherCom
     'view:codex': () => { ui.codexTab = 'cast'; ui.codexSub = 'cast'; void deps.openRoom('codex'); },
     'view:family': () => { ui.codexTab = 'family'; ui.codexSub = 'family'; void deps.openRoom('codex'); },
     'view:pinboard': () => { ui.codexTab = 'pinboard'; ui.codexSub = 'pinboard'; void deps.openRoom('codex'); },
+    'view:series': () => { ui.codexTab = 'series'; ui.codexSub = 'series'; void deps.openRoom('codex'); },
     'view:names': () =>
       void leaveSearchForNav(() => {
         ui.closeNarrowContents();
@@ -206,6 +208,7 @@ export function dispatchSwitcherCommand(id: SwitcherCommandId, deps: SwitcherCom
       void readAloud.startFromEditor(false);
     },
     'action:search': () => deps.openSearch(),
+    'action:series': () => series.openModal(),
     'action:help': () => deps.showSettingsPage('help'),
   };
   table[id]();

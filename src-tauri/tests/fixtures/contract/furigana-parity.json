@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "parse_cases": [
+    {
+      "name": "basic_kanji",
+      "text": "{漢字|かんじ}",
+      "spans": [{ "base": "漢字", "reading": "かんじ", "from": 0, "to": 8 }]
+    },
+    {
+      "name": "split_adjacent_kanji",
+      "text": "{夜神|やがみ}{月|ライト}",
+      "spans": [
+        { "base": "夜神", "reading": "やがみ", "from": 0, "to": 8 },
+        { "base": "月", "reading": "ライト", "from": 8, "to": 15 }
+      ]
+    },
+    {
+      "name": "escaped_brace_is_literal",
+      "text": "\\{漢字|かんじ}",
+      "spans": []
+    },
+    {
+      "name": "double_backslash_allows_ruby",
+      "text": "\\\\{漢字|かんじ}",
+      "spans": [{ "base": "漢字", "reading": "かんじ", "from": 2, "to": 10 }]
+    },
+    {
+      "name": "spaced_set_notation_ignored",
+      "text": "{ x | x > 0 } and { a | b }",
+      "spans": []
+    },
+    {
+      "name": "unclosed_critic_prefixes_rejected",
+      "text": "{++a|b} {--a|b} {~~a|b} {==a|b} {>>a|b}",
+      "spans": []
+    },
+    {
+      "name": "inline_code_and_link_url_ignored",
+      "text": "`{漢|かん}` [link](https://example.com/{a|b}) {東京|とうきょう}",
+      "spans": [{ "base": "東京", "reading": "とうきょう", "from": 43, "to": 53 }]
+    },
+    {
+      "name": "critic_comment_ignored_insert_parsed",
+      "text": "{>>{漢|かん}<<} {++{東京|とうきょう}++}",
+      "spans": [{ "base": "東京", "reading": "とうきょう", "from": 16, "to": 26 }]
+    },
+    {
+      "name": "indonesian_suffix_and_latin_gloss",
+      "text": "{Lentera|ランタン}nya and {naïve|nah-eev}.",
+      "spans": [
+        { "base": "Lentera", "reading": "ランタン", "from": 0, "to": 14 },
+        { "base": "naïve", "reading": "nah-eev", "from": 22, "to": 37 }
+      ]
+    },
+    {
+      "name": "astral_and_combining_marks_and_crlf",
+      "text": "𠮷{漢|かん}\r\ne\u0301{月|つき}end",
+      "spans": [
+        { "base": "漢", "reading": "かん", "from": 2, "to": 8 },
+        { "base": "月", "reading": "つき", "from": 12, "to": 18 }
+      ]
+    },
+    {
+      "name": "length_caps_enforced",
+      "text": "{123456789012345678901234567890123|ok} {ok|12345678901234567890123456789012345678901234567890123456789012345}",
+      "spans": []
+    }
+  ],
+  "projection_cases": [
+    {
+      "name": "split_reading_codex_match",
+      "text": "彼は{夜神|やがみ}{月|ライト}だ。",
+      "projected": "彼は夜神月だ。",
+      "query": "夜神月",
+      "expect_orig_utf16": [3, 12],
+      "crosses_boundary": true
+    },
+    {
+      "name": "indonesian_suffix_match",
+      "text": "{Lentera|ランタン}nya terang.",
+      "projected": "Lenteranya terang.",
+      "query": "Lenteranya",
+      "expect_orig_utf16": [1, 17],
+      "crosses_boundary": true
+    },
+    {
+      "name": "wholly_inside_base_match",
+      "text": "{太郎|たろう}が歩く",
+      "projected": "太郎が歩く",
+      "query": "太郎",
+      "expect_orig_utf16": [1, 3],
+      "crosses_boundary": false
+    },
+    {
+      "name": "after_astral_and_crlf",
+      "text": "𠮷{漢|かん}\r\ne\u0301{月|つき}end",
+      "projected": "𠮷漢\r\ne\u0301月end",
+      "query": "end",
+      "expect_orig_utf16": [18, 21],
+      "crosses_boundary": false
+    }
+  ],
+  "count_cases": [
+    { "text": "{漢字|かんじ}", "words": 2, "chars": 2 },
+    { "text": "{東京|とうきょう}へ行く", "words": 5, "chars": 5 },
+    { "text": "{hello|heh-loh} world", "words": 2, "chars": 10 },
+    { "text": "\\{漢字|かんじ}", "words": 5, "chars": 8 }
+  ]
+}

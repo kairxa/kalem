@@ -4,7 +4,6 @@ use comrak::{Arena, Options, parse_document};
 use super::html::esc;
 use super::ir::{self, Block, Inline};
 use super::safe_url::normalize_safe_url;
-use crate::counts;
 use crate::critic::{self, CriticKind};
 use crate::model::{
     CompileComments, CompileSuggestions, NodeKind, WebBreakStyle, WebCopyRequest, WebCopyResult,
@@ -167,6 +166,8 @@ pub fn render_web_copy(project: &Project, req: &WebCopyRequest) -> Result<WebCop
     let mut plain_scenes = Vec::new();
     let mut all_notes: Vec<(u32, Vec<Block>)> = Vec::new();
     let mut images_omitted = 0u32;
+    let mut total_ir_words = 0u32;
+    let book_lang = project.snapshot()?.project.lang;
 
     for (idx, s) in scenes.iter().enumerate() {
         let mut plan_docs = Vec::new();
@@ -176,7 +177,7 @@ pub fn render_web_copy(project: &Project, req: &WebCopyRequest) -> Result<WebCop
             id: "web".into(),
             title: title.clone(),
             author: None,
-            lang: "en".into(),
+            lang: book_lang.clone(),
             plan: ir::Plan {
                 items: vec![ir::PlanItem::Chapter(ir::PlanChapter {
                     title: None,
@@ -198,6 +199,7 @@ pub fn render_web_copy(project: &Project, req: &WebCopyRequest) -> Result<WebCop
             cover: None,
         };
         let book = ir::build(&input, false, &mut |_, _| {});
+        total_ir_words = total_ir_words.saturating_add(ir::counted(&book).words);
         let note_offset = all_notes.len() as u32;
         for n in &book.notes {
             all_notes.push((note_offset + n.n, n.blocks.clone()));
@@ -212,6 +214,7 @@ pub fn render_web_copy(project: &Project, req: &WebCopyRequest) -> Result<WebCop
                 &sc.blocks,
                 req.break_style,
                 note_offset,
+                &book_lang,
                 &mut images_omitted,
                 &mut h,
             );
@@ -263,7 +266,14 @@ pub fn render_web_copy(project: &Project, req: &WebCopyRequest) -> Result<WebCop
             let mut nh = String::new();
             let mut nm = String::new();
             let mut np = String::new();
-            render_blocks_html(blocks, req.break_style, 0, &mut dummy_img, &mut nh);
+            render_blocks_html(
+                blocks,
+                req.break_style,
+                0,
+                &book_lang,
+                &mut dummy_img,
+                &mut nh,
+            );
             render_blocks_md(blocks, req.break_style, 0, &mut nm);
             render_blocks_plain(blocks, req.break_style, 0, &mut np);
             fn_html.push_str(&format!("  <li id=\"fn-{n}\">{}</li>\n", nh.trim()));
@@ -292,7 +302,7 @@ pub fn render_web_copy(project: &Project, req: &WebCopyRequest) -> Result<WebCop
     let html = html_parts.join("\n");
     let markdown = md_parts.join("\n\n");
     let plain = plain_parts.join("\n\n");
-    let words = counts::count(&body_plain).words;
+    let words = total_ir_words;
 
     Ok(WebCopyResult {
         title,
@@ -386,6 +396,7 @@ fn render_blocks_html(
     blocks: &[Block],
     brk: WebBreakStyle,
     note_offset: u32,
+    book_lang: &str,
     images_omitted: &mut u32,
     out: &mut String,
 ) {
@@ -393,18 +404,18 @@ fn render_blocks_html(
         match b {
             Block::Para { c } => {
                 out.push_str("<p>");
-                render_inlines_html(c, note_offset, out);
+                render_inlines_html(c, note_offset, book_lang, out);
                 out.push_str("</p>\n");
             }
             Block::Heading { level, c } => {
                 let lvl = (*level).clamp(1, 6);
                 out.push_str(&format!("<h{lvl}>"));
-                render_inlines_html(c, note_offset, out);
+                render_inlines_html(c, note_offset, book_lang, out);
                 out.push_str(&format!("</h{lvl}>\n"));
             }
             Block::Quote { c } => {
                 out.push_str("<blockquote>\n");
-                render_blocks_html(c, brk, note_offset, images_omitted, out);
+                render_blocks_html(c, brk, note_offset, book_lang, images_omitted, out);
                 out.push_str("</blockquote>\n");
             }
             Block::List {
@@ -421,7 +432,7 @@ fn render_blocks_html(
                 }
                 for item in items {
                     out.push_str("<li>");
-                    render_blocks_html(item, brk, note_offset, images_omitted, out);
+                    render_blocks_html(item, brk, note_offset, book_lang, images_omitted, out);
                     out.push_str("</li>\n");
                 }
                 out.push_str(if *ordered { "</ol>\n" } else { "</ul>\n" });
@@ -442,23 +453,31 @@ fn render_blocks_html(
     }
 }
 
-fn render_inlines_html(inlines: &[Inline], note_offset: u32, out: &mut String) {
+fn render_inlines_html(inlines: &[Inline], note_offset: u32, book_lang: &str, out: &mut String) {
     for i in inlines {
         match i {
             Inline::Text { v } => out.push_str(&esc(v)),
+            Inline::Ruby { base, reading } => {
+                let (rl, tl) = crate::furigana::html_lang_attrs(base, reading, book_lang);
+                out.push_str(&format!(
+                    "<ruby{rl}>{}<rp>(</rp><rt{tl}>{}</rt><rp>)</rp></ruby>",
+                    esc(base),
+                    esc(reading)
+                ));
+            }
             Inline::Emph { c } => {
                 out.push_str("<em>");
-                render_inlines_html(c, note_offset, out);
+                render_inlines_html(c, note_offset, book_lang, out);
                 out.push_str("</em>");
             }
             Inline::Strong { c } => {
                 out.push_str("<strong>");
-                render_inlines_html(c, note_offset, out);
+                render_inlines_html(c, note_offset, book_lang, out);
                 out.push_str("</strong>");
             }
             Inline::Strike { c } => {
                 out.push_str("<del>");
-                render_inlines_html(c, note_offset, out);
+                render_inlines_html(c, note_offset, book_lang, out);
                 out.push_str("</del>");
             }
             Inline::Code { v } => {
@@ -469,10 +488,10 @@ fn render_inlines_html(inlines: &[Inline], note_offset: u32, out: &mut String) {
             Inline::Link { url, c, .. } => {
                 if let Some(safe) = normalize_safe_url(url) {
                     out.push_str(&format!("<a href=\"{}\">", esc(&safe)));
-                    render_inlines_html(c, note_offset, out);
+                    render_inlines_html(c, note_offset, book_lang, out);
                     out.push_str("</a>");
                 } else {
-                    render_inlines_html(c, note_offset, out);
+                    render_inlines_html(c, note_offset, book_lang, out);
                 }
             }
             Inline::Br => out.push_str("<br />"),
@@ -481,7 +500,7 @@ fn render_inlines_html(inlines: &[Inline], note_offset: u32, out: &mut String) {
                 out.push_str(&format!("<sup><a href=\"#fn-{num}\">[{num}]</a></sup>"));
             }
             Inline::Ins { c } | Inline::Comment { c, .. } => {
-                render_inlines_html(c, note_offset, out);
+                render_inlines_html(c, note_offset, book_lang, out);
             }
             Inline::Del { .. } => {}
         }
@@ -551,7 +570,7 @@ fn esc_md_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
-            '\\' | '`' | '*' | '_' | '[' | ']' | '<' | '>' | '~' => {
+            '\\' | '`' | '*' | '_' | '[' | ']' | '<' | '>' | '~' | '{' | '}' | '|' => {
                 out.push('\\');
                 out.push(c);
             }
@@ -608,6 +627,13 @@ fn render_inlines_md(inlines: &[Inline], note_offset: u32, out: &mut String) {
     for i in inlines {
         match i {
             Inline::Text { v } => out.push_str(&esc_md_text(v)),
+            Inline::Ruby { base, reading } => {
+                out.push('{');
+                out.push_str(base);
+                out.push('|');
+                out.push_str(reading);
+                out.push('}');
+            }
             Inline::Emph { c } => {
                 out.push('*');
                 render_inlines_md(c, note_offset, out);
@@ -694,6 +720,12 @@ fn render_inlines_plain(inlines: &[Inline], note_offset: u32, out: &mut String) 
     for i in inlines {
         match i {
             Inline::Text { v } | Inline::Code { v } => out.push_str(v),
+            Inline::Ruby { base, reading } => {
+                out.push_str(base);
+                out.push_str(" (");
+                out.push_str(reading);
+                out.push(')');
+            }
             Inline::Emph { c }
             | Inline::Strong { c }
             | Inline::Strike { c }
@@ -708,17 +740,18 @@ fn render_inlines_plain(inlines: &[Inline], note_offset: u32, out: &mut String) 
 }
 
 pub fn render_author_note(raw: &str) -> (String, String, String) {
+    let (encoded, rubies) = crate::furigana::encode_nonchar(raw);
     let arena = Arena::new();
     let mut opts = Options::default();
     opts.extension.strikethrough = true;
     opts.extension.autolink = true;
     opts.render.r#unsafe = false;
-    let root = parse_document(&arena, raw, &opts);
+    let root = parse_document(&arena, &encoded, &opts);
 
     let mut html_out = String::new();
     let mut md_out = String::new();
     let mut plain_out = String::new();
-    render_note_blocks(root, &mut html_out, &mut md_out, &mut plain_out);
+    render_note_blocks(root, &rubies, &mut html_out, &mut md_out, &mut plain_out);
     (
         html_out.trim().to_string(),
         md_out.trim().to_string(),
@@ -728,6 +761,7 @@ pub fn render_author_note(raw: &str) -> (String, String, String) {
 
 fn render_note_blocks<'a>(
     node: &'a AstNode<'a>,
+    rubies: &[crate::furigana::RubyEntry],
     html: &mut String,
     md: &mut String,
     plain: &mut String,
@@ -736,7 +770,7 @@ fn render_note_blocks<'a>(
         match &child.data.borrow().value {
             NodeValue::Paragraph => {
                 let (mut h, mut m, mut p) = (String::new(), String::new(), String::new());
-                render_note_inlines(child, &mut h, &mut m, &mut p);
+                render_note_inlines(child, rubies, &mut h, &mut m, &mut p);
                 if !h.is_empty() {
                     html.push_str(&format!("<p>{h}</p>\n"));
                     if !md.is_empty() {
@@ -756,7 +790,7 @@ fn render_note_blocks<'a>(
                 }
                 for (i, item) in child.children().enumerate() {
                     let (mut ih, mut im, mut ip) = (String::new(), String::new(), String::new());
-                    render_note_blocks(item, &mut ih, &mut im, &mut ip);
+                    render_note_blocks(item, rubies, &mut ih, &mut im, &mut ip);
                     html.push_str(&format!("<li>{}</li>\n", ih.trim()));
                     let prefix = if ordered {
                         format!("{}. ", list.start + i)
@@ -774,7 +808,7 @@ fn render_note_blocks<'a>(
             }
             NodeValue::BlockQuote => {
                 let (mut bh, mut bm, mut bp) = (String::new(), String::new(), String::new());
-                render_note_blocks(child, &mut bh, &mut bm, &mut bp);
+                render_note_blocks(child, rubies, &mut bh, &mut bm, &mut bp);
                 if !bh.is_empty() {
                     html.push_str(&format!("<blockquote>\n{bh}</blockquote>\n"));
                     if !md.is_empty() {
@@ -791,13 +825,14 @@ fn render_note_blocks<'a>(
                 }
             }
             NodeValue::HtmlBlock(_) => {}
-            _ => render_note_blocks(child, html, md, plain),
+            _ => render_note_blocks(child, rubies, html, md, plain),
         }
     }
 }
 
 fn render_note_inlines<'a>(
     node: &'a AstNode<'a>,
+    rubies: &[crate::furigana::RubyEntry],
     html: &mut String,
     md: &mut String,
     plain: &mut String,
@@ -805,9 +840,27 @@ fn render_note_inlines<'a>(
     for child in node.children() {
         match &child.data.borrow().value {
             NodeValue::Text(t) => {
-                html.push_str(&esc(t));
-                md.push_str(&esc_md_text(t));
-                plain.push_str(t);
+                for piece in crate::furigana::split_ruby_sentinels(t, rubies) {
+                    match piece {
+                        Ok(s) => {
+                            html.push_str(&esc(s));
+                            md.push_str(&esc_md_text(s));
+                            plain.push_str(s);
+                        }
+                        Err(idx) => {
+                            let e = &rubies[idx];
+                            let (rl, tl) =
+                                crate::furigana::html_lang_attrs(&e.base, &e.reading, "en");
+                            html.push_str(&format!(
+                                "<ruby{rl}>{}<rp>(</rp><rt{tl}>{}</rt><rp>)</rp></ruby>",
+                                esc(&e.base),
+                                esc(&e.reading)
+                            ));
+                            md.push_str(&format!("{{{}|{}}}", e.base, e.reading));
+                            plain.push_str(&format!("{} ({})", e.base, e.reading));
+                        }
+                    }
+                }
             }
             NodeValue::SoftBreak => {
                 html.push_str("<br />");
@@ -822,33 +875,35 @@ fn render_note_inlines<'a>(
             NodeValue::Emph => {
                 html.push_str("<em>");
                 md.push('*');
-                render_note_inlines(child, html, md, plain);
+                render_note_inlines(child, rubies, html, md, plain);
                 html.push_str("</em>");
                 md.push('*');
             }
             NodeValue::Strong => {
                 html.push_str("<strong>");
                 md.push_str("**");
-                render_note_inlines(child, html, md, plain);
+                render_note_inlines(child, rubies, html, md, plain);
                 html.push_str("</strong>");
                 md.push_str("**");
             }
             NodeValue::Strikethrough => {
                 html.push_str("<del>");
                 md.push_str("~~");
-                render_note_inlines(child, html, md, plain);
+                render_note_inlines(child, rubies, html, md, plain);
                 html.push_str("</del>");
                 md.push_str("~~");
             }
             NodeValue::Code(c) => {
-                html.push_str(&format!("<code>{}</code>", esc(&c.literal)));
-                md.push_str(&format_md_code_span(&c.literal));
-                plain.push_str(&c.literal);
+                let lit = crate::furigana::scrub_sentinels_to_source(&c.literal, rubies);
+                html.push_str(&format!("<code>{}</code>", esc(&lit)));
+                md.push_str(&format_md_code_span(&lit));
+                plain.push_str(&lit);
             }
             NodeValue::Link(link) => {
                 let (mut lh, mut lm, mut lp) = (String::new(), String::new(), String::new());
-                render_note_inlines(child, &mut lh, &mut lm, &mut lp);
-                if let Some(safe) = normalize_safe_url(&link.url) {
+                render_note_inlines(child, rubies, &mut lh, &mut lm, &mut lp);
+                let url = crate::furigana::scrub_sentinels_to_source(&link.url, rubies);
+                if let Some(safe) = normalize_safe_url(&url) {
                     html.push_str(&format!("<a href=\"{}\">{lh}</a>", esc(&safe)));
                     md.push_str(&format!("[{lm}]({})", format_md_link_dest(&safe)));
                     plain.push_str(&lp);
@@ -859,7 +914,7 @@ fn render_note_inlines<'a>(
                 }
             }
             NodeValue::HtmlInline(_) => {}
-            _ => render_note_inlines(child, html, md, plain),
+            _ => render_note_inlines(child, rubies, html, md, plain),
         }
     }
 }

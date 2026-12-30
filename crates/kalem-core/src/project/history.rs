@@ -61,7 +61,7 @@ impl HistoryConfig {
 
 const MAINTAIN_EVERY: Duration = Duration::from_secs(10 * 60);
 
-pub(super) enum Slot {
+pub(crate) enum Slot {
     Off(String),
     On(Box<Store>),
 }
@@ -116,7 +116,7 @@ pub struct Shared {
     clock: Mutex<Clock>,
     device: Mutex<Option<String>>,
     sink: Mutex<Option<EventSink>>,
-    timers: Mutex<(Duration, Duration)>,
+    timers: Mutex<(Duration, Duration, bool)>,
     alive: Arc<AtomicBool>,
     failed: Mutex<Option<(String, HistoryTrouble)>>,
     held: Mutex<Held>,
@@ -236,7 +236,7 @@ impl Shared {
             clock: Mutex::new(clock),
             device: Mutex::new(None),
             sink: Mutex::new(None),
-            timers: Mutex::new((HistoryConfig::IDLE, HistoryConfig::INTERVAL)),
+            timers: Mutex::new((HistoryConfig::IDLE, HistoryConfig::INTERVAL, false)),
             alive,
             failed: Mutex::new(None),
             held: Mutex::new(Held::default()),
@@ -283,7 +283,7 @@ impl Shared {
         super::lock(&self.inner)
     }
 
-    pub(super) fn store(&self) -> MutexGuard<'_, Slot> {
+    pub(crate) fn store(&self) -> MutexGuard<'_, Slot> {
         lock(&self.store)
     }
 
@@ -312,7 +312,7 @@ impl Shared {
         clock()
     }
 
-    pub(super) fn emit_codex(&self) {
+    pub(crate) fn emit_codex(&self) {
         let events = {
             let mut g = self.inner();
             g.sync_codex(true);
@@ -409,25 +409,12 @@ impl Shared {
             }
         };
         *self.store() = slot;
-        *lock(&self.timers) = (cfg.idle, cfg.interval);
-        if cfg.worker {
-            let me = self.clone();
-            let period = Duration::from_secs(1)
-                .min(cfg.idle / 2)
-                .max(Duration::from_millis(100));
-            std::thread::spawn(move || {
-                let mut next_pack = std::time::Instant::now() + Duration::from_secs(30);
-                while me.alive.load(Ordering::SeqCst) {
-                    std::thread::sleep(period);
-                    if let Err(e) = me.tick() {
-                        log(&format!("checkpoint failed: {e}"));
-                    }
-                    if std::time::Instant::now() >= next_pack {
-                        next_pack = std::time::Instant::now() + MAINTAIN_EVERY;
-                        me.maintain();
-                    }
-                }
-            });
+        let mut tm = lock(&self.timers);
+        let spawn = cfg.worker && !tm.2;
+        *tm = (cfg.idle, cfg.interval, tm.2 || spawn);
+        drop(tm);
+        if spawn {
+            changes::spawn_history_worker(self.clone(), cfg.idle);
         }
     }
 
@@ -437,7 +424,7 @@ impl Shared {
         }
         let now = self.now();
         let stamp = self.changes.load(Ordering::SeqCst);
-        let (idle, interval) = *lock(&self.timers);
+        let (idle, interval, _) = *lock(&self.timers);
         let reason = {
             let mut t = lock(&self.track);
             t.observe(stamp, now);

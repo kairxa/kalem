@@ -24,6 +24,10 @@ pub(super) fn scrub_blocks(blocks: &mut [Block]) {
                     s(text);
                     inl(c);
                 }
+                Inline::Ruby { base, reading } => {
+                    s(base);
+                    s(reading);
+                }
                 Inline::Br | Inline::Note { .. } => {}
             }
         }
@@ -149,6 +153,7 @@ pub fn inlines_text(c: &[Inline], counted: bool) -> String {
             Inline::Note { .. } => {}
             Inline::Ins { c } | Inline::Comment { c, .. } => s.push_str(&inlines_text(c, counted)),
             Inline::Del { .. } => {}
+            Inline::Ruby { base, .. } => s.push_str(base),
         }
     }
     s

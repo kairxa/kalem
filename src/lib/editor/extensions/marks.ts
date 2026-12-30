@@ -177,7 +177,7 @@ interface Pair {
 }
 
 const CRITIC_PAIRED = new Set(['CriticInsert', 'CriticDelete', 'CriticHighlight', 'CriticSubstitute']);
-const PAIRED = new Set(['Emphasis', 'StrongEmphasis', 'Strikethrough', 'InlineCode', 'Link', 'Autolink', ...CRITIC_PAIRED]);
+const PAIRED = new Set(['Emphasis', 'StrongEmphasis', 'Strikethrough', 'InlineCode', 'Link', 'Autolink', 'Furigana', ...CRITIC_PAIRED]);
 const MARK_OF: Record<string, string> = {
   Emphasis: 'EmphasisMark',
   StrongEmphasis: 'EmphasisMark',
@@ -185,6 +185,13 @@ const MARK_OF: Record<string, string> = {
   InlineCode: 'CodeMark',
   Autolink: 'LinkMark',
 };
+
+function furiganaPair(node: SyntaxNode): Pair | null {
+  const marks: SyntaxNode[] = [];
+  for (let c = node.firstChild; c; c = c.nextSibling) if (c.name === 'FuriganaMark') marks.push(c);
+  if (marks.length < 3 || marks[0].from !== node.from) return null;
+  return { open: { from: marks[0].from, to: marks[0].to }, close: { from: marks[1].from, to: node.to } };
+}
 
 function pairOf(node: SyntaxNode): Pair | null {
   if (CRITIC_PAIRED.has(node.name)) {
@@ -194,6 +201,7 @@ function pairOf(node: SyntaxNode): Pair | null {
     const [open, close] = [marks[0], marks[marks.length - 1]];
     return { open: { from: open.from, to: open.to }, close: { from: close.from, to: close.to }, mid: arrow ? { from: arrow.from, to: arrow.to } : undefined };
   }
+  if (node.name === 'Furigana') return furiganaPair(node);
   if (node.name === 'Link') {
     const marks: SyntaxNode[] = [];
     for (let c = node.firstChild; c; c = c.nextSibling) if (c.name === 'LinkMark') marks.push(c);

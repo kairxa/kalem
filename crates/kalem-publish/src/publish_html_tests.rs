@@ -152,6 +152,7 @@ fn non_e2ee_compile_only_input_invariant() {
     let compiled = compile_chapter(
         &plan.chapters[0],
         &[(kept.id.as_str(), None, body.as_str())],
+        "en",
         &published_ids,
         &plan,
         &kalem_core::fs::StdFs,
@@ -167,6 +168,60 @@ fn non_e2ee_compile_only_input_invariant() {
     assert!(!compiled.html.contains("DO NOT PUBLISH"));
     assert!(!compiled.html.contains("Secret Hero"));
     assert!(!compiled.html.contains("<table>"));
+}
+
+#[test]
+fn publish_chapter_preserves_furigana_ruby_and_passes_html_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let root: PathBuf = dir.path().join("ruby-book");
+    let mut project = Project::create(&root, "Ruby Book").unwrap();
+    let ms_id = project.binder_tree().unwrap().manuscript.id.clone();
+    let ch_id = project
+        .node_create(&ms_id, NodeKind::Folder, "Ruby Chapter", None, None)
+        .unwrap()
+        .id;
+    let scene = project
+        .node_create(&ch_id, NodeKind::Doc, "Scene", None, None)
+        .unwrap();
+    let scene_hash = project.doc_read(&scene.id).unwrap().hash;
+    project
+        .doc_write(
+            &scene.id,
+            "She read {漢字|かんじ} and {Lentera|ランタン}.",
+            &scene_hash,
+        )
+        .unwrap();
+    let plan = PublishPlan::build(&mut project).unwrap();
+    let ch = plan.chapters.iter().find(|c| c.node_id == ch_id).unwrap();
+    let body = project.doc_read(&scene.id).unwrap().body;
+    let published_ids: HashSet<String> = plan.chapters.iter().map(|c| c.node_id.clone()).collect();
+    let mut cache = AssetCompileCache::default();
+    let mut assets = BTreeMap::new();
+    let compiled = compile_chapter(
+        ch,
+        &[(scene.id.as_str(), None, body.as_str())],
+        "en",
+        &published_ids,
+        &plan,
+        &kalem_core::fs::StdFs,
+        &root,
+        5_000_000,
+        &mut cache,
+        &mut assets,
+    )
+    .unwrap();
+    assert!(
+        compiled
+            .html
+            .contains("<ruby lang=\"ja\">漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>")
+    );
+    assert!(
+        compiled
+            .html
+            .contains("<ruby>Lentera<rp>(</rp><rt lang=\"ja\">ランタン</rt><rp>)</rp></ruby>")
+    );
+    assert!(compiled.plain_text.contains("漢字"));
+    assert!(!compiled.plain_text.contains("かんじ"));
 }
 
 struct Lcg(u64);

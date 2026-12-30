@@ -8,4 +8,6 @@ To add someone, select their name in your text and press Ctrl+Shift+E. Pick Char
 
 Need a name first? Open the Name generator, pick the cultures you like, and turn any result into a Codex entry with one click.
 
+Writing a multi-book series? Open Series… from the book title menu to link separate book folders on this device (each book still syncs and backs up on its own), then switch to Codex › Series Codex to compare entries across books, copy chosen fields one-time into the open book, or view a Series Timeline.
+
 You can ignore this until you need it.

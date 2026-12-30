@@ -18,7 +18,7 @@ export function footnoteTarget(state: EditorState, index: DialectIndex = dialect
   if ((!blockAt(state, pos, -1) && !blockAt(state, pos, 1)) || inVerbatim(state, pos)) return { refused: 'here' };
   for (let n: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1); n; n = n.parent) {
     if (n.name === 'FootnoteDefinition') return { refused: 'here' };
-    if ((n.name === 'CriticMark' || n.name === 'CriticArrow' || n.name === 'FootnoteReference') && n.from < pos && pos < n.to) return { refused: 'here' };
+    if ((n.name === 'CriticMark' || n.name === 'CriticArrow' || n.name === 'FootnoteReference' || n.name === 'Furigana') && n.from < pos && pos < n.to) return { refused: 'here' };
   }
   if (index.critic.some((s) => s.kind === 'comment' && s.from < pos && pos < s.to)) return { refused: 'here' };
   if (index.defs.some((d) => d.from <= pos && pos <= d.to)) return { refused: 'here' };

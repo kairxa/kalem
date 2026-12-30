@@ -51,15 +51,19 @@ impl Default for CodexState {
 }
 
 fn match_body(m: &Matcher, body: &str) -> DocMentions {
-    let body = &*crate::critic::mask(body);
+    let masked = crate::critic::mask(body);
+    let proj = crate::furigana::project_base_only(&masked);
     let mut out = DocMentions::new();
     let mut conv = Utf16::default();
-    for h in m.find(body) {
+    for h in m.find(&proj.text) {
+        let Some(orig) = proj.orig_range(h.start, h.end) else {
+            continue;
+        };
         let entry = &m.patterns[h.pattern].entry_id;
         match out.get_mut(entry) {
             Some(c) => c.0 += 1,
             None => {
-                let (s, e) = (conv.at(body, h.start), conv.at(body, h.end));
+                let (s, e) = (conv.at(&masked, orig.start), conv.at(&masked, orig.end));
                 out.insert(entry.clone(), (1, s, e));
             }
         }
@@ -94,7 +98,7 @@ fn entry_stamp(store: &crate::store::DocStore) -> Vec<(&str, &str, &[u8])> {
     out
 }
 
-pub(super) fn manuscript_docs(store: &crate::store::DocStore) -> Vec<&str> {
+pub(crate) fn manuscript_docs(store: &crate::store::DocStore) -> Vec<&str> {
     fn walk<'a>(s: &'a crate::store::DocStore, id: &str, out: &mut Vec<&'a str>) {
         let Some(n) = s.nodes.get(id) else {
             return;
@@ -204,7 +208,7 @@ impl Inner {
         (list, warn)
     }
 
-    pub(super) fn sync_codex(&mut self, announce: bool) {
+    pub(crate) fn sync_codex(&mut self, announce: bool) {
         self.sync_entries(announce);
         self.sync_index();
     }
@@ -346,7 +350,7 @@ impl Inner {
         }
     }
 
-    pub(super) fn ensure_dir(&mut self, dir: &str) -> Result<()> {
+    pub(crate) fn ensure_dir(&mut self, dir: &str) -> Result<()> {
         if self.disk.stat(dir)?.is_none() {
             self.disk.mkdir(dir)?;
         }
@@ -367,7 +371,7 @@ impl Inner {
         Ok(k)
     }
 
-    pub(super) fn codex_entry(&self, id: &str) -> Result<CodexEntry> {
+    pub(crate) fn codex_entry(&self, id: &str) -> Result<CodexEntry> {
         self.codex
             .entries
             .iter()

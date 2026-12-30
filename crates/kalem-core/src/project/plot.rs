@@ -349,9 +349,12 @@ impl Inner {
         self.write_config(&raw, bytes, config, |a, b| a == b)
     }
 
-    pub(super) fn codex_kinds_write(&mut self, list: &[crate::model::CodexKindDef]) -> Result<()> {
-        let raw = self.disk.read(PROJECT_FILE)?;
-        let mut config = parse_config(&self.disk, &raw)?;
+    pub(crate) fn codex_kinds_serialize(
+        &self,
+        raw: &[u8],
+        list: &[crate::model::CodexKindDef],
+    ) -> Result<(Vec<u8>, ProjectFile)> {
+        let mut config = parse_config(&self.disk, raw)?;
         let old: Vec<JsonValue> = match config.extra.get("codex_kinds") {
             Some(JsonValue::Array(a)) => a.clone(),
             _ => Vec::new(),
@@ -391,7 +394,7 @@ impl Inner {
             values.push(value);
         }
         let bytes = rewrite_entry(
-            &raw,
+            raw,
             "codex_kinds",
             CODEX_KINDS_AFTER,
             |block, comment, nl| {
@@ -412,7 +415,20 @@ impl Inner {
                 .extra
                 .insert("codex_kinds".into(), JsonValue::Array(values));
         }
-        self.write_config(&raw, bytes, config, |a, b| a == b)
+        let out = bytes
+            .filter(|b| format::project_from_yaml(b).is_ok_and(|c| c == config))
+            .unwrap_or_else(|| to_yaml(&config).into_bytes());
+        Ok((out, config))
+    }
+
+    pub(super) fn codex_kinds_write(&mut self, list: &[crate::model::CodexKindDef]) -> Result<()> {
+        let raw = self.disk.read(PROJECT_FILE)?;
+        let (out, config) = self.codex_kinds_serialize(&raw, list)?;
+        if out != raw {
+            self.disk.write(PROJECT_FILE, &out)?;
+        }
+        self.config = config;
+        Ok(())
     }
 
     fn plot_set(&mut self, plot: &PlotConfig) -> Result<()> {

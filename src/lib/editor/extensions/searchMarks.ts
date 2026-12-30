@@ -1,5 +1,6 @@
 import { RangeSetBuilder, StateEffect, StateField, type EditorState } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, ViewPlugin } from '@codemirror/view';
+import { scanFurigana } from '../dialect/furigana';
 import { imeSafeDecorations } from '../ime';
 
 interface MarkQuery {
@@ -115,6 +116,30 @@ function firstHitIndex(hits: readonly MarkRange[], from: number): number {
   return lo;
 }
 
+function splitOutsideRuby(state: EditorState, from: number, to: number): [number, number][] {
+  const slice = state.doc.sliceString(from, to);
+  if (!slice.includes('{') && !slice.includes('|') && !slice.includes('}')) return [[from, to]];
+  const line = state.doc.lineAt(from);
+  if (to > line.to || !line.text.includes('{') || !line.text.includes('|')) return [[from, to]];
+  const spans = scanFurigana(line.text);
+  if (!spans.length) return [[from, to]];
+  const segs: [number, number][] = [];
+  let cur = from;
+  for (const sp of spans) {
+    const spFrom = line.from + sp.from;
+    const spTo = line.from + sp.to;
+    if (spTo <= cur) continue;
+    if (spFrom >= to) break;
+    if (cur < spFrom) segs.push([cur, Math.min(to, spFrom)]);
+    const bStart = Math.max(cur, line.from + sp.baseFrom);
+    const bEnd = Math.min(to, line.from + sp.baseTo);
+    if (bStart < bEnd) segs.push([bStart, bEnd]);
+    cur = Math.max(cur, spTo);
+  }
+  if (cur < to) segs.push([cur, to]);
+  return segs;
+}
+
 function build(view: EditorView): DecorationSet {
   const { state } = view;
   const hits = state.field(hitsField, false) ?? null;
@@ -128,9 +153,13 @@ function build(view: EditorView): DecorationSet {
   const add = (from: number, to: number) => {
     if (from < 0 || to > docLen || from >= to || from < last || n >= MAX_MARKS) return;
     const isCur = activeHit ? from === activeHit.from && to === activeHit.to : from === sel.from && to === sel.to;
-    out.add(from, to, isCur ? current : hit);
-    last = to;
-    n++;
+    const deco = isCur ? current : hit;
+    for (const [sFrom, sTo] of splitOutsideRuby(state, from, to)) {
+      if (sFrom < last || n >= MAX_MARKS) continue;
+      out.add(sFrom, sTo, deco);
+      last = sTo;
+      n++;
+    }
   };
   for (const { from, to } of view.visibleRanges) {
     if (query) {

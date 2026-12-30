@@ -243,6 +243,131 @@ impl Inner {
         })
     }
 
+    pub(crate) fn asset_add_for_pull(
+        &mut self,
+        name: &str,
+        bytes: &[u8],
+        is_authorized: &dyn Fn() -> bool,
+    ) -> (Result<AssetAdded>, bool, bool) {
+        if !is_authorized() {
+            return (Err(Error::Conflict("project_changed".into())), false, false);
+        }
+        if let Err(e) = self.disk.verify_no_symlink_ancestors(ASSETS_DIR) {
+            return (Err(e), false, false);
+        }
+        let hash = source_hash(bytes);
+        if !bytes.is_empty() {
+            match self.find_asset(&hash) {
+                Ok(Some(path)) => {
+                    if let Err(e) = self.disk.verify_no_symlink_ancestors(&path) {
+                        return (Err(e), false, false);
+                    }
+                    return (self.deduped(&path, bytes), false, false);
+                }
+                Ok(None) => {}
+                Err(e) => return (Err(e), false, false),
+            }
+        }
+        let prepared = match prepare(name, bytes) {
+            Ok(p) => p,
+            Err(e) => return (Err(e), false, false),
+        };
+        if !is_authorized() {
+            return (Err(Error::Conflict("project_changed".into())), false, false);
+        }
+        if let Err(e) = self.disk.verify_no_symlink_ancestors(ASSETS_DIR) {
+            return (Err(e), false, false);
+        }
+        match self.find_asset(&hash) {
+            Ok(Some(path)) => {
+                if let Err(e) = self.disk.verify_no_symlink_ancestors(&path) {
+                    return (Err(e), false, false);
+                }
+                return (self.deduped(&path, bytes), false, false);
+            }
+            Ok(None) => {}
+            Err(e) => return (Err(e), false, false),
+        }
+        let mut landed = false;
+        let path = format!("{ASSETS_DIR}/{}", prepared.file_name);
+        if let Err(e) = (|| -> Result<()> {
+            self.disk.verify_no_symlink_ancestors(ASSETS_DIR)?;
+            if self.disk.stat(ASSETS_DIR)?.is_none() {
+                if !is_authorized() {
+                    return Err(Error::Conflict("project_changed".into()));
+                }
+                self.disk.mkdir(ASSETS_DIR)?;
+                landed = true;
+            }
+            self.disk.verify_no_symlink_ancestors(&path)?;
+            Ok(())
+        })() {
+            return (Err(e), landed, false);
+        }
+        match super::guarded_write::create_new_guarded(
+            &mut self.disk,
+            &path,
+            &prepared.bytes,
+            &mut |d| {
+                is_authorized()
+                    && d.verify_no_symlink_ancestors(&path).is_ok()
+                    && d.stat(&path).ok().flatten().is_none()
+            },
+        ) {
+            Ok(super::guarded_write::GuardedOutcome::Written { durability_warning }) => {
+                landed = true;
+                let res = self.asset_info(&path).map(|asset| AssetAdded {
+                    asset,
+                    deduped: false,
+                    converted: prepared.converted,
+                    large: prepared.bytes.len() as u64 > MAX_FILE,
+                });
+                (res, landed, durability_warning)
+            }
+            Ok(super::guarded_write::GuardedOutcome::Stale) => {
+                if !is_authorized() {
+                    return (
+                        Err(Error::Conflict("project_changed".into())),
+                        landed,
+                        false,
+                    );
+                }
+                let same = self
+                    .disk
+                    .read_regular_max_opt(&path, super::guarded_write::MAX_GUARDED_READ_BYTES)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|b| b == prepared.bytes);
+                if same {
+                    let res = self.asset_info(&path).map(|asset| AssetAdded {
+                        asset,
+                        deduped: true,
+                        converted: prepared.converted,
+                        large: prepared.bytes.len() as u64 > MAX_FILE,
+                    });
+                    (res, landed, false)
+                } else {
+                    (Err(Error::Conflict("asset_changed".into())), landed, false)
+                }
+            }
+            Err(e) => (Err(e), landed, false),
+        }
+    }
+
+    pub(crate) fn asset_add_locked(&mut self, name: &str, bytes: &[u8]) -> Result<AssetAdded> {
+        let hash = source_hash(bytes);
+        if !bytes.is_empty()
+            && let Some(path) = self.find_asset(&hash)?
+        {
+            return self.deduped(&path, bytes);
+        }
+        let prepared = prepare(name, bytes)?;
+        if let Some(path) = self.find_asset(&hash)? {
+            return self.deduped(&path, bytes);
+        }
+        self.store_asset(&prepared)
+    }
+
     fn store_asset(&mut self, p: &Prepared) -> Result<AssetAdded> {
         if self.disk.stat(ASSETS_DIR)?.is_none() {
             self.disk.mkdir(ASSETS_DIR)?;

@@ -530,6 +530,14 @@ impl EntryYaml<'_> {
 }
 
 pub fn entry_block(front: &Front, kind: CodexKind, fallback_title: &str) -> Vec<u8> {
+    entry_block_with(front, kind, fallback_title, false)
+}
+
+pub fn entry_block_exact(front: &Front, kind: CodexKind, fallback_title: &str) -> Vec<u8> {
+    entry_block_with(front, kind, fallback_title, true)
+}
+
+fn entry_block_with(front: &Front, kind: CodexKind, fallback_title: &str, exact: bool) -> Vec<u8> {
     let x = &front.extra;
     let flow_line = |key: &str| {
         x.get(key)
@@ -562,6 +570,15 @@ pub fn entry_block(front: &Front, kind: CodexKind, fallback_title: &str) -> Vec<
         "name",
         "family",
     ];
+    if exact {
+        for k in ["summary", "tint", "portrait"] {
+            if let Some(v) = x.get(k)
+                && v.is_null()
+            {
+                rest.push((k.to_string(), v.clone()));
+            }
+        }
+    }
     rest.extend(
         x.iter()
             .filter(|(k, _)| !skip.contains(&k.as_str()))
@@ -574,6 +591,13 @@ pub fn entry_block(front: &Front, kind: CodexKind, fallback_title: &str) -> Vec<
         .title
         .clone()
         .unwrap_or_else(|| fallback_title.to_string());
+    let portrait_focus = if exact {
+        flow_line("portrait_focus")
+    } else {
+        read_portrait_focus(x.get("portrait_focus"))
+            .map(portrait_focus_line)
+            .or_else(|| flow_line("portrait_focus"))
+    };
     let yaml = EntryYaml {
         id: front.id.as_deref().unwrap_or_default(),
         title: &title,
@@ -582,9 +606,7 @@ pub fn entry_block(front: &Front, kind: CodexKind, fallback_title: &str) -> Vec<
         summary: x.get("summary"),
         tint: x.get("tint"),
         portrait: x.get("portrait"),
-        portrait_focus: read_portrait_focus(x.get("portrait_focus"))
-            .map(portrait_focus_line)
-            .or_else(|| flow_line("portrait_focus")),
+        portrait_focus,
         link: flow_line("link"),
         name: flow_line("name"),
         family: flow_line("family"),

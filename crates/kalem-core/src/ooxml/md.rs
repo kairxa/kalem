@@ -26,6 +26,14 @@ pub fn plain_text(inlines: &[DocxInline]) -> String {
                     out.push_str(text);
                 }
             }
+            DocxInline::Ruby { base, rev, .. } => {
+                if !matches!(
+                    rev.as_ref().map(|r| r.kind),
+                    Some(DocxRevKind::Delete | DocxRevKind::MoveFrom)
+                ) {
+                    out.push_str(base);
+                }
+            }
             DocxInline::LineBreak { rev } => {
                 if !matches!(
                     rev.as_ref().map(|r| r.kind),
@@ -236,6 +244,53 @@ fn render_inlines_budgeted(
                 }
                 i = j;
                 let styled = style_text(&merged, *bold, *italic || *underline, *strike, *code);
+                match (mode, rev.as_ref().map(|r| r.kind)) {
+                    (RenderMode::Accepted, Some(DocxRevKind::Delete | DocxRevKind::MoveFrom)) => {}
+                    (RenderMode::Accepted, _) => {
+                        budget.charge(styled.len())?;
+                        out.push_str(&styled);
+                    }
+                    (RenderMode::Rejected, Some(DocxRevKind::Insert | DocxRevKind::MoveTo)) => {}
+                    (RenderMode::Rejected, _) => {
+                        budget.charge(styled.len())?;
+                        out.push_str(&styled);
+                    }
+                    (RenderMode::CriticMarkup, Some(DocxRevKind::Insert | DocxRevKind::MoveTo)) => {
+                        let esc = escape_critic_text(&styled);
+                        budget.charge(esc.len() + 6)?;
+                        out.push_str("{++");
+                        out.push_str(&esc);
+                        out.push_str("++}");
+                        expected_spans += 1;
+                    }
+                    (
+                        RenderMode::CriticMarkup,
+                        Some(DocxRevKind::Delete | DocxRevKind::MoveFrom),
+                    ) => {
+                        let esc = escape_critic_text(&styled);
+                        budget.charge(esc.len() + 6)?;
+                        out.push_str("{--");
+                        out.push_str(&esc);
+                        out.push_str("--}");
+                        expected_spans += 1;
+                    }
+                    (RenderMode::CriticMarkup, None) => {
+                        budget.charge(styled.len())?;
+                        out.push_str(&styled);
+                    }
+                }
+            }
+            DocxInline::Ruby {
+                base,
+                reading,
+                bold,
+                italic,
+                strike,
+                underline,
+                rev,
+            } => {
+                i += 1;
+                let styled = style_ruby(base, reading, *bold, *italic || *underline, *strike);
                 match (mode, rev.as_ref().map(|r| r.kind)) {
                     (RenderMode::Accepted, Some(DocxRevKind::Delete | DocxRevKind::MoveFrom)) => {}
                     (RenderMode::Accepted, _) => {
@@ -505,10 +560,31 @@ fn style_text(text: &str, bold: bool, italic: bool, strike: bool, code: bool) ->
     format!("{lead}{inner}{trail}")
 }
 
+fn style_ruby(base: &str, reading: &str, bold: bool, italic: bool, strike: bool) -> String {
+    let mut s = if crate::furigana::is_valid_part(base, crate::furigana::MAX_BASE_CHARS)
+        && crate::furigana::is_valid_part(reading, crate::furigana::MAX_READING_CHARS)
+    {
+        format!("{{{base}|{reading}}}")
+    } else {
+        escape_md_text(base)
+    };
+    if strike {
+        s = format!("~~{s}~~");
+    }
+    match (bold, italic) {
+        (true, true) => format!("***{s}***"),
+        (true, false) => format!("**{s}**"),
+        (false, true) => format!("*{s}*"),
+        (false, false) => s,
+    }
+}
+
 fn escape_md_text(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        if matches!(c, '\\' | '*' | '_' | '[' | ']' | '`') {
+    for (idx, c) in s.char_indices() {
+        if matches!(c, '\\' | '*' | '_' | '[' | ']' | '`')
+            || (c == '{' && crate::furigana::parse_at(s, idx).is_some())
+        {
             out.push('\\');
         }
         out.push(c);

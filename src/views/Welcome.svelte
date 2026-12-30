@@ -8,6 +8,7 @@
   import { folderName, joinPath } from '../lib/paths';
   import { isMobileOs, os } from '../lib/platform';
   import { project } from '../lib/stores/project.svelte';
+  import { series } from '../lib/stores/series.svelte';
   import { formatNumber } from '../lib/stores/stats.svelte';
   import { ui } from '../lib/stores/ui.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
@@ -132,6 +133,11 @@
       {@render startBlock()}
       {@render openingBlock()}
       {@render recentBlock()}
+    {/if}
+    {#if series.list.length > 0}
+      {#await import('../lib/components/series/WelcomeSeries.svelte') then m}
+        <m.default />
+      {:catch}{/await}
     {/if}
   </div>
 </section>

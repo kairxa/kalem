@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
 export const STARTUP_LAST = {
-  name: '0.2.0 Batch 4: Split/Merge + Cuttings + Chapter Flow + Read-Aloud (all 5 views/modals/bars + cuttingFootnotes/readAloudText/ttsEngine lazy; 4 stores, bilingual EN/ID strings, 9 icons, redact.ts, readAloudMark)',
-  bytes: 1_523_335,
+  name: '0.2.0 Batch 5: Series Universe + Inline Furigana (all 4 views/modals/popovers + seriesData/WelcomeSeries lazy; furigana dialect/rubyWrap, series/furiganaPopover stores, bilingual EN/ID strings, redactSeries, 16 IPC wrappers)',
+  bytes: 1_562_417,
 } as const;
 export const STARTUP_JUMP = 16_384;
 export const PLAIN_STARTUP_BEFORE_M9B = 1_064_846;
@@ -41,6 +41,10 @@ export const CUTTINGS_DRAWER_MARKER = 'data-testid="cuttings-drawer"';
 export const SPLIT_SCENE_MARKER = 'data-testid="split-scene-modal"';
 export const MERGE_SCENES_MARKER = 'data-testid="merge-scenes-modal"';
 export const READ_ALOUD_MARKER = 'data-testid="read-aloud-bar"';
+export const SERIES_CODEX_MARKER = 'data-testid="series-codex-view"';
+export const SERIES_TIMELINE_MARKER = 'data-testid="series-timeline"';
+export const SERIES_MODAL_MARKER = 'data-testid="series-modal"';
+export const FURIGANA_POPOVER_MARKER = 'data-testid="furigana-popover"';
 export const LAZY_VIEWS = [
   ['Research view', RESEARCH_MARKER],
   ['Plot view', PLOT_MARKER],
@@ -72,6 +76,10 @@ export const LAZY_VIEWS = [
   ['Split scene modal', SPLIT_SCENE_MARKER],
   ['Merge scenes modal', MERGE_SCENES_MARKER],
   ['Read aloud bar', READ_ALOUD_MARKER],
+  ['Series codex view', SERIES_CODEX_MARKER],
+  ['Series timeline tab', SERIES_TIMELINE_MARKER],
+  ['Series modal', SERIES_MODAL_MARKER],
+  ['Furigana popover', FURIGANA_POPOVER_MARKER],
 ] as const;
 
 function walk(dir: string): string[] {
@@ -264,6 +272,10 @@ const LAZY: Record<string, string> = {
   'assets/SplitSceneModal-jkl890.js': `const t = '<div ${SPLIT_SCENE_MARKER}>';`,
   'assets/MergeScenesModal-mno123.js': `const t = '<div ${MERGE_SCENES_MARKER}>';`,
   'assets/ReadAloudBar-pqr456.js': `const t = '<div ${READ_ALOUD_MARKER}>';`,
+  'assets/SeriesCodexView-stu789.js': `const t = '<div ${SERIES_CODEX_MARKER}>';`,
+  'assets/SeriesTimelineTab-vwx012.js': `const t = '<div ${SERIES_TIMELINE_MARKER}>';`,
+  'assets/SeriesModal-yza345.js': `const t = '<div ${SERIES_MODAL_MARKER}>';`,
+  'assets/FuriganaPopover-bcd678.js': `const t = '<div ${FURIGANA_POPOVER_MARKER}>';`,
 };
 const SHARED = 'assets/i18n-shared1.js';
 

@@ -11,6 +11,7 @@
   import { conflicts } from '../stores/conflicts.svelte';
   import { craftLenses } from '../stores/craftLenses.svelte';
   import { cuttings } from '../stores/cuttings.svelte';
+  import { deskDock } from '../stores/deskDock.svelte';
   import { editorialModals } from '../stores/editorialModals.svelte';
   import { editorSession } from '../stores/editorSession.svelte';
   import { history } from '../stores/history.svelte';
@@ -20,7 +21,6 @@
   import { revision } from '../stores/revision.svelte';
   import { search } from '../stores/search.svelte';
   import { sceneFind } from '../stores/sceneFind.svelte';
-  import { sceneOps } from '../stores/sceneOps.svelte';
   import { settings } from '../stores/settings.svelte';
   import type { Room } from '../stores/spine';
   import { ui, type SettingsPage } from '../stores/ui.svelte';
@@ -123,8 +123,8 @@
       editorialModals.bookStudioOpen,
       cuttings.open,
       chapterFlow.open,
-      sceneOps.splitModal,
-      sceneOps.mergeModal,
+      deskDock.hasDeskModal(),
+      deskDock.hasInDeskBack(),
     ];
     backCtrl?.sync(isBackLayerOpen());
   });

@@ -94,6 +94,7 @@ fn run_publish_html_batch(project: &mut Project) -> (usize, usize, u64) {
         let compiled = compile_chapter(
             ch,
             &owned,
+            &snap.project_file.lang,
             &published_ids,
             &snap.plan,
             &StdFs,

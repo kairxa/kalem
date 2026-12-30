@@ -299,6 +299,13 @@ import type { CuttingDetail } from '../lib/ipc/types/CuttingDetail';
 import type { MergeCompileChoice } from '../lib/ipc/types/MergeCompileChoice';
 import type { MergeSeparator } from '../lib/ipc/types/MergeSeparator';
 import type { WebCopyRequest } from '../lib/ipc/types/WebCopyRequest';
+import type { SeriesPullRequest } from '../lib/ipc/types/SeriesPullRequest';
+import type { SeriesRecord } from '../lib/ipc/types/SeriesRecord';
+import {
+  handleMockSeriesCommand,
+  type MockSeriesHost,
+  type MockSeriesProjectLike,
+} from './mock-series';
 import {
   mockCuttingCreate,
   mockCuttingDelete,
@@ -458,6 +465,7 @@ export interface MockDump {
   packs?: MockPacksDump;
   sketches?: [string, string][];
   saveGeneration?: number;
+  series?: SeriesRecord[];
 }
 
 interface Session {
@@ -642,9 +650,10 @@ const MUTATING = new Set([
   'board_create', 'board_save', 'board_rename', 'board_delete',
   'timeline_calendar_set', 'timeline_event_create', 'timeline_event_update', 'timeline_event_delete', 'timeline_event_restore', 'timeline_scene_set', 'timeline_codex_set',
   'project_storyboard_set',
+  'project_regenerate_id', 'series_pull_codex_entry', 'series_sync_open_book_meta',
 ]);
 
-const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_drawing_folder', 'storyboard_export_drawing_page', 'storyboard_share_drawing_page', 'quote_card_save', 'quote_card_share', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'recent_remove', 'project_delete_preflight', 'project_delete_local', 'project_startup', 'project_startup_done', 'app_capabilities']);
+const NO_MENTIONS = new Set(['board_list', 'board_read', 'board_create', 'board_save', 'board_rename', 'board_delete', 'packs_status', 'pack_download', 'pack_cancel', 'pack_import', 'pack_remove', 'pack_wasm_bytes', 'pack_grammar_json', 'pack_dict_add', 'pack_dict_remove', 'pack_rule_ignore', 'pack_rule_restore', 'thesaurus_lookup', 'project_storyboard_set', 'storyboard_prev_chapter_end', 'storyboard_roughs_list', 'storyboard_attach_rough', 'storyboard_linked_folder_get', 'storyboard_pick_linked_folder', 'storyboard_clear_linked_folder', 'storyboard_scan_linked_folder', 'storyboard_scan_cancel', 'storyboard_apply_refresh', 'storyboard_commit_refresh', 'storyboard_unused_roughs', 'storyboard_prune_unused_roughs', 'storyboard_sheet_save', 'comic_export_pdf', 'storyboard_sketch_read', 'storyboard_sketch_create', 'storyboard_sketch_save', 'storyboard_sketch_keep_recovery', 'storyboard_sketch_combine', 'storyboard_sketch_resolve_live', 'storyboard_sketch_combine_recovery', 'storyboard_export_drawing_folder', 'storyboard_export_drawing_page', 'storyboard_share_drawing_page', 'quote_card_save', 'quote_card_share', 'report_details', 'report_send', 'update_status', 'update_settings_set', 'update_check', 'update_install', 'update_take_restart', 'family_suggest', 'themes_list', 'theme_import', 'theme_remove', 'window_vibrancy_set', 'pointer_show', 'names_info', 'names_generate', 'names_shortlist', 'names_shortlist_set', 'names_shortlist_toggle', 'fonts_list', 'regex_check', 'recent_projects', 'recent_remove', 'project_delete_preflight', 'project_delete_local', 'project_startup', 'project_startup_done', 'app_capabilities', 'series_list', 'series_overview', 'series_codex', 'series_codex_read', 'series_timeline', 'series_create', 'series_rename', 'series_delete', 'series_link_book', 'series_unlink_book', 'series_reorder_books', 'series_relocate_book', 'series_create_book']);
 
 const CODEX_QUIET = new Set(['project_open', 'project_create', 'codex_list', 'codex_create', 'codex_set', 'codex_from_name', 'family_create', 'codex_family_link', 'codex_family_unlink']);
 
@@ -1174,9 +1183,11 @@ export class MockBackend {
 
   private mentionsIndex: MentionsIndex | null = null;
   private codexSeen: string | null = null;
+  private seriesRecords: SeriesRecord[] = [];
 
   reset(config: MockConfig = {}): void {
     this.config = config;
+    this.seriesRecords = [];
     this.reopen = { last: null, trying: null };
     this.projects.clear();
     this.open = null;
@@ -1395,6 +1406,7 @@ export class MockBackend {
       packs: this.packs.dump(),
       sketches: [...this.sketchStore],
       saveGeneration: this.saveGeneration,
+      series: this.seriesRecords,
     });
   }
 
@@ -1427,6 +1439,7 @@ export class MockBackend {
     if (d.packs) this.packs.restore(d.packs);
     this.sketchStore = new Map(d.sketches ?? []);
     this.saveGeneration = d.saveGeneration ?? 0;
+    this.seriesRecords = clone(d.series ?? []);
     return true;
   }
 
@@ -2024,6 +2037,24 @@ export class MockBackend {
       case 'board_delete':
         this.boardDelete(s('id'));
         return null;
+      case 'project_regenerate_id':
+        return this.projectRegenerateId(s('expectedInstance'));
+      case 'series_list':
+      case 'series_overview':
+      case 'series_codex':
+      case 'series_codex_read':
+      case 'series_timeline':
+      case 'series_create':
+      case 'series_rename':
+      case 'series_delete':
+      case 'series_link_book':
+      case 'series_unlink_book':
+      case 'series_reorder_books':
+      case 'series_relocate_book':
+      case 'series_sync_open_book_meta':
+      case 'series_pull_codex_entry':
+      case 'series_create_book':
+        return handleMockSeriesCommand(this.seriesHost(), cmd, a);
       case 'revision_status':
         return this.revisionStatus();
       case 'revision_start':
@@ -2175,7 +2206,7 @@ export class MockBackend {
   }
 
   private historyCheckpoint(reason: CheckpointReason) {
-    const reasons: CheckpointReason[] = ['idle', 'interval', 'blur', 'close', 'before_replace', 'before_restore', 'before_resolve', 'manual', 'before_delete', 'before_revision_end', 'before_research_remove', 'before_apply', 'before_sync'];
+    const reasons: CheckpointReason[] = ['idle', 'interval', 'blur', 'close', 'before_replace', 'before_restore', 'before_resolve', 'manual', 'before_delete', 'before_revision_end', 'before_research_remove', 'before_apply', 'before_sync', 'before_series_update'];
     if (!reasons.includes(reason)) throw `invalid args \`reason\` for command \`history_checkpoint\`: ${JSON.stringify(reason)}`;
     const h = this.enabledHistory(this.need());
     return this.hist.asVersion(h, this.hist.checkpoint(h, reason));
@@ -2342,7 +2373,15 @@ export class MockBackend {
     const plan = planReplace(this.scopeDocs(p, q.scope), q, replacement, hits);
     const h = this.historyOf(p);
     if (!plan.edits.length) {
-      return { replaced: 0, skipped: plan.skipped, checkpoint: null, version: null, changed: [], tree: this.tree(p) };
+      return {
+        replaced: 0,
+        skipped: plan.skipped,
+        skipped_ruby_boundary: plan.skippedRubyBoundary,
+        checkpoint: null,
+        version: null,
+        changed: [],
+        tree: this.tree(p),
+      };
     }
     const checkpoint = h.enabled ? this.hist.checkpoint(h, 'before_replace') : null;
     const before = this.bodies(p);
@@ -2363,10 +2402,163 @@ export class MockBackend {
     return {
       replaced: plan.replaced,
       skipped: plan.skipped,
+      skipped_ruby_boundary: plan.skippedRubyBoundary,
       checkpoint: this.hist.asVersion(h, checkpoint),
       version: this.hist.asVersion(h, version),
       changed: this.changedDocs(p, before),
       tree: this.tree(p),
+    };
+  }
+
+  private projectRegenerateId(expectedInstance: string): ProjectInfo {
+    const p = this.need();
+    if (!this.openContext || this.openContext.instance !== expectedInstance) {
+      throw err('conflict', 'project_changed');
+    }
+    const fresh = `proj_${this.nextId()}`;
+    p.info.id = fresh;
+    return { ...p.info, root: p.root };
+  }
+
+  private wrapSeriesProject(p: MockProject): MockSeriesProjectLike {
+    return {
+      info: { ...p.info, root: p.root },
+      path: p.root,
+      entries: () => this.codexList(p),
+      readBody: (id) => p.nodes.get(id)?.body ?? '',
+      wordsAndChars: () => {
+        let words = 0;
+        let chars = 0;
+        for (const n of this.manuscriptDocs(p)) {
+          const c = countsOf(n.body);
+          words += c.words;
+          chars += c.chars;
+        }
+        return { words, chars };
+      },
+      timelineItems: () => {
+        const scenes = this.manuscriptDocs(p).map((n) => ({
+          id: n.id,
+          title: n.title,
+          parent: n.parent ?? '',
+          status: n.status,
+          label: n.label,
+          synopsis: n.synopsis,
+          meta: n.meta,
+        }));
+        const snap = buildSnapshot(this.timelineState(p), this.timelineLang(p), scenes, this.codexList(p));
+        return snap.items.map((it) => ({
+          id: it.id,
+          kind: it.source === 'scene' ? 'scene' : it.source === 'event' ? 'event' : it.codex_field === 'born' ? 'born' : it.codex_field === 'died' ? 'died' : 'date',
+          title: it.title,
+          when_display: it.display,
+          when_end_display: it.display_end ?? undefined,
+          order_day: it.start.day,
+          circa: it.start.circa,
+          is_memory: it.is_memory,
+          notes: it.notes ?? undefined,
+        }));
+      },
+      calendarSig: () => {
+        const st = this.timelineState(p);
+        const cal = st.calendar ?? { system: 'gregorian' as const };
+        return {
+          sig: JSON.stringify(cal),
+          name: cal.system === 'gregorian' ? 'Gregorian' : cal.system,
+        };
+      },
+    };
+  }
+
+  private seriesHost(): MockSeriesHost {
+    return {
+      records: this.seriesRecords,
+      openProjectId: () => this.open?.info.id ?? null,
+      openInstance: () => this.openContext?.instance ?? null,
+      projectByPath: (path) => {
+        const found = this.projects.get(path);
+        return found ? this.wrapSeriesProject(found) : null;
+      },
+      projectById: (id) => {
+        for (const p of this.projects.values()) {
+          if (p.info.id === id) return this.wrapSeriesProject(p);
+        }
+        return null;
+      },
+      setOpenSeriesMeta: (series, num, seriesId) => {
+        const p = this.need();
+        p.info.series = series ?? undefined;
+        p.info.series_number = num ?? undefined;
+        p.info.series_id = seriesId ?? undefined;
+        return { ...p.info, root: p.root };
+      },
+      createProject: (path, title, lang) => {
+        if (!path || !title.trim()) throw err('invalid', 'path or title is empty');
+        if (this.projects.has(path)) throw err('already_exists', `folder is not empty: ${path}`);
+        const p = this.newProject(path, title.trim());
+        if (lang) p.info.lang = lang.trim() === 'id' ? 'id' : 'en';
+        this.touchRecent(p);
+        return this.wrapSeriesProject(p);
+      },
+      copyOrUpdateEntry: (src, entryId, req: SeriesPullRequest) => {
+        const target = this.need();
+        const srcEntry = src.entries().find((e) => e.id === entryId);
+        if (!srcEntry) throw err('not_found', `source entry ${entryId}`);
+        const srcBody = src.readBody(entryId);
+        const h = this.historyOf(target);
+        if (h.enabled) this.hist.checkpoint(h, 'before_series_update');
+        let kindRegistered = false;
+        const kindKey: MockKind = srcEntry.kind === 'custom' && srcEntry.custom_kind
+          ? (`custom:${srcEntry.custom_kind}` as MockKind)
+          : (srcEntry.kind as MockKind);
+        if (srcEntry.kind === 'custom' && srcEntry.custom_kind) {
+          const existing = (target.info.codex_kinds ?? []).some((k) => k.id === srcEntry.custom_kind);
+          if (!existing) {
+            target.info.codex_kinds = [
+              ...(target.info.codex_kinds ?? []),
+              { id: srcEntry.custom_kind, name: srcEntry.custom_kind, color: 'ai', listed: true },
+            ];
+            kindRegistered = true;
+          }
+        }
+        const f = req.fields;
+        if (req.mode === 'copy') {
+          const created = this.codexCreate(kindKey, srcEntry.title, f.aliases ? clone(srcEntry.aliases) : [], null);
+          const node = target.nodes.get(created.id)!;
+          if (f.body) node.body = srcBody;
+          if (f.summary) node.codex!.summary = srcEntry.summary ?? null;
+          if (f.meta) node.meta = clone(srcEntry.meta);
+          if (f.link) node.codex!.link = srcEntry.link;
+          const entry = this.codexList(target).find((e) => e.id === created.id)!;
+          this.emit(CODEX_CHANGED, null);
+          return { entry, docChange: this.docChange(node), kindRegistered };
+        }
+        const targetId = req.target_entry_id;
+        if (!targetId) throw err('invalid', 'missing target_entry_id');
+        const targetNode = target.nodes.get(targetId);
+        if (!targetNode || !targetNode.codex) throw err('not_found', `target entry ${targetId}`);
+        if (req.expected_target_file_hash) {
+          const targetEntry = this.codexList(target).find((e) => e.id === targetId);
+          if (targetEntry) {
+            const actualHash = hashBody(`${targetEntry.id}:${targetEntry.title}:${targetEntry.summary ?? ''}:${targetNode.body}:${JSON.stringify(targetEntry.aliases)}`);
+            if (actualHash !== req.expected_target_file_hash) throw err('conflict', 'target_entry_changed');
+          }
+        }
+        if (f.title) targetNode.title = srcEntry.title;
+        if (f.aliases) targetNode.codex.aliases = clone(srcEntry.aliases);
+        if (f.summary) targetNode.codex.summary = srcEntry.summary ?? null;
+        if (f.body) targetNode.body = srcBody;
+        if (f.meta) targetNode.meta = clone(srcEntry.meta);
+        if (f.link) targetNode.codex.link = srcEntry.link;
+        this.hist.touch(h);
+        const entry = this.codexList(target).find((e) => e.id === targetId)!;
+        this.emit(CODEX_CHANGED, null);
+        return { entry, docChange: this.docChange(targetNode), kindRegistered };
+      },
+      hashText: (text) => hashBody(text),
+      throwErr: (kind, message) => {
+        throw err(kind, message);
+      },
     };
   }
 

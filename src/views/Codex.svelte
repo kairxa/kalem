@@ -42,7 +42,13 @@
 
   const uid = $props.id();
   const roomTitle = $derived(
-    ui.codexTab === 'family' ? t('codex.tab.family') : ui.codexTab === 'pinboard' ? t('codex.tab.pinboard') : t('codex.browseTitle'),
+    ui.codexTab === 'family'
+      ? t('codex.tab.family')
+      : ui.codexTab === 'pinboard'
+        ? t('codex.tab.pinboard')
+        : ui.codexTab === 'series'
+          ? t('codex.tab.series')
+          : t('codex.browseTitle'),
   );
   const entryCount = $derived(
     ui.codexTab === 'cast' && codex.entries.length ? t('codex.entryCount', { n: formatNumber(codex.entries.length) }) : undefined,
@@ -519,6 +525,17 @@
       {:else if ui.codexTab === 'pinboard'}
         {#key subRetry}
           {#await import('../lib/components/codex/PinBoardView.svelte') then m}
+            <m.default />
+          {:catch}
+            <div class="sub-fail" role="alert" data-testid="room-load-error">
+              <p>{t('room.loadFailed')}</p>
+              <button type="button" class="btn-action" data-testid="room-load-retry" onclick={() => (subRetry += 1)}>{t('room.retry')}</button>
+            </div>
+          {/await}
+        {/key}
+      {:else if ui.codexTab === 'series'}
+        {#key subRetry}
+          {#await import('../lib/components/series/SeriesCodexView.svelte') then m}
             <m.default />
           {:catch}
             <div class="sub-fail" role="alert" data-testid="room-load-error">

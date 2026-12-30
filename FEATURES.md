@@ -279,7 +279,8 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
   - shared folders on Android (Syncthing, the Files app), only if people ask;
   - the stores: Google Play ($25 once, closed test then public rollout — primary Android distribution so Indonesian and regional writers aren't blocked by Android's sideload developer-verification wall) and F-Droid later;
   - no external payment links inside Android Play builds; payment stays on the website (`kalem.ink`), with in-app prepaid code redemption.
-- **Japanese/CJK writing:** furigana, vertical text, a bundled CJK font, the IME test suite.
+- **Japanese/CJK writing:** inline ruby / furigana (`{base|reading}`) shipped in `0.2.0` (editor, counts, Codex, search, HTML/EPUB/DOCX/PDF/Web Copy/Publish; editorial DOCX review treats ruby paragraphs as advisory-only); vertical text, a bundled CJK font, and the full IME test suite remain in the backlog.
+- **Series Universe (`0.2.0`):** device-local series registry linking independent book folders on this device (each book syncs and backs up separately; closed books are never modified), Series Codex comparison with explicit one-time per-field Copy/Update (guarded by automatic History checkpoints), Series Timeline across books, and staged New Book in Series creation with optional Codex/calendar seeding.
 - **Keyboard:**
   - a Vim mode setting.
 - **Other:**

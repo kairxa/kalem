@@ -204,7 +204,7 @@ export function hasAppModal(): boolean {
     !!ui.codexKindSheet ||
     !!ui.comicDialogClose ||
     editorialModals.anyOpen ||
-    deskDock.hasSceneOpsModal()
+    deskDock.hasDeskModal()
   );
 }
 
@@ -225,7 +225,7 @@ export function hasOtherAppModal(): boolean {
     !!ui.codexKindSheet ||
     !!ui.comicDialogClose ||
     editorialModals.anyOpen ||
-    deskDock.hasSceneOpsModal() ||
+    deskDock.hasDeskModal() ||
     ui.hasViewModal
   );
 }
@@ -314,8 +314,8 @@ function dismissModalEscape(
     ui.comicDialogClose();
     return true;
   }
-  if (!e.defaultPrevented && deskDock.hasSceneOpsModal()) {
-    if (deskDock.dismissSceneOpsModal()) {
+  if (!e.defaultPrevented && deskDock.hasDeskModal()) {
+    if (deskDock.dismissDeskModal()) {
       e.preventDefault();
       return true;
     }

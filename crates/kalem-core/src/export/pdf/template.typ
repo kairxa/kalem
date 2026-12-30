@@ -5,7 +5,7 @@
 
 #set document(title: book.title, author: if book.author == none { () } else { book.author }, date: none)
 #set text(
-  font: (cfg.font, "Libertinus Serif"),
+  font: cfg.fonts,
   size: cfg.size * 1pt,
   lang: cfg.lang,
   hyphenate: true,
@@ -57,11 +57,29 @@
 
 #let scene-break() = block(width: 100%, above: 1.2em, below: 1.2em, align(center, cfg.scene_break))
 
+#let ruby-max-w = (cfg.width - 2 * cfg.x) * 1mm * 0.6
+
+#let render-ruby(base, reading) = context {
+  let b = text(top-edge: "ascender", bottom-edge: "baseline", base)
+  let r = text(size: 0.48em, top-edge: "ascender", bottom-edge: "baseline", reading)
+  let w = calc.max(measure(b).width, measure(r).width)
+  if w > ruby-max-w {
+    [#base (#reading)]
+  } else {
+    box(baseline: 0pt, inset: (top: 0.58em), width: w, {
+      place(top + center, dy: -0.56em, r)
+      align(center, b)
+    })
+  }
+}
+
 #let render(n) = {
   if type(n) == array {
     for x in n { render(x) }
   } else if n.t == "text" {
     n.v
+  } else if n.t == "ruby" {
+    render-ruby(n.base, n.reading)
   } else if n.t == "emph" {
     emph[#render(n.c)]
   } else if n.t == "strong" {

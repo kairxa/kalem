@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::io::{BufReader, Read};
 use std::path::Path;
 
@@ -7,7 +6,8 @@ use serde_json::{Value as JsonValue, json};
 use typst::foundations::Bytes;
 use typst_kit::fonts::FontStore;
 
-use super::{DEFAULT_FONT, compile_template, page_mm, typst_lang};
+use super::fonts::{collect_rendered_strings, comic_font_stack, detect_missing_scripts};
+use super::{compile_template, page_mm, typst_lang};
 use crate::Result;
 use crate::assets::resolve;
 use crate::model::{
@@ -22,24 +22,6 @@ use crate::storyboard::{
 
 pub const COMIC_TEMPLATE: &str = include_str!("comic.typ");
 const MAX_ROUGH_DIM: u32 = 4096;
-
-const CJK_FALLBACK_FONTS: [&str; 15] = [
-    "Noto Serif CJK JP",
-    "Noto Sans CJK JP",
-    "Noto Serif CJK SC",
-    "Noto Sans CJK SC",
-    "Noto Serif CJK KR",
-    "Noto Sans CJK KR",
-    "Yu Mincho",
-    "Yu Gothic",
-    "Hiragino Mincho ProN",
-    "Hiragino Sans",
-    "PingFang SC",
-    "Meiryo",
-    "MS Mincho",
-    "SimSun",
-    "Malgun Gothic",
-];
 
 pub struct ComicPdfInput<'a> {
     pub doc_id: &'a str,
@@ -121,88 +103,7 @@ fn labels_for(lang: &str) -> PdfLabels {
 }
 
 fn font_stack(fonts: &FontStore) -> Vec<String> {
-    let mut stack = vec![DEFAULT_FONT.to_string()];
-    for fam in CJK_FALLBACK_FONTS {
-        if fonts.book().contains_family(&fam.to_lowercase()) {
-            stack.push(fam.to_string());
-        }
-    }
-    stack
-}
-
-fn script_of(ch: char) -> Option<&'static str> {
-    let cp = ch as u32;
-    match cp {
-        0x3000..=0x30FF
-        | 0x3400..=0x4DBF
-        | 0x4E00..=0x9FFF
-        | 0xF900..=0xFAFF
-        | 0xFF00..=0xFFEF
-        | 0x20000..=0x323AF => Some("CJK"),
-        0xAC00..=0xD7AF | 0x1100..=0x11FF => Some("Hangul"),
-        0x0600..=0x06FF | 0x0750..=0x077F => Some("Arabic"),
-        0x0590..=0x05FF => Some("Hebrew"),
-        0x0400..=0x04FF => Some("Cyrillic"),
-        0x0370..=0x03FF => Some("Greek"),
-        0x0E00..=0x0E7F => Some("Thai"),
-        0x0900..=0x097F => Some("Devanagari"),
-        _ => None,
-    }
-}
-
-fn active_fonts_cover(fonts: &FontStore, stack: &[String], ch: char) -> bool {
-    let cp = ch as u32;
-    for fam in stack {
-        let lower = fam.to_lowercase();
-        if let Some(idx) = fonts.book().select(&lower, Default::default())
-            && let Some(font) = fonts.font(idx)
-            && font.info().coverage.contains(cp)
-        {
-            return true;
-        }
-    }
-    let s = ch.to_string();
-    if let Some(idx) = fonts.book().select_fallback(None, Default::default(), &s)
-        && let Some(font) = fonts.font(idx)
-        && font.info().coverage.contains(cp)
-    {
-        return true;
-    }
-    false
-}
-
-fn collect_rendered_strings<'a>(v: &'a JsonValue, out: &mut Vec<&'a str>) {
-    match v {
-        JsonValue::String(s) => out.push(s.as_str()),
-        JsonValue::Array(a) => {
-            for item in a {
-                collect_rendered_strings(item, out);
-            }
-        }
-        JsonValue::Object(m) => {
-            for (k, item) in m {
-                if k != "rough_file" && k != "underlay_file" && k != "kind" {
-                    collect_rendered_strings(item, out);
-                }
-            }
-        }
-        _ => {}
-    }
-}
-
-fn detect_missing_scripts(fonts: &FontStore, stack: &[String], texts: &[&str]) -> Vec<String> {
-    let mut missing = BTreeSet::new();
-    for text in texts {
-        for ch in text.chars() {
-            if let Some(script) = script_of(ch)
-                && !missing.contains(script)
-                && !active_fonts_cover(fonts, stack, ch)
-            {
-                missing.insert(script);
-            }
-        }
-    }
-    missing.into_iter().map(String::from).collect()
+    comic_font_stack(fonts)
 }
 
 fn load_valid_rough_rel(

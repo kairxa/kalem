@@ -31,7 +31,7 @@ function menuIds(testid: string): string[] {
 const BUBBLE = ['bold', 'italic', 'heading', 'quote', 'link', 'codex', 'comment', 'footnote'];
 const REVIEW = ['accept', 'reject', 'accept-all', 'reject-all'];
 const SHARE = ['quote-card', 'read-aloud-from-here'];
-const INSERT_EXTRA = ['image', 'thesaurus', 'move-to-cuttings', 'copy-to-cuttings', 'split-scene'];
+const INSERT_EXTRA = ['furigana', 'image', 'thesaurus', 'move-to-cuttings', 'copy-to-cuttings', 'split-scene'];
 const MENU = ['bold', 'italic', 'strike', 'heading', 'quote', 'link', 'create-entry', 'comment', 'footnote', ...INSERT_EXTRA, ...REVIEW, ...SHARE];
 
 describe('the format registry', () => {

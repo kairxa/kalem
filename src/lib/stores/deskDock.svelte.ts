@@ -14,6 +14,10 @@ class DeskDockStore {
   #clearLens: (() => boolean) | null = null;
   #hasSceneOpsModal: (() => boolean) | null = null;
   #dismissSceneOpsModal: (() => boolean) | null = null;
+  #deskModals = new Map<string, { isOpen: () => boolean; dismiss: () => boolean }>();
+  #deskModalRev = $state(0);
+  #inDeskBack = new Map<string, { isOpen: () => boolean; dismiss: () => boolean }>();
+  #inDeskBackRev = $state(0);
   #closeCuttings: (() => boolean) | null = null;
   #stopReadAloud: (() => boolean) | null = null;
   #chapterFlowOpen: (() => boolean) | null = null;
@@ -30,6 +34,63 @@ class DeskDockStore {
   registerSceneOpsModal(fn: () => boolean, dismiss?: () => boolean): void {
     this.#hasSceneOpsModal = fn;
     this.#dismissSceneOpsModal = dismiss ?? null;
+    this.registerDeskModal('sceneOps', fn, dismiss ?? (() => false));
+  }
+
+  registerDeskModal(id: string, isOpen: () => boolean, dismiss: () => boolean): () => void {
+    const entry = { isOpen, dismiss };
+    this.#deskModals.set(id, entry);
+    this.#deskModalRev += 1;
+    return () => {
+      if (this.#deskModals.get(id) === entry && this.#deskModals.delete(id)) {
+        this.#deskModalRev += 1;
+      }
+    };
+  }
+
+  hasDeskModal(): boolean {
+    void this.#deskModalRev;
+    for (const entry of this.#deskModals.values()) {
+      if (entry.isOpen()) return true;
+    }
+    return false;
+  }
+
+  dismissDeskModal(): boolean {
+    void this.#deskModalRev;
+    const entries = [...this.#deskModals.values()].reverse();
+    for (const entry of entries) {
+      if (entry.isOpen() && entry.dismiss()) return true;
+    }
+    return false;
+  }
+
+  registerInDeskBack(id: string, isOpen: () => boolean, dismiss: () => boolean): () => void {
+    const entry = { isOpen, dismiss };
+    this.#inDeskBack.set(id, entry);
+    this.#inDeskBackRev += 1;
+    return () => {
+      if (this.#inDeskBack.get(id) === entry && this.#inDeskBack.delete(id)) {
+        this.#inDeskBackRev += 1;
+      }
+    };
+  }
+
+  hasInDeskBack(): boolean {
+    void this.#inDeskBackRev;
+    for (const entry of this.#inDeskBack.values()) {
+      if (entry.isOpen()) return true;
+    }
+    return false;
+  }
+
+  dismissInDeskBack(): boolean {
+    void this.#inDeskBackRev;
+    const entries = [...this.#inDeskBack.values()].reverse();
+    for (const entry of entries) {
+      if (entry.isOpen() && entry.dismiss()) return true;
+    }
+    return false;
   }
 
   hasSceneOpsModal(): boolean {

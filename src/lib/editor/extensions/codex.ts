@@ -5,6 +5,7 @@ import { closeHoverTooltips, Decoration, EditorView, hoverTooltip, type Decorati
 import { buildMatcher, type Matcher } from '../../codex/matcher';
 import { isMobileOs } from '../../platform';
 import { imeSafeDecorations } from '../ime';
+import { projectBaseOnly, splitProjectedSegments } from '../dialect/furigana';
 
 type CodexMarkKind = string;
 
@@ -112,9 +113,24 @@ function matchLines(view: { state: EditorState }, data: CodexData, first: number
     const links = flags.link ? linkSkips(view.state, line.from, line.to) : null;
     const critic = flags.critic ? criticSkips(view.state, line.from, line.to) : null;
     const skips = links && critic ? [...links, ...critic] : (links ?? critic);
-    for (const m of data.matcher.matchAll(line.text, line.from)) {
-      if (skips?.some(([a, b]) => m.start < b && m.end > a)) continue;
-      out.push(markOf(data, m.entryId).range(m.start, m.end));
+    const hasRuby = line.text.includes('{') && line.text.includes('|');
+    if (!hasRuby) {
+      for (const m of data.matcher.matchAll(line.text, line.from)) {
+        if (skips?.some(([a, b]) => m.start < b && m.end > a)) continue;
+        out.push(markOf(data, m.entryId).range(m.start, m.end));
+      }
+      continue;
+    }
+    const proj = projectBaseOnly(line.text);
+    for (const m of data.matcher.matchAll(proj.text, 0)) {
+      if (m.end <= m.start || m.end > proj.origEnd.length) continue;
+      const origFrom = line.from + proj.origStart[m.start];
+      const origTo = line.from + proj.origEnd[m.end - 1];
+      if (skips?.some(([a, b]) => origFrom < b && origTo > a)) continue;
+      const deco = markOf(data, m.entryId);
+      for (const [sFrom, sTo] of splitProjectedSegments(proj, m.start, m.end, line.from)) {
+        out.push(deco.range(sFrom, sTo));
+      }
     }
   }
 }

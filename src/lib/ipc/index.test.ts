@@ -601,4 +601,150 @@ describe('Batch 4 scene ops & cuttings redaction', () => {
     const logged = JSON.stringify(window.__kalemIpcLog);
     expect(logged).not.toContain('__B4_SECRET_FILE__');
   });
+
+  it('redacts paths, titles, bodies, metadata, and errors across all 16 Batch 5 series commands', async () => {
+    window.__kalemIpcLog = [];
+    const projInfo = {
+      id: 'p1',
+      title: '__B5_PROJ_TITLE__',
+      format: 1,
+      root: '/secret/__B5_PROJ_ROOT__',
+      lang: 'en',
+      targets: { project: null, session: null, unit: 'words' },
+      labels: [{ id: 'l1', name: '__B5_LABEL_NAME__', color: 'ai' }],
+      statuses: [{ id: 's1', name: '__B5_STATUS_NAME__', color: 'koke' }],
+      fields: [{ id: 'f1', label: '__B5_FIELD_LABEL__', kind: 'select', options: ['__B5_FIELD_OPT__'] }],
+      plotlines: [{ id: 'pl1', name: '__B5_PLOT_NAME__', color: 'akari' }],
+      logline: '__B5_LOGLINE__',
+      synopsis: '__B5_SYNOPSIS__',
+      plot: { kicker: '__B5_KICKER__', label: '__B5_PLOT_LABEL__' },
+      codex_kinds: [{ id: 'ck1', name: '__B5_KIND_NAME__', color: 'ai', listed: true }],
+      series: '__B5_SERIES_META__',
+      series_number: '__B5_SERIES_NUM__',
+      series_id: 'ser_00000001',
+    };
+    const summary = {
+      id: 'ser_00000001',
+      title: '__B5_SERIES_TITLE__',
+      book_count: 1,
+      books: [{ project_id: 'p1', path: '/secret/__B5_BOOK_PATH__', title: '__B5_BOOK_TITLE__', book_number: '__B5_BNUM__', status: 'available', is_open: true }],
+    };
+    mockIPC((cmd) => {
+      switch (cmd) {
+        case 'series_list':
+          return [summary];
+        case 'series_overview':
+          return {
+            id: 'ser_00000001',
+            title: '__B5_OV_TITLE__',
+            books: [{ project_id: 'p1', path: '/secret/__B5_OV_PATH__', title: '__B5_OV_BOOK__', file_series: '__B5_FSER__', file_series_number: '__B5_FNUM__', status: 'available', is_open: true, words: 10, chars: 50, target_unit: 'words', meta_mismatch: false }],
+            total_words: 10,
+            words_truncated: false,
+            truncated: false,
+          };
+        case 'series_codex':
+          return {
+            series_id: 'ser_00000001',
+            series_title: '__B5_CODEX_STITLE__',
+            groups: [{ key: 'name:character:__B5_GROUP_KEY__', title: '__B5_GROUP_TITLE__', kind: 'custom', custom_kind: '__B5_CK_ID__', custom_kind_name: '__B5_CK_NAME__', match_kind: 'name', differs: true, differing_fields: ['title'], entries: [] }],
+            unavailable_books: [],
+            truncated: false,
+          };
+        case 'series_codex_read':
+          return {
+            project_id: 'p1',
+            book_title: '__B5_READ_BTITLE__',
+            entry_id: 'e1',
+            title: '__B5_ENTRY_TITLE__',
+            kind: 'custom',
+            custom_kind: '__B5_READ_CK__',
+            custom_kind_name: '__B5_READ_CKNAME__',
+            aliases: [{ text: '__B5_ALIAS__', disabled: false }],
+            summary: '__B5_SUMMARY__',
+            body: '__B5_ENTRY_BODY__',
+            meta: { secret: '__B5_META__' },
+            family: [{ of: 'e2', relation: 'sibling' }],
+            link: true,
+            file_hash: 'h1',
+            differing_fields: [],
+          };
+        case 'series_timeline':
+          return {
+            series_id: 'ser_00000001',
+            series_title: '__B5_TL_STITLE__',
+            calendars_compatible: false,
+            items: [{ id: 'i1', project_id: 'p1', book_title: '__B5_TL_BTITLE__', is_open: true, kind: 'scene', title: '__B5_TL_ITEM__', when_display: '__B5_TL_WHEN__', order_day: 1, circa: false, is_memory: false, notes: '__B5_TL_NOTES__' }],
+            by_book: [{ project_id: 'p1', book_title: '__B5_TL_GRP_BOOK__', calendar_name: '__B5_CAL_NAME__', items: [] }],
+            unavailable_books: [],
+            truncated: false,
+          };
+        case 'series_create':
+        case 'series_rename':
+        case 'series_reorder_books':
+          return { series: summary, book_meta_sync_needed: false, project: projInfo };
+        case 'series_delete':
+          return null;
+        case 'series_link_book':
+          throw { kind: 'not_a_project', message: 'not a project at /secret/__B5_ERR_PATH__' };
+        case 'series_unlink_book':
+          return summary;
+        case 'series_relocate_book':
+          return { kind: 'id_mismatch', found_id: 'p2', found_title: '__B5_FOUND_TITLE__' };
+        case 'series_sync_open_book_meta':
+        case 'project_regenerate_id':
+          return projInfo;
+        case 'series_pull_codex_entry':
+          return {
+            entry: { id: 'e1', title: '__B5_PULLED_TITLE__' },
+            doc_change: { id: 'e1', hash: 'h', counts: { words: 1, chars: 5 } },
+            partial_failure: '__B5_PARTIAL__',
+            durability_warnings: ['__B5_DUR_WARN__'],
+            portrait_skipped: false,
+            portrait_imported: false,
+            dropped_family_links: ['__B5_DROPPED__'],
+            kind_registered: true,
+            project: projInfo,
+          };
+        case 'series_create_book':
+          return { path: '/secret/__B5_NEW_BOOK__', project_id: 'p3', registered: true, seeded_entries: 1, portraits_skipped: 0, seed_truncated: false, series: summary };
+        default:
+          return null;
+      }
+    });
+
+    await ipc.seriesList();
+    await ipc.seriesOverview('ser_00000001');
+    await ipc.seriesCodex('ser_00000001');
+    await ipc.seriesCodexRead('ser_00000001', 'p1', 'e1');
+    await ipc.seriesTimeline('ser_00000001');
+    await ipc.seriesCreate('inst', '__B5_ARG_TITLE__', false, '__B5_ARG_BNUM__');
+    await ipc.seriesRename('inst', 'ser_00000001', '__B5_ARG_RENAME__');
+    await ipc.seriesDelete('ser_00000001');
+    await ipc.seriesLinkBook('inst', 'ser_00000001', '/secret/__B5_ARG_PATH__', '1').catch(() => {});
+    await ipc.seriesUnlinkBook('ser_00000001', 'p1');
+    await ipc.seriesReorderBooks('inst', 'ser_00000001', [{ project_id: 'p1', book_number: '__B5_ARG_REORD__' }]);
+    await ipc.seriesRelocateBook('ser_00000001', 'p1', '/secret/__B5_ARG_RELOC__', false);
+    await ipc.seriesSyncOpenBookMeta('inst', 'ser_00000001');
+    await ipc.seriesPullCodexEntry({
+      series_id: 'ser_00000001',
+      expected_instance: 'inst',
+      source_project_id: 'p1',
+      source_entry_id: 'e1',
+      expected_source_file_hash: 'h1',
+      mode: 'copy',
+      fields: { title: true, aliases: false, summary: false, body: false, meta: false, family: false, name: false, link: false, portrait: false },
+    });
+    await ipc.seriesCreateBook({
+      series_id: 'ser_00000001',
+      dest_path: '/secret/__B5_ARG_DEST__',
+      title: '__B5_ARG_BTITLE__',
+      book_number: '__B5_ARG_BNUM2__',
+      seed_codex: false,
+      seed_calendar: false,
+    });
+    await ipc.projectRegenerateId('inst');
+
+    const logged = JSON.stringify(window.__kalemIpcLog);
+    expect(logged).not.toContain('__B5_');
+  });
 });

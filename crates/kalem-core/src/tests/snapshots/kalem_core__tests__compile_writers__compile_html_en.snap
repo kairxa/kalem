@@ -24,6 +24,8 @@ sup { line-height: 0; }
 figure.image { margin: 1.5em 0; text-align: center; page-break-inside: avoid; break-inside: avoid; }
 figure.image img { max-width: 100%; height: auto; }
 figcaption { font-size: 0.9em; font-style: italic; margin-top: 0.5em; text-indent: 0; }
+ruby { ruby-position: over; ruby-align: center; }
+rt { font-size: 0.55em; line-height: 1; }
 .notes { font-size: 0.9em; }
 p { margin: 0; text-indent: 1.5em; }
 h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p, hr + p, blockquote + p, pre + p,

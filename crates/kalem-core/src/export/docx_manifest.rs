@@ -32,6 +32,7 @@ pub enum LossyReason {
     HtmlComment,
     ExistingCritic,
     ComplexBlock,
+    Ruby,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -348,6 +349,18 @@ fn collect_baseline_marks(
                     text: text.clone(),
                 });
             }
+            DocxInline::Ruby {
+                base, rev: Some(r), ..
+            } => {
+                let kind = match r.kind {
+                    DocxRevKind::Insert | DocxRevKind::MoveTo => "ins",
+                    DocxRevKind::Delete | DocxRevKind::MoveFrom => "del",
+                };
+                changes.push(BaselineMark {
+                    kind: kind.to_string(),
+                    text: base.clone(),
+                });
+            }
             DocxInline::CommentStart { id } | DocxInline::CommentRef { id } => {
                 if seen_comments.insert(id.clone())
                     && let Some(c) = parsed.comments.get(id)
@@ -405,6 +418,9 @@ pub fn parse_md_top_blocks(body: &str) -> Vec<MdBlockSpan> {
         }
         if raw.contains("[^") {
             lossy.push(LossyReason::Footnote);
+        }
+        if !crate::furigana::spans(raw).is_empty() {
+            lossy.push(LossyReason::Ruby);
         }
         let mut plain_hint = String::new();
         collect_ast_text(child, &mut plain_hint);

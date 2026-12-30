@@ -22,6 +22,8 @@ pub struct Matcher {
 pub struct Found {
     pub bytes: std::ops::Range<usize>,
     pub hit: SearchHit,
+    pub ruby_boundary_unsafe: bool,
+    pub ruby_base_range: Option<std::ops::Range<usize>>,
 }
 
 impl Matcher {
@@ -46,6 +48,22 @@ impl Matcher {
     }
 
     pub fn find(
+        &self,
+        text: &str,
+        field: TextScope,
+        replacement: Option<&str>,
+        limit: usize,
+    ) -> Vec<Found> {
+        if field == TextScope::Body {
+            let proj = crate::furigana::project_base_only(text);
+            if !proj.spans.is_empty() {
+                return self.find_projected(text, &proj, field, replacement, limit);
+            }
+        }
+        self.find_plain(text, field, replacement, limit)
+    }
+
+    fn find_plain(
         &self,
         text: &str,
         field: TextScope,
@@ -89,6 +107,351 @@ impl Matcher {
         }
         out
     }
+
+    pub fn find_replace_limited(
+        &self,
+        text: &str,
+        field: TextScope,
+        replacement: &str,
+        limit: usize,
+    ) -> (Vec<Found>, bool, u32) {
+        if field != TextScope::Body || !text.contains('{') || !text.contains('|') {
+            let lim = if limit == usize::MAX {
+                usize::MAX
+            } else {
+                limit.saturating_add(1)
+            };
+            let mut hits = self.find_plain(text, field, Some(replacement), lim);
+            let truncated = hits.len() > limit;
+            if truncated {
+                hits.truncate(limit);
+            }
+            return (hits, truncated, 0);
+        }
+        let proj = crate::furigana::project_base_only(text);
+        if proj.spans.is_empty() {
+            let lim = if limit == usize::MAX {
+                usize::MAX
+            } else {
+                limit.saturating_add(1)
+            };
+            let mut hits = self.find_plain(text, field, Some(replacement), lim);
+            let truncated = hits.len() > limit;
+            if truncated {
+                hits.truncate(limit);
+            }
+            return (hits, truncated, 0);
+        }
+        self.find_projected_replace_limited(text, &proj, field, replacement, limit)
+    }
+
+    fn find_projected_replace_limited(
+        &self,
+        orig: &str,
+        proj: &crate::furigana::BaseProjection,
+        field: TextScope,
+        replacement: &str,
+        limit: usize,
+    ) -> (Vec<Found>, bool, u32) {
+        let mut out = Vec::new();
+        let mut pending: Vec<Found> = Vec::new();
+        let mut pending_base: Option<std::ops::Range<usize>> = None;
+        let mut pos = Pos::default();
+        let mut skipped = 0u32;
+        let mut truncated = false;
+
+        let flush_pending = |pending: &mut Vec<Found>,
+                             pending_base: &mut Option<std::ops::Range<usize>>,
+                             out: &mut Vec<Found>,
+                             skipped: &mut u32,
+                             truncated: &mut bool| {
+            let Some(base_range) = pending_base.take() else {
+                pending.clear();
+                return;
+            };
+            if pending.is_empty() {
+                return;
+            }
+            let mut combined = String::new();
+            let mut cur = base_range.start;
+            for h in pending.iter() {
+                if h.bytes.start >= cur && h.bytes.end <= base_range.end {
+                    combined.push_str(&orig[cur..h.bytes.start]);
+                    combined.push_str(h.hit.replacement.as_deref().unwrap_or_default());
+                    cur = h.bytes.end;
+                }
+            }
+            combined.push_str(&orig[cur..base_range.end]);
+            if crate::furigana::is_valid_ruby_base(&combined) {
+                for h in pending.drain(..) {
+                    if out.len() >= limit {
+                        *truncated = true;
+                        break;
+                    }
+                    out.push(h);
+                }
+                pending.clear();
+            } else {
+                *skipped = skipped.saturating_add(pending.len() as u32);
+                pending.clear();
+            }
+        };
+
+        let mut push_one = |m: regex::Match<'_>, repl: String| -> bool {
+            let mut tmp = Vec::with_capacity(1);
+            push_projected_hit(orig, proj, field, m, Some(repl), &mut pos, &mut tmp);
+            let Some(hit) = tmp.pop() else {
+                return false;
+            };
+            if hit.ruby_boundary_unsafe {
+                if hit.ruby_base_range.is_none() || hit.ruby_base_range != pending_base {
+                    flush_pending(
+                        &mut pending,
+                        &mut pending_base,
+                        &mut out,
+                        &mut skipped,
+                        &mut truncated,
+                    );
+                    if truncated {
+                        return true;
+                    }
+                }
+                skipped = skipped.saturating_add(1);
+                return false;
+            }
+            match hit.ruby_base_range.clone() {
+                Some(br) => {
+                    if pending_base.as_ref() != Some(&br) {
+                        flush_pending(
+                            &mut pending,
+                            &mut pending_base,
+                            &mut out,
+                            &mut skipped,
+                            &mut truncated,
+                        );
+                        if truncated {
+                            return true;
+                        }
+                        pending_base = Some(br);
+                    }
+                    pending.push(hit);
+                    false
+                }
+                None => {
+                    flush_pending(
+                        &mut pending,
+                        &mut pending_base,
+                        &mut out,
+                        &mut skipped,
+                        &mut truncated,
+                    );
+                    if truncated {
+                        return true;
+                    }
+                    if out.len() >= limit {
+                        truncated = true;
+                        return true;
+                    }
+                    out.push(hit);
+                    false
+                }
+            }
+        };
+
+        if self.regex {
+            for caps in self.re.captures_iter(&proj.text) {
+                let m = caps.get(0).expect("group 0 always matches");
+                if m.is_empty()
+                    || (self.whole_word && !word_bounded(&proj.text, m.start(), m.end()))
+                {
+                    continue;
+                }
+                let mut dst = String::new();
+                caps.expand(replacement, &mut dst);
+                if push_one(m, dst) {
+                    break;
+                }
+            }
+        } else {
+            for m in self.re.find_iter(&proj.text) {
+                if m.is_empty()
+                    || (self.whole_word && !word_bounded(&proj.text, m.start(), m.end()))
+                {
+                    continue;
+                }
+                if push_one(m, replacement.to_string()) {
+                    break;
+                }
+            }
+        }
+        if !truncated {
+            flush_pending(
+                &mut pending,
+                &mut pending_base,
+                &mut out,
+                &mut skipped,
+                &mut truncated,
+            );
+        }
+        (out, truncated, skipped)
+    }
+
+    fn find_projected(
+        &self,
+        orig: &str,
+        proj: &crate::furigana::BaseProjection,
+        field: TextScope,
+        replacement: Option<&str>,
+        limit: usize,
+    ) -> Vec<Found> {
+        let mut out = Vec::new();
+        let mut pos = Pos::default();
+        let mut safe_count = 0usize;
+        if self.regex
+            && let Some(repl) = replacement
+        {
+            for caps in self.re.captures_iter(&proj.text) {
+                if safe_count >= limit {
+                    break;
+                }
+                let m = caps.get(0).expect("group 0 always matches");
+                if m.is_empty()
+                    || (self.whole_word && !word_bounded(&proj.text, m.start(), m.end()))
+                {
+                    continue;
+                }
+                let mut dst = String::new();
+                caps.expand(repl, &mut dst);
+                if push_projected_hit(orig, proj, field, m, Some(dst), &mut pos, &mut out) {
+                    safe_count += 1;
+                }
+            }
+        } else {
+            for m in self.re.find_iter(&proj.text) {
+                if safe_count >= limit {
+                    break;
+                }
+                if m.is_empty()
+                    || (self.whole_word && !word_bounded(&proj.text, m.start(), m.end()))
+                {
+                    continue;
+                }
+                if push_projected_hit(
+                    orig,
+                    proj,
+                    field,
+                    m,
+                    replacement.map(str::to_string),
+                    &mut pos,
+                    &mut out,
+                ) {
+                    safe_count += 1;
+                }
+            }
+        }
+        out
+    }
+}
+
+pub fn filter_ruby_replace_groups(orig: &str, hits: Vec<Found>) -> (Vec<Found>, u32) {
+    let mut kept = Vec::with_capacity(hits.len());
+    let mut skipped = 0u32;
+    let mut i = 0usize;
+    while i < hits.len() {
+        let Some(base_range) = hits[i].ruby_base_range.clone() else {
+            if hits[i].ruby_boundary_unsafe {
+                skipped = skipped.saturating_add(1);
+            } else {
+                kept.push(hits[i].clone());
+            }
+            i += 1;
+            continue;
+        };
+        let mut j = i + 1;
+        while j < hits.len() && hits[j].ruby_base_range.as_ref() == Some(&base_range) {
+            j += 1;
+        }
+        let mut safe_group = Vec::with_capacity(j - i);
+        for h in &hits[i..j] {
+            if h.ruby_boundary_unsafe {
+                skipped = skipped.saturating_add(1);
+            } else {
+                safe_group.push(h.clone());
+            }
+        }
+        if !safe_group.is_empty() {
+            let mut combined = String::new();
+            let mut cur = base_range.start;
+            for h in &safe_group {
+                if h.bytes.start >= cur && h.bytes.end <= base_range.end {
+                    combined.push_str(&orig[cur..h.bytes.start]);
+                    combined.push_str(h.hit.replacement.as_deref().unwrap_or_default());
+                    cur = h.bytes.end;
+                }
+            }
+            combined.push_str(&orig[cur..base_range.end]);
+            if crate::furigana::is_valid_ruby_base(&combined) {
+                kept.extend(safe_group);
+            } else {
+                skipped = skipped.saturating_add(safe_group.len() as u32);
+            }
+        }
+        i = j;
+    }
+    (kept, skipped)
+}
+
+fn push_projected_hit(
+    orig: &str,
+    proj: &crate::furigana::BaseProjection,
+    field: TextScope,
+    m: regex::Match<'_>,
+    replacement: Option<String>,
+    pos: &mut Pos,
+    out: &mut Vec<Found>,
+) -> bool {
+    let Some(orig_range) = proj.orig_range(m.start(), m.end()) else {
+        return false;
+    };
+    let crosses = proj.crosses_ruby_boundary(m.start(), m.end());
+    let mut unsafe_replace = crosses;
+    let ruby_base_range = if !crosses {
+        proj.span_of_proj_byte[m.start()].map(|idx| proj.spans[idx].base.clone())
+    } else {
+        None
+    };
+    if !unsafe_replace
+        && let Some(repl) = replacement.as_deref()
+        && let Some(base) = &ruby_base_range
+    {
+        let mut candidate = String::with_capacity(base.len() + repl.len());
+        candidate.push_str(&orig[base.start..orig_range.start]);
+        candidate.push_str(repl);
+        candidate.push_str(&orig[orig_range.end..base.end]);
+        if !crate::furigana::is_valid_ruby_base(&candidate) {
+            unsafe_replace = true;
+        }
+    }
+    let start = pos.advance(orig, orig_range.start);
+    let line = pos.line;
+    let end = pos.advance(orig, orig_range.end);
+    let counts_as_safe = replacement.is_none() || !unsafe_replace;
+    out.push(Found {
+        bytes: orig_range,
+        ruby_boundary_unsafe: unsafe_replace,
+        ruby_base_range,
+        hit: SearchHit {
+            field,
+            start,
+            end,
+            line,
+            before: before(&proj.text, m.start()),
+            text: m.as_str().to_string(),
+            after: after(&proj.text, m.end()),
+            replacement,
+        },
+    });
+    counts_as_safe
 }
 
 fn push_hit(
@@ -104,6 +467,8 @@ fn push_hit(
     let end = pos.advance(text, m.end());
     out.push(Found {
         bytes: m.range(),
+        ruby_boundary_unsafe: false,
+        ruby_base_range: None,
         hit: SearchHit {
             field,
             start,

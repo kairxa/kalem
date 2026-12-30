@@ -71,6 +71,8 @@ export const ICONS = {
   skipPrev: 'M4 3.5v9M12 3.5L6.2 8l5.8 4.5z',
   skipNext: 'M12 3.5v9M4 3.5L9.8 8L4 12.5z',
   flow: 'M3 3.5h10M3 6.8h8M3 10.1h10M3 13.4h6.5',
+  furigana: 'M3.5 3.5h9M5.5 2.5v2M10.5 2.5v2M4 7.2h8M8 7.2v6M4.8 10.2h6.4',
+  series: 'M2.5 3.2h3.4v9.6H2.5zM6.3 2.4h3.4v10.4H6.3zM10.1 4h3.4v8.8h-3.4z',
 } as const;
 
 export type IconName = keyof typeof ICONS;

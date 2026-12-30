@@ -17,7 +17,7 @@ Scrivener has no Linux build, looks dated, and has too many features. Kalem keep
 - Test on Linux (WebKitGTK) early. It's the quirkiest webview.
 
 ## Writing
-- Mainly fiction and novels, in English and Indonesian. Japanese-language prose (IME, furigana, vertical text) is not a day-one goal.
+- Mainly fiction and novels, in English and Indonesian. Inline ruby / furigana (`{base|reading}`) and device-local multi-book Series Universe (Series Codex one-time per-field pull, Series Timeline, staged book creation; independent per-book sync and backups) are supported since `0.2.0`; vertical text and bundled CJK fonts remain out of scope.
 - ~~Visual novel scripts in the same project as prose, sharing the same Codex.~~ *(Retired — see item 9 below; prose and manga/comic storyboards are the active formats.)*
 
 ## Feature list

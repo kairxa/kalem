@@ -851,3 +851,89 @@ pub(super) fn norm_title(s: &str) -> String {
         .join(" ")
         .to_lowercase()
 }
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn push_deleted_paragraph(
+    b_idx: usize,
+    base_text: &str,
+    live_text: &str,
+    live_deleted: bool,
+    reversible_prose: bool,
+    live_changed: bool,
+    can_apply_direct: bool,
+    default_mode: DocxApplyMode,
+    remaining_hunks: &mut usize,
+    budget: &mut OutputBudget,
+    next_id: &mut impl FnMut() -> (String, usize),
+    ui_changes: &mut Vec<DocxChangeItem>,
+    sess_changes: &mut HashMap<String, SessionChange>,
+    valid_ids: &mut HashSet<String>,
+) -> Result<()> {
+    if base_text.trim().is_empty() {
+        return Ok(());
+    }
+    let para_ui_start = ui_changes.len();
+    let is_ruby = super::fallback::para_has_ruby(None, live_text, base_text);
+    let para_live_changed = live_deleted || (live_changed && live_text.trim() != base_text.trim());
+    let lossy = !reversible_prose;
+    budget.charge(base_text.len() + 64)?;
+    let (cid, doc_order) = next_id();
+    *remaining_hunks = remaining_hunks.saturating_sub(1);
+    let advisory = live_deleted;
+    let default_included = !advisory
+        && can_apply_direct
+        && default_mode == DocxApplyMode::ApplyDirect
+        && !lossy
+        && !para_live_changed;
+    ui_changes.push(DocxChangeItem {
+        id: cid.clone(),
+        kind: DocxChangeKind::ParagraphDelete,
+        author: None,
+        date: None,
+        before: Some(base_text.to_string()),
+        after: None,
+        base: para_live_changed.then(|| base_text.to_string()),
+        live: para_live_changed.then(|| live_text.to_string()),
+        context_before: String::new(),
+        context_after: String::new(),
+        replies: Vec::new(),
+        move_group: None,
+        move_peer_scene_id: None,
+        move_peer_scene_title: None,
+        lossy,
+        structural: true,
+        advisory_only: advisory,
+        default_included,
+        reason: Some(if live_deleted {
+            "paragraph_deleted_locally".into()
+        } else if para_live_changed {
+            "conflict_both_edited".into()
+        } else if lossy {
+            "lossy_complex_markdown".into()
+        } else {
+            "direct_only".into()
+        }),
+    });
+    valid_ids.insert(cid.clone());
+    sess_changes.insert(
+        cid.clone(),
+        SessionChange {
+            id: cid,
+            doc_order,
+            kind: DocxChangeKind::ParagraphDelete,
+            lossy,
+            structural: true,
+            advisory_only: advisory,
+            move_group: None,
+            op: if advisory {
+                SessionChangeOp::Advisory
+            } else {
+                SessionChangeOp::ParagraphDelete { para_idx: b_idx }
+            },
+        },
+    );
+    if is_ruby {
+        super::fallback::enforce_ruby_advisory(para_ui_start, ui_changes, sess_changes);
+    }
+    Ok(())
+}

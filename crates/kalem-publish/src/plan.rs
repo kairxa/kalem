@@ -73,6 +73,7 @@ pub fn compute_plan_and_cues_snapshot(
         let compiled = match compile_chapter(
             ch,
             &body_refs,
+            &snap.project_file.lang,
             &published_ids,
             plan,
             &StdFs,
@@ -327,6 +328,7 @@ pub fn compile_publish_bundle_snapshot(
         let compiled = compile_chapter(
             ch,
             &body_refs,
+            &snap.project_file.lang,
             &desired_chapter_ids,
             &plan,
             &StdFs,

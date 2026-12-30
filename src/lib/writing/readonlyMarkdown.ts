@@ -3,6 +3,7 @@ import type { SyntaxNode } from '@lezer/common';
 import type { MarkdownParser } from '@lezer/markdown';
 import { resolveAsset } from '../assets';
 import { Footnotes } from '../editor/dialect/footnote';
+import { Furigana } from '../editor/dialect/furigana';
 import { parseBlockHeader, parsePanelHeader, parseSpreadMetaLine, parseStandaloneImage } from '../storyboard/classify';
 
 const MAX_READONLY_CHARS = 120_000;
@@ -11,7 +12,7 @@ const MAX_READONLY_DEPTH = 16;
 const MAX_PARAGRAPH_CHARS = 8_192;
 const MAX_PARAGRAPH_DELIMS = 250;
 
-const readonlyParser: MarkdownParser = (markdownLanguage.parser as MarkdownParser).configure([Footnotes]);
+const readonlyParser: MarkdownParser = (markdownLanguage.parser as MarkdownParser).configure([Furigana, Footnotes]);
 
 export type ReadonlyInline =
   | { kind: 'text'; text: string }
@@ -21,6 +22,7 @@ export type ReadonlyInline =
   | { kind: 'code'; text: string }
   | { kind: 'link'; children: ReadonlyInline[] }
   | { kind: 'footnoteRef'; label: string }
+  | { kind: 'ruby'; base: string; reading: string }
   | { kind: 'image'; alt: string; assetPath: string | null }
   | { kind: 'break' };
 
@@ -62,6 +64,7 @@ const SKIP_INLINE_MARKS = new Set([
   'URL',
   'LinkTitle',
   'LinkMark',
+  'FuriganaMark',
 ]);
 
 function criticOpenerKind(src: string, i: number): number {
@@ -263,6 +266,15 @@ const WRAP_INLINE: Readonly<Record<string, 'em' | 'strong' | 'strike'>> = {
   Strikethrough: 'strike',
 };
 
+function furiganaNode(ctx: ParseCtx, child: SyntaxNode): ReadonlyInline | null {
+  const baseNode = child.getChild('FuriganaBase');
+  const readingNode = child.getChild('FuriganaReading');
+  if (!baseNode || !readingNode) return bump(ctx) ? { kind: 'text', text: ctx.src.slice(child.from, child.to) } : null;
+  return bump(ctx)
+    ? { kind: 'ruby', base: ctx.src.slice(baseNode.from, baseNode.to), reading: ctx.src.slice(readingNode.from, readingNode.to) }
+    : null;
+}
+
 function convertInlineChild(ctx: ParseCtx, child: SyntaxNode, depth: number): ReadonlyInline | null {
   const name = child.name;
   if (SKIP_INLINE_MARKS.has(name)) return null;
@@ -276,6 +288,7 @@ function convertInlineChild(ctx: ParseCtx, child: SyntaxNode, depth: number): Re
     case 'Autolink': return bump(ctx) ? { kind: 'link', children: [{ kind: 'text', text: ctx.src.slice(child.from, child.to).replace(/^<|>$/g, '') }] } : null;
     case 'Image': return imageNode(ctx, child);
     case 'FootnoteReference': return footnoteRefNode(ctx, child);
+    case 'Furigana': return furiganaNode(ctx, child);
     default: return bump(ctx) ? { kind: 'text', text: ctx.src.slice(child.from, child.to) } : null;
   }
 }

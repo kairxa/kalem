@@ -159,6 +159,18 @@ import type { StyleReadResult } from './types/StyleReadResult';
 import type { CuttingCreateRequest } from './types/CuttingCreateRequest';
 import type { CuttingDetail } from './types/CuttingDetail';
 import type { CuttingItem } from './types/CuttingItem';
+import type { SeriesCodexDetail } from './types/SeriesCodexDetail';
+import type { SeriesCodexSnapshot } from './types/SeriesCodexSnapshot';
+import type { SeriesCreateBookRequest } from './types/SeriesCreateBookRequest';
+import type { SeriesCreateBookResult } from './types/SeriesCreateBookResult';
+import type { SeriesMutationResult } from './types/SeriesMutationResult';
+import type { SeriesOverview } from './types/SeriesOverview';
+import type { SeriesPullRequest } from './types/SeriesPullRequest';
+import type { SeriesPullResult } from './types/SeriesPullResult';
+import type { SeriesRelocateResult } from './types/SeriesRelocateResult';
+import type { SeriesReorderEntry } from './types/SeriesReorderEntry';
+import type { SeriesSummary } from './types/SeriesSummary';
+import type { SeriesTimelineSnapshot } from './types/SeriesTimelineSnapshot';
 import type { CuttingsListing } from './types/CuttingsListing';
 import type { MergeCompileChoice } from './types/MergeCompileChoice';
 import type { MergeSeparator } from './types/MergeSeparator';
@@ -275,6 +287,26 @@ export type { FamilyRules } from './types/FamilyRules';
 export type { FamilySide } from './types/FamilySide';
 export type { LineRule } from './types/LineRule';
 export type { BookPatch, FamilyCreated, FamilyPlan, FamilyRequest, FamilySuggestion };
+export type { SeriesBookOverview } from './types/SeriesBookOverview';
+export type { SeriesBookSummary } from './types/SeriesBookSummary';
+export type { SeriesCodexBookEntry } from './types/SeriesCodexBookEntry';
+export type { SeriesCodexGroup } from './types/SeriesCodexGroup';
+export type { SeriesPullFields } from './types/SeriesPullFields';
+export type { SeriesTimelineItem } from './types/SeriesTimelineItem';
+export type {
+  SeriesCodexDetail,
+  SeriesCodexSnapshot,
+  SeriesCreateBookRequest,
+  SeriesCreateBookResult,
+  SeriesMutationResult,
+  SeriesOverview,
+  SeriesPullRequest,
+  SeriesPullResult,
+  SeriesRelocateResult,
+  SeriesReorderEntry,
+  SeriesSummary,
+  SeriesTimelineSnapshot,
+};
 export type { BoardEdgeKind } from './types/BoardEdgeKind';
 export type { BoardData, BoardEdge, BoardInfo, BoardNode };
 export type { BackupExportResult, BackupImportResult, DeletePreflight };
@@ -819,6 +851,72 @@ export const ipc = {
     call<CuttingDetail>('cutting_delete', { expectedInstance, id }),
   cuttingRestore: (expectedInstance: string, detail: CuttingDetail) =>
     call<CuttingItem>('cutting_restore', { expectedInstance, detail }),
+
+  projectRegenerateId: (expectedInstance: string) =>
+    call<ProjectInfo>('project_regenerate_id', { expectedInstance }),
+  seriesList: () => call<SeriesSummary[]>('series_list'),
+  seriesOverview: (seriesId: string) => call<SeriesOverview>('series_overview', { seriesId }),
+  seriesCodex: (seriesId: string) => call<SeriesCodexSnapshot>('series_codex', { seriesId }),
+  seriesCodexRead: (seriesId: string, projectId: string, entryId: string) =>
+    call<SeriesCodexDetail>('series_codex_read', { seriesId, projectId, entryId }),
+  seriesTimeline: (seriesId: string) => call<SeriesTimelineSnapshot>('series_timeline', { seriesId }),
+  seriesCreate: (
+    expectedInstance: string | null,
+    title: string,
+    includeOpenBook: boolean,
+    bookNumber: string | null = null,
+  ) =>
+    call<SeriesMutationResult>('series_create', {
+      expectedInstance,
+      title,
+      includeOpenBook,
+      bookNumber,
+    }),
+  seriesRename: (expectedInstance: string | null, seriesId: string, title: string) =>
+    call<SeriesMutationResult>('series_rename', { expectedInstance, seriesId, title }),
+  seriesDelete: (seriesId: string) => call<null>('series_delete', { seriesId }),
+  seriesLinkBook: (
+    expectedInstance: string | null,
+    seriesId: string,
+    bookPath: string,
+    bookNumber: string | null = null,
+  ) =>
+    call<SeriesMutationResult>('series_link_book', {
+      expectedInstance,
+      seriesId,
+      bookPath,
+      bookNumber,
+    }),
+  seriesUnlinkBook: (seriesId: string, projectId: string) =>
+    call<SeriesSummary>('series_unlink_book', { seriesId, projectId }),
+  seriesReorderBooks: (
+    expectedInstance: string | null,
+    seriesId: string,
+    orderedBooks: SeriesReorderEntry[],
+  ) =>
+    call<SeriesMutationResult>('series_reorder_books', {
+      expectedInstance,
+      seriesId,
+      orderedBooks,
+    }),
+  seriesRelocateBook: (
+    seriesId: string,
+    projectId: string,
+    newPath: string,
+    acceptNewId = false,
+  ) =>
+    call<SeriesRelocateResult>('series_relocate_book', {
+      seriesId,
+      projectId,
+      newPath,
+      acceptNewId,
+    }),
+  seriesSyncOpenBookMeta: (expectedInstance: string, seriesId: string) =>
+    call<ProjectInfo>('series_sync_open_book_meta', { expectedInstance, seriesId }),
+  seriesPullCodexEntry: (req: SeriesPullRequest) =>
+    call<SeriesPullResult>('series_pull_codex_entry', { req }),
+  seriesCreateBook: (req: SeriesCreateBookRequest) =>
+    call<SeriesCreateBookResult>('series_create_book', { req }),
 } as const;
 
 export function on<T>(name: string, cb: (payload: T) => void): Promise<UnlistenFn> {

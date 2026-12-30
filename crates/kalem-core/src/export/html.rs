@@ -39,6 +39,7 @@ pub struct Refs {
     target: Target,
     pub by_note: HashMap<u32, Vec<(String, String)>>,
     file: String,
+    book_lang: String,
     images: HashMap<String, (String, u32, u32)>,
 }
 
@@ -48,11 +49,13 @@ impl Refs {
             target,
             by_note: HashMap::new(),
             file: String::new(),
+            book_lang: "en".to_string(),
             images: HashMap::new(),
         }
     }
 
     pub fn with_images(mut self, book: &Book) -> Self {
+        self.book_lang = book.lang.clone();
         for (path, d) in &book.assets {
             let src = match self.target {
                 Target::Html => format!(
@@ -90,6 +93,8 @@ pub fn css(preset: &CompilePreset, page: bool, changes: bool) -> String {
          figure.image {{ margin: 1.5em 0; text-align: center; page-break-inside: avoid; break-inside: avoid; }}\n\
          figure.image img {{ max-width: 100%; height: auto; }}\n\
          figcaption {{ font-size: 0.9em; font-style: italic; margin-top: 0.5em; text-indent: 0; }}\n\
+         ruby {{ ruby-position: over; ruby-align: center; }}\n\
+         rt {{ font-size: 0.55em; line-height: 1; }}\n\
          .notes {{ font-size: 0.9em; }}\n"
     );
     match preset.paragraphs {
@@ -217,6 +222,7 @@ pub fn notes_section(book: &Book, refs: &Refs, _here: &str) -> String {
         s.push_str(&format!("<li id=\"fn-{}\"{kind}>", note.n));
         let mut inner = String::new();
         let mut scratch = Refs::new(refs.target);
+        scratch.book_lang = refs.book_lang.clone();
         scratch.images = refs.images.clone();
         blocks(&note.blocks, "", &mut scratch, &mut inner);
         let back: Vec<String> = refs
@@ -315,6 +321,14 @@ fn inlines(c: &[Inline], notes: &str, refs: &mut Refs, s: &mut String) {
     for i in c {
         match i {
             Inline::Text { v } => s.push_str(&esc(v)),
+            Inline::Ruby { base, reading } => {
+                let (rl, tl) = crate::furigana::html_lang_attrs(base, reading, &refs.book_lang);
+                s.push_str(&format!(
+                    "<ruby{rl}>{}<rp>(</rp><rt{tl}>{}</rt><rp>)</rp></ruby>",
+                    esc(base),
+                    esc(reading)
+                ));
+            }
             Inline::Emph { c } => wrap("em", c, notes, refs, s),
             Inline::Strong { c } => wrap("strong", c, notes, refs, s),
             Inline::Strike { c } => wrap("s", c, notes, refs, s),

@@ -283,6 +283,27 @@ fn inline(s: &str, out: &mut String) {
                 }
                 i += n;
             }
+            '{' => {
+                let lim = (i + 100).min(c.len());
+                let mut tail = String::with_capacity(lim - i);
+                for &ch in &c[i..lim] {
+                    if ch == '\n' || ch == '\r' {
+                        break;
+                    }
+                    tail.push(ch);
+                    if ch == '}' {
+                        break;
+                    }
+                }
+                if let Some(sp) = crate::furigana::parse_at(&tail, 0) {
+                    let base = &tail[sp.base];
+                    out.push_str(base);
+                    i += tail[..sp.to].chars().count();
+                } else {
+                    out.push('{');
+                    i += 1;
+                }
+            }
             ch => {
                 out.push(ch);
                 i += 1;

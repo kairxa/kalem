@@ -33,6 +33,7 @@ mod research;
 mod revision;
 mod scene_ops;
 mod search;
+mod series;
 mod stats;
 mod storyboard;
 mod style;
@@ -112,6 +113,22 @@ commands![
     project::project_open,
     project::project_close,
     project::project_flush,
+    project::project_regenerate_id,
+    series::series_list,
+    series::series_overview,
+    series::series_codex,
+    series::series_codex_read,
+    series::series_timeline,
+    series::series_create,
+    series::series_rename,
+    series::series_delete,
+    series::series_link_book,
+    series::series_unlink_book,
+    series::series_reorder_books,
+    series::series_relocate_book,
+    series::series_sync_open_book_meta,
+    series::series_pull_codex_entry,
+    series::series_create_book,
     backup::project_export_backup,
     backup::project_import_backup,
     project::recent_projects,
@@ -432,6 +449,8 @@ pub struct AppState {
     pub(super) open_gen_atomic: Arc<std::sync::atomic::AtomicU64>,
     pub(super) docx_review: Arc<Mutex<DocxReviewSlot>>,
     pub(super) pdf_preview: Arc<compile::PreviewCoordinator>,
+    pub(super) series_io: Arc<Mutex<()>>,
+    pub(super) series_cache: Arc<Mutex<crate::core::series::scan::ScanCache>>,
     #[cfg(feature = "sync")]
     pub(crate) sync: Arc<crate::sync::worker::Slot>,
     #[cfg(all(test, feature = "sync"))]
@@ -524,6 +543,10 @@ impl AppState {
             rev.session = None;
         }
         self.pdf_preview.bump();
+        self.series_cache
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clear();
     }
 
     pub(super) fn open_gen_now(&self) -> u64 {

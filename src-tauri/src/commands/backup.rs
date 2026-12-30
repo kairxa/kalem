@@ -12,16 +12,20 @@ use super::AppState;
 use super::project::replace_open_with_status;
 
 #[cfg(feature = "sync")]
-enum SyncLookupMode {
+pub(super) enum SyncLookupMode {
     Worker(Arc<crate::sync::worker::Handle>),
     Static(kalem_sync_shell::store::SyncPaths),
 }
 
 #[cfg(not(feature = "sync"))]
-struct SyncLookupMode;
+pub(super) struct SyncLookupMode;
 
 impl SyncLookupMode {
-    fn prepare(app: &AppHandle, state: &AppState, app_dir: &Path) -> Result<Self, IpcError> {
+    pub(super) fn prepare(
+        app: &AppHandle,
+        state: &AppState,
+        app_dir: &Path,
+    ) -> Result<Self, IpcError> {
         #[cfg(feature = "sync")]
         {
             if crate::sync::runtime_available(&app.config().identifier) {
@@ -41,7 +45,7 @@ impl SyncLookupMode {
         }
     }
 
-    fn is_bound(&self, cand: &Path) -> crate::core::Result<bool> {
+    pub(super) fn is_bound(&self, cand: &Path) -> crate::core::Result<bool> {
         #[cfg(feature = "sync")]
         {
             let lookup = match self {

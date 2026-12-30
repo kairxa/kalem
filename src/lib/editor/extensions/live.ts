@@ -50,6 +50,7 @@ const INLINE = new Set([
   'Image',
   'HardBreak',
   'FootnoteReference',
+  'Furigana',
   'CriticInsert',
   'CriticDelete',
   'CriticSubstitute',
@@ -100,6 +101,24 @@ export function revealKey(state: EditorState): string {
 
 function touches(spans: LineSpans, first: number, last: number): boolean {
   return spans.some(([a, b]) => a <= last && b >= first);
+}
+
+class RubyReadingWidget extends WidgetType {
+  constructor(readonly reading: string) {
+    super();
+  }
+  eq(other: RubyReadingWidget): boolean {
+    return other.reading === this.reading;
+  }
+  toDOM(): HTMLElement {
+    const el = document.createElement('rt');
+    el.className = 'cm-ruby-rt';
+    el.textContent = this.reading;
+    return el;
+  }
+  ignoreEvent(): boolean {
+    return false;
+  }
 }
 
 class BulletWidget extends WidgetType {
@@ -241,6 +260,17 @@ function visitBlockquote(ctx: LiveCtx, node: SyntaxNode, rangeFrom: number, rang
 
 const SKIP_NODES = new Set(['FencedCode', 'CodeBlock', 'HTMLBlock', 'CommentBlock']);
 
+function visitFurigana(ctx: LiveCtx, node: SyntaxNode): boolean {
+  if (ctx.state.facet(comicMode) || !ctx.untouched(node)) return false;
+  const marks = childrenNamed(node, 'FuriganaMark');
+  const readingNode = node.getChild('FuriganaReading');
+  if (marks.length < 3 || !readingNode) return false;
+  const reading = ctx.doc.sliceString(readingNode.from, readingNode.to);
+  ctx.hide(marks[0].from, marks[0].to);
+  ctx.push(Decoration.replace({ widget: new RubyReadingWidget(reading), live: 'hide' }).range(marks[1].from, node.to));
+  return false;
+}
+
 function visitInlineLive(ctx: LiveCtx, name: string, node: SyntaxNode): boolean | undefined {
   if (name === 'EmphasisMark' || name === 'StrikethroughMark') {
     if (ctx.untouched(node.parent ?? node)) ctx.hide(node.from, node.to);
@@ -256,6 +286,7 @@ function visitInlineLive(ctx: LiveCtx, name: string, node: SyntaxNode): boolean 
     if (node.parent?.name === 'InlineCode' && ctx.untouched(node.parent)) ctx.hide(node.from, node.to);
     return true;
   }
+  if (name === 'Furigana') return visitFurigana(ctx, node);
   if (name === 'Link') {
     visitLink(ctx, node);
     return true;

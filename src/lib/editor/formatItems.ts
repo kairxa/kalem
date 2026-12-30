@@ -89,6 +89,10 @@ const readAloudEnabled = (): true | { note: string } => {
   if (isMobileOs() || !isActiveLiveProse()) return { note: t('sceneOps.proseOnly') };
   return true;
 };
+const furiganaEnabled = (): true | { note: string } => {
+  if (!isActiveLiveProse()) return { note: t('furigana.proseOnly') };
+  return true;
+};
 
 export const shown = (k: MessageKey | (() => string)): string => (typeof k === 'function' ? k() : t(k));
 export const itemLabel = (item: FormatItem): string => shown(item.text ?? item.label!);
@@ -128,6 +132,17 @@ const BUILT_IN: FormatItem[] = [
   { id: 'codex', menuId: 'create-entry', group: 'insert', label: 'format.codex', keys: 'codex.createKey', aria: ariaKeys('Control+Shift+E'), icon: 'codex', bubble: true, letter: 'e', opens: true, run: openCodexCreate },
   { id: 'comment', group: 'insert', label: 'format.comment', keys: 'format.commentKey', aria: ariaKeys('Control+Alt+M'), glyph: 'comment', bubble: true, letter: 'c', opens: true, run: runComment, enabled: commentEnabled },
   { id: 'footnote', group: 'insert', label: 'format.footnote', keys: 'format.footnoteKey', aria: ariaKeys('Control+Alt+F'), glyph: 'footnote', bubble: true, letter: 'f', opens: true, run: runFootnote, enabled: footnoteEnabled },
+  {
+    id: 'furigana',
+    group: 'insert',
+    label: 'furigana.menuAction',
+    icon: 'furigana',
+    bubble: false,
+    opens: true,
+    run: (view) => formatHooks.furigana(view),
+    enabled: furiganaEnabled,
+    hideWhenOff: true,
+  },
   {
     id: 'image',
     group: 'insert',

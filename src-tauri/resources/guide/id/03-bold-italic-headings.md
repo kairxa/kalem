@@ -8,4 +8,6 @@ Di balik layar, Kalem menyimpan cetak tebal dan miring sebagai tanda teks biasa,
 
 Kalau kamu lebih suka melihat tanda itu di baris yang sedang diedit, buka Pengaturan, masuk ke Umum, cari Tanda format, lalu pilih Tampilkan tanda di bagian yang sedang diedit. Tandanya hanya muncul di sekitar kursormu, lalu tersembunyi lagi begitu kursor berpindah.
 
+Butuh furigana atau bacaan ruby di atas kata? Ketik `{dasar|bacaan}` di adegan prosa mana saja (atau pilih Format › Ruby / Furigana…), klik bacaannya untuk mengubah atau menghapusnya, dan pakai `\{dasar|bacaan}` jika ingin tanda kurung kurawal biasa. Tinjauan editorial DOCX menandai paragraf ruby sebagai catatan saja agar bacaan tidak rusak.
+
 Bagian ini boleh kamu lewati sampai kamu butuh.

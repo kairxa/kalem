@@ -207,7 +207,7 @@
     if (!turned) return [];
     const view = editorView();
     if (!view) return [];
-    const wanted = ['move-to-cuttings', 'copy-to-cuttings', 'quote-card'];
+    const wanted = ['furigana', 'move-to-cuttings', 'copy-to-cuttings', 'quote-card'];
     return wanted
       .map((id) => formatItems().find((i) => i.id === id))
       .filter((item): item is NonNullable<typeof item> => Boolean(item && (!item.enabled || item.enabled(view.state) === true)));

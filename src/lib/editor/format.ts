@@ -21,11 +21,14 @@ import {
   type InlineKind,
   type Target,
 } from './formatCore';
+import { checkRubyFlank, widenOutsideFurigana, type LineOp } from './formatRuby';
+import { t } from '../i18n';
+import { ui } from '../stores/ui.svelte';
 import { pendingField, pendingKinds, setPending, toggled, type Pending } from './pendingFormats';
 
 export { contentStart, INLINE, INLINE_ORDER, wordAt, type ActiveFormats, type HeadingLevel, type InlineKind };
 
-const MARK_NODES = new Set(['EmphasisMark', 'StrikethroughMark', 'CodeMark', 'LinkMark', 'LinkTitle', 'LinkLabel', 'HardBreak']);
+const MARK_NODES = new Set(['EmphasisMark', 'StrikethroughMark', 'CodeMark', 'LinkMark', 'LinkTitle', 'LinkLabel', 'HardBreak', 'FuriganaMark', 'FuriganaReading']);
 
 interface Span {
   from: number;
@@ -141,35 +144,74 @@ function fullyMarked(state: EditorState, kind: InlineKind, from: number, to: num
   return text.every((p) => spans.some((s) => s.open.to <= p && p < s.close.from));
 }
 
-function applyInline(state: EditorState, edits: Edits, kind: InlineKind, from: number, to: number): void {
+function applyInline(state: EditorState, edits: Edits, kind: InlineKind, from: number, to: number): boolean {
+  const widened = widenOutsideFurigana(state, from, to);
+  from = widened.from;
+  to = widened.to;
   const spans = spansOf(state, kind, from, to);
   const mark = INLINE[kind].mark;
   let open = from;
   let close = to;
   for (const s of spans) {
-    edits.del(s.open);
-    edits.del(s.close);
     if (s.from < open) open = s.from;
     if (s.to > close) close = s.to;
   }
+  const ops: LineOp[] = [];
+  for (const s of spans) {
+    ops.push({ from: s.open.from, to: s.open.to, insert: '' });
+    ops.push({ from: s.close.from, to: s.close.to, insert: '' });
+  }
+  ops.push({ from: open, to: open, insert: mark });
+  ops.push({ from: close, to: close, insert: mark });
+  if (!checkRubyFlank(state, kind, open, ops, [{ from: open, to: close }])) {
+    return false;
+  }
+  for (const s of spans) {
+    edits.del(s.open);
+    edits.del(s.close);
+  }
   edits.ins(open, mark);
   edits.ins(close, mark);
+  return true;
 }
 
-function removeInline(state: EditorState, edits: Edits, kind: InlineKind, from: number, to: number): void {
+function removeInline(state: EditorState, edits: Edits, kind: InlineKind, from: number, to: number): boolean {
+  const widened = widenOutsideFurigana(state, from, to);
+  from = widened.from;
+  to = widened.to;
+  const ops: LineOp[] = [];
+  const mustCover: { from: number; to: number }[] = [];
+  const pendingDels: { from: number; to: number }[] = [];
+  const pendingIns: { at: number; text: string }[] = [];
   for (const s of spansOf(state, kind, from, to)) {
     if (s.close.from <= from || s.open.to >= to) continue;
     if (hasText(state, s.open.to, Math.min(from, s.close.from))) {
       let end = from;
       while (end > s.open.to && isSpace(state.sliceDoc(end - 1, end))) end--;
-      edits.ins(end, s.mark);
-    } else edits.del(s.open);
+      pendingIns.push({ at: end, text: s.mark });
+      ops.push({ from: end, to: end, insert: s.mark });
+      mustCover.push({ from: s.open.to, to: end });
+    } else {
+      pendingDels.push(s.open);
+      ops.push({ from: s.open.from, to: s.open.to, insert: '' });
+    }
     if (hasText(state, Math.max(to, s.open.to), s.close.from)) {
       let start = to;
       while (start < s.close.from && isSpace(state.sliceDoc(start, start + 1))) start++;
-      edits.ins(start, s.mark);
-    } else edits.del(s.close);
+      pendingIns.push({ at: start, text: s.mark });
+      ops.push({ from: start, to: start, insert: s.mark });
+      mustCover.push({ from: start, to: s.close.from });
+    } else {
+      pendingDels.push(s.close);
+      ops.push({ from: s.close.from, to: s.close.to, insert: '' });
+    }
   }
+  if (!checkRubyFlank(state, kind, from, ops, mustCover)) {
+    return false;
+  }
+  for (const d of pendingDels) edits.del(d);
+  for (const ins of pendingIns) edits.ins(ins.at, ins.text);
+  return true;
 }
 
 function emptyPairAt(state: EditorState, kind: InlineKind, pos: number): boolean {
@@ -224,6 +266,8 @@ function toggleInline(kind: InlineKind) {
     }
     const edits = new Edits(state);
     const mark = INLINE[kind].mark;
+    let refusedRubyFlank = false;
+    let anyApplied = false;
     state.selection.ranges.forEach((r, i) => {
       if (r.empty) {
         const pos = r.head;
@@ -231,21 +275,43 @@ function toggleInline(kind: InlineKind) {
         if (span) {
           edits.del(span.open);
           edits.del(span.close);
+          anyApplied = true;
         } else if (emptyPairAt(state, kind, pos)) {
           edits.del({ from: pos - mark.length, to: pos + mark.length });
+          anyApplied = true;
         } else {
           const word = wordAt(state, pos);
           if (word && word.from < pos && pos < word.to) {
-            applyInline(state, edits, kind, word.from, word.to);
-            edits.assoc.set(i, -1);
+            if (applyInline(state, edits, kind, word.from, word.to)) {
+              edits.assoc.set(i, -1);
+              anyApplied = true;
+            } else {
+              refusedRubyFlank = true;
+            }
           }
         }
         return;
       }
       const segs = segments(state, r.from, r.to);
       const on = segs.length > 0 && segs.every((s) => fullyMarked(state, kind, s.from, s.to));
-      for (const s of segs) (on ? removeInline : applyInline)(state, edits, kind, s.from, s.to);
+      for (const s of segs) {
+        if (on) {
+          if (removeInline(state, edits, kind, s.from, s.to)) {
+            anyApplied = true;
+          } else {
+            refusedRubyFlank = true;
+          }
+        } else if (applyInline(state, edits, kind, s.from, s.to)) {
+          anyApplied = true;
+        } else {
+          refusedRubyFlank = true;
+        }
+      }
     });
+    if (refusedRubyFlank && !anyApplied) {
+      ui.toast(t('furigana.formatFlankingRefused'), 'info', { key: 'furigana-format' });
+      return false;
+    }
     return commit(view, kind, edits);
   };
 }

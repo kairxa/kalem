@@ -2,6 +2,7 @@ pub mod md;
 pub mod opc;
 pub mod parse;
 mod parts;
+mod ruby;
 pub mod xml;
 pub mod zip;
 
@@ -113,6 +114,15 @@ pub enum DocxInline {
         strike: bool,
         underline: bool,
         code: bool,
+        rev: Option<Arc<DocxRevMeta>>,
+    },
+    Ruby {
+        base: String,
+        reading: String,
+        bold: bool,
+        italic: bool,
+        strike: bool,
+        underline: bool,
         rev: Option<Arc<DocxRevMeta>>,
     },
     LineBreak {

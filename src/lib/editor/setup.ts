@@ -13,6 +13,7 @@ import { imageDocId, imageSyncEffect, images } from './extensions/images';
 import { COMIC_MODE_OFF, COMIC_MODE_ON, NO_PARAGRAPHS, pinnedRoughsField } from './extensions/comicMode';
 import { markdownHighlight } from './extensions/highlight';
 import { liveStyling, type MarksMode } from './extensions/live';
+import { rubyWrap } from './extensions/rubyWrap';
 import { deskMargins, focusMargins } from './extensions/margins';
 import { dashInput } from './extensions/dashes';
 import { quoteInput } from './extensions/quotes';
@@ -488,6 +489,7 @@ export function editorExtensions(opts: EditorOptions = {}): Extension[] {
     compartments.typewriter.of(editorMode.typewriter ? typewriterExt : NO_TYPEWRITER),
     compartments.paragraphs.of(paragraphsFor[editorMode.paragraphs]),
     compartments.codex.of(editorMode.codex),
+    rubyWrap,
     compartments.marks.of(marksFor[editorMode.marks]),
     compartments.critic.of(criticLayer),
     compartments.footnote.of(footnoteLayer),

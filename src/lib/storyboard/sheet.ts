@@ -1,4 +1,5 @@
 import type { PageBlock, ScriptLine, StoryboardDoc } from './ast';
+import { stripToBase } from '../editor/dialect/furigana';
 import type { SpreadLayout } from './engine';
 import { trimAsciiWs, trimEndAsciiWs } from './mask';
 import type { SheetMode } from '../ipc/types/SheetMode';
@@ -199,7 +200,7 @@ function stripDelimPair(input: string, delim: string, requireWordEdge: boolean):
 }
 
 export function stripLetteringMarkup(input: string): string {
-  let s = stripInlineCode(stripMarkdownLinks(stripFootnotes(resolveCriticInline(stripHtmlComments(input)))));
+  let s = stripToBase(stripInlineCode(stripMarkdownLinks(stripFootnotes(resolveCriticInline(stripHtmlComments(input))))));
   s = stripDelimPair(s, '***', false);
   s = stripDelimPair(s, '___', true);
   s = stripDelimPair(s, '**', false);

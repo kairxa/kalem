@@ -1320,5 +1320,53 @@
     "where": "Nama bab di atas judul adegan · Menu folder Daftar Isi › Baca bab"
    }
   }
+ },
+ {
+  "slug": "series-codex",
+  "topic": 5,
+  "en": {
+   "q": "How do I link books into a series and share Codex entries?",
+   "a": "Open Series from the book title menu (or Quick Switcher) to create a series and link separate Kalem book folders on this device. Links stay on this device, each book syncs and backs up on its own (a backup excludes sibling books), copying an entry is one-time rather than live, and closed books are never modified. Once linked, open Codex › Series Codex to compare entries across books, see Differs or Same name badges, pull chosen fields into the open book with an automatic History checkpoint, or switch to Series Timeline.",
+   "where": "Book title menu › Series… · Codex › Series Codex",
+   "keys": "",
+   "android": {
+    "a": "Open Series from the top bar in Contents to create a series and link your books on this device. Links stay on this device, each book syncs and backs up separately (backups exclude sibling books), copying is one-time, and closed books are never modified. Open Codex › Series Codex to compare entries, pull chosen fields into the open book, or browse Series Timeline.",
+    "where": "Contents top bar › Series · Codex › Series Codex"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menautkan buku ke dalam seri dan berbagi entri Kodeks?",
+   "a": "Buka Seri dari menu judul buku (atau Pengalih Cepat) untuk membuat seri dan menautkan folder buku Kalem terpisah di perangkat ini. Tautan hanya tersimpan di perangkat ini, tiap buku disinkronkan dan dicadangkan sendiri-sendiri (cadangan tidak menyertakan buku lain), penyalinan entri bersifat satu kali bukan sinkronisasi langsung, dan buku yang tertutup tidak pernah diubah. Setelah tertaut, buka Kodeks › Kodeks seri untuk membandingkan entri antarbuku, melihat lencana Berbeda antarbuku atau Nama sama, menyalin bagian terpilih ke buku terbuka dengan titik simpan Riwayat otomatis, atau membuka Lini masa seri.",
+   "where": "Menu judul buku › Seri… · Kodeks › Kodeks seri",
+   "keys": "",
+   "android": {
+    "a": "Buka Seri dari bilah atas Daftar Isi untuk membuat seri dan menautkan buku-bukumu di perangkat ini. Tautan tetap di perangkat ini, tiap buku disinkronkan dan dicadangkan sendiri-sendiri (cadangan tidak menyertakan buku lain), penyalinan bersifat satu kali, dan buku tertutup tidak pernah diubah. Buka Kodeks › Kodeks seri untuk membandingkan entri, menyalin bagian terpilih ke buku terbuka, atau melihat Lini masa seri.",
+    "where": "Bilah atas Daftar Isi › Seri · Kodeks › Kodeks seri"
+   }
+  }
+ },
+ {
+  "slug": "furigana-ruby",
+  "topic": 9,
+  "en": {
+   "q": "How do I add furigana or ruby readings above words?",
+   "a": "In any prose scene, type {base|reading} directly (for example {漢字|かんじ}) or select text and choose Format › Ruby / Furigana… to open the editor popover. Click any reading to edit or remove it. Use \\{base|reading} when you need literal braces. Word counts, Codex links, and search match the base text; HTML, EPUB, DOCX, PDF, Web Copy, and Publish preserve ruby readings (PDF uses your system CJK fonts when available). Editorial DOCX review marks paragraphs containing ruby as advisory-only so review never corrupts readings. Vertical writing and bundled CJK fonts are not included.",
+   "where": "Format › Ruby / Furigana… · type {base|reading}",
+   "keys": "",
+   "android": {
+    "a": "In any prose scene, type {base|reading} directly or select text and choose Ruby / Furigana… from the bottom format bar. Tap any reading to edit or remove it. Use \\{base|reading} for literal braces. Word counts, Codex links, and search match the base text; editorial DOCX review treats ruby paragraphs as advisory-only.",
+    "where": "Format bar › Ruby / Furigana… · type {base|reading}"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menambahkan furigana atau bacaan ruby di atas kata?",
+   "a": "Di adegan prosa mana saja, ketik {dasar|bacaan} secara langsung (misalnya {漢字|かんじ}) atau pilih teks lalu pilih Format › Ruby / Furigana… untuk membuka panel sunting. Klik bacaan mana saja untuk mengubah atau menghapusnya. Gunakan \\{dasar|bacaan} jika kamu membutuhkan tanda kurung kurawal biasa. Hitungan kata, tautan Kodeks, dan pencarian mencocokkan teks dasar; HTML, EPUB, DOCX, PDF, Salinan Web, dan Publikasi mempertahankan ruby (PDF memakai font CJK sistem jika tersedia). Tinjauan editorial DOCX menandai paragraf yang memuat ruby sebagai catatan saja agar bacaan tidak rusak. Teks vertikal dan font CJK bawaan belum didukung.",
+   "where": "Format › Ruby / Furigana… · ketik {dasar|bacaan}",
+   "keys": "",
+   "android": {
+    "a": "Di adegan prosa mana saja, ketik {dasar|bacaan} langsung atau pilih teks lalu pilih Ruby / Furigana… dari bilah format bawah. Ketuk bacaan untuk mengubah atau menghapusnya. Gunakan \\{dasar|bacaan} untuk kurung kurawal biasa. Hitungan kata, tautan Kodeks, dan pencarian mencocokkan teks dasar; tinjauan editorial DOCX menandai paragraf ruby sebagai catatan saja.",
+    "where": "Bilah format › Ruby / Furigana… · ketik {dasar|bacaan}"
+   }
+  }
  }
 ]

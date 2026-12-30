@@ -87,14 +87,14 @@ pub(super) enum EventSource {
 static NEXT_OPEN: AtomicU64 = AtomicU64::new(1);
 
 pub struct Inner {
-    open: crate::model::ProjectOpenContext,
+    pub(crate) open: crate::model::ProjectOpenContext,
     #[cfg(feature = "sync")]
     warning_key: Option<String>,
     conflicts_active: bool,
     conflict_sequence: u32,
     guarded_conflicts: std::collections::HashSet<String>,
-    disk: Disk,
-    config: ProjectFile,
+    pub(crate) disk: Disk,
+    pub(crate) config: ProjectFile,
     pub(crate) store: DocStore,
     stale: bool,
     // adr:e4-2a-shared-handle
@@ -104,7 +104,7 @@ pub struct Inner {
     session: Session,
     device: Option<String>,
     conflicts_on_open: Vec<String>,
-    codex: codex::CodexState,
+    pub(crate) codex: codex::CodexState,
     asset_probes: assets::ProbeCache,
     sketch_underlays: assets::SketchUnderlayCache,
     revisions: revision::RevisionCache,
@@ -575,39 +575,7 @@ fn parse_config(disk: &Disk, raw: &[u8]) -> Result<ProjectFile> {
 }
 
 impl Inner {
-    fn snapshot(&self) -> ProjectSnapshot {
-        let root = &self.disk.root;
-        let title = if self.config.title.trim().is_empty() {
-            root.file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        } else {
-            self.config.title.clone()
-        };
-        ProjectSnapshot {
-            open: Some(self.open.clone()),
-            project: ProjectInfo {
-                id: self.config.id.clone(),
-                title,
-                format: self.config.format,
-                root: root.to_string_lossy().into_owned(),
-                lang: self.config.lang.clone(),
-                targets: self.config.targets(),
-                labels: self.config.label_defs(),
-                statuses: self.config.status_defs(),
-                fields: self.config.field_defs(),
-                plotlines: self.config.plotline_defs(),
-                logline: plot::text_entry(&self.config, "logline"),
-                synopsis: plot::text_entry(&self.config, "synopsis"),
-                plot: plot::plot_config(&self.config),
-                codex_kinds: self.custom_kinds(),
-                storyboard: crate::storyboard::config::read(&self.config),
-            },
-            tree: self.store.tree(),
-        }
-    }
-
-    pub(super) fn custom_kinds(&self) -> Vec<crate::model::CodexKindDef> {
+    pub(crate) fn custom_kinds(&self) -> Vec<crate::model::CodexKindDef> {
         let dirs: Vec<String> = self
             .store
             .nodes
@@ -618,7 +586,7 @@ impl Inner {
         crate::codex::kinds::resolve(&self.config.codex_kind_defs(), &dirs)
     }
 
-    fn rescan(&mut self) -> Option<DocStore> {
+    pub(crate) fn rescan(&mut self) -> Option<DocStore> {
         #[cfg(feature = "sync")]
         self.disk.react_begin();
         let out = self.rescan_inner();

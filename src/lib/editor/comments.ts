@@ -27,7 +27,7 @@ export type AddCommentResult = { id: string } | { existing: string } | { refused
 const BLOCKS = /^(Paragraph|ATXHeading\d|SetextHeading\d|FootnoteDefinition|TableCell)$/;
 const VERBATIM_BLOCKS = new Set(['FencedCode', 'CodeBlock', 'HTMLBlock', 'CommentBlock']);
 const VERBATIM_INLINE = new Set(['InlineCode', 'Comment', 'HTMLTag', 'URL', 'LinkTitle', 'Autolink']);
-const WHOLE = new Set(['Emphasis', 'StrongEmphasis', 'Strikethrough', 'InlineCode', 'Link', 'Autolink', 'Image', 'FootnoteReference', 'Superscript', 'Subscript', 'HTMLTag', 'Comment']);
+const WHOLE = new Set(['Emphasis', 'StrongEmphasis', 'Strikethrough', 'InlineCode', 'Link', 'Autolink', 'Image', 'FootnoteReference', 'Furigana', 'Superscript', 'Subscript', 'HTMLTag', 'Comment']);
 
 const isSpace = (c: string) => c === ' ' || c === '\t' || c === '\n' || c === '\r';
 

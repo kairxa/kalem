@@ -215,6 +215,13 @@
   </div>
 
   <p class="sum" id="{uid}-sum" data-testid="search-summary" aria-live="polite">{search.summary}</p>
+  {#if results?.skipped_ruby_boundary}
+    <p class="err" role="status" data-testid="search-ruby-skipped">
+      {t(results.skipped_ruby_boundary === 1 ? 'furigana.replacePreviewSkipped1' : 'furigana.replacePreviewSkipped', {
+        n: formatNumber(results.skipped_ruby_boundary),
+      })}
+    </p>
+  {/if}
 
   {#if showReplace || search.undo}
     <div class="acts" class:confirming={showReplace && search.confirming}>

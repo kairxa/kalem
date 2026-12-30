@@ -399,6 +399,11 @@ pub fn validate_split_offset(body: &str, split_byte: usize) -> Result<()> {
             return Err(Error::Invalid("split_inside_markup".into()));
         }
     }
+    for sp in crate::furigana::spans(body) {
+        if sp.from < split_byte && split_byte < sp.to {
+            return Err(Error::Invalid("split_inside_markup".into()));
+        }
+    }
 
     let masked = mask_critic_excluded(body);
     let starts = line_starts(&masked);

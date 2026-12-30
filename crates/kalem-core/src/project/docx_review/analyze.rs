@@ -1,25 +1,22 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
-use super::align::{
-    ParaAlign, align_base_to_returned_smart, align_slices_to_map, extract_para_comments,
-    norm_para_key,
-};
+use super::align::{ParaAlign, align_base_to_returned_smart, extract_para_comments, norm_para_key};
 use super::fallback::{
-    finish_scene, first_rev_author, first_rev_date, is_consecutive_clean_live_pair,
-    is_whole_para_rev, live_is_reversible, para_has_non_baseline_revs, push_conflict_card,
-    push_footnote_advisories, tail_chars, whole_para_move_meta,
+    build_block_maps, enforce_ruby_advisory, finish_scene, first_rev_author, first_rev_date,
+    is_consecutive_clean_live_pair, is_whole_para_rev, para_has_non_baseline_revs, para_has_ruby,
+    push_conflict_card, push_footnote_advisories, tail_chars, whole_para_move_meta,
 };
 use super::hunks::{
     apply_tracked_preview_mapped, collect_word_diff_hunks, extract_tracked_runs,
     extract_untracked_hunks, map_residual_range_to_base, snippet_after, snippet_before,
 };
 use super::{
-    CommentTarget, LiveSceneSnap, MAX_REVIEW_HUNKS, PER_SCENE_DIFF_BUDGET, SessionBlockMap,
-    SessionChange, SessionChangeOp, SessionScene,
+    CommentTarget, LiveSceneSnap, MAX_REVIEW_HUNKS, PER_SCENE_DIFF_BUDGET, SessionChange,
+    SessionChangeOp, SessionScene,
 };
 use crate::Result;
-use crate::export::docx_manifest::{DocxManifestScene, parse_md_top_blocks};
+use crate::export::docx_manifest::DocxManifestScene;
 use crate::model::{
     DocxApplyMode, DocxChangeItem, DocxChangeKind, DocxReviewScene, DocxSceneMatch,
 };
@@ -41,57 +38,9 @@ pub(super) fn analyze_manifest_scene(
 ) -> Result<(DocxReviewScene, SessionScene)> {
     let scene_deadline = deadline.min(Instant::now() + PER_SCENE_DIFF_BUDGET);
     let live_changed = live.body != ms.base_body;
-    let live_md_blocks = parse_md_top_blocks(&live.body);
-
     let base_norm_owned: Vec<String> = ms.blocks.iter().map(|b| norm_para_key(&b.text)).collect();
     let base_norm_refs: Vec<&str> = base_norm_owned.iter().map(String::as_str).collect();
-
-    let live_raw_slices: Vec<&str> = live_md_blocks
-        .iter()
-        .map(|lb| live.body.get(lb.range.0..lb.range.1).unwrap_or_default())
-        .collect();
-    let live_norm_owned: Vec<String> = live_raw_slices.iter().map(|s| norm_para_key(s)).collect();
-    let live_norm_refs: Vec<&str> = live_norm_owned.iter().map(String::as_str).collect();
-
-    let base_to_live = if live_changed {
-        align_slices_to_map(&base_norm_refs, &live_norm_refs, scene_deadline)
-    } else {
-        (0..ms.blocks.len()).map(|i| Some((i, false))).collect()
-    };
-
-    let mut block_maps: Vec<SessionBlockMap> = Vec::with_capacity(ms.blocks.len());
-    for (idx, mb) in ms.blocks.iter().enumerate() {
-        let (live_block_index, live_range, live_text, ambiguous_live) = if !live_changed {
-            let txt = mb
-                .md_byte_range
-                .and_then(|(s, e)| live.body.get(s..e))
-                .unwrap_or(&mb.text)
-                .to_string();
-            (Some(idx), mb.md_byte_range, txt, false)
-        } else if let Some((li, amb)) = base_to_live.get(idx).copied().flatten()
-            && let Some(lb) = live_md_blocks.get(li)
-        {
-            let txt = live
-                .body
-                .get(lb.range.0..lb.range.1)
-                .unwrap_or_default()
-                .to_string();
-            (Some(li), Some(lb.range), txt, amb)
-        } else {
-            (None, None, String::new(), true)
-        };
-        let exact_raw = live_range
-            .and_then(|(s, e)| live.body.get(s..e))
-            .is_some_and(|raw| raw == mb.text);
-        let live_rev = exact_raw || (!live_text.is_empty() && live_is_reversible(&live_text));
-        block_maps.push(SessionBlockMap {
-            live_block_index,
-            live_range,
-            live_text,
-            base_text: mb.text.clone(),
-            reversible_prose: mb.reversible_prose && !ambiguous_live && live_rev,
-        });
-    }
+    let block_maps = build_block_maps(ms, live, &base_norm_refs, live_changed, scene_deadline);
 
     let can_apply_direct = match_kind == DocxSceneMatch::Anchored && !project_mismatch;
     let default_mode = if can_apply_direct && !live_changed {
@@ -198,6 +147,19 @@ pub(super) fn analyze_manifest_scene(
                 }
                 let para = paras[r_idx];
                 let bm = &block_maps[b_idx];
+                let para_ui_start = ui_changes.len();
+                let mut is_ruby = para_has_ruby(Some(para), &bm.live_text, &bm.base_text);
+                if let Some(ppr) = &para.ppr_rev
+                    && r_idx + 1 < paras.len()
+                {
+                    if ppr.kind == DocxRevKind::Insert {
+                        is_ruby |= para_has_ruby(Some(paras[r_idx + 1]), "", "");
+                    } else if ppr.kind == DocxRevKind::Delete && b_idx + 1 < block_maps.len() {
+                        let nb = &block_maps[b_idx + 1];
+                        is_ruby |=
+                            para_has_ruby(Some(paras[r_idx + 1]), &nb.live_text, &nb.base_text);
+                    }
+                }
                 let live_deleted = bm.live_range.is_none();
                 let lossy = !bm.reversible_prose || para.from_table || ambiguous;
                 let lossy_reason = if para.from_table || ambiguous {
@@ -254,8 +216,8 @@ pub(super) fn analyze_manifest_scene(
                             editor_text,
                             first_rev_author(para),
                             first_rev_date(para),
-                            lossy || live_deleted,
-                            live_deleted,
+                            lossy || live_deleted || is_ruby,
+                            live_deleted || is_ruby,
                             &mut remaining_hunks,
                             budget,
                             &mut next_id,
@@ -264,6 +226,9 @@ pub(super) fn analyze_manifest_scene(
                             &mut valid_ids,
                         )?;
                         has_conflicts = true;
+                    }
+                    if is_ruby {
+                        enforce_ruby_advisory(para_ui_start, &mut ui_changes, &mut sess_changes);
                     }
                     continue;
                 }
@@ -325,6 +290,13 @@ pub(super) fn analyze_manifest_scene(
                                 },
                             },
                         );
+                        if is_ruby {
+                            enforce_ruby_advisory(
+                                para_ui_start,
+                                &mut ui_changes,
+                                &mut sess_changes,
+                            );
+                        }
                         continue;
                     }
                     if is_whole_para_rev(para, DocxRevKind::Delete) {
@@ -373,6 +345,13 @@ pub(super) fn analyze_manifest_scene(
                                 op: SessionChangeOp::ParagraphDelete { para_idx: b_idx },
                             },
                         );
+                        if is_ruby {
+                            enforce_ruby_advisory(
+                                para_ui_start,
+                                &mut ui_changes,
+                                &mut sess_changes,
+                            );
+                        }
                         continue;
                     }
                 }
@@ -457,6 +436,13 @@ pub(super) fn analyze_manifest_scene(
                                     },
                                 },
                             );
+                            if is_ruby {
+                                enforce_ruby_advisory(
+                                    para_ui_start,
+                                    &mut ui_changes,
+                                    &mut sess_changes,
+                                );
+                            }
                             continue;
                         }
                         DocxRevKind::Delete
@@ -523,6 +509,13 @@ pub(super) fn analyze_manifest_scene(
                                     &mut sess_changes,
                                     &mut valid_ids,
                                 )?;
+                                if is_ruby {
+                                    enforce_ruby_advisory(
+                                        para_ui_start,
+                                        &mut ui_changes,
+                                        &mut sess_changes,
+                                    );
+                                }
                                 continue;
                             }
                             let merge_lossy = lossy || !next_bm.reversible_prose;
@@ -577,6 +570,13 @@ pub(super) fn analyze_manifest_scene(
                                     },
                                 },
                             );
+                            if is_ruby {
+                                enforce_ruby_advisory(
+                                    para_ui_start,
+                                    &mut ui_changes,
+                                    &mut sess_changes,
+                                );
+                            }
                             continue;
                         }
                         _ => {}
@@ -724,6 +724,9 @@ pub(super) fn analyze_manifest_scene(
                         }
                     }
                 }
+                if is_ruby {
+                    enforce_ruby_advisory(para_ui_start, &mut ui_changes, &mut sess_changes);
+                }
             }
             ParaAlign::Insert {
                 after_base,
@@ -737,6 +740,8 @@ pub(super) fn analyze_manifest_scene(
                     continue;
                 }
                 let para = paras[r_idx];
+                let para_ui_start = ui_changes.len();
+                let is_ruby = para_has_ruby(Some(para), text, "");
                 let anchor_deleted = after_base
                     .and_then(|bi| block_maps.get(bi))
                     .is_some_and(|b| b.live_range.is_none());
@@ -826,6 +831,9 @@ pub(super) fn analyze_manifest_scene(
                             &mut valid_ids,
                         )?;
                     }
+                    if is_ruby {
+                        enforce_ruby_advisory(para_ui_start, &mut ui_changes, &mut sess_changes);
+                    }
                     continue;
                 }
 
@@ -909,75 +917,31 @@ pub(super) fn analyze_manifest_scene(
                         &mut valid_ids,
                     )?;
                 }
+                if is_ruby {
+                    enforce_ruby_advisory(para_ui_start, &mut ui_changes, &mut sess_changes);
+                }
             }
             ParaAlign::Delete { base: b_idx } => {
                 if skip_base.contains(&b_idx) {
                     continue;
                 }
                 let bm = &block_maps[b_idx];
-                if bm.base_text.trim().is_empty() {
-                    continue;
-                }
-                let live_deleted = bm.live_range.is_none();
-                let para_live_changed =
-                    live_deleted || (live_changed && bm.live_text.trim() != bm.base_text.trim());
-                let lossy = !bm.reversible_prose;
-                budget.charge(bm.base_text.len() + 64)?;
-                let (cid, doc_order) = next_id();
-                remaining_hunks = remaining_hunks.saturating_sub(1);
-                let advisory = live_deleted;
-                let default_included = !advisory
-                    && can_apply_direct
-                    && default_mode == DocxApplyMode::ApplyDirect
-                    && !lossy
-                    && !para_live_changed;
-                ui_changes.push(DocxChangeItem {
-                    id: cid.clone(),
-                    kind: DocxChangeKind::ParagraphDelete,
-                    author: None,
-                    date: None,
-                    before: Some(bm.base_text.clone()),
-                    after: None,
-                    base: para_live_changed.then(|| bm.base_text.clone()),
-                    live: para_live_changed.then(|| bm.live_text.clone()),
-                    context_before: String::new(),
-                    context_after: String::new(),
-                    replies: Vec::new(),
-                    move_group: None,
-                    move_peer_scene_id: None,
-                    move_peer_scene_title: None,
-                    lossy,
-                    structural: true,
-                    advisory_only: advisory,
-                    default_included,
-                    reason: Some(if live_deleted {
-                        "paragraph_deleted_locally".into()
-                    } else if para_live_changed {
-                        "conflict_both_edited".into()
-                    } else if lossy {
-                        "lossy_complex_markdown".into()
-                    } else {
-                        "direct_only".into()
-                    }),
-                });
-                valid_ids.insert(cid.clone());
-                sess_changes.insert(
-                    cid.clone(),
-                    SessionChange {
-                        id: cid,
-                        doc_order,
-                        kind: DocxChangeKind::ParagraphDelete,
-                        lossy,
-                        structural: true,
-                        advisory_only: advisory,
-                        move_group: None,
-                        op: if advisory {
-                            SessionChangeOp::Advisory
-                        } else {
-                            SessionChangeOp::ParagraphDelete { para_idx: b_idx }
-                        },
-                    },
-                );
+                super::hunks::push_deleted_paragraph(
+                    b_idx,
+                    &bm.base_text,
+                    &bm.live_text,
+                    bm.live_range.is_none(),
+                    bm.reversible_prose,
+                    live_changed,
+                    can_apply_direct,
+                    default_mode,
+                    &mut remaining_hunks,
+                    budget,
+                    &mut next_id,
+                    &mut ui_changes,
+                    &mut sess_changes,
+                    &mut valid_ids,
+                )?;
             }
         }
     }

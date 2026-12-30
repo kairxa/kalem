@@ -11,6 +11,7 @@ export const formatHooks: {
   saveCutting: (mode: 'move' | 'copy') => boolean;
   splitScene: () => boolean;
   readAloudFromHere: () => boolean;
+  furigana: (view: EditorView) => boolean;
 } = {
   link: () => false,
   menu: () => false,
@@ -20,6 +21,7 @@ export const formatHooks: {
   saveCutting: () => false,
   splitScene: () => false,
   readAloudFromHere: () => false,
+  furigana: () => false,
 };
 
 export const formatKeymap: readonly KeyBinding[] = [

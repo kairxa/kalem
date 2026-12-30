@@ -26,6 +26,8 @@ const MARK_NODES = new Set([
   'Comment',
   'CommentBlock',
   'HTMLTag',
+  'FuriganaMark',
+  'FuriganaReading',
 ]);
 
 const NAMED_ENTITIES: Readonly<Record<string, string>> = {

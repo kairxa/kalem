@@ -28,6 +28,46 @@ fn recent_store() -> String {
 }
 
 #[tauri::command]
+pub async fn project_regenerate_id(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    expected_instance: String,
+) -> Result<crate::core::model::ProjectInfo, IpcError> {
+    let app_dir = app.path().app_data_dir().map_err(|e| IpcError {
+        kind: ErrorKind::Io,
+        message: format!("the app data folder is unknown: {e}"),
+    })?;
+    let sync_mode = super::backup::SyncLookupMode::prepare(&app, &state, &app_dir)?;
+    let mut guard = state.lock();
+    let proj = guard.as_mut().ok_or_else(|| IpcError {
+        kind: ErrorKind::Invalid,
+        message: "no open project".into(),
+    })?;
+    let snap = proj.snapshot()?;
+    let root = PathBuf::from(&snap.project.root);
+    match sync_mode.is_bound(&root) {
+        Ok(false) => {}
+        Ok(true) | Err(_) => {
+            return Err(IpcError {
+                kind: ErrorKind::Invalid,
+                message: "sync_bound_regenerate_refused".into(),
+            });
+        }
+    }
+    let info = proj.project_regenerate_id(&expected_instance)?;
+    if let Some(rr) = repos_root(&app) {
+        proj.set_history(history_config(rr));
+    }
+    state.bump_open_gen_and_clear_storyboard(None);
+    state
+        .series_cache
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .clear();
+    Ok(info)
+}
+
+#[tauri::command]
 pub async fn project_create(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -524,7 +564,7 @@ pub(crate) fn repos_root(app: &AppHandle) -> Option<PathBuf> {
     })
 }
 
-fn history_config(repos_root: PathBuf) -> HistoryConfig {
+pub(super) fn history_config(repos_root: PathBuf) -> HistoryConfig {
     let secs = |name: &str| {
         std::env::var(name)
             .ok()

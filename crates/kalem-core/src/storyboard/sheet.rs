@@ -16,6 +16,7 @@ pub enum SheetMode {
 pub fn strip_lettering_markup(input: &str) -> String {
     let mut s = strip_html_comments(input);
     s = resolve_critic_inline(&s);
+    s = crate::furigana::strip_to_base(&s);
     s = strip_footnotes(&s);
     s = strip_markdown_links(&s);
     s = strip_inline_code(&s);

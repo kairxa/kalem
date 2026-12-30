@@ -2,12 +2,14 @@ mod codex;
 mod editorial;
 mod output;
 mod scene_ops;
+mod series;
 mod storyboard;
 
 pub use codex::*;
 pub use editorial::*;
 pub use output::*;
 pub use scene_ops::*;
+pub use series::*;
 pub use storyboard::*;
 
 use std::collections::BTreeMap;
@@ -175,6 +177,15 @@ pub struct ProjectInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub storyboard: Option<StoryboardDefaults>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub series: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub series_number: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub series_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -568,6 +579,7 @@ pub enum CheckpointReason {
     BeforeSync,
     SceneSplit,
     SceneMerge,
+    BeforeSeriesUpdate,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -732,6 +744,8 @@ pub struct SearchResults {
     pub docs: Vec<SearchDoc>,
     pub total: u32,
     pub truncated: bool,
+    #[serde(default)]
+    pub skipped_ruby_boundary: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -748,6 +762,8 @@ pub struct HitRef {
 pub struct ReplaceResult {
     pub replaced: u32,
     pub skipped: u32,
+    #[serde(default)]
+    pub skipped_ruby_boundary: u32,
     pub checkpoint: Option<Version>,
     pub version: Option<Version>,
     pub changed: Vec<DocChange>,

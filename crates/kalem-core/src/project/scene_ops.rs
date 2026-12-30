@@ -262,7 +262,7 @@ pub(super) fn write_folder_order_guarded(
     Ok(outcome)
 }
 
-pub(super) fn ensure_checkpoint_covers(
+pub(crate) fn ensure_checkpoint_covers(
     shared: &Shared,
     slot: &mut Slot,
     reason: CheckpointReason,

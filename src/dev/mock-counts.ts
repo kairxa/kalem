@@ -1,5 +1,6 @@
 import type { Counts } from '../lib/ipc/types/Counts';
 import { scanDialect } from '../lib/editor/dialect/scan';
+import { parseFuriganaAt } from '../lib/editor/dialect/furigana';
 
 const WS = /\p{White_Space}/u;
 const isWs = (c: string | undefined) => c !== undefined && WS.test(c);
@@ -258,7 +259,7 @@ function stripFootnoteDefinition(line: string): string {
   return line;
 }
 
-const INLINE_SPECIAL = /[\\`![<*_~]/;
+const INLINE_SPECIAL = /[\\`![<*_~{]/;
 
 function inline(s: string, out: string[]): void {
   if (!INLINE_SPECIAL.test(s)) {
@@ -312,6 +313,16 @@ function inline(s: string, out: string[]): void {
       if (end !== null) i = end;
       else {
         out.push('<');
+        i += 1;
+      }
+    } else if (ch === '{') {
+      const joined = c.slice(i).join('');
+      const sp = parseFuriganaAt(joined, 0);
+      if (sp) {
+        out.push(sp.base);
+        i += [...joined.slice(0, sp.to)].length;
+      } else {
+        out.push('{');
         i += 1;
       }
     } else if (ch === '*' || ch === '_' || ch === '~') {

@@ -40,6 +40,8 @@ const EXCLUDED_SYNTAX_NODES = new Set([
   'StrikethroughMark',
   'CriticComment',
   'CriticDelete',
+  'FuriganaMark',
+  'FuriganaReading',
 ]);
 
 const QUOTE_PAIRS: readonly { open: string; close: string; single?: boolean }[] = [

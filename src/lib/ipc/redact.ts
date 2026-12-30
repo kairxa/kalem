@@ -5,6 +5,7 @@ import type { SyncBooks } from './types/SyncBooks';
 import type { SyncDevices } from './types/SyncDevices';
 import type { SyncSnapshot } from './types/SyncSnapshot';
 import { CONFLICT_ARRIVAL, SYNC_CONFLICT, SYNC_STATUS } from './types/events';
+import { isSeriesCmd, redactSeriesArgs, redactSeriesResult } from './redactSeries';
 
 const REDACTED = '[redacted]';
 const SYNC_PRIVATE_FIELDS = [
@@ -53,6 +54,7 @@ export function shouldRedactError(cmd: string): boolean {
     cmd.startsWith('sync_') ||
     isQuoteCardCmd(cmd) ||
     isBatch4Cmd(cmd) ||
+    isSeriesCmd(cmd) ||
     cmd.startsWith('docx_review_') ||
     cmd === 'web_copy_render' ||
     cmd === 'compile_pdf_preview' ||
@@ -166,7 +168,8 @@ export function redactArgs(
   let out = 'key' in args ? { ...args, key: REDACTED } : args;
   if (cmd.startsWith('sync_')) out = redactSyncArgs(out, cmd);
   out = redactBatch3Args(cmd, out);
-  return redactBatch4Args(cmd, out);
+  out = redactBatch4Args(cmd, out);
+  return redactSeriesArgs(cmd, out);
 }
 
 function redactConflict(conflict: ConflictInfo): ConflictInfo {
@@ -334,6 +337,8 @@ export function redactResult(cmd: string, result: unknown): unknown {
   if (typeof result === 'object') {
     const b4 = redactBatch4Result(cmd, result as Record<string, unknown>);
     if (b4 !== null) return b4;
+    const s = redactSeriesResult(cmd, result);
+    if (s !== null) return s;
   }
   return scrubAuthorNotes(result);
 }

@@ -136,7 +136,8 @@
      }
     ],
     "total": 4,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -197,7 +198,8 @@
      }
     ],
     "total": 3,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -248,7 +250,8 @@
      }
     ],
     "total": 2,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -293,7 +296,8 @@
      }
     ],
     "total": 2,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -370,7 +374,8 @@
      }
     ],
     "total": 4,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -415,7 +420,8 @@
      }
     ],
     "total": 2,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -453,7 +459,8 @@
      }
     ],
     "total": 1,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -501,7 +508,8 @@
      }
     ],
     "total": 2,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -563,7 +571,8 @@
      }
     ],
     "total": 3,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -601,7 +610,8 @@
      }
     ],
     "total": 1,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -619,7 +629,8 @@
    "expect": {
     "docs": [],
     "total": 0,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -637,7 +648,8 @@
    "expect": {
     "docs": [],
     "total": 0,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -698,7 +710,8 @@
      }
     ],
     "total": 3,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -733,7 +746,8 @@
      }
     ],
     "total": 1,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -768,7 +782,8 @@
      }
     ],
     "total": 1,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   },
   {
@@ -803,7 +818,8 @@
      }
     ],
     "total": 1,
-    "truncated": false
+    "truncated": false,
+    "skipped_ruby_boundary": 0
    }
   }
  ],

@@ -15,6 +15,7 @@
   import { editorSession } from '../../stores/editorSession.svelte';
   import { keepBeside } from '../../stores/keepBeside.svelte';
   import { research } from '../../stores/research.svelte';
+  import { series } from '../../stores/series.svelte';
   import { ui, type SwitcherMode } from '../../stores/ui.svelte';
   import { mobile } from '../../mobile/hooks.svelte';
   import { openEntry } from '../codex/open';
@@ -76,6 +77,9 @@
       { id: 'view:codex', title: t('codex.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}6` },
       { id: 'view:family', title: t('codex.tab.family'), subtitle: t('switcher.kind.command') },
       { id: 'view:pinboard', title: t('codex.tab.pinboard'), subtitle: t('switcher.kind.command') },
+      ...(series.currentSeries
+        ? [{ id: 'view:series' as SwitcherCommandId, title: t('codex.tab.series'), subtitle: t('switcher.kind.command') }]
+        : []),
       { id: 'view:names', title: t('names.title'), subtitle: t('switcher.kind.command') },
       { id: 'view:history', title: t('view.history'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}4` },
       { id: 'view:research', title: t('research.title'), subtitle: t('switcher.kind.command') },
@@ -122,6 +126,7 @@
         },
       }),
       { id: 'action:search', title: t('search.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}Shift+F` },
+      { id: 'action:series', title: t('series.menu'), subtitle: t('switcher.kind.command') },
       { id: 'action:help', title: t('help.open'), subtitle: t('switcher.kind.command'), shortcut: 'F1' },
     ];
     const activeNode = editorSession.activeId ? binder.find(editorSession.activeId) : null;
@@ -149,6 +154,17 @@
       codexInk: (entry) => inkOf(entry),
       researchItems: research.items,
       commands,
+      seriesBooks: series.currentSeries
+        ? series.siblingBooks
+            .filter((b) => b.status === 'available')
+            .map((b) => ({
+              project_id: b.project_id,
+              path: b.path,
+              title: b.title,
+              book_number: b.book_number,
+              seriesTitle: series.currentSeries!.title,
+            }))
+        : [],
     }),
   );
 
@@ -232,6 +248,10 @@
         ui.closeNarrowContents();
         void research.open(target);
       }, giveKeysToView);
+      return;
+    }
+    if (item.seriesBookPath) {
+      void project.open(item.seriesBookPath);
       return;
     }
     if (item.commandId) {

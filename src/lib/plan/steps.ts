@@ -1,3 +1,4 @@
+import { stripToBase } from '../editor/dialect/furigana';
 import type { BinderNode, BinderTree, CodexEntry, JsonValue, PlotConfig } from '../ipc';
 import { manuscriptColumns } from '../plot/grid';
 
@@ -98,5 +99,5 @@ export function chartDone(entry: Pick<CodexEntry, 'meta'>): boolean {
 export const filled = (s: string | null | undefined): boolean => typeof s === 'string' && s.trim() !== '';
 
 export function countWords(text: string): number {
-  return text.split(/[\s—–…]+/u).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  return stripToBase(text).split(/[\s—–…]+/u).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 }

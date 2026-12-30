@@ -8,4 +8,6 @@ Untuk menambah, pilih namanya di teks lalu tekan Ctrl+Shift+E. Pilih Tokoh, Temp
 
 Butuh nama dulu? Buka Pembuat nama, pilih budaya yang kamu suka, dan jadikan salah satu hasilnya entri Kodeks dengan sekali klik.
 
+Menulis seri multi-buku? Buka Seri… dari menu judul buku untuk menautkan folder buku terpisah di perangkat ini (tiap buku tetap disinkronkan dan dicadangkan sendiri-sendiri), lalu buka Kodeks › Kodeks seri untuk membandingkan entri antarbuku, menyalin bagian terpilih satu kali ke buku terbuka, atau melihat Lini masa seri.
+
 Bagian ini boleh kamu lewati sampai kamu butuh.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { t } from '../../i18n';
+  import { series } from '../../stores/series.svelte';
   import { ui, type CodexSub, type CodexTab } from '../../stores/ui.svelte';
   import RoomSwitch, { type RoomSwitchOption } from '../ui/RoomSwitch.svelte';
 
@@ -62,6 +63,17 @@
       testid: 'cast-names-open',
       run: openNames,
     },
+    ...(series.currentSeries || series.needsDeviceSetup
+      ? [
+          {
+            id: 'series',
+            label: t('codex.tab.series'),
+            active: active === 'series',
+            testid: 'codex-tab-series',
+            run: () => openCodexTab('series'),
+          },
+        ]
+      : []),
   ]);
 </script>
 

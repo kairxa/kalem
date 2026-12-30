@@ -1,6 +1,9 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
 
-use super::{HistoryConfig, NO_VERSION, Project, Shared, git_err, parse_version};
+use super::{HistoryConfig, MAINTAIN_EVERY, NO_VERSION, Project, Shared, git_err, parse_version};
 use crate::git::BlobDoc;
 use crate::model::{
     CheckpointReason, Diff, DiffGranularity, HistoryStatus, RestoreResult, StatsSeries, Version,
@@ -9,6 +12,25 @@ use crate::model::{
 use crate::stats::{self, STATS_DIR};
 use crate::store::{DocStore, NodeData};
 use crate::{Error, Result};
+
+pub(super) fn spawn_history_worker(me: Arc<Shared>, idle: Duration) {
+    let period = Duration::from_secs(1)
+        .min(idle / 2)
+        .max(Duration::from_millis(100));
+    std::thread::spawn(move || {
+        let mut next_pack = Instant::now() + Duration::from_secs(30);
+        while me.alive.load(Ordering::SeqCst) {
+            std::thread::sleep(period);
+            if let Err(e) = me.tick() {
+                crate::log(&format!("checkpoint failed: {e}"));
+            }
+            if Instant::now() >= next_pack {
+                next_pack = Instant::now() + MAINTAIN_EVERY;
+                me.maintain();
+            }
+        }
+    });
+}
 
 pub(in crate::project) fn binder_docs(store: &DocStore) -> Vec<String> {
     fn walk(store: &DocStore, id: &str, out: &mut Vec<String>) {

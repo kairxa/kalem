@@ -3,4 +3,4 @@ import type { BinderTree } from "./BinderTree";
 import type { DocChange } from "./DocChange";
 import type { Version } from "./Version";
 
-export type ReplaceResult = { replaced: number, skipped: number, checkpoint: Version | null, version: Version | null, changed: Array<DocChange>, tree: BinderTree, };
+export type ReplaceResult = { replaced: number, skipped: number, skipped_ruby_boundary: number, checkpoint: Version | null, version: Version | null, changed: Array<DocChange>, tree: BinderTree, };

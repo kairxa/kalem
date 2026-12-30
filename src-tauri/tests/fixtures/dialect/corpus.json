@@ -993,6 +993,28 @@
       ],
       "refs": [],
       "defs": []
+    },
+    {
+      "name": "Batch 5: furigana beside CriticMarkup, bold letters, and footnotes",
+      "md": "**{Lentera|ランタン}**nya は**{漢字|かんじ}**を {++{月|ライト}++}[^1]\n\n[^1]: {東京|とうきょう}の記。",
+      "critic": [
+        [
+          "insert",
+          "{++{月|ライト}++}"
+        ]
+      ],
+      "refs": [
+        [
+          "1",
+          true
+        ]
+      ],
+      "defs": [
+        [
+          "1",
+          "{東京|とうきょう}の記。"
+        ]
+      ]
     }
   ]
 }

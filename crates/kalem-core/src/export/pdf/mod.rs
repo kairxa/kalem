@@ -17,6 +17,7 @@ use crate::model::{CompileParagraphs, CompilePreset, CompileWarning, PageSize};
 use crate::{Error, Result};
 
 pub mod comic;
+mod fonts;
 pub mod studio;
 
 pub use studio::{
@@ -91,6 +92,14 @@ pub fn layout(
         font = DEFAULT_FONT.to_string();
     }
     let data = book_json(book, preset, &font, fonts);
+    let stack = fonts::prose_font_stack(&font, &book.lang, fonts);
+    let mut rendered_texts = Vec::new();
+    fonts::collect_rendered_strings(&data["title"], &mut rendered_texts);
+    fonts::collect_rendered_strings(&data["divisions"], &mut rendered_texts);
+    fonts::collect_rendered_strings(&data["notes"], &mut rendered_texts);
+    for script in fonts::detect_missing_scripts(fonts, &stack, &rendered_texts) {
+        warnings.push(CompileWarning::GlyphsMissing { script });
+    }
     Ok((layout_data(&data, fonts, book)?, warnings))
 }
 
@@ -225,9 +234,11 @@ pub fn book_json(book: &Book, preset: &CompilePreset, font: &str, fonts: &FontSt
         .copied()
         .filter(|f| fonts.book().contains_family(&f.to_lowercase()))
         .collect();
+    let font_stack = fonts::prose_font_stack(font, &book.lang, fonts);
     v["cfg"] = json!({
         "width": width, "height": height, "top": top, "bottom": bottom, "x": x,
         "font": font,
+        "fonts": font_stack,
         "mono": mono,
         "size": if matches!(preset.page, PageSize::A4 | PageSize::Letter) { 11.5 } else { 10.5 },
         "lang": lang,
