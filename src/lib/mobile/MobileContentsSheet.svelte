@@ -11,6 +11,7 @@
   import { project } from '../stores/project.svelte';
   import { confirmAndExportBackup } from '../stores/projectBackup';
   import { search } from '../stores/search.svelte';
+  import { sceneFind } from '../stores/sceneFind.svelte';
   import { ui, type SettingsPage } from '../stores/ui.svelte';
   import { mobile } from './hooks.svelte';
 
@@ -116,6 +117,13 @@
     opener = null;
     mobile.closeContents();
     ui.snapshotOpen = true;
+  }
+
+  function openSceneFindFromContents(): void {
+    opener = null;
+    mobile.closeContents();
+    if (ui.view !== 'write') ui.view = 'write';
+    sceneFind.openBar({ replace: false });
   }
 
   function saveBackupFromContents(): void {
@@ -241,6 +249,17 @@
           <Icon name="snapshot" size={14} />
           <span>{t('mobile.snapshotShort')}</span>
         </button>
+        {#if editorSession.activeId && !ui.comicFullMode}
+          <button
+            type="button"
+            class="m-book-act"
+            data-testid="mobile-scene-find-open"
+            onclick={openSceneFindFromContents}
+          >
+            <Icon name="search" size={14} />
+            <span>{t('sceneFind.short')}</span>
+          </button>
+        {/if}
         {#if isMobileOs()}
           <button
             type="button"

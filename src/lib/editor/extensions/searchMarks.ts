@@ -9,7 +9,10 @@ interface MarkQuery {
   wholeWord: boolean;
 }
 
-export type SearchMarks = { query: MarkQuery } | { ranges: readonly { from: number; to: number }[] } | null;
+export type SearchMarks =
+  | { query: MarkQuery; activeRange?: { from: number; to: number } | null }
+  | { ranges: readonly { from: number; to: number }[]; activeRange?: { from: number; to: number } | null }
+  | null;
 
 const MAX_MARKS = 1000;
 
@@ -23,24 +26,59 @@ function compile(q: MarkQuery): RegExp {
 const views = new Set<EditorView>();
 const refresh = StateEffect.define<null>();
 const setHits = StateEffect.define<readonly { from: number; to: number }[] | null>();
+const setActiveRange = StateEffect.define<{ from: number; to: number } | null>();
+
+const activeRangeField = StateField.define<{ from: number; to: number } | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setActiveRange)) return e.value;
+    if (!value || !tr.docChanged) return value;
+    if (value.from < 0 || value.to > tr.changes.length) return null;
+    const from = tr.changes.mapPos(value.from, 1);
+    const to = tr.changes.mapPos(value.to, -1);
+    return to > from ? { from, to } : null;
+  },
+});
 
 const hitsField = StateField.define<readonly { from: number; to: number }[] | null>({
   create: () => null,
   update(value, tr) {
     for (const e of tr.effects) if (e.is(setHits)) return e.value;
     if (!value || !tr.docChanged) return value;
-    return value.map((r) => ({ from: tr.changes.mapPos(r.from, 1), to: tr.changes.mapPos(r.to, -1) })).filter((r) => r.to > r.from);
+    const len = tr.changes.length;
+    return value
+      .filter((r) => r.from >= 0 && r.to <= len)
+      .map((r) => ({ from: tr.changes.mapPos(r.from, 1), to: tr.changes.mapPos(r.to, -1) }))
+      .filter((r) => r.to > r.from);
   },
 });
 
+type MarkRange = { from: number; to: number };
+
+function isSameQuery(a: RegExp | null, b: RegExp | null): boolean {
+  if (a === b) return true;
+  return !!a && !!b && a.source === b.source && a.flags === b.flags;
+}
+
+function sameRange(a: MarkRange | null, b: MarkRange | null): boolean {
+  return a?.from === b?.from && a?.to === b?.to;
+}
+
+function nextQuery(what: SearchMarks): RegExp | null {
+  return what && 'query' in what && what.query.text ? compile(what.query) : null;
+}
+
 export function setSearchMarks(what: SearchMarks): void {
-  const next = what && 'query' in what && what.query.text ? compile(what.query) : null;
+  const next = nextQuery(what);
   const hits = what && 'ranges' in what ? what.ranges : null;
-  const sameQuery = next === query || (!!next && !!query && next.source === query.source && next.flags === query.flags);
+  const activeHit = what?.activeRange ?? null;
+  const sameQuery = isSameQuery(next, query);
   query = next;
   for (const view of views) {
     const effects: StateEffect<unknown>[] = [];
     if (view.state.field(hitsField, false) !== hits) effects.push(setHits.of(hits));
+    const prevActive = view.state.field(activeRangeField, false) ?? null;
+    if (!sameRange(prevActive, activeHit)) effects.push(setActiveRange.of(activeHit));
     if (!sameQuery) effects.push(refresh.of(null));
     if (effects.length) view.dispatch({ effects });
   }
@@ -66,17 +104,31 @@ function scanLineMatches(
   }
 }
 
+function firstHitIndex(hits: readonly MarkRange[], from: number): number {
+  let lo = 0;
+  let hi = hits.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (hits[mid].to <= from) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 function build(view: EditorView): DecorationSet {
   const { state } = view;
   const hits = state.field(hitsField, false) ?? null;
   if (!query && !hits) return Decoration.none;
   const sel = state.selection.main;
+  const activeHit = state.field(activeRangeField, false) ?? null;
+  const docLen = state.doc.length;
   const out = new RangeSetBuilder<Decoration>();
   let n = 0;
   let last = -1;
   const add = (from: number, to: number) => {
-    if (from === to || from < last || n >= MAX_MARKS) return;
-    out.add(from, to, from === sel.from && to === sel.to ? current : hit);
+    if (from < 0 || to > docLen || from >= to || from < last || n >= MAX_MARKS) return;
+    const isCur = activeHit ? from === activeHit.from && to === activeHit.to : from === sel.from && to === sel.to;
+    out.add(from, to, isCur ? current : hit);
     last = to;
     n++;
   };
@@ -87,8 +139,10 @@ function build(view: EditorView): DecorationSet {
         scanLineMatches(line.from, line.text, query, () => n < MAX_MARKS, add);
         pos = line.to + 1;
       }
-    } else {
-      for (const r of hits!) if (r.to > from && r.from < to) add(r.from, r.to);
+    } else if (hits) {
+      for (let i = firstHitIndex(hits, from); i < hits.length && hits[i].from < to && n < MAX_MARKS; i++) {
+        add(hits[i].from, hits[i].to);
+      }
     }
   }
   return out.finish();
@@ -98,7 +152,7 @@ const active = (state: EditorState) => !!query || !!state.field(hitsField, false
 
 const decorations = imeSafeDecorations(build, {
   needsRebuild: (u) =>
-    u.transactions.some((tr) => tr.effects.some((e) => e.is(refresh) || e.is(setHits))) ||
+    u.transactions.some((tr) => tr.effects.some((e) => e.is(refresh) || e.is(setHits) || e.is(setActiveRange))) ||
     ((active(u.startState) || active(u.state)) && (u.docChanged || u.viewportChanged || u.selectionSet)),
 });
 
@@ -113,4 +167,4 @@ const registry = ViewPlugin.fromClass(
   },
 );
 
-export const searchMarks = [hitsField, decorations, registry];
+export const searchMarks = [hitsField, activeRangeField, decorations, registry];

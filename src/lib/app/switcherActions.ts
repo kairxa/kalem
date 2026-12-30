@@ -26,6 +26,7 @@ export interface SwitcherCommandDeps {
   openSettings: (page?: SettingsPage) => void | Promise<void>;
   setFocus: (on: boolean) => Promise<void>;
   openSearch: () => void;
+  openSceneFind: (replace?: boolean) => void;
   showSettingsPage: (page: SettingsPage) => void;
   narrowContents: () => boolean;
 }
@@ -157,6 +158,7 @@ export function dispatchSwitcherCommand(id: SwitcherCommandId, deps: SwitcherCom
       if (deps.narrowContents()) ui.narrowContentsOpen = !ui.narrowContentsOpen;
       else settings.toggleContents();
     },
+    'action:scene-find': () => deps.openSceneFind(false),
     'action:search': () => deps.openSearch(),
     'action:help': () => deps.showSettingsPage('help'),
   };

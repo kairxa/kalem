@@ -28,6 +28,7 @@ class HistoryStore {
   loading = $state(false);
   failed = $state(false);
   selectedId = $state<string | null>(null);
+  compareToId = $state<string | null>(null);
   openFolds = new SvelteSet<string>();
   layout = $state<CompareLayout>('inline');
   granularity = $state<DiffGranularity>('word');
@@ -67,6 +68,33 @@ class HistoryStore {
 
   get selected(): Version | null {
     return this.versions.find((v) => v.id === this.selectedId) ?? null;
+  }
+
+  get compareTo(): Version | null {
+    return this.compareToId ? (this.versions.find((v) => v.id === this.compareToId) ?? null) : null;
+  }
+
+  get comparePair(): { older: Version; newer: Version | null } | null {
+    const sel = this.selected;
+    if (!sel) return null;
+    const target = this.compareTo;
+    if (!target) return { older: sel, newer: null };
+    const si = this.versions.findIndex((v) => v.id === sel.id);
+    const ti = this.versions.findIndex((v) => v.id === target.id);
+    if (si < 0 || ti < 0 || si === ti) return { older: sel, newer: null };
+    return si > ti ? { older: sel, newer: target } : { older: target, newer: sel };
+  }
+
+  canCompareWith(candidate: Version): boolean {
+    const sel = this.selected;
+    if (!sel || candidate.id === sel.id) return false;
+    if (this.scope === 'scene' && sel.absent && candidate.absent) return false;
+    return true;
+  }
+
+  #normalizeCompareTo(): void {
+    const target = this.compareTo;
+    if (!target || !this.canCompareWith(target)) this.compareToId = null;
   }
 
   get compareDoc(): string | null {
@@ -111,6 +139,7 @@ class HistoryStore {
     }
     if (this.selectedId && !this.selected) this.#clearSelection();
     else if (same && this.selectedId) {
+      this.#normalizeCompareTo();
       const fold = foldOf(this.days, this.selectedId);
       if (fold) this.openFolds.add(fold);
       await this.#refreshCompare(false);
@@ -137,9 +166,28 @@ class HistoryStore {
   async select(id: string): Promise<void> {
     if (!this.versions.some((v) => v.id === id)) return;
     this.selectedId = id;
+    this.#normalizeCompareTo();
     this.confirming = false;
+    this.changes = null;
+    this.diff = null;
+    this.diffKey = null;
     const fold = foldOf(this.days, id);
     if (fold) this.openFolds.add(fold);
+    await this.#refreshCompare(true);
+  }
+
+  async setCompareTo(id: string | null): Promise<void> {
+    const next = id && id !== this.selectedId ? id : null;
+    if (next === this.compareToId) return;
+    if (next) {
+      const cand = this.versions.find((v) => v.id === next);
+      if (!cand || !this.canCompareWith(cand)) return;
+    }
+    this.compareToId = next;
+    this.confirming = false;
+    this.changes = null;
+    this.diff = null;
+    this.diffKey = null;
     await this.#refreshCompare(true);
   }
 
@@ -165,19 +213,26 @@ class HistoryStore {
   }
 
   async #refreshCompare(fresh: boolean): Promise<void> {
-    const v = this.selected;
-    if (!v) return;
+    const pair = this.comparePair;
+    if (!pair) return;
+    const selId = this.selectedId;
+    const targetId = this.compareToId;
     const token = ++this.#compareToken;
     if (this.scope === 'project') {
-      await editorSession.flushAll();
+      if (!pair.newer) await editorSession.flushAll();
       if (token !== this.#compareToken) return;
       try {
-        const changes = await ipc.historyChanges(v.id);
-        if (token !== this.#compareToken || this.selectedId !== v.id) return;
+        const changes = await ipc.historyChanges(pair.older.id, pair.newer?.id ?? null);
+        if (token !== this.#compareToken || this.selectedId !== selId || this.compareToId !== targetId) return;
         this.changes = changes;
         if (!this.docId || !changes.some((c) => c.id === this.docId)) this.docId = changes[0]?.id ?? null;
       } catch (e) {
-        if (token === this.#compareToken) ui.report(e);
+        if (token === this.#compareToken) {
+          this.changes = null;
+          this.diff = null;
+          this.diffKey = null;
+          ui.report(e);
+        }
         return;
       }
     }
@@ -186,23 +241,27 @@ class HistoryStore {
   }
 
   async #compare(fresh: boolean): Promise<void> {
-    const v = this.selected;
+    const pair = this.comparePair;
     const doc = this.compareDoc;
     const token = ++this.#compareToken;
-    if (!v || !doc) {
+    if (!pair || !doc) {
       this.diff = null;
       this.diffKey = null;
       return;
     }
-    if (editorSession.isOpen(doc)) await editorSession.flush(doc);
+    if (!pair.newer && editorSession.isOpen(doc)) await editorSession.flush(doc);
     if (token !== this.#compareToken) return;
     try {
-      const diff = await ipc.historyCompare(doc, v.id, null, this.granularity);
+      const diff = await ipc.historyCompare(doc, pair.older.id, pair.newer?.id ?? null, this.granularity);
       if (token !== this.#compareToken) return;
       this.diff = diff;
-      if (fresh || this.diffKey === null) this.diffKey = `${v.id}:${doc}`;
+      if (fresh || this.diffKey === null) this.diffKey = `${pair.older.id}:${pair.newer?.id ?? 'now'}:${doc}`;
     } catch (e) {
-      if (token === this.#compareToken) ui.report(e);
+      if (token === this.#compareToken) {
+        this.diff = null;
+        this.diffKey = null;
+        ui.report(e);
+      }
     }
   }
 
@@ -244,6 +303,7 @@ class HistoryStore {
 
   #clearSelection(): void {
     this.selectedId = null;
+    this.compareToId = null;
     this.diff = null;
     this.diffKey = null;
     this.changes = null;

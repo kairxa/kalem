@@ -29,6 +29,7 @@ export type SwitcherCommandId =
   | 'action:sprint'
   | 'action:quote-card'
   | 'action:contents'
+  | 'action:scene-find'
   | 'action:search'
   | 'action:help';
 

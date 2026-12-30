@@ -208,6 +208,16 @@ impl Handle {
         )
     }
 
+    #[must_use]
+    pub fn lookup_equivalent(&self, root: &Path) -> Lookup {
+        store::lookup_equivalent(
+            self.store_fs.as_ref(),
+            &self.paths,
+            root,
+            self.current_account().as_deref(),
+        )
+    }
+
     pub fn check_root_deletable(&self, root: &Path, project_id: &str) -> Result<(), IpcError> {
         let (done, heard) = mpsc::channel();
         let sent = self.tx.send(Msg::CheckRootDeletable {

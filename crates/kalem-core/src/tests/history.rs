@@ -1086,6 +1086,39 @@ fn unknown_versions_are_not_found() {
             .unwrap_err(),
         Error::NotFound(_)
     ));
+    let v = f.p.history_snapshot(Some("S1")).unwrap();
+    assert_eq!(
+        kind_of(f.p.history_changes_between(&v.id, Some("zz")).unwrap_err()),
+        "not_found"
+    );
+}
+
+#[test]
+fn history_changes_between_compares_two_commits_independently_of_live() {
+    let mut f = fx();
+    let v1 = f.p.history_snapshot(Some("One")).unwrap();
+    write(&mut f.p, STASIUN, "First change in version two.\n");
+    let manuscript_id = f.p.snapshot().unwrap().tree.manuscript.id;
+    let added =
+        f.p.node_create(&manuscript_id, NodeKind::Doc, "Epilogue", None, None)
+            .unwrap();
+    write(&mut f.p, &added.id, "New epilogue scene.\n");
+    let v2 = f.p.history_snapshot(Some("Two")).unwrap();
+    write(&mut f.p, STASIUN, "Live edit after version two.\n");
+    f.p.node_trash(&added.id).unwrap();
+
+    let between = f.p.history_changes_between(&v1.id, Some(&v2.id)).unwrap();
+    let ids: Vec<&str> = between.iter().map(|d| d.id.as_str()).collect();
+    assert!(ids.contains(&STASIUN));
+    assert!(ids.contains(&added.id.as_str()));
+    let ep = between.iter().find(|d| d.id == added.id).unwrap();
+    assert!(ep.then.is_none());
+    assert!(ep.now.is_some());
+
+    let reverse = f.p.history_changes_between(&v2.id, Some(&v1.id)).unwrap();
+    let ep_rev = reverse.iter().find(|d| d.id == added.id).unwrap();
+    assert!(ep_rev.then.is_some());
+    assert!(ep_rev.now.is_none());
 }
 
 #[cfg(unix)]

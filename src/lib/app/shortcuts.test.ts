@@ -30,5 +30,36 @@ describe('matchGlobalShortcut', () => {
     expect(matchGlobalShortcut(keyEvent({ key: '1', ctrlKey: true, altKey: true }), false)).toBeNull();
     expect(matchGlobalShortcut(keyEvent({ key: 's', ctrlKey: true, altKey: true }), false)).toBeNull();
     expect(matchGlobalShortcut(keyEvent({ key: '\\', ctrlKey: true, altKey: true }), false)).toBeNull();
+    expect(matchGlobalShortcut(keyEvent({ key: 'f', ctrlKey: true, altKey: true }), false)).toBeNull();
+    expect(matchGlobalShortcut(keyEvent({ key: 'f', metaKey: true, altKey: true }), false)).toBeNull();
+  });
+
+  it('matches in-scene find, non-Mac replace, and F3 navigation without clashing with project search', () => {
+    expect(matchGlobalShortcut(keyEvent({ key: 'f', ctrlKey: true }), false)).toEqual({
+      kind: 'sceneFind',
+      replace: false,
+      modalBlocked: true,
+      settingsBlocked: true,
+    });
+    expect(matchGlobalShortcut(keyEvent({ key: 'h', ctrlKey: true }), false)).toEqual({
+      kind: 'sceneFind',
+      replace: true,
+      modalBlocked: true,
+      settingsBlocked: true,
+    });
+    expect(matchGlobalShortcut(keyEvent({ key: 'f', metaKey: true }), false)).toBeNull();
+    expect(matchGlobalShortcut(keyEvent({ key: 'F', ctrlKey: true, shiftKey: true }), false)).toMatchObject({ kind: 'search' });
+    expect(matchGlobalShortcut(keyEvent({ key: 'F3' }), false)).toEqual({
+      kind: 'sceneFindNav',
+      dir: 1,
+      modalBlocked: true,
+      settingsBlocked: true,
+    });
+    expect(matchGlobalShortcut(keyEvent({ key: 'F3', shiftKey: true }), false)).toEqual({
+      kind: 'sceneFindNav',
+      dir: -1,
+      modalBlocked: true,
+      settingsBlocked: true,
+    });
   });
 });

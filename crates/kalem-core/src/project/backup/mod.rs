@@ -1,3 +1,4 @@
+pub mod desktop;
 pub mod validate;
 pub mod zip_check;
 
@@ -32,7 +33,7 @@ use crate::project::format::{
     CONFLICTS_DIR, FOLDER_FILE, GITATTRIBUTES, GITIGNORE, KALEM_DIR, MANUSCRIPT, PROJECT_FILE,
     TRASH,
 };
-use crate::project::{Project, Shared, ids, naming};
+use crate::project::{Project, Shared, ids};
 use crate::safe_io::{
     OpenRegularOutcome, is_exists_err, is_unsafe_link_or_junction, open_regular_no_follow,
     rename_dir_noreplace,
@@ -52,6 +53,8 @@ static ACTIVE_STAGING: LazyLock<Mutex<HashSet<PathBuf>>> =
 pub struct StagingGuard {
     path: PathBuf,
     is_dir: bool,
+    #[cfg(unix)]
+    dir_identity: Option<(u64, u64)>,
 }
 
 impl StagingGuard {
@@ -63,6 +66,8 @@ impl StagingGuard {
         Self {
             path,
             is_dir: false,
+            #[cfg(unix)]
+            dir_identity: None,
         }
     }
 
@@ -71,7 +76,25 @@ impl StagingGuard {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .insert(path.clone());
-        Self { path, is_dir: true }
+        Self {
+            path,
+            is_dir: true,
+            #[cfg(unix)]
+            dir_identity: None,
+        }
+    }
+
+    #[cfg(unix)]
+    pub fn dir_verified(path: PathBuf, identity: (u64, u64)) -> Self {
+        ACTIVE_STAGING
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(path.clone());
+        Self {
+            path,
+            is_dir: true,
+            dir_identity: Some(identity),
+        }
     }
 
     pub fn path(&self) -> &Path {
@@ -82,7 +105,17 @@ impl StagingGuard {
 impl Drop for StagingGuard {
     fn drop(&mut self) {
         if self.is_dir {
-            let _ = fs::remove_dir_all(&self.path);
+            #[cfg(unix)]
+            if let Some(id) = self.dir_identity
+                && let Some(parent) = self.path.parent()
+                && let Some(name) = self.path.file_name().and_then(|n| n.to_str())
+            {
+                let _ = crate::safe_io::remove_dir_verified_in(parent, name, Some(id));
+            } else {
+                let _ = fs::remove_dir_all(&self.path);
+            }
+            #[cfg(not(unix))]
+            let _ = crate::safe_io::remove_dir_no_follow(&self.path);
         } else {
             let _ = fs::remove_file(&self.path);
         }
@@ -100,6 +133,9 @@ pub fn random_hex16() -> String {
 }
 
 pub fn sweep_stale_staging(staging_root: &Path) {
+    if is_unsafe_link_or_junction(staging_root).unwrap_or(true) {
+        return;
+    }
     let Ok(entries) = fs::read_dir(staging_root) else {
         return;
     };
@@ -116,6 +152,13 @@ pub fn sweep_stale_staging(staging_root: &Path) {
         let Ok(meta) = fs::symlink_metadata(&path) else {
             continue;
         };
+        let ft = meta.file_type();
+        if ft.is_symlink() || !(ft.is_dir() || ft.is_file()) {
+            continue;
+        }
+        if !desktop::is_owned_staging_entry(&entry.file_name(), ft.is_dir()) {
+            continue;
+        }
         let stale = meta
             .modified()
             .ok()
@@ -132,42 +175,6 @@ pub fn sweep_stale_staging(staging_root: &Path) {
     }
 }
 
-fn store_only_ext(rel: &str) -> bool {
-    let ext = crate::research::ext_of(rel.rsplit('/').next().unwrap_or(rel));
-    matches!(
-        ext.as_str(),
-        "png"
-            | "jpg"
-            | "jpeg"
-            | "gif"
-            | "webp"
-            | "avif"
-            | "heic"
-            | "heif"
-            | "pdf"
-            | "zip"
-            | "docx"
-            | "xlsx"
-            | "pptx"
-            | "odt"
-            | "ods"
-            | "odp"
-            | "epub"
-            | "kra"
-            | "mp3"
-            | "m4a"
-            | "ogg"
-            | "oga"
-            | "opus"
-            | "aac"
-            | "mp4"
-            | "m4v"
-            | "mov"
-            | "webm"
-            | "mkv"
-    )
-}
-
 enum WalkItem {
     Dir(String),
     File { rel: String, abs: PathBuf },
@@ -179,6 +186,7 @@ fn collect_export_items(
     prefix: &str,
     depth: usize,
     out: &mut Vec<WalkItem>,
+    skipped: &mut Vec<String>,
 ) -> Result<()> {
     if depth > zip_check::MAX_PATH_DEPTH {
         return Err(Error::Invalid(
@@ -211,17 +219,25 @@ fn collect_export_items(
     }
     children.sort_by(|a, b| a.0.cmp(&b.0));
 
+    let at_root = prefix.is_empty();
     let mut had_child = false;
     for (name, abs) in children {
-        let rel = if prefix.is_empty() {
+        let rel = if at_root {
             name.clone()
         } else {
             format!("{prefix}/{name}")
         };
+        if at_root && desktop::is_ignored_root_entry(&name) {
+            continue;
+        }
         if is_unsafe_link_or_junction(&abs).map_err(|source| Error::Io {
             path: abs.clone(),
             source,
         })? {
+            if at_root && !desktop::is_allowed_root_name(&name) {
+                skipped.push(name);
+                continue;
+            }
             return Err(Error::Invalid(format!(
                 "cannot back up symlink or junction: {rel}"
             )));
@@ -233,23 +249,33 @@ fn collect_export_items(
         let ft = meta.file_type();
         if ft.is_dir() {
             if !is_allowed_project_path(&rel, true) {
+                if at_root {
+                    skipped.push(name);
+                }
                 continue;
             }
             validate_rel_path(&rel)?;
             had_child = true;
             let before = out.len();
-            collect_export_items(project_root, &abs, &rel, depth + 1, out)?;
+            collect_export_items(project_root, &abs, &rel, depth + 1, out, skipped)?;
             if out.len() == before {
                 out.push(WalkItem::Dir(rel));
             }
         } else if ft.is_file() {
             if !is_allowed_project_path(&rel, false) {
+                if at_root {
+                    skipped.push(name);
+                }
                 continue;
             }
             validate_rel_path(&rel)?;
             had_child = true;
             out.push(WalkItem::File { rel, abs });
         } else {
+            if at_root && !desktop::is_allowed_root_name(&name) {
+                skipped.push(name);
+                continue;
+            }
             return Err(Error::Invalid(format!(
                 "cannot back up special file: {rel}"
             )));
@@ -276,9 +302,14 @@ pub fn export_project_zip(project_root: &Path, out_zip: &Path) -> Result<()> {
     export_project_zip_with_inventory(project_root, out_zip).map(|_| ())
 }
 
+pub fn export_project_zip_with_skipped(project_root: &Path, out_zip: &Path) -> Result<Vec<String>> {
+    export_project_zip_with_inventory(project_root, out_zip).map(|inv| inv.skipped)
+}
+
 struct ExportedInventory {
     files: HashSet<String>,
     dirs: HashSet<String>,
+    skipped: Vec<String>,
 }
 
 fn export_project_zip_with_inventory(
@@ -286,7 +317,8 @@ fn export_project_zip_with_inventory(
     out_zip: &Path,
 ) -> Result<ExportedInventory> {
     let mut items = Vec::new();
-    collect_export_items(project_root, project_root, "", 0, &mut items)?;
+    let mut skipped = Vec::new();
+    collect_export_items(project_root, project_root, "", 0, &mut items, &mut skipped)?;
     if items.len() > MAX_ARCHIVE_ENTRIES {
         return Err(Error::BackupTooLarge);
     }
@@ -294,6 +326,7 @@ fn export_project_zip_with_inventory(
     let mut exported = ExportedInventory {
         files: HashSet::with_capacity(items.len()),
         dirs: HashSet::with_capacity(items.len()),
+        skipped,
     };
     for item in &items {
         let rel = match item {
@@ -313,14 +346,17 @@ fn export_project_zip_with_inventory(
         }
     }
 
-    let file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(out_zip)
-        .map_err(|source| Error::Io {
-            path: out_zip.to_path_buf(),
-            source,
-        })?;
+    let mut open_opts = OpenOptions::new();
+    open_opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        open_opts.mode(0o600);
+    }
+    let file = open_opts.open(out_zip).map_err(|source| Error::Io {
+        path: out_zip.to_path_buf(),
+        source,
+    })?;
     let mut zip = ZipWriter::new(BoundedWriter::new(file, MAX_BACKUP_ZIP_BYTES));
     let mut total_uncompressed = 0u64;
     let mut total_text = 0u64;
@@ -355,7 +391,7 @@ fn export_project_zip_with_inventory(
                         )));
                     }
                 };
-                let method = if store_only_ext(&rel) {
+                let method = if desktop::store_only_ext(&rel) {
                     CompressionMethod::Stored
                 } else {
                     CompressionMethod::Deflated
@@ -674,7 +710,7 @@ where
     })?;
 
     let job_dir = staging_root.join(format!("job-{}", random_hex16()));
-    let _job_guard = StagingGuard::dir(job_dir.clone());
+    let _job_guard = desktop::create_verified_dir(&job_dir)?;
     let book_dir = job_dir.join("book");
     fs::create_dir_all(&book_dir).map_err(|source| Error::Io {
         path: book_dir.clone(),
@@ -798,12 +834,7 @@ where
     }
     proj.close()?;
 
-    let base_slug = naming::safe_part(&config.title);
-    let base_slug = if base_slug.is_empty() {
-        "restored-book".to_owned()
-    } else {
-        base_slug
-    };
+    let base_slug = desktop::safe_restore_slug(&config.title);
 
     for attempt in 0..MAX_DEST_TRIES {
         let name = if attempt == 0 {
@@ -826,6 +857,11 @@ where
         match rename_dir_noreplace(&book_dir, &candidate) {
             Ok(()) => return Ok((candidate, reservation)),
             Err(e) if is_exists_err(&e) => continue,
+            Err(source) if crate::safe_io::is_noreplace_unsupported(&source) => {
+                return Err(Error::Invalid(
+                    "cannot restore to this folder because the filesystem does not support safe atomic moves; choose a local folder instead".into(),
+                ));
+            }
             Err(source) => {
                 return Err(Error::Io {
                     path: candidate,
@@ -970,7 +1006,7 @@ impl Shared {
         &self,
         expected_instance: &str,
         out_zip_path: &Path,
-    ) -> Result<()> {
+    ) -> Result<Vec<String>> {
         let _slot = self.store();
         let mut inner = self.inner();
         if !self.is_open() {
@@ -987,8 +1023,9 @@ impl Shared {
         let exported = export_project_zip_with_inventory(&root, out_zip_path)?;
         verify_live_nodes_exported(&inner.store, &exported)?;
         validate_backup_zip(out_zip_path)?;
+        let skipped = exported.skipped;
         drop(inner);
         drop(_slot);
-        Ok(())
+        Ok(skipped)
     }
 }

@@ -23,8 +23,11 @@ pub async fn history_list(
 pub async fn history_changes(
     state: State<'_, AppState>,
     version: String,
+    to: Option<String>,
 ) -> Result<Vec<VersionDoc>, IpcError> {
-    Ok(state.shared()?.history_changes(&version)?)
+    Ok(state
+        .shared()?
+        .history_changes_between(&version, to.as_deref())?)
 }
 
 #[tauri::command]

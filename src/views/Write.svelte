@@ -21,6 +21,7 @@
   import TargetMeter from '../lib/components/targets/TargetMeter.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
   import FocusExit from '../lib/components/write/FocusExit.svelte';
+  import SceneFindHost from '../lib/components/write/SceneFindHost.svelte';
   import WriteHeader from '../lib/components/write/WriteHeader.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import type { Transaction } from '@codemirror/state';
@@ -45,6 +46,7 @@
   import { packs } from '../lib/stores/packs.svelte';
   import { clip, research } from '../lib/stores/research.svelte';
   import { revision } from '../lib/stores/revision.svelte';
+  import { sceneFind } from '../lib/stores/sceneFind.svelte';
   import { search } from '../lib/stores/search.svelte';
   import { settings } from '../lib/stores/settings.svelte';
   import { mobile } from '../lib/mobile/hooks.svelte';
@@ -62,6 +64,12 @@
   let writing = $state(false);
 
   $effect(() => {
+    void activeId;
+    if (sceneFind.open) {
+      if (!sceneFind.query || !sceneFind.matches.length) setSearchMarks(null);
+      else setSearchMarks({ ranges: sceneFind.matches, activeRange: sceneFind.activeMatch });
+      return;
+    }
     const found = search.open && !search.error && activeId ? search.results?.docs.find((d) => d.id === activeId) : undefined;
     if (!found || !activeId) setSearchMarks(null);
     else if (!search.regex) setSearchMarks({ query: { text: search.text, regex: false, matchCase: search.matchCase, wholeWord: search.wholeWord } });
@@ -558,6 +566,7 @@
   {/if}
   {#if activeId && desk === 'scene' && !(comicPageTab && hasWideMargin() && !tight && !makeRoom && !mobile.isCompact)}<div class="meter-slot"><TargetMeter /></div>{/if}
   <CodexCreate />
+  <SceneFindHost />
   {#if !mobile.isCompact}
     <FormatBubble />
   {/if}

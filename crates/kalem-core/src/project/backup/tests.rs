@@ -401,6 +401,7 @@ fn strict_stats_flush_fails_and_requeues_on_missing_device_or_stat_error() {
     let empty_inv = super::ExportedInventory {
         files: std::collections::HashSet::new(),
         dirs: std::collections::HashSet::new(),
+        skipped: Vec::new(),
     };
     let live_err = super::verify_live_nodes_exported(&proj_store_with_missing_node(), &empty_inv);
     assert!(matches!(live_err, Err(Error::Invalid(_))));

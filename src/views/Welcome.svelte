@@ -194,9 +194,7 @@
       <div class="secondaries" role="group" aria-labelledby="welcome-existing-label">
         <button class="secondary" data-testid="welcome-open" onclick={openProject} disabled={project.busy}>{t('welcome.open')}</button>
         <button class="secondary" data-testid="welcome-import" onclick={() => (ui.importOpen = true)} disabled={project.busy}>{t('import.open')}</button>
-        {#if isMobileOs()}
-          <button class="secondary" data-testid="welcome-backup-restore" onclick={() => void project.importBackup()} disabled={project.busy}>{t('backup.restore')}</button>
-        {/if}
+        <button class="secondary" data-testid="welcome-backup-restore" onclick={() => void project.importBackup()} disabled={project.busy}>{t('backup.restore')}</button>
       </div>
     </div>
   {:else if isMobileOs()}

@@ -5,6 +5,7 @@
   import { t } from '../i18n';
   import { drafting } from '../stores/drafting.svelte';
   import { editorSession, SAVE_HINT } from '../stores/editorSession.svelte';
+  import { sceneFind } from '../stores/sceneFind.svelte';
   import { settings } from '../stores/settings.svelte';
   import { sprint } from '../stores/sprint.svelte';
   import { stats } from '../stores/stats.svelte';
@@ -135,6 +136,25 @@
       <Icon name={drafting.veilActive ? 'eyeOff' : 'eye'} size={16} />
       <span class="m-flbl">{t('veil.label')}</span>
     </button>
+
+    {#if editorSession.activeId && !ui.comicFullMode}
+      <button
+        type="button"
+        class="m-fctrl"
+        class:on={sceneFind.open}
+        data-testid="mobile-focus-find"
+        aria-label={t('sceneFind.label')}
+        aria-expanded={sceneFind.open}
+        onclick={() => {
+          ui.veilPopoverOpen = false;
+          ui.sprintPopoverOpen = false;
+          if (sceneFind.open) sceneFind.close(true);
+          else sceneFind.openFromSelection(false);
+        }}
+      >
+        <Icon name="search" size={16} />
+      </button>
+    {/if}
 
     {#if drafting.veilActive}
       <button

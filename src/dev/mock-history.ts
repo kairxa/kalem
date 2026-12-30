@@ -309,18 +309,24 @@ export class MockHistory {
     return out.reverse();
   }
 
-  changes(h: HistoryData, versionId: string): VersionDoc[] {
+  changes(h: HistoryData, versionId: string, toId: string | null = null): VersionDoc[] {
     this.need(h);
     const then = new Map(this.docsOf(this.find(h, versionId)).map((d) => [d.id, d]));
-    const now = this.host.docs(this.host.current());
+    const target =
+      toId === null
+        ? this.host.docs(this.host.current())
+        : [...this.docsOf(this.find(h, toId))].sort((a, b) => a.path.localeCompare(b.path) || a.id.localeCompare(b.id));
     const out: VersionDoc[] = [];
-    for (const d of now) {
+    for (const d of target) {
       const t = then.get(d.id);
       if (t?.body === d.body) continue;
       out.push({ id: d.id, title: d.title, path: d.path, then: t?.counts ?? null, now: d.counts });
     }
-    for (const t of then.values()) {
-      if (!now.some((d) => d.id === t.id)) out.push({ id: t.id, title: t.title, path: t.path, then: t.counts, now: null });
+    const gone = [...then.values()]
+      .filter((t) => !target.some((d) => d.id === t.id))
+      .sort((a, b) => a.path.localeCompare(b.path) || a.id.localeCompare(b.id));
+    for (const t of gone) {
+      out.push({ id: t.id, title: t.title, path: t.path, then: t.counts, now: null });
     }
     return out;
   }

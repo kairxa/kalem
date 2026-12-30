@@ -132,7 +132,7 @@ describe('mock history: the sample', () => {
   });
 
   it('compares a snapshot with now and lists the scenes that changed since', async () => {
-    const { call, b } = await sample();
+    const { call, b, write } = await sample();
     const id = b.findId('Platform at Dusk')!;
     const snap = (await call<Version[]>('history_list', { id })).find((v) => v.title === 'Before the rooftop rewrite')!;
     const d = await call<Diff>('history_compare', { id, from: snap.id, to: null, granularity: 'word' });
@@ -145,6 +145,11 @@ describe('mock history: the sample', () => {
     const changes = await call<VersionDoc[]>('history_changes', { version: snap.id });
     expect(changes.map((c) => c.title)).toEqual(['Platform at Dusk', 'Toko Alat Tulis Kisaragi', 'Lanterns on the Water', 'Cap Pos']);
     expect(changes[0].then!.words).toBeLessThan(changes[0].now!.words);
+    const snap2 = await call<Version>('history_snapshot', { title: 'After edit' });
+    await write('Cap Pos', 'Edited again after snap2.\n');
+    const between = await call<VersionDoc[]>('history_changes', { version: snap.id, to: snap2.id });
+    expect(between.map((c) => c.title).sort()).toEqual(['Cap Pos', 'Lanterns on the Water', 'Platform at Dusk', 'Toko Alat Tulis Kisaragi']);
+    await expect(call('history_changes', { version: snap.id, to: 'nope' })).rejects.toMatchObject({ kind: 'not_found' });
     await expect(call('history_compare', { id, from: 'nope', to: null, granularity: 'word' })).rejects.toMatchObject({ kind: 'not_found' });
   });
 });

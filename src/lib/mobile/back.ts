@@ -11,6 +11,7 @@ import { project } from '../stores/project.svelte';
 import { clip } from '../stores/research.svelte';
 import { revision } from '../stores/revision.svelte';
 import { search } from '../stores/search.svelte';
+import { sceneFind } from '../stores/sceneFind.svelte';
 import { ui } from '../stores/ui.svelte';
 import { mobile } from './hooks.svelte';
 
@@ -101,6 +102,7 @@ export function isBackLayerOpen(): boolean {
   if (hasOpenMobileLayer() || hasOpenRowMenu() || hasOpenInlineEditor()) return true;
   if (hasOpenUiPopover() || hasOpenUiSheet()) return true;
   if (ui.hasViewModal || ui.timelineSheet || ui.settingsOpen) return true;
+  if (sceneFind.open) return true;
   return hasActiveBackView();
 }
 
@@ -324,6 +326,12 @@ function dismissInlineDom(): boolean {
   return false;
 }
 
+function dismissSceneFind(): boolean {
+  if (!sceneFind.open) return false;
+  sceneFind.close(true);
+  return true;
+}
+
 function dismissViewOrSelection(): boolean {
   if (ui.view === 'plot' && plot.armed) {
     plot.armed = null;
@@ -377,6 +385,7 @@ function handleAndroidBack(): boolean {
     dismissMobileLayer() ||
     dismissHistoryBack() ||
     dismissInlineDom() ||
+    dismissSceneFind() ||
     dismissViewOrSelection()
   );
 }

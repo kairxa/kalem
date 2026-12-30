@@ -1,6 +1,7 @@
 #[cfg(feature = "ai")]
 mod ai;
 mod assets;
+mod backup;
 mod binder;
 mod boards;
 mod codex;
@@ -105,8 +106,8 @@ commands![
     project::project_open,
     project::project_close,
     project::project_flush,
-    project::project_export_backup,
-    project::project_import_backup,
+    backup::project_export_backup,
+    backup::project_import_backup,
     project::recent_projects,
     project_delete::recent_remove,
     project_delete::project_delete_preflight,
@@ -475,6 +476,39 @@ impl AppState {
         }
         rt.active_cancels.clear();
         rt.scans.clear();
+    }
+
+    pub(super) fn capture_open_gen(&self) -> u64 {
+        let _guard = self.lock();
+        self.storyboard
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .open_gen
+    }
+
+    pub(super) fn replace_open_guarded(
+        &self,
+        project: Project,
+        expected_gen: Option<u64>,
+    ) -> Result<(Option<Project>, Option<CloseTicket>), Project> {
+        let mut guard = self.lock();
+        if let Some(exp) = expected_gen {
+            let cur = self
+                .storyboard
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .open_gen;
+            if cur != exp {
+                return Err(project);
+            }
+        }
+        let ticket = guard.as_ref().map(|_| self.close_begun());
+        if let Some(old) = guard.as_ref() {
+            old.retire_conflicts();
+        }
+        let taken = guard.replace(project);
+        self.bump_open_gen_and_clear_storyboard(taken.as_ref());
+        Ok((taken, ticket))
     }
 
     pub(super) fn shared_with_gen(

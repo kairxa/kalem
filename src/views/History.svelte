@@ -9,6 +9,9 @@
   import VersionList from '../lib/components/history/VersionList.svelte';
   import WritingTab from '../lib/components/history/WritingTab.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
+  import Select from '../lib/components/ui/Select.svelte';
+  import type { SelectOption } from '../lib/components/ui/select';
+  import type { Version } from '../lib/ipc';
   import { t, type MessageKey } from '../lib/i18n';
   import { listMove, localDay } from '../lib/stores/history';
   import { history, type HistoryScope, type HistoryTab } from '../lib/stores/history.svelte';
@@ -34,8 +37,22 @@
   const scoped = $derived(history.tab === 'versions');
   const title = $derived(scoped && scope === 'scene' && sceneId ? (binder.find(sceneId)?.node.title ?? '') : (project.info?.title ?? ''));
   const selected = $derived(history.selected);
+  const comparePair = $derived(history.comparePair);
+  const comparingVersions = $derived(comparePair?.newer !== null && comparePair !== null);
   const unit = $derived(stats.unit);
-  const compareTitle = $derived(history.compareDoc ? (binder.find(history.compareDoc)?.node.title ?? '') : '');
+  const compareOptions = $derived<SelectOption[]>([
+    { value: '', label: t('history.now') },
+    ...history.versions.map((v) => ({
+      value: v.id,
+      label: optionLabel(v),
+      disabled: !history.canCompareWith(v),
+    })),
+  ]);
+  const compareTitle = $derived(
+    history.compareDoc
+      ? (binder.find(history.compareDoc)?.node.title ?? history.changes?.find((c) => c.id === history.compareDoc)?.title ?? '')
+      : '',
+  );
   let changesEl = $state<HTMLElement>();
   let alive = true;
   let autoTried = false;
@@ -79,6 +96,10 @@
 
   function whenOf(iso: string): string {
     return t('history.when', { day: dayLabel(localDay(iso)), time: timeOf(iso) });
+  }
+
+  function optionLabel(v: Version): string {
+    return `${versionLabel(v)} · ${whenOf(v.at)}`;
   }
 
   async function onTabKey(e: KeyboardEvent, i: number) {
@@ -230,13 +251,31 @@
                 <span class="label-caps">{whenOf(selected.at)}</span>
                 <h2 class:snap={selected.kind === 'snapshot'}>{versionLabel(selected)}</h2>
               </div>
-              {#if scope === 'scene' && selected.absent}
-                <p class="absent" data-testid="restore-absent">{t('history.notYet')}</p>
-              {:else if !history.confirming}
-                <button class="restore-btn" data-testid="restore-version" bind:this={restoreBtn} onclick={() => void ask()}>
-                  <Icon name="restore" size={13} />{t(scope === 'scene' ? 'history.restoreScene' : 'history.restoreProject')}
-                </button>
-              {/if}
+              <div class="vacts">
+                {#if history.versions.length > 1}
+                  <div class="cmp-with">
+                    <span class="cmp-lbl" id="{uid}-cmp-lbl">{t('history.compareWith')}</span>
+                    <Select
+                      class="cmp-select"
+                      testid="history-compare-with"
+                      labelledby="{uid}-cmp-lbl"
+                      width="auto"
+                      value={history.compareToId ?? ''}
+                      options={compareOptions}
+                      onchange={(val) => void history.setCompareTo(val || null)}
+                    />
+                  </div>
+                {/if}
+                {#if scope === 'scene' && selected.absent}
+                  <p class="absent" data-testid="restore-absent">{t('history.notYet')}</p>
+                {:else if !history.confirming}
+                  <button class="restore-btn" data-testid="restore-version" bind:this={restoreBtn} onclick={() => void ask()}>
+                    <Icon name="restore" size={13} />{comparingVersions && scope === 'scene'
+                      ? t('history.restoreNamed', { what: restoreWhat(selected) })
+                      : t(scope === 'scene' ? 'history.restoreScene' : 'history.restoreProject')}
+                  </button>
+                {/if}
+              </div>
             </div>
             {#if history.confirming && !(scope === 'scene' && selected.absent)}
               <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Esc cancels the question) -->
@@ -255,8 +294,8 @@
             {#if scope === 'project' && history.changes}
               {#if history.changes.length}
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (arrow keys move between the buttons inside) -->
-                <div class="changes" role="group" aria-label={t('history.changesLabel')} data-testid="version-changes" bind:this={changesEl} onkeydown={(e) => void onChangesKey(e)}>
-                  <h3 class="label-caps">{t('history.changesLabel')}</h3>
+                <div class="changes" role="group" aria-label={t(comparingVersions ? 'history.changesBetween' : 'history.changesLabel')} data-testid="version-changes" bind:this={changesEl} onkeydown={(e) => void onChangesKey(e)}>
+                  <h3 class="label-caps">{t(comparingVersions ? 'history.changesBetween' : 'history.changesLabel')}</h3>
                   <ul>
                     {#each history.changes as c (c.id)}
                       <li>
@@ -271,8 +310,8 @@
                           <span class="ct">{c.title}</span>
                           <span class="cc">
                             {c.then ? formatCount(c.then[unit], unit) : t('history.notThen')}
-                            <Icon name="arrow" size={11} /><span class="visually-hidden">{t('history.toNow')}</span>
-                            {c.now ? formatCount(c.now[unit], unit) : t('history.goneNow')}
+                            <Icon name="arrow" size={11} /><span class="visually-hidden">{t(comparingVersions ? 'history.toVersion' : 'history.toNow')}</span>
+                            {c.now ? formatCount(c.now[unit], unit) : t(comparingVersions ? 'history.goneInVersion' : 'history.goneNow')}
                           </span>
                         </button>
                       </li>
@@ -280,19 +319,22 @@
                   </ul>
                 </div>
               {:else}
-                <p class="empty small" data-testid="version-changes">{t('history.noChanges')}</p>
+                <p class="empty small" data-testid="version-changes">{t(comparingVersions ? 'history.noChangesBetween' : 'history.noChanges')}</p>
               {/if}
             {/if}
-            {#if history.diff && history.compareDoc}
+            {#if history.diff && history.compareDoc && comparePair}
               {#if scope === 'project'}<p class="label-caps doc">{compareTitle}</p>{/if}
               <CompareView
                 diff={history.diff}
                 layout={history.layout}
                 granularity={history.granularity}
                 {unit}
-                oldLabel={t('history.then')}
-                newLabel={t('history.now')}
-                sumLead={t('compare.sinceThen')}
+                oldLabel={comparingVersions ? optionLabel(comparePair.older) : t('history.then')}
+                newLabel={comparePair.newer ? optionLabel(comparePair.newer) : t('history.now')}
+                sumLead={comparingVersions && comparePair.newer
+                  ? t('compare.betweenVersions', { older: optionLabel(comparePair.older), newer: optionLabel(comparePair.newer) })
+                  : t('compare.sinceThen')}
+                sameText={comparingVersions ? t('compare.sameBetween') : undefined}
                 fadeKey={history.diffKey}
                 onlayout={(l) => history.setLayout(l)}
                 ongranularity={(g) => void history.setGranularity(g)}
@@ -537,6 +579,29 @@
     align-items: center;
     justify-content: flex-end;
     margin-left: auto;
+  }
+  .vacts {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .cmp-with {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .cmp-lbl {
+    white-space: nowrap;
+    flex: none;
+  }
+  .cmp-with :global(.cmp-select) {
+    max-width: min(240px, 100%);
+    min-width: 0;
   }
   .restore-btn,
   .confirm {

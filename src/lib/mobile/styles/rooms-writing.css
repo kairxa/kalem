@@ -417,7 +417,7 @@ html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='comp
   inset: -6px 0;
 }
 
-html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] :is(.take, .restore-btn, .confirm),
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] :is(.take, .restore-btn, .confirm, [data-testid='history-compare-with']),
 html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='history-view'], [data-testid='conflict-view']) button.quiet,
 html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='compare-view'], [data-testid='revision-compare-view']) .sw,
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='conflict-view'] .act {
@@ -430,13 +430,18 @@ html:is([data-platform='android'], [data-platform='ios']) [data-testid='conflict
   justify-content: center;
 }
 
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] .cmp-with {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
 html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='compare-view'], [data-testid='revision-compare-view']) .switches,
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='conflict-view'] .actions,
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] .ask-acts {
   row-gap: 12px;
 }
 
-html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] :is(.take, .restore-btn, .confirm)::after,
+html:is([data-platform='android'], [data-platform='ios']) [data-testid='history-view'] :is(.take, .restore-btn, .confirm, [data-testid='history-compare-with'])::after,
 html:is([data-platform='android'], [data-platform='ios']) :is([data-testid='compare-view'], [data-testid='revision-compare-view']) .sw::after,
 html:is([data-platform='android'], [data-platform='ios']) [data-testid='conflict-view'] .act::after {
   content: '';

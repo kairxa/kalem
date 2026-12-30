@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
 export const STARTUP_LAST = {
-  name: 'Drafting Comfort (#31): Focus Veil, Typewriter, Sprint, bilingual strings, and Quote Card extraction (QuoteCardModal, SprintHost, FocusComfortBar lazy) + Mobile Comic UX',
-  bytes: 1_393_632,
+  name: '0.2.0 Batch 1a: In-Scene Find & Replace (SceneFindBar + engine lazy), History Compare-To, Desktop .zip Backup & Restore, bilingual strings',
+  bytes: 1_413_403,
 } as const;
 export const STARTUP_JUMP = 16_384;
 export const PLAIN_STARTUP_BEFORE_M9B = 1_064_846;
@@ -29,6 +29,7 @@ export const PUBLISH_SETTINGS_MARKER = 'data-testid="settings-publish"';
 export const PUBLISH_COMPILE_CARD_MARKER = 'data-testid="publish-compile-card"';
 export const QUICK_SWITCHER_MARKER = 'data-testid="quick-switcher"';
 export const QUOTE_CARD_MARKER = 'data-testid="quote-card-modal"';
+export const SCENE_FIND_MARKER = 'data-testid="scene-find-bar"';
 export const LAZY_VIEWS = [
   ['Research view', RESEARCH_MARKER],
   ['Plot view', PLOT_MARKER],
@@ -48,6 +49,7 @@ export const LAZY_VIEWS = [
   ['Publish compile card', PUBLISH_COMPILE_CARD_MARKER],
   ['Quick switcher', QUICK_SWITCHER_MARKER],
   ['Quote card modal', QUOTE_CARD_MARKER],
+  ['Scene find bar', SCENE_FIND_MARKER],
 ] as const;
 
 function walk(dir: string): string[] {
@@ -228,6 +230,7 @@ const LAZY: Record<string, string> = {
   'assets/PublishCompileCard-zab234.js': `const t = '<section ${PUBLISH_COMPILE_CARD_MARKER}>';`,
   'assets/QuickSwitcher-cde567.js': `const t = '<div ${QUICK_SWITCHER_MARKER}>';`,
   'assets/QuoteCardModal-fgh890.js': `const t = '<div ${QUOTE_CARD_MARKER}>';`,
+  'assets/SceneFindBar-ijk123.js': `const t = '<div ${SCENE_FIND_MARKER}>';`,
 };
 const SHARED = 'assets/i18n-shared1.js';
 

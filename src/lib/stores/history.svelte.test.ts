@@ -76,10 +76,10 @@ describe('history store', () => {
     expect(order).toEqual(['doc_write', 'history_compare']);
     expect(backend.callsOf('history_compare').at(-1)).toEqual({ id: 's1', from: v.id, to: null, granularity: 'word' });
     expect(history.diff?.ops.map((o) => o.kind)).toEqual(['equal', 'insert']);
-    expect(history.diffKey).toBe(`${v.id}:s1`);
+    expect(history.diffKey).toBe(`${v.id}:now:s1`);
     await history.setGranularity('char');
     expect(backend.callsOf('history_compare').at(-1)?.granularity).toBe('char');
-    expect(history.diffKey).toBe(`${v.id}:s1`);
+    expect(history.diffKey).toBe(`${v.id}:now:s1`);
   });
 
   it('a refresh (COMMITTED) keeps the selection; a gone version clears it', async () => {
@@ -215,7 +215,7 @@ describe('history store', () => {
     expect(backend.callsOf('history_compare').at(-1)?.id).toBe('s2');
     await history.chooseDoc(added);
     expect(backend.callsOf('history_compare').at(-1)?.id).toBe(added);
-    expect(history.diffKey).toBe(`${v.id}:${added}`);
+    expect(history.diffKey).toBe(`${v.id}:now:${added}`);
   });
 
   it('a store that stopped making versions shows a quiet note (never its own error text)', async () => {

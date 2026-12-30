@@ -1,3 +1,5 @@
+mod changes;
+
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -834,57 +836,7 @@ impl Shared {
     }
 
     pub fn history_changes(&self, version: &str) -> Result<Vec<VersionDoc>> {
-        let v = parse_version(version)?;
-        let mut slot = self.store();
-        let store = slot.on()?;
-        if !store.exists(v) {
-            return Err(Error::NotFound(NO_VERSION.into()));
-        }
-        let tree = store.tree_of(v).map_err(git_err)?;
-        let mut then = HashMap::new();
-        for d in store.docs_at(tree).map_err(git_err)? {
-            let b = store.blob_doc(d.blob).map_err(git_err)?;
-            then.insert(d.id.clone(), (d.path, b));
-        }
-        let g = self.inner();
-        let mut out = Vec::new();
-        let mut seen = HashSet::new();
-        for id in all_docs(&g.store) {
-            let node = &g.store.nodes[&id];
-            let NodeData::Doc(doc) = &node.data else {
-                continue;
-            };
-            seen.insert(id.clone());
-            let old = then.get(&id);
-            if old.is_some_and(|(_, b)| b.body_hash == doc.hash) {
-                continue;
-            }
-            out.push(VersionDoc {
-                id: id.clone(),
-                title: node.title(),
-                path: node.path.clone(),
-                then: old.map(|(_, b)| b.counts),
-                now: Some(doc.counts),
-            });
-        }
-        let mut gone: Vec<(&String, &(String, crate::git::BlobDoc))> =
-            then.iter().filter(|(id, _)| !seen.contains(*id)).collect();
-        gone.sort_by(|a, b| a.1.0.cmp(&b.1.0));
-        for (id, (path, b)) in gone {
-            let name = path.rsplit('/').next().unwrap_or(path);
-            out.push(VersionDoc {
-                id: id.clone(),
-                title: b
-                    .title
-                    .clone()
-                    .filter(|t| !t.trim().is_empty())
-                    .unwrap_or_else(|| name.strip_suffix(".md").unwrap_or(name).to_string()),
-                path: path.clone(),
-                then: Some(b.counts),
-                now: None,
-            });
-        }
-        Ok(out)
+        self.history_changes_between(version, None)
     }
 
     pub(super) fn body_at(store: &mut Store, v: Oid, id: &str) -> Result<Option<Vec<u8>>> {
@@ -1194,6 +1146,14 @@ impl Project {
 
     pub fn history_changes(&self, version: &str) -> Result<Vec<VersionDoc>> {
         self.shared.history_changes(version)
+    }
+
+    pub fn history_changes_between(
+        &self,
+        version: &str,
+        to: Option<&str>,
+    ) -> Result<Vec<VersionDoc>> {
+        self.shared.history_changes_between(version, to)
     }
 
     pub fn history_checkpoint(&self, reason: CheckpointReason) -> Result<Option<Version>> {

@@ -496,22 +496,22 @@
   "show": "history",
   "en": {
    "q": "Where's version history?",
-   "a": "Open History. It keeps checkpoints as you write, plus named snapshots you take yourself.",
+   "a": "Open History. It keeps checkpoints as you write, plus named snapshots you take yourself. Use Compare with to compare any two versions.",
    "where": "History view",
    "keys": "Ctrl 4",
    "android": {
-    "a": "Open History from the room switcher in the bottom bar on a phone, or from the bottom bar on a tablet, to browse checkpoints and snapshots, compare changes, or restore an earlier version.",
+    "a": "Open History from the room switcher in the bottom bar on a phone, or from the bottom bar on a tablet, to browse checkpoints and snapshots, compare any two versions, or restore an earlier version.",
     "where": "Phone: bottom bar › Rooms › History; Tablet: bottom bar › History",
     "keys": ""
    }
   },
   "id": {
    "q": "Riwayat versi ada di mana?",
-   "a": "Buka Riwayat. Isinya titik simpan otomatis sambil kamu menulis, plus snapshot bernama yang kamu buat sendiri.",
+   "a": "Buka Riwayat. Isinya titik simpan otomatis sambil kamu menulis, plus snapshot bernama yang kamu buat sendiri. Gunakan Bandingkan dengan untuk membandingkan dua versi mana pun.",
    "where": "Tampilan Riwayat",
    "keys": "Ctrl 4",
    "android": {
-    "a": "Buka Riwayat lewat tombol ruang di bilah bawah pada ponsel, atau dari bilah bawah di tablet, untuk menelusuri titik simpan dan snapshot, membandingkan perubahan, atau memulihkan versi sebelumnya.",
+    "a": "Buka Riwayat lewat tombol ruang di bilah bawah pada ponsel, atau dari bilah bawah di tablet, untuk menelusuri titik simpan dan snapshot, membandingkan dua versi mana pun, atau memulihkan versi sebelumnya.",
     "where": "Ponsel: bilah bawah › Ruang › Riwayat; Tablet: bilah bawah › Riwayat",
     "keys": ""
    }
@@ -1074,9 +1074,9 @@
   "slug": "android-backup",
   "topic": 12,
   "en": {
-   "q": "How do I back up or restore a book on Android?",
-   "a": "On Android, tap Backup (.zip) in the pinned book bar at the top of Contents on a phone or portrait tablet (or Save backup (.zip)… in the book title menu on a tablet in landscape) to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to open a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to delete its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
-   "where": "Android: Contents top bar › Backup (.zip) or Welcome › Restore backup (.zip)…",
+   "q": "How do I back up or restore a book (.zip)?",
+   "a": "Open the book title menu and choose Save backup (.zip)… (on a phone or portrait tablet, tap Backup (.zip) in the pinned top bar of Contents) to save a .zip copy anywhere on your device or drive. On the Welcome screen, choose Restore backup (.zip)…, pick the .zip file, and on desktop choose the folder where you want the fresh copy placed. Backups are unencrypted, include your scenes, notes, Trash, and research files (up to 100 MB), and keep local and online History separate.",
+   "where": "Book title menu › Save backup (.zip)… or Welcome › Restore backup (.zip)…",
    "keys": "",
    "android": {
     "a": "Tap Backup (.zip) in the pinned book bar at the top of Contents to save a .zip copy anywhere on your device or drive, or tap All books to return to the Welcome screen. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
@@ -1088,9 +1088,9 @@
    }
   },
   "id": {
-   "q": "Bagaimana cara mencadangkan, memulihkan, atau menghapus buku di Android?",
-   "a": "Di Android, ketuk Cadangan (.zip) di bilah aksi buku di bagian atas Daftar Isi pada ponsel atau tablet potret (atau Simpan cadangan (.zip)… di menu judul buku pada tablet lanskap) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk membuka cadangan .zip sebagai salinan baru yang terpisah, atau ketuk ikon tempat sampah pada buku lokal yang tidak tersinkron untuk menghapus folder lokalnya (snapshot Riwayat lokal yang tersimpan terpisah tetap dipertahankan). File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
-   "where": "Android: Bilah atas Daftar Isi › Cadangan (.zip) atau Selamat Datang › Pulihkan cadangan (.zip)…",
+   "q": "Bagaimana cara mencadangkan atau memulihkan buku (.zip)?",
+   "a": "Buka menu judul buku lalu pilih Simpan cadangan (.zip)… (di ponsel atau tablet potret, ketuk Cadangan (.zip) di bilah atas Daftar Isi) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, pilih Pulihkan cadangan (.zip)…, pilih file .zip, lalu di desktop pilih folder tujuan untuk salinan barunya. File cadangan tidak terenkripsi, berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB), dan Riwayat lokal maupun online tetap terpisah.",
+   "where": "Menu judul buku › Simpan cadangan (.zip)… atau Selamat Datang › Pulihkan cadangan (.zip)…",
    "keys": "",
    "android": {
     "a": "Ketuk Cadangan (.zip) di bilah aksi buku di bagian atas Daftar Isi untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu, atau ketuk Semua buku untuk kembali ke layar Selamat Datang. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah, atau ketuk ikon tempat sampah pada buku lokal yang tidak tersinkron untuk menghapus folder lokalnya (snapshot Riwayat lokal yang tersimpan terpisah tetap dipertahankan). File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
@@ -1099,6 +1099,32 @@
    "androidTopBar": {
     "a": "Ketuk Simpan cadangan (.zip)… di menu judul buku (atau Cadangan (.zip) di bilah atas Daftar Isi pada ponsel) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah, atau ketuk ikon tempat sampah pada buku lokal yang tidak tersinkron untuk menghapus folder lokalnya (snapshot Riwayat lokal yang tersimpan terpisah tetap dipertahankan). File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
     "where": "Menu judul buku › Simpan cadangan (.zip)…; Selamat Datang › Pulihkan cadangan (.zip)…"
+   }
+  }
+ },
+ {
+  "slug": "find-in-scene",
+  "topic": 1,
+  "en": {
+   "q": "How do I find and replace inside the current scene?",
+   "a": "Press Ctrl+F (⌘F on Mac) to open Find in the current scene. Press F3 / Shift+F3 (or Enter / Shift+Enter) to step through matches, and Escape to return your caret to the active match. For Replace, press Ctrl+H on Windows/Linux or click the chevron on the left of the Find bar on any platform (including Mac). Replace All updates every visible match in one undoable step without touching hidden links or comments.",
+   "where": "Write view: Ctrl+F / ⌘F, book title menu › Find in scene, or Quick Switcher",
+   "keys": "Ctrl F",
+   "android": {
+    "a": "Tap Find in the pinned top bar of Contents (or the search icon in the Focus bar while in Focus mode). Tap the chevron on the left of the Find bar to open Replace, or press Back to close Find and keep writing.",
+    "where": "Contents top bar › Find; Focus bar › search icon",
+    "keys": ""
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara mencari dan mengganti teks di dalam adegan saat ini?",
+   "a": "Tekan Ctrl+F (⌘F di Mac) untuk membuka Cari di adegan yang sedang dibuka. Tekan F3 / Shift+F3 (atau Enter / Shift+Enter) untuk berpindah antarhasil, dan Escape untuk mengembalikan kursor ke hasil aktif. Untuk Ganti, tekan Ctrl+H di Windows/Linux atau klik tanda panah di kiri bilah Cari di platform mana pun (termasuk Mac). Ganti semua mengubah seluruh hasil terlihat dalam satu langkah yang bisa dibatalkan tanpa menyentuh tautan atau komentar tersembunyi.",
+   "where": "Tampilan Tulis: Ctrl+F / ⌘F, menu judul buku › Cari di adegan, atau Quick Switcher",
+   "keys": "Ctrl F",
+   "android": {
+    "a": "Ketuk Cari di bilah atas Daftar Isi (atau ikon kaca pembesar di bilah Fokus saat mode Fokus aktif). Ketuk tanda panah di kiri bilah Cari untuk membuka Ganti, atau tekan Kembali untuk menutup Cari.",
+    "where": "Bilah atas Daftar Isi › Cari; Bilah Fokus › ikon pencarian",
+    "keys": ""
    }
   }
  }

@@ -85,9 +85,15 @@ export async function runBackupExport(
       return 'failed';
     }
     hooks.setBusy(true);
-    const res = await ipc.projectExportBackup(instance);
+    const res = await ipc.projectExportBackup(instance, t('backup.dialogSaveTitle'), t('backup.dialogFilterLabel'));
     if (res.kind === 'cancelled') return 'cancelled';
-    ui.toast(t('backup.saved'), 'info', { key: 'backup-op' });
+    if (res.skipped && res.skipped.length > 0) {
+      const shown = res.skipped.slice(0, 4).join(', ');
+      const list = res.skipped.length > 4 ? `${shown} (+${res.skipped.length - 4})` : shown;
+      ui.toast(t('backup.savedSkipped', { list }), 'warn', { key: 'backup-op' });
+    } else {
+      ui.toast(t('backup.saved'), 'info', { key: 'backup-op' });
+    }
     return 'saved';
   } catch (e) {
     ui.report(e);
@@ -106,7 +112,11 @@ export async function runBackupImport(
       await binder.settleMeta();
     }
     conflicts.beginOpen();
-    const res = await ipc.projectImportBackup();
+    const res = await ipc.projectImportBackup(
+      t('backup.dialogPickZipTitle'),
+      t('backup.dialogPickFolderTitle'),
+      t('backup.dialogFilterLabel'),
+    );
     if (res.kind === 'cancelled') return 'cancelled';
     hooks.adopt(res.snapshot);
     await hooks.autoOpenMobileScene();

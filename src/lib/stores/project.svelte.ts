@@ -16,6 +16,7 @@ import { compile } from './compile.svelte';
 import { conflicts } from './conflicts.svelte';
 import { history } from './history.svelte';
 import { search } from './search.svelte';
+import { sceneFind } from './sceneFind.svelte';
 import { flushSketch, resetInlineSaveState, settleBatch } from './sketchFlush';
 import { runBackupExport, runBackupFlushBarrier, runBackupImport } from './projectBackup';
 import { editorSession } from './editorSession.svelte';
@@ -432,6 +433,7 @@ class ProjectStore {
       stats.reset();
       history.reset();
       search.reset();
+      sceneFind.reset();
       conflicts.reset();
       codex.reset();
       names.reset();
@@ -508,6 +510,7 @@ class ProjectStore {
     stats.reset();
     history.reset();
     search.reset();
+    sceneFind.reset();
     conflicts.adoptOpen(snapshot.open?.instance);
     codex.reset();
     names.reset();

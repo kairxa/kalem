@@ -45,11 +45,12 @@
     dispatchRoom,
     giveKeysToActiveView,
     handleEscapeKey,
+    handleQuestionHelp,
+    handleSceneFindShortcut,
     hasNonSettingsModal,
-    isEditableTarget,
-    isLocalQuestionOwner,
     leaveCodexEntry,
     leaveSearchForNav,
+    openSceneFind,
     rememberActiveScene,
     resetLastScene,
     syncRoomSubs,
@@ -422,12 +423,6 @@
     ui.settingsOpen = true;
   }
 
-  function handleQuestionHelp(e: KeyboardEvent): void {
-    if (e.defaultPrevented || nonSettingsModal() || isEditableTarget(e.target) || isLocalQuestionOwner()) return;
-    e.preventDefault();
-    showSettingsPage('help');
-  }
-
   function runShortcut(s: GlobalShortcut): void {
     if (s.kind === 'view') void showView(s.view);
     else if (s.kind === 'codex') openRoom('codex');
@@ -442,11 +437,11 @@
   }
 
   function runSwitcherCommand(id: SwitcherCommandId) {
-    dispatchSwitcherCommand(id, { showView, openRoom, openTimeline, openSnapshot, openCompile, openSettings, setFocus, openSearch, showSettingsPage, narrowContents: () => narrowContents });
+    dispatchSwitcherCommand(id, { showView, openRoom, openTimeline, openSnapshot, openCompile, openSettings, setFocus, openSearch, openSceneFind, showSettingsPage, narrowContents: () => narrowContents });
   }
 
   function onkeydown(e: KeyboardEvent) {
-    if (isImeKey(e)) return;
+    if (e.defaultPrevented || isImeKey(e)) return;
     const s = matchGlobalShortcut(e, DEBUG);
     if (!s) return;
     if (s.kind === 'switcher') {
@@ -454,9 +449,10 @@
       if (!e.repeat) switcherCtrl.open(s.mode);
       return;
     }
-    if (s.kind === 'help' && s.via === 'question') return handleQuestionHelp(e);
+    if (s.kind === 'help' && s.via === 'question') return handleQuestionHelp(e, nonSettingsModal(), () => showSettingsPage('help'));
     if (nonSettingsModal() && s.modalBlocked) return e.preventDefault();
     if (ui.settingsOpen && s.settingsBlocked) return e.preventDefault();
+    if (s.kind === 'sceneFind' || s.kind === 'sceneFindNav') return handleSceneFindShortcut(e, s);
     if (s.kind === 'contents') return toggleContentsShortcut(e, { hasProject: !!project.info, narrowContents, contentsOpen, giveKeysToView });
     if (s.kind === 'escape') return handleEscapeKey(e, { narrowContents, closeSettings, closeSwitcher: () => switcherCtrl.close(true), exitFocus: () => setFocus(false), giveKeysToView });
     e.preventDefault();

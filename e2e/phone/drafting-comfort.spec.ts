@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { axe } from '../helpers/axe';
 import { ipcCalls } from '../helpers/ipc';
-import { openMobileSample } from '../helpers/mobile';
+import { openMobileContents, openMobileSample } from '../helpers/mobile';
 
 type MobileWindow = Window & {
   __kalemAndroidBack?: {
@@ -84,5 +84,41 @@ test.describe('Phone Drafting Comfort (Focus Veil, Peek, Sprint, Quote Card Shar
 
     expect(await pressBack(page)).toBe(true);
     await expect(modal).toBeHidden();
+  });
+
+  test('opens In-Scene Find by touch from Contents bar and Focus bar, fits 320px/360px with axe, and Android Back closes it before Focus', async ({ page }) => {
+    const u = await openMobileSample(page);
+    await expect(u.editor).toBeVisible();
+
+    await openMobileContents(page);
+    await page.getByTestId('mobile-scene-find-open').click();
+    await expect(page.getByTestId('scene-find-bar')).toBeVisible();
+    const input = page.getByTestId('scene-find-input');
+    await input.fill('the');
+    await expect(page.getByTestId('scene-find-count')).toHaveText(/\d+ of \d+/);
+
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      const box = (await input.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(140);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize({ width: 412, height: 839 });
+    expect(await axe(page)).toEqual([]);
+
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('scene-find-bar')).toBeHidden();
+    await expect(page.getByTestId('mobile-format-bar')).toBeVisible();
+    await page.getByRole('button', { name: 'Close formatting' }).click();
+
+    await page.getByTestId('focus-toggle').click();
+    await expect(u.app).toHaveAttribute('data-focus', 'true');
+    await page.getByTestId('mobile-focus-find').click();
+    await expect(page.getByTestId('scene-find-bar')).toBeVisible();
+
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('scene-find-bar')).toBeHidden();
+    await expect(u.app).toHaveAttribute('data-focus', 'true');
   });
 });

@@ -5,6 +5,8 @@ export type GlobalShortcut =
   | { kind: 'view'; view: TabView; modalBlocked: true; settingsBlocked?: false }
   | { kind: 'help'; via: 'f1' | 'question'; modalBlocked?: boolean; settingsBlocked?: false }
   | { kind: 'switcher'; mode: 'all' | 'commands'; modalBlocked: true; settingsBlocked: true }
+  | { kind: 'sceneFind'; replace: boolean; modalBlocked: true; settingsBlocked: true }
+  | { kind: 'sceneFindNav'; dir: 1 | -1; modalBlocked: true; settingsBlocked: true }
   | { kind: 'codex' | 'snapshot' | 'search' | 'timeline' | 'settings'; modalBlocked: true; settingsBlocked?: false }
   | { kind: 'contents' | 'focus'; modalBlocked: true; settingsBlocked: true }
   | { kind: 'escape' | 'save' | 'perf'; modalBlocked?: false; settingsBlocked?: false };
@@ -21,6 +23,20 @@ function matchSwitcher(e: KeyboardEvent, key: string): GlobalShortcut | null {
     return { kind: 'switcher', mode: e.shiftKey ? 'commands' : 'all', modalBlocked: true, settingsBlocked: true };
   }
   return null;
+}
+
+function matchSceneFind(e: KeyboardEvent, key: string): GlobalShortcut | null {
+  const mac = usesMacShortcuts();
+  const strictMod = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+  if (!strictMod || e.altKey || e.shiftKey) return null;
+  if (key === 'f' || e.code === 'KeyF') return { kind: 'sceneFind', replace: false, modalBlocked: true, settingsBlocked: true };
+  if (!mac && (key === 'h' || e.code === 'KeyH')) return { kind: 'sceneFind', replace: true, modalBlocked: true, settingsBlocked: true };
+  return null;
+}
+
+function matchFindNav(e: KeyboardEvent): GlobalShortcut | null {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.key !== 'F3') return null;
+  return { kind: 'sceneFindNav', dir: e.shiftKey ? -1 : 1, modalBlocked: true, settingsBlocked: true };
 }
 
 function matchShiftMod(e: KeyboardEvent, key: string): GlobalShortcut | null {
@@ -47,17 +63,25 @@ function matchHelpKey(e: KeyboardEvent): GlobalShortcut | null {
   return null;
 }
 
+function matchStrict(e: KeyboardEvent, key: string): GlobalShortcut | null {
+  return matchSwitcher(e, key) ?? matchSceneFind(e, key) ?? matchFindNav(e);
+}
+
+function matchModShortcut(e: KeyboardEvent, key: string): GlobalShortcut | null {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return null;
+  const matched = e.shiftKey ? matchShiftMod(e, key) : matchPlainMod(e);
+  if (matched) return matched;
+  if (e.key === '\\' || e.code === 'Backslash') return { kind: 'contents', modalBlocked: true, settingsBlocked: true };
+  if (key === 's') return { kind: 'save' };
+  return null;
+}
+
 export function matchGlobalShortcut(e: KeyboardEvent, debug: boolean): GlobalShortcut | null {
-  const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
-  const switcher = matchSwitcher(e, key);
-  if (switcher) return switcher;
-  if (mod && !e.altKey) {
-    const matched = e.shiftKey ? matchShiftMod(e, key) : matchPlainMod(e);
-    if (matched) return matched;
-    if (e.key === '\\' || e.code === 'Backslash') return { kind: 'contents', modalBlocked: true, settingsBlocked: true };
-    if (key === 's') return { kind: 'save' };
-  }
+  const strict = matchStrict(e, key);
+  if (strict) return strict;
+  const mod = matchModShortcut(e, key);
+  if (mod) return mod;
   if (e.key === 'Escape') return { kind: 'escape' };
   const help = matchHelpKey(e);
   if (help) return help;

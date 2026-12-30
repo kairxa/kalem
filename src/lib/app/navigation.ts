@@ -8,9 +8,11 @@ import { collections } from '../stores/collections.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
 import { history } from '../stores/history.svelte';
+import { project } from '../stores/project.svelte';
 import { clip } from '../stores/research.svelte';
 import { revision } from '../stores/revision.svelte';
 import { search } from '../stores/search.svelte';
+import { sceneFind } from '../stores/sceneFind.svelte';
 import { settings } from '../stores/settings.svelte';
 import type { Room } from '../stores/spine';
 import { ui, type TabView } from '../stores/ui.svelte';
@@ -315,6 +317,35 @@ function dismissModalEscape(
   return false;
 }
 
+export function canOpenSceneFind(): boolean {
+  return !!project.info && ui.view === 'write' && !!editorSession.activeId && !ui.comicFullMode;
+}
+
+export function openSceneFind(replace = false): void {
+  if (canOpenSceneFind()) sceneFind.openFromSelection(replace);
+}
+
+export function handleSceneFindShortcut(
+  e: KeyboardEvent,
+  s: { kind: 'sceneFind'; replace: boolean } | { kind: 'sceneFindNav'; dir: 1 | -1 },
+): void {
+  if (s.kind === 'sceneFind') {
+    if (!canOpenSceneFind()) return;
+    e.preventDefault();
+    sceneFind.openFromSelection(s.replace);
+    return;
+  }
+  if (!sceneFind.open) return;
+  e.preventDefault();
+  sceneFind.step(s.dir);
+}
+
+export function handleQuestionHelp(e: KeyboardEvent, blocked: boolean, openHelp: () => void): void {
+  if (e.defaultPrevented || blocked || isEditableTarget(e.target) || isLocalQuestionOwner()) return;
+  e.preventDefault();
+  openHelp();
+}
+
 export function handleEscapeKey(
   e: KeyboardEvent,
   opts: {
@@ -330,6 +361,11 @@ export function handleEscapeKey(
   if (!otherModal && ui.view === 'write' && ui.comicReadExit) {
     e.preventDefault();
     ui.comicReadExit();
+    return;
+  }
+  if (!otherModal && sceneFind.open) {
+    e.preventDefault();
+    sceneFind.close(true);
     return;
   }
   if (!otherModal && !ui.focus && opts.narrowContents && ui.narrowContentsOpen) {

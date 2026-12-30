@@ -18,6 +18,7 @@
     fadeKey,
     testid = 'compare-view',
     sumLead,
+    sameText,
     onlayout,
     ongranularity,
     actions,
@@ -31,6 +32,7 @@
     fadeKey: string | null;
     testid?: string;
     sumLead?: string;
+    sameText?: string;
     onlayout: (layout: CompareLayout) => void;
     ongranularity: (g: DiffGranularity) => void;
     actions?: Snippet;
@@ -72,7 +74,7 @@
     <header class="bar">
       <p class="sum" id="{uid}-sum">
         {#if same}
-          {t('compare.same')}
+          {sameText ?? t('compare.same')}
         {:else}
           {#if sumLead}<span class="lead" data-testid="compare-lead">{sumLead}</span>{/if}
           {#if both || diff.inserted[unit]}<span class="plus" data-testid="compare-added">{added}</span>{/if}

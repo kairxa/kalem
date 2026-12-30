@@ -516,8 +516,18 @@ export const ipc = {
   projectOpen: (path: string) => call<ProjectSnapshot>('project_open', { path }),
   projectClose: () => call<void>('project_close'),
   projectFlush: () => call<void>('project_flush'),
-  projectExportBackup: (expectedInstance: string) => call<BackupExportResult>('project_export_backup', { expectedInstance }),
-  projectImportBackup: () => call<BackupImportResult>('project_import_backup'),
+  projectExportBackup: (expectedInstance: string, dialogTitle?: string, filterLabel?: string) =>
+    call<BackupExportResult>('project_export_backup', {
+      expectedInstance,
+      ...(dialogTitle ? { dialogTitle } : {}),
+      ...(filterLabel ? { filterLabel } : {}),
+    }),
+  projectImportBackup: (zipTitle?: string, folderTitle?: string, filterLabel?: string) =>
+    call<BackupImportResult>('project_import_backup', {
+      ...(zipTitle ? { zipTitle } : {}),
+      ...(folderTitle ? { folderTitle } : {}),
+      ...(filterLabel ? { filterLabel } : {}),
+    }),
   recentProjects: () => call<RecentProject[]>('recent_projects'),
   recentRemove: (path: string) => call<RecentProject[]>('recent_remove', { path }),
   projectDeletePreflight: (path: string) => call<DeletePreflight>('project_delete_preflight', { path }),
@@ -553,7 +563,7 @@ export const ipc = {
 
   historyStatus: () => call<HistoryStatus>('history_status'),
   historyList: (id: string | null) => call<Version[]>('history_list', { id }),
-  historyChanges: (version: string) => call<VersionDoc[]>('history_changes', { version }),
+  historyChanges: (version: string, to: string | null = null) => call<VersionDoc[]>('history_changes', { version, to }),
   historyCheckpoint: (reason: CheckpointReason) => call<Version | null>('history_checkpoint', { reason }),
   historySnapshot: (title: string | null) => call<Version>('history_snapshot', { title }),
   historyCompare: (id: string, from: string, to: string | null, granularity: DiffGranularity) =>

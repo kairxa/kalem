@@ -8,4 +8,6 @@ What if two copies change at once? Kalem never merges them behind your back. Wit
 
 Your History itself stays on this device, outside the synced folder, so versions never fight across machines.
 
+You can also save a portable `.zip` backup anytime from the book title menu, or restore one from the Welcome screen by picking the `.zip` file and choosing a folder for the fresh copy. Backups are unencrypted (up to 100 MB) and leave local History separate.
+
 You can ignore this until you need it.

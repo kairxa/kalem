@@ -155,6 +155,7 @@ class UiStore {
   timelineFocus = $state<string | null>(null);
   timelineSheet = $state(false);
   comicMarginTab = $state<'page' | 'notes'>('page');
+  comicFullMode = $state(false);
   comicScriptIntent = $state<string | null>(null);
   comicDialogClose = $state<(() => void) | null>(null);
   comicReadExit = $state<(() => void) | null>(null);

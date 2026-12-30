@@ -56,6 +56,13 @@
   });
 
   $effect(() => {
+    ui.comicFullMode = fullMode;
+    return () => {
+      ui.comicFullMode = false;
+    };
+  });
+
+  $effect(() => {
     const sec = anchor?.closest('section.write') as HTMLElement | null;
     if (!sec) return;
     if (activeDoc) sec.dataset.comic = '1';

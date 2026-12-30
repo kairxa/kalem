@@ -115,6 +115,62 @@ pub fn root_key(root: &Path) -> String {
         .into_owned()
 }
 
+fn equivalent_key_norm(path: &Path) -> String {
+    kalem_core::project::backup::desktop::normalize_for_compare(path)
+        .to_string_lossy()
+        .into_owned()
+}
+
+#[must_use]
+pub fn lookup_equivalent(
+    fs: &dyn ProjectFs,
+    paths: &SyncPaths,
+    root: &Path,
+    current: Option<&str>,
+) -> Lookup {
+    let exact = root_key(root);
+    let target_norm = equivalent_key_norm(root);
+    let Some(mut accounts) = accounts(fs, paths) else {
+        kalem_core::log("sync: the sync store does not list; a book opens held, not driven");
+        return Lookup::Unknown;
+    };
+    if let Some(current) = current
+        && let Some(i) = accounts.iter().position(|a| a == current)
+    {
+        let first = accounts.remove(i);
+        accounts.insert(0, first);
+    }
+    for account in accounts {
+        let Some(path) = paths.bindings(&account) else {
+            continue;
+        };
+        match Bindings::read(fs, &path) {
+            Ok(mut file) => {
+                if let Some(binding) = file.bindings.remove(&exact) {
+                    return Lookup::Bound(Bound { account, binding });
+                }
+                let matched = file
+                    .bindings
+                    .keys()
+                    .find(|k| equivalent_key_norm(Path::new(k)) == target_norm)
+                    .cloned();
+                if let Some(k) = matched
+                    && let Some(binding) = file.bindings.remove(&k)
+                {
+                    return Lookup::Bound(Bound { account, binding });
+                }
+            }
+            Err(_) => {
+                kalem_core::log(
+                    "sync: a bindings file does not read; a book opens held, not driven",
+                );
+                return Lookup::Unknown;
+            }
+        }
+    }
+    Lookup::Unbound
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bound {
     pub account: String,
@@ -427,4 +483,52 @@ pub fn set_history_consent(
         binding.history_closed.drain(..stale);
     }
     binding.history = next.map(Box::new);
+}
+
+#[cfg(test)]
+mod equivalent_tests {
+    use super::*;
+    use kalem_core::fs::StdFs;
+
+    #[cfg(unix)]
+    #[test]
+    fn lookup_equivalent_matches_nonexistent_candidate_under_symlinked_parent() {
+        let tmp = tempfile::tempdir().unwrap();
+        let real_parent = tmp.path().join("real");
+        std::fs::create_dir(&real_parent).unwrap();
+        let link_parent = tmp.path().join("link");
+        std::os::unix::fs::symlink(&real_parent, &link_parent).unwrap();
+
+        let paths = SyncPaths::new(&tmp.path().join("data"), None);
+        let acct_dir = paths.root().join("acct_1");
+        std::fs::create_dir_all(&acct_dir).unwrap();
+        let mut file = Bindings::new();
+        let stored_key = real_parent.join("MyBook").to_string_lossy().into_owned();
+        file.bindings.insert(
+            stored_key,
+            Binding {
+                rpid: "rpid_1".into(),
+                project_id: "proj_1".into(),
+                off: false,
+                settled: true,
+                fetched: true,
+                history: None,
+                history_closed: Vec::new(),
+                extra: BTreeMap::new(),
+            },
+        );
+        file.write(&StdFs, &paths.bindings("acct_1").unwrap())
+            .unwrap();
+
+        let candidate = link_parent.join("MyBook");
+        assert!(matches!(
+            lookup_equivalent(&StdFs, &paths, &candidate, None),
+            Lookup::Bound(_)
+        ));
+        let other = link_parent.join("MyBook-2");
+        assert_eq!(
+            lookup_equivalent(&StdFs, &paths, &other, None),
+            Lookup::Unbound
+        );
+    }
 }

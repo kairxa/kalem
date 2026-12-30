@@ -1,3 +1,8 @@
+mod external;
+pub use external::{
+    VerifiedExternalDest, write_external_file_from_staged, write_external_file_from_staged_verified,
+};
+
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -413,6 +418,19 @@ pub fn is_exists_err(e: &io::Error) -> bool {
 #[cfg(not(unix))]
 pub fn is_exists_err(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::AlreadyExists
+}
+
+#[cfg(unix)]
+pub fn is_noreplace_unsupported(e: &io::Error) -> bool {
+    matches!(
+        e.raw_os_error(),
+        Some(libc::EINVAL | libc::ENOSYS | libc::EXDEV | libc::EOPNOTSUPP)
+    )
+}
+
+#[cfg(not(unix))]
+pub fn is_noreplace_unsupported(_e: &io::Error) -> bool {
+    false
 }
 
 #[cfg(unix)]
@@ -849,5 +867,57 @@ mod remove_dir_tests {
 
         remove_dir_verified_in(&quarantine, "op1234", Some((dev, ino))).unwrap();
         assert!(!dir.exists());
+    }
+
+    #[test]
+    fn write_external_file_from_staged_works_through_symlink_parent_and_rejects_symlink_leaf() {
+        let tmp = tempfile::tempdir().unwrap();
+        let real_dir = tmp.path().join("real");
+        std::fs::create_dir(&real_dir).unwrap();
+        let link_dir = tmp.path().join("link-parent");
+        symlink(&real_dir, &link_dir).unwrap();
+
+        let staged = tmp.path().join("staged.zip");
+        std::fs::write(&staged, b"zip-payload").unwrap();
+
+        let dest = link_dir.join("out.zip");
+        write_external_file_from_staged(&staged, &dest).unwrap();
+        let real_out = real_dir.join("out.zip");
+        assert_eq!(std::fs::read(&real_out).unwrap(), b"zip-payload");
+        assert_eq!(
+            std::fs::symlink_metadata(&real_out)
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+
+        let target = tmp.path().join("secret.txt");
+        std::fs::write(&target, b"keep-me").unwrap();
+        let sym_leaf = real_dir.join("leaf-link.zip");
+        symlink(&target, &sym_leaf).unwrap();
+        let err = write_external_file_from_staged(&staged, &sym_leaf).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+        assert_eq!(std::fs::read(&target).unwrap(), b"keep-me");
+    }
+
+    #[test]
+    fn write_external_file_from_staged_verified_rejects_parent_identity_swap() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir_a = tmp.path().join("dir-a");
+        let dir_b = tmp.path().join("dir-b");
+        std::fs::create_dir(&dir_a).unwrap();
+        std::fs::create_dir(&dir_b).unwrap();
+        let staged = tmp.path().join("staged.zip");
+        std::fs::write(&staged, b"payload").unwrap();
+
+        let verified = VerifiedExternalDest::prepare(&dir_a.join("out.zip")).unwrap();
+        std::fs::rename(&dir_a, tmp.path().join("dir-a-old")).unwrap();
+        std::fs::rename(&dir_b, &dir_a).unwrap();
+
+        let err = write_external_file_from_staged_verified(&staged, &verified).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+        assert!(!dir_a.join("out.zip").exists());
     }
 }

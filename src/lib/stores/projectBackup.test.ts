@@ -180,7 +180,7 @@ describe('projectBackup flush barrier & export/import orchestration', () => {
     resolveBook(fakeInfo());
     expect(await bookSave).toBe(true);
     expect(await exp).toBe('saved');
-    expect(exportSpy).toHaveBeenCalledWith('inst-1');
+    expect(exportSpy).toHaveBeenCalledWith('inst-1', expect.any(String), expect.any(String));
 
     vi.spyOn(ipc, 'bookSet').mockRejectedValueOnce(new Error('disk err'));
     expect(await project.setBook({ logline: 'Fail' })).toBe(false);
@@ -200,5 +200,16 @@ describe('projectBackup flush barrier & export/import orchestration', () => {
 
     vi.spyOn(ipc, 'projectImportBackup').mockResolvedValueOnce({ kind: 'cancelled' });
     expect(await project.importBackup()).toBe('cancelled');
+  });
+
+  it('shows a warning toast listing skipped non-Kalem root entries on export', async () => {
+    vi.spyOn(ipc, 'projectExportBackup').mockResolvedValueOnce({
+      kind: 'saved',
+      skipped: ['notes.txt', 'extras'],
+    });
+    expect(await project.exportBackup()).toBe('saved');
+    expect(
+      ui.toasts.some((toast) => toast.kind === 'warn' && toast.text.includes('notes.txt, extras')),
+    ).toBe(true);
   });
 });

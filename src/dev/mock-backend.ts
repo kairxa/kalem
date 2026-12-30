@@ -1557,7 +1557,7 @@ export class MockBackend {
       case 'history_list':
         return this.historyList((a.id ?? null) as string | null);
       case 'history_changes':
-        return this.hist.changes(this.historyOf(this.need()), s('version'));
+        return this.hist.changes(this.historyOf(this.need()), s('version'), (a.to ?? null) as string | null);
       case 'history_checkpoint':
         return this.historyCheckpoint(a.reason as CheckpointReason);
       case 'history_snapshot':

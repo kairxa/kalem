@@ -10,6 +10,7 @@
   import { history } from '../../stores/history.svelte';
   import { deskRoom, hasWideMargin, wideHeader } from '../../stores/media.svelte';
   import { project } from '../../stores/project.svelte';
+  import { sceneFind } from '../../stores/sceneFind.svelte';
   import { confirmAndExportBackup } from '../../stores/projectBackup';
   import { clip, research } from '../../stores/research.svelte';
   import { revision } from '../../stores/revision.svelte';
@@ -90,16 +91,23 @@
           },
         ]
       : []),
-    ...(isMobileOs()
+    ...(ui.view === 'write' && editorSession.activeId && !ui.comicFullMode
       ? [
           {
-            id: 'backup-save',
-            label: t('backup.save'),
-            testid: 'project-backup-save',
-            run: () => confirmAndExportBackup(() => project.exportBackup()),
+            id: 'scene-find',
+            label: t('sceneFind.label'),
+            testid: 'project-scene-find',
+            run: () => sceneFind.openBar({ replace: false }),
           },
         ]
       : []),
+    {
+      id: 'backup-save',
+      label: t('backup.save'),
+      testid: 'project-backup-save',
+      disabled: project.busy,
+      run: () => confirmAndExportBackup(() => project.exportBackup()),
+    },
     {
       id: 'close',
       label: t('project.close'),
@@ -145,6 +153,14 @@
         label: t('switcher.menu'),
         testid: 'titlebar-more-switcher',
         run: () => onswitcher(),
+      });
+    }
+    if (project.info && ui.view === 'write' && editorSession.activeId && !ui.comicFullMode) {
+      items.push({
+        id: 'scene-find',
+        label: t('sceneFind.label'),
+        testid: 'titlebar-more-scene-find',
+        run: () => sceneFind.openBar({ replace: false }),
       });
     }
     if (project.info) {

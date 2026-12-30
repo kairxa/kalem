@@ -78,6 +78,9 @@
       { id: 'action:typewriter', title: t('drafting.typewriterCommand'), subtitle: t('switcher.kind.command') },
       { id: 'action:sprint', title: t('sprint.command'), subtitle: t('switcher.kind.command') },
       { id: 'action:contents', title: t('binder.contents'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}\\` },
+      ...(ui.view === 'write' && editorSession.activeId && !ui.comicFullMode
+        ? [{ id: 'action:scene-find' as SwitcherCommandId, title: t('sceneFind.label'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}F` }]
+        : []),
       { id: 'action:search', title: t('search.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}Shift+F` },
       { id: 'action:help', title: t('help.open'), subtitle: t('switcher.kind.command'), shortcut: 'F1' },
     ];

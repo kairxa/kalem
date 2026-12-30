@@ -15,6 +15,7 @@
   import { clip } from '../stores/research.svelte';
   import { revision } from '../stores/revision.svelte';
   import { search } from '../stores/search.svelte';
+  import { sceneFind } from '../stores/sceneFind.svelte';
   import { settings } from '../stores/settings.svelte';
   import type { Room } from '../stores/spine';
   import { ui, type SettingsPage } from '../stores/ui.svelte';
@@ -106,6 +107,7 @@
       mobile.formatMoreOpen,
       mobile.isCompact,
       search.open,
+      sceneFind.open,
       ui.comicDialogClose,
       ui.comicReadExit,
       ui.comicScriptBack,
