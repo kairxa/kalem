@@ -69,6 +69,7 @@ export const FEATURE_NAMES: Record<string, { en: string; id: string }> = {
   collections: { en: 'Collections', id: 'Koleksi' },
   snapshots: { en: 'Snapshots', id: 'Snapshot' },
   bookmarks: { en: 'Bookmarks', id: 'Bookmark' },
+  tables: { en: 'Tables (imported as plain paragraphs)', id: 'Tabel (diimpor sebagai paragraf biasa)' },
 };
 
 const itemText = (lang: string, i: ImportIssue) => (i.kind === 'unsupported' && FEATURE_NAMES[i.item] ? FEATURE_NAMES[i.item][lang === 'id' ? 'id' : 'en'] : i.item);

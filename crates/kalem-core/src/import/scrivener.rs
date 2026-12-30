@@ -180,6 +180,7 @@ pub fn read(fs: &dyn ProjectFs, source: &Path, scrivx: &Path, progress: Progress
         keywords: HashMap::new(),
         used_labels: Vec::new(),
         used_statuses: Vec::new(),
+        has_tables: false,
         done: 0,
         total: binder
             .descendants()
@@ -227,6 +228,9 @@ pub fn read(fs: &dyn ProjectFs, source: &Path, scrivx: &Path, progress: Progress
         }
     }
     cx.plan.manuscript.extend(others);
+    if cx.has_tables {
+        cx.plan.issue(ImportIssueKind::Unsupported, "tables", None);
+    }
     let labels = merge(DEFAULT_LABELS, &cx.used_labels, &cx.labels, label_id);
     let statuses = merge(DEFAULT_STATUSES, &cx.used_statuses, &cx.statuses, status_id);
     cx.plan.labels = Some(labels);
@@ -243,6 +247,7 @@ struct Cx<'a, 'p> {
     keywords: HashMap<String, String>,
     used_labels: Vec<String>,
     used_statuses: Vec<String>,
+    has_tables: bool,
     done: u32,
     total: u32,
     progress: Progress<'p>,
@@ -463,8 +468,12 @@ impl Cx<'_, '_> {
             _ => {}
         }
         if let Some(bytes) = self.small_file(title, &dir.join("notes.rtf")) {
-            let notes = rtf::to_markdown(&bytes, &HashMap::new(), &mut |_| None).markdown;
-            let notes: Vec<&str> = notes
+            let notes_conv = rtf::to_markdown(&bytes, &HashMap::new(), &mut |_| None);
+            if notes_conv.has_table {
+                self.has_tables = true;
+            }
+            let notes: Vec<&str> = notes_conv
+                .markdown
                 .split("\n\n")
                 .map(str::trim)
                 .filter(|l| !l.is_empty())
@@ -535,6 +544,9 @@ impl Cx<'_, '_> {
             };
             rtf::to_markdown(bytes, comments, &mut image)
         };
+        if out.has_table {
+            self.has_tables = true;
+        }
         for (kind, detail) in out.issues.into_iter().chain(issues) {
             self.plan.issue(kind, title, detail);
         }

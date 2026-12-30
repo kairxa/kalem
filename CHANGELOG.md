@@ -3,7 +3,7 @@
 All notable changes to Kalem are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 Kalem uses [Semantic Versioning](https://semver.org/) with pre-release labels
-during `0.1.0`.
+during `0.x`.
 
 ## [Unreleased]
 
@@ -57,6 +57,8 @@ during `0.1.0`.
   and added smooth drag-cancel snapback transitions on Contents and Codex cards.
 - Hardened `ProjectFs` durability, mid-sheet project switch guards, and `360px`
   compact SketchSheet toolbar fit in EN and ID.
+- Reported flattened Scrivener RTF tables (`tables`) in the import report and
+  corrected the grammar rule-ignored toast copy (rule ignores apply app-wide).
 
 ### Removed
 - Retired Visual Novel mode from public docs and shipped feature lists.

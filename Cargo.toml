@@ -10,7 +10,7 @@ members = ["src-tauri", "crates/kalem-core", "crates/kalem-ai", "crates/kalem-ne
 exclude = ["crates/xbuild-spike", "tools/packs/harper-wasm"]
 
 [workspace.package]
-version = "0.1.0-beta.1"
+version = "0.2.0-beta.1"
 
 # Profiles (moved here from src-tauri/Cargo.toml at E0: cargo reads them only from
 # the workspace root). Unchanged: deps get some optimisation in dev builds.

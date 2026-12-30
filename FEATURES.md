@@ -33,7 +33,8 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 - **Typography settings:** bundled fonts (Literata, IBM Plex Sans, IBM Plex Mono, Atkinson Hyperlegible) or any installed font; text size, line spacing, and column width.
 - Labels and status (To Do · Draft · Revised · Done, editable per project).
 - Word targets for the project and the session. Words or characters, and "session" means since opening or since midnight.
-- Focus mode.
+- Focus mode, Focus Veil (line, paragraph, or full), Typewriter scrolling, quiet Writing sprints, and Quote Card PNG export.
+- Quick Switcher (`Ctrl+P` / `Ctrl+Shift+P`), Binder/Outliner batch editing, and Android `.zip` project backup.
 - IME-safe editing: decorations wait while text is being composed.
 
 ### The Write view's margin
@@ -273,10 +274,8 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
   - shared folders on Android (Syncthing, the Files app), only if people ask;
   - the stores: Google Play ($25 once, closed test then public rollout — primary Android distribution so Indonesian and regional writers aren't blocked by Android's sideload developer-verification wall) and F-Droid later;
   - no external payment links inside Android Play builds; payment stays on the website (`kalem.ink`), with in-app prepaid code redemption.
-- **Writing sprints** (user idea, 2026-10-26; after M10, scope is frozen until then): a quiet timer next to the target meter and the words written in that sprint, read from the writing stats ("25 min · 640 words"), with an optional short break. A soft end-of-sprint line, no alarm; nothing shown when it's off. Both flavours, frontend only, loaded lazily (the plain startup bundle is nearly full). No streaks or gamification unless dogfooding asks for them.
 - **Japanese/CJK writing:** furigana, vertical text, a bundled CJK font, the IME test suite.
 - **Keyboard:**
-  - a command palette (Ctrl+Shift+P);
   - a Vim mode setting.
 - **Other:**
   - a Details panel when the window is too narrow for the margin;
@@ -305,7 +304,7 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 
 ## Left out
 
-- Scrivenings, split editor, typewriter scrolling.
+- Scrivenings, split editor.
 - Dictation, linguistic focus.
 - Deadline-based targets, text statistics, automatic zip backups (history covers most of this).
 - Scapple integration.

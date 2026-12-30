@@ -233,7 +233,8 @@
     { "code": "project_targets", "en": "Project targets", "id": "Target proyek" },
     { "code": "collections", "en": "Collections", "id": "Koleksi" },
     { "code": "snapshots", "en": "Snapshots", "id": "Snapshot" },
-    { "code": "bookmarks", "en": "Bookmarks", "id": "Bookmark" }
+    { "code": "bookmarks", "en": "Bookmarks", "id": "Bookmark" },
+    { "code": "tables", "en": "Tables (imported as plain paragraphs)", "id": "Tabel (diimpor sebagai paragraf biasa)" }
   ],
   "refusals": [
     {

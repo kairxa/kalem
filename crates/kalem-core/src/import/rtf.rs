@@ -26,6 +26,7 @@ pub struct Comment {
 pub struct Converted {
     pub markdown: String,
     pub issues: Vec<(ImportIssueKind, Option<String>)>,
+    pub has_table: bool,
 }
 
 pub fn to_markdown(
@@ -50,6 +51,7 @@ pub fn to_markdown(
                 ImportIssueKind::Malformed,
                 Some("not an RTF file: read as plain text".into()),
             )],
+            has_table: false,
         };
     }
     let mut r = Reader::new(comments, image);
@@ -58,6 +60,7 @@ pub fn to_markdown(
     Converted {
         markdown: finish(&[body], &r.notes),
         issues: r.issues,
+        has_table: r.has_table,
     }
 }
 
@@ -145,6 +148,7 @@ struct Reader<'c> {
     style_name: String,
     after_attachment: bool,
     malformed: bool,
+    has_table: bool,
 }
 
 impl<'c> Reader<'c> {
@@ -187,6 +191,7 @@ impl<'c> Reader<'c> {
             style_name: String::new(),
             after_attachment: false,
             malformed: false,
+            has_table: false,
         }
     }
 
@@ -453,11 +458,21 @@ impl<'c> Reader<'c> {
         }
         let sink = state.sink;
         match name {
-            "par" | "sect" | "page" | "cell" | "row" => {
+            "par" | "sect" | "page" => {
                 if !self.sinks[sink].cur.runs.is_empty() {
                     self.sinks[sink].cur.heading = state.heading;
                 }
                 self.sinks[sink].end_para();
+            }
+            "cell" | "row" | "nestcell" | "nestrow" if state.dest == Dest::Text => {
+                self.has_table = true;
+                if !self.sinks[sink].cur.runs.is_empty() {
+                    self.sinks[sink].cur.heading = state.heading;
+                }
+                self.sinks[sink].end_para();
+            }
+            "trowd" if state.dest == Dest::Text => {
+                self.has_table = true;
             }
             "line" => self.sinks[sink].cur.runs.push(Run::Break),
             "tab" | "emspace" | "enspace" | "qmspace" => self.put(" "),
@@ -957,6 +972,32 @@ mod tests {
             out.markdown,
             "The {==old pier==}{>>Is this right?<<} and bell[^1].\n\n[^1]: A linked note.\n"
         );
+    }
+
+    #[test]
+    fn flattened_tables_are_flagged() {
+        let out = to_markdown(
+            doc("\\trowd\\cellx1000 Alpha\\cell Beta\\cell\\row").as_bytes(),
+            &HashMap::new(),
+            &mut |_| None,
+        );
+        assert!(out.has_table);
+        assert_eq!(out.markdown, "Alpha\n\nBeta\n");
+
+        let plain = to_markdown(
+            doc("No tables here.\\par").as_bytes(),
+            &HashMap::new(),
+            &mut |_| None,
+        );
+        assert!(!plain.has_table);
+
+        let skipped = to_markdown(
+            doc("{\\header \\trowd\\cellx1000 Header\\cell\\row}Body text.\\par").as_bytes(),
+            &HashMap::new(),
+            &mut |_| None,
+        );
+        assert!(!skipped.has_table);
+        assert_eq!(skipped.markdown, "Body text.\n");
     }
 
     #[test]

@@ -17,12 +17,17 @@ pub const KINDS: [ImportIssueKind; 10] = [
     ImportIssueKind::Unsupported,
 ];
 
-pub const FEATURES: [(&str, &str, &str); 5] = [
+pub const FEATURES: [(&str, &str, &str); 6] = [
     ("custom_metadata", "Custom metadata", "Metadata khusus"),
     ("project_targets", "Project targets", "Target proyek"),
     ("collections", "Collections", "Koleksi"),
     ("snapshots", "Snapshots", "Snapshot"),
     ("bookmarks", "Bookmarks", "Bookmark"),
+    (
+        "tables",
+        "Tables (imported as plain paragraphs)",
+        "Tabel (diimpor sebagai paragraf biasa)",
+    ),
 ];
 
 pub fn feature_name(lang: &str, code: &str) -> Option<&'static str> {
