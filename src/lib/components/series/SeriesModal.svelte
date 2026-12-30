@@ -963,8 +963,8 @@
   }
   .sm-head h2 {
     margin: 0;
-    font-size: 18px;
-    font-weight: 500;
+    font: 400 21px/1.3 var(--serif);
+    letter-spacing: -0.005em;
     color: var(--ink);
   }
   .sm-disclosure {
@@ -1036,15 +1036,10 @@
     font-size: 13px;
     cursor: pointer;
   }
-  .sm-btn:hover:not(:disabled) {
-    background: var(--bg-raise);
-    color: var(--ink);
-  }
-  .sm-btn.primary {
-    border-color: var(--akari);
-    background: var(--akari);
-    color: var(--bg);
-  }
+  .sm-btn:hover:not(:disabled) { background: var(--bg-raise); color: var(--ink); }
+  .sm-btn.primary { border-color: color-mix(in oklch, var(--akari) 55%, transparent); background: transparent; color: var(--akari); }
+  .sm-btn.primary:hover:not(:disabled), .sm-btn.primary:focus-visible:not(:disabled) { background: color-mix(in oklch, var(--akari) 12%, transparent); color: var(--ink); }
+  .sm-check input { accent-color: var(--akari); }
   .sm-btn.danger {
     border-color: var(--shu);
     color: var(--shu);

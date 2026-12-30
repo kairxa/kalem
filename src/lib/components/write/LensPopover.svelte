@@ -330,9 +330,9 @@
     overflow-y: auto;
     background: var(--bg);
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--radius-sheet-float);
     padding: 14px;
-    box-shadow: 0 12px 32px -12px var(--shadow);
+    box-shadow: 0 14px 30px -18px var(--shadow);
     outline: none;
   }
   .lens-pop.in-focus {
@@ -376,7 +376,7 @@
     color: var(--ink-2);
     font-size: 12px;
     padding: 4px 8px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
   }
   .lens-off:hover {
@@ -390,7 +390,7 @@
     align-items: center;
     justify-content: center;
     border: 0;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink-2);
     cursor: pointer;
@@ -422,7 +422,7 @@
     background: transparent;
     color: var(--ink);
     padding: 9px 11px;
-    border-radius: 7px;
+    border-radius: var(--radius-btn);
     cursor: pointer;
     display: flex;
     flex-direction: column;
@@ -434,7 +434,7 @@
   }
   .lens-opt.active {
     background: var(--bg-raise);
-    border-color: var(--ink-dim);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
   }
   .lens-name {
     font-size: 13px;

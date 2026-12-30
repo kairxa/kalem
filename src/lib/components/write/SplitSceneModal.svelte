@@ -112,8 +112,10 @@
   }
   h2 {
     margin: 0;
-    font-size: 16px;
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: 21px;
+    font-weight: 400;
+    letter-spacing: -0.005em;
     color: var(--ink);
   }
   .counts {
@@ -172,9 +174,14 @@
     cursor: pointer;
   }
   .btn.primary {
-    background: var(--akari);
-    border-color: var(--akari);
-    color: var(--bg);
+    background: transparent;
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+    color: var(--akari);
+  }
+  .btn.primary:hover:not(:disabled),
+  .btn.primary:focus-visible:not(:disabled) {
+    background: color-mix(in oklch, var(--akari) 12%, transparent);
+    color: var(--ink);
   }
   .btn:disabled {
     opacity: 0.5;

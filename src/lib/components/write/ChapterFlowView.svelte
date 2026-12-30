@@ -192,14 +192,15 @@
   }
   .flow-head h1 {
     margin: 0;
-    font-size: 15px;
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 400;
     color: var(--ink);
   }
   .ro-pill {
-    font-size: 11px;
+    font-size: 12px;
     padding: 2px 7px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--bg-raise);
     color: var(--ink-2);
   }
@@ -210,6 +211,9 @@
     font-size: 12.5px;
     color: var(--ink-2);
     cursor: pointer;
+  }
+  .toggle input {
+    accent-color: var(--akari);
   }
   .btn {
     min-height: 32px;

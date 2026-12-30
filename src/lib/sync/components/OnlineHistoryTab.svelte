@@ -88,6 +88,9 @@
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
+    padding: 22px 6px 48px 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
   }
   @media (max-width: 760px) {
     .online-history {

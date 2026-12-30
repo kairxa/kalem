@@ -76,6 +76,17 @@
     };
   });
 
+  $effect(() => {
+    void plan;
+    void result;
+    void loading;
+    void error;
+    if (!open || !sheet) return;
+    if (!sheet.contains(document.activeElement)) {
+      untrack(() => (sheetTabbables(sheet)[0] ?? sheet)?.focus());
+    }
+  });
+
   onDestroy(() => {
     inspectGen += 1;
     discardCurrent();
@@ -386,16 +397,18 @@
                 <span class="badge">{t(`docxReview.match.${scene.match_kind}` as never)}</span>
               </div>
               {#if scene.scene_id}
-                <Select
-                  testid={`docx-review-mode-${scene.key}`}
-                  label={t('docxReview.modeLabel')}
-                  value={sceneModes[scene.key] ?? scene.default_mode}
-                  options={[
-                    { value: 'apply_direct', label: t('docxReview.modeDirect'), disabled: !scene.can_apply_direct },
-                    { value: 'import_as_critic_markup', label: t('docxReview.modeSuggestions') },
-                  ]}
-                  onchange={(v) => setSceneMode(scene, v as DocxApplyMode)}
-                />
+                <div class="mode-sel">
+                  <Select
+                    testid={`docx-review-mode-${scene.key}`}
+                    label={t('docxReview.modeLabel')}
+                    value={sceneModes[scene.key] ?? scene.default_mode}
+                    options={[
+                      { value: 'apply_direct', label: t('docxReview.modeDirect'), disabled: !scene.can_apply_direct },
+                      { value: 'import_as_critic_markup', label: t('docxReview.modeSuggestions') },
+                    ]}
+                    onchange={(v) => setSceneMode(scene, v as DocxApplyMode)}
+                  />
+                </div>
               {:else}
                 <label class="opt-row">
                   <input
@@ -442,6 +455,11 @@
                       {#if ch.base}<p><strong>{t('docxReview.asSent')}:</strong> {ch.base}</p>{/if}
                       {#if ch.live}<p><strong>{t('docxReview.yours')}:</strong> {ch.live}</p>{/if}
                       {#if ch.after !== undefined}<p><strong>{t('docxReview.editors')}:</strong> {ch.after}</p>{/if}
+                    </div>
+                  {:else if ch.kind === 'comment'}
+                    <div class="comment-box">
+                      {#if ch.before}<p class="comment-anchor">“{ch.before}”</p>{/if}
+                      {#if ch.after}<p class="comment-note">{ch.after}</p>{/if}
                     </div>
                   {:else}
                     <div class="diff-line">
@@ -538,8 +556,10 @@
   }
   .head h2 {
     margin: 0;
-    font-size: 16px;
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: 21px;
+    font-weight: 400;
+    letter-spacing: -0.005em;
   }
   .sub {
     margin: 3px 0 0;
@@ -581,6 +601,19 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+  .toolbar .quiet-button {
+    padding: 5px 11px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-btn);
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .toolbar .quiet-button:hover:not(:disabled) {
+    background: var(--bg-raise);
+    color: var(--ink);
+  }
   .banner {
     margin: 0;
     padding: 10px 12px;
@@ -615,14 +648,27 @@
     justify-content: space-between;
     gap: 12px;
   }
+  .scene-head > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .mode-sel {
+    flex: none;
+    width: 196px;
+  }
   .scene-head h4 {
     margin: 0;
     font-size: 14px;
+    font-weight: 500;
   }
   .badge,
   .kind-pill {
     display: inline-block;
-    font-size: 11px;
+    font-size: 12px;
     padding: 1px 7px;
     border-radius: var(--radius-sm);
     background: var(--bg);
@@ -646,6 +692,10 @@
     font-size: 13px;
     cursor: pointer;
   }
+  .card-row input,
+  .opt-row input {
+    accent-color: var(--akari);
+  }
   .inc-lbl {
     font-weight: 500;
   }
@@ -657,6 +707,24 @@
     font-size: 13px;
     line-height: 1.55;
     word-break: break-word;
+  }
+  .comment-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .comment-anchor {
+    margin: 0;
+    padding-left: 10px;
+    border-left: 2px solid var(--line);
+    color: var(--ink-3);
+    font-style: italic;
+  }
+  .comment-note {
+    margin: 0;
+    color: var(--ink);
   }
   .ctx {
     color: var(--ink-3);

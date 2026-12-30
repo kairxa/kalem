@@ -382,7 +382,7 @@
   }
   .kb-kicker {
     display: block;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 500;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -411,7 +411,7 @@
     color: var(--ink-2);
     font-size: 12px;
     padding: 4px 9px;
-    border-radius: 5px;
+    border-radius: var(--radius-btn);
     cursor: pointer;
     white-space: nowrap;
   }
@@ -431,7 +431,7 @@
     align-items: center;
     justify-content: center;
     border: 0;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink-2);
     cursor: pointer;

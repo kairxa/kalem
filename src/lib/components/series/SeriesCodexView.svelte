@@ -537,7 +537,7 @@
                     <div class="sc-row-books">
                       {#each g.entries as e (`${e.project_id}:${e.entry_id}`)}
                         <span class="sc-book-chip" class:open={e.is_open}>
-                          {#if e.book_number}#{e.book_number} {/if}{e.book_title}
+                          {e.book_number ? `#${e.book_number} · ` : ''}{e.book_title}
                         </span>
                       {/each}
                     </div>
@@ -972,6 +972,13 @@
     color: var(--ink);
     cursor: pointer;
   }
+  .sc-fcheck input,
+  .sc-confirm-same input {
+    accent-color: var(--akari);
+  }
+  .sc-back {
+    align-self: flex-start;
+  }
   .sc-btn {
     display: inline-flex;
     align-items: center;
@@ -987,9 +994,14 @@
     cursor: pointer;
   }
   .sc-btn.primary {
-    border-color: var(--akari);
-    background: var(--akari);
-    color: var(--bg);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+    background: transparent;
+    color: var(--akari);
+  }
+  .sc-btn.primary:hover:not(:disabled),
+  .sc-btn.primary:focus-visible:not(:disabled) {
+    background: color-mix(in oklch, var(--akari) 12%, transparent);
+    color: var(--ink);
   }
   .sc-btn:disabled {
     opacity: 0.5;

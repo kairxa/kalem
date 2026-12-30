@@ -372,8 +372,10 @@
   }
   .head h2 {
     margin: 0;
-    font-size: 16px;
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: 21px;
+    font-weight: 400;
+    letter-spacing: -0.005em;
   }
   .sub {
     margin: 4px 0 0;
@@ -450,6 +452,22 @@
     color: var(--ink-2);
     cursor: pointer;
   }
+  .opt-row input {
+    accent-color: var(--akari);
+  }
+  .standalone .quiet-button {
+    padding: 5px 11px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-btn);
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .standalone .quiet-button:hover:not(:disabled) {
+    background: var(--bg-raise);
+    color: var(--ink);
+  }
   .breaks {
     margin: 0;
     padding: 0;
@@ -490,7 +508,7 @@
     margin: 0;
     white-space: pre-wrap;
     word-break: break-word;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: ui-monospace, monospace;
     font-size: 12px;
     line-height: 1.5;
     color: var(--ink-2);

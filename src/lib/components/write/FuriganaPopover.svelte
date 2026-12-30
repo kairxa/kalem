@@ -159,23 +159,27 @@
     background: color-mix(in oklch, var(--bg) 52%, transparent);
     display: grid;
     place-items: center;
-    padding: 16px;
+    padding: 16px 16px calc(16px + var(--kb, 0px));
   }
   .dialog {
     width: min(380px, 100%);
+    max-height: calc(100dvh - 32px - var(--kb, 0px));
+    overflow-y: auto;
     background: var(--bg-raise);
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--radius-sheet-float);
     padding: 18px;
-    box-shadow: 0 12px 32px color-mix(in oklch, var(--shadow) 38%, transparent);
+    box-shadow: 0 14px 30px -18px var(--shadow);
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
   .title {
     margin: 0;
-    font-size: 15px;
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: 21px;
+    font-weight: 400;
+    letter-spacing: -0.005em;
     color: var(--ink);
   }
   .fields {
@@ -228,19 +232,34 @@
   .actions button {
     min-height: 44px;
     padding: 0 14px;
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     font-size: 13px;
     cursor: pointer;
     border: 1px solid var(--line);
     background: transparent;
+    color: var(--ink-2);
+  }
+  .actions button:hover:not(:disabled) {
+    background: var(--bg);
     color: var(--ink);
   }
-  .btn-primary {
-    background: var(--akari);
-    color: var(--bg);
-    border-color: transparent;
+  .actions .btn-primary {
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+    background: transparent;
+    color: var(--akari);
   }
-  .btn-danger {
+  .actions .btn-primary:hover:not(:disabled),
+  .actions .btn-primary:focus-visible:not(:disabled) {
+    background: color-mix(in oklch, var(--akari) 12%, transparent);
+    color: var(--ink);
+  }
+  .actions .btn-danger {
+    border-color: color-mix(in oklch, var(--shu) 50%, transparent);
     color: var(--shu);
+  }
+  .actions .btn-danger:hover:not(:disabled),
+  .actions .btn-danger:focus-visible:not(:disabled) {
+    background: color-mix(in oklch, var(--shu) 12%, transparent);
+    color: var(--ink);
   }
 </style>

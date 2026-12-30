@@ -151,12 +151,21 @@
     return out;
   }
 
+  function computeStageZoom(stage: HTMLElement, pageDims: PdfDims[], isSpread: boolean): number | null {
+    if (stage.clientWidth <= 0 || stage.clientHeight <= 0) return null;
+    const colW = Math.max(120, stage.clientWidth - 32);
+    const colH = Math.max(120, stage.clientHeight - 40);
+    const maxPageW = isSpread ? Math.max(100, (colW - 16) / 2) : colW;
+    const maxPageH = Math.max(...pageDims.map((d) => d.height), 1);
+    const heightZoom = Math.max(10, Math.floor((colH / maxPageH) * 100));
+    return Math.min(fitZoom(pageDims, maxPageW), heightZoom);
+  }
+
   async function renderVisiblePages(doc: PDFDocumentProxy, pageDims: PdfDims[], myGen: number) {
     const myRender = ++renderGen;
     if (!stageEl || myGen !== reqGen) return;
-    const spineGap = 16;
-    const colW = Math.max(240, stageEl.clientWidth - 32);
-    const zoom = spread ? fitZoom(pageDims, Math.max(120, (colW - spineGap) / 2)) : fitZoom(pageDims, colW);
+    const zoom = computeStageZoom(stageEl, pageDims, spread);
+    if (zoom === null) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
 
     const [leftNum, rightNum] = spreadPair(pageIndex);
@@ -296,6 +305,31 @@
         draft = null;
         cleanupPdf();
       });
+    };
+  });
+
+  $effect(() => {
+    const el = open ? stageEl : null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let lastW = el.clientWidth;
+    let lastH = el.clientHeight;
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w <= 0 || h <= 0 || (w === lastW && h === lastH)) return;
+      lastW = w;
+      lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (open && pdfDoc && dims.length > 0) void renderVisiblePages(pdfDoc, dims, reqGen);
+      });
+    });
+    ro.observe(el);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      ro.disconnect();
     };
   });
 
@@ -732,7 +766,10 @@
   }
   .head h2 {
     margin: 0;
-    font-size: 16px;
+    font-family: var(--serif);
+    font-size: 21px;
+    font-weight: 400;
+    letter-spacing: -0.005em;
   }
   .sub {
     margin: 2px 0 0;
@@ -809,6 +846,10 @@
     background: var(--bg);
     color: var(--ink);
   }
+  .preset-card input,
+  .check-row input {
+    accent-color: var(--akari);
+  }
   .check-row {
     display: inline-flex;
     align-items: center;
@@ -820,6 +861,8 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
+    overflow: hidden;
     background: var(--bg-raise);
   }
   .preview-bar {
@@ -831,12 +874,56 @@
     border-bottom: 1px solid var(--line-soft);
     background: var(--bg);
   }
-  .view-modes,
+  .view-modes {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--line-soft);
+    background: var(--bg-raise);
+    font-size: 13px;
+  }
+  .view-modes button {
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .view-modes button:hover {
+    color: var(--ink);
+  }
+  .view-modes button[aria-pressed='true'] {
+    background: var(--bg);
+    color: var(--ink);
+    border-color: color-mix(in oklch, var(--akari) 55%, transparent);
+  }
   .pager {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pager button {
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line-soft);
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .pager button:hover:not(:disabled) {
+    background: var(--bg-raise);
+    color: var(--ink);
+  }
+  .pager button:disabled {
+    opacity: 0.4;
+    cursor: default;
   }
   .status {
     font-size: 12px;
@@ -847,19 +934,19 @@
     min-height: 0;
     overflow: auto;
     display: flex;
-    justify-content: center;
-    align-items: flex-start;
+    justify-content: safe center;
+    align-items: safe center;
     padding: 20px 16px;
   }
   .spread {
     display: flex;
     gap: 16px;
-    align-items: flex-start;
+    align-items: center;
   }
   .spread canvas {
     background: var(--bg);
     box-shadow: 0 24px 64px -24px var(--shadow);
-    border-radius: 2px;
+    border-radius: var(--radius-card);
   }
   .foot {
     display: flex;

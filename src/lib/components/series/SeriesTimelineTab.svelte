@@ -97,7 +97,7 @@
               <span class="st-main">
                 <span class="st-title">{item.title}</span>
                 <span class="st-badge" class:is-open={item.is_open}>
-                  {#if item.book_number}#{item.book_number} · {/if}{item.book_title}
+                  {item.book_number ? `#${item.book_number} · ` : ''}{item.book_title}
                 </span>
               </span>
               {#if item.notes}
@@ -113,7 +113,7 @@
           <section class="st-group">
             <header class="st-ghead">
               <h3>
-                {#if g.book_number}#{g.book_number} · {/if}{g.book_title}
+                {g.book_number ? `#${g.book_number} · ` : ''}{g.book_title}
               </h3>
               <span class="st-cal">{g.calendar_name}</span>
             </header>
@@ -242,6 +242,9 @@
   .st-cal {
     font-size: 12px;
     color: var(--ink-3);
+  }
+  .st-toggle input {
+    accent-color: var(--akari);
   }
   .st-empty,
   .st-empty-sm,

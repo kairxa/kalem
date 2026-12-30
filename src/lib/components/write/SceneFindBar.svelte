@@ -188,15 +188,15 @@
 <style>
   .sfind {
     position: absolute;
-    top: 12px;
-    right: 24px;
+    top: 6px;
+    right: 20px;
     z-index: 24;
-    width: min(460px, calc(100% - 32px));
+    width: min(400px, calc(100% - 32px));
     padding: 6px 8px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-btn);
     background: var(--bg-raise);
-    box-shadow: 0 10px 24px -16px var(--shadow);
+    box-shadow: 0 14px 30px -18px var(--shadow);
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -231,7 +231,7 @@
   }
   .status {
     flex: none;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
     padding: 0 4px;

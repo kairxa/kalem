@@ -368,7 +368,7 @@
     font-size: 13px;
   }
   .badge {
-    font-size: 10.5px;
+    font-size: 12px;
     padding: 2px 6px;
     border-radius: 999px;
     background: var(--bg-raise);
@@ -401,7 +401,7 @@
   .act {
     min-height: 28px;
     padding: 0 8px;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--line);
     background: var(--bg-raise);
     color: var(--ink);

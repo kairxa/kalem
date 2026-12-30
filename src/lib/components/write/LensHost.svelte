@@ -165,8 +165,8 @@
 <style>
   .lens-chip {
     position: absolute;
-    top: 12px;
-    right: 22px;
+    bottom: 14px;
+    left: 24px;
     z-index: 16;
     display: inline-flex;
     align-items: center;
@@ -201,13 +201,15 @@
     color: var(--ink);
   }
   .chip-note {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-3);
     padding: 0 4px;
   }
   :global(:is([data-platform='android'], [data-platform='ios'])) .lens-chip {
     top: calc(12px + var(--safe-top, 0px));
     right: calc(12px + var(--safe-right, 0px));
+    bottom: auto;
+    left: auto;
     min-height: 44px;
   }
   :global(:is([data-platform='android'], [data-platform='ios'])) .chip-main,

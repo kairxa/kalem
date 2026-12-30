@@ -451,12 +451,20 @@
     color: var(--akari);
   }
   .note,
-  .hint,
   .err-box p {
     margin: 0;
     font-size: 13px;
     line-height: 1.5;
     color: var(--ink-2);
+  }
+  .hint {
+    margin: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--ink-3);
+    max-width: 44ch;
   }
   .plain-preview pre {
     margin: 8px 0 0;

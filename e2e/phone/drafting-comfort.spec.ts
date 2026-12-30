@@ -135,10 +135,22 @@ test.describe('Phone Drafting Comfort (Focus Veil, Peek, Sprint, Quote Card Shar
 
     expect(await pressBack(page)).toBe(true);
     await expect(pop).toBeHidden();
-    await expect(page.getByTestId('active-lens-chip')).toBeVisible();
+    const chip = page.getByTestId('active-lens-chip');
+    await expect(chip).toBeVisible();
+    for (const vp of [
+      { width: 412, height: 839 },
+      { width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize(vp);
+      const box = (await chip.boundingBox())!;
+      expect(box.height).toBeLessThanOrEqual(64);
+      expect(box.width).toBeLessThan(vp.width - 32);
+      await u.editor.click();
+    }
+    await page.setViewportSize({ width: 412, height: 839 });
 
     expect(await pressBack(page)).toBe(true);
-    await expect(page.getByTestId('active-lens-chip')).toBeHidden();
+    await expect(chip).toBeHidden();
 
     await page.getByTestId('focus-toggle').click();
     await expect(u.app).toHaveAttribute('data-focus', 'true');
