@@ -168,19 +168,29 @@ fn inlines(c: &[Inline], start: bool) -> String {
                 url,
                 title,
                 auto: true,
-                ..
-            } if title.is_empty() => s.push_str(&format!("<{url}>")),
-            Inline::Link { url, title, c, .. } => {
-                let title = if title.is_empty() {
-                    String::new()
+                c,
+            } if title.is_empty() => {
+                if let Some(safe) = super::safe_url::normalize_safe_url(url) {
+                    s.push_str(&format!("<{safe}>"));
                 } else {
-                    format!(" \"{}\"", title.replace('\\', "\\\\").replace('"', "\\\""))
-                };
-                s.push_str(&format!(
-                    "[{}]({}{title})",
-                    inlines(c, false),
-                    destination(url)
-                ));
+                    s.push_str(&inlines(c, false));
+                }
+            }
+            Inline::Link { url, title, c, .. } => {
+                if let Some(safe) = super::safe_url::normalize_safe_url(url) {
+                    let title = if title.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" \"{}\"", title.replace('\\', "\\\\").replace('"', "\\\""))
+                    };
+                    s.push_str(&format!(
+                        "[{}]({}{title})",
+                        inlines(c, false),
+                        destination(&safe)
+                    ));
+                } else {
+                    s.push_str(&inlines(c, false));
+                }
             }
             Inline::Br => {
                 s.push_str("\\\n");

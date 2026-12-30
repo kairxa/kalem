@@ -2,4 +2,4 @@
 import type { ComicMetaPatch } from "./ComicMetaPatch";
 import type { JsonValue } from "./serde_json/JsonValue";
 
-export type MetaPatch = { label?: string | null, status?: string | null, synopsis?: string | null, keywords?: Array<string>, target?: number | null, meta?: { [key in string]: JsonValue | null }, compile?: boolean | null, doc_type?: string | null, comic?: ComicMetaPatch, };
+export type MetaPatch = { label?: string | null, status?: string | null, synopsis?: string | null, keywords?: Array<string>, target?: number | null, meta?: { [key in string]: JsonValue | null }, compile?: boolean | null, doc_type?: string | null, comic?: ComicMetaPatch, author_note_before?: string | null, author_note_after?: string | null, };

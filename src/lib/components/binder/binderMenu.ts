@@ -2,6 +2,7 @@ import { t } from '../../i18n';
 import type { BinderNode } from '../../ipc';
 import { mobile } from '../../mobile/hooks.svelte';
 import { binder } from '../../stores/binder.svelte';
+import { editorialModals } from '../../stores/editorialModals.svelte';
 import { keepBeside } from '../../stores/keepBeside.svelte';
 import { publishHooks } from '../../publish/hooks';
 import { settings } from '../../stores/settings.svelte';
@@ -49,6 +50,17 @@ export function buildBinderMenuItems(args: BuildBinderMenuArgs): MenuItem[] {
       label: t('keepBeside.action'),
       testid: 'binder-keep-beside',
       run: () => keepBeside.pinScene(id, { fromRoom: true }),
+    });
+  }
+  if (row.node.kind === 'folder' || (row.node.doc_type !== 'comic' && row.node.doc_type !== 'vn')) {
+    items.push({
+      id: 'web-copy',
+      label: t('webCopy.menu'),
+      testid: 'binder-web-copy',
+      run: () => {
+        if (mobile.isCompact) mobile.closeContents();
+        editorialModals.openWebCopy(row.node.kind === 'folder' ? { kind: 'folder', id } : { kind: 'scene', id });
+      },
     });
   }
   items.push({ id: 'rename', label: t('binder.rename'), run: () => binder.startRename(id) });

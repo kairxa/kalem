@@ -200,12 +200,10 @@ pub trait ProjectFs: Send + Sync {
         self.finish_guarded_rename(&tmp, path, guard)
     }
 
-    #[cfg(feature = "sync")]
     fn write_private_synced(&self, path: &Path, data: &[u8]) -> io::Result<Option<(u64, u64)>> {
         self.write_synced(path, data).map(|()| None)
     }
 
-    #[cfg(feature = "sync")]
     fn write_replace_strict_guarded(
         &self,
         path: &Path,
@@ -215,7 +213,6 @@ pub trait ProjectFs: Send + Sync {
         tmp::publish_replace_strict_guarded(self, path, data, guard)
     }
 
-    #[cfg(feature = "sync")]
     fn write_new_strict_guarded(
         &self,
         path: &Path,
@@ -693,7 +690,6 @@ impl ProjectFs for StdFs {
         Self::write_file(path, data, WriteKind::Regular)
     }
 
-    #[cfg(feature = "sync")]
     fn write_private_synced(&self, path: &Path, data: &[u8]) -> io::Result<Option<(u64, u64)>> {
         tmp::write_private_synced_std(path, data)
     }

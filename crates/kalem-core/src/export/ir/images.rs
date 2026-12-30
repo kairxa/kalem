@@ -11,6 +11,70 @@ pub fn load_images(book: &mut Book, fs: &dyn ProjectFs, root: &Path) {
     load_images_for(book, fs, root, false);
 }
 
+pub fn load_images_bounded(
+    book: &mut Book,
+    fs: &dyn ProjectFs,
+    root: &Path,
+    max_images: usize,
+    max_pixels: u64,
+) -> bool {
+    let mut wanted = Vec::new();
+    for_images(book, &mut |b| {
+        if let Block::Image { asset: Some(a), .. } = b
+            && !wanted.contains(a)
+        {
+            wanted.push(a.clone());
+        }
+    });
+    let mut files: Vec<String> = Vec::new();
+    let mut pixel_total = 0u64;
+    let mut truncated = false;
+    for path in wanted {
+        if files.len() >= max_images {
+            truncated = true;
+            continue;
+        }
+        let Some((bytes, mime, ext, width, height)) = read_and_decode_bounded(
+            fs,
+            root,
+            &path,
+            false,
+            max_pixels.saturating_sub(pixel_total),
+        ) else {
+            truncated = true;
+            continue;
+        };
+        let px = u64::from(width) * u64::from(height);
+        pixel_total = pixel_total.saturating_add(px);
+        let file = unique_file(&path, ext, &files);
+        files.push(file.clone());
+        book.assets.insert(
+            path.clone(),
+            ImageData {
+                file,
+                mime,
+                bytes,
+                width,
+                height,
+            },
+        );
+    }
+    let usable: Vec<String> = book.assets.keys().cloned().collect();
+    let mut skipped = 0;
+    for_images(book, &mut |b| {
+        if let Block::Image { asset, .. } = b {
+            if asset.as_ref().is_some_and(|a| !usable.contains(a)) {
+                *asset = None;
+            }
+            if asset.is_none() {
+                skipped += 1;
+            }
+        }
+    });
+    book.images_skipped = skipped;
+    truncated
+}
+
 pub fn load_images_for(book: &mut Book, fs: &dyn ProjectFs, root: &Path, for_epub: bool) {
     let mut wanted = Vec::new();
     for_images(book, &mut |b| {
@@ -101,6 +165,16 @@ fn read_and_decode(
     rel: &str,
     for_epub: bool,
 ) -> Option<(Vec<u8>, &'static str, &'static str, u32, u32)> {
+    read_and_decode_bounded(fs, root, rel, for_epub, u64::MAX)
+}
+
+fn read_and_decode_bounded(
+    fs: &dyn ProjectFs,
+    root: &Path,
+    rel: &str,
+    for_epub: bool,
+    max_pixels: u64,
+) -> Option<(Vec<u8>, &'static str, &'static str, u32, u32)> {
     let canon_root = canonical(root)?;
     let mut abs = root.to_path_buf();
     abs.extend(rel.split('/'));
@@ -118,6 +192,10 @@ fn read_and_decode(
         return None;
     }
     let p = assets::probe(&bytes)?;
+    let px = u64::from(p.width) * u64::from(p.height);
+    if px == 0 || px > max_pixels {
+        return None;
+    }
     let img = image::load_from_memory_with_format(&bytes, p.format).ok()?;
     let (bytes, mime, ext) = match p.format {
         ImageFormat::Png => (bytes, "image/png", "png"),

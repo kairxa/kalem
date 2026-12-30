@@ -9,6 +9,7 @@ mod collections;
 mod compile;
 mod conflicts;
 mod docs;
+mod docx_review;
 #[cfg(all(test, feature = "sync-test-hooks"))]
 pub(crate) use docs::test_editor_handler;
 #[cfg(all(test, feature = "sync-test-hooks"))]
@@ -179,6 +180,11 @@ commands![
     compile::compile_config_set,
     compile::compile,
     compile::compile_reveal,
+    compile::compile_pdf_preview,
+    docx_review::docx_review_inspect,
+    docx_review::docx_review_apply,
+    docx_review::docx_review_discard,
+    docx_review::web_copy_render,
     assets::assets_list,
     assets::asset_add,
     assets::asset_import,
@@ -397,12 +403,23 @@ pub(super) struct StoryboardRuntime {
 }
 
 #[derive(Default)]
+pub(super) struct DocxReviewSlot {
+    pub(super) inspect_gen: u64,
+    pub(super) in_flight: bool,
+    pub(super) open_gen: u64,
+    pub(super) session: Option<crate::core::project::docx_review::DocxReviewSession>,
+}
+
+#[derive(Default)]
 pub struct AppState {
     project: Mutex<Option<Project>>,
     pub(super) closes: Arc<Closes>,
     pub(crate) lifecycle: Arc<crate::core::lifecycle::ProjectLifecycle>,
     pub(super) storyboard: Arc<Mutex<StoryboardRuntime>>,
     pub(super) storyboard_store_io: Arc<Mutex<()>>,
+    pub(super) open_gen_atomic: Arc<std::sync::atomic::AtomicU64>,
+    pub(super) docx_review: Arc<Mutex<DocxReviewSlot>>,
+    pub(super) pdf_preview: Arc<compile::PreviewCoordinator>,
     #[cfg(feature = "sync")]
     pub(crate) sync: Arc<crate::sync::worker::Slot>,
     #[cfg(all(test, feature = "sync"))]
@@ -478,13 +495,28 @@ impl AppState {
         if let Some(old) = old_project {
             old.shared().storyboard_clear_tokens();
         }
-        let mut rt = self.storyboard.lock().unwrap_or_else(|p| p.into_inner());
-        rt.open_gen = rt.open_gen.wrapping_add(1);
-        for flag in rt.active_cancels.values() {
-            flag.store(true, std::sync::atomic::Ordering::Relaxed);
+        {
+            let mut rt = self.storyboard.lock().unwrap_or_else(|p| p.into_inner());
+            rt.open_gen = rt.open_gen.wrapping_add(1);
+            self.open_gen_atomic
+                .store(rt.open_gen, std::sync::atomic::Ordering::SeqCst);
+            for flag in rt.active_cancels.values() {
+                flag.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+            rt.active_cancels.clear();
+            rt.scans.clear();
         }
-        rt.active_cancels.clear();
-        rt.scans.clear();
+        {
+            let mut rev = self.docx_review.lock().unwrap_or_else(|p| p.into_inner());
+            rev.inspect_gen = rev.inspect_gen.wrapping_add(1);
+            rev.session = None;
+        }
+        self.pdf_preview.bump();
+    }
+
+    pub(super) fn open_gen_now(&self) -> u64 {
+        self.open_gen_atomic
+            .load(std::sync::atomic::Ordering::SeqCst)
     }
 
     pub(super) fn capture_open_gen(&self) -> u64 {

@@ -9,6 +9,7 @@
   import { collections } from '../stores/collections.svelte';
   import { conflicts } from '../stores/conflicts.svelte';
   import { craftLenses } from '../stores/craftLenses.svelte';
+  import { editorialModals } from '../stores/editorialModals.svelte';
   import { editorSession } from '../stores/editorSession.svelte';
   import { history } from '../stores/history.svelte';
   import { plot } from '../stores/plot.svelte';
@@ -114,6 +115,9 @@
       ui.comicDialogClose,
       ui.comicReadExit,
       ui.comicScriptBack,
+      editorialModals.webCopyOpen,
+      editorialModals.docxReviewOpen,
+      editorialModals.bookStudioOpen,
     ];
     backCtrl?.sync(isBackLayerOpen());
   });

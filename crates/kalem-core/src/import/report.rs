@@ -17,7 +17,7 @@ pub const KINDS: [ImportIssueKind; 10] = [
     ImportIssueKind::Unsupported,
 ];
 
-pub const FEATURES: [(&str, &str, &str); 6] = [
+pub const FEATURES: [(&str, &str, &str); 11] = [
     ("custom_metadata", "Custom metadata", "Metadata khusus"),
     ("project_targets", "Project targets", "Target proyek"),
     ("collections", "Collections", "Koleksi"),
@@ -27,6 +27,31 @@ pub const FEATURES: [(&str, &str, &str); 6] = [
         "tables",
         "Tables (imported as plain paragraphs)",
         "Tabel (diimpor sebagai paragraf biasa)",
+    ),
+    (
+        "headers_footers",
+        "Headers and footers",
+        "Header dan footer",
+    ),
+    (
+        "text_boxes_or_objects",
+        "Text boxes, charts, or embedded objects",
+        "Kotak teks, grafik, atau objek tertanam",
+    ),
+    (
+        "underline_as_italic",
+        "Underlined text (imported as italic)",
+        "Teks bergaris bawah (diimpor sebagai miring)",
+    ),
+    (
+        "resolved_comments",
+        "Resolved comments (not imported)",
+        "Komentar terselesaikan (nggak diimpor)",
+    ),
+    (
+        "no_headings",
+        "No Heading 1/2 styles found — imported as one scene; apply Heading 1 to chapter titles in Word to split automatically",
+        "Gaya Heading 1/2 nggak ditemukan — diimpor jadi satu adegan; pakai Heading 1 di judul bab Word agar otomatis terpisah",
     ),
 ];
 
@@ -42,6 +67,7 @@ struct Words {
     source: &'static str,
     scrivener: &'static str,
     markdown: &'static str,
+    docx: &'static str,
     project: &'static str,
     counts: &'static str,
     issues: &'static str,
@@ -53,6 +79,7 @@ const EN: Words = Words {
     source: "Imported from",
     scrivener: "Scrivener 3 project",
     markdown: "Markdown folder",
+    docx: "Word document (.docx)",
     project: "New project",
     counts: "What came across",
     issues: "What needs a look",
@@ -64,6 +91,7 @@ const ID: Words = Words {
     source: "Diimpor dari",
     scrivener: "Proyek Scrivener 3",
     markdown: "Folder Markdown",
+    docx: "Dokumen Word (.docx)",
     project: "Proyek baru",
     counts: "Yang terbawa",
     issues: "Yang perlu diperiksa",
@@ -92,8 +120,8 @@ pub fn kind_title(lang: &str, kind: ImportIssueKind) -> &'static str {
         (TextWithChildren, true) => "Teks dengan subdokumen (sekarang jadi folder dan adegan)",
         (WikiLinks, false) => "Wiki links kept as text",
         (WikiLinks, true) => "Link wiki yang dibiarkan sebagai teks",
-        (Unsupported, false) => "Scrivener features Kalem doesn't carry over",
-        (Unsupported, true) => "Fitur Scrivener yang nggak dibawa Kalem",
+        (Unsupported, false) => "Features Kalem doesn't carry over",
+        (Unsupported, true) => "Fitur yang nggak dibawa Kalem",
     }
 }
 
@@ -119,6 +147,7 @@ pub fn render(r: &ImportReport, lang: &str) -> String {
     let kind = match r.kind {
         ImportKind::Scrivener => w.scrivener,
         ImportKind::Markdown => w.markdown,
+        ImportKind::Docx => w.docx,
     };
     let mut s = format!(
         "# {}\n\n- {}: {} ({kind})\n- {}: {}\n\n## {}\n\n",
@@ -247,7 +276,7 @@ mod tests {
         assert!(en.contains("- 1 scene\n- 2 folders\n- 1 image\n- 0 in the trash\n"));
         assert!(en.contains("### Files not imported (53)"));
         assert!(en.contains("- and 3 more\n"));
-        assert!(en.find("Files not imported") < en.find("Scrivener features"));
+        assert!(en.find("Files not imported") < en.find("Features Kalem doesn't carry over"));
         assert!(en.contains("(2)\n\n- Custom metadata\n- a_future_feature\n"));
         let id = render(&r, "id");
         assert!(id.starts_with("# Laporan impor\n"));

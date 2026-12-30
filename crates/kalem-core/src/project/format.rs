@@ -829,6 +829,27 @@ impl Front {
         (!meta.is_empty()).then_some(meta)
     }
 
+    pub fn author_note_before(&self) -> Option<String> {
+        self.author_note(AUTHOR_NOTE_BEFORE_KEY)
+    }
+
+    pub fn author_note_after(&self) -> Option<String> {
+        self.author_note(AUTHOR_NOTE_AFTER_KEY)
+    }
+
+    fn author_note(&self, key: &str) -> Option<String> {
+        match self.extra.get(key) {
+            Some(JsonValue::String(s)) => clean_author_note(s),
+            Some(JsonValue::Null) | None => None,
+            Some(_) => {
+                crate::log(&format!(
+                    "frontmatter: `{key}` is not text, preserved untouched"
+                ));
+                None
+            }
+        }
+    }
+
     pub fn to_meta(&self, fallback_title: &str) -> DocMeta {
         DocMeta {
             id: self.id.clone().unwrap_or_default(),
@@ -843,6 +864,8 @@ impl Front {
             doc_type: self.doc_type(),
             compile: self.compile_included(),
             comic: self.comic_meta(),
+            author_note_before: self.author_note_before(),
+            author_note_after: self.author_note_after(),
         }
     }
 
@@ -937,6 +960,17 @@ impl Front {
                 };
             }
         }
+        for (key, val) in [
+            (AUTHOR_NOTE_BEFORE_KEY, &patch.author_note_before),
+            (AUTHOR_NOTE_AFTER_KEY, &patch.author_note_after),
+        ] {
+            if let Some(note) = val {
+                match note.as_deref().and_then(clean_author_note) {
+                    Some(v) => self.extra.insert(key.into(), JsonValue::String(v)),
+                    None => self.extra.remove(key),
+                };
+            }
+        }
     }
 
     pub fn to_block(&self) -> Vec<u8> {
@@ -950,6 +984,48 @@ pub const COMIC_FORMAT_KEY: &str = "comic_format";
 pub const FIRST_PAGE_SIDE_KEY: &str = "first_page_side";
 pub const FIRST_FOLIO_KEY: &str = "first_folio";
 pub const PAGE_TARGET_KEY: &str = "page_target";
+pub const AUTHOR_NOTE_BEFORE_KEY: &str = "author_note_before";
+pub const AUTHOR_NOTE_AFTER_KEY: &str = "author_note_after";
+pub const AUTHOR_NOTE_MAX_CHARS: usize = 4_000;
+
+pub fn clean_author_note(raw: &str) -> Option<String> {
+    let normalized = raw.replace("\r\n", "\n").replace('\r', "\n");
+    let filtered: String = normalized
+        .chars()
+        .filter(|&c| c == '\n' || c == '\t' || (c >= ' ' && c != '\x7f'))
+        .collect();
+    let lines: Vec<&str> = filtered.split('\n').collect();
+    let start = lines.iter().position(|l| !l.trim().is_empty())?;
+    let end = lines.iter().rposition(|l| !l.trim().is_empty())?;
+    let out = lines[start..=end].join("\n");
+    (!out.is_empty()).then_some(out)
+}
+
+pub fn normalize_author_note(raw: &str) -> crate::Result<Option<String>> {
+    let Some(cleaned) = clean_author_note(raw) else {
+        return Ok(None);
+    };
+    if cleaned.chars().count() > AUTHOR_NOTE_MAX_CHARS {
+        return Err(crate::Error::Invalid(
+            "author note is too long (max 4,000 characters)".into(),
+        ));
+    }
+    Ok(Some(cleaned))
+}
+
+pub fn normalize_author_notes_patch(is_folder: bool, patch: &mut MetaPatch) -> crate::Result<()> {
+    if is_folder && (patch.author_note_before.is_some() || patch.author_note_after.is_some()) {
+        return Err(crate::Error::Invalid(
+            "author notes belong on scenes, not folders".into(),
+        ));
+    }
+    for slot in [&mut patch.author_note_before, &mut patch.author_note_after] {
+        if let Some(Some(raw)) = slot {
+            *slot = Some(normalize_author_note(raw)?);
+        }
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FolderFile {

@@ -5,5 +5,6 @@ import type { CompileParagraphs } from "./CompileParagraphs";
 import type { CompileScope } from "./CompileScope";
 import type { CompileSuggestions } from "./CompileSuggestions";
 import type { PageSize } from "./PageSize";
+import type { PdfInterior } from "./PdfInterior";
 
-export type CompilePreset = { format: CompileFormat, scope: CompileScope, front_matter: boolean, paragraphs: CompileParagraphs, page: PageSize, font: string, running_heads: boolean, page_numbers: boolean, comments: CompileComments, suggestions: CompileSuggestions, };
+export type CompilePreset = { format: CompileFormat, scope: CompileScope, front_matter: boolean, paragraphs: CompileParagraphs, page: PageSize, font: string, running_heads: boolean, page_numbers: boolean, comments: CompileComments, suggestions: CompileSuggestions, interior?: PdfInterior, scene_anchors?: boolean, };

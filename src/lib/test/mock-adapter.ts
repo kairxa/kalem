@@ -249,7 +249,18 @@ export class TestBackend {
 
   editMetaOnDisk(
     id: string,
-    patch: { title?: string; status?: string | null; label?: string | null; synopsis?: string | null; keywords?: string[]; target?: number | null; type?: string | null; meta?: Record<string, JsonValue | null> },
+    patch: {
+      title?: string;
+      status?: string | null;
+      label?: string | null;
+      synopsis?: string | null;
+      keywords?: string[];
+      target?: number | null;
+      type?: string | null;
+      meta?: Record<string, JsonValue | null>;
+      author_note_before?: string | null;
+      author_note_after?: string | null;
+    },
   ): void {
     const n = this.proj.nodes.get(id)!;
     if (patch.title !== undefined) n.title = patch.title;
@@ -263,6 +274,14 @@ export class TestBackend {
       if (v === null) delete n.meta[k];
       else n.meta[k] = v;
     }
+    const setExtra = (key: string, val: string | null | undefined) => {
+      if (val === undefined) return;
+      const next = (n.extra ?? []).filter(([k]) => k !== key);
+      if (val !== null && val.trim()) next.push([key, val.trim()]);
+      n.extra = next.length ? next : undefined;
+    };
+    setExtra('author_note_before', patch.author_note_before);
+    setExtra('author_note_after', patch.author_note_after);
   }
 
   addEntry(id: string, kind: CodexKind, title: string, aliases: Alias[] = [], extra: Partial<CodexEntry> = {}, body = ''): CodexEntry {

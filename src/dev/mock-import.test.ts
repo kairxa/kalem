@@ -221,8 +221,20 @@ describe('import: the unsupported feature names (parity)', () => {
   const i18n = (dict: Record<string, string>) =>
     Object.fromEntries(Object.entries(dict).filter(([k]) => k.startsWith('import.feature.')).map(([k, v]) => [k.slice('import.feature.'.length), v]));
 
-  it('has six features in the contract', () => {
-    expect(features.map((f) => f.code)).toEqual(['custom_metadata', 'project_targets', 'collections', 'snapshots', 'bookmarks', 'tables']);
+  it('has eleven features in the contract', () => {
+    expect(features.map((f) => f.code)).toEqual([
+      'custom_metadata',
+      'project_targets',
+      'collections',
+      'snapshots',
+      'bookmarks',
+      'tables',
+      'headers_footers',
+      'text_boxes_or_objects',
+      'underline_as_italic',
+      'resolved_comments',
+      'no_headings',
+    ]);
   });
 
   it("the mock's FEATURE_NAMES are the contract's", () => {

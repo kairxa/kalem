@@ -8,6 +8,7 @@ import type { ImportReport } from '../lib/ipc/types/ImportReport';
 
 export const MOCK_SCRIV_SOURCE = '/mock/sources/Bintang.scriv';
 export const MOCK_MD_SOURCE = '/mock/sources/Hujan';
+export const MOCK_DOCX_SOURCE = '/mock/sources/Naskah.docx';
 export const IMPORT_REPORT_PATH = '.kalem/import-report.md';
 
 export interface OutlineNode {
@@ -36,10 +37,17 @@ export interface Outline {
 export interface ImportContract {
   scrivener: Outline;
   markdown: Outline;
+  docx: Outline;
 }
 
 export function mockSourceKind(source: string): ImportKind | null {
-  return source === MOCK_SCRIV_SOURCE ? 'scrivener' : source === MOCK_MD_SOURCE ? 'markdown' : null;
+  return source === MOCK_SCRIV_SOURCE
+    ? 'scrivener'
+    : source === MOCK_MD_SOURCE
+      ? 'markdown'
+      : source === MOCK_DOCX_SOURCE
+        ? 'docx'
+        : null;
 }
 
 export function outlineNodes(o: Outline): number {
@@ -60,7 +68,7 @@ const KIND_TITLES: [ImportIssueKind, string, string][] = [
   ['too_large', 'Files too large to import', 'File yang terlalu besar untuk diimpor'],
   ['text_with_children', 'Texts with sub-documents (now a folder and a scene)', 'Teks dengan subdokumen (sekarang jadi folder dan adegan)'],
   ['wiki_links', 'Wiki links kept as text', 'Link wiki yang dibiarkan sebagai teks'],
-  ['unsupported', "Scrivener features Kalem doesn't carry over", 'Fitur Scrivener yang nggak dibawa Kalem'],
+  ['unsupported', "Features Kalem doesn't carry over", 'Fitur yang nggak dibawa Kalem'],
 ];
 
 export const FEATURE_NAMES: Record<string, { en: string; id: string }> = {
@@ -70,6 +78,14 @@ export const FEATURE_NAMES: Record<string, { en: string; id: string }> = {
   snapshots: { en: 'Snapshots', id: 'Snapshot' },
   bookmarks: { en: 'Bookmarks', id: 'Bookmark' },
   tables: { en: 'Tables (imported as plain paragraphs)', id: 'Tabel (diimpor sebagai paragraf biasa)' },
+  headers_footers: { en: 'Headers and footers', id: 'Header dan footer' },
+  text_boxes_or_objects: { en: 'Text boxes, charts, or embedded objects', id: 'Kotak teks, grafik, atau objek tertanam' },
+  underline_as_italic: { en: 'Underlined text (imported as italic)', id: 'Teks bergaris bawah (diimpor sebagai miring)' },
+  resolved_comments: { en: 'Resolved comments (not imported)', id: 'Komentar terselesaikan (nggak diimpor)' },
+  no_headings: {
+    en: 'No Heading 1/2 styles found — imported as one scene; apply Heading 1 to chapter titles in Word to split automatically',
+    id: 'Gaya Heading 1/2 nggak ditemukan — diimpor jadi satu adegan; pakai Heading 1 di judul bab Word agar otomatis terpisah',
+  },
 };
 
 const itemText = (lang: string, i: ImportIssue) => (i.kind === 'unsupported' && FEATURE_NAMES[i.item] ? FEATURE_NAMES[i.item][lang === 'id' ? 'id' : 'en'] : i.item);
@@ -77,7 +93,18 @@ const itemText = (lang: string, i: ImportIssue) => (i.kind === 'unsupported' && 
 export function reportText(lang: string, r: ImportReport): string {
   const id = lang === 'id';
   const counted = (n: number, one: string, many: string, idw: string) => (id ? `${n} ${idw}` : `${n} ${n === 1 ? one : many}`);
-  const kind = r.kind === 'scrivener' ? (id ? 'Proyek Scrivener 3' : 'Scrivener 3 project') : id ? 'Folder Markdown' : 'Markdown folder';
+  const kind =
+    r.kind === 'scrivener'
+      ? id
+        ? 'Proyek Scrivener 3'
+        : 'Scrivener 3 project'
+      : r.kind === 'docx'
+        ? id
+          ? 'Dokumen Word (.docx)'
+          : 'Word document (.docx)'
+        : id
+          ? 'Folder Markdown'
+          : 'Markdown folder';
   let s = `# ${id ? 'Laporan impor' : 'Import report'}\n\n- ${id ? 'Diimpor dari' : 'Imported from'}: ${r.source} (${kind})\n- ${id ? 'Proyek baru' : 'New project'}: ${r.title}\n\n## ${id ? 'Yang terbawa' : 'What came across'}\n\n`;
   for (const l of [
     counted(r.docs, 'scene', 'scenes', 'adegan'),

@@ -32,7 +32,7 @@ export interface RawFront {
   base: Record<string, string>;
 }
 
-export const DOC_ORDER = ['id', 'title', 'label', 'status', 'synopsis', 'keywords', 'target', 'meta', 'trashed_from', 'type', 'default_type', 'order'];
+export const DOC_ORDER = ['id', 'title', 'label', 'status', 'synopsis', 'keywords', 'target', 'meta', 'trashed_from', 'type', 'default_type', 'order', 'author_note_before', 'author_note_after'];
 export const ENTRY_ORDER = ['id', 'title', 'kind', 'aliases', 'summary', 'tint', 'link', 'name', 'family', 'meta'];
 
 function yamlValue(v: JsonValue): string {

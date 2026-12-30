@@ -72,6 +72,127 @@ pub enum PageSize {
     A4,
     Letter,
     Trade,
+    #[serde(rename = "kdp_5x8")]
+    Kdp5x8,
+    #[serde(rename = "kdp_525x8")]
+    Kdp525x8,
+    #[serde(rename = "kdp_55x85")]
+    Kdp55x85,
+    #[serde(rename = "id_13x19")]
+    Id13x19,
+    #[serde(rename = "id_14x20")]
+    Id14x20,
+}
+
+impl PageSize {
+    pub fn is_pdf_only(self) -> bool {
+        matches!(
+            self,
+            Self::Kdp5x8 | Self::Kdp525x8 | Self::Kdp55x85 | Self::Id13x19 | Self::Id14x20
+        )
+    }
+
+    pub fn is_kdp_trim(self) -> bool {
+        matches!(
+            self,
+            Self::Trade | Self::Kdp5x8 | Self::Kdp525x8 | Self::Kdp55x85
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum InteriorPreset {
+    Classic,
+    Modern,
+    Trade,
+    Serial,
+    Essay,
+    Custom,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ChapterAlign {
+    Center,
+    Left,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ChapterStart {
+    Any,
+    Recto,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum HeaderStyle {
+    BookAndChapter,
+    TitleOnly,
+    AuthorAndTitle,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PageNumberPos {
+    BottomCenter,
+    BottomOuter,
+    TopOuter,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SceneBreakStyle {
+    Asterism,
+    Stars,
+    Fleuron,
+    Rule,
+    Blank,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PdfInterior {
+    pub preset: InteriorPreset,
+    pub font_size_tenths: u16,
+    pub leading_pct: u16,
+    pub mirrored_margins: bool,
+    pub inside_mm: u16,
+    pub outside_mm: u16,
+    pub top_mm: u16,
+    pub bottom_mm: u16,
+    pub chapter_align: ChapterAlign,
+    pub chapter_start: ChapterStart,
+    pub header_style: HeaderStyle,
+    pub page_number_pos: PageNumberPos,
+    pub large_initial: bool,
+    pub scene_break: SceneBreakStyle,
+    pub widow_orphan: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PdfPreviewResult {
+    pub pdf_base64: String,
+    pub pages: u32,
+    pub total_pages_estimated: u32,
+    pub truncated: bool,
+    pub warnings: Vec<CompileWarning>,
+    pub superseded: bool,
+    pub ms: u32,
+}
+
+fn is_default_scene_anchors(v: &Option<bool>) -> bool {
+    !matches!(v, Some(false))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -89,6 +210,18 @@ pub struct CompilePreset {
     pub comments: CompileComments,
     #[serde(default)]
     pub suggestions: CompileSuggestions,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub interior: Option<PdfInterior>,
+    #[serde(default, skip_serializing_if = "is_default_scene_anchors")]
+    #[ts(optional)]
+    pub scene_anchors: Option<bool>,
+}
+
+impl CompilePreset {
+    pub fn scene_anchors_enabled(&self) -> bool {
+        self.scene_anchors.unwrap_or(true)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -129,10 +262,23 @@ pub struct CompileResult {
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(export)]
 pub enum CompileWarning {
-    FontMissing { font: String },
-    ImagesSkipped { count: u32 },
-    CommentsSkipped { count: u32 },
-    GlyphsMissing { script: String },
+    FontMissing {
+        font: String,
+    },
+    ImagesSkipped {
+        count: u32,
+    },
+    CommentsSkipped {
+        count: u32,
+    },
+    GlyphsMissing {
+        script: String,
+    },
+    GutterNarrow {
+        inside_mm: u16,
+        recommended_mm: u16,
+        pages: u32,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -189,6 +335,7 @@ pub struct TrashDeleted {
 pub enum ImportKind {
     Scrivener,
     Markdown,
+    Docx,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

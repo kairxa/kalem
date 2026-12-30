@@ -5,6 +5,7 @@ import { editorView } from '../editor/codemirror';
 import { collections } from '../stores/collections.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
 import { craftLenses } from '../stores/craftLenses.svelte';
+import { editorialModals } from '../stores/editorialModals.svelte';
 import { history } from '../stores/history.svelte';
 import { importer } from '../stores/import.svelte';
 import { plot } from '../stores/plot.svelte';
@@ -75,7 +76,8 @@ function hasOpenUiSheet(): boolean {
     ui.comicDialogClose ||
     collections.editing ||
     clip.open ||
-    revision.compare
+    revision.compare ||
+    editorialModals.anyOpen
   );
 }
 
@@ -183,7 +185,24 @@ function dismissUiPopover(): boolean {
   return false;
 }
 
+function dismissEditorialSheet(): boolean {
+  if (editorialModals.bookStudioOpen) {
+    if (!escapeTo('[data-testid="book-studio-modal"]')) editorialModals.closeBookStudio();
+    return true;
+  }
+  if (editorialModals.docxReviewOpen) {
+    if (!escapeTo('[data-testid="docx-review-sheet"]')) editorialModals.closeDocxReview();
+    return true;
+  }
+  if (editorialModals.webCopyOpen) {
+    if (!escapeTo('[data-testid="web-copy-modal"]')) editorialModals.closeWebCopy();
+    return true;
+  }
+  return false;
+}
+
 function dismissUiSheet(): boolean {
+  if (dismissEditorialSheet()) return true;
   if (ui.familyPanel) {
     if (!escapeTo('[data-testid="family-panel"]')) ui.familyPanel = null;
     return true;

@@ -16,6 +16,7 @@
   import Select from '../ui/Select.svelte';
   import FieldControl, { type FieldCommit } from './FieldControl.svelte';
   import KeywordsInput, { keywordsPatch } from './KeywordsInput.svelte';
+  import AuthorNotesSection from './AuthorNotesSection.svelte';
 
   let { node, summary = '' }: { node: BinderNode; summary?: string } = $props();
 
@@ -250,6 +251,8 @@
             </div>
           {/if}
         </section>
+
+        <AuthorNotesSection {node} />
 
         <section class="part adv">
           <button

@@ -18,6 +18,7 @@
   import IconSprite from './lib/components/ui/IconSprite.svelte';
   import Toasts from './lib/components/ui/Toasts.svelte';
   import DraftingHost from './lib/components/write/DraftingHost.svelte';
+  import EditorialModalsHost from './lib/components/editorial/EditorialModalsHost.svelte';
   import { editorView } from './lib/editor/codemirror';
   import { isImeKey } from './lib/editor/ime';
   import { imageDocId, setImageHost } from './lib/editor/extensions/images';
@@ -26,6 +27,7 @@
   import { assets } from './lib/stores/assets.svelte';
   import { connectBackend } from './lib/stores/backend';
   import { binder } from './lib/stores/binder.svelte';
+  import { editorialModals } from './lib/stores/editorialModals.svelte';
   import { editorSession } from './lib/stores/editorSession.svelte';
   import { board } from './lib/stores/board.svelte';
   import { codex } from './lib/stores/codex.svelte';
@@ -275,6 +277,7 @@
     void project.session;
     resetLastScene();
     ui.narrowContentsOpen = false;
+    editorialModals.closeAll();
   });
   $effect(() => {
     if (!narrowContents && ui.narrowContentsOpen) ui.narrowContentsOpen = false;
@@ -616,7 +619,7 @@
         </div>
       </nav>
     {/if}
-    <main class="desk" data-page inert={ui.switcherOpen || ui.settingsOpen || ui.quoteCardOpen || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (!!mobile.notYetView && !focus) || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard))}>
+    <main class="desk" data-page inert={ui.switcherOpen || ui.settingsOpen || ui.quoteCardOpen || editorialModals.anyOpen || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (!!mobile.notYetView && !focus) || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard))}>
       <Write visible={ui.view === 'write'} onExitFocus={() => void setFocus(false)} />
       {#if ui.view === 'corkboard' && project.info}
         <Corkboard />
@@ -733,6 +736,7 @@
     <mod.default open={ui.compileOpen} opener={compileOpener} onclose={() => { ui.compileOpen = false; compileOpener = null; }} />
   {:catch}{/await}
 {/if}
+<EditorialModalsHost onrestore={restoreOpener} />
 {#if publishShown}
   {#await loadPublish() then mod}
     <mod.default open={ui.publishOpen} opener={publishOpener} onclose={() => { ui.publishOpen = false; publishOpener = null; }} />

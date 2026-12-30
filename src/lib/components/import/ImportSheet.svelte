@@ -47,6 +47,7 @@
   const KINDS: [ImportKind, MessageKey, MessageKey][] = [
     ['scrivener', 'import.kind.scrivener', 'import.kind.scrivenerHint'],
     ['markdown', 'import.kind.markdown', 'import.kind.markdownHint'],
+    ['docx', 'import.kind.docx', 'import.kind.docxHint'],
   ];
 
   const report = $derived(importer.report);
@@ -243,7 +244,7 @@
                     {value}
                     aria-describedby="{uid}-{value}-hint"
                     checked={importer.kind === value}
-                    onchange={() => (importer.kind = value)}
+                    onchange={() => importer.setKind(value)}
                   />
                   <span class="choice-text">
                     <span class="choice-label">{t(label)}</span>
@@ -272,7 +273,7 @@
                   {#if importer.errorTranslated && importer.error.detail}
                     <p class="fix">{importer.error.detail}</p>
                   {:else}
-                    <p class="fix">{t('import.fix.source')}</p>
+                    <p class="fix">{t(importer.kind === 'docx' ? 'import.fix.sourceDocx' : 'import.fix.source')}</p>
                     {#if importer.error.detail}
                       <details class="diag">
                         <summary>{t('import.details')}</summary>

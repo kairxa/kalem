@@ -430,6 +430,12 @@ class BinderStore {
         doc_type: meta.doc_type ?? null,
         compile: meta.compile,
         ...(meta.comic ? { comic: { ...meta.comic } } : { comic: undefined }),
+        ...(meta.author_note_before != null
+          ? { author_note_before: meta.author_note_before }
+          : { author_note_before: undefined }),
+        ...(meta.author_note_after != null
+          ? { author_note_after: meta.author_note_after }
+          : { author_note_after: undefined }),
       }));
     }
     collections.refreshSoon();

@@ -188,7 +188,7 @@
     </div>
   </form>
 
-  {#if !android}
+  {#if !isMobileOs()}
     <div class="existing">
       <span id="welcome-existing-label" class="label-caps">{t('welcome.existingLabel')}</span>
       <div class="secondaries" role="group" aria-labelledby="welcome-existing-label">
@@ -197,7 +197,7 @@
         <button class="secondary" data-testid="welcome-backup-restore" onclick={() => void project.importBackup()} disabled={project.busy}>{t('backup.restore')}</button>
       </div>
     </div>
-  {:else if isMobileOs()}
+  {:else}
     <div class="existing">
       <span id="welcome-existing-label" class="label-caps">{t('welcome.existingLabel')}</span>
       <div class="secondaries" role="group" aria-labelledby="welcome-existing-label">

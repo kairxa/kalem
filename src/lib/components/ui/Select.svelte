@@ -484,6 +484,7 @@
     box-shadow: 0 0 0 1px var(--line);
   }
   @media (pointer: coarse) {
+    .select,
     .opt {
       min-height: 44px;
     }

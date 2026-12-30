@@ -29,7 +29,7 @@ const ERRORS: Partial<Record<string, MessageKey>> = {
 
 export function titleFrom(path: string): string {
   const name = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';
-  return name.replace(/\.scriv$/i, '');
+  return name.replace(/\.(scriv|docx)$/i, '');
 }
 
 export function countsText(r: Pick<ImportReport, 'docs' | 'folders' | 'images' | 'trashed'>): string {
@@ -46,11 +46,14 @@ export function issueGroups(issues: readonly ImportIssue[]): { kind: ImportIssue
   return kinds.map((kind) => ({ kind, issues: issues.filter((i) => i.kind === kind) })).filter((g) => g.issues.length);
 }
 
-export function importErrorOf(e: unknown): { text: string; detail: string | null } {
+export function importErrorOf(e: unknown, kind?: ImportKind): { text: string; detail: string | null } {
   if (!(e instanceof KalemError)) return { text: t('import.err.other'), detail: e instanceof Error ? e.message : String(e) };
   const message = e.message.startsWith(`${e.cmd}: `) ? e.message.slice(e.cmd.length + 2) : e.message;
   const code = e.kind === 'invalid' ? importRefusalCode(message) : null;
   if (code) return { text: t('import.err.invalid'), detail: t(`import.why.${code}`) };
+  if (e.kind === 'format' && kind === 'docx') {
+    return { text: t('import.err.formatDocx'), detail: message || null };
+  }
   const key = ERRORS[e.kind];
   return { text: t(key ?? 'import.err.other'), detail: message || null };
 }
@@ -66,6 +69,22 @@ class ImportStore {
   errorCode = $state<ImportRefusalCode | null>(null);
   errorTranslated = $state(false);
   report = $state.raw<ImportReport | null>(null);
+  #autoTitle = '';
+
+  setKind(next: ImportKind): void {
+    if (this.running || this.kind === next) return;
+    const prevWasDocx = this.kind === 'docx';
+    const nextIsDocx = next === 'docx';
+    this.kind = next;
+    this.clearError();
+    if (prevWasDocx !== nextIsDocx) {
+      this.source = null;
+      if (this.title === this.#autoTitle) {
+        this.title = '';
+        this.#autoTitle = '';
+      }
+    }
+  }
 
   get canRun(): boolean {
     return !this.running && !!this.source && !!this.title.trim();
@@ -82,14 +101,26 @@ class ImportStore {
     if (this.running) return;
     let picked: string | string[] | null;
     try {
-      picked = await open({ directory: true, multiple: false, title: t('import.pickSource') });
+      picked =
+        this.kind === 'docx'
+          ? await open({
+              directory: false,
+              multiple: false,
+              title: t('import.pickSourceDocx'),
+              filters: [{ name: 'Word (.docx)', extensions: ['docx'] }],
+            })
+          : await open({ directory: true, multiple: false, title: t('import.pickSource') });
     } catch (e) {
       ui.report(e);
       return;
     }
     if (typeof picked !== 'string') return;
     this.source = picked;
-    this.title = titleFrom(picked);
+    const derived = titleFrom(picked);
+    if (!this.title.trim() || this.title === this.#autoTitle) {
+      this.title = derived;
+      this.#autoTitle = derived;
+    }
     this.clearError();
   }
 
@@ -127,7 +158,7 @@ class ImportStore {
       return true;
     } catch (e) {
       console.warn('[kalem] import', e);
-      this.error = importErrorOf(e);
+      this.error = importErrorOf(e, this.kind);
       this.errorKind = e instanceof KalemError ? e.kind : 'other';
       const msg = e instanceof KalemError ? (e.message.startsWith(`${e.cmd}: `) ? e.message.slice(e.cmd.length + 2) : e.message) : '';
       this.errorCode = e instanceof KalemError && e.kind === 'invalid' ? importRefusalCode(msg) : null;
@@ -145,6 +176,7 @@ class ImportStore {
     this.kind = 'scrivener';
     this.source = null;
     this.title = '';
+    this.#autoTitle = '';
     this.clearError();
     this.report = null;
     this.progress = null;

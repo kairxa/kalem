@@ -1,3 +1,4 @@
+pub mod docx;
 pub mod markdown;
 pub mod report;
 pub mod rtf;
@@ -32,6 +33,11 @@ pub const REFUSALS: &[(&str, &str)] = &[
     ),
     ("not_scrivener", "not a Scrivener project (a .scriv folder)"),
     ("not_folder", "not a folder"),
+    ("not_docx", "not a Word document (a .docx file)"),
+    (
+        "legacy_or_encrypted_doc",
+        "Open it in Word and save it as .docx without a password.",
+    ),
     ("scrivener_2", scrivener::SCRIVENER_2),
     (
         "no_scrivx",
@@ -207,9 +213,11 @@ pub fn import(
 ) -> Result<ImportReport> {
     let entry = check(fs.as_ref(), kind, source, dest)?;
     let dest_existed = fs.stat(dest).map_err(|e| io_err(dest, e))?.is_some();
+    let lang = if lang == "id" { "id" } else { "en" };
     let plan = match kind {
         ImportKind::Scrivener => scrivener::read(fs.as_ref(), source, &entry, progress)?,
         ImportKind::Markdown => markdown::read(fs.as_ref(), source, progress)?,
+        ImportKind::Docx => docx::read(source, lang, progress)?,
     };
     let total = count(&plan.manuscript).0 + count(&plan.trash).0;
     progress(ImportStage::Writing, total, total);
@@ -218,23 +226,133 @@ pub fn import(
         .map(|n| n.to_string_lossy().into_owned())
         .filter(|t| !t.trim().is_empty())
         .unwrap_or_else(|| "Imported".into());
-    let lang = if lang == "id" { "id" } else { "en" };
-    match build(fs.clone(), kind, source, dest, &title, plan, lang) {
+    let staging = make_staging_dir(fs.as_ref(), dest)?;
+    match build(fs.clone(), kind, source, &staging.path, &title, plan, lang) {
         Ok(report) => {
+            if let Err(e) = publish_staging(&staging, dest, dest_existed) {
+                clean_staging(fs.as_ref(), &staging);
+                return Err(e);
+            }
             progress(ImportStage::Done, total, total);
             Ok(report)
         }
         Err(e) => {
-            log(&format!("import failed, removing what it made: {e}"));
-            clean(fs.as_ref(), dest, !dest_existed);
+            log(&format!("import failed, removing staging directory: {e}"));
+            clean_staging(fs.as_ref(), &staging);
             Err(e)
         }
     }
 }
 
+struct StagingDir {
+    path: PathBuf,
+    parent: PathBuf,
+    parent_ident: Option<(u64, u64)>,
+    dir_ident: Option<(u64, u64)>,
+}
+
+fn regular_dir_ident(path: &Path) -> Option<(u64, u64)> {
+    crate::safe_io::dir_identity(path).ok()
+}
+
+impl StagingDir {
+    fn still_owned(&self) -> bool {
+        self.parent_ident.is_some()
+            && self.dir_ident.is_some()
+            && regular_dir_ident(&self.parent) == self.parent_ident
+            && regular_dir_ident(&self.path) == self.dir_ident
+    }
+}
+
+fn make_staging_dir(fs: &dyn ProjectFs, dest: &Path) -> Result<StagingDir> {
+    let parent = dest.parent().ok_or_else(|| refused("not_absolute"))?;
+    if has_symlink_ancestor(parent) {
+        return Err(Error::Invalid(
+            "destination folder path contains a symbolic link".into(),
+        ));
+    }
+    fs.create_dir_all(parent).map_err(|e| io_err(parent, e))?;
+    let parent_ident = regular_dir_ident(parent).ok_or_else(|| {
+        Error::Invalid("destination parent folder is not a regular directory".into())
+    })?;
+    for _ in 0..16 {
+        use rand::RngExt;
+        let bytes: [u8; 8] = rand::rng().random();
+        let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        let candidate = parent.join(format!(".kalem-import-{hex}"));
+        match crate::safe_io::create_exclusive_dir(&candidate) {
+            Ok(()) => {
+                let dir_ident = regular_dir_ident(&candidate);
+                return Ok(StagingDir {
+                    path: candidate,
+                    parent: parent.to_path_buf(),
+                    parent_ident: Some(parent_ident),
+                    dir_ident,
+                });
+            }
+            Err(e) if crate::safe_io::is_exists_err(&e) => continue,
+            Err(e) => return Err(io_err(&candidate, e)),
+        }
+    }
+    Err(Error::Invalid(
+        "could not allocate a private import staging directory".into(),
+    ))
+}
+
+fn publish_staging(staging: &StagingDir, dest: &Path, dest_existed: bool) -> Result<()> {
+    if !staging.still_owned() {
+        return Err(Error::Invalid(
+            "import staging directory changed before publication".into(),
+        ));
+    }
+    let res = if dest_existed {
+        crate::safe_io::publish_dir_into_empty(&staging.path, dest)
+    } else {
+        crate::safe_io::rename_dir_noreplace_strict(&staging.path, dest)
+    };
+    match res {
+        Ok(()) => {
+            if let Some(parent) = dest.parent() {
+                let _ = crate::fs::StdFs.sync_dir(parent);
+            }
+            Ok(())
+        }
+        Err(e) if crate::safe_io::is_exists_err(&e) => {
+            Err(Error::AlreadyExists(dest.to_path_buf()))
+        }
+        Err(e) => Err(io_err(dest, e)),
+    }
+}
+
+fn has_symlink_ancestor(path: &Path) -> bool {
+    let mut cur = PathBuf::new();
+    for comp in path.components() {
+        cur.push(comp);
+        if std::fs::symlink_metadata(&cur)
+            .ok()
+            .is_some_and(|m| m.file_type().is_symlink())
+        {
+            return true;
+        }
+    }
+    false
+}
+
 fn check(fs: &dyn ProjectFs, kind: ImportKind, source: &Path, dest: &Path) -> Result<PathBuf> {
     if !source.is_absolute() || !dest.is_absolute() || dest.file_name().is_none() {
         return Err(refused("not_absolute"));
+    }
+    if fs.is_link(source).unwrap_or(false) || fs.is_link(dest).unwrap_or(false) {
+        return Err(Error::Invalid(
+            "symbolic links cannot be used as import source or destination".into(),
+        ));
+    }
+    if dest.parent().is_some_and(has_symlink_ancestor)
+        || source.parent().is_some_and(has_symlink_ancestor)
+    {
+        return Err(Error::Invalid(
+            "import folder path contains a symbolic link".into(),
+        ));
     }
     let src = fs
         .stat(source)
@@ -249,15 +367,25 @@ fn check(fs: &dyn ProjectFs, kind: ImportKind, source: &Path, dest: &Path) -> Re
     {
         return Err(Error::AlreadyExists(dest.to_path_buf()));
     }
-    if !src.is_dir {
-        return Err(refused(match kind {
-            ImportKind::Scrivener => "not_scrivener",
-            ImportKind::Markdown => "not_folder",
-        }));
-    }
     match kind {
-        ImportKind::Scrivener => scrivener::find_scrivx(fs, source),
-        ImportKind::Markdown => Ok(source.to_path_buf()),
+        ImportKind::Scrivener => {
+            if !src.is_dir {
+                return Err(refused("not_scrivener"));
+            }
+            scrivener::find_scrivx(fs, source)
+        }
+        ImportKind::Markdown => {
+            if !src.is_dir {
+                return Err(refused("not_folder"));
+            }
+            Ok(source.to_path_buf())
+        }
+        ImportKind::Docx => {
+            if src.is_dir {
+                return Err(refused("not_docx"));
+            }
+            Ok(source.to_path_buf())
+        }
     }
 }
 
@@ -430,31 +558,20 @@ impl Writer<'_> {
     }
 }
 
-fn clean(fs: &dyn ProjectFs, dest: &Path, made: bool) {
-    fn remove(fs: &dyn ProjectFs, path: &Path) {
-        match fs.stat(path) {
-            Ok(Some(e)) if e.is_dir => {
-                for c in fs.list(path).unwrap_or_default() {
-                    remove(fs, &path.join(&c.name));
-                }
-                if let Err(e) = fs.remove_dir(path) {
-                    log(&format!("{} not removed: {e}", path.display()));
-                }
-            }
-            Ok(Some(_)) => {
-                if let Err(e) = fs.remove_file(path) {
-                    log(&format!("{} not removed: {e}", path.display()));
-                }
-            }
-            _ => {}
-        }
+fn clean_staging(_fs: &dyn ProjectFs, staging: &StagingDir) {
+    if !staging.still_owned() {
+        log(&format!(
+            "{}: staging directory identity changed; refusing cleanup",
+            staging.path.display()
+        ));
+        return;
     }
-    if made {
-        remove(fs, dest);
-    } else {
-        for c in fs.list(dest).unwrap_or_default() {
-            remove(fs, &dest.join(&c.name));
-        }
+    let Some(name) = staging.path.file_name().and_then(|n| n.to_str()) else {
+        return;
+    };
+    if let Err(e) = crate::safe_io::remove_dir_verified_in(&staging.parent, name, staging.dir_ident)
+    {
+        log(&format!("{} not removed: {e}", staging.path.display()));
     }
 }
 

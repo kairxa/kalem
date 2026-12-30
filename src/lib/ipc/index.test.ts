@@ -453,3 +453,57 @@ describe('dev server', () => {
     expect(watch?.ignored).toContain('**/src/lib/ipc/types/**');
   });
 });
+
+describe('Batch 3 editorial & author-note redaction', () => {
+  it('redacts docx_review_*, web_copy_render, compile_pdf_preview, import_project and scrubs author notes everywhere', async () => {
+    mockIPC((cmd) => {
+      if (cmd === 'docx_review_inspect') return { review_token: '__B3_TOK__', source_name: '__B3_FILE__.docx', scenes: [] };
+      if (cmd === 'docx_review_apply') return { applied_scenes: 1, changed: [{ id: 's1', body: '__B3_BODY__' }] };
+      if (cmd === 'docx_review_discard') return null;
+      if (cmd === 'web_copy_render') return { title: '__B3_TITLE__', html: '<p>__B3_HTML__</p>', markdown: '__B3_MD__', plain: '__B3_PLAIN__' };
+      if (cmd === 'compile_pdf_preview') return { pdf_base64: '__B3_PDF_B64__', pages: 2, total_pages_estimated: 2, truncated: false, warnings: [], superseded: false, ms: 5 };
+      if (cmd === 'import_project') return { snapshot: { project: { root: '/secret/__B3_ROOT__' } }, report: { source: '/secret/__B3_SRC__.docx' } };
+      if (cmd === 'doc_set_meta') return { id: 's1', title: 'S1', author_note_before: '__B3_NOTE_BEFORE__', author_note_after: '__B3_NOTE_AFTER__' };
+      if (cmd === 'binder_tree') return { manuscript: { id: 'm', children: [{ id: 's1', author_note_before: '__B3_TREE_NOTE__' }] }, trash: [] };
+      return null;
+    }, { shouldMockEvents: true });
+
+    await ipc.docxReviewInspect('/secret/__B3_PATH__.docx');
+    await ipc.docxReviewApply({ review_token: '__B3_TOK__', expected_instance: 'inst', decisions: [], accepted_chapter_renames: [] });
+    await ipc.docxReviewDiscard('__B3_TOK__');
+    await ipc.webCopyRender({ scope: { kind: 'scene', id: 's1' }, include_title: true, include_author_notes: true, break_style: 'stars' });
+    await ipc.compilePdfPreview({
+      format: 'pdf',
+      scope: { kind: 'manuscript' },
+      front_matter: true,
+      paragraphs: 'book',
+      page: 'a5',
+      font: 'Libertinus Serif',
+      running_heads: true,
+      page_numbers: true,
+      comments: 'drop',
+      suggestions: 'accept',
+    }, 4);
+    await ipc.importProject('docx', '/secret/__B3_SRC__.docx', '/secret/__B3_DEST__', 'en');
+    await ipc.docSetMeta('s1', { author_note_before: '__B3_NOTE_BEFORE__', author_note_after: '__B3_NOTE_AFTER__' });
+    await ipc.binderTree();
+
+    const gotEvent: unknown[] = [];
+    await onExternalChange((e) => gotEvent.push(e));
+    await emit(events.EXTERNAL_CHANGE, { kind: 'tree_changed', author_note_before: '__B3_EVENT_NOTE__' });
+
+    const logged = JSON.stringify(window.__kalemIpcLog);
+    expect(logged).not.toContain('__B3_');
+    expect(gotEvent).toEqual([{ kind: 'tree_changed', author_note_before: '__B3_EVENT_NOTE__' }]);
+  });
+
+  it('redacts error messages for docx_review_*, web_copy_render, compile_pdf_preview, and import_project', async () => {
+    mockIPC(() => {
+      throw { kind: 'io', message: 'failed at /secret/__B3_ERR_PATH__' };
+    });
+    await ipc.docxReviewInspect('/secret/__B3_ERR_PATH__.docx').catch(() => {});
+    await ipc.importProject('docx', '/secret/__B3_ERR_PATH__.docx', '/secret/dest', 'en').catch(() => {});
+    const logged = JSON.stringify(window.__kalemIpcLog);
+    expect(logged).not.toContain('__B3_ERR_PATH__');
+  });
+});

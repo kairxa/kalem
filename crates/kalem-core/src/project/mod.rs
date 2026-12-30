@@ -9,10 +9,13 @@ pub mod collections;
 pub mod compile;
 pub mod conflicts;
 mod create;
+pub mod disk_io;
+pub mod docx_review;
 pub mod family;
 pub mod fields;
 pub mod format;
 pub mod frontmatter;
+pub mod guarded_write;
 pub mod history;
 pub mod ids;
 pub mod kinds;
@@ -39,7 +42,7 @@ pub mod trash;
 mod watch_events;
 mod yamlmerge;
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
@@ -47,468 +50,26 @@ use std::time::{Duration, SystemTime};
 use unicode_normalization::UnicodeNormalization;
 
 #[cfg(feature = "sync")]
-use self::format::KALEM_DIR;
+pub(crate) use self::disk_io::RENAME_HASH_MAX;
+pub use self::disk_io::{Disk, DiskHook};
 use self::format::{
     CONFLICTS_DIR, FOLDER_FILE, FolderFile, Front, PROJECT_FILE, ProjectFile, RECOVERY_DIR,
     from_yaml,
 };
-use crate::fs::{Entry, ProjectFs, StdFs, WatchGuard, io_err, is_busy};
+use crate::fs::{ProjectFs, StdFs, WatchGuard, io_err};
 use crate::model::{
     BinderTree, CreatedNode, DocChange, DocMeta, DocRead, MetaPatch, NodeKind, ProjectInfo,
     ProjectSnapshot, SessionMode, SessionStatus, Targets, WriteResult,
 };
 use crate::stats::{self, Clock, Delta, Row, STATS_DIR, Session};
 use crate::store::{DocEntry, DocStore, NodeData, hash};
-use crate::watch::{CoreEvent, EventSink, Expect, SelfWrites, under_root};
+use crate::watch::{CoreEvent, EventSink, under_root};
 use crate::{Error, Result, log};
 pub use history::{HistoryConfig, Shared};
 #[cfg(feature = "sync")]
 use kalem_sync_engine::local::{AdoptedFile, Opaque};
 #[cfg(feature = "sync")]
 use std::collections::BTreeMap;
-
-pub type DiskHook = Arc<dyn Fn(&[&str]) + Send + Sync>;
-
-pub struct Disk {
-    fs: Arc<dyn ProjectFs>,
-    root: PathBuf,
-    writes: SelfWrites,
-    changes: Arc<AtomicU64>,
-    moves: Arc<settle::MoveSeq>,
-    #[cfg(feature = "sync")]
-    local_origin: crate::git::LocalOrigin,
-    #[cfg(feature = "sync")]
-    receiving_events: bool,
-    pub onedrive: bool,
-    pub kalem_sync: bool,
-    pub awaits_first_sync: bool,
-    pub opened_bound: bool,
-    hook: Option<DiskHook>,
-    hook_dead: bool,
-    #[cfg(feature = "sync")]
-    external: Option<DiskHook>,
-    #[cfg(feature = "sync")]
-    external_dead: bool,
-    #[cfg(feature = "sync")]
-    quiet: bool,
-    #[cfg(feature = "sync")]
-    reacting: u32,
-}
-
-pub(super) const RENAME_HASH_MAX: u64 = 1024 * 1024;
-
-impl Disk {
-    pub(crate) fn shown(&self, path: &str) -> String {
-        if self.kalem_sync {
-            crate::shown::path(path)
-        } else {
-            path.to_owned()
-        }
-    }
-
-    pub(crate) fn syncs_through_kalem(&self) -> bool {
-        cfg!(feature = "sync") && self.kalem_sync
-    }
-
-    pub(crate) fn shown_id(&self, id: &str) -> String {
-        if self.kalem_sync {
-            "…".to_owned()
-        } else {
-            id.to_owned()
-        }
-    }
-
-    pub(crate) fn shown_err(&self, e: &Error) -> String {
-        if self.kalem_sync {
-            crate::shown::error(e)
-        } else {
-            e.to_string()
-        }
-    }
-
-    pub fn new(fs: Arc<dyn ProjectFs>, root: &Path) -> Self {
-        Disk {
-            fs,
-            root: root.to_path_buf(),
-            writes: SelfWrites::default(),
-            changes: Arc::new(AtomicU64::new(0)),
-            moves: Arc::default(),
-            #[cfg(feature = "sync")]
-            local_origin: Default::default(),
-            #[cfg(feature = "sync")]
-            receiving_events: false,
-            onedrive: false,
-            kalem_sync: false,
-            awaits_first_sync: false,
-            opened_bound: false,
-            hook: None,
-            hook_dead: false,
-            #[cfg(feature = "sync")]
-            external: None,
-            #[cfg(feature = "sync")]
-            external_dead: false,
-            #[cfg(feature = "sync")]
-            quiet: false,
-            #[cfg(feature = "sync")]
-            reacting: 0,
-        }
-    }
-
-    #[cfg(feature = "sync")]
-    pub(crate) fn sibling(&self) -> Disk {
-        let mut disk = Disk::new(self.fs.clone(), &self.root);
-        disk.moves = self.moves.clone();
-        disk
-    }
-
-    fn changed(&mut self) {
-        self.changes.fetch_add(1, Ordering::SeqCst);
-        #[cfg(feature = "sync")]
-        if !self.quiet && !self.receiving_events {
-            self.local_origin.advance();
-        }
-    }
-
-    pub fn subscribe(&mut self, hook: DiskHook) {
-        self.hook = Some(hook);
-        self.hook_dead = false;
-    }
-
-    pub fn unsubscribe(&mut self) {
-        self.hook = None;
-    }
-
-    #[cfg(feature = "sync")]
-    pub fn subscribe_external(&mut self, hook: DiskHook) {
-        self.external = Some(hook);
-        self.external_dead = false;
-    }
-
-    #[cfg(feature = "sync")]
-    pub fn unsubscribe_external(&mut self) {
-        self.external = None;
-    }
-
-    #[cfg(feature = "sync")]
-    pub fn set_quiet(&mut self, on: bool) {
-        self.quiet = on;
-    }
-
-    #[cfg(feature = "sync")]
-    pub(crate) fn react_begin(&mut self) {
-        self.reacting = self.reacting.saturating_add(1);
-    }
-
-    #[cfg(feature = "sync")]
-    pub(crate) fn react_end(&mut self) {
-        self.reacting = self.reacting.saturating_sub(1);
-    }
-
-    pub fn hook_dead(&self) -> bool {
-        self.hook_dead
-    }
-
-    #[cfg(feature = "sync")]
-    pub fn hooks_dead(&self) -> bool {
-        self.hook_dead || self.external_dead
-    }
-
-    fn notify(&mut self, rel: &str) {
-        self.notify_paths(&[rel]);
-    }
-
-    fn notify_paths(&mut self, paths: &[&str]) {
-        #[cfg(feature = "sync")]
-        if self.quiet {
-            return;
-        }
-        #[cfg(feature = "sync")]
-        if self.reacting > 0 && !is_kalem_rel(paths[0]) {
-            self.call_external(paths);
-            return;
-        }
-        let Some(hook) = self.hook.clone() else {
-            return;
-        };
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| hook(paths)));
-        if let Err(payload) = r {
-            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(payload)));
-            self.hook = None;
-            self.hook_dead = true;
-            log(&format!(
-                "disk hook panicked on {} and was dropped; the write already completed",
-                paths[0]
-            ));
-        }
-    }
-
-    #[cfg(feature = "sync")]
-    pub(crate) fn notify_external(&mut self, rel: &str) {
-        self.call_external(&[rel]);
-    }
-
-    #[cfg(feature = "sync")]
-    fn call_external(&mut self, paths: &[&str]) {
-        let Some(hook) = self.external.clone() else {
-            return;
-        };
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| hook(paths)));
-        if let Err(payload) = r {
-            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(payload)));
-            self.external = None;
-            self.external_dead = true;
-            log(&format!(
-                "external disk hook panicked on {} and was dropped; the write already completed",
-                paths[0]
-            ));
-        }
-    }
-
-    pub fn abs(&self, rel: &str) -> PathBuf {
-        let mut p = self.root.clone();
-        for seg in rel.split('/') {
-            p.extend(Path::new(seg).components().filter_map(|c| match c {
-                Component::Normal(name) => Some(name),
-                _ => None,
-            }));
-        }
-        p
-    }
-
-    pub(crate) fn checked_abs(&self, rel: &str) -> Result<PathBuf> {
-        let mut p = self.root.clone();
-        if rel.is_empty() {
-            return Ok(p);
-        }
-        for seg in rel.split('/') {
-            if !naming::plain_segment(seg, cfg!(windows)) {
-                return Err(Error::Invalid(format!(
-                    "unsafe project path {}",
-                    self.shown(rel)
-                )));
-            }
-            p.push(seg);
-        }
-        Ok(p)
-    }
-
-    pub fn format_err(&self, rel: &str, message: String) -> Error {
-        Error::Format {
-            path: self.abs(rel),
-            message,
-        }
-    }
-
-    pub fn read(&self, rel: &str) -> Result<Vec<u8>> {
-        let p = self.checked_abs(rel)?;
-        self.fs.read(&p).map_err(|e| io_err(&p, e))
-    }
-
-    pub fn read_opt(&self, rel: &str) -> Result<Option<Vec<u8>>> {
-        let p = self.checked_abs(rel)?;
-        match self.fs.read(&p) {
-            Ok(b) => Ok(Some(b)),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) if is_busy(&e) => Err(Error::Busy(p)),
-            Err(e) => Err(io_err(&p, e)),
-        }
-    }
-
-    pub fn read_regular_max_opt(&self, rel: &str, max: u64) -> Result<Option<Vec<u8>>> {
-        let p = self.checked_abs(rel)?;
-        match self.fs.read_regular_max(&p, max) {
-            Ok(b) if b.len() as u64 > max => Err(Error::BackupTooLarge),
-            Ok(b) => Ok(Some(b)),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) if is_busy(&e) => Err(Error::Busy(p)),
-            Err(e) => Err(io_err(&p, e)),
-        }
-    }
-
-    pub fn stat(&self, rel: &str) -> Result<Option<Entry>> {
-        let p = self.checked_abs(rel)?;
-        self.fs.stat(&p).map_err(|e| io_err(&p, e))
-    }
-
-    pub fn list(&self, rel: &str) -> Result<Vec<Entry>> {
-        let p = self.checked_abs(rel)?;
-        self.fs.list(&p).map_err(|e| io_err(&p, e))
-    }
-
-    pub fn write(&mut self, rel: &str, bytes: &[u8]) -> Result<()> {
-        let p = self.checked_abs(rel)?;
-        self.fs.write_atomic(&p, bytes)?;
-        self.record_write(rel, p, bytes);
-        Ok(())
-    }
-
-    #[cfg(feature = "sync")]
-    fn write_sync_payload(&mut self, rel: &str, bytes: &[u8]) -> Result<()> {
-        let p = self.checked_abs(rel)?;
-        self.fs.write_sync_payload_atomic(&p, bytes)?;
-        self.record_write(rel, p, bytes);
-        Ok(())
-    }
-
-    fn record_write(&mut self, rel: &str, path: PathBuf, bytes: &[u8]) {
-        self.writes
-            .record(path, Expect::File(hash(bytes), bytes.len() as u64));
-        self.changed();
-        self.notify(rel);
-    }
-
-    pub fn mkdir(&mut self, rel: &str) -> Result<()> {
-        let p = self.checked_abs(rel)?;
-        self.fs.create_dir_all(&p).map_err(|e| io_err(&p, e))?;
-        self.writes.record(p, Expect::Present);
-        self.notify(rel);
-        Ok(())
-    }
-
-    pub fn mkdir_durable(&mut self, rel: &str) -> Result<()> {
-        let mut made = Vec::new();
-        let mut at = rel;
-        while !at.is_empty() && matches!(self.stat(at), Ok(None)) {
-            made.push(at.to_owned());
-            at = at.rsplit_once('/').map_or("", |(parent, _)| parent);
-        }
-        self.mkdir(rel)?;
-        for dir in made {
-            let parent = self.checked_abs(dir.rsplit_once('/').map_or("", |(parent, _)| parent))?;
-            self.fs.sync_dir(&parent).map_err(|e| io_err(&parent, e))?;
-        }
-        Ok(())
-    }
-
-    pub fn rename(&mut self, from: &str, to: &str) -> Result<()> {
-        let (f, t) = (self.checked_abs(from)?, self.checked_abs(to)?);
-        {
-            let _move = self.moves.begin();
-            self.fs.rename(&f, &t)?;
-        }
-        self.writes.record(f, Expect::Absent);
-        let entry = self.fs.stat(&t).ok().flatten();
-        let expect = match &entry {
-            Some(entry) if entry.is_file && entry.size <= RENAME_HASH_MAX => self
-                .fs
-                .read(&t)
-                .map(|bytes| Expect::File(hash(&bytes), bytes.len() as u64))
-                .unwrap_or(Expect::Present),
-            _ => Expect::Present,
-        };
-        self.writes.record(t, expect);
-        self.changed();
-        if entry.is_some_and(|entry| entry.is_dir) {
-            self.notify_directory_move(from, to);
-        } else {
-            self.notify(from);
-            self.notify(to);
-        }
-        Ok(())
-    }
-
-    fn notify_directory_move(&mut self, from: &str, to: &str) {
-        #[cfg(feature = "sync")]
-        let inactive = self.quiet || (self.hook.is_none() && self.external.is_none());
-        #[cfg(not(feature = "sync"))]
-        let inactive = self.hook.is_none();
-        if inactive {
-            return;
-        }
-
-        let mut descendants = Vec::new();
-        if matches!(self.is_link(to), Ok(false)) {
-            let mut pending = vec![to.to_owned()];
-            while let Some(dir) = pending.pop() {
-                let entries = match self.list(&dir) {
-                    Ok(entries) => entries,
-                    Err(err) => {
-                        log(&format!(
-                            "disk move hook: could not list {}: {}",
-                            self.shown(&dir),
-                            self.shown_err(&err)
-                        ));
-                        continue;
-                    }
-                };
-                for entry in entries {
-                    let new = format!("{dir}/{}", entry.name);
-                    let old = format!("{from}{}", &new[to.len()..]);
-                    if entry.is_dir {
-                        pending.push(new.clone());
-                    }
-                    descendants.push((old, new));
-                }
-            }
-        }
-
-        #[cfg(feature = "sync")]
-        if self.reacting > 0 && is_kalem_rel(from) != is_kalem_rel(to) {
-            let from_paths: Vec<_> = std::iter::once(from)
-                .chain(descendants.iter().map(|(old, _)| old.as_str()))
-                .collect();
-            let to_paths: Vec<_> = std::iter::once(to)
-                .chain(descendants.iter().map(|(_, new)| new.as_str()))
-                .collect();
-            self.notify_paths(&from_paths);
-            self.notify_paths(&to_paths);
-            return;
-        }
-
-        let mut paths = Vec::with_capacity(2 + 2 * descendants.len());
-        paths.extend([from, to]);
-        for (old, new) in &descendants {
-            paths.extend([old.as_str(), new.as_str()]);
-        }
-        self.notify_paths(&paths);
-    }
-
-    pub fn remove_dir(&mut self, rel: &str) -> Result<()> {
-        let p = self.checked_abs(rel)?;
-        {
-            let _move = self.moves.begin();
-            self.fs.remove_dir(&p).map_err(|e| io_err(&p, e))?;
-        }
-        self.writes.record(p, Expect::Absent);
-        self.notify(rel);
-        Ok(())
-    }
-
-    pub fn install_appended(&mut self, rel: &str, whole: &[u8]) -> Result<()> {
-        let p = self.checked_abs(rel)?;
-        self.fs.write_atomic(&p, whole)?;
-        self.notify(rel);
-        Ok(())
-    }
-
-    pub fn is_link(&self, rel: &str) -> Result<bool> {
-        let p = self.checked_abs(rel)?;
-        self.fs.is_link(&p).map_err(|e| io_err(&p, e))
-    }
-
-    pub fn remove_link(&mut self, rel: &str) -> Result<()> {
-        let p = self.checked_abs(rel)?;
-        self.fs.remove_link(&p).map_err(|e| io_err(&p, e))?;
-        self.writes.record(p, Expect::Absent);
-        self.changed();
-        self.notify(rel);
-        Ok(())
-    }
-
-    pub fn remove_file(&mut self, rel: &str) -> Result<()> {
-        let p = self.checked_abs(rel)?;
-        self.fs.remove_file(&p).map_err(|e| io_err(&p, e))?;
-        self.writes.record(p, Expect::Absent);
-        self.changed();
-        self.notify(rel);
-        Ok(())
-    }
-}
-
-#[cfg(feature = "sync")]
-fn is_kalem_rel(rel: &str) -> bool {
-    rel == KALEM_DIR || rel.starts_with(".kalem/")
-}
 
 const RETRY_EVERY: Duration = Duration::from_secs(5);
 pub const FIRST_SYNC_WAIT: &str =
@@ -531,7 +92,7 @@ pub struct Inner {
     guarded_conflicts: std::collections::HashSet<String>,
     disk: Disk,
     config: ProjectFile,
-    store: DocStore,
+    pub(crate) store: DocStore,
     stale: bool,
     // adr:e4-2a-shared-handle
     #[cfg(feature = "sync")]
@@ -872,7 +433,7 @@ impl Project {
         self.lock().session_status(mode)
     }
 
-    fn lock(&self) -> MutexGuard<'_, Inner> {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Inner> {
         use std::sync::atomic::Ordering;
         self.shared.waiters.fetch_add(1, Ordering::SeqCst);
         let guard = lock(&self.inner);
@@ -882,6 +443,10 @@ impl Project {
 
     pub fn root(&self) -> PathBuf {
         self.lock().disk.root.clone()
+    }
+
+    pub fn open_instance(&self) -> String {
+        self.lock().open.instance.clone()
     }
 
     pub fn snapshot(&self) -> Result<ProjectSnapshot> {
@@ -1192,15 +757,23 @@ impl Inner {
                         None => frontmatter::FRONT_ORDER,
                     };
                     let shown = self.disk.shown(path);
-                    let out = frontmatter::edit_doc_lines_in(&bytes, &old, &new, order)
-                        .unwrap_or_else(|| {
+                    let out = match frontmatter::edit_doc_lines_in(&bytes, &old, &new, order) {
+                        Some(patched) => patched,
+                        None => {
                             log(&format!("{shown}: frontmatter re-serialised"));
                             let block = match entry_kind {
                                 Some(k) => crate::codex::entry_block(&new, k, &node.title()),
                                 None => new.to_block(),
                             };
-                            [block.as_slice(), s.body].concat()
-                        });
+                            frontmatter::reserialize_verified(&block, s.body, &new).ok_or_else(
+                                || {
+                                    Error::Invalid(format!(
+                                        "{shown}: frontmatter verification failed"
+                                    ))
+                                },
+                            )?
+                        }
+                    };
                     self.disk.write(path, &out)?;
                 }
             }
@@ -1240,10 +813,11 @@ impl Inner {
                     }
                     Some(raw) if new != old => {
                         let shown = self.disk.shown(&file_path);
-                        let out = folder_lines(&raw, &old, &new).unwrap_or_else(|| {
-                            log(&format!("{shown} re-serialised"));
-                            new.to_bytes()
-                        });
+                        let out =
+                            frontmatter::edit_folder_lines(&raw, &old, &new).unwrap_or_else(|| {
+                                log(&format!("{shown} re-serialised"));
+                                new.to_bytes()
+                            });
                         self.disk.write(&file_path, &out)?;
                     }
                     Some(_) => {}
@@ -1648,6 +1222,7 @@ impl Inner {
         let is_folder = node.kind() == NodeKind::Folder;
         let in_step = self.dates_in_step(id, patch)?;
         let mut effective = in_step.unwrap_or_else(|| patch.clone());
+        format::normalize_author_notes_patch(is_folder, &mut effective)?;
         self.normalize_doc_type_patch(id, is_folder, &mut effective)?;
         self.edit_front(id, &path, |f| f.apply(&effective))?;
         self.refresh(id)?;
@@ -1681,17 +1256,6 @@ fn parse_doc(disk: &Disk, path: &str, bytes: &[u8]) -> Result<DocEntry> {
     let body = std::str::from_utf8(s.body)
         .map_err(|_| disk.format_err(path, "body is not valid UTF-8".into()))?;
     Ok(DocEntry::new(s.prefix.to_vec(), front, body.to_string()))
-}
-
-fn folder_lines(file: &[u8], old: &FolderFile, new: &FolderFile) -> Option<Vec<u8>> {
-    if old.order != new.order {
-        return None;
-    }
-    let text = std::str::from_utf8(file).ok()?;
-    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let out = frontmatter::edit_yaml_lines(text, nl, &old.front, &new.front)?;
-    let back: FolderFile = from_yaml(out.as_bytes()).ok()?;
-    (back == *new).then(|| out.into_bytes())
 }
 
 fn clean_title(title: &str) -> Result<String> {

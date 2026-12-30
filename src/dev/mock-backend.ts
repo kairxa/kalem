@@ -293,6 +293,17 @@ import type { RevisionMarks } from '../lib/ipc/types/RevisionMarks';
 import type { RevisionStatus } from '../lib/ipc/types/RevisionStatus';
 import type { WebClipResult } from '../lib/ipc/types/WebClipResult';
 import type { Diff } from '../lib/ipc/types/Diff';
+import type { DocxReviewApplyRequest } from '../lib/ipc/types/DocxReviewApplyRequest';
+import type { WebCopyRequest } from '../lib/ipc/types/WebCopyRequest';
+import {
+  extraStringOf,
+  mockDocxReviewApply,
+  mockDocxReviewInspect,
+  mockPdfPreview,
+  mockWebCopyRender,
+  validateAuthorNote,
+  type StoredMockReview,
+} from './mock-editorial';
 
 export { countBody, RESERVED_FIELDS };
 
@@ -1093,6 +1104,8 @@ export class MockBackend {
   private storyboardScans = new Map<string, { docId: string; folder: string; entries: Array<{ fileName: string; path: string; b64: string; width: number; height: number; targetBlockIndex: number | null }> }>();
   private storyboardPendingTokens = new Map<string, { docId: string; folder: string; records: Map<string, { assetPath: string; sourceB64: string; width: number; height: number }> }>();
   private storyboardRoughMtimes = new Map<string, number>();
+  private docxReviews = new Map<string, StoredMockReview>();
+  private docxReviewSeq = 0;
   private storyboardRoughArchive = new Map<string, MockAsset>();
 
   hostFileText(path: string): string | null {
@@ -1643,6 +1656,8 @@ export class MockBackend {
         return readCompileConfig(this.projectYaml(this.need()));
       case 'compile_config_set':
         return this.compileConfigSet(a.config as CompileConfig);
+      case 'compile_pdf_preview':
+        return mockPdfPreview(a.preset as CompilePreset);
       case 'compile_reveal':
         return this.compileReveal(s('path'));
       case 'compile':
@@ -1823,6 +1838,28 @@ export class MockBackend {
           typeof a.expectedRev === 'string' ? a.expectedRev : null,
           Array.isArray(a.words) ? a.words.filter((w): w is string => typeof w === 'string') : [],
         );
+      case 'docx_review_inspect': {
+        const p = this.need();
+        const instance = this.openContext?.instance ?? `open-${this.nextOpen}`;
+        const token = `mock-review-${++this.docxReviewSeq}`;
+        const stored = mockDocxReviewInspect(p, instance, s('path'), token);
+        this.docxReviews.set(token, stored);
+        return stored.plan;
+      }
+      case 'docx_review_apply': {
+        const p = this.need();
+        const req = a.req as DocxReviewApplyRequest;
+        const stored = this.docxReviews.get(req.review_token);
+        if (!stored) throw err('invalid', 'review_session_inactive');
+        const res = mockDocxReviewApply(p, stored, req, () => this.tree(p));
+        this.docxReviews.delete(req.review_token);
+        return res;
+      }
+      case 'docx_review_discard':
+        this.docxReviews.delete(s('reviewToken'));
+        return null;
+      case 'web_copy_render':
+        return mockWebCopyRender(this.need(), a.req as WebCopyRequest);
       case 'timeline_parse':
         return this.timelineRun(() => parseWhen(this.timelineState(this.need()), this.timelineLang(this.need()), s('text')));
       case 'timeline_compose':
@@ -5144,6 +5181,14 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     if ('compile' in patch) this.setCompileFlag(n, patch.compile === false);
     else if (!wasComic && isComic) this.setCompileFlag(n, true);
     else if (wasComic && !isComic) this.setCompileFlag(n, false);
+    if ('author_note_before' in patch) {
+      const cleaned = validateAuthorNote(patch.author_note_before, n.kind === 'folder');
+      if (cleaned !== undefined) this.setExtraKey(n, 'author_note_before', cleaned);
+    }
+    if ('author_note_after' in patch) {
+      const cleaned = validateAuthorNote(patch.author_note_after, n.kind === 'folder');
+      if (cleaned !== undefined) this.setExtraKey(n, 'author_note_after', cleaned);
+    }
     if (patch.comic) {
       const c = patch.comic;
       if ('format' in c) this.setExtraKey(n, 'comic_format', c.format ?? null);
@@ -5967,12 +6012,15 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
 
   private async importProject(a: Record<string, unknown>): Promise<ImportResult> {
     const { kind, source, dest, lang } = a as { kind: ImportKind; source: string; dest: string; lang: string };
-    if (kind !== 'scrivener' && kind !== 'markdown') throw `invalid args \`kind\` for command \`import_project\``;
+    if (kind !== 'scrivener' && kind !== 'markdown' && kind !== 'docx') throw `invalid args \`kind\` for command \`import_project\``;
     if (typeof source !== 'string' || typeof dest !== 'string') throw `invalid args \`source\` for command \`import_project\``;
     if (!this.fixtures.imports) throw err('io', 'the mock was built without import.json');
     const found = mockSourceKind(source);
     if (!found) throw err('not_found', `no such source: ${source}`);
-    if (found !== kind) throw err('invalid', IMPORT_REFUSALS[kind === 'scrivener' ? 'not_scrivener' : 'not_folder']);
+    if (found !== kind) {
+      const code = kind === 'scrivener' ? 'not_scrivener' : kind === 'docx' ? 'not_docx' : 'not_folder';
+      throw err('invalid', IMPORT_REFUSALS[code]);
+    }
     if (!isAbsolutePath(dest)) throw err('invalid', IMPORT_REFUSALS.not_absolute);
     const norm = (s: string) => s.replace(/\/+$/, '');
     if (norm(dest) === norm(source) || norm(dest).startsWith(`${norm(source)}/`) || norm(source).startsWith(`${norm(dest)}/`)) {
@@ -6151,6 +6199,8 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
     const children = n.children.map((c) => this.binderNode(p, c, below));
     const counts = n.kind === 'doc' ? countsOf(n.body) : children.reduce((sum, c) => add(sum, c.counts), { words: 0, chars: 0 });
     const comic = n.kind === 'doc' ? this.comicMetaOf(n) : undefined;
+    const authorNoteBefore = n.kind === 'doc' ? extraStringOf(n, 'author_note_before') : null;
+    const authorNoteAfter = n.kind === 'doc' ? extraStringOf(n, 'author_note_after') : null;
     return {
       id: n.id,
       kind: n.kind,
@@ -6166,6 +6216,8 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       doc_type: n.kind === 'doc' ? (own(n.type) ?? inherited) : null,
       compile: !n.extra?.some(([k, v]) => k === 'compile' && v === false),
       ...(comic ? { comic } : {}),
+      ...(authorNoteBefore ? { author_note_before: authorNoteBefore } : {}),
+      ...(authorNoteAfter ? { author_note_after: authorNoteAfter } : {}),
       children,
     };
   }
@@ -6190,6 +6242,8 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
   private metaOf(p: MockProject, n: MockNode): DocMeta {
     const docType = n.kind === 'doc' ? (n.type?.trim() || this.inheritedTypeOf(p, n.parent)) : null;
     const comic = n.kind === 'doc' ? this.comicMetaOf(n) : undefined;
+    const authorNoteBefore = n.kind === 'doc' ? extraStringOf(n, 'author_note_before') : null;
+    const authorNoteAfter = n.kind === 'doc' ? extraStringOf(n, 'author_note_after') : null;
     return {
       id: n.id,
       title: n.title,
@@ -6203,6 +6257,8 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       ...(docType ? { doc_type: docType } : {}),
       compile: !n.extra?.some(([k, v]) => k === 'compile' && v === false),
       ...(comic ? { comic } : {}),
+      ...(authorNoteBefore ? { author_note_before: authorNoteBefore } : {}),
+      ...(authorNoteAfter ? { author_note_after: authorNoteAfter } : {}),
     };
   }
 

@@ -8,6 +8,7 @@
   import { board } from '../../stores/board.svelte';
   import { collections } from '../../stores/collections.svelte';
   import { craftLenses } from '../../stores/craftLenses.svelte';
+  import { editorialModals } from '../../stores/editorialModals.svelte';
   import { history } from '../../stores/history.svelte';
   import { deskRoom, hasWideMargin, wideHeader } from '../../stores/media.svelte';
   import { project } from '../../stores/project.svelte';
@@ -116,6 +117,39 @@
             : []),
         ]
       : []),
+    ...(!isMobileOs()
+      ? [
+          {
+            id: 'docx-review',
+            label: t('docxReview.menu'),
+            testid: 'project-docx-review',
+            run: () => editorialModals.openDocxReview(),
+          },
+        ]
+      : []),
+    ...(binder.tree
+      ? [
+          {
+            id: 'web-copy',
+            label: t('webCopy.menu'),
+            testid: 'project-web-copy',
+            run: () => {
+              const hit = editorSession.activeId ? binder.find(editorSession.activeId) : null;
+              const isLiveProse =
+                !!hit &&
+                !hit.inTrash &&
+                hit.node.kind === 'doc' &&
+                hit.node.doc_type !== 'comic' &&
+                hit.node.doc_type !== 'vn';
+              editorialModals.openWebCopy(
+                isLiveProse && editorSession.activeId
+                  ? { kind: 'scene', id: editorSession.activeId }
+                  : { kind: 'folder', id: binder.tree!.manuscript.id },
+              );
+            },
+          },
+        ]
+      : []),
     {
       id: 'backup-save',
       label: t('backup.save'),
@@ -222,6 +256,7 @@
       !!ui.familyPanel ||
       ui.reportOpen ||
       !!ui.codexKindSheet ||
+      editorialModals.anyOpen ||
       ui.hasViewModal,
   );
   const modal = $derived(ui.settingsOpen || otherModal);

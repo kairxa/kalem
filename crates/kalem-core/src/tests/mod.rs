@@ -1,5 +1,8 @@
 mod apply;
 mod assets;
+mod batch3_editorial;
+mod batch3_merge_safety;
+mod batch3_r4_regressions;
 mod binder;
 mod codex;
 mod collections;

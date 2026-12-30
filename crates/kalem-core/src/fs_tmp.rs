@@ -93,115 +93,117 @@ impl std::fmt::Display for DirOpenFailed {
 
 impl std::error::Error for DirOpenFailed {}
 
-#[cfg(feature = "sync")]
 pub(super) fn write_private_synced_std(path: &Path, data: &[u8]) -> io::Result<Option<(u64, u64)>> {
-    let mut ident = None;
-    super::write_fresh_tmp(path, true, |f| {
-        super::write_in_steps(f, data, super::SYNC_STEP)?;
-        ident = fstat_ident(f)?;
-        Ok(())
-    })?;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut file = opts.open(path)?;
+    let ident = fstat_ident(&file)?;
+    let res = super::write_in_steps(&mut file, data, super::SYNC_STEP);
+    drop(file);
+    if let Err(e) = res {
+        if let Some(expected) = ident
+            && crate::safe_io::file_identity(path).ok() == Some(expected)
+        {
+            let _ = std::fs::remove_file(path);
+        }
+        return Err(e);
+    }
     Ok(ident)
 }
 
-#[cfg(feature = "sync")]
 pub(super) fn fstat_ident(file: &std::fs::File) -> io::Result<Option<(u64, u64)>> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        let meta = file.metadata()?;
-        Ok(Some((meta.dev(), meta.ino())))
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = file;
-        Ok(None)
-    }
+    crate::safe_io::file_handle_identity(file).map(Some)
 }
 
-#[cfg(feature = "sync")]
 pub(super) struct PublishIdent {
-    #[cfg(unix)]
     enforced: bool,
-    #[cfg(unix)]
     parent: Option<(u64, u64)>,
-    #[cfg(unix)]
     tmp: Option<(u64, u64)>,
 }
 
-#[cfg(feature = "sync")]
 impl PublishIdent {
-    pub(super) fn capture(staged_fd_ident: Option<(u64, u64)>, target: &Path) -> Self {
-        #[cfg(unix)]
-        {
-            match staged_fd_ident {
-                Some(tmp_id) => Self {
-                    enforced: true,
-                    parent: target.parent().and_then(unix_ident),
-                    tmp: Some(tmp_id),
-                },
-                None => Self {
-                    enforced: false,
-                    parent: None,
-                    tmp: None,
-                },
-            }
+    pub(super) fn capture_parent(target: &Path) -> Option<(u64, u64)> {
+        target
+            .parent()
+            .and_then(|p| crate::safe_io::dir_identity(p).ok())
+    }
+
+    pub(super) fn capture_with_parent(
+        parent: Option<(u64, u64)>,
+        staged_fd_ident: Option<(u64, u64)>,
+    ) -> Self {
+        match staged_fd_ident {
+            Some(tmp_id) => Self {
+                enforced: true,
+                parent,
+                tmp: Some(tmp_id),
+            },
+            None => Self {
+                enforced: false,
+                parent: None,
+                tmp: None,
+            },
         }
-        #[cfg(not(unix))]
-        {
-            let _ = (staged_fd_ident, target);
-            Self {}
+    }
+
+    pub(super) fn tmp_still_owned(&self, tmp: &Path) -> bool {
+        if !self.enforced {
+            return true;
         }
+        self.tmp.is_some() && crate::safe_io::file_identity(tmp).ok() == self.tmp
     }
 
     pub(super) fn matches(&self, tmp: &Path, target: &Path) -> bool {
-        #[cfg(unix)]
-        {
-            if !self.enforced {
-                return true;
-            }
-            let (Some(want_parent), Some(want_tmp)) = (self.parent, self.tmp) else {
-                return false;
-            };
-            target.parent().and_then(unix_ident) == Some(want_parent)
-                && unix_ident(tmp) == Some(want_tmp)
+        if !self.enforced {
+            return true;
         }
-        #[cfg(not(unix))]
-        {
-            let _ = (tmp, target);
-            true
-        }
+        let (Some(want_parent), Some(want_tmp)) = (self.parent, self.tmp) else {
+            return false;
+        };
+        target
+            .parent()
+            .and_then(|p| crate::safe_io::dir_identity(p).ok())
+            == Some(want_parent)
+            && crate::safe_io::file_identity(tmp).ok() == Some(want_tmp)
     }
 }
 
-#[cfg(all(feature = "sync", unix))]
-fn unix_ident(path: &Path) -> Option<(u64, u64)> {
-    use std::os::unix::fs::MetadataExt;
-    let meta = std::fs::symlink_metadata(path).ok()?;
-    if meta.file_type().is_symlink() {
-        return None;
+fn stage_unique_private(
+    fs: &(impl ProjectFs + ?Sized),
+    path: &Path,
+    data: &[u8],
+) -> Result<(PathBuf, Option<(u64, u64)>)> {
+    for _ in 0..16 {
+        let tmp = unique_tmp(fs, path)?;
+        match fs.write_private_synced(&tmp, data) {
+            Ok(id) => return Ok((tmp, id)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(io_err(&tmp, e)),
+        }
     }
-    Some((meta.dev(), meta.ino()))
+    Err(Error::Invalid(
+        "could not allocate a fresh temporary file".into(),
+    ))
 }
 
-#[cfg(feature = "sync")]
 pub(super) fn publish_replace_strict_guarded(
     fs: &(impl ProjectFs + ?Sized),
     path: &Path,
     data: &[u8],
     guard: &mut dyn FnMut() -> bool,
 ) -> Result<bool> {
-    let tmp = unique_tmp(fs, path)?;
-    let staged_id = match fs.write_private_synced(&tmp, data) {
-        Ok(id) => id,
-        Err(e) => {
-            remove_non_link(fs, &tmp);
-            return Err(io_err(&tmp, e));
-        }
-    };
-    let ident = PublishIdent::capture(staged_id, path);
+    let parent_id = PublishIdent::capture_parent(path);
+    let (tmp, staged_id) = stage_unique_private(fs, path, data)?;
+    let ident = PublishIdent::capture_with_parent(parent_id, staged_id);
     if !ident.matches(&tmp, path) {
-        remove_non_link(fs, &tmp);
+        if ident.tmp_still_owned(&tmp) {
+            remove_non_link(fs, &tmp);
+        }
         return Ok(false);
     }
     let published = fs.rename_guarded(&tmp, path, &mut || ident.matches(&tmp, path) && guard());
@@ -213,30 +215,27 @@ pub(super) fn publish_replace_strict_guarded(
             Ok(true)
         }
         other => {
-            remove_non_link(fs, &tmp);
+            if ident.tmp_still_owned(&tmp) {
+                remove_non_link(fs, &tmp);
+            }
             other
         }
     }
 }
 
-#[cfg(feature = "sync")]
 pub(super) fn publish_new_strict_guarded(
     fs: &(impl ProjectFs + ?Sized),
     path: &Path,
     data: &[u8],
     guard: &mut dyn FnMut() -> bool,
 ) -> Result<bool> {
-    let tmp = unique_tmp(fs, path)?;
-    let staged_id = match fs.write_private_synced(&tmp, data) {
-        Ok(id) => id,
-        Err(e) => {
-            remove_non_link(fs, &tmp);
-            return Err(io_err(&tmp, e));
-        }
-    };
-    let ident = PublishIdent::capture(staged_id, path);
+    let parent_id = PublishIdent::capture_parent(path);
+    let (tmp, staged_id) = stage_unique_private(fs, path, data)?;
+    let ident = PublishIdent::capture_with_parent(parent_id, staged_id);
     if !ident.matches(&tmp, path) {
-        remove_non_link(fs, &tmp);
+        if ident.tmp_still_owned(&tmp) {
+            remove_non_link(fs, &tmp);
+        }
         return Ok(false);
     }
     let published = retry_busy(fs.retry_delays(), || {
@@ -250,7 +249,9 @@ pub(super) fn publish_new_strict_guarded(
                     return Ok(false);
                 }
                 fs.link_new_once(&tmp, path).map(|()| {
-                    let _ = fs.remove_file(&tmp);
+                    if ident.tmp_still_owned(&tmp) {
+                        let _ = fs.remove_file(&tmp);
+                    }
                     true
                 })
             }
@@ -272,7 +273,9 @@ pub(super) fn publish_new_strict_guarded(
             Ok(true)
         }
         other => {
-            remove_non_link(fs, &tmp);
+            if ident.tmp_still_owned(&tmp) {
+                remove_non_link(fs, &tmp);
+            }
             other
         }
     }

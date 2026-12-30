@@ -564,9 +564,11 @@
       {/if}
 
       {#if doc}
-        <div class="m-insp">
-          <Inspector node={doc} summary={isTablet ? '' : metaSummary} />
-        </div>
+        {#key doc.id}
+          <div class="m-insp">
+            <Inspector node={doc} summary={isTablet ? '' : metaSummary} />
+          </div>
+        {/key}
       {/if}
 
       <div class="m-notes-head">

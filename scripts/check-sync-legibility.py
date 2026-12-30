@@ -862,12 +862,12 @@ REGISTRY = {
         only(".sync_apply(", "app/local.rs::exec_unsettled"),
     ),
     "I-live-tree": (
-        only(".moves.begin(", "core/project/mod.rs::rename", "core/project/mod.rs::remove_dir",
+        only(".moves.begin(", "core/project/disk_io.rs::rename", "core/project/disk_io.rs::remove_dir",
              APPLY + "rename_new"),
         Guard(FS_RENAME, (
             "core/fs.rs::*", "core/fs.rs::FsInstall<'_, F>::try_rename",
             "core/fs.rs::FsInstall<'_, F>::recheck_and_rename",
-            "core/project/mod.rs::rename", APPLY + "rename_new",
+            "core/project/disk_io.rs::rename", APPLY + "rename_new",
             APPLY + "apply_large_write",
             "core/git.rs::pack", "core/git.rs::move_from_project", "core/ai/settings.rs::load",
             "app/dir.rs::save", "app/dir.rs::commit", "app/dir.rs::acquire",
@@ -897,7 +897,7 @@ REGISTRY = {
              APPLY + "clean_first_sync_stage", APPLY + "apply_large_write",
              "app/store/durable.rs::write_confirmed", "app/store/recovery.rs::*",
              "app/worker/history_consent.rs::close_file",
-             "core/project/mod.rs::mkdir_durable", "core/project/mod.rs::anchor_new_root",
+             "core/project/disk_io.rs::mkdir_durable", "core/project/mod.rs::anchor_new_root",
              "app/worker/book_enrollment.rs::flush_new_chain",
              "core/ai/view.rs::*"),
     ),

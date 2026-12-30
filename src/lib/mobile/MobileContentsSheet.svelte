@@ -8,6 +8,7 @@
   import { isMobileOs } from '../platform';
   import { binder } from '../stores/binder.svelte';
   import { craftLenses } from '../stores/craftLenses.svelte';
+  import { editorialModals } from '../stores/editorialModals.svelte';
   import { editorSession } from '../stores/editorSession.svelte';
   import { project } from '../stores/project.svelte';
   import { confirmAndExportBackup } from '../stores/projectBackup';
@@ -132,6 +133,14 @@
     mobile.closeContents();
     if (ui.view !== 'write') ui.view = 'write';
     ui.lensPopoverOpen = true;
+  }
+
+  function openWebCopyFromContents(): void {
+    const id = editorSession.activeId;
+    if (!id) return;
+    opener = null;
+    mobile.closeContents();
+    editorialModals.openWebCopy({ kind: 'scene', id });
   }
 
   function saveBackupFromContents(): void {
@@ -277,6 +286,20 @@
               <Icon name="eye" size={14} />
               <span>{t('lenses.title')}</span>
             </button>
+            {#if (() => {
+              const hit = editorSession.activeId ? binder.find(editorSession.activeId) : null;
+              return !!hit && !hit.inTrash && hit.node.kind === 'doc' && hit.node.doc_type !== 'comic' && hit.node.doc_type !== 'vn';
+            })()}
+              <button
+                type="button"
+                class="m-book-act"
+                data-testid="mobile-web-copy-open"
+                onclick={openWebCopyFromContents}
+              >
+                <Icon name="copy" size={14} />
+                <span>{t('webCopy.short')}</span>
+              </button>
+            {/if}
           {/if}
         {/if}
         {#if isMobileOs()}

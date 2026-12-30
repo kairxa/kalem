@@ -2,4 +2,4 @@
 import type { ComicDocMeta } from "./ComicDocMeta";
 import type { JsonValue } from "./serde_json/JsonValue";
 
-export type DocMeta = { id: string, title: string, label: string | null, status: string | null, synopsis: string | null, keywords: Array<string>, target: number | null, meta: { [key in string]: JsonValue }, trashed_from: string | null, doc_type?: string, compile: boolean, comic?: ComicDocMeta, };
+export type DocMeta = { id: string, title: string, label: string | null, status: string | null, synopsis: string | null, keywords: Array<string>, target: number | null, meta: { [key in string]: JsonValue }, trashed_from: string | null, doc_type?: string, compile: boolean, comic?: ComicDocMeta, author_note_before?: string, author_note_after?: string, };

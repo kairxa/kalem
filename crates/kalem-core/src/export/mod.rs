@@ -1,12 +1,15 @@
 pub mod config;
 pub mod critic;
 pub mod docx;
+pub mod docx_manifest;
 pub mod epub;
 pub mod html;
 pub mod hyphen_id;
 pub mod ir;
 pub mod md;
 pub mod pdf;
+pub mod safe_url;
+pub mod web_copy;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -34,6 +37,8 @@ pub fn default_preset(format: CompileFormat) -> CompilePreset {
         page_numbers: false,
         comments: CompileComments::Drop,
         suggestions: CompileSuggestions::Accept,
+        interior: None,
+        scene_anchors: None,
     };
     match format {
         CompileFormat::Md => p.paragraphs = CompileParagraphs::Spaced,
@@ -69,6 +74,7 @@ pub struct Output {
     pub pages: Option<u32>,
     pub warnings: Vec<CompileWarning>,
     pub files: Vec<(String, Vec<u8>)>,
+    pub docx_anchors: Option<docx::DocxExportAnchors>,
 }
 
 pub fn render(
@@ -91,6 +97,7 @@ pub fn render(
         warnings.push(CompileWarning::CommentsSkipped { count: skipped });
     }
     let mut files = Vec::new();
+    let mut docx_anchors = None;
     let (bytes, pages) = match preset.format {
         CompileFormat::Md => {
             let dir = md::images_dir(stem);
@@ -98,7 +105,14 @@ pub fn render(
             (md::render(book, &dir), None)
         }
         CompileFormat::Html => (html::render(book, preset), None),
-        CompileFormat::Docx => (docx::render(book, preset)?, None),
+        CompileFormat::Docx => {
+            let eid = preset
+                .scene_anchors_enabled()
+                .then(|| docx::export_id_for_book(book, preset));
+            let (bytes, anchors) = docx::render_with_export_id(book, preset, eid.as_deref())?;
+            docx_anchors = anchors;
+            (bytes, None)
+        }
         CompileFormat::Epub => (epub::render(book, preset, modified)?, None),
         CompileFormat::Pdf => {
             let (bytes, pages, w) = pdf::render(book, preset, fonts)?;
@@ -111,6 +125,7 @@ pub fn render(
         pages,
         warnings,
         files,
+        docx_anchors,
     })
 }
 
@@ -457,6 +472,19 @@ pub fn compile_to(
     if input.plan.docs().is_empty() {
         return Err(Error::Invalid("nothing to compile".into()));
     }
+    if preset.format != CompileFormat::Pdf && preset.page.is_pdf_only() {
+        return Err(Error::Invalid(
+            "book trim sizes are only available for PDF export".into(),
+        ));
+    }
+    if let Some(ref interior) = preset.interior {
+        if preset.format != CompileFormat::Pdf {
+            return Err(Error::Invalid(
+                "Book Studio interior settings apply only to PDF export".into(),
+            ));
+        }
+        pdf::validate_interior(interior, preset.page)?;
+    }
     let mut throttle = Throttle::new(Duration::from_millis(50));
     let mut progress = |stage, done, total| {
         emit(CompileProgress {
@@ -484,6 +512,16 @@ pub fn compile_to(
         .unwrap_or_else(|| "book".into());
     let out = render(&book, preset, fonts, &modified, &stem)?;
     write_all(fs, path, &out)?;
+    if let Some(ref anchors) = out.docx_anchors
+        && !input.root.as_os_str().is_empty()
+    {
+        match docx_manifest::build_manifest(&out.bytes, anchors, input, preset, &modified)
+            .and_then(|m| docx_manifest::save_manifest(&input.root, &m))
+        {
+            Ok(()) => {}
+            Err(e) => crate::log(&format!("docx export manifest not saved: {e}")),
+        }
+    }
     progress(CompileStage::Done, book.docs, book.docs);
     Ok(CompileResult {
         path: path.to_string_lossy().into_owned(),

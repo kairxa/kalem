@@ -7,6 +7,7 @@ import { codex } from '../stores/codex.svelte';
 import { collections } from '../stores/collections.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
 import { deskDock } from '../stores/deskDock.svelte';
+import { editorialModals } from '../stores/editorialModals.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
 import { history } from '../stores/history.svelte';
 import { project } from '../stores/project.svelte';
@@ -200,7 +201,8 @@ export function hasAppModal(): boolean {
     !!ui.familyPanel ||
     ui.reportOpen ||
     !!ui.codexKindSheet ||
-    !!ui.comicDialogClose
+    !!ui.comicDialogClose ||
+    editorialModals.anyOpen
   );
 }
 
@@ -220,6 +222,7 @@ export function hasOtherAppModal(): boolean {
     ui.reportOpen ||
     !!ui.codexKindSheet ||
     !!ui.comicDialogClose ||
+    editorialModals.anyOpen ||
     ui.hasViewModal
   );
 }

@@ -3,6 +3,7 @@ import { events, ipc, on, type UpdateRestart, type UpdateStatus } from '../ipc';
 import { flushDrafts } from '../stores/backend';
 import { lockBatchForTeardown } from '../stores/sketchFlush';
 import { editorSession } from '../stores/editorSession.svelte';
+import { editorialModals } from '../stores/editorialModals.svelte';
 import { project } from '../stores/project.svelte';
 import { settings } from '../stores/settings.svelte';
 import { ui } from '../stores/ui.svelte';
@@ -77,7 +78,7 @@ class UpdateStore {
   #announce(version: string): void {
     if (this.#toasted.has(version)) return;
     const show = () => {
-      if (ui.focus || ui.settingsOpen || ui.compileOpen || ui.importOpen || ui.snapshotOpen || ui.reportOpen || !!ui.confirm) {
+      if (ui.focus || ui.settingsOpen || ui.compileOpen || ui.importOpen || ui.snapshotOpen || ui.reportOpen || !!ui.confirm || editorialModals.anyOpen) {
         const id = setTimeout(show, 2000);
         this.#timers.push(() => clearTimeout(id));
         return;

@@ -49,6 +49,7 @@ describe('ImportSheet', () => {
     expect(kinds.map((k) => [k.value, k.checked])).toEqual([
       ['scrivener', true],
       ['markdown', false],
+      ['docx', false],
     ]);
     expect(document.getElementById(kinds[1].getAttribute('aria-describedby')!)?.textContent).toBe('A folder of .md files, such as an Obsidian vault.');
     expect(document.activeElement).toBe(kinds[0]);

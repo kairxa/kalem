@@ -7,13 +7,14 @@ import {
   compileErrorText,
   countText,
   defaultPath,
-  findBinderNode,
   folderOptions,
   FORMAT_LABEL,
   FORMATS,
   safeSeriesNumber,
   sameConfig,
   scopeCount,
+  scopeExistsIn,
+  scopeNameOf,
   scopeOf,
   scopeValue,
   USES,
@@ -27,7 +28,6 @@ import { t } from '../i18n';
 import {
   ipc,
   onCompileProgress,
-  type BinderTree,
   type CompileConfig,
   type CompileFormat,
   type CompilePreset,
@@ -57,25 +57,6 @@ export {
   warningText,
   writeCause,
 };
-
-function scopeName(scope: CompileScope): string | null {
-  if (scope.kind === 'manuscript') return null;
-  if (scope.kind === 'folder') {
-    const node = binder.tree ? findBinderNode(binder.tree.manuscript, scope.id) : null;
-    return node && node.kind === 'folder' ? node.title : null;
-  }
-  return collections.list.find((c) => c.id === scope.id)?.name ?? null;
-}
-
-function scopeExists(scope: CompileScope, tree: BinderTree | null, collectionIds: readonly string[] | null): boolean {
-  if (scope.kind === 'manuscript') return true;
-  if (scope.kind === 'folder') {
-    if (!tree) return true;
-    const node = findBinderNode(tree.manuscript, scope.id);
-    return !!node && node.kind === 'folder';
-  }
-  return !collectionIds || collectionIds.includes(scope.id);
-}
 
 class CompileStore {
   config = $state.raw<CompileConfig | null>(null);
@@ -193,7 +174,7 @@ class CompileStore {
     for (const f of FORMATS) {
       if (activeFormat && f === activeFormat) continue;
       const draft = this.drafts[f];
-      if (scopeExists(draft.scope, binder.tree, ids)) continue;
+      if (scopeExistsIn(draft.scope, binder.tree, ids)) continue;
       this.drafts[f] = { ...draft, scope: { kind: 'manuscript' } };
       gone.push(f);
     }
@@ -379,6 +360,33 @@ class CompileStore {
     return next;
   }
 
+  async savePdfPreset(nextPdf: CompilePreset): Promise<boolean> {
+    if (!this.drafts || !this.config) return false;
+    const originSession = project.session;
+    const originRoot = project.info?.root ?? null;
+    const isOrigin = () => project.session === originSession && (project.info?.root ?? null) === originRoot;
+    const prevPdf = structuredClone($state.snapshot(this.drafts.pdf));
+    const pdfSnap = structuredClone($state.snapshot(nextPdf));
+    this.drafts.pdf = structuredClone(pdfSnap);
+    let ok = false;
+    const saveOp = this.#pendingSave.then(async () => {
+      if (!isOrigin() || !this.config) return;
+      const nextConfig: CompileConfig = {
+        ...(this.#next() ?? this.config),
+        presets: this.config.presets.map((p) => (p.format === 'pdf' ? structuredClone(pdfSnap) : p)),
+      };
+      ok = await this.#savePendingConfig(nextConfig, isOrigin);
+    });
+    this.#pendingSave = saveOp.catch(() => {});
+    try {
+      await saveOp;
+      return ok;
+    } catch {
+      if (isOrigin() && this.drafts) this.drafts.pdf = prevPdf;
+      return false;
+    }
+  }
+
   async #savePendingConfig(next: CompileConfig, isOrigin: () => boolean): Promise<boolean> {
     if (sameConfig(next, this.config)) return true;
     const saved = await ipc.compileConfigSet(next);
@@ -458,7 +466,7 @@ class CompileStore {
     const isOrigin = () => this.#matchesOrigin(jobId, originSession, root);
     this.running = true;
     this.#activeJobOrigin = { id: jobId, session: originSession, root };
-    this.activeJob = { format, scope: structuredClone(preset.scope), scopeLabel: scopeName(preset.scope) };
+    this.activeJob = { format, scope: structuredClone(preset.scope), scopeLabel: scopeNameOf(preset.scope, binder.tree, collections.list) };
     this.error = null;
     this.progress = null;
     let unlisten: (() => void) | null = null;

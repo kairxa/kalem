@@ -77,12 +77,16 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 - Pictures are served only from inside the open project.
 
 ### Compile
-- Markdown, HTML, DOCX (manuscript format), EPUB 3 (passes epubcheck with 0 errors and 0 warnings; includes a cover picker and optional series/description details in Compile, landmarks, `<guide>`, and semantic `epub:type`), and PDF (Typst, with hyphenation for English and Indonesian).
+- Markdown, HTML, DOCX (manuscript format, with optional hidden scene anchors for editorial round-trip), EPUB 3 (passes epubcheck with 0 errors and 0 warnings; includes a cover picker and optional series/description details in Compile, landmarks, `<guide>`, and semantic `epub:type`), and PDF (Typst, with hyphenation for English and Indonesian).
+- **Book Interior Studio (PDF):** live two-page spread preview, 9 print trims (A5, A4, Letter, Trade 6×9, KDP 5×8 / 5.25×8 / 5.5×8.5, Indonesian 13×19 / 14×20 cm), 5 presets, mirrored margins with KDP gutter guidance, running headers, page numbers, recto chapter starts, scene-break ornaments, and raised initials.
+- **DOCX Editorial Round-Trip:** inspect an editor's returned `.docx` with 3-way diffing, tracked changes, untracked edits, paragraph splits/merges, cross-scene moves, chapter renames, and threaded comments; apply safely per scene as Suggestions or direct edits after an automatic checkpoint.
+- **Author's Notes & Copy for Web:** per-scene before/after chapter author's notes (excluded from word counts) and one-click rich HTML, clean HTML, and Markdown clipboard copy for AO3, Royal Road, and Wattpad on desktop and Android.
 - One preset per format, saved in `kalem.yaml`. Each scene can be left out of compile.
 - Pictures come through in all five formats.
 
 ### Import
 - Scrivener 3 projects (Mac and Windows): the binder, text (RTF), synopses, notes, labels, status, keywords, and pictures.
+- Word documents (`.docx`): chapters split on Heading 1, formatting, footnotes/endnotes, images, tracked changes as Suggestions, and open comments as margin notes.
 - A folder of Markdown files, such as an Obsidian vault.
 - Import always makes a new project and never touches the source. A report of what came across is shown and saved in the project.
 

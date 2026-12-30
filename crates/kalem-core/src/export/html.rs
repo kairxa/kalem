@@ -320,16 +320,16 @@ fn inlines(c: &[Inline], notes: &str, refs: &mut Refs, s: &mut String) {
             Inline::Strike { c } => wrap("s", c, notes, refs, s),
             Inline::Code { v } => s.push_str(&format!("<code>{}</code>", esc(v))),
             Inline::Link { url, title, c, .. } => {
-                if !safe_url(url) {
+                let Some(safe) = super::safe_url::normalize_safe_url(url) else {
                     inlines(c, notes, refs, s);
                     continue;
-                }
+                };
                 let title = if title.is_empty() {
                     String::new()
                 } else {
                     format!(" title=\"{}\"", esc(title))
                 };
-                s.push_str(&format!("<a href=\"{}\"{title}>", esc(url)));
+                s.push_str(&format!("<a href=\"{}\"{title}>", esc(&safe)));
                 inlines(c, notes, refs, s);
                 s.push_str("</a>");
             }
@@ -363,12 +363,9 @@ fn wrap(tag: &str, c: &[Inline], notes: &str, refs: &mut Refs, s: &mut String) {
     s.push_str(&format!("</{tag}>"));
 }
 
+#[cfg(test)]
 fn safe_url(url: &str) -> bool {
-    let scheme = url
-        .split_once(':')
-        .map(|(s, _)| s.trim().to_ascii_lowercase())
-        .unwrap_or_default();
-    !matches!(scheme.as_str(), "javascript" | "vbscript" | "data")
+    super::safe_url::is_safe_url(url)
 }
 
 pub fn esc(text: &str) -> String {

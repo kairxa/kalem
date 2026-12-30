@@ -45,9 +45,12 @@ impl Inner {
         meta: Option<&MetaPatch>,
     ) -> Result<String> {
         let title = clean_title(title)?;
-        if let Some(m) = meta {
+        let mut normalized_meta = meta.cloned();
+        if let Some(m) = normalized_meta.as_mut() {
             super::plot::check_patch(m)?;
+            super::format::normalize_author_notes_patch(kind == NodeKind::Folder, m)?;
         }
+        let meta = normalized_meta.as_ref();
         let parent_node = self.live_folder(parent)?;
         if is_codex_node(parent_node) {
             return Err(Error::Invalid(

@@ -66,10 +66,11 @@ test.describe('the sheet (#22)', () => {
     const u = await gotoWelcome(page);
     await u.import.open.click();
     const radios = u.import.kind.locator('input[type="radio"]');
-    await expect(radios).toHaveCount(2);
-    expect(await radios.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(['scrivener', 'markdown']);
+    await expect(radios).toHaveCount(3);
+    expect(await radios.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(['scrivener', 'markdown', 'docx']);
     await expect(u.import.kindRadio('scrivener')).toBeChecked();
     await expect(u.import.kindRadio('markdown')).not.toBeChecked();
+    await expect(u.import.kindRadio('docx')).not.toBeChecked();
     await expect(u.import.run).toBeDisabled();
   });
 
@@ -110,7 +111,7 @@ test.describe('the sheet (#22)', () => {
     expect(dialogOptions(opens[1]).directory).toBe(true);
     const calls = await ipcCalls(page, 'import_project');
     expect(calls).toHaveLength(1);
-    expect(calls[0].args).toEqual({ kind: 'scrivener', source: MOCK_SCRIV_SOURCE, dest: `${PARENT}/Bintang`, lang: 'en' });
+    expect(calls[0].args).toEqual({ kind: 'scrivener', source: '[redacted]', dest: '[redacted]', lang: 'en' });
   });
 
   test('while it runs: progress follows its own job only, the sheet is locked, Escape does nothing; released it shows the report', async ({ page }) => {
@@ -204,7 +205,7 @@ test.describe('the sheet (#22)', () => {
     await expect(u.import.report).toBeVisible();
     await expect(u.import.counts).toHaveText('5 scenes · 2 folders · 1 image');
     const calls = await ipcCalls(page, 'import_project');
-    expect(calls[0].args).toEqual({ kind: 'markdown', source: MOCK_MD_SOURCE, dest: `${PARENT}/Hujan`, lang: 'en' });
+    expect(calls[0].args).toEqual({ kind: 'markdown', source: '[redacted]', dest: '[redacted]', lang: 'en' });
     assertOutline(await mock.tree(page), IMPORT.markdown);
   });
 

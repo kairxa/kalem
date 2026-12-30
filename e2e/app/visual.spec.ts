@@ -177,7 +177,7 @@ test.describe('screenshots', () => {
     await openSettings(page, 'help');
     await expect(page.getByTestId('help-page')).toBeVisible();
     await expect(page.getByTestId('help-guide-open')).toHaveText('Open the guide');
-    await expect(page.getByTestId('help-entry')).toHaveCount(44);
+    await expect(page.getByTestId('help-entry')).toHaveCount(47);
     await settle(page);
     await expect(page.getByTestId('settings-sheet')).toHaveScreenshot('help.png');
   });

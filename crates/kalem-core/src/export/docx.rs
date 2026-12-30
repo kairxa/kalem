@@ -1,9 +1,10 @@
+use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
 
 use docx_rs::{
-    AlignmentType, BreakType, Comment, Delete, Docx, Footer, Footnote, Header, Hyperlink,
-    HyperlinkType, Insert, LineSpacing, LineSpacingType, PageMargin, PageNum, Paragraph, Pic, Run,
-    RunFonts, SpecialIndentType, Style, StyleType, VertAlignType,
+    AlignmentType, BookmarkStart, BreakType, Comment, Delete, Docx, Footer, Footnote, Header,
+    Hyperlink, HyperlinkType, Insert, LineSpacing, LineSpacingType, PageMargin, PageNum, Paragraph,
+    ParagraphChild, Pic, Run, RunFonts, SpecialIndentType, Style, StyleType, VertAlignType,
 };
 
 use super::ir::{self, Block, Book, Inline, chapters};
@@ -17,7 +18,91 @@ const MARGIN: i32 = 1440;
 const MONO: &str = "Courier New";
 const BODY: &str = "BodyText";
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocxExportAnchors {
+    pub export_id: String,
+    pub scenes: Vec<(String, String)>,
+}
+
+pub fn export_id_for_book(book: &Book, preset: &CompilePreset) -> String {
+    let mut h = blake3::Hasher::new();
+    h.update(b"kalem-docx-export-v2\0");
+    h.update(book.id.as_bytes());
+    h.update(b"\0");
+    h.update(book.title.as_bytes());
+    h.update(b"\0");
+    if let Some(author) = &book.author {
+        h.update(author.as_bytes());
+    }
+    if let Some(desc) = &book.description {
+        h.update(b"\0desc\0");
+        h.update(desc.as_bytes());
+    }
+    if let Some(series) = &book.series {
+        h.update(b"\0series\0");
+        h.update(series.as_bytes());
+    }
+    if let Some(n) = &book.series_number {
+        h.update(b"\0snum\0");
+        h.update(n.as_bytes());
+    }
+    if let Ok(preset_json) = serde_json::to_vec(preset) {
+        h.update(b"\0preset\0");
+        h.update(&preset_json);
+    }
+    for (part, ch) in chapters(book) {
+        h.update(b"\0ch\0");
+        if let Some(p) = part {
+            h.update(p.as_bytes());
+        }
+        if let Some(title) = &ch.title {
+            h.update(title.as_bytes());
+        }
+        for sc in &ch.scenes {
+            h.update(b"\0sc\0");
+            h.update(sc.id.as_bytes());
+            h.update(b"\0src\0");
+            h.update(sc.source_hash.as_bytes());
+            h.update(format!("{:?}", sc.blocks).as_bytes());
+        }
+    }
+    for note in &book.notes {
+        h.update(b"\0note\0");
+        h.update(format!("{note:?}").as_bytes());
+    }
+    let mut asset_keys: Vec<&String> = book.assets.keys().collect();
+    asset_keys.sort();
+    for k in asset_keys {
+        h.update(b"\0asset\0");
+        h.update(k.as_bytes());
+        let a = &book.assets[k];
+        h.update(a.mime.as_bytes());
+        h.update(blake3::hash(&a.bytes).as_bytes());
+    }
+    h.finalize().to_hex()[..12].to_string()
+}
+
+pub fn is_valid_export_id(s: &str) -> bool {
+    s.len() == 12
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
 pub fn render(book: &Book, preset: &CompilePreset) -> Result<Vec<u8>> {
+    render_with_export_id(book, preset, None).map(|(bytes, _)| bytes)
+}
+
+pub fn render_with_export_id(
+    book: &Book,
+    preset: &CompilePreset,
+    export_id: Option<&str>,
+) -> Result<(Vec<u8>, Option<DocxExportAnchors>)> {
+    let emit_anchors = export_id.filter(|_| preset.scene_anchors_enabled());
+    if let Some(eid) = emit_anchors
+        && !is_valid_export_id(eid)
+    {
+        return Err(Error::Invalid("invalid docx export id".into()));
+    }
     let (text_w, text_h) = text_pt(preset.page);
     let mut w = Writer {
         preset,
@@ -44,6 +129,8 @@ pub fn render(book: &Book, preset: &CompilePreset) -> Result<Vec<u8>> {
             );
         }
     }
+    let mut anchored_scenes: Vec<(String, String)> = Vec::new();
+    let mut next_bm_id = 2usize;
     let level = book.chapter_level;
     for (part, chapter) in chapters(book) {
         if let Some(p) = part {
@@ -60,8 +147,38 @@ pub fn render(book: &Book, preset: &CompilePreset) -> Result<Vec<u8>> {
             if i > 0 {
                 w.scene_break();
             }
+            let start_idx = w.paras.len();
             w.blocks(book, &scene.blocks, 0);
+            if emit_anchors.is_some() {
+                if w.paras.len() == start_idx {
+                    w.paras.push(Paragraph::new().style(BODY));
+                }
+                let end_idx = w.paras.len() - 1;
+                let token = format!("_kalem_s_{:04}", anchored_scenes.len() + 1);
+                let bm_id = next_bm_id;
+                next_bm_id += 1;
+                w.paras[start_idx].children.insert(
+                    0,
+                    ParagraphChild::BookmarkStart(BookmarkStart::new(bm_id, &token)),
+                );
+                let last_para = std::mem::take(&mut w.paras[end_idx]);
+                w.paras[end_idx] = last_para.add_bookmark_end(bm_id);
+                anchored_scenes.push((token, scene.id.clone()));
+            }
         }
+    }
+    if let Some(eid) = emit_anchors {
+        if w.paras.is_empty() {
+            w.paras.push(Paragraph::new().style(BODY));
+        }
+        let doc_marker = format!("_kalem_e_{eid}");
+        w.paras[0].children.insert(
+            0,
+            ParagraphChild::BookmarkStart(BookmarkStart::new(1, &doc_marker)),
+        );
+        w.paras[0]
+            .children
+            .insert(1, ParagraphChild::BookmarkEnd(docx_rs::BookmarkEnd::new(1)));
     }
 
     let (width, height) = page_twips(preset.page);
@@ -159,7 +276,13 @@ pub fn render(book: &Book, preset: &CompilePreset) -> Result<Vec<u8>> {
         .pack(&mut out)
         .map_err(|e| Error::Invalid(format!("DOCX not written: {e}")))?;
     let bytes = out.into_inner();
-    tidy(&bytes, w.comments > 0).map_err(|e| Error::Invalid(format!("DOCX not written: {e}")))
+    let tidied = tidy(&bytes, w.comments > 0)
+        .map_err(|e| Error::Invalid(format!("DOCX not written: {e}")))?;
+    let anchors = emit_anchors.map(|eid| DocxExportAnchors {
+        export_id: eid.to_string(),
+        scenes: anchored_scenes,
+    });
+    Ok((tidied, anchors))
 }
 
 pub fn text_pt(page: PageSize) -> (f64, f64) {
@@ -247,12 +370,19 @@ fn tidy(docx: &[u8], comments: bool) -> zip::result::ZipResult<Vec<u8>> {
             *data = text.into_bytes();
         }
         if name == "word/document.xml" || name == "word/footnotes.xml" {
-            let text = String::from_utf8_lossy(data).into_owned();
+            let mut text = String::from_utf8_lossy(data).into_owned();
+            let mut next_id = max_comment + 1;
             if text.contains("<w:ins ") || text.contains("<w:del ") {
-                let text = undated(&text);
+                text = undated(&text);
                 let footnotes = name == "word/footnotes.xml";
-                *data = renumber_changes(&text, max_comment + 1, footnotes).into_bytes();
+                let (renumbered, after) = renumber_changes(&text, next_id, footnotes);
+                text = renumbered;
+                next_id = after;
             }
+            if name == "word/document.xml" && text.contains("<w:bookmarkStart ") {
+                text = renumber_bookmarks(&text, next_id);
+            }
+            *data = text.into_bytes();
         }
         if name == "word/document.xml" {
             let text = String::from_utf8_lossy(data).into_owned();
@@ -311,7 +441,7 @@ fn undated(xml: &str) -> String {
     xml.replace(" w:date=\"1970-01-01T00:00:00Z\"", "")
 }
 
-fn renumber_changes(xml: &str, from: u64, footnotes: bool) -> String {
+fn renumber_changes(xml: &str, from: u64, footnotes: bool) -> (String, u64) {
     let mut n = if footnotes { from + 1_000_000 } else { from };
     let mut out = String::with_capacity(xml.len());
     let mut rest = xml;
@@ -327,6 +457,34 @@ fn renumber_changes(xml: &str, from: u64, footnotes: bool) -> String {
         out.push_str(&rest[..at + len]);
         out.push_str(&n.to_string());
         n += 1;
+        rest = &rest[value_end..];
+    }
+    out.push_str(rest);
+    (out, n)
+}
+
+fn renumber_bookmarks(xml: &str, from: u64) -> String {
+    let mut next_id = from;
+    let mut mapping: HashMap<String, String> = HashMap::new();
+    let mut out = String::with_capacity(xml.len());
+    let mut rest = xml;
+    loop {
+        let next = ["<w:bookmarkStart w:id=\"", "<w:bookmarkEnd w:id=\""]
+            .iter()
+            .filter_map(|m| rest.find(m).map(|at| (at, m.len())))
+            .min();
+        let Some((at, len)) = next else { break };
+        let value_end = rest[at + len..]
+            .find('"')
+            .map_or(rest.len(), |e| at + len + e);
+        let old = &rest[at + len..value_end];
+        let mapped = mapping.entry(old.to_string()).or_insert_with(|| {
+            let assigned = next_id.to_string();
+            next_id += 1;
+            assigned
+        });
+        out.push_str(&rest[..at + len]);
+        out.push_str(mapped);
         rest = &rest[value_end..];
     }
     out.push_str(rest);
@@ -353,6 +511,11 @@ pub fn page_twips(page: PageSize) -> (u32, u32) {
         PageSize::A4 => (11906, 16838),
         PageSize::Letter => (12240, 15840),
         PageSize::Trade => (8640, 12960),
+        PageSize::Kdp5x8 => (7200, 11520),
+        PageSize::Kdp525x8 => (7560, 11520),
+        PageSize::Kdp55x85 => (7920, 12240),
+        PageSize::Id13x19 => (7370, 10772),
+        PageSize::Id14x20 => (7937, 11339),
     }
 }
 
@@ -518,7 +681,13 @@ impl Writer<'_> {
                 Inline::Code { v } => out.push(Child::run(mono(f.text(v)))),
                 Inline::Link { url, c, .. } => {
                     let runs = flat_runs(self.inlines(book, c, f));
-                    out.push(Child::Link(url.clone(), runs));
+                    if let Some(safe) = super::safe_url::normalize_safe_url(url) {
+                        out.push(Child::Link(safe, runs));
+                    } else {
+                        for r in runs {
+                            out.push(Child::run(r));
+                        }
+                    }
                 }
                 Inline::Ins { c } => {
                     let runs = flat_runs(self.inlines(book, c, f));

@@ -204,7 +204,13 @@ impl Cx<'_, '_> {
         let stem = e.name.rsplit_once('.').map_or(e.name.as_str(), |(s, _)| s);
         let (front, body) = match split_front(&text) {
             Front_::None => (Front::default(), text.as_str()),
-            Front_::Map(map, body) => (map_front(map), body),
+            Front_::Map(map, body) => {
+                let (front, note_errs) = map_front(map);
+                for msg in note_errs {
+                    self.plan.issue(ImportIssueKind::Malformed, rel, Some(msg));
+                }
+                (front, body)
+            }
             Front_::Bad => {
                 self.plan.issue(
                     ImportIssueKind::Malformed,
@@ -469,8 +475,9 @@ fn scalar(v: &JsonValue) -> Option<String> {
     .filter(|s| !s.is_empty())
 }
 
-fn map_front(map: serde_json::Map<String, JsonValue>) -> Front {
+fn map_front(map: serde_json::Map<String, JsonValue>) -> (Front, Vec<String>) {
     let mut f = Front::default();
+    let mut issues = Vec::new();
     for (key, value) in map {
         match key.as_str() {
             "title" => f.title = scalar(&value),
@@ -495,13 +502,30 @@ fn map_front(map: serde_json::Map<String, JsonValue>) -> Front {
             }
             "status" => f.status = scalar(&value),
             "label" => f.label = scalar(&value),
+            "author_note_before" | "author_note_after" => {
+                if let Some(raw) = value.as_str() {
+                    match crate::project::format::normalize_author_note(raw) {
+                        Ok(Some(valid)) => {
+                            f.extra.insert(key, JsonValue::String(valid));
+                        }
+                        Ok(None) => {}
+                        Err(_) => {
+                            issues.push(format!(
+                                "{key} exceeded the author's note limit and was omitted"
+                            ));
+                        }
+                    }
+                } else if !value.is_null() {
+                    issues.push(format!("{key} was not text and was omitted"));
+                }
+            }
             "id" | "trashed_from" => {}
             _ => {
                 f.extra.insert(key, value);
             }
         }
     }
-    f
+    (f, issues)
 }
 
 #[cfg(test)]
@@ -527,7 +551,8 @@ mod tests {
             panic!()
         };
         assert_eq!(body, "Body\n");
-        let f = map_front(map);
+        let (f, errs) = map_front(map);
+        assert!(errs.is_empty());
         assert_eq!(f.title.as_deref(), Some("Prolog"));
         assert_eq!(f.keywords, ["hujan", "malam"]);
         assert_eq!(f.synopsis.as_deref(), Some("Hujan pertama."));
@@ -535,7 +560,7 @@ mod tests {
         let Front_::Map(map, _) = split_front("---\nkeywords: \"a, #b ,\"\n---\n") else {
             panic!()
         };
-        assert_eq!(map_front(map).keywords, ["a", "b"]);
+        assert_eq!(map_front(map).0.keywords, ["a", "b"]);
         assert!(matches!(
             split_front("---\nkey: [unclosed\n---\nx"),
             Front_::Bad

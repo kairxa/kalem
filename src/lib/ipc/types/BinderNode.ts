@@ -4,4 +4,4 @@ import type { Counts } from "./Counts";
 import type { NodeKind } from "./NodeKind";
 import type { JsonValue } from "./serde_json/JsonValue";
 
-export type BinderNode = { id: string, kind: NodeKind, title: string, path: string, label: string | null, status: string | null, trashed_from: string | null, counts: Counts, synopsis: string | null, keywords: Array<string>, meta: { [key in string]: JsonValue }, doc_type: string | null, compile: boolean, comic?: ComicDocMeta, children: Array<BinderNode>, };
+export type BinderNode = { id: string, kind: NodeKind, title: string, path: string, label: string | null, status: string | null, trashed_from: string | null, counts: Counts, synopsis: string | null, keywords: Array<string>, meta: { [key in string]: JsonValue }, doc_type: string | null, compile: boolean, comic?: ComicDocMeta, author_note_before?: string, author_note_after?: string, children: Array<BinderNode>, };

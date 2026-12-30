@@ -14,8 +14,9 @@ use std::collections::BTreeMap;
 use serde_json::Value as JsonValue;
 
 use super::format::{
-    COMIC_FORMAT_KEY, COMPILE_KEY, FIRST_FOLIO_KEY, FIRST_PAGE_SIDE_KEY, Flow, Front,
-    PAGE_TARGET_KEY, TYPE_KEY, entry_end, from_yaml, to_yaml, top_level_line,
+    AUTHOR_NOTE_AFTER_KEY, AUTHOR_NOTE_BEFORE_KEY, COMIC_FORMAT_KEY, COMPILE_KEY, FIRST_FOLIO_KEY,
+    FIRST_PAGE_SIDE_KEY, Flow, Front, PAGE_TARGET_KEY, TYPE_KEY, entry_end, from_yaml, to_yaml,
+    top_level_line,
 };
 
 const INLINE_EXTRA_KEYS: &[&str] = &[
@@ -26,6 +27,8 @@ const INLINE_EXTRA_KEYS: &[&str] = &[
     FIRST_FOLIO_KEY,
     PAGE_TARGET_KEY,
 ];
+
+const DOUBLE_QUOTED_EXTRA_KEYS: &[&str] = &[AUTHOR_NOTE_BEFORE_KEY, AUTHOR_NOTE_AFTER_KEY];
 
 pub fn parse(bytes: &[u8]) -> Result<(Split<'_>, Front), String> {
     let s = split(bytes);
@@ -132,6 +135,8 @@ pub const FRONT_ORDER: &[&str] = &[
     "label",
     "status",
     "synopsis",
+    AUTHOR_NOTE_BEFORE_KEY,
+    AUTHOR_NOTE_AFTER_KEY,
     "keywords",
     "target",
     "meta",
@@ -159,8 +164,14 @@ pub fn edit_doc_lines_in(file: &[u8], old: &Front, new: &Front, order: &[&str]) 
     let mut bytes = file[..start].to_vec();
     bytes.extend_from_slice(yaml.as_bytes());
     bytes.extend_from_slice(&file[start + s.yaml.len()..]);
-    let (_, back) = parse(&bytes).ok()?;
-    (back == *new).then_some(bytes)
+    let (s_back, back) = parse(&bytes).ok()?;
+    (back == *new && s_back.body == s.body).then_some(bytes)
+}
+
+pub fn reserialize_verified(block: &[u8], body: &[u8], new: &Front) -> Option<Vec<u8>> {
+    let candidate = [block, body].concat();
+    let (s_back, back) = parse(&candidate).ok()?;
+    (back == *new && s_back.body == body).then_some(candidate)
 }
 
 pub fn edit_yaml_lines(yaml: &str, newline: &str, old: &Front, new: &Front) -> Option<String> {
@@ -175,7 +186,7 @@ fn edit_yaml_lines_in(
     order: &[&str],
 ) -> Option<String> {
     let mut rest = new.clone();
-    for &key in INLINE_EXTRA_KEYS {
+    for &key in INLINE_EXTRA_KEYS.iter().chain(DOUBLE_QUOTED_EXTRA_KEYS) {
         match old.extra.get(key) {
             Some(v) => rest.extra.insert(key.into(), v.clone()),
             None => rest.extra.remove(key),
@@ -220,6 +231,21 @@ fn edit_yaml_lines_in(
     if old.meta != new.meta {
         set_meta(&mut lines, newline, &old.meta, &new.meta, order)?;
     }
+    for &key in DOUBLE_QUOTED_EXTRA_KEYS {
+        let (before, after) = (old.extra.get(key), new.extra.get(key));
+        if before != after {
+            let line = match after {
+                Some(v) => Some(render_double_quoted(key, v)?),
+                None => None,
+            };
+            let order_keys: Vec<&str> = if order.contains(&key) {
+                order.to_vec()
+            } else {
+                order.iter().copied().chain([key]).collect()
+            };
+            set_top_line_mode(&mut lines, newline, key, line, &order_keys, true)?;
+        }
+    }
     for &key in INLINE_EXTRA_KEYS {
         let (before, after) = (old.extra.get(key), new.extra.get(key));
         if before != after {
@@ -237,6 +263,13 @@ fn edit_yaml_lines_in(
         }
     }
     Some(lines.concat())
+}
+
+fn render_double_quoted(key: &str, value: &JsonValue) -> Option<String> {
+    let text = value.as_str()?;
+    let quoted = to_yaml(&serde_saphyr::DoubleQuoted(text));
+    let line = quoted.strip_suffix('\n').unwrap_or(&quoted);
+    (!line.contains('\n')).then(|| format!("{key}: {line}"))
 }
 
 fn render(key: &str, value: &JsonValue) -> Option<String> {
@@ -305,10 +338,21 @@ pub fn set_top_line(
     line: Option<String>,
     order: &[&str],
 ) -> Option<()> {
+    set_top_line_mode(lines, newline, key, line, order, false)
+}
+
+fn set_top_line_mode(
+    lines: &mut Vec<String>,
+    newline: &str,
+    key: &str,
+    line: Option<String>,
+    order: &[&str],
+    allow_block_replace: bool,
+) -> Option<()> {
     match (find_top(lines, key).ok()?, line) {
         (Some((i, end)), line) => {
             let value = lines[i][key.len() + 1..].trim();
-            if end > i + 1 || value.starts_with(['|', '>']) {
+            if !allow_block_replace && (end > i + 1 || value.starts_with(['|', '>'])) {
                 return None;
             }
             match line {
@@ -317,10 +361,10 @@ pub fn set_top_line(
                         "" => newline,
                         e => e,
                     };
-                    lines[i] = format!("{l}{nl}");
+                    lines.splice(i..end, [format!("{l}{nl}")]);
                 }
                 None => {
-                    lines.remove(i);
+                    lines.drain(i..end);
                 }
             }
         }
@@ -454,6 +498,21 @@ fn set_meta(
 
 pub fn block(yaml: &str) -> Vec<u8> {
     format!("---\n{yaml}---\n").into_bytes()
+}
+
+pub fn edit_folder_lines(
+    file: &[u8],
+    old: &super::format::FolderFile,
+    new: &super::format::FolderFile,
+) -> Option<Vec<u8>> {
+    if old.order != new.order {
+        return None;
+    }
+    let text = std::str::from_utf8(file).ok()?;
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let out = edit_yaml_lines(text, nl, &old.front, &new.front)?;
+    let back: super::format::FolderFile = super::format::from_yaml(out.as_bytes()).ok()?;
+    (back == *new).then(|| out.into_bytes())
 }
 
 #[cfg(test)]
@@ -627,5 +686,51 @@ mod tests {
     fn id_key_detection() {
         assert!(has_id_key(b"title: a\nid:\n"));
         assert!(!has_id_key(b"title: a\nmeta:\n  id: x\n"));
+    }
+
+    #[test]
+    fn author_notes_roundtrip_and_block_scalar_replace() {
+        let src = "\u{feff}---\r\nid: a\r\ntitle: T # keep comment\r\nauthor_note_before: |\r\n  Old line 1\r\n  Old line 2\r\n---\r\nBody prose.\r\n";
+        let (s, old) = parse(src.as_bytes()).unwrap();
+        assert_eq!(
+            old.author_note_before().as_deref(),
+            Some("Old line 1\nOld line 2")
+        );
+        let mut next = old.clone();
+        next.extra.insert(
+            AUTHOR_NOTE_BEFORE_KEY.into(),
+            JsonValue::String("Say \"hi\": #not-comment\n---\n...\nend".into()),
+        );
+        next.extra.insert(
+            AUTHOR_NOTE_AFTER_KEY.into(),
+            JsonValue::String("Thanks for reading!".into()),
+        );
+        let out = edit_doc_lines(src.as_bytes(), &old, &next).unwrap();
+        let text = String::from_utf8(out.clone()).unwrap();
+        assert!(text.contains("title: T # keep comment"));
+        let (s2, parsed) = parse(&out).unwrap();
+        assert_eq!(parsed, next);
+        assert_eq!(s2.body, s.body);
+
+        let mut cleared = parsed.clone();
+        cleared.extra.remove(AUTHOR_NOTE_BEFORE_KEY);
+        let out2 = edit_doc_lines(&out, &parsed, &cleared).unwrap();
+        let (s3, parsed2) = parse(&out2).unwrap();
+        assert_eq!(parsed2, cleared);
+        assert_eq!(s3.body, s.body);
+
+        let non_str = b"---\nid: a\nauthor_note_before: [1, 2]\n---\nBody\n";
+        let (_, old_ns) = parse(non_str).unwrap();
+        assert_eq!(old_ns.author_note_before(), None);
+        let patch = crate::model::MetaPatch {
+            status: Some(Some("draft".into())),
+            ..Default::default()
+        };
+        let mut updated = old_ns.clone();
+        updated.apply(&patch);
+        assert_eq!(
+            updated.extra.get(AUTHOR_NOTE_BEFORE_KEY),
+            Some(&serde_json::json!([1, 2]))
+        );
     }
 }

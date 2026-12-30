@@ -2,7 +2,7 @@ mod images;
 mod plan;
 mod text;
 
-pub use images::{load_cover, load_images, load_images_for};
+pub use images::{load_cover, load_images, load_images_bounded, load_images_for};
 pub use plan::{Plan, PlanChapter, PlanItem, plan};
 pub use text::{
     blocks_text, chapters, clean, comments_in_notes, counted, has_changes, inlines_text,
@@ -77,6 +77,8 @@ pub struct Chapter {
 pub struct Scene {
     pub id: String,
     pub blocks: Vec<Block>,
+    #[serde(skip)]
+    pub source_hash: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -178,6 +180,9 @@ pub struct Input {
     pub plan: Plan,
     pub bodies: HashMap<String, String>,
     pub paths: HashMap<String, String>,
+    pub titles: HashMap<String, String>,
+    pub hashes: HashMap<String, String>,
+    pub chapter_nodes: Vec<(Option<String>, String)>,
     pub root: PathBuf,
     pub suggestions: CompileSuggestions,
     pub comments: CompileComments,
@@ -410,6 +415,7 @@ impl Cx {
         Scene {
             id: id.to_string(),
             blocks,
+            source_hash: blake3::hash(body.as_bytes()).to_hex().to_string(),
         }
     }
 }
@@ -791,6 +797,9 @@ mod tests {
             },
             bodies: HashMap::from([("s1".to_string(), body.to_string())]),
             paths: HashMap::new(),
+            titles: HashMap::new(),
+            hashes: HashMap::new(),
+            chapter_nodes: Vec::new(),
             root: PathBuf::new(),
             suggestions: CompileSuggestions::Accept,
             comments: CompileComments::Drop,

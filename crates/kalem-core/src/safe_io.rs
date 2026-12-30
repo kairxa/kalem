@@ -19,6 +19,10 @@ impl BoundedSeekFile {
         Self { file, max, pos: 0 }
     }
 
+    pub fn metadata(&self) -> io::Result<std::fs::Metadata> {
+        self.file.metadata()
+    }
+
     pub fn read_all_bounded(&mut self) -> io::Result<Vec<u8>> {
         self.seek(SeekFrom::Start(0))?;
         let mut out = Vec::new();
@@ -408,6 +412,138 @@ pub fn rename_dir_noreplace(src: &Path, dst: &Path) -> io::Result<()> {
     }
 }
 
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub fn rename_dir_noreplace_strict(src: &Path, dst: &Path) -> io::Result<()> {
+    let err = match rename_dir_noreplace(src, dst) {
+        Ok(()) => return Ok(()),
+        Err(e) => e,
+    };
+    if is_noreplace_unsupported(&err) {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "atomic no-replace directory rename is unsupported on this filesystem",
+        ));
+    }
+    Err(err)
+}
+
+#[cfg(target_os = "macos")]
+pub fn rename_dir_noreplace_strict(src: &Path, dst: &Path) -> io::Result<()> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    const RENAME_EXCL: libc::c_uint = 0x0000_0004;
+    let c_src = CString::new(src.as_os_str().as_bytes())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in src path"))?;
+    let c_dst = CString::new(dst.as_os_str().as_bytes())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in dst path"))?;
+    let rc = unsafe {
+        libc::renameatx_np(
+            libc::AT_FDCWD,
+            c_src.as_ptr(),
+            libc::AT_FDCWD,
+            c_dst.as_ptr(),
+            RENAME_EXCL,
+        )
+    };
+    if rc == 0 {
+        return Ok(());
+    }
+    let err = io::Error::last_os_error();
+    if is_noreplace_unsupported(&err) {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "atomic no-replace directory rename is unsupported on this filesystem",
+        ));
+    }
+    Err(err)
+}
+
+#[cfg(windows)]
+pub fn rename_dir_noreplace_strict(src: &Path, dst: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
+
+    let to_wide = |p: &Path| -> io::Result<Vec<u16>> {
+        let abs = std::path::absolute(p)?;
+        let mut w: Vec<u16> = abs.as_os_str().encode_wide().collect();
+        w.push(0);
+        Ok(w)
+    };
+    let w_src = to_wide(src)?;
+    let w_dst = to_wide(dst)?;
+    if unsafe { MoveFileExW(w_src.as_ptr(), w_dst.as_ptr(), 0) } == 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    windows
+)))]
+pub fn rename_dir_noreplace_strict(_src: &Path, _dst: &Path) -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "atomic no-replace directory rename is unsupported on this platform",
+    ))
+}
+
+#[cfg(unix)]
+pub fn publish_dir_into_empty(src: &Path, dst: &Path) -> io::Result<()> {
+    match std::fs::symlink_metadata(dst) {
+        Ok(m) if m.file_type().is_dir() => {}
+        Ok(_) => return Err(io::Error::from(io::ErrorKind::AlreadyExists)),
+        Err(e) => return Err(e),
+    }
+    std::fs::rename(src, dst)
+}
+
+#[cfg(windows)]
+pub fn publish_dir_into_empty(src: &Path, dst: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::RemoveDirectoryW;
+
+    let abs = std::path::absolute(dst)?;
+    let mut w_dst: Vec<u16> = abs.as_os_str().encode_wide().collect();
+    w_dst.push(0);
+    if unsafe { RemoveDirectoryW(w_dst.as_ptr()) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    rename_dir_noreplace_strict(src, dst)
+}
+
+#[cfg(not(any(unix, windows)))]
+pub fn publish_dir_into_empty(_src: &Path, _dst: &Path) -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "atomic empty-directory swap is unsupported on this platform",
+    ))
+}
+
+pub fn create_exclusive_dir(path: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+
+        let c_path = CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in path"))?;
+        let rc = unsafe { libc::mkdir(c_path.as_ptr(), 0o700) };
+        if rc == 0 {
+            return Ok(());
+        }
+        Err(io::Error::last_os_error())
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::create_dir(path)
+    }
+}
+
 #[cfg(unix)]
 pub fn is_exists_err(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::AlreadyExists
@@ -433,18 +569,7 @@ pub fn is_noreplace_unsupported(_e: &io::Error) -> bool {
     false
 }
 
-#[cfg(unix)]
-pub fn dir_identity(path: &Path) -> io::Result<(u64, u64)> {
-    use std::os::unix::fs::MetadataExt;
-    let meta = std::fs::symlink_metadata(path)?;
-    if !meta.file_type().is_dir() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "path is not a real directory",
-        ));
-    }
-    Ok((meta.dev(), meta.ino()))
-}
+pub use crate::safe_io_ident::{dir_identity, file_handle_identity, file_identity};
 
 #[cfg(unix)]
 pub fn sync_dir_path(dir: &Path) -> io::Result<()> {
@@ -795,9 +920,19 @@ unsafe fn set_errno(val: libc::c_int) {
 pub fn remove_dir_verified_in(
     parent_dir: &Path,
     name: &str,
-    _expected: Option<(u64, u64)>,
+    expected: Option<(u64, u64)>,
 ) -> io::Result<()> {
-    remove_dir_no_follow(&parent_dir.join(name))
+    let target = parent_dir.join(name);
+    if let Some(exp) = expected {
+        let actual = dir_identity(&target)?;
+        if actual != exp {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "directory identity changed",
+            ));
+        }
+    }
+    remove_dir_no_follow(&target)
 }
 
 #[cfg(not(unix))]

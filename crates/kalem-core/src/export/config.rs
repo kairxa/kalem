@@ -5,7 +5,7 @@ use super::{default_preset, ir};
 use crate::assets;
 use crate::model::{
     CompileComments, CompileConfig, CompileFormat, CompileParagraphs, CompilePreset, CompileScope,
-    CompileSuggestions, PageSize,
+    CompileSuggestions, PageSize, PdfInterior,
 };
 use crate::project::format::{
     self, ProjectFile, entry_end, scalar_text, space_braces, top_level_line, trailing_comment,
@@ -13,7 +13,7 @@ use crate::project::format::{
 use crate::project::plot::text_entry;
 use crate::{Error, Result, log};
 
-const KEYS: [&str; 9] = [
+const KEYS: [&str; 11] = [
     "scope",
     "front_matter",
     "paragraphs",
@@ -23,6 +23,8 @@ const KEYS: [&str; 9] = [
     "page_numbers",
     "comments",
     "suggestions",
+    "interior",
+    "scene_anchors",
 ];
 
 pub fn read(file: &ProjectFile) -> CompileConfig {
@@ -115,7 +117,7 @@ pub fn validate_against(
     if config.presets.len() != presets.len() {
         return Err(Error::Invalid("one preset per format".into()));
     }
-    for p in &presets {
+    for p in &mut presets {
         if let CompileScope::Folder { id } | CompileScope::Collection { id } = &p.scope
             && id.trim().is_empty()
         {
@@ -123,6 +125,22 @@ pub fn validate_against(
         }
         if p.font.trim().is_empty() {
             return Err(Error::Invalid("the font is blank".into()));
+        }
+        if p.format != CompileFormat::Pdf && p.page.is_pdf_only() {
+            return Err(Error::Invalid(
+                "book trim sizes are only available for PDF export".into(),
+            ));
+        }
+        if p.format != CompileFormat::Pdf && p.interior.is_some() {
+            return Err(Error::Invalid(
+                "Book Studio interior settings apply only to PDF export".into(),
+            ));
+        }
+        if let Some(ref interior) = p.interior {
+            p.interior = Some(super::pdf::validate_interior(interior, p.page)?);
+        }
+        if p.format != CompileFormat::Docx || p.scene_anchors == Some(true) {
+            p.scene_anchors = None;
         }
     }
     let author = config
@@ -480,6 +498,12 @@ fn preset_values(p: &CompilePreset) -> Vec<(&'static str, JsonValue)> {
     if p.suggestions != CompileSuggestions::default() {
         out.push((KEYS[8], s(serde_json::to_value(p.suggestions))));
     }
+    if let Some(ref interior) = p.interior {
+        out.push((KEYS[9], s(serde_json::to_value(interior))));
+    }
+    if p.scene_anchors == Some(false) {
+        out.push((KEYS[10], JsonValue::Bool(false)));
+    }
     out
 }
 
@@ -637,10 +661,29 @@ fn preset_from(format: CompileFormat, v: &JsonValue) -> CompilePreset {
                 Some("a4") => Some(PageSize::A4),
                 Some("letter") => Some(PageSize::Letter),
                 Some("trade") => Some(PageSize::Trade),
+                Some("kdp_5x8") if format == CompileFormat::Pdf => Some(PageSize::Kdp5x8),
+                Some("kdp_525x8") if format == CompileFormat::Pdf => Some(PageSize::Kdp525x8),
+                Some("kdp_55x85") if format == CompileFormat::Pdf => Some(PageSize::Kdp55x85),
+                Some("id_13x19") if format == CompileFormat::Pdf => Some(PageSize::Id13x19),
+                Some("id_14x20") if format == CompileFormat::Pdf => Some(PageSize::Id14x20),
                 _ => None,
             }
             .map(|x| p.page = x)
             .is_some(),
+            "interior" if format == CompileFormat::Pdf => match v {
+                JsonValue::Null => {
+                    p.interior = None;
+                    true
+                }
+                _ => serde_json::from_value::<PdfInterior>(v.clone())
+                    .ok()
+                    .map(|int| p.interior = Some(int))
+                    .is_some(),
+            },
+            "scene_anchors" if format == CompileFormat::Docx => v
+                .as_bool()
+                .map(|b| p.scene_anchors = (!b).then_some(false))
+                .is_some(),
             "comments" => match v.as_str() {
                 Some("drop") => Some(CompileComments::Drop),
                 Some("keep") => Some(CompileComments::Keep),
@@ -667,6 +710,12 @@ fn preset_from(format: CompileFormat, v: &JsonValue) -> CompilePreset {
         if !ok {
             bad(key, v);
         }
+    }
+    if let Some(ref interior) = p.interior
+        && super::pdf::validate_interior(interior, p.page).is_err()
+    {
+        log("kalem.yaml: compile pdf interior is out of bounds, using the default");
+        p.interior = None;
     }
     p
 }

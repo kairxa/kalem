@@ -820,7 +820,7 @@
   "show": "compile",
   "en": {
    "q": "How do I export to Word?",
-   "a": "Choose Compile and pick Word (DOCX), PDF, E-book (EPUB), Markdown, or Web page (HTML). Choose Whole manuscript, or narrow it to parts, chapters, or collections. For E-book (EPUB), you can also choose a cover image and add optional series or description details right in the Compile sheet.",
+   "a": "Choose Compile and pick Word (DOCX), PDF, E-book (EPUB), Markdown, or Web page (HTML). Choose Whole manuscript, or narrow it to parts, chapters, or collections. For E-book (EPUB), you can also choose a cover image and add optional series or description details right in the Compile sheet. Word exports keep hidden scene anchors by default so you can later review an editor's returned .docx file back into Kalem.",
    "where": "Compile: Word (DOCX)",
    "keys": "",
    "android": {
@@ -830,7 +830,7 @@
   },
   "id": {
    "q": "Bagaimana cara mengekspor ke Word?",
-   "a": "Pilih Kompilasi lalu pilih Word (DOCX), PDF, E-book (EPUB), Markdown, atau Halaman web (HTML). Pilih Seluruh naskah, atau persempit ke bagian, bab, atau koleksi. Untuk E-book (EPUB), kamu juga bisa memilih gambar sampul serta menambahkan seri atau deskripsi opsional langsung di lembar Kompilasi.",
+   "a": "Pilih Kompilasi lalu pilih Word (DOCX), PDF, E-book (EPUB), Markdown, atau Halaman web (HTML). Pilih Seluruh naskah, atau persempit ke bagian, bab, atau koleksi. Untuk E-book (EPUB), kamu juga bisa memilih gambar sampul serta menambahkan seri atau deskripsi opsional langsung di lembar Kompilasi. Ekspor Word menyertakan penanda adegan tersembunyi secara bawaan agar revisi file .docx dari editor bisa ditinjau kembali ke Kalem.",
    "where": "Kompilasi: Word (DOCX)",
    "keys": "",
    "android": {
@@ -1173,6 +1173,79 @@
     "a": "Ketuk Cari di bilah atas Daftar Isi (atau ikon kaca pembesar di bilah Fokus saat mode Fokus aktif). Ketuk tanda panah di kiri bilah Cari untuk membuka Ganti, atau tekan Kembali untuk menutup Cari.",
     "where": "Bilah atas Daftar Isi › Cari; Bilah Fokus › ikon pencarian",
     "keys": ""
+   }
+  }
+ },
+ {
+  "slug": "docx-editorial-roundtrip",
+  "topic": 11,
+  "en": {
+   "q": "How do I import a Word (.docx) draft or bring back an editor's changes?",
+   "a": "On the Welcome screen, choose Import › Word document (.docx) to turn a manuscript into a new Kalem project (Heading 1 splits chapters into scenes, and tracked changes and comments become Suggestions and margin notes). To review edits returned on a Word file Kalem produced, make sure local History is on, then choose Review an editor's Word file… from the book menu or Compile sheet; Kalem saves a checkpoint first and lets you accept changes per scene (files downloaded from Google Docs strip Word anchors and match by heading in Suggestions mode).",
+   "where": "Welcome › Import › Word document (.docx); Book menu › Review an editor's Word file…",
+   "keys": "",
+   "android": {
+    "a": "Word (.docx) import and editorial review stay on the desktop app. Open your project on your computer to import a .docx file or review an editor's returned changes.",
+    "where": "Desktop: Welcome › Import or Book menu › Review an editor's Word file…"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara mengimpor draf Word (.docx) atau membawa kembali suntingan editor?",
+   "a": "Di layar Selamat Datang, pilih Impor › Dokumen Word (.docx) untuk mengubah naskah menjadi proyek Kalem baru (Heading 1 memisahkan bab jadi adegan, dan perubahan terlacak serta komentar menjadi Saran dan catatan margin). Untuk meninjau revisi dari file Word yang dibuat Kalem, pastikan Riwayat lokal aktif lalu pilih Tinjau file Word dari editor… di menu buku atau lembar Kompilasi; Kalem menyimpan titik simpan dulu lalu membiarkanmu memilih perubahan per adegan (file yang diekspor ulang dari Google Docs menghapus penanda Word sehingga dicocokkan lewat judul dalam mode Saran).",
+   "where": "Selamat Datang › Impor › Dokumen Word (.docx); Menu buku › Tinjau file Word dari editor…",
+   "keys": "",
+   "android": {
+    "a": "Impor Word (.docx) dan tinjauan editorial ada di aplikasi desktop. Buka proyekmu di komputer untuk mengimpor file .docx atau meninjau revisi dari editor.",
+    "where": "Desktop: Selamat Datang › Impor atau Menu buku › Tinjau file Word dari editor…"
+   }
+  }
+ },
+ {
+  "slug": "web-copy-author-notes",
+  "topic": 11,
+  "en": {
+   "q": "How do I copy chapters for web platforms (AO3, Royal Road, Wattpad) with author's notes?",
+   "a": "Add optional Before chapter and After chapter notes in a scene's Details panel (they are never counted as scene words). Then choose Copy for web… from the scene or chapter menu to copy clean rich text, HTML, or Markdown with your chosen scene break and one-click title or note copy buttons.",
+   "where": "Scene or folder menu › Copy for web…; Margin › Details › Author's notes",
+   "keys": "",
+   "android": {
+    "a": "Open Margin › Details to add Before chapter or After chapter notes, then tap Web copy in the top bar of Contents (or Copy for web… in a scene or folder menu) to copy clean rich text, HTML, or Markdown.",
+    "where": "Margin › Details › Author's notes; Contents top bar › Web copy"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menyalin bab untuk platform web (AO3, Royal Road, Wattpad) beserta catatan penulis?",
+   "a": "Tambahkan catatan Sebelum bab dan Sesudah bab di panel Detail adegan (tidak pernah dihitung sebagai kata adegan). Lalu pilih Salin untuk web… dari menu adegan atau bab untuk menyalin teks berformat, HTML bersih, atau Markdown beserta pemisah adegan pilihanmu serta tombol salin cepat untuk judul dan catatan.",
+   "where": "Menu adegan atau folder › Salin untuk web…; Margin › Detail › Catatan penulis",
+   "keys": "",
+   "android": {
+    "a": "Buka Margin › Detail untuk menulis catatan Sebelum bab atau Sesudah bab, lalu ketuk Salin web di bilah atas Daftar Isi (atau Salin untuk web… di menu adegan atau folder) untuk menyalin teks berformat, HTML bersih, atau Markdown.",
+    "where": "Margin › Detail › Catatan penulis; Bilah atas Daftar Isi › Salin web"
+   }
+  }
+ },
+ {
+  "slug": "book-interior-studio",
+  "topic": 11,
+  "show": "compile",
+  "en": {
+   "q": "How do I typeset a print PDF book interior?",
+   "a": "In Compile › PDF, choose Open Book Studio… to pick a print trim size (including KDP 5×8, 5.25×8, 5.5×8.5, Trade 6×9, and Indonesian 13×19 / 14×20 cm), pick a typography preset or customize margins, running headers, page numbers, chapter starts, and raised initials, and inspect a live two-page spread preview.",
+   "where": "Compile › PDF › Open Book Studio…",
+   "keys": "",
+   "android": {
+    "a": "Book Interior Studio stays on the desktop app. Open your project on your computer and choose Compile › PDF › Open Book Studio….",
+    "where": "Desktop: Compile › PDF › Open Book Studio…"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara menata interior PDF buku cetak?",
+   "a": "Di Kompilasi › PDF, pilih Buka Studio Buku… untuk memilih ukuran cetak (termasuk KDP 5×8, 5.25×8, 5.5×8.5, Paperback 6×9, serta novel Indonesia 13×19 dan 14×20 cm), memilih prasetel tipografi atau mengatur margin, tajuk berjalan, nomor halaman, pembuka bab, dan huruf awal besar, lalu melihat pratinjau hamparan dua halaman secara langsung.",
+   "where": "Kompilasi › PDF › Buka Studio Buku…",
+   "keys": "",
+   "android": {
+    "a": "Studio Interior Buku ada di aplikasi desktop. Buka proyekmu di komputer lalu pilih Kompilasi › PDF › Buka Studio Buku….",
+    "where": "Desktop: Kompilasi › PDF › Buka Studio Buku…"
    }
   }
  }

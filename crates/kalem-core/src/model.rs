@@ -1,8 +1,10 @@
 mod codex;
+mod editorial;
 mod output;
 mod storyboard;
 
 pub use codex::*;
+pub use editorial::*;
 pub use output::*;
 pub use storyboard::*;
 
@@ -66,6 +68,12 @@ pub struct BinderNode {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub comic: Option<ComicDocMeta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub author_note_before: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub author_note_after: Option<String>,
     pub children: Vec<BinderNode>,
 }
 
@@ -401,6 +409,12 @@ pub struct DocMeta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub comic: Option<ComicDocMeta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub author_note_before: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub author_note_after: Option<String>,
 }
 
 impl Default for DocMeta {
@@ -418,6 +432,8 @@ impl Default for DocMeta {
             doc_type: None,
             compile: true,
             comic: None,
+            author_note_before: None,
+            author_note_after: None,
         }
     }
 }
@@ -495,6 +511,12 @@ pub struct MetaPatch {
     #[serde(default)]
     #[ts(optional)]
     pub comic: Option<ComicMetaPatch>,
+    #[serde(default, deserialize_with = "nullable")]
+    #[ts(optional)]
+    pub author_note_before: Option<Option<String>>,
+    #[serde(default, deserialize_with = "nullable")]
+    #[ts(optional)]
+    pub author_note_after: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

@@ -228,13 +228,42 @@
       ]
     }
   },
+  "docx": {
+    "title": "Naskah",
+    "manuscript": [
+      {
+        "kind": "doc",
+        "title": "Chapter One",
+        "body_contains": [
+          "The lantern stayed lit."
+        ]
+      }
+    ],
+    "trash": [],
+    "research_files": [],
+    "assets": 0,
+    "report": {
+      "docs": 1,
+      "folders": 0,
+      "images": 0,
+      "trashed": 0,
+      "research_files": 0,
+      "issue_kinds": [],
+      "issues": []
+    }
+  },
   "features": [
     { "code": "custom_metadata", "en": "Custom metadata", "id": "Metadata khusus" },
     { "code": "project_targets", "en": "Project targets", "id": "Target proyek" },
     { "code": "collections", "en": "Collections", "id": "Koleksi" },
     { "code": "snapshots", "en": "Snapshots", "id": "Snapshot" },
     { "code": "bookmarks", "en": "Bookmarks", "id": "Bookmark" },
-    { "code": "tables", "en": "Tables (imported as plain paragraphs)", "id": "Tabel (diimpor sebagai paragraf biasa)" }
+    { "code": "tables", "en": "Tables (imported as plain paragraphs)", "id": "Tabel (diimpor sebagai paragraf biasa)" },
+    { "code": "headers_footers", "en": "Headers and footers", "id": "Header dan footer" },
+    { "code": "text_boxes_or_objects", "en": "Text boxes, charts, or embedded objects", "id": "Kotak teks, grafik, atau objek tertanam" },
+    { "code": "underline_as_italic", "en": "Underlined text (imported as italic)", "id": "Teks bergaris bawah (diimpor sebagai miring)" },
+    { "code": "resolved_comments", "en": "Resolved comments (not imported)", "id": "Komentar terselesaikan (nggak diimpor)" },
+    { "code": "no_headings", "en": "No Heading 1/2 styles found — imported as one scene; apply Heading 1 to chapter titles in Word to split automatically", "id": "Gaya Heading 1/2 nggak ditemukan — diimpor jadi satu adegan; pakai Heading 1 di judul bab Word agar otomatis terpisah" }
   ],
   "refusals": [
     {
@@ -252,6 +281,14 @@
     {
       "code": "not_folder",
       "message": "not a folder"
+    },
+    {
+      "code": "not_docx",
+      "message": "not a Word document (a .docx file)"
+    },
+    {
+      "code": "legacy_or_encrypted_doc",
+      "message": "Open it in Word and save it as .docx without a password."
     },
     {
       "code": "scrivener_2",

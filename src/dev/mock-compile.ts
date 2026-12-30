@@ -10,10 +10,23 @@ import { flowValue, plain } from './mock-front';
 import { parseYaml } from './mock-yaml';
 
 const FORMATS: CompileFormat[] = ['md', 'html', 'docx', 'epub', 'pdf'];
-const PAGES = ['a5', 'a4', 'letter', 'trade'];
+const PAGES = ['a5', 'a4', 'letter', 'trade', 'kdp_5x8', 'kdp_525x8', 'kdp_55x85', 'id_13x19', 'id_14x20'];
+const PDF_ONLY_PAGES = new Set(['kdp_5x8', 'kdp_525x8', 'kdp_55x85', 'id_13x19', 'id_14x20']);
 const DEFAULT_FONT = 'Libertinus Serif';
 const DOCX_FONT = 'Times New Roman';
-const KNOWN = ['scope', 'front_matter', 'paragraphs', 'page', 'font', 'running_heads', 'page_numbers', 'comments', 'suggestions'];
+const KNOWN = [
+  'scope',
+  'front_matter',
+  'paragraphs',
+  'page',
+  'font',
+  'running_heads',
+  'page_numbers',
+  'comments',
+  'suggestions',
+  'interior',
+  'scene_anchors',
+];
 
 const invalid = (message: string): IpcError => ({ kind: 'invalid', message });
 
@@ -46,18 +59,27 @@ function readPreset(format: CompileFormat, v: unknown): CompilePreset {
   const d = defaultPreset(format);
   if (!isObj(v)) return d;
   const bool = (x: unknown, dv: boolean) => (typeof x === 'boolean' ? x : dv);
-  return {
+  const rawPage = typeof v.page === 'string' && PAGES.includes(v.page) ? (v.page as CompilePreset['page']) : d.page;
+  const page = format !== 'pdf' && PDF_ONLY_PAGES.has(rawPage) ? d.page : rawPage;
+  const out: CompilePreset = {
     format,
     scope: readScope(v.scope, d.scope),
     front_matter: bool(v.front_matter, d.front_matter),
     paragraphs: v.paragraphs === 'book' || v.paragraphs === 'spaced' ? v.paragraphs : d.paragraphs,
-    page: typeof v.page === 'string' && PAGES.includes(v.page) ? (v.page as CompilePreset['page']) : d.page,
+    page,
     font: typeof v.font === 'string' && v.font.trim() ? v.font : d.font,
     running_heads: bool(v.running_heads, d.running_heads),
     page_numbers: bool(v.page_numbers, d.page_numbers),
     comments: v.comments === 'drop' || v.comments === 'keep' ? v.comments : d.comments,
     suggestions: v.suggestions === 'accept' || v.suggestions === 'reject' || v.suggestions === 'marked' ? v.suggestions : d.suggestions,
   };
+  if (format === 'pdf' && isObj(v.interior)) {
+    out.interior = structuredClone(v.interior) as unknown as CompilePreset['interior'];
+  }
+  if (format === 'docx' && v.scene_anchors === false) {
+    out.scene_anchors = false;
+  }
+  return out;
 }
 
 export { normalizeCoverPath };
@@ -107,6 +129,8 @@ export function validateConfig(cfg: CompileConfig, existingCover?: string | null
   for (const p of presets) {
     if (!p.font?.trim()) throw invalid(`the ${p.format} font is blank`);
     if (p.scope?.kind !== 'manuscript' && !(p.scope as { id?: string })?.id?.trim()) throw invalid(`the ${p.format} scope has no id`);
+    if (p.format !== 'pdf' && PDF_ONLY_PAGES.has(p.page)) throw invalid('book trim sizes are only available for PDF export');
+    if (p.format !== 'pdf' && p.interior) throw invalid('Book Studio interior settings apply only to PDF export');
   }
   const cover = cfg.cover?.trim();
   const prevCover = existingCover?.trim() || null;
@@ -195,6 +219,8 @@ function presetLine(ind: string, p: CompilePreset, old: Record<string, unknown>)
   };
   if (p.comments !== 'drop') obj.comments = p.comments;
   if (p.suggestions !== 'accept') obj.suggestions = p.suggestions;
+  if (p.format === 'pdf' && p.interior) obj.interior = p.interior as unknown as JsonValue;
+  if (p.format === 'docx' && p.scene_anchors === false) obj.scene_anchors = false;
   for (const [k, v] of Object.entries(old)) if (!KNOWN.includes(k)) obj[k] = v as JsonValue;
   return `${ind}${p.format}: ${flowValue(obj)}`;
 }

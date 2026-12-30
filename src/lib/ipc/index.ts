@@ -1,9 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
-import type { SyncBooks } from './types/SyncBooks';
-import type { SyncDevices } from './types/SyncDevices';
-import type { SyncSnapshot } from './types/SyncSnapshot';
 import type { BinderTree } from './types/BinderTree';
 import type { Collection } from './types/Collection';
 import type { CollectionSaved } from './types/CollectionSaved';
@@ -86,6 +83,12 @@ import type { CompileConfig } from './types/CompileConfig';
 import type { CompilePreset } from './types/CompilePreset';
 import type { CompileProgress } from './types/CompileProgress';
 import type { CompileResult } from './types/CompileResult';
+import type { PdfPreviewResult } from './types/PdfPreviewResult';
+import type { DocxReviewApplyRequest } from './types/DocxReviewApplyRequest';
+import type { DocxReviewApplyResult } from './types/DocxReviewApplyResult';
+import type { DocxReviewPlan } from './types/DocxReviewPlan';
+import type { WebCopyRequest } from './types/WebCopyRequest';
+import type { WebCopyResult } from './types/WebCopyResult';
 import type { AssetAdded } from './types/AssetAdded';
 import type { AssetInfo } from './types/AssetInfo';
 import type { ImportKind } from './types/ImportKind';
@@ -155,6 +158,7 @@ import type { AiCommandName } from './types/ai-commands';
 import type { StyleReadResult } from './types/StyleReadResult';
 import type { SyncCommandName } from './types/sync-commands';
 import type { PublishCommandName } from './types/publish-commands';
+import { redactArgs, redactError, redactResult, shouldRedactError } from './redact';
 import {
   ASSETS_CHANGED,
   CODEX_CHANGED,
@@ -171,7 +175,6 @@ import {
   REVISIONS_CHANGED,
   SKETCH_SAVED,
   SYNC_CONFLICT,
-  SYNC_STATUS,
   CONFLICT_ARRIVAL,
   TIMELINE_CHANGED,
   STYLE_CHANGED,
@@ -230,6 +233,21 @@ export type { CompileSuggestions } from './types/CompileSuggestions';
 export type { CompileScope } from './types/CompileScope';
 export type { CompileWarning } from './types/CompileWarning';
 export type { PageSize } from './types/PageSize';
+export type { InteriorPreset } from './types/InteriorPreset';
+export type { ChapterAlign } from './types/ChapterAlign';
+export type { ChapterStart } from './types/ChapterStart';
+export type { HeaderStyle } from './types/HeaderStyle';
+export type { PageNumberPos } from './types/PageNumberPos';
+export type { SceneBreakStyle } from './types/SceneBreakStyle';
+export type { PdfInterior } from './types/PdfInterior';
+export type { PdfPreviewResult };
+export type { WebCopyScope } from './types/WebCopyScope';
+export type { WebBreakStyle } from './types/WebBreakStyle';
+export type { WebCopyRequest, WebCopyResult };
+export type { DocxApplyMode } from './types/DocxApplyMode';
+export type { DocxChangeItem } from './types/DocxChangeItem';
+export type { DocxReviewScene } from './types/DocxReviewScene';
+export type { DocxReviewPlan, DocxReviewApplyRequest, DocxReviewApplyResult };
 export type { CompileConfig, CompilePreset, CompileProgress, CompileResult };
 export type { ImportIssue } from './types/ImportIssue';
 export type { ImportIssueKind } from './types/ImportIssueKind';
@@ -372,117 +390,11 @@ declare global {
 
 export const IPC_LOG_CAP = 500;
 
-const REDACTED = '[redacted]';
-const SYNC_PRIVATE_FIELDS = ['password', 'currentPassword', 'newPassword', 'recoveryKey', 'code', 'label', 'root', 'folder', 'path', 'archivePath', 'copyTitleSuffix', 'versionLabel'];
-const REDACTED_RESULT_CMDS = new Set([
-  'sync_kit',
-  'sync_passphrase',
-  'sync_most_synced',
-  'sync_history_list',
-  'sync_history_inspect',
-  'sync_history_compare',
-  'sync_history_restore_scene',
-]);
-
-const isQuoteCardCmd = (cmd: string) => cmd === 'quote_card_save' || cmd === 'quote_card_share';
-
-function redactQuoteCard(args: Record<string, unknown>): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...args };
-  if ('pngBase64' in next) next.pngBase64 = REDACTED;
-  if ('outPath' in next) next.outPath = REDACTED;
-  if ('fileName' in next) next.fileName = REDACTED;
-  return next;
-}
-
-const redact = (cmd: string, args?: Record<string, unknown>) => {
-  if (args && isQuoteCardCmd(cmd)) return redactQuoteCard(args);
-  let out = args && 'key' in args ? { ...args, key: REDACTED } : args;
-  if (out && cmd.startsWith('sync_')) {
-    const next: Record<string, unknown> = { ...out };
-    for (const field of SYNC_PRIVATE_FIELDS) {
-      if (field in next) next[field] = REDACTED;
-    }
-    if (typeof next.login === 'string') next.login = REDACTED;
-    else if (next.login != null && typeof next.login === 'object')
-      next.login = { ...next.login, value: REDACTED };
-    if (cmd === 'sync_answer' && next.id && typeof next.id === 'object' && 'key' in next.id) {
-      next.id = { ...next.id, key: REDACTED };
-    }
-    out = next;
-  }
-  return out;
-};
-
-function redactConflict(conflict: ConflictInfo): ConflictInfo {
-  return conflict.source === 'kalem-sync'
-    ? { ...conflict, path: REDACTED, title: REDACTED }
-    : conflict;
-}
-
-function redactError(error: unknown): unknown {
-  if (error == null) return error;
-  if (typeof error === 'object' && 'kind' in error) return { kind: error.kind, message: REDACTED };
-  return REDACTED;
-}
-
-function redactResult(cmd: string, result: unknown): unknown {
-  if (REDACTED_RESULT_CMDS.has(cmd) || isQuoteCardCmd(cmd)) return REDACTED;
-  if (!result) return result;
-  if (cmd === 'sync_books') {
-    const reply = result as SyncBooks;
-    return reply.kind === 'listed' ? {
-      ...reply,
-      books: reply.books.map((book) => ({
-        ...book,
-        title: book.title === null ? null : REDACTED,
-        here: book.here === null ? null : REDACTED,
-      })),
-    } : reply;
-  }
-  if (cmd === 'sync_devices') {
-    const reply = result as SyncDevices;
-    return reply.kind === 'listed' ? {
-      ...reply,
-      devices: reply.devices.map((device) => ({ ...device, label: device.label === null ? null : REDACTED })),
-    } : reply;
-  }
-  if (cmd === SYNC_CONFLICT) return (result as ConflictInfo[]).map(redactConflict);
-  if (cmd === CONFLICT_ARRIVAL) {
-    const arrival = result as ConflictArrival;
-    return {
-      ...arrival,
-      list: { ...arrival.list, conflicts: arrival.list.conflicts.map(redactConflict) },
-      fresh: arrival.fresh.map(redactConflict),
-    };
-  }
-  if (cmd !== 'sync_status' && cmd !== SYNC_STATUS) return result;
-  const snapshot = result as SyncSnapshot;
-  const { ask, book, enable, fetch } = snapshot;
-  return {
-    ...snapshot,
-    ask: ask?.kind === 'remote_missing' || ask?.kind === 'older_copy' ? { ...ask, id: { kind: ask.id.kind }, name: null }
-      : ask?.kind === 'bulk_delete' ? { ...ask, titles: [] }
-      : ask?.kind === 'join_existing' ? { ...ask, title: REDACTED }
-      : ask,
-    book: book && {
-      ...book,
-      key_notices: book.key_notices.map((notice) => ({ ...notice, name: null, node_id: null })),
-      round_notices: book.round_notices.map((notice) => ({ ...notice, text: REDACTED })),
-    },
-    enable: enable.kind === 'failed' ? { ...enable, error: redactError(enable.error) } : enable,
-    fetch: fetch.kind === 'idle' ? fetch : {
-      ...fetch,
-      root: REDACTED,
-      ...(fetch.kind === 'failed' && { error: redactError(fetch.error) }),
-    },
-  };
-}
-
 function logIpc(entry: IpcLogEntry): void {
   if (!import.meta.env.DEV && import.meta.env.MODE !== 'mock') return;
-  entry.args = redact(entry.cmd, entry.args as Record<string, unknown> | undefined);
+  entry.args = redactArgs(entry.cmd, entry.args as Record<string, unknown> | undefined);
   entry.result = redactResult(entry.cmd, entry.result);
-  if ((entry.cmd.startsWith('sync_') || isQuoteCardCmd(entry.cmd)) && entry.error !== undefined) entry.error = redactError(entry.error);
+  if (shouldRedactError(entry.cmd) && entry.error !== undefined) entry.error = redactError(entry.error);
   const log = (window.__kalemIpcLog ??= []);
   log.push(entry);
   if (log.length > IPC_LOG_CAP) log.splice(0, log.length - IPC_LOG_CAP);
@@ -625,6 +537,17 @@ export const ipc = {
   compileConfigSet: (config: CompileConfig) => call<CompileConfig>('compile_config_set', { config }),
   compile: (preset: CompilePreset, path: string) => call<CompileResult>('compile', { preset, path }),
   compileReveal: (path: string) => call<null>('compile_reveal', { path }),
+  compilePdfPreview: (preset: CompilePreset, maxPages?: number | null) =>
+    call<PdfPreviewResult>('compile_pdf_preview', {
+      preset,
+      ...(maxPages != null ? { maxPages } : {}),
+    }),
+  docxReviewInspect: (path: string) => call<DocxReviewPlan>('docx_review_inspect', { path }),
+  docxReviewApply: (req: DocxReviewApplyRequest) =>
+    call<DocxReviewApplyResult>('docx_review_apply', { req }),
+  docxReviewDiscard: (reviewToken: string) =>
+    call<null>('docx_review_discard', { reviewToken }),
+  webCopyRender: (req: WebCopyRequest) => call<WebCopyResult>('web_copy_render', { req }),
 
   assetsList: () => call<AssetInfo[]>('assets_list'),
   assetAdd: (name: string, data: string) => call<AssetAdded>('asset_add', { name, data }),

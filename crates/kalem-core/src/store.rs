@@ -276,6 +276,8 @@ impl DocStore {
         } else {
             meta.doc_type = None;
             meta.comic = None;
+            meta.author_note_before = None;
+            meta.author_note_after = None;
         }
         Ok(meta)
     }
@@ -325,6 +327,10 @@ impl DocStore {
             NodeKind::Doc => front.comic_meta(),
             NodeKind::Folder => None,
         };
+        let (author_note_before, author_note_after) = match n.kind() {
+            NodeKind::Doc => (front.author_note_before(), front.author_note_after()),
+            NodeKind::Folder => (None, None),
+        };
         BinderNode {
             id: n.id.clone(),
             kind: n.kind(),
@@ -340,6 +346,8 @@ impl DocStore {
             doc_type,
             compile: front.extra.get("compile").and_then(|v| v.as_bool()) != Some(false),
             comic,
+            author_note_before,
+            author_note_after,
             children,
         }
     }

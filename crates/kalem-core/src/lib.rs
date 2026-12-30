@@ -16,6 +16,7 @@ pub mod import;
 pub mod lifecycle;
 pub mod model;
 pub mod names;
+pub mod ooxml;
 pub mod packs;
 #[cfg(target_os = "android")]
 pub mod platform;
@@ -27,6 +28,7 @@ pub mod report;
 pub mod research;
 pub mod revision;
 pub mod safe_io;
+mod safe_io_ident;
 pub mod search;
 pub mod shown;
 pub mod stats;

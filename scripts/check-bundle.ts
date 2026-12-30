@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
 export const STARTUP_LAST = {
-  name: '0.2.0 Batch 1b+1c: Keep Beside (pane + readonlyMarkdown lazy) & Craft Lenses (popover + engine + data lazy), style.yaml store, bilingual strings',
-  bytes: 1_437_971,
+  name: '0.2.0 Batch 2+3: Synced History + DOCX Import/Review + Web Copy + Book Studio (all 3 modals + pdf.js lazy; bilingual EN/ID strings, Help entries, AuthorNotesSection, redact.ts)',
+  bytes: 1_468_246,
 } as const;
 export const STARTUP_JUMP = 16_384;
 export const PLAIN_STARTUP_BEFORE_M9B = 1_064_846;
@@ -33,6 +33,9 @@ export const SCENE_FIND_MARKER = 'data-testid="scene-find-bar"';
 export const KEEP_BESIDE_MARKER = 'data-testid="keep-beside-pane"';
 export const LENS_POPOVER_MARKER = 'data-testid="lens-popover"';
 export const ONLINE_HISTORY_MARKER = 'data-testid="online-history-tab"';
+export const DOCX_REVIEW_MARKER = 'data-testid="docx-review-sheet"';
+export const WEB_COPY_MARKER = 'data-testid="web-copy-modal"';
+export const BOOK_STUDIO_MARKER = 'data-testid="book-studio-modal"';
 export const LAZY_VIEWS = [
   ['Research view', RESEARCH_MARKER],
   ['Plot view', PLOT_MARKER],
@@ -56,6 +59,9 @@ export const LAZY_VIEWS = [
   ['Keep beside pane', KEEP_BESIDE_MARKER],
   ['Lens popover', LENS_POPOVER_MARKER],
   ['Online history tab', ONLINE_HISTORY_MARKER],
+  ['DOCX review sheet', DOCX_REVIEW_MARKER],
+  ['Web copy modal', WEB_COPY_MARKER],
+  ['Book studio modal', BOOK_STUDIO_MARKER],
 ] as const;
 
 function walk(dir: string): string[] {
@@ -240,6 +246,9 @@ const LAZY: Record<string, string> = {
   'assets/KeepBesidePane-lmn456.js': `const t = '<aside ${KEEP_BESIDE_MARKER}>';`,
   'assets/LensPopover-opq789.js': `const t = '<div ${LENS_POPOVER_MARKER}>';`,
   'assets/OnlineHistoryTab-rst012.js': `const t = '<div ${ONLINE_HISTORY_MARKER}>';`,
+  'assets/DocxReviewSheet-uvw345.js': `const t = '<div ${DOCX_REVIEW_MARKER}>';`,
+  'assets/WebCopyModal-xyz678.js': `const t = '<div ${WEB_COPY_MARKER}>';`,
+  'assets/BookStudioModal-abc901.js': `const t = '<div ${BOOK_STUDIO_MARKER}>';`,
 };
 const SHARED = 'assets/i18n-shared1.js';
 

@@ -8,6 +8,7 @@
   import { collections } from '../../stores/collections.svelte';
   import { BUNDLED_FONT, compile, countText, folderOptions, FORMAT_LABEL, FORMATS, scopeOf, scopeValue, USES } from '../../stores/compile.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
+  import { editorialModals } from '../../stores/editorialModals.svelte';
   import { project } from '../../stores/project.svelte';
   import { ui } from '../../stores/ui.svelte';
   import { storyboardStore } from '../../storyboard/store.svelte';
@@ -51,12 +52,34 @@
     };
   });
 
-  const PAGES: [PageSize, MessageKey][] = [
+  const DOCX_PAGES: [PageSize, MessageKey][] = [
     ['a5', 'compile.pageA5'],
     ['a4', 'compile.pageA4'],
     ['letter', 'compile.pageLetter'],
     ['trade', 'compile.pageTrade'],
   ];
+  const PDF_PAGES: [PageSize, MessageKey][] = [
+    ['a5', 'compile.pageA5'],
+    ['trade', 'compile.pageTrade'],
+    ['kdp_5x8', 'compile.pageKdp5x8'],
+    ['kdp_525x8', 'compile.pageKdp525x8'],
+    ['kdp_55x85', 'compile.pageKdp55x85'],
+    ['id_13x19', 'compile.pageId13x19'],
+    ['id_14x20', 'compile.pageId14x20'],
+    ['a4', 'compile.pageA4'],
+    ['letter', 'compile.pageLetter'],
+  ];
+  const PAGE_LABEL: Record<PageSize, MessageKey> = {
+    a5: 'compile.pageA5',
+    a4: 'compile.pageA4',
+    letter: 'compile.pageLetter',
+    trade: 'compile.pageTrade',
+    kdp_5x8: 'compile.pageKdp5x8',
+    kdp_525x8: 'compile.pageKdp525x8',
+    kdp_55x85: 'compile.pageKdp55x85',
+    id_13x19: 'compile.pageId13x19',
+    id_14x20: 'compile.pageId14x20',
+  };
   const PARAGRAPHS: [CompileParagraphs, MessageKey][] = [
     ['book', 'compile.paragraphsBook'],
     ['spaced', 'compile.paragraphsSpaced'],
@@ -64,6 +87,16 @@
 
   const preset = $derived(compile.preset);
   const format = $derived(compile.format);
+  const pageOptions = $derived((format === 'pdf' ? PDF_PAGES : DOCX_PAGES).map(([value, key]) => ({ value, label: t(key) })));
+  const studioActive = $derived(format === 'pdf' && !!preset?.interior);
+
+  async function resetSimpleLayout(): Promise<void> {
+    if (!preset || !preset.interior) return;
+    const next = { ...$state.snapshot(preset) };
+    delete next.interior;
+    const ok = await compile.savePdfPreset(next);
+    if (!ok) ui.toast(t('bookStudio.saveError'), 'error');
+  }
   const suggestionOptions = $derived<SelectOption[]>([
     { value: 'accept', label: t('compile.suggestionsAccept') },
     { value: 'reject', label: t('compile.suggestionsReject') },
@@ -165,7 +198,7 @@
   }
 
   function onWindowKey(e: KeyboardEvent) {
-    if (!open || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    if (!open || editorialModals.bookStudioOpen || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
     if (sheet?.contains(document.activeElement)) return;
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -176,7 +209,7 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.isComposing || e.keyCode === 229) return;
+    if (editorialModals.bookStudioOpen || e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -236,6 +269,7 @@
     aria-labelledby="{uid}-title"
     tabindex="-1"
     data-testid="compile-sheet"
+    inert={editorialModals.bookStudioOpen}
     bind:this={sheet}
     {onkeydown}
   >
@@ -346,51 +380,91 @@
             {/each}
           </div>
         </fieldset>
-        {#if USES.page(format)}
-          <div class="field">
-            <label for="{uid}-page" id="{uid}-page-l">{t('compile.page')}</label>
-            <Select
-              id="{uid}-page"
-              testid="compile-page"
-              labelledby="{uid}-page-l"
-              disabled={compile.running}
-              value={preset.page}
-              options={PAGES.map(([value, key]) => ({ value, label: t(key) }))}
-              onchange={(v) => compile.update({ page: v as PageSize })}
-            />
+        {#if studioActive && preset.interior}
+          <div class="studio-card" data-testid="compile-studio-summary">
+            <div class="studio-copy">
+              <strong>{t('bookStudio.summaryTitle')}</strong>
+              <span>{t(`bookStudio.preset.${preset.interior.preset}` as MessageKey)} · {t(PAGE_LABEL[preset.page])}</span>
+            </div>
+            <div class="studio-actions">
+              {#if !isMobileOs()}
+                <button type="button" class="quiet-button" data-testid="compile-book-studio-open" onclick={() => editorialModals.openBookStudio()}>
+                  {t('bookStudio.edit')}
+                </button>
+              {/if}
+              <button type="button" class="quiet-button" data-testid="compile-studio-reset" onclick={() => void resetSimpleLayout()}>
+                {t('bookStudio.useSimple')}
+              </button>
+            </div>
           </div>
-        {/if}
-        {#if USES.font(format)}
-          <div class="field">
-            <label for="{uid}-font" id="{uid}-font-l">{t('compile.font')}</label>
-            <Select
-              id="{uid}-font"
-              testid="compile-font"
-              labelledby="{uid}-font-l"
-              describedby={fonts.missing ? `${uid}-font-fallback` : undefined}
-              disabled={compile.running}
-              value={preset.font}
-              options={fonts.list.map((family) => ({ value: family, label: family === fonts.missing ? t('compile.fontNotInstalled', { font: family }) : family }))}
-              onchange={(v) => compile.update({ font: v })}
-            />
-            {#if fonts.missing}
-              <p class="field-note" id="{uid}-font-fallback" data-testid="compile-font-fallback">
-                {t('compile.fontFallback', { font: fonts.missing })}
-              </p>
+        {:else}
+          {#if format === 'pdf' && !isMobileOs()}
+            <div class="studio-launch">
+              <button type="button" class="quiet-button" data-testid="compile-book-studio-open" onclick={() => editorialModals.openBookStudio()}>
+                {t('bookStudio.openButton')}
+              </button>
+            </div>
+          {/if}
+          {#if USES.page(format)}
+            <div class="field">
+              <label for="{uid}-page" id="{uid}-page-l">{t('compile.page')}</label>
+              <Select
+                id="{uid}-page"
+                testid="compile-page"
+                labelledby="{uid}-page-l"
+                disabled={compile.running}
+                value={preset.page}
+                options={pageOptions}
+                onchange={(v) => compile.update({ page: v as PageSize })}
+              />
+            </div>
+          {/if}
+          {#if USES.font(format)}
+            <div class="field">
+              <label for="{uid}-font" id="{uid}-font-l">{t('compile.font')}</label>
+              <Select
+                id="{uid}-font"
+                testid="compile-font"
+                labelledby="{uid}-font-l"
+                describedby={fonts.missing ? `${uid}-font-fallback` : undefined}
+                disabled={compile.running}
+                value={preset.font}
+                options={fonts.list.map((family) => ({ value: family, label: family === fonts.missing ? t('compile.fontNotInstalled', { font: family }) : family }))}
+                onchange={(v) => compile.update({ font: v })}
+              />
+              {#if fonts.missing}
+                <p class="field-note" id="{uid}-font-fallback" data-testid="compile-font-fallback">
+                  {t('compile.fontFallback', { font: fonts.missing })}
+                </p>
+              {/if}
+            </div>
+          {/if}
+          {#if USES.heads(format)}
+            <div class="choices row checks" class:has-note={format === 'docx'}>
+              <label class="choice check">
+                <input type="checkbox" data-testid="compile-running-heads" checked={preset.running_heads} onchange={(e) => compile.update({ running_heads: e.currentTarget.checked })} />
+                {t('compile.runningHeads')}
+              </label>
+              <label class="choice check">
+                <input type="checkbox" data-testid="compile-page-numbers" checked={preset.page_numbers} onchange={(e) => compile.update({ page_numbers: e.currentTarget.checked })} />
+                {t('compile.pageNumbers')}
+              </label>
+              {#if format === 'docx'}
+                <label class="choice check">
+                  <input
+                    type="checkbox"
+                    data-testid="compile-docx-anchors"
+                    checked={preset.scene_anchors !== false}
+                    onchange={(e) => compile.update({ scene_anchors: e.currentTarget.checked ? undefined : false })}
+                  />
+                  {t('compile.docxAnchors')}
+                </label>
+              {/if}
+            </div>
+            {#if format === 'docx'}
+              <p class="field-note docx-anchor-note">{t('compile.docxAnchorsHint')}</p>
             {/if}
-          </div>
-        {/if}
-        {#if USES.heads(format)}
-          <div class="choices row checks">
-            <label class="choice check">
-              <input type="checkbox" data-testid="compile-running-heads" checked={preset.running_heads} onchange={(e) => compile.update({ running_heads: e.currentTarget.checked })} />
-              {t('compile.runningHeads')}
-            </label>
-            <label class="choice check">
-              <input type="checkbox" data-testid="compile-page-numbers" checked={preset.page_numbers} onchange={(e) => compile.update({ page_numbers: e.currentTarget.checked })} />
-              {t('compile.pageNumbers')}
-            </label>
-          </div>
+          {/if}
         {/if}
         <div class="field">
           <label for="{uid}-suggestions" id="{uid}-suggestions-l">{t('compile.suggestions')}</label>
@@ -464,19 +538,34 @@
       {#if compile.nothing && !compile.running}
         <p class="note" id="{uid}-nothing" data-testid="compile-nothing">{t(comicOnly ? 'compile.comicOnlyNote' : 'compile.nothing')}</p>
       {/if}
-      <button
-        class="btn-action run"
-        data-testid="compile-run"
-        disabled={compile.running || compile.coverBusy || !preset || compile.nothing || (USES.cover(format) && compile.seriesNumberInvalid)}
-        aria-describedby={[
-          compile.nothing ? `${uid}-nothing` : null,
-          compile.error ? `${uid}-error` : null,
-          USES.cover(format) && compile.seriesNumberInvalid ? `${uid}-series-num-err` : null,
-        ]
-          .filter(Boolean)
-          .join(' ') || undefined}
-        onclick={() => void compile.run()}>{t('compile.run')}</button
-      >
+      <div class="foot-actions">
+        {#if !comicOnly && !compile.running && !isMobileOs()}
+          <div class="quick-tools">
+            {#if format === 'docx'}
+              <button type="button" class="quiet-button" data-testid="compile-docx-review" onclick={() => { onclose(); editorialModals.openDocxReview(); }}>
+                {t('docxReview.openAction')}
+              </button>
+            {:else if format === 'html' && binder.tree}
+              <button type="button" class="quiet-button" data-testid="compile-web-copy" onclick={() => { onclose(); editorialModals.openWebCopy({ kind: 'folder', id: binder.tree!.manuscript.id }); }}>
+                {t('webCopy.openAction')}
+              </button>
+            {/if}
+          </div>
+        {/if}
+        <button
+          class="btn-action run"
+          data-testid="compile-run"
+          disabled={compile.running || compile.coverBusy || !preset || compile.nothing || (USES.cover(format) && compile.seriesNumberInvalid)}
+          aria-describedby={[
+            compile.nothing ? `${uid}-nothing` : null,
+            compile.error ? `${uid}-error` : null,
+            USES.cover(format) && compile.seriesNumberInvalid ? `${uid}-series-num-err` : null,
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined}
+          onclick={() => void compile.run()}>{t('compile.run')}</button
+        >
+      </div>
     </footer>
   </div>
 {/if}
@@ -533,7 +622,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 0 22px 16px;
+    padding: 0 22px 8px;
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
   }
@@ -572,7 +661,7 @@
     border: 0;
     border-top: 1px solid var(--line-soft);
     margin: 0;
-    padding: 12px 0 2px;
+    padding: 8px 0 2px;
     min-width: 0;
   }
   .group.first {
@@ -580,13 +669,13 @@
   }
   .group h3,
   legend.caps {
-    margin: 0 0 9px;
+    margin: 0 0 7px;
     padding: 0;
     font-weight: 400;
   }
   fieldset {
     border: 0;
-    margin: 0 0 10px;
+    margin: 0 0 8px;
     padding: 0;
     min-width: 0;
   }
@@ -639,7 +728,10 @@
     column-gap: 22px;
   }
   .choices.checks {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
+  }
+  .choices.checks.has-note {
+    margin-bottom: 3px;
   }
   .choices.checks .choice.check {
     margin-bottom: 0;
@@ -700,13 +792,18 @@
   .field {
     display: flex;
     flex-direction: column;
-    margin: 0 0 10px;
+    margin: 0 0 8px;
   }
   .field-note {
     margin: 5px 0 0;
     font-size: 12.5px;
     line-height: 1.45;
     color: var(--ink-2);
+  }
+  .docx-anchor-note {
+    margin: 0 0 6px;
+    font-size: 11.5px;
+    line-height: 1.3;
   }
   .text {
     width: 100%;
@@ -853,6 +950,46 @@
   .comic-btn:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
+  }
+  .studio-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    margin: 8px 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-btn);
+    background: var(--bg-raise);
+  }
+  .studio-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .studio-copy strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .studio-actions,
+  .studio-launch,
+  .foot-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+  .quick-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-right: auto;
+  }
+  .studio-launch {
+    margin: 6px 0 4px;
   }
   @keyframes writing-slide {
     from {

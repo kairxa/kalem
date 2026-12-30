@@ -57,7 +57,7 @@ export interface ScopeCount {
   excluded: number;
 }
 
-export function findBinderNode(node: BinderNode, id: string): BinderNode | null {
+function findBinderNode(node: BinderNode, id: string): BinderNode | null {
   if (node.id === id) return node;
   for (const c of node.children) {
     const hit = findBinderNode(c, id);
@@ -151,6 +151,33 @@ export function countText(c: ScopeCount): string {
   return c.excluded ? `${docs} · ${t('compile.scopeExcluded', { count: c.excluded })}` : docs;
 }
 
+export function scopeNameOf(
+  scope: CompileScope,
+  tree: BinderTree | null,
+  collectionsList: readonly { id: string; name: string }[],
+): string | null {
+  if (scope.kind === 'manuscript') return null;
+  if (scope.kind === 'folder') {
+    const node = tree ? findBinderNode(tree.manuscript, scope.id) : null;
+    return node && node.kind === 'folder' ? node.title : null;
+  }
+  return collectionsList.find((c) => c.id === scope.id)?.name ?? null;
+}
+
+export function scopeExistsIn(
+  scope: CompileScope,
+  tree: BinderTree | null,
+  collectionIds: readonly string[] | null,
+): boolean {
+  if (scope.kind === 'manuscript') return true;
+  if (scope.kind === 'folder') {
+    if (!tree) return true;
+    const node = findBinderNode(tree.manuscript, scope.id);
+    return !!node && node.kind === 'folder';
+  }
+  return !collectionIds || collectionIds.includes(scope.id);
+}
+
 export function warningText(w: CompileWarning): string {
   switch (w.kind) {
     case 'font_missing':
@@ -161,6 +188,12 @@ export function warningText(w: CompileWarning): string {
       return t('compile.warnComments', { count: w.count });
     case 'glyphs_missing':
       return t('compile.warnGlyphsMissing', { script: w.script });
+    case 'gutter_narrow':
+      return t('compile.warnGutterNarrow', {
+        inside: w.inside_mm,
+        recommended: w.recommended_mm,
+        pages: w.pages,
+      });
   }
 }
 
@@ -213,9 +246,11 @@ export function sameConfig(a: unknown, b: unknown): boolean {
     const ba = b as unknown[];
     return a.length === ba.length && a.every((v, i) => sameConfig(v, ba[i]));
   }
-  const ka = Object.keys(a);
-  const kb = Object.keys(b);
-  return ka.length === kb.length && ka.every((k) => sameConfig((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+  const ra = a as Record<string, unknown>;
+  const rb = b as Record<string, unknown>;
+  const ka = Object.keys(ra).filter((k) => ra[k] !== undefined);
+  const kb = Object.keys(rb).filter((k) => rb[k] !== undefined);
+  return ka.length === kb.length && ka.every((k) => sameConfig(ra[k], rb[k]));
 }
 
 export function attachEpubFields(

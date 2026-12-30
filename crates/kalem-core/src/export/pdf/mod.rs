@@ -17,6 +17,12 @@ use crate::model::{CompileParagraphs, CompilePreset, CompileWarning, PageSize};
 use crate::{Error, Result};
 
 pub mod comic;
+pub mod studio;
+
+pub use studio::{
+    MAX_PREVIEW_BODY_BYTES, MAX_PREVIEW_SCENES, preset_defaults, render_preview_pdf,
+    render_preview_pdf_cancellable, validate_interior,
+};
 
 pub const TEMPLATE: &str = include_str!("template.typ");
 
@@ -105,6 +111,9 @@ pub fn render(
     preset: &CompilePreset,
     fonts: &FontStore,
 ) -> Result<(Vec<u8>, u32, Vec<CompileWarning>)> {
+    if let Some(ref interior) = preset.interior {
+        return studio::render_studio(book, preset, interior, fonts);
+    }
     let (doc, warnings) = layout(book, preset, fonts)?;
     let (pdf, pages) = export_paged_pdf(&doc, &format!("kalem-{}", book.id))?;
     Ok((pdf, pages, warnings))
@@ -150,6 +159,11 @@ pub fn page_mm(page: PageSize) -> (f64, f64) {
         PageSize::A4 => (210.0, 297.0),
         PageSize::Letter => (215.9, 279.4),
         PageSize::Trade => (152.4, 228.6),
+        PageSize::Kdp5x8 => (127.0, 203.2),
+        PageSize::Kdp525x8 => (133.35, 203.2),
+        PageSize::Kdp55x85 => (139.7, 215.9),
+        PageSize::Id13x19 => (130.0, 190.0),
+        PageSize::Id14x20 => (140.0, 200.0),
     }
 }
 
@@ -170,6 +184,8 @@ fn margins_mm(page: PageSize) -> (f64, f64, f64) {
         PageSize::A4 => (25.0, 27.0, 25.0),
         PageSize::Letter => (25.4, 27.0, 25.4),
         PageSize::Trade => (19.0, 21.0, 17.0),
+        PageSize::Kdp5x8 | PageSize::Kdp525x8 | PageSize::Id13x19 => (17.0, 19.0, 15.0),
+        PageSize::Kdp55x85 | PageSize::Id14x20 => (18.0, 20.0, 16.0),
     }
 }
 
@@ -213,7 +229,7 @@ pub fn book_json(book: &Book, preset: &CompilePreset, font: &str, fonts: &FontSt
         "width": width, "height": height, "top": top, "bottom": bottom, "x": x,
         "font": font,
         "mono": mono,
-        "size": if matches!(preset.page, PageSize::A5 | PageSize::Trade) { 10.5 } else { 11.5 },
+        "size": if matches!(preset.page, PageSize::A4 | PageSize::Letter) { 11.5 } else { 10.5 },
         "lang": lang,
         "book": preset.paragraphs == CompileParagraphs::Book,
         "running_heads": preset.running_heads,
