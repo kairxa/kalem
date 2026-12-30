@@ -41,6 +41,10 @@ const GOOD = {
   'assets/PublishCompileCard-t.js': '<section data-testid="publish-compile-card">',
   'assets/QuickSwitcher-u.js': '<div data-testid="quick-switcher">',
   'assets/QuoteCardModal-v.js': '<div data-testid="quote-card-modal">',
+  'assets/SceneFindBar-w.js': '<div data-testid="scene-find-bar">',
+  'assets/KeepBesidePane-x.js': '<aside data-testid="keep-beside-pane">',
+  'assets/LensPopover-y.js': '<div data-testid="lens-popover">',
+  'assets/OnlineHistoryTab-z.js': '<div data-testid="online-history-tab">',
   'assets/pdf.worker.min-d.mjs': 'x',
   'pdfjs/standard_fonts/LiberationSans-Regular.ttf': 'f',
 };

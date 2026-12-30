@@ -1,4 +1,12 @@
 mod changes;
+#[cfg(feature = "sync")]
+mod online;
+pub(super) use changes::all_docs;
+#[cfg(feature = "sync")]
+pub use online::{
+    ArchiveEntrySummary, MAX_ONLINE_TEXT_BYTES, MAX_SNAPSHOT_OMITTED, OnlineCompareInput,
+    OnlineRestoreInput,
+};
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -20,8 +28,7 @@ use crate::model::{
     HistoryStatus, HistoryTrouble, NodeKind, RestoreResult, StatsSeries, Version, VersionDoc,
     VersionKind,
 };
-use crate::stats::{self, Clock, STATS_DIR};
-use crate::store::{DocStore, NodeData};
+use crate::stats::{Clock, STATS_DIR};
 use crate::watch::{CoreEvent, EventSink};
 use crate::{Error, Result, log};
 
@@ -211,36 +218,6 @@ fn version_of(store: &mut Store, id: Oid) -> Result<Version> {
         absent: false,
         origin: info.origin,
     })
-}
-
-pub(super) fn binder_docs(store: &DocStore) -> Vec<String> {
-    fn walk(store: &DocStore, id: &str, out: &mut Vec<String>) {
-        let Some(n) = store.nodes.get(id) else { return };
-        match n.data {
-            NodeData::Doc(_) => out.push(n.id.clone()),
-            NodeData::Folder { .. } => n.children.iter().for_each(|c| walk(store, c, out)),
-        }
-    }
-    let mut out = Vec::new();
-    walk(store, &store.manuscript, &mut out);
-    for t in &store.trash {
-        walk(store, t, &mut out);
-    }
-    out
-}
-
-pub(super) fn all_docs(store: &DocStore) -> Vec<String> {
-    let mut ids = binder_docs(store);
-    let listed: HashSet<String> = ids.iter().cloned().collect();
-    let mut others: Vec<String> = store
-        .nodes
-        .values()
-        .filter(|n| n.doc().is_ok() && !listed.contains(&n.id))
-        .map(|n| n.id.clone())
-        .collect();
-    others.sort();
-    ids.extend(others);
-    ids
 }
 
 impl Shared {
@@ -1099,28 +1076,6 @@ impl Shared {
             }
         }
         Ok((changed, restored_sketches, assets_changed))
-    }
-
-    pub fn stats_series(&self, days: u32) -> Result<StatsSeries> {
-        if !(1..=366).contains(&days) {
-            return Err(Error::Invalid(format!("days must be 1–366, not {days}")));
-        }
-        let g = self.inner();
-        let mut csvs = Vec::new();
-        let mut devices = HashSet::new();
-        if g.disk.stat(STATS_DIR)?.is_some() {
-            for e in g.disk.list(STATS_DIR)? {
-                if let Some(device) = stats::csv_device(&e.name).filter(|_| !e.is_dir) {
-                    devices.insert(device.to_string());
-                    let raw = g.disk.read(&format!("{STATS_DIR}/{}", e.name))?;
-                    csvs.push(String::from_utf8_lossy(&raw).into_owned());
-                }
-            }
-        }
-        let now = (g.clock)();
-        let mut series = stats::series(&csvs, &g.session.pending_rows(), now, days);
-        series.devices = devices.len() as u32;
-        Ok(series)
     }
 }
 

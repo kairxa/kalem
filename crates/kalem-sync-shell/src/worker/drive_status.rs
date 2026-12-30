@@ -72,6 +72,7 @@ impl Worker {
             *published = driven;
         }
         drop(published);
+        self.sync_active_bindings();
         if next != self.published {
             let book_reply = next.enable_done != self.published.enable_done;
             *lock(&self.out) = next.clone();

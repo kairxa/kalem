@@ -1,8 +1,39 @@
 use super::*;
 
+#[derive(Clone)]
+pub(crate) struct BrowseOpts {
+    pub(crate) cancel: crate::http::CancelFlag,
+    pub(crate) max_body: usize,
+}
+
 thread_local! {
     static HISTORY_REPLY: std::cell::Cell<Option<HistoryReply>> =
         const { std::cell::Cell::new(None) };
+    static BROWSE_OPTS: std::cell::RefCell<Option<BrowseOpts>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+pub(crate) fn current_browse_opts() -> Option<BrowseOpts> {
+    BROWSE_OPTS.with(|cell| cell.borrow().clone())
+}
+
+struct BrowseOptsGuard(Option<BrowseOpts>);
+
+impl Drop for BrowseOptsGuard {
+    fn drop(&mut self) {
+        let prev = self.0.take();
+        BROWSE_OPTS.with(|cell| *cell.borrow_mut() = prev);
+    }
+}
+
+pub(crate) fn with_browse_opts<T>(
+    cancel: crate::http::CancelFlag,
+    max_body: usize,
+    exec: impl FnOnce() -> T,
+) -> T {
+    let prev = BROWSE_OPTS.with(|cell| cell.borrow_mut().replace(BrowseOpts { cancel, max_body }));
+    let _guard = BrowseOptsGuard(prev);
+    exec()
 }
 
 #[derive(Clone, Copy, Default)]
@@ -530,6 +561,7 @@ impl HostedRemote {
                     note_history_reply(None, fail.answered);
                     match (fail.error, fail.answered) {
                         (SendError::Cancelled, _) => Fault::Cancelled,
+                        (SendError::TooLarge, _) => Fault::BrowseTooLarge,
                         (_, true) => Fault::UnusableResponse,
                         (_, false) => Fault::Lost,
                     }

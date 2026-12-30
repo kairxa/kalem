@@ -1,3 +1,4 @@
+import type { DiffGranularity } from './types/DiffGranularity';
 import type { RootWarning } from './types/RootWarning';
 import { call, on } from './index';
 import { SYNC_STATUS } from './types/events';
@@ -36,6 +37,11 @@ import type { SyncSizes } from './types/SyncSizes';
 import type { SyncMostSynced } from './types/SyncMostSynced';
 import type { SyncSnapshot } from './types/SyncSnapshot';
 import type { SyncStrength } from './types/SyncStrength';
+import type { SyncOnlineHistoryCompareResult } from './types/SyncOnlineHistoryCompareResult';
+import type { SyncOnlineHistoryListResult } from './types/SyncOnlineHistoryListResult';
+import type { SyncOnlineHistoryRestoreResult } from './types/SyncOnlineHistoryRestoreResult';
+import type { SyncOnlineHistorySnapshotResult } from './types/SyncOnlineHistorySnapshotResult';
+import type { SyncOnlineRestoreMode } from './types/SyncOnlineRestoreMode';
 
 const changes = new Set<() => void>();
 const transitions = new Set<() => void>();
@@ -119,6 +125,64 @@ export const sync = {
   syncSizes: (bindingNonce?: string) => call<SyncSizes>('sync_sizes', bindingNonce === undefined ? {} : { bindingNonce }),
   syncMostSynced: (bindingNonce?: string) => call<SyncMostSynced>('sync_most_synced', bindingNonce === undefined ? {} : { bindingNonce }),
   syncReportContext: () => call<SyncReportContext>('sync_report_context'),
+  syncHistoryList: (
+    bindingNonce: string,
+    cursor?: string | null,
+    limit?: number,
+    device?: string | null,
+  ) =>
+    call<SyncOnlineHistoryListResult>('sync_history_list', {
+      bindingNonce,
+      ...(cursor == null ? {} : { cursor }),
+      ...(limit === undefined ? {} : { limit }),
+      ...(device == null ? {} : { device }),
+    }),
+  syncHistoryInspect: (bindingNonce: string, device: string, counter: number) =>
+    call<SyncOnlineHistorySnapshotResult>('sync_history_inspect', { bindingNonce, device, counter }),
+  syncHistoryCompare: (
+    bindingNonce: string,
+    device: string,
+    counter: number,
+    archivePath: string,
+    granularity: DiffGranularity,
+  ) =>
+    call<SyncOnlineHistoryCompareResult>('sync_history_compare', {
+      bindingNonce,
+      device,
+      counter,
+      archivePath,
+      granularity,
+    }),
+  syncHistoryRestoreScene: (
+    bindingNonce: string,
+    expectedInstance: string,
+    device: string,
+    counter: number,
+    archivePath: string,
+    mode: SyncOnlineRestoreMode,
+    expectedBlobId: string,
+    expectedSnapshotFingerprint: string,
+    copyTitleSuffix: string,
+    versionLabel: string,
+    targetDocId?: string | null,
+    expectedLiveHash?: string | null,
+    allowWithoutCheckpoint?: boolean,
+  ) =>
+    call<SyncOnlineHistoryRestoreResult>('sync_history_restore_scene', {
+      bindingNonce,
+      expectedInstance,
+      device,
+      counter,
+      archivePath,
+      mode,
+      expectedBlobId,
+      expectedSnapshotFingerprint,
+      copyTitleSuffix,
+      versionLabel,
+      ...(targetDocId ? { targetDocId } : {}),
+      ...(expectedLiveHash ? { expectedLiveHash } : {}),
+      ...(allowWithoutCheckpoint === undefined ? {} : { allowWithoutCheckpoint }),
+    }),
 } as const;
 
 export const onSyncStatus = (cb: (snapshot: SyncSnapshot) => void) => on<SyncSnapshot>(SYNC_STATUS, cb);

@@ -12,6 +12,7 @@ class Capabilities {
   }
   pill = $state.raw<Component | null>(null);
   banner = $state.raw<Component<{ inert: boolean; hidden: boolean }> | null>(null);
+  onlineHistoryBound = $state(false);
   #asked = false;
 
   async init(): Promise<void> {
@@ -33,6 +34,7 @@ class Capabilities {
     this.preview = undefined;
     this.pill = null;
     this.banner = null;
+    this.onlineHistoryBound = false;
   }
 }
 

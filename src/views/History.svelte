@@ -20,13 +20,28 @@
   import { project } from '../lib/stores/project.svelte';
   import { formatCount, formatNumber, stats } from '../lib/stores/stats.svelte';
   import { ui } from '../lib/stores/ui.svelte';
+  import { syncHooks } from '../lib/sync/hooks';
 
   const uid = $props.id();
-  const TABS: { id: HistoryTab; label: MessageKey }[] = [
+  const BASE_TABS: { id: HistoryTab; label: MessageKey }[] = [
     { id: 'versions', label: 'history.tabVersions' },
     { id: 'writing', label: 'history.tabWriting' },
     { id: 'conflicts', label: 'history.tabConflicts' },
   ];
+  const visibleTabs = $derived<{ id: HistoryTab; label: MessageKey }[]>(
+    syncHooks.onlineHistoryAvailable
+      ? [...BASE_TABS, { id: 'online', label: 'history.tabOnline' }]
+      : BASE_TABS,
+  );
+  const activeTab = $derived<HistoryTab>(
+    visibleTabs.some((tab) => tab.id === history.tab) ? history.tab : 'versions',
+  );
+  let onlineRetry = $state(0);
+  const onlineSection = $derived.by(() => {
+    void onlineRetry;
+    return activeTab === 'online' ? syncHooks.onlineHistorySection() : null;
+  });
+  let panelEl = $state<HTMLElement>();
   const SCOPES: { id: HistoryScope; label: MessageKey }[] = [
     { id: 'scene', label: 'history.scopeScene' },
     { id: 'project', label: 'history.scopeProject' },
@@ -34,7 +49,7 @@
 
   const sceneId = $derived(history.sceneId);
   const scope = $derived(history.scope);
-  const scoped = $derived(history.tab === 'versions');
+  const scoped = $derived(activeTab === 'versions');
   const title = $derived(scoped && scope === 'scene' && sceneId ? (binder.find(sceneId)?.node.title ?? '') : (project.info?.title ?? ''));
   const selected = $derived(history.selected);
   const comparePair = $derived(history.comparePair);
@@ -86,7 +101,24 @@
   });
 
   $effect(() => {
-    if (history.tab === 'conflicts') untrack(() => void conflicts.load());
+    if (activeTab === 'conflicts') untrack(() => void conflicts.load());
+  });
+
+  $effect.pre(() => {
+    const avail = syncHooks.onlineHistoryAvailable;
+    if (!avail && history.tab === 'online') {
+      untrack(() => {
+        const active = document.activeElement;
+        const focusInside = Boolean(
+          active && (panelEl?.contains(active) || active.id === `${uid}-tab-online`),
+        );
+        history.tab = 'versions';
+        ui.toast(t('history.onlineDisconnected'), 'info');
+        if (focusInside) {
+          void tick().then(() => document.getElementById(`${uid}-tab-versions`)?.focus());
+        }
+      });
+    }
   });
 
   onDestroy(() => {
@@ -106,7 +138,8 @@
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const next = TABS[(i + step + TABS.length) % TABS.length];
+    const list = visibleTabs;
+    const next = list[(i + step + list.length) % list.length];
     history.tab = next.id;
     await tick();
     document.getElementById(`${uid}-tab-${next.id}`)?.focus();
@@ -199,14 +232,14 @@
   </header>
 
   <div class="tabs" role="tablist" aria-label={t('history.kicker')}>
-    {#each TABS as tab, i (tab.id)}
+    {#each visibleTabs as tab, i (tab.id)}
       <button
         class="tab"
         role="tab"
         id="{uid}-tab-{tab.id}"
-        aria-selected={history.tab === tab.id}
+        aria-selected={activeTab === tab.id}
         aria-controls="{uid}-panel"
-        tabindex={history.tab === tab.id ? 0 : -1}
+        tabindex={activeTab === tab.id ? 0 : -1}
         data-testid="history-tab-{tab.id}"
         onclick={() => (history.tab = tab.id)}
         onkeydown={(e) => void onTabKey(e, i)}
@@ -219,8 +252,8 @@
     {/each}
   </div>
 
-  <div class="panel" role="tabpanel" id="{uid}-panel" aria-labelledby="{uid}-tab-{history.tab}" data-tab={history.tab}>
-    {#if history.tab === 'versions'}
+  <div class="panel" role="tabpanel" id="{uid}-panel" aria-labelledby="{uid}-tab-{activeTab}" data-tab={activeTab} bind:this={panelEl}>
+    {#if activeTab === 'versions'}
       <div class="versions" data-phone-detail={mobile.isPhone && selected ? 'true' : undefined}>
         <div class="list-col">
           {#if history.versions.length}
@@ -346,10 +379,21 @@
           {/if}
         </div>
       </div>
-    {:else if history.tab === 'writing'}
+    {:else if activeTab === 'writing'}
       <WritingTab />
-    {:else}
+    {:else if activeTab === 'conflicts'}
       <ConflictsTab />
+    {:else if activeTab === 'online' && onlineSection}
+      {#await onlineSection}
+        <p class="empty">{t('welcome.openingStart')}</p>
+      {:then OnlineTab}
+        <OnlineTab />
+      {:catch}
+        <div class="empty">
+          <p>{t('history.onlineLoadFailed')}</p>
+          <button type="button" class="take" onclick={() => onlineRetry++}>{t('history.onlineRetry')}</button>
+        </div>
+      {/await}
     {/if}
   </div>
 </section>

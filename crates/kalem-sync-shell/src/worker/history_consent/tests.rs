@@ -71,6 +71,8 @@ impl Fixture {
             account: Arc::new(Mutex::new(AccountSlot::Known(Some(ACCOUNT.into())))),
             govs: rig.host.slot.govs(),
             driven: Arc::default(),
+            active_bindings: Arc::default(),
+            account_epoch: Arc::default(),
             lane: Arc::default(),
         };
         let mut start = rig.host.start_parts();

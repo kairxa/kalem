@@ -46,5 +46,23 @@
   "sync_restart_history": { "required": ["bindingNonce"], "optional": [] },
   "sync_sizes": { "required": [], "optional": ["bindingNonce"] },
   "sync_most_synced": { "required": [], "optional": ["bindingNonce"] },
-  "sync_report_context": { "required": [], "optional": [] }
+  "sync_report_context": { "required": [], "optional": [] },
+  "sync_history_list": { "required": ["bindingNonce"], "optional": ["cursor", "limit", "device"] },
+  "sync_history_inspect": { "required": ["bindingNonce", "device", "counter"], "optional": [] },
+  "sync_history_compare": { "required": ["bindingNonce", "device", "counter", "archivePath", "granularity"], "optional": [] },
+  "sync_history_restore_scene": {
+    "required": [
+      "bindingNonce",
+      "expectedInstance",
+      "device",
+      "counter",
+      "archivePath",
+      "mode",
+      "expectedBlobId",
+      "expectedSnapshotFingerprint",
+      "copyTitleSuffix",
+      "versionLabel"
+    ],
+    "optional": ["targetDocId", "expectedLiveHash", "allowWithoutCheckpoint"]
+  }
 }

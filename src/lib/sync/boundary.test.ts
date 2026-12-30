@@ -11,7 +11,7 @@ interface Source {
 }
 
 const SEAM = 'src/lib/sync/hooks';
-const SEAM_USERS = new Set(['src/main.ts', 'src/lib/components/settings/SettingsSheet.svelte']);
+const SEAM_USERS = new Set(['src/main.ts', 'src/lib/components/settings/SettingsSheet.svelte', 'src/views/History.svelte']);
 const STORE = 'src/lib/sync/capabilities.svelte';
 const STORE_USERS = new Set(['src/App.svelte', 'src/lib/components/titlebar/Titlebar.svelte']);
 

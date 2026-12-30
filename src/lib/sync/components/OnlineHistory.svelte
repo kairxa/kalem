@@ -2,7 +2,9 @@
   import { t } from '../../i18n';
   import { sync } from '../../ipc/sync';
   import type { SyncVaultStatus } from '../../ipc/types/SyncVaultStatus';
+  import { history } from '../../stores/history.svelte';
   import { project } from '../../stores/project.svelte';
+  import { ui } from '../../stores/ui.svelte';
   import { bookJobs } from '../bookJobs.svelte';
   import { historyStatus } from '../derive';
   import { formatSyncSize, ts } from '../i18n';
@@ -51,6 +53,11 @@
       }
     }, true);
   }
+  function openOnlineHistory(): void {
+    ui.settingsOpen = false;
+    history.tab = 'online';
+    ui.view = 'history';
+  }
 </script>
 
 <div class="history" data-testid="sync-online-history">
@@ -68,6 +75,11 @@
       <p>{ts(key, key === 'sync.history.statusExcluded' ? { reason: exclusionReason() } : undefined)}</p>
     {/each}
   </div>
+  {#if book.history_inventory.confirmed}
+    <button type="button" class="act" data-testid="sync-history-open" onclick={openOnlineHistory}>
+      {ts('sync.history.openOnline')}
+    </button>
+  {/if}
   <p>{ts('sync.history.localOnlyNote')}</p>
 </div>
 

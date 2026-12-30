@@ -373,7 +373,16 @@ declare global {
 export const IPC_LOG_CAP = 500;
 
 const REDACTED = '[redacted]';
-const SYNC_PRIVATE_FIELDS = ['password', 'currentPassword', 'newPassword', 'recoveryKey', 'code', 'label', 'root', 'folder', 'path'];
+const SYNC_PRIVATE_FIELDS = ['password', 'currentPassword', 'newPassword', 'recoveryKey', 'code', 'label', 'root', 'folder', 'path', 'archivePath', 'copyTitleSuffix', 'versionLabel'];
+const REDACTED_RESULT_CMDS = new Set([
+  'sync_kit',
+  'sync_passphrase',
+  'sync_most_synced',
+  'sync_history_list',
+  'sync_history_inspect',
+  'sync_history_compare',
+  'sync_history_restore_scene',
+]);
 
 const isQuoteCardCmd = (cmd: string) => cmd === 'quote_card_save' || cmd === 'quote_card_share';
 
@@ -417,7 +426,7 @@ function redactError(error: unknown): unknown {
 }
 
 function redactResult(cmd: string, result: unknown): unknown {
-  if (cmd === 'sync_kit' || cmd === 'sync_passphrase' || cmd === 'sync_most_synced' || isQuoteCardCmd(cmd)) return REDACTED;
+  if (REDACTED_RESULT_CMDS.has(cmd) || isQuoteCardCmd(cmd)) return REDACTED;
   if (!result) return result;
   if (cmd === 'sync_books') {
     const reply = result as SyncBooks;

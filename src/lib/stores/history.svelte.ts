@@ -11,7 +11,7 @@ import { flushStyle } from './sketchFlush';
 import { ui } from './ui.svelte';
 
 export type HistoryScope = 'scene' | 'project';
-export type HistoryTab = 'versions' | 'writing' | 'conflicts';
+export type HistoryTab = 'versions' | 'writing' | 'conflicts' | 'online';
 export type CompareLayout = 'inline' | 'side';
 
 class HistoryStore {
@@ -45,6 +45,7 @@ class HistoryStore {
   }
   range = $state<30 | 90 | 365>(30);
   enabled = $state<boolean | null>(null);
+  onlineBack: (() => boolean) | null = null;
   #epoch = 0;
   #token = 0;
   #compareToken = 0;
@@ -334,6 +335,7 @@ class HistoryStore {
     this.busy = false;
     this.range = 30;
     this.enabled = null;
+    this.onlineBack = null;
   }
 }
 

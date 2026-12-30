@@ -6,6 +6,7 @@ import { sync } from '../ipc/sync';
 import type { SyncHint } from '../ipc/types/SyncHint';
 import { registerReportSyncStates } from '../report/syncStates';
 import { editorSession } from '../stores/editorSession.svelte';
+import { project } from '../stores/project.svelte';
 import { registerSyncPendingProbe } from '../stores/sketchFlush';
 import { ui } from '../stores/ui.svelte';
 import { later } from '../timers';
@@ -22,8 +23,17 @@ import { startOpenNotices } from './openNotices.svelte';
 import { serviceNotices } from './notices.svelte';
 import { SyncStateHistory } from './reportStates';
 import { syncStatus } from './status.svelte';
+import { openBookBinding } from './storage';
+
+type RuntimeShell = {
+  pill: Component | null;
+  banner: Component<{ inert: boolean; hidden: boolean }> | null;
+  onlineHistoryBound: boolean;
+};
 
 let started = false;
+let activeShell: RuntimeShell | null = null;
+let stopBoundWatch: (() => void) | null = null;
 let stopHints: (() => void) | null = null;
 let stopToastWatch: (() => void) | null = null;
 let stopSceneWatch: (() => void) | null = null;
@@ -65,11 +75,25 @@ const watchScene: WatchScene = (cb) => {
   return () => stopSceneWatch?.();
 };
 
-export function start(shell: { pill: Component | null; banner: Component<{ inert: boolean; hidden: boolean }> | null }): void {
+function watchOnlineHistoryBound(shell: RuntimeShell): () => void {
+  return $effect.root(() => {
+    $effect(() => {
+      const snap = syncStatus.snapshot;
+      const instance = project.openContext?.instance ?? null;
+      shell.onlineHistoryBound = Boolean(
+        snap?.account && snap.book && openBookBinding(snap.book, instance) !== null,
+      );
+    });
+  });
+}
+
+export function start(shell: RuntimeShell): void {
   if (started) return;
   started = true;
+  activeShell = shell;
   shell.pill = SyncPill;
   shell.banner = SyncBanner;
+  stopBoundWatch = watchOnlineHistoryBound(shell);
   stopNotices = $effect.root(() => {
     const signedIn = $derived(!!syncStatus.snapshot?.account);
     $effect(() => {
@@ -229,6 +253,10 @@ function showKit(): void {
 }
 
 export function stop(): void {
+  stopBoundWatch?.();
+  stopBoundWatch = null;
+  if (activeShell) activeShell.onlineHistoryBound = false;
+  activeShell = null;
   stopOpenNotices?.();
   stopOpenNotices = null;
   stopAsks?.();

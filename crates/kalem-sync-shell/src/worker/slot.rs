@@ -155,6 +155,9 @@ fn spawn(
     let paths = start.paths.clone();
     let store_fs = Arc::clone(&start.fs);
     let driven: Driven = Arc::new(Mutex::new(Vec::new()));
+    let active_bindings: ActiveBindings = Arc::new(Mutex::new(Vec::new()));
+    let active_browse_cancel: ActiveBrowseCancel = Arc::new(Mutex::new(None));
+    account_epoch.fetch_add(1, Ordering::SeqCst);
     let parts = (
         tx.clone(),
         Arc::clone(&snapshot),
@@ -163,12 +166,25 @@ fn spawn(
         Arc::clone(&account),
         govs.clone(),
         Arc::clone(&driven),
+        Arc::clone(&active_bindings),
+        Arc::clone(&account_epoch),
         lane_link,
     );
     let spawned = std::thread::Builder::new()
         .name("kalem-sync".into())
         .spawn(move || {
-            let (wake_tx, out, cancel, phase, account, govs, driven, lane) = parts;
+            let (
+                wake_tx,
+                out,
+                cancel,
+                phase,
+                account,
+                govs,
+                driven,
+                active_bindings,
+                account_epoch,
+                lane,
+            ) = parts;
             let snapshot = Arc::clone(&out);
             let shared = Lanes {
                 wake_tx,
@@ -178,6 +194,8 @@ fn spawn(
                 account,
                 govs,
                 driven,
+                active_bindings,
+                account_epoch,
                 lane,
             };
             let emit = Arc::clone(&start.emit);
@@ -203,10 +221,7 @@ fn spawn(
     }
     match spawned {
         Ok(_) => Some(Handle {
-            account_epoch: {
-                account_epoch.fetch_add(1, Ordering::SeqCst);
-                account_epoch
-            },
+            account_epoch,
             tx,
             snapshot,
             cancel,
@@ -219,6 +234,8 @@ fn spawn(
             paths,
             store_fs,
             driven,
+            active_bindings,
+            active_browse_cancel,
         }),
         Err(_) => {
             log("sync: the worker thread did not start");

@@ -156,6 +156,7 @@ interface KalemMock {
     savedKits(): { path: string }[];
     namedCalls(cmd: string): Record<string, unknown>[];
     setMostSynced: ReturnType<typeof createSyncMock>['setMostSynced'];
+    setOnlineHistory: ReturnType<typeof createSyncMock>['setOnlineHistory'];
     failNext(cmd: string, kind: string, message?: string): void;
   };
   reset(config?: MockConfig): void;
@@ -278,6 +279,54 @@ const makeSyncMock = (cfg: MockConfig) =>
     findId: (title) => {
       const id = backend.findId(title);
       return id !== undefined && takesNoticeId(backend.open?.nodes.get(id)) ? id : undefined;
+    },
+    onlineHistory: {
+      readDoc: (id) => {
+        const open = backend.open;
+        const node = open?.nodes.get(id);
+        if (!open || !node || node.kind !== 'doc') return null;
+        return {
+          title: node.title,
+          body: node.body ?? '',
+          hash: `mock-hash-${id}-${(node.body ?? '').length}`,
+          inTrash: open.trash.includes(id),
+        };
+      },
+      replaceScene: (id, body) => {
+        const open = backend.open;
+        const node = open?.nodes.get(id);
+        if (!open || !node || node.kind !== 'doc') return null;
+        node.body = body;
+        const nextHash = `mock-hash-${id}-${body.length}`;
+        const words = body.trim() ? body.trim().split(/\s+/).length : 0;
+        const counts = { words, chars: body.length };
+        backend.onChange();
+        return {
+          checkpoint: null,
+          version: null,
+          changed: [{ id, hash: nextHash, counts }],
+          tree: backend.tree(open),
+        };
+      },
+      createScene: (title, body) => {
+        const open = backend.open;
+        if (!open) return null;
+        const id = backend.externalAdd(open.rootId, title, body);
+        const node = open.nodes.get(id);
+        const words = body.trim() ? body.trim().split(/\s+/).length : 0;
+        return {
+          docId: id,
+          restore: {
+            checkpoint: null,
+            version: null,
+            changed: node && node.kind === 'doc'
+              ? [{ id, hash: `mock-hash-${id}-${body.length}`, counts: { words, chars: body.length } }]
+              : [],
+            tree: backend.tree(open),
+          },
+        };
+      },
+      localHistoryOn: () => backend.open?.history !== null,
     },
   });
 let syncMock = makeSyncMock(config);
@@ -645,6 +694,7 @@ window.__kalemMock = {
     savedKits: () => syncMock.savedKits(),
     namedCalls: (cmd) => syncMock.namedCalls(cmd),
     setMostSynced: (data) => syncMock.setMostSynced(data),
+    setOnlineHistory: (cfg) => syncMock.setOnlineHistory(cfg),
     failNext: (cmd, kind, message) => syncMock.failNext(cmd, kind, message),
   },
   reset: (cfg) => {

@@ -313,6 +313,9 @@ function dismissHistoryBack(): boolean {
     conflicts.close();
     return true;
   }
+  if (history.tab === 'online') {
+    return history.onlineBack?.() ?? false;
+  }
   return false;
 }
 

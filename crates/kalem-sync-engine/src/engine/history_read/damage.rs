@@ -165,6 +165,7 @@ impl Engine {
             self.dirty();
             self.owe_park_persist();
         }
+        self.bump_history_inventory(false);
     }
 
     pub(super) fn retain_history_damage(&mut self) {
@@ -248,6 +249,7 @@ impl Engine {
         self.suspend_history_damage(device);
         self.state.history.damaged_backoff.remove(device);
         self.state.history.acknowledged_gaps.remove(device);
+        self.bump_history_inventory(false);
     }
 
     pub(super) fn writer_acknowledged(&self, device: &DeviceId) -> bool {
@@ -388,6 +390,7 @@ impl Engine {
             self.history_read
                 .blocked
                 .insert(device.clone(), BlockedHead::ForeignScope);
+            self.bump_history_inventory(false);
             return;
         }
         let state = &mut self.state.history;
@@ -411,6 +414,7 @@ impl Engine {
         if kind.is_damage() && device == &self.state.device {
             self.recheck_after_own_damage();
         }
+        self.bump_history_inventory(false);
     }
 
     fn writer_regressed(&self, device: &DeviceId) -> bool {

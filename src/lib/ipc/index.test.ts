@@ -187,6 +187,21 @@ describe('sync redaction (2c)', () => {
     expect(words.words).toHaveLength(5);
     const tally = await sync.syncMostSynced();
     expect(tally.today).toHaveLength(1);
+    await sync.syncHistoryList('nonce-1', null, 25, null);
+    await sync.syncHistoryInspect('nonce-1', 'abcdefgh', 1);
+    await sync.syncHistoryCompare('nonce-1', 'abcdefgh', 1, 'manuscript/__SYNC_SCENE__.md', 'word');
+    await sync.syncHistoryRestoreScene(
+      'nonce-1',
+      'inst-1',
+      'abcdefgh',
+      1,
+      'manuscript/__SYNC_SCENE__.md',
+      'save_as_new_scene',
+      'b/aaa',
+      'fp-1',
+      '__SYNC_SUFFIX__',
+      '__SYNC_LABEL__',
+    );
     for (const entry of window.__kalemIpcLog!) {
       expect(entry.result).toBe('[redacted]');
     }
@@ -195,8 +210,14 @@ describe('sync redaction (2c)', () => {
 
   it('every argument of a Sync command is redacted or allowed', async () => {
     expect(Object.keys(SYNC_SAMPLES).sort()).toEqual([...SYNC_COMMANDS].sort());
-    const PRIVATE = [...SECRET_FIELDS, 'label', 'root', 'folder', 'path'];
-    const ALLOWED = new Set(['id', 'handle', 'book', 'hint', 'choice', 'workerSession', 'question', 'submission', 'request', 'instance', 'suppress', 'signOutOthers', 'allowUpload']);
+    const PRIVATE = [...SECRET_FIELDS, 'label', 'root', 'folder', 'path', 'archivePath', 'copyTitleSuffix', 'versionLabel'];
+    const ALLOWED = new Set([
+      'id', 'handle', 'book', 'hint', 'choice', 'workerSession', 'question', 'submission',
+      'request', 'instance', 'suppress', 'signOutOthers', 'allowUpload',
+      'cursor', 'limit', 'device', 'counter', 'granularity', 'expectedInstance', 'mode',
+      'targetDocId', 'expectedLiveHash', 'expectedBlobId', 'expectedSnapshotFingerprint',
+      'allowWithoutCheckpoint',
+    ]);
     mockIPC(() => null);
     const camel = (s: string) => s.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
     for (const cmd of SYNC_COMMANDS) {
@@ -222,8 +243,12 @@ describe('sync redaction (2c)', () => {
         } else {
           const legalPageSelector = cmd === 'sync_legal_open' && (field === 'document' || field === 'indonesian');
           const freshBindingFlag = cmd === 'sync_enable' && field === 'freshBinding' && typeof sent[field] === 'boolean';
-          const bindingNonce = (cmd === 'sync_sizes' || cmd === 'sync_most_synced' || cmd === 'sync_history_consent' || cmd === 'sync_restart_history') &&
-            field === 'bindingNonce' && typeof sent[field] === 'string';
+          const bindingNonce = (
+            cmd === 'sync_sizes' || cmd === 'sync_most_synced' || cmd === 'sync_history_consent'
+            || cmd === 'sync_restart_history' || cmd === 'sync_history_list'
+            || cmd === 'sync_history_inspect' || cmd === 'sync_history_compare'
+            || cmd === 'sync_history_restore_scene'
+          ) && field === 'bindingNonce' && typeof sent[field] === 'string';
           const consentFlag = cmd === 'sync_history_consent' && field === 'on' && typeof sent[field] === 'boolean';
           expect(ALLOWED.has(field) || legalPageSelector || freshBindingFlag || bindingNonce || consentFlag, `${cmd}.${field} is redacted or allowed`).toBe(true);
           expect(sent[field], `${cmd}.${field} logs as sent`).toEqual(sample[field]);

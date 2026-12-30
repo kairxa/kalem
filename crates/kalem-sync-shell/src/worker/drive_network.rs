@@ -99,6 +99,10 @@ impl Worker {
             })
     }
 
+    pub(in crate::worker) fn is_offline(&self, now: Millis) -> bool {
+        self.os_reported_down || self.outage_confirmed(now)
+    }
+
     pub(super) fn recovery_hint(&mut self, now: Millis, source: &'static str) {
         if self.net_fail_since.is_none() || self.recovery_hint_used {
             return;

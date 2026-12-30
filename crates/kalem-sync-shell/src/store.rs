@@ -234,6 +234,19 @@ impl HistorySegments {
         Ok(())
     }
 
+    pub(super) fn read(&self, name: &str, size: u64) -> Option<Vec<u8>> {
+        if !segment_name(name) {
+            return None;
+        }
+        let max_sealed = kalem_sync_engine::hist::HISTORY_READER_SEALED_MAX as u64;
+        let capped = size.min(max_sealed);
+        let bytes = self
+            .fs
+            .read_regular_max(&self.root.join(name), capped)
+            .ok()?;
+        (bytes.len() as u64 <= capped).then_some(bytes)
+    }
+
     pub(super) fn exec(
         &self,
         op: &kalem_sync_engine::local::HistoryIo,

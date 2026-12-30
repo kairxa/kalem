@@ -89,6 +89,10 @@ impl Worker {
                 }
             }
             Msg::Shutdown { deadline, done } => {
+                self.cancel_active_browse_all(
+                    kalem_core::sync_model::SyncOnlineBrowseFail::Superseded,
+                );
+                self.revoke_active_bindings(None);
                 self.shutting.get_or_insert_with(Vec::new).push(done);
                 for i in (0..self.vaults.len()).rev() {
                     self.begin_close(i, now, deadline, None);
@@ -250,6 +254,7 @@ impl Worker {
             } => {
                 self.queue_restart_history(shared, &binding_nonce, done);
             }
+            Msg::HistoryBrowse(req) => self.enqueue_history_browse(req),
             Msg::SignedIn {
                 account,
                 device_id,

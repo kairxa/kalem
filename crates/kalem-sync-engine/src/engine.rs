@@ -18,6 +18,7 @@ use fetch::RelistWhy;
 #[cfg(test)]
 mod harness;
 mod history_read;
+pub use history_read::{BrowseAdmit, DeviceHeadHealth, HistoryBrowseOpenError, HistoryRowInfo};
 pub mod history_write;
 mod local_apply;
 mod persist;

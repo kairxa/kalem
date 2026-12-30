@@ -374,6 +374,7 @@ impl Governor {
             }
             Err(
                 Fault::UploadExpired
+                | Fault::BrowseTooLarge
                 | Fault::StaleEpoch
                 | Fault::StaleTip
                 | Fault::StaleParent

@@ -28,7 +28,8 @@ use super::account::{Lane, Req};
 
 pub(super) type LaneLink = Arc<Mutex<Option<Arc<Lane>>>>;
 use super::hosted::{self, FlowError, HostedRemote, KProjectWrite, VaultRow, VaultsOut};
-use super::http::{CancelFlag, Http, Timeouts};
+pub use super::http::CancelFlag;
+use super::http::{Http, Timeouts};
 use super::keys::{
     SecretStore, account_key_user, decode_account_key, kit_day_of, probe_worker as probe_keychain,
     production_store, recovery_pending_user, recovery_unconfirmed_user, service_for, token_user,
@@ -58,6 +59,9 @@ mod doors;
 mod drive;
 mod govs;
 mod handle;
+pub mod history_browse;
+mod history_browse_cache;
+mod history_browse_walk;
 mod history_consent;
 mod history_publish;
 mod history_replay;
@@ -89,7 +93,9 @@ pub(crate) use self::govs::DiscoveryScope;
 pub use self::govs::Govs;
 pub use self::handle::Handle;
 use self::handle::{AccountSlot, current_account_of};
-pub(crate) use self::handle::{DoorCancel, Driven, DrivenVault};
+pub(crate) use self::handle::{
+    ActiveBinding, ActiveBindings, ActiveBrowseCancel, DoorCancel, Driven, DrivenVault,
+};
 #[cfg(any(test, feature = "test-hooks"))]
 pub use self::history_consent::{timing_full_wake, timing_history_off};
 #[cfg(any(test, feature = "test-hooks"))]
@@ -259,6 +265,7 @@ pub enum Msg {
         binding_nonce: String,
         done: Sender<Result<(), IpcError>>,
     },
+    HistoryBrowse(history_browse::HistoryBrowseReq),
     FetchBook {
         book: Option<(String, String)>,
         folder: String,

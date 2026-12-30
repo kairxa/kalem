@@ -4,6 +4,9 @@ use ts_rs::TS;
 
 use super::IpcError;
 
+mod online_history;
+pub use online_history::*;
+
 pub const BULK_TITLES_MAX: usize = 10;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -702,85 +705,6 @@ pub struct SyncHostedVaultUsage {
     pub observed_at: u64,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum SyncHistoryInventoryFreshness {
-    Complete,
-    Cached,
-    #[default]
-    Unknown,
-    None,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct SyncHistoryInventory {
-    pub freshness: SyncHistoryInventoryFreshness,
-    #[ts(type = "number | null")]
-    pub bytes: Option<u64>,
-    pub confirmed: bool,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct SyncHistoryPublication {
-    pub enabled: bool,
-    pub pending_uploads: u32,
-    pub reopen_pending: bool,
-    pub reserve: Option<SyncHistoryReserve>,
-    pub first_blocked: bool,
-    pub exclusion: Option<SyncHistoryExclusion>,
-    pub parked_oid: Option<String>,
-    pub gap: bool,
-    pub unprovable_signing_key: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct SyncHistoryReserve {
-    pub resource: SyncHistoryReserveResource,
-    #[ts(type = "number | null")]
-    pub until: Option<u64>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum SyncHistoryReserveResource {
-    Bytes,
-    Objects,
-    Writes,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct SyncHistoryExclusion {
-    pub reasons: Vec<SyncHistoryExclusionReason>,
-    #[ts(type = "number")]
-    pub file_max: u64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum SyncHistoryExclusionReason {
-    TooLarge,
-    Excluded,
-    Unsupported,
-    Unknown,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum SyncHistoryWait {
-    NeedsUpdate,
-    Damaged,
-    Capacity,
-    Reading,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -1459,7 +1383,10 @@ mod tests {
             "url",
             "link",
         ];
-        let mut sources = vec![include_str!("sync_model.rs").to_owned()];
+        let mut sources = vec![
+            include_str!("sync_model.rs").to_owned(),
+            include_str!("sync_model/online_history.rs").to_owned(),
+        ];
         let dir = crate::workspace_root().join("src/lib/ipc/types");
         let entries = std::fs::read_dir(&dir)
             .unwrap_or_else(|e| panic!("failed to read IPC types dir {}: {e}", dir.display()));
@@ -2073,6 +2000,109 @@ mod tests {
                 signed_in: true,
                 books: 1,
                 live_off: None,
+            }),
+        );
+        put(
+            "sync_history_list",
+            value(&SyncOnlineHistoryListResult::Ok(SyncOnlineHistoryList {
+                binding_nonce: "fixture-binding".into(),
+                own_device: "abcdefgh".into(),
+                freshness: SyncHistoryInventoryFreshness::Complete,
+                offline: false,
+                inventory_overflow: false,
+                total_count: 1,
+                has_more: false,
+                next_cursor: None,
+                unopened_devices: 0,
+                deferred_count: 0,
+                devices: vec![SyncOnlineHistoryDevice {
+                    device: "abcdefgh".into(),
+                    device_tag: "GHJK".into(),
+                    is_this_device: true,
+                    count: 1,
+                    latest_time: Some(1_800_000_000_000),
+                    damaged: false,
+                }],
+                items: vec![SyncOnlineHistoryEntry {
+                    device: "abcdefgh".into(),
+                    device_tag: "GHJK".into(),
+                    is_this_device: true,
+                    counter: 1,
+                    status: SyncOnlineHistoryEntryStatus::Ready,
+                    time: Some(1_800_000_000_000),
+                    reason: Some("snapshot".into()),
+                    title: Some("Before the rooftop rewrite".into()),
+                    full: Some(true),
+                    size: 512,
+                }],
+            })),
+        );
+        put(
+            "sync_history_inspect",
+            value(&SyncOnlineHistorySnapshotResult::Ok(Box::new(
+                SyncOnlineHistorySnapshot {
+                    binding_nonce: "fixture-binding".into(),
+                    device: "abcdefgh".into(),
+                    device_tag: "GHJK".into(),
+                    is_this_device: true,
+                    counter: 1,
+                    time: 1_800_000_000_000,
+                    reason: "snapshot".into(),
+                    title: Some("Before the rooftop rewrite".into()),
+                    snapshot_fingerprint: "snap-fp-1".into(),
+                    files: vec![SyncOnlineHistoryFile {
+                        archive_path: "manuscript/scene-1.md".into(),
+                        title: "Harbor Arrival".into(),
+                        kind: SyncOnlineFileKind::Scene,
+                        state: SyncOnlineFileState::Live,
+                        live_doc_id: Some("doc-1".into()),
+                        size: 256,
+                        blob_available: true,
+                        too_large_for_preview: false,
+                    }],
+                    files_truncated: false,
+                    omitted: vec![],
+                    omitted_truncated: false,
+                    file_max: 20 * 1024 * 1024,
+                    unknown_count: 0,
+                },
+            ))),
+        );
+        put(
+            "sync_history_compare",
+            value(&SyncOnlineHistoryCompareResult::Ok(Box::new(
+                SyncOnlineHistoryCompare {
+                    archive_path: "manuscript/scene-1.md".into(),
+                    archived_title: Some("Harbor Arrival".into()),
+                    blob_id: "b/aaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+                    snapshot_fingerprint: "snap-fp-1".into(),
+                    live_doc_id: Some("doc-1".into()),
+                    live_title: Some("Harbor Arrival".into()),
+                    live_state: SyncOnlineFileState::Live,
+                    expected_live_hash: Some("live-hash-1".into()),
+                    local_history_on: true,
+                    sync_paused: false,
+                    missing_rough_refs: 0,
+                    is_body_only_metadata_note: false,
+                    diff: Some(crate::model::Diff {
+                        ops: vec![crate::model::DiffOp {
+                            kind: crate::model::DiffOpKind::Equal,
+                            text: "The ferry turned.".into(),
+                        }],
+                        inserted: crate::model::Counts::default(),
+                        deleted: crate::model::Counts::default(),
+                    }),
+                    diff_skipped_too_large: false,
+                    archived_text: None,
+                },
+            ))),
+        );
+        put(
+            "sync_history_restore_scene",
+            value(&SyncOnlineHistoryRestoreResult::Fail {
+                reason: SyncOnlineRestoreFail::Browse {
+                    reason: SyncOnlineBrowseFail::StaleBinding,
+                },
             }),
         );
         serde_json::json!({

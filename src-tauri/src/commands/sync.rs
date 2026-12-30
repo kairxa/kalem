@@ -1172,7 +1172,12 @@ mod tests {
             optional.sort();
             (required, optional)
         }
-        let source = include_str!("sync.rs");
+        let source = format!(
+            "{}\n{}",
+            include_str!("sync.rs"),
+            include_str!("sync_history.rs")
+        );
+        let source = source.as_str();
         let table: serde_json::Value =
             serde_json::from_str(include_str!("../../../src/lib/ipc/sync-args.json"))
                 .expect("sync-args.json parses");
@@ -1308,6 +1313,10 @@ mod tests {
                 "sync_sizes",
                 "sync_most_synced",
                 "sync_report_context",
+                "sync_history_list",
+                "sync_history_inspect",
+                "sync_history_compare",
+                "sync_history_restore_scene",
             ]
         );
     }

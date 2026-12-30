@@ -323,6 +323,7 @@ pub enum Fault {
     HashMismatch,
     Quota(QuotaKind),
     UploadExpired,
+    BrowseTooLarge,
 }
 
 pub struct RemoteResult {

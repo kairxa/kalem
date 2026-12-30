@@ -48,6 +48,10 @@ export const SYNC_COMMANDS = [
   "sync_sizes",
   "sync_most_synced",
   "sync_report_context",
+  "sync_history_list",
+  "sync_history_inspect",
+  "sync_history_compare",
+  "sync_history_restore_scene",
 ] as const;
 
 export type SyncCommandName = (typeof SYNC_COMMANDS)[number];

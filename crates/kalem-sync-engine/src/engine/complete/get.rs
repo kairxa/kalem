@@ -211,7 +211,8 @@ impl Engine {
                 | Fault::StaleTip
                 | Fault::StaleParent
                 | Fault::ThinningBusy(_)
-                | Fault::HistoryReserve { .. },
+                | Fault::HistoryReserve { .. }
+                | Fault::BrowseTooLarge,
             ) => {
                 if let Some(fetch) = self.fetch.as_mut() {
                     if confirm {

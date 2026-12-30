@@ -250,6 +250,33 @@ pub fn open(keys: &VaultKeys, key: &Key, object: &[u8]) -> Result<Opened, Refusa
 }
 
 pub fn open_blob(keys: &VaultKeys, key: &Key, object: &[u8]) -> Result<OpenedBlob, Refusal> {
+    open_blob_inner(keys, key, object, None)
+}
+
+pub fn open_blob_capped(
+    keys: &VaultKeys,
+    key: &Key,
+    object: &[u8],
+    expected_plain_size: u64,
+    max_plain_bytes: usize,
+) -> Result<OpenedBlob, Refusal> {
+    if expected_plain_size > max_plain_bytes as u64 {
+        return Err(Refusal::Invalid);
+    }
+    open_blob_inner(
+        keys,
+        key,
+        object,
+        Some((expected_plain_size, max_plain_bytes)),
+    )
+}
+
+fn open_blob_inner(
+    keys: &VaultKeys,
+    key: &Key,
+    object: &[u8],
+    bounds: Option<(u64, usize)>,
+) -> Result<OpenedBlob, Refusal> {
     if key.is_file() {
         return Err(Refusal::Invalid);
     }
@@ -260,6 +287,11 @@ pub fn open_blob(keys: &VaultKeys, key: &Key, object: &[u8]) -> Result<OpenedBlo
         meta::Meta::Blob(blob) => blob,
         _ => return Err(Refusal::Invalid),
     };
+    if let Some((expected, max_bytes)) = bounds
+        && (meta.size != expected || meta.size > max_bytes as u64)
+    {
+        return Err(Refusal::Invalid);
+    }
     let content = inflate_capped(meta.deflate, &opened.payload, meta.size)?;
     if content.len() as u64 != meta.size {
         return Err(Refusal::Invalid);

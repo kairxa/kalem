@@ -100,14 +100,50 @@ fn map_send_error(error: reqwest::Error) -> (SendError, String) {
 
 const MAX_ASSERTION_RESPONSE_BYTES: usize = 16 * 1024;
 
+struct ReadLimits {
+    browse_cancel: Option<CancelFlag>,
+    max_body: Option<usize>,
+    prefix_len: usize,
+    browse_cap: bool,
+}
+
+impl ReadLimits {
+    fn for_request(req: &Request, range: Option<u64>) -> Self {
+        let browse = crate::hosted::current_browse_opts();
+        let assertion =
+            (route_of(req.path()) == "publish-assertion").then_some(MAX_ASSERTION_RESPONSE_BYTES);
+        let browse_max = browse.as_ref().map(|opts| opts.max_body);
+        let (max_body, browse_cap) = match (assertion, browse_max) {
+            (Some(a), Some(b)) if b <= a => (Some(b), true),
+            (Some(a), _) => (Some(a), false),
+            (None, Some(b)) => (Some(b), true),
+            (None, None) => (None, false),
+        };
+        Self {
+            browse_cancel: browse.map(|opts| opts.cancel),
+            max_body,
+            prefix_len: usize::try_from(range.unwrap_or(0)).unwrap_or(usize::MAX),
+            browse_cap,
+        }
+    }
+
+    fn is_cancelled(&self, door: &CancelFlag) -> bool {
+        door.is_cancelled()
+            || self
+                .browse_cancel
+                .as_ref()
+                .is_some_and(CancelFlag::is_cancelled)
+    }
+}
+
 fn read_reply(
     built: reqwest::blocking::RequestBuilder,
     cancel: CancelFlag,
     tx: std::sync::mpsc::SyncSender<Msg>,
     capture: Option<ReceiptCapture>,
-    max_body: Option<usize>,
+    limits: ReadLimits,
 ) {
-    if cancel.is_cancelled() {
+    if limits.is_cancelled(&cancel) {
         let _ = tx.send(Msg::Fail(SendError::Cancelled, String::new()));
         return;
     }
@@ -145,10 +181,11 @@ fn read_reply(
     if tx.send(Msg::Head(status, headers)).is_err() {
         return;
     }
+    let effective_prefix = if status == 206 { limits.prefix_len } else { 0 };
     let mut buf = Zeroizing::new(vec![0u8; 65536]);
     let mut total_read: usize = 0;
     loop {
-        if cancel.is_cancelled() {
+        if limits.is_cancelled(&cancel) {
             let _ = tx.send(Msg::Fail(SendError::Cancelled, String::new()));
             return;
         }
@@ -160,11 +197,14 @@ fn read_reply(
             }
             Ok(n) => {
                 total_read = total_read.saturating_add(n);
-                if max_body.is_some_and(|limit| total_read > limit) {
-                    let _ = tx.send(Msg::Fail(
-                        SendError::Network,
-                        "response too large".to_owned(),
-                    ));
+                let assembled = effective_prefix.saturating_add(total_read);
+                if limits.max_body.is_some_and(|limit| assembled > limit) {
+                    let error = if limits.browse_cap {
+                        SendError::TooLarge
+                    } else {
+                        SendError::Network
+                    };
+                    let _ = tx.send(Msg::Fail(error, "response too large".to_owned()));
                     return;
                 }
                 if let Some((capture, date)) = metered_chunk {
@@ -301,16 +341,18 @@ impl Http {
         let poll = timeouts.poll;
         let (tx, rx) = std::sync::mpsc::sync_channel(8);
         let capture = accounting.capture.clone();
-        let max_body =
-            (route_of(req.path()) == "publish-assertion").then_some(MAX_ASSERTION_RESPONSE_BYTES);
-        std::thread::spawn(move || read_reply(built, cancel, tx, capture, max_body));
+        let limits = ReadLimits::for_request(req, range);
+        let browse_cancel = limits.browse_cancel.clone();
+        std::thread::spawn(move || read_reply(built, cancel, tx, capture, limits));
         let started = Instant::now();
         let mut last = started;
         let mut head: Option<(u16, Vec<(String, String)>)> = None;
         let mut count_body = false;
         let mut body = Vec::new();
         loop {
-            if self.inner.cancel.is_cancelled() {
+            if self.inner.cancel.is_cancelled()
+                || browse_cancel.as_ref().is_some_and(CancelFlag::is_cancelled)
+            {
                 return match head {
                     Some((status, headers)) => AttemptOut::Cut(Cut {
                         status,

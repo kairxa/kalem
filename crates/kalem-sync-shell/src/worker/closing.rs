@@ -33,6 +33,12 @@ impl Worker {
         deadline: Instant,
         done: Option<Ack>,
     ) {
+        let shared = Arc::clone(&self.vaults[i].shared);
+        self.cancel_active_browse_for(
+            &shared,
+            kalem_core::sync_model::SyncOnlineBrowseFail::StaleBinding,
+        );
+        self.revoke_active_bindings(Some(&shared));
         let vault = &mut self.vaults[i];
         if let Some(closing) = vault.closing.as_mut() {
             closing.deadline = closing.deadline.min(deadline);
@@ -60,6 +66,11 @@ impl Worker {
 
     pub(super) fn close_vault(&mut self, i: usize) {
         let mut vault = self.vaults.remove(i);
+        self.cancel_active_browse_for(
+            &vault.shared,
+            kalem_core::sync_model::SyncOnlineBrowseFail::StaleBinding,
+        );
+        self.revoke_active_bindings(Some(&vault.shared));
         let acks = vault.closing.take().map(|c| c.acks).unwrap_or_default();
         drop(vault);
         for ack in acks {

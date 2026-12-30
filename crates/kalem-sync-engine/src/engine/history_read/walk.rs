@@ -142,6 +142,7 @@ impl Engine {
             self.owe_live_save();
         }
         self.lift_history_clock(counter);
+        self.bump_history_inventory(false);
         self.dirty();
         if !self.begin_history_head(now) {
             self.history_read.parked = true;

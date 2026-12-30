@@ -8,7 +8,7 @@ To bring a version back, choose Restore this version for one scene, or Restore t
 
 With Kalem Sync, if a scene changes on two devices at once, your version stays in the book and the other copy waits in History, under Conflicts. On the device that keeps the copy, the notice stays until you dismiss it or open the comparison. Dismissing the notice leaves the copy in Conflicts.
 
-You can also save encrypted copies of new versions online for any synced book in Settings › Sync. Online History is off for each book until you turn it on, and it covers versions made from then on. For now, this History view shows versions on this device; browsing and restoring online versions comes later.
+You can also save encrypted copies of new versions online for any synced book in Settings › Sync. Online History is off for each book until you turn it on, and it covers versions made from then on. Open History › Online to browse, compare, and restore saved online scenes.
 
 Try it now. Choose Take snapshot, change a sentence, and compare the two.
 

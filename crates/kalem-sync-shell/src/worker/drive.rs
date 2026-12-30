@@ -34,7 +34,7 @@ impl Net {
     pub(super) fn of_remote(result: &Result<Reply, Fault>, cancelled: bool) -> Self {
         match result {
             Ok(_) => Self::Ok,
-            Err(Fault::Cancelled) => Self::Quiet,
+            Err(Fault::Cancelled | Fault::BrowseTooLarge) => Self::Quiet,
             Err(Fault::Lost | Fault::UnusableResponse | Fault::Edge | Fault::Busy { .. }) => {
                 if cancelled {
                     Self::Quiet
@@ -113,6 +113,7 @@ pub(super) struct Vault {
     pub(super) awaiting: bool,
     pub(super) history_grant: Option<u64>,
     pub(super) history_replay: Option<super::history_replay::HistoryReplay>,
+    pub(super) online_history_cache: super::history_browse::OnlineHistoryCache,
     pub(super) driver: Option<Driver<Persist>>,
     pub(super) remote: Option<Box<dyn VaultRemote>>,
     pub(super) keys: SyncKeys,
@@ -162,6 +163,8 @@ pub(super) struct Worker {
     pub(super) tuning: Tuning,
     out: Arc<Mutex<SyncSnapshot>>,
     driven: Driven,
+    pub(super) active_bindings: ActiveBindings,
+    pub(super) account_epoch: Arc<AtomicU64>,
     published: SyncSnapshot,
     session: u32,
     question: u32,
@@ -210,6 +213,9 @@ pub(super) struct Worker {
     pub(super) context_change: u64,
     pub(super) enabling_book: Option<Arc<Shared>>,
     pub(super) history_closes: super::history_consent::PendingCloses,
+    pub(super) active_browse: Option<super::history_browse::ActiveBrowse>,
+    pub(super) browse_cursors: super::history_browse::BrowseCursorStore,
+    browse_live_streak: u8,
     pub(super) rng: SplitMix64,
     // adr:sync-runtime-quirks
     lock_file: LockGuard,
@@ -223,6 +229,8 @@ pub(super) struct Lanes {
     pub(super) account: Arc<Mutex<AccountSlot>>,
     pub(super) govs: Govs,
     pub(super) driven: Driven,
+    pub(super) active_bindings: ActiveBindings,
+    pub(super) account_epoch: Arc<AtomicU64>,
     pub(super) lane: LaneLink,
 }
 
@@ -314,6 +322,8 @@ impl Worker {
             account,
             govs,
             driven,
+            active_bindings,
+            account_epoch,
             lane,
         } = lanes;
         let (woken, waker) = coalesced_wake(wake_tx.clone(), || Msg::Wake);
@@ -345,6 +355,8 @@ impl Worker {
             tuning: start.tuning,
             out,
             driven,
+            active_bindings,
+            account_epoch,
             published: SyncSnapshot::not_started(),
             session,
             question: 0,
@@ -393,6 +405,9 @@ impl Worker {
             context_change: 0,
             enabling_book: None,
             history_closes: Default::default(),
+            active_browse: None,
+            browse_cursors: Default::default(),
+            browse_live_streak: 0,
             rng: SplitMix64::new(rand::random::<u64>()),
             lock_file: LockGuard { holder, file: None },
         }
@@ -453,9 +468,29 @@ impl Worker {
                 self.recheck_when_due();
             }
             let discovered = quiet && self.turn_history();
+            let live_active = worked || discovered;
+            if live_active && self.has_ready_browse() {
+                self.browse_live_streak = self.browse_live_streak.saturating_add(1);
+            } else if !self.has_ready_browse() {
+                self.browse_live_streak = 0;
+            }
+            let browse_due =
+                quiet && self.has_ready_browse() && (!live_active || self.browse_live_streak >= 4);
+            let browsed = if browse_due {
+                self.browse_live_streak = 0;
+                self.step_history_browse()
+            } else {
+                false
+            };
             self.publish();
             let jobs_due = held && self.shutting.is_none() && self.has_ready_job();
-            if worked || discovered || jobs_due || self.any_due() {
+            if worked
+                || discovered
+                || browsed
+                || jobs_due
+                || self.any_due()
+                || (quiet && self.has_ready_browse())
+            {
                 continue;
             }
             #[cfg(test)]
@@ -700,6 +735,13 @@ impl Worker {
         let now = self.now();
         let mut wait = IDLE_CAP;
         let held = self.lock_state == LockState::Held;
+        if held
+            && self.shutting.is_none()
+            && self.vaults.iter().all(|v| v.closing.is_none())
+            && self.has_ready_browse()
+        {
+            return Duration::ZERO;
+        }
         if held
             && self.shutting.is_none()
             && let Some(enable_wait) = self.enable_wait(now)

@@ -162,6 +162,7 @@ impl Worker {
             awaiting,
             history_grant: None,
             history_replay: None,
+            online_history_cache: Default::default(),
             driver: None,
             remote: None,
             keys: SyncKeys::Waiting,
@@ -263,7 +264,48 @@ impl Worker {
         Ok(())
     }
 
+    pub(super) fn sync_active_bindings(&self) {
+        let current = self.current_account();
+        let epoch = self.account_epoch.load(Ordering::SeqCst);
+        let next: Vec<ActiveBinding> = if self.shutting.is_some() {
+            Vec::new()
+        } else {
+            self.vaults
+                .iter()
+                .filter(|v| {
+                    v.closing.is_none()
+                        && v.driver.is_some()
+                        && current.as_deref() == Some(v.account.as_str())
+                })
+                .map(|v| ActiveBinding {
+                    shared: Arc::downgrade(&v.shared),
+                    nonce: v.binding_nonce.clone(),
+                    account: v.account.clone(),
+                    rpid: v.rpid.clone(),
+                    account_epoch: epoch,
+                })
+                .collect()
+        };
+        let mut published = lock(&self.active_bindings);
+        if *published != next {
+            *published = next;
+        }
+    }
+
+    pub(super) fn revoke_active_bindings(&self, shared: Option<&Arc<Shared>>) {
+        let mut published = lock(&self.active_bindings);
+        match shared {
+            None => published.clear(),
+            Some(target) => {
+                let weak = Arc::downgrade(target);
+                published.retain(|b| !b.shared.ptr_eq(&weak));
+            }
+        }
+    }
+
     pub(super) fn drop_account(&mut self, account: &str) {
+        self.cancel_active_browse_all(kalem_core::sync_model::SyncOnlineBrowseFail::SignedOut);
+        self.revoke_active_bindings(None);
         self.vault_usage.remove(account);
         self.end_account_history(account);
         if self
@@ -285,6 +327,7 @@ impl Worker {
             let vault = &mut self.vaults[i];
             vault.driver = None;
             vault.remote = None;
+            vault.online_history_cache.clear();
             vault.keys = SyncKeys::Waiting;
             vault.keys_remote = false;
             vault.device_error = None;
@@ -417,6 +460,8 @@ impl Worker {
     }
 
     pub(super) fn account_gone(&mut self, account: &str) {
+        self.cancel_active_browse_all(kalem_core::sync_model::SyncOnlineBrowseFail::SignedOut);
+        self.revoke_active_bindings(None);
         self.end_account_history(account);
         while let Some(i) = self.vaults.iter().rposition(|v| v.account == account) {
             self.release_hold(i);

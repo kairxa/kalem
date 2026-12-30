@@ -198,7 +198,113 @@
     "sync_fetch_book": null,
     "sync_focus": null,
     "sync_hint": null,
+    "sync_history_compare": {
+      "archive_path": "manuscript/scene-1.md",
+      "archived_text": null,
+      "archived_title": "Harbor Arrival",
+      "blob_id": "b/aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "diff": {
+        "deleted": {
+          "chars": 0,
+          "words": 0
+        },
+        "inserted": {
+          "chars": 0,
+          "words": 0
+        },
+        "ops": [
+          {
+            "kind": "equal",
+            "text": "The ferry turned."
+          }
+        ]
+      },
+      "diff_skipped_too_large": false,
+      "expected_live_hash": "live-hash-1",
+      "is_body_only_metadata_note": false,
+      "kind": "ok",
+      "live_doc_id": "doc-1",
+      "live_state": "live",
+      "live_title": "Harbor Arrival",
+      "local_history_on": true,
+      "missing_rough_refs": 0,
+      "snapshot_fingerprint": "snap-fp-1",
+      "sync_paused": false
+    },
     "sync_history_consent": null,
+    "sync_history_inspect": {
+      "binding_nonce": "fixture-binding",
+      "counter": 1,
+      "device": "abcdefgh",
+      "device_tag": "GHJK",
+      "file_max": 20971520,
+      "files": [
+        {
+          "archive_path": "manuscript/scene-1.md",
+          "blob_available": true,
+          "kind": "scene",
+          "live_doc_id": "doc-1",
+          "size": 256,
+          "state": "live",
+          "title": "Harbor Arrival",
+          "too_large_for_preview": false
+        }
+      ],
+      "files_truncated": false,
+      "is_this_device": true,
+      "kind": "ok",
+      "omitted": [],
+      "omitted_truncated": false,
+      "reason": "snapshot",
+      "snapshot_fingerprint": "snap-fp-1",
+      "time": 1800000000000,
+      "title": "Before the rooftop rewrite",
+      "unknown_count": 0
+    },
+    "sync_history_list": {
+      "binding_nonce": "fixture-binding",
+      "deferred_count": 0,
+      "devices": [
+        {
+          "count": 1,
+          "damaged": false,
+          "device": "abcdefgh",
+          "device_tag": "GHJK",
+          "is_this_device": true,
+          "latest_time": 1800000000000
+        }
+      ],
+      "freshness": "complete",
+      "has_more": false,
+      "inventory_overflow": false,
+      "items": [
+        {
+          "counter": 1,
+          "device": "abcdefgh",
+          "device_tag": "GHJK",
+          "full": true,
+          "is_this_device": true,
+          "reason": "snapshot",
+          "size": 512,
+          "status": "ready",
+          "time": 1800000000000,
+          "title": "Before the rooftop rewrite"
+        }
+      ],
+      "kind": "ok",
+      "next_cursor": null,
+      "offline": false,
+      "own_device": "abcdefgh",
+      "total_count": 1,
+      "unopened_devices": 0
+    },
+    "sync_history_restore_scene": {
+      "kind": "fail",
+      "reason": {
+        "kind": "browse",
+        "reason": "stale_binding"
+      }
+    },
     "sync_keys_retry": {
       "discarded": {
         "kind": "discarded",

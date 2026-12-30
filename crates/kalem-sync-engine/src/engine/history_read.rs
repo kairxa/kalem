@@ -7,8 +7,10 @@ use crate::model::DeviceId;
 use crate::state::history_damage::BlockedHead;
 use crate::state::{GapReason, HeadRecord, HistoryRow, HistoryState, ROW_LIMIT};
 
+mod browse;
 mod damage;
 mod walk;
+pub use browse::{BrowseAdmit, DeviceHeadHealth, HistoryBrowseOpenError, HistoryRowInfo};
 pub(super) use walk::Walk;
 
 const SEGMENT_CAP: u64 = 256 * 1024 * 1024;
@@ -40,6 +42,8 @@ pub(super) struct HistoryRead {
     io_delay: u64,
     pub(super) record_bytes: u128,
     pub(super) cached_inventory_bytes: Option<u64>,
+    pub(super) inventory_gen: u64,
+    pub(super) cursor_reset_gen: u64,
 }
 
 impl HistoryRead {
@@ -233,6 +237,7 @@ impl Engine {
             self.history_read.needs_update.clear();
             self.history_read.parked = false;
             self.fetch_forced = true;
+            self.bump_history_inventory(false);
         }
     }
 
@@ -296,6 +301,7 @@ impl Engine {
         }
         if changed {
             self.dirty();
+            self.bump_history_inventory(false);
         }
     }
 
@@ -311,13 +317,16 @@ impl Engine {
         let state = &mut self.state.history;
         let advanced = state.walk_cursor.as_ref() != Some(cursor);
         let overflow = state.inventory_overflow;
+        let epoch_changed = state.live_epoch != self.proof_epoch;
         let mut changed = false;
+        let mut row_removed = false;
         if fetch.complete_view {
             state.inventory_overflow = false;
             state.rows.retain(|key, row| {
                 let wire = Key::parse_remote(&key.wire_key()).expect("canonical History key");
                 let keep = fetch.history_rows.get(&wire).and_then(Option::as_ref) == Some(row);
                 changed |= !keep;
+                row_removed |= !keep;
                 keep
             });
         }
@@ -331,7 +340,9 @@ impl Engine {
                     changed = true;
                 }
             } else {
-                changed |= state.rows.remove(&key).is_some();
+                let removed = state.rows.remove(&key).is_some();
+                changed |= removed;
+                row_removed |= removed;
             }
         }
         if changed {
@@ -398,6 +409,9 @@ impl Engine {
             });
             self.reset_history_walk();
             self.release_history_inventory();
+        }
+        if changed || overflow_changed || epoch_changed {
+            self.bump_history_inventory(row_removed || overflow_changed || epoch_changed);
         }
         if !self.state.history.inventory_overflow {
             if changed || overflow_changed || self.state.history.live_epoch != self.proof_epoch {
@@ -741,6 +755,7 @@ impl Engine {
             self.history_read
                 .needs_update
                 .insert(walk.head.device().clone(), (walk.head, row));
+            self.bump_history_inventory(false);
         }
     }
 

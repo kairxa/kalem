@@ -35,6 +35,8 @@ mod storyboard;
 mod style;
 #[cfg(feature = "sync")]
 mod sync;
+#[cfg(feature = "sync")]
+mod sync_history;
 mod themes;
 mod timeline;
 mod update;
@@ -356,6 +358,10 @@ commands![
     sync::sync_sizes,
     sync::sync_most_synced,
     sync::sync_report_context,
+    sync_history::sync_history_list,
+    sync_history::sync_history_inspect,
+    sync_history::sync_history_compare,
+    sync_history::sync_history_restore_scene,
   ],
   publish: [
     publish::publish_status,

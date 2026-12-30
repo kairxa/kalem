@@ -73,7 +73,9 @@ use self::remote::fault_of;
 use self::remote::kproject_stored;
 #[cfg(test)]
 pub(super) use self::remote::other_key_version;
-pub(crate) use self::remote::{HistoryLog, with_history_log};
+pub(crate) use self::remote::{
+    BrowseOpts, HistoryLog, current_browse_opts, with_browse_opts, with_history_log,
+};
 pub use self::remote::{
     HostedRemote, account_request, meta_clears_426, meta_request, note_fresh_account,
     notices_request, publish_assertion_request, ticket_request,
@@ -181,6 +183,7 @@ impl From<SendError> for FlowError {
             SendError::Timeout => Self::Timeout,
             SendError::Cancelled => Self::Cancelled,
             SendError::Network => Self::Network,
+            SendError::TooLarge => Self::Failed { status: None },
         }
     }
 }

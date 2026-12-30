@@ -564,7 +564,7 @@ fn hosted_children() -> (&'static [&'static str], String) {
 }
 
 fn worker_children() -> (&'static [&'static str], String) {
-    split_children!("worker": "book_enrollment.rs", "books.rs", "closing.rs", "cover.rs", "doors.rs", "drive.rs", "drive_clock.rs", "drive_dispatch.rs", "drive_live.rs", "drive_network.rs", "drive_status.rs", "govs.rs", "handle.rs", "history_consent.rs", "history_publish.rs", "history_replay.rs", "jobs.rs", "recovery.rs", "resume.rs", "slot.rs")
+    split_children!("worker": "book_enrollment.rs", "books.rs", "closing.rs", "cover.rs", "doors.rs", "drive.rs", "drive_clock.rs", "drive_dispatch.rs", "drive_live.rs", "drive_network.rs", "drive_status.rs", "govs.rs", "handle.rs", "history_browse.rs", "history_browse_cache.rs", "history_browse_walk.rs", "history_consent.rs", "history_publish.rs", "history_replay.rs", "jobs.rs", "recovery.rs", "resume.rs", "slot.rs")
 }
 
 fn account_children() -> (&'static [&'static str], String) {
@@ -692,12 +692,14 @@ fn every_worker_request_passes_an_admitting_door() {
             "vault_create_once",
             "vaults_list",
             "vaults_poll",
+            "with_browse_opts",
             "with_history_log"
         ]
     );
     for (name, runs) in [
         ("with_history_log(", "with_history_log_into("),
         ("with_history_log_into(", "exec()"),
+        ("with_browse_opts<T>(", "exec()"),
     ] {
         let log = &hosted[hosted.find(&format!("fn {name}")).unwrap()..];
         let log = &log[..log.find("\n}\n").unwrap()];
@@ -709,7 +711,10 @@ fn every_worker_request_passes_an_admitting_door() {
             "{name} only wraps the turn's exec"
         );
     }
-    for name in names.into_iter().filter(|name| *name != "with_history_log") {
+    for name in names
+        .into_iter()
+        .filter(|name| !matches!(*name, "with_history_log" | "with_browse_opts"))
+    {
         let body = body_of(&hosted, name);
         let body = &body[body.find('{').unwrap() + 1..];
         assert!(!body.contains(".send("), "{name} sends raw");

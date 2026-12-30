@@ -268,7 +268,8 @@ impl Engine {
                 | Fault::StaleTip
                 | Fault::StaleParent
                 | Fault::ThinningBusy(_)
-                | Fault::HistoryReserve { .. },
+                | Fault::HistoryReserve { .. }
+                | Fault::BrowseTooLarge,
             ) => {}
         }
     }
@@ -459,7 +460,8 @@ impl Engine {
                 | Fault::StaleTip
                 | Fault::StaleParent
                 | Fault::ThinningBusy(_)
-                | Fault::HistoryReserve { .. },
+                | Fault::HistoryReserve { .. }
+                | Fault::BrowseTooLarge,
             ) => {
                 if let Some(fetch) = self.fetch.as_mut() {
                     fetch.get_queue.push_front(GetSlot::Blob {

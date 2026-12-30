@@ -20,6 +20,8 @@ fn c3b_ready_first_sync_takes_priority_over_a_history_get() {
         account: Arc::new(Mutex::new(AccountSlot::Unread)),
         govs: rig.host.slot.govs(),
         driven: Arc::default(),
+        active_bindings: Arc::default(),
+        account_epoch: Arc::default(),
         lane: Arc::default(),
     };
     let mut worker = Worker::new(rig.host.start_parts(), rx, lanes, Arc::default(), 1);

@@ -47,8 +47,35 @@ pub struct Handle {
     pub(super) paths: SyncPaths,
     pub(super) store_fs: Arc<dyn ProjectFs>,
     pub(super) driven: Driven,
+    pub(super) active_bindings: ActiveBindings,
+    pub(super) active_browse_cancel: ActiveBrowseCancel,
     pub(super) account_epoch: Arc<AtomicU64>,
 }
+
+#[derive(Clone)]
+pub(crate) struct ActiveBinding {
+    pub(crate) shared: std::sync::Weak<Shared>,
+    pub(crate) nonce: String,
+    pub(crate) account: String,
+    pub(crate) rpid: String,
+    pub(crate) account_epoch: u64,
+}
+
+impl PartialEq for ActiveBinding {
+    fn eq(&self, other: &Self) -> bool {
+        self.shared.ptr_eq(&other.shared)
+            && (&self.nonce, &self.account, &self.rpid, self.account_epoch)
+                == (
+                    &other.nonce,
+                    &other.account,
+                    &other.rpid,
+                    other.account_epoch,
+                )
+    }
+}
+
+pub(crate) type ActiveBindings = Arc<Mutex<Vec<ActiveBinding>>>;
+pub(crate) type ActiveBrowseCancel = Arc<Mutex<Option<(std::sync::Weak<Shared>, CancelFlag)>>>;
 
 #[derive(Clone)]
 pub(crate) struct DrivenVault {
@@ -149,6 +176,8 @@ impl Handle {
     pub fn signed_out(&self, account: &str) {
         *lock(&self.account) = AccountSlot::Known(None);
         self.account_epoch.fetch_add(1, Ordering::SeqCst);
+        lock(&self.active_bindings).clear();
+        self.cancel_browse_for(None);
         self.send(Msg::SignedOut {
             account: account.to_owned(),
         });
@@ -158,6 +187,8 @@ impl Handle {
     pub fn account_gone(&self, account: &str) {
         *lock(&self.account) = AccountSlot::Known(None);
         self.account_epoch.fetch_add(1, Ordering::SeqCst);
+        lock(&self.active_bindings).clear();
+        self.cancel_browse_for(None);
         self.send(Msg::AccountGone {
             account: account.to_owned(),
         });
@@ -298,7 +329,59 @@ impl Handle {
         (epoch, self.current_account())
     }
 
+    #[must_use]
+    pub fn validate_active_binding(
+        &self,
+        shared: &Arc<Shared>,
+        account_epoch: u64,
+        nonce: &str,
+    ) -> bool {
+        if !shared.is_open() || self.account_epoch.load(Ordering::SeqCst) != account_epoch {
+            return false;
+        }
+        let Some(current) = self.current_account() else {
+            return false;
+        };
+        let weak = Arc::downgrade(shared);
+        lock(&self.active_bindings).iter().any(|b| {
+            b.shared.ptr_eq(&weak)
+                && b.nonce == nonce
+                && b.account == current
+                && b.account_epoch == account_epoch
+        })
+    }
+
+    pub fn cancel_browse_for(&self, shared: Option<&Arc<Shared>>) {
+        let mut slot = lock(&self.active_browse_cancel);
+        let cancel = match (shared, slot.as_ref()) {
+            (None, Some((_, flag))) => Some(flag.clone()),
+            (Some(target), Some((weak, flag))) if weak.ptr_eq(&Arc::downgrade(target)) => {
+                Some(flag.clone())
+            }
+            _ => None,
+        };
+        if let Some(flag) = cancel {
+            flag.cancel();
+            if shared.is_none() {
+                *slot = None;
+            }
+        }
+    }
+
+    pub fn history_browse(&self, req: super::history_browse::HistoryBrowseReq) -> bool {
+        {
+            let mut slot = lock(&self.active_browse_cancel);
+            if let Some((_, old)) =
+                slot.replace((Arc::downgrade(&req.ctx.shared), req.ctx.cancel.clone()))
+            {
+                old.cancel();
+            }
+        }
+        self.try_send(Msg::HistoryBrowse(req))
+    }
+
     pub fn drain(&self, shared: &Arc<Shared>) -> bool {
+        self.cancel_browse_for(Some(shared));
         let bound = self.tuning.close;
         let (done, heard) = mpsc::channel();
         let sent = self.tx.send(Msg::Close {
@@ -320,6 +403,8 @@ impl Handle {
     }
 
     pub fn shutdown(&self) {
+        lock(&self.active_bindings).clear();
+        self.cancel_browse_for(None);
         let start = Instant::now();
         let (done, heard) = mpsc::channel();
         let sent = self

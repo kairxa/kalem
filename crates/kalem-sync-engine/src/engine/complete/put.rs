@@ -208,7 +208,8 @@ impl Engine {
                         | Fault::StaleTip
                         | Fault::StaleParent
                         | Fault::ThinningBusy(_)
-                        | Fault::HistoryReserve { .. },
+                        | Fault::HistoryReserve { .. }
+                        | Fault::BrowseTooLarge,
                     ) => {
                         self.hash_retries.remove(&sending.push.key);
                         self.notice(RoundKind::PushFailedRetry, "a push failed, retrying it");
@@ -416,7 +417,8 @@ impl Engine {
                         | Fault::StaleTip
                         | Fault::StaleParent
                         | Fault::ThinningBusy(_)
-                        | Fault::HistoryReserve { .. },
+                        | Fault::HistoryReserve { .. }
+                        | Fault::BrowseTooLarge,
                     ) => {
                         if let Some(bkey) = blob_key(&bid) {
                             self.hash_retries.remove(&bkey);
@@ -566,7 +568,7 @@ impl Engine {
                         self.salvage_unconfirmed();
                         self.resend = None;
                     }
-                    Err(Fault::NotFound | Fault::CursorExpired) => {
+                    Err(Fault::NotFound | Fault::CursorExpired | Fault::BrowseTooLarge) => {
                         self.hash_retries.remove(&resend.push.key);
                         self.notice(RoundKind::PushFailedRetry, "a push failed, retrying it");
                         self.resend = None;

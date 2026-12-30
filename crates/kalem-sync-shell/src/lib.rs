@@ -43,6 +43,8 @@ pub mod bind;
 mod bind_tests;
 #[allow(dead_code)]
 mod dir;
+#[cfg(test)]
+mod history_browse_tests;
 #[allow(dead_code)]
 mod hosted;
 #[cfg(test)]
@@ -543,6 +545,10 @@ where
 
     fn set_history_segments(&mut self, segments: store::HistorySegments) {
         self.local.history = Some(segments);
+    }
+
+    pub(crate) fn read_history_segment(&self, name: &str, size: u64) -> Option<Vec<u8>> {
+        self.local.history.as_ref()?.read(name, size)
     }
 
     pub fn engine_mut(&mut self) -> &mut Engine {

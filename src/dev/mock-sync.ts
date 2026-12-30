@@ -49,6 +49,11 @@ import type { SyncSizes } from '../lib/ipc/types/SyncSizes';
 import type { SyncMostSynced } from '../lib/ipc/types/SyncMostSynced';
 import type { SyncSnapshot } from '../lib/ipc/types/SyncSnapshot';
 import type { SyncStrength } from '../lib/ipc/types/SyncStrength';
+import {
+  MockOnlineHistory,
+  type MockOnlineHistoryConfig,
+  type OnlineHistoryDocHooks,
+} from './mock-sync-history';
 import fixtures from './sync-fixtures.json';
 import stateFixtures from './sync-state-fixtures.json';
 import strengthTable from './sync-strength.json';
@@ -147,6 +152,7 @@ export interface SyncMockSeed {
   sizes?: 'both' | 'no-book' | 'no-history' | 'none';
   mostSynced?: 'sample' | 'week-only' | 'empty' | SyncMostSynced;
   keychainOk?: boolean;
+  onlineHistory?: MockOnlineHistoryConfig;
 }
 
 export function takesNoticeId(node: { kind: string; research?: boolean; codex?: unknown } | undefined): boolean {
@@ -161,6 +167,7 @@ export interface SyncMockHooks {
   saveRootWarnings?: (keys: string[]) => void;
   stageDownload?: (root: string, title: string, projectId: string | null) => boolean;
   saveDismissals?: (byAccount: Record<string, string[]>) => void;
+  onlineHistory?: Omit<OnlineHistoryDocHooks, 'findId'>;
 }
 
 export interface SyncPushOverrides {
@@ -390,6 +397,11 @@ export function createSyncMock(
   let waiters: (() => void)[] = [];
   let nextHeldSizes: SyncSizes | null = null;
   let customMostSynced: SyncMostSynced | null = null;
+  const onlineHistory = new MockOnlineHistory(syncSeed?.onlineHistory);
+  const onlineHistoryHooks: OnlineHistoryDocHooks = {
+    findId: hooks.findId,
+    ...hooks.onlineHistory,
+  };
   const fixtureMostSynced = () => clone(fixtures.replies.sync_most_synced) as SyncMostSynced;
   const resolveMostSynced = (): SyncMostSynced => {
     if (customMostSynced !== null) return clone(customMostSynced);
@@ -1622,6 +1634,14 @@ export function createSyncMock(
           ...(snap.live_off ? { live_off: true } : {}),
         } satisfies SyncReportContext;
       }
+      case 'sync_history_list':
+        return onlineHistory.list(snapshot(), a);
+      case 'sync_history_inspect':
+        return onlineHistory.inspect(snapshot(), a, onlineHistoryHooks);
+      case 'sync_history_compare':
+        return onlineHistory.compare(snapshot(), a, onlineHistoryHooks);
+      case 'sync_history_restore_scene':
+        return onlineHistory.restore(snapshot(), a, onlineHistoryHooks);
       default: {
         const _exhaustive: never = cmd;
         throw new Error(`command ${_exhaustive} not mocked`);
@@ -1946,6 +1966,9 @@ export function createSyncMock(
     },
     setMostSynced(data: SyncMostSynced | null): void {
       customMostSynced = data === null ? null : clone(data);
+    },
+    setOnlineHistory(config: MockOnlineHistoryConfig): void {
+      onlineHistory.configure(config);
     },
     async handle(cmd: string, args: Record<string, unknown> = {}): Promise<unknown> {
       if (!on || !(SYNC_COMMANDS as readonly string[]).includes(cmd)) {

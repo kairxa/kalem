@@ -45,6 +45,7 @@ impl Engine {
         self.note_history_record_size(prior.map(|row| row.size), row.size);
         self.history_write.previous = Some((version, cut));
         self.record_history_publication();
+        self.bump_history_inventory(false);
     }
 
     pub(super) fn note_staged_counter(&mut self, counter: u64) {

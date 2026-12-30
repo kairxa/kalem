@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { history } from '../stores/history.svelte';
 import { importer } from '../stores/import.svelte';
 import { revision } from '../stores/revision.svelte';
 import { ui } from '../stores/ui.svelte';
@@ -182,5 +183,38 @@ describe('Android Back hands sheets their own Escape', () => {
     expect(window.__kalemAndroidBack?.press()).toBe(true);
     expect(ui.focus).toBe(false);
     expect(isBackLayerOpen()).toBe(false);
+  });
+
+  it('Android Back walks Online History back handler before leaving History view', () => {
+    ui.view = 'history';
+    history.tab = 'online';
+    let stage: 'confirm' | 'detail' | 'list' = 'confirm';
+    history.onlineBack = () => {
+      if (stage === 'confirm') {
+        stage = 'detail';
+        return true;
+      }
+      if (stage === 'detail') {
+        stage = 'list';
+        return true;
+      }
+      return false;
+    };
+
+    expect(isBackLayerOpen()).toBe(true);
+    back.sync(isBackLayerOpen());
+
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(stage).toBe('detail');
+    expect(ui.view).toBe('history');
+
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(stage).toBe('list');
+    expect(ui.view).toBe('history');
+
+    expect(window.__kalemAndroidBack?.press()).toBe(true);
+    expect(ui.view).toBe('write');
+    history.onlineBack = null;
+    history.tab = 'versions';
   });
 });

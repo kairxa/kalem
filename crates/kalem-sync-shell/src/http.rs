@@ -108,6 +108,7 @@ pub enum SendError {
     Timeout,
     Cancelled,
     Network,
+    TooLarge,
 }
 
 impl std::fmt::Display for SendError {
@@ -116,6 +117,7 @@ impl std::fmt::Display for SendError {
             Self::Timeout => write!(f, "the request timed out"),
             Self::Cancelled => write!(f, "the request was cancelled"),
             Self::Network => write!(f, "the network failed"),
+            Self::TooLarge => write!(f, "the response exceeded the size limit"),
         }
     }
 }
@@ -151,7 +153,7 @@ impl From<SendError> for CallError {
         match error {
             SendError::Timeout => Self::Timeout,
             SendError::Cancelled => Self::Cancelled,
-            SendError::Network => Self::Network,
+            SendError::Network | SendError::TooLarge => Self::Network,
         }
     }
 }
@@ -573,6 +575,7 @@ impl Http {
             SendError::Timeout => format!("timeout: {}", fail.detail),
             SendError::Cancelled => "cancelled".to_owned(),
             SendError::Network => format!("network: {}", fail.detail),
+            SendError::TooLarge => format!("too large: {}", fail.detail),
         };
         kalem_core::log(&format!(
             "sync http: {} {} failed ({class})",
@@ -635,7 +638,12 @@ impl Http {
                 detail: String::new(),
             });
         }
-        if self.inner.cancel.is_cancelled() {
+        let browse = crate::hosted::current_browse_opts();
+        if self.inner.cancel.is_cancelled()
+            || browse
+                .as_ref()
+                .is_some_and(|opts| opts.cancel.is_cancelled())
+        {
             return Err(Fail {
                 error: SendError::Cancelled,
                 answered: false,
@@ -645,18 +653,22 @@ impl Http {
         }
 
         let resumable = !notices && is_plain_object_get(req);
-        let kept = self.take_resume_point(req, resumable);
+        let kept = self.take_resume_point(req, resumable).filter(|held| {
+            browse
+                .as_ref()
+                .is_none_or(|opts| held.bytes.len() <= opts.max_body)
+        });
         let tap_body = Self::tap_body(req);
         let range = kept.as_ref().map(|kept| kept.bytes.len() as u64);
         match self.wire_attempt(req, token, notices, range, tap_body, accounting) {
             AttemptOut::Full(full) => match kept {
-                Some(kept) if full.status == 206 => self.finish_resume(kept, full),
+                Some(kept) if full.status == 206 => self.finish_resume(kept, full, browse.as_ref()),
                 _ => Ok(Response::new(full.status, full.headers, full.body)),
             },
             AttemptOut::Cut(cut) => {
                 let epoch = Self::header_value(&cut.headers, VAULT_EPOCH_HEADER)
                     .and_then(ProofEpoch::parse);
-                if resumable {
+                if resumable && cut.error != SendError::TooLarge {
                     self.keep_cut(req, &cut, kept);
                 }
                 Err(Fail {
@@ -667,7 +679,9 @@ impl Http {
                 })
             }
             AttemptOut::Fail(error, detail) => {
-                if let Some(kept) = kept {
+                if error != SendError::TooLarge
+                    && let Some(kept) = kept
+                {
                     self.store_partial(kept);
                 }
                 Err(Fail {
@@ -713,19 +727,32 @@ impl Http {
         self.store_partial(partial);
     }
 
-    fn finish_resume(&self, mut kept: Partial, full: Full) -> Result<Response, Fail> {
+    fn finish_resume(
+        &self,
+        mut kept: Partial,
+        full: Full,
+        browse: Option<&crate::hosted::BrowseOpts>,
+    ) -> Result<Response, Fail> {
         let epoch =
             Self::header_value(&full.headers, VAULT_EPOCH_HEADER).and_then(ProofEpoch::parse);
         let fail = |detail: &str| Fail {
             error: SendError::Network,
             answered: true,
-            epoch,
+            epoch: epoch.clone(),
             detail: detail.to_owned(),
         };
         let Some(total) = Self::resume_total(&kept, &full.headers) else {
             return Err(fail("resume proof or span changed"));
         };
         let assembled_len = kept.bytes.len().saturating_add(full.body.len()) as u64;
+        if browse.is_some_and(|opts| assembled_len > opts.max_body as u64) {
+            return Err(Fail {
+                error: SendError::TooLarge,
+                answered: true,
+                epoch,
+                detail: "response too large".to_owned(),
+            });
+        }
         if assembled_len > total {
             return Err(fail("oversized body"));
         }

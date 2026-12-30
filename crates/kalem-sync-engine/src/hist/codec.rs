@@ -267,9 +267,19 @@ pub struct Manifest {
 
 impl Manifest {
     pub fn open(keys: &VaultKeys, key: &HistoryKey, object: &[u8]) -> Result<Self, Refusal> {
+        Self::open_bounded(keys, key, object, HISTORY_INFLATED_MAX).map(|(manifest, _)| manifest)
+    }
+
+    pub fn open_bounded(
+        keys: &VaultKeys,
+        key: &HistoryKey,
+        object: &[u8],
+        max_inflated_bytes: usize,
+    ) -> Result<(Self, usize), Refusal> {
         if object.len() > HISTORY_READER_SEALED_MAX {
             return Err(Refusal::Invalid);
         }
+        let cap = max_inflated_bytes.min(HISTORY_INFLATED_MAX);
         let context = history_context(&keys.rpid, key);
         let opened = envelope::open(object, keys.content.expose(), &context)
             .map_err(crate::vault::envelope_refusal)?;
@@ -277,18 +287,25 @@ impl Manifest {
         let archive_marker = read_archive_marker(&opened.meta);
         let inflated;
         let bytes = if meta.deflate {
-            inflated = inflate(&opened.payload).ok_or(Refusal::Invalid)?;
+            inflated = inflate_bounded(&opened.payload, cap).ok_or(Refusal::Invalid)?;
             inflated.as_slice()
         } else {
+            if opened.payload.len() > cap {
+                return Err(Refusal::Invalid);
+            }
             opened.payload.as_slice()
         };
+        let plain_len = bytes.len();
         let payload = read_payload(bytes, keys, meta.full).ok_or(Refusal::Invalid)?;
-        Ok(Self {
-            scope: keys.rpid.clone(),
-            meta,
-            payload,
-            archive_marker,
-        })
+        Ok((
+            Self {
+                scope: keys.rpid.clone(),
+                meta,
+                payload,
+                archive_marker,
+            },
+            plain_len,
+        ))
     }
 
     #[must_use]
@@ -596,8 +613,17 @@ fn read_meta(bytes: &[u8], key: &HistoryKey) -> Option<ManifestMeta> {
     })
 }
 
-fn inflate(mut input: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
-    let mut output = Zeroizing::new(vec![0; (input.len() * 2).clamp(128, HISTORY_INFLATED_MAX)]);
+fn inflate(input: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
+    inflate_bounded(input, HISTORY_INFLATED_MAX)
+}
+
+fn inflate_bounded(mut input: &[u8], max_bytes: usize) -> Option<Zeroizing<Vec<u8>>> {
+    let cap = max_bytes.min(HISTORY_INFLATED_MAX);
+    if cap == 0 {
+        return None;
+    }
+    let initial = (input.len().saturating_mul(2)).max(128).min(cap);
+    let mut output = Zeroizing::new(vec![0; initial]);
     let mut decoder = DecompressorOxide::new();
     let mut written = 0;
     loop {
@@ -615,8 +641,8 @@ fn inflate(mut input: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
                 output.truncate(written);
                 return Some(output);
             }
-            TINFLStatus::HasMoreOutput if output.len() < HISTORY_INFLATED_MAX => {
-                let next = (output.len() * 2).min(HISTORY_INFLATED_MAX);
+            TINFLStatus::HasMoreOutput if output.len() < cap => {
+                let next = output.len().saturating_mul(2).min(cap);
                 output.resize(next, 0);
             }
             _ => return None,

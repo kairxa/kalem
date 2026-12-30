@@ -32,6 +32,7 @@ export const QUOTE_CARD_MARKER = 'data-testid="quote-card-modal"';
 export const SCENE_FIND_MARKER = 'data-testid="scene-find-bar"';
 export const KEEP_BESIDE_MARKER = 'data-testid="keep-beside-pane"';
 export const LENS_POPOVER_MARKER = 'data-testid="lens-popover"';
+export const ONLINE_HISTORY_MARKER = 'data-testid="online-history-tab"';
 export const LAZY_VIEWS = [
   ['Research view', RESEARCH_MARKER],
   ['Plot view', PLOT_MARKER],
@@ -54,6 +55,7 @@ export const LAZY_VIEWS = [
   ['Scene find bar', SCENE_FIND_MARKER],
   ['Keep beside pane', KEEP_BESIDE_MARKER],
   ['Lens popover', LENS_POPOVER_MARKER],
+  ['Online history tab', ONLINE_HISTORY_MARKER],
 ] as const;
 
 function walk(dir: string): string[] {
@@ -237,6 +239,7 @@ const LAZY: Record<string, string> = {
   'assets/SceneFindBar-ijk123.js': `const t = '<div ${SCENE_FIND_MARKER}>';`,
   'assets/KeepBesidePane-lmn456.js': `const t = '<aside ${KEEP_BESIDE_MARKER}>';`,
   'assets/LensPopover-opq789.js': `const t = '<div ${LENS_POPOVER_MARKER}>';`,
+  'assets/OnlineHistoryTab-rst012.js': `const t = '<div ${ONLINE_HISTORY_MARKER}>';`,
 };
 const SHARED = 'assets/i18n-shared1.js';
 

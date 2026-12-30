@@ -260,14 +260,14 @@
    "show": "sync-settings",
    "en": {
     "q": "What does online History save?",
-    "a": "When you turn on online History for a book in Settings › Sync, Kalem encrypts each new checkpoint and snapshot before uploading it, so only you can read your drafts, file names, and version titles. A version is safe beyond this device once Kalem shows Saved online. Very large files (over about 21 MB) are left out while the rest of the version is saved. For now, the History view still shows versions on this device; browsing and restoring online versions comes later.",
-    "where": "Settings › Sync › Books",
+    "a": "When you turn on online History for a book in Settings › Sync, Kalem encrypts each new checkpoint and snapshot before uploading it, so only you can read your drafts, file names, and version titles. A version is safe beyond this device once Kalem shows Saved online. Very large files (over about 21 MB) are left out while the rest of the version is saved. Browse, compare, and restore saved online scenes under History › Online.",
+    "where": "Settings › Sync › Books, or History › Online",
     "keys": ""
    },
    "id": {
     "q": "Apa yang disimpan Riwayat online?",
-    "a": "Saat kamu menyalakan Riwayat online untuk sebuah buku di Pengaturan › Sync, Kalem mengenkripsi setiap titik simpan dan snapshot baru sebelum mengunggahnya, jadi hanya kamu yang bisa membaca draf, nama file, dan judul versimu. Sebuah versi sudah terlindungi di luar perangkat ini begitu Kalem menampilkan Tersimpan online. File yang sangat besar (lebih dari sekitar 21 MB) nggak ikut disertakan, sementara bagian lain dari versi itu tetap disimpan. Untuk saat ini, tampilan Riwayat masih menampilkan versi di perangkat ini; menjelajahi dan memulihkan versi online akan hadir nanti.",
-    "where": "Pengaturan › Sync › Buku",
+    "a": "Saat kamu menyalakan Riwayat online untuk sebuah buku di Pengaturan › Sync, Kalem mengenkripsi setiap titik simpan dan snapshot baru sebelum mengunggahnya, jadi hanya kamu yang bisa membaca draf, nama file, dan judul versimu. Sebuah versi sudah terlindungi di luar perangkat ini begitu Kalem menampilkan Tersimpan online. File yang sangat besar (lebih dari sekitar 21 MB) nggak ikut disertakan, sementara bagian lain dari versi itu tetap disimpan. Jelajahi, bandingkan, dan pulihkan adegan yang tersimpan online di Riwayat › Online.",
+    "where": "Pengaturan › Sync › Buku, atau Riwayat › Online",
     "keys": ""
    }
   },

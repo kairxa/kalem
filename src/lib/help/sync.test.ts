@@ -118,8 +118,8 @@ describe('the Sync Help and guide data', () => {
   }
 
   for (const [lang, start, oldLength, newLength, digest, l4Digest] of [
-    ['en', 77, 53, 65, '4f160c45855830b6b3e0d55b99b73ecf98c1d54a561bfe291f05080c00a9cf5f', 'f1f6b1bd9f3660f2f8f0aaa9941daced784c23fa7a6f323aa5108442f6ac77e5'],
-    ['id', 94, 92, 101, '92d327eb09cb6d279ca9c045e85973862cc82940faf735b80326ec250e328995', '471baac2ea021825ddba6ca6406fc31a4f9566ed7ed914b12567f915dedec171'],
+    ['en', 77, 53, 65, '4f160c45855830b6b3e0d55b99b73ecf98c1d54a561bfe291f05080c00a9cf5f', 'a5db2893a0c548f7e43460b8524a48c6f7bd0a632bf193d0f8a0f22eb1022a46'],
+    ['id', 94, 92, 101, '92d327eb09cb6d279ca9c045e85973862cc82940faf735b80326ec250e328995', '489a44d391037f96cecf7ff394da709bfa06db015e8ce49d6c98bed1fb21de8d'],
   ] as const) {
     it(`keeps both base scenes with just the approved Sync additions in ${lang}`, () => {
       const history = readGuide(lang, '07-history.sync').split('\n\n');

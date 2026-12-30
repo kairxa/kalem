@@ -216,7 +216,8 @@ impl Engine {
                 | Fault::StaleTip
                 | Fault::StaleParent
                 | Fault::ThinningBusy(_)
-                | Fault::HistoryReserve { .. },
+                | Fault::HistoryReserve { .. }
+                | Fault::BrowseTooLarge,
             ) => {
                 self.retry_get_412 = true;
             }

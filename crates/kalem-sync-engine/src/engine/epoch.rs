@@ -260,5 +260,6 @@ impl Engine {
         self.pointer_bids.clear();
         self.passed.clear();
         self.reset_history_walk();
+        self.bump_history_inventory(true);
     }
 }

@@ -3,8 +3,14 @@ use std::io::{self, Write};
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
+
+#[path = "fs_tmp.rs"]
+mod tmp;
+use tmp::{DirOpenFailed, path_is_free, remove_non_link, rename_error, retry_busy};
+pub use tmp::{canonical, io_err, tmp_path, unique_tmp};
+#[cfg(all(test, feature = "sync"))]
+use tmp::{nonce_tmp_path, unused_tmp_path};
 
 use crate::{Error, Result};
 
@@ -194,6 +200,31 @@ pub trait ProjectFs: Send + Sync {
         self.finish_guarded_rename(&tmp, path, guard)
     }
 
+    #[cfg(feature = "sync")]
+    fn write_private_synced(&self, path: &Path, data: &[u8]) -> io::Result<Option<(u64, u64)>> {
+        self.write_synced(path, data).map(|()| None)
+    }
+
+    #[cfg(feature = "sync")]
+    fn write_replace_strict_guarded(
+        &self,
+        path: &Path,
+        data: &[u8],
+        guard: &mut dyn FnMut() -> bool,
+    ) -> Result<bool> {
+        tmp::publish_replace_strict_guarded(self, path, data, guard)
+    }
+
+    #[cfg(feature = "sync")]
+    fn write_new_strict_guarded(
+        &self,
+        path: &Path,
+        data: &[u8],
+        guard: &mut dyn FnMut() -> bool,
+    ) -> Result<bool> {
+        tmp::publish_new_strict_guarded(self, path, data, guard)
+    }
+
     fn finish_guarded_rename(
         &self,
         tmp: &Path,
@@ -212,27 +243,6 @@ pub trait ProjectFs: Send + Sync {
                 other
             }
         }
-    }
-}
-
-fn retry_busy<T>(delays: &[Duration], mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
-    let mut delays = delays.iter();
-    loop {
-        match attempt() {
-            Err(e) if is_busy(&e) => match delays.next() {
-                Some(delay) => std::thread::sleep(*delay),
-                None => return Err(e),
-            },
-            result => return result,
-        }
-    }
-}
-
-fn rename_error(from: &Path, to: &Path, e: io::Error) -> Error {
-    if is_busy(&e) {
-        Error::Busy(to.to_path_buf())
-    } else {
-        io_err(from, e)
     }
 }
 
@@ -298,41 +308,6 @@ impl<F: ProjectFs + ?Sized> NoReplace for FsInstall<'_, F> {
     }
 }
 
-fn path_is_free(fs: &(impl ProjectFs + ?Sized), path: &Path) -> io::Result<bool> {
-    Ok(!fs.is_link(path)? && fs.stat(path)?.is_none())
-}
-
-pub fn unique_tmp(fs: &(impl ProjectFs + ?Sized), path: &Path) -> Result<PathBuf> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    unused_tmp_path(fs, path, &NEXT)
-}
-
-fn unused_tmp_path(
-    fs: &(impl ProjectFs + ?Sized),
-    path: &Path,
-    nonce: &AtomicU64,
-) -> Result<PathBuf> {
-    loop {
-        let tmp = nonce_tmp_path(path, nonce.fetch_add(1, Ordering::Relaxed));
-        if path_is_free(fs, &tmp).map_err(|e| io_err(&tmp, e))? {
-            return Ok(tmp);
-        }
-    }
-}
-
-fn nonce_tmp_path(path: &Path, nonce: u64) -> PathBuf {
-    path.with_file_name(format!(
-        ".kalem.{:x}.{nonce:x}{TMP_SUFFIX}",
-        std::process::id()
-    ))
-}
-
-fn remove_non_link(fs: &(impl ProjectFs + ?Sized), path: &Path) {
-    if !fs.is_link(path).unwrap_or(true) {
-        let _ = fs.remove_file(path);
-    }
-}
-
 fn write_atomic(
     fs: &(impl ProjectFs + ?Sized),
     path: &Path,
@@ -349,34 +324,6 @@ fn write_atomic(
     }
     Ok(())
 }
-
-pub fn tmp_path(path: &Path) -> PathBuf {
-    let mut s = path.as_os_str().to_owned();
-    s.push(TMP_SUFFIX);
-    PathBuf::from(s)
-}
-
-pub fn canonical(path: &Path) -> Option<PathBuf> {
-    std::fs::canonicalize(path).ok()
-}
-
-pub fn io_err(path: &Path, source: io::Error) -> Error {
-    Error::Io {
-        path: path.to_path_buf(),
-        source,
-    }
-}
-
-#[derive(Debug)]
-struct DirOpenFailed(io::Error);
-
-impl std::fmt::Display for DirOpenFailed {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
-impl std::error::Error for DirOpenFailed {}
 
 #[cfg_attr(
     not(unix),
@@ -744,6 +691,11 @@ impl ProjectFs for StdFs {
 
     fn write_synced(&self, path: &Path, data: &[u8]) -> io::Result<()> {
         Self::write_file(path, data, WriteKind::Regular)
+    }
+
+    #[cfg(feature = "sync")]
+    fn write_private_synced(&self, path: &Path, data: &[u8]) -> io::Result<Option<(u64, u64)>> {
+        tmp::write_private_synced_std(path, data)
     }
 
     #[cfg(feature = "sync")]

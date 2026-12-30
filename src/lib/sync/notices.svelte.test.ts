@@ -29,7 +29,7 @@ describe('live notices_rev refresh', () => {
       read: async () => fixture('synced'),
     });
     vi.spyOn(syncStatus, 'start').mockResolvedValue();
-    start({ pill: null, banner: null });
+    start({ pill: null, banner: null, onlineHistoryBound: false });
     flushSync();
     await vi.waitFor(() => expect(serviceNotices.rev).toBe('2027-01-05.1'));
   });
@@ -112,7 +112,7 @@ describe('live notices_rev refresh', () => {
       read: async () => ({ ...fixture('synced'), notices_rev: '2027-01-09.1' }),
     });
     vi.spyOn(syncStatus, 'start').mockResolvedValue();
-    start({ pill: null, banner: null });
+    start({ pill: null, banner: null, onlineHistoryBound: false });
     flushSync();
     await vi.waitFor(() => expect(noticesSpy).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(serviceNotices.loading).toBe(false));
