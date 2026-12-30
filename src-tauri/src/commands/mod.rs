@@ -32,6 +32,7 @@ mod revision;
 mod search;
 mod stats;
 mod storyboard;
+mod style;
 #[cfg(feature = "sync")]
 mod sync;
 mod themes;
@@ -217,6 +218,8 @@ commands![
     timeline::timeline_event_restore,
     timeline::timeline_scene_set,
     timeline::timeline_codex_set,
+    style::style_read,
+    style::style_write,
     family::family_suggest,
     family::family_create,
     family::codex_family_link,

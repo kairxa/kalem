@@ -4,7 +4,7 @@ use std::path::Path;
 use serde_json::Value as JsonValue;
 use unicode_normalization::UnicodeNormalization;
 
-use super::zip_check::{MAX_PATH_DEPTH, MAX_PATH_LEN, MAX_YAML_BYTES};
+use super::zip_check::{MAX_PATH_DEPTH, MAX_PATH_LEN, MAX_SINGLE_FILE_BYTES, MAX_YAML_BYTES};
 use crate::codex::{self, kinds};
 use crate::model::CodexKind;
 use crate::project::collections::COLLECTIONS_FILE;
@@ -14,6 +14,7 @@ use crate::project::format::{
 };
 use crate::project::{frontmatter, ids, naming};
 use crate::research;
+use crate::style::{MAX_STYLE_BYTES, STYLE_FILE, parse_style_yaml};
 use crate::timeline::TIMELINE_FILE;
 use crate::{Error, Result};
 
@@ -97,7 +98,30 @@ pub fn validate_rel_path(rel: &str) -> Result<()> {
 
 pub fn is_yaml_capped_path(rel: &str) -> bool {
     let name = rel.rsplit('/').next().unwrap_or(rel);
-    matches!(rel, PROJECT_FILE | COLLECTIONS_FILE | TIMELINE_FILE) || name == FOLDER_FILE
+    matches!(
+        rel,
+        PROJECT_FILE | COLLECTIONS_FILE | TIMELINE_FILE | STYLE_FILE
+    ) || name == FOLDER_FILE
+}
+
+pub fn entry_size_limit(rel: &str) -> u64 {
+    if rel == STYLE_FILE {
+        MAX_STYLE_BYTES
+    } else if is_yaml_capped_path(rel) {
+        MAX_YAML_BYTES
+    } else {
+        MAX_SINGLE_FILE_BYTES
+    }
+}
+
+pub fn try_read_valid_style_for_export(abs: &Path) -> Option<Vec<u8>> {
+    let outcome = crate::safe_io::open_regular_no_follow(abs, MAX_STYLE_BYTES).ok()?;
+    let crate::safe_io::OpenRegularOutcome::File { mut file, .. } = outcome else {
+        return None;
+    };
+    let raw = file.read_all_bounded().ok()?;
+    parse_style_yaml(&raw).ok()?;
+    Some(raw)
 }
 
 fn is_private_or_junk_segment(seg: &str) -> bool {
@@ -142,7 +166,10 @@ pub fn is_allowed_project_path(rel: &str, is_dir: bool) -> bool {
                 MANUSCRIPT | TRASH | KALEM_DIR | "codex" | "research" | "_assets" | "templates"
             );
         }
-        return matches!(name, PROJECT_FILE | COLLECTIONS_FILE | TIMELINE_FILE);
+        return matches!(
+            name,
+            PROJECT_FILE | COLLECTIONS_FILE | TIMELINE_FILE | STYLE_FILE
+        );
     }
     match segs[0] {
         MANUSCRIPT | TRASH | "codex" | "research" | "_assets" | "templates" => true,
@@ -373,6 +400,16 @@ fn validate_single_file(
                 message: "collections.yaml must be a list or empty".into(),
             });
         }
+        return Ok(());
+    }
+    if rel == STYLE_FILE {
+        if bytes.len() as u64 > MAX_STYLE_BYTES {
+            return Err(Error::BackupTooLarge);
+        }
+        parse_style_yaml(bytes).map_err(|message| Error::Format {
+            path: rel.into(),
+            message,
+        })?;
         return Ok(());
     }
     if rel == TIMELINE_FILE {

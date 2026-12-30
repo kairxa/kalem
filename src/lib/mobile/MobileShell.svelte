@@ -8,6 +8,7 @@
   import { t } from '../i18n';
   import { collections } from '../stores/collections.svelte';
   import { conflicts } from '../stores/conflicts.svelte';
+  import { craftLenses } from '../stores/craftLenses.svelte';
   import { editorSession } from '../stores/editorSession.svelte';
   import { history } from '../stores/history.svelte';
   import { plot } from '../stores/plot.svelte';
@@ -108,6 +109,8 @@
       mobile.isCompact,
       search.open,
       sceneFind.open,
+      ui.lensPopoverOpen,
+      craftLenses.active,
       ui.comicDialogClose,
       ui.comicReadExit,
       ui.comicScriptBack,

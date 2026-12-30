@@ -6,6 +6,8 @@ Kembali menutup yang paling atas: menu, kartu, atau lembar, lalu mode fokus. Kal
 
 Di dalam Mode fokus, ketuk Tirai di bilah bawah untuk mengaburkan tulisan sebelumnya (Baris aktif, Paragraf, atau Tirai penuh), lalu tekan dan tahan Intip kapan pun kamu mau menengok sebentar. Kamu juga bisa menyalakan Gulir mesin ketik dari lembar Tirai atau di Pengaturan › Umum › Menulis, atau ketuk hitungan sesi di Tulis maupun Mode fokus untuk memulai sprint menulis berwaktu tanpa alarm.
 
+Saat siap membaca ulang adegan, ketuk Baca ulang di bilah atas Daftar Isi atau di bilah Fokus untuk menyalakan Dialog, Kata berdekatan, atau Kata pantauanku secara offline tanpa paket bahasa. Tekan Kembali atau ketuk × di chip untuk mematikan lensa.
+
 Target itu seperti janji yang lembut. Atur Target proyek untuk seluruh buku, Target sesi untuk hari ini, atau keduanya. Pilih menghitung Kata atau Karakter, dan pilih arti sesi: Sejak Kalem dibuka, atau Sejak tengah malam. Meter kecil di bilah bawah menunjukkan progresmu sambil kamu menulis.
 
 Buka Pengaturan dari Daftar Isi, masuk ke Umum, cari Target, lalu nyalakan Tampilkan target supaya meternya terlihat. Isi angka yang kamu mau, atau biarkan kosong kalau tanpa target. Kalem menghitung tulisanmu, dan tidak pernah mengomel.

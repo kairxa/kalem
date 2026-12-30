@@ -1,13 +1,28 @@
 <script lang="ts">
   import { t } from '../../i18n';
+  import { craftLenses } from '../../stores/craftLenses.svelte';
+  import { editorSession } from '../../stores/editorSession.svelte';
   import FocusProgress from '../targets/FocusProgress.svelte';
 
   let { onexit }: { onexit: () => void } = $props();
   const loadComfortBar = () => import('./FocusComfortBar.svelte');
+  const lensActive = $derived(craftLenses.active !== null && craftLenses.activeDocIsProse);
 </script>
 
-<button type="button" class="fhint" data-testid="focus-hint" onclick={onexit}>
-  <kbd>{t('focus.exitKey')}</kbd>{t('focus.exitHint')}
+<button
+  type="button"
+  class="fhint"
+  data-testid="focus-hint"
+  onclick={() => {
+    if (lensActive) {
+      craftLenses.clear();
+      editorSession.focus();
+    } else {
+      onexit();
+    }
+  }}
+>
+  <kbd>{t('focus.exitKey')}</kbd>{lensActive ? t('lenses.focusEscHint') : t('focus.exitHint')}
 </button>
 {#await loadComfortBar() then mod}
   <mod.default />

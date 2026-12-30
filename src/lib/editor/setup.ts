@@ -7,6 +7,7 @@ import { getLocale, type Locale } from '../i18n';
 import { focusDim } from './extensions/focus';
 import { createTypewriterExtension } from './extensions/typewriter';
 import { NO_VEIL, veilExtensionFor, type VeilScope } from './extensions/veil';
+import { NO_LENS } from './extensions/lens';
 import { mobile } from '../mobile/hooks.svelte';
 import { imageDocId, imageSyncEffect, images } from './extensions/images';
 import { COMIC_MODE_OFF, COMIC_MODE_ON, NO_PARAGRAPHS, pinnedRoughsField } from './extensions/comicMode';
@@ -51,6 +52,7 @@ export const compartments = {
   comicMode: new Compartment(),
   comicExt: new Compartment(),
   veil: new Compartment(),
+  lens: new Compartment(),
   typewriter: new Compartment(),
 };
 
@@ -304,6 +306,7 @@ export type EditorTheme = keyof typeof editorThemes;
 export const footnoteLayer: Extension = [footnoteDecorations, footnoteCleanup];
 
 export const focusMode: Extension = [focusDim, focusMargins, EditorView.editorAttributes.of({ 'data-focus-mode': 'true' })];
+export const focusModeNoDim: Extension = [focusMargins, EditorView.editorAttributes.of({ 'data-focus-mode': 'true' })];
 
 export const editorMode: {
   theme: EditorTheme;
@@ -318,6 +321,7 @@ export const editorMode: {
   isComic: (id: string | null) => boolean;
   comicExt: Extension;
   veil: VeilScope | null;
+  lens: Extension;
   typewriter: boolean;
 } = {
   theme: 'dark',
@@ -332,6 +336,7 @@ export const editorMode: {
   isComic: () => false,
   comicExt: COMIC_MODE_OFF,
   veil: null,
+  lens: NO_LENS,
   typewriter: false,
 };
 
@@ -340,10 +345,13 @@ const NO_TYPEWRITER: Extension = [];
 
 export function applyEditorMode(view: EditorView): void {
   const isComic = editorMode.isComic(view.state.facet(imageDocId));
+  const lensExt = isComic ? NO_LENS : editorMode.lens;
+  const focusExt = editorMode.focus ? (lensExt !== NO_LENS ? focusModeNoDim : focusMode) : [];
   const pairs: readonly [Compartment, Extension][] = [
     [compartments.theme, editorThemes[editorMode.theme]],
-    [compartments.focus, editorMode.focus ? focusMode : []],
+    [compartments.focus, focusExt],
     [compartments.veil, editorMode.focus ? veilExtensionFor(editorMode.veil) : NO_VEIL],
+    [compartments.lens, lensExt],
     [compartments.typewriter, editorMode.typewriter ? typewriterExt : NO_TYPEWRITER],
     [compartments.strings, editorStrings(editorMode.locale)],
     [compartments.paragraphs, isComic ? NO_PARAGRAPHS : paragraphsFor[editorMode.paragraphs]],
@@ -431,6 +439,12 @@ export function setVeilMode(scope: VeilScope | null): void {
   for (const view of liveViews) applyEditorMode(view);
 }
 
+export function setLensExtension(ext: Extension): void {
+  if (editorMode.lens === ext) return;
+  editorMode.lens = ext;
+  for (const view of liveViews) applyEditorMode(view);
+}
+
 export function setTypewriterScroll(on: boolean): void {
   if (editorMode.typewriter === on) return;
   editorMode.typewriter = on;
@@ -467,8 +481,9 @@ export function editorExtensions(opts: EditorOptions = {}): Extension[] {
     compartments.dialect.of(proseDialect()),
     compartments.highlight.of(markdownHighlight),
     compartments.live.of(liveStyling),
-    compartments.focus.of(editorMode.focus ? focusMode : []),
+    compartments.focus.of(editorMode.focus ? (editorMode.lens !== NO_LENS ? focusModeNoDim : focusMode) : []),
     compartments.veil.of(editorMode.focus ? veilExtensionFor(editorMode.veil) : NO_VEIL),
+    compartments.lens.of(editorMode.lens),
     compartments.typewriter.of(editorMode.typewriter ? typewriterExt : NO_TYPEWRITER),
     compartments.paragraphs.of(paragraphsFor[editorMode.paragraphs]),
     compartments.codex.of(editorMode.codex),

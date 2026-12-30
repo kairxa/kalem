@@ -7,6 +7,7 @@
   import { binder } from '../../stores/binder.svelte';
   import { board } from '../../stores/board.svelte';
   import { collections } from '../../stores/collections.svelte';
+  import { craftLenses } from '../../stores/craftLenses.svelte';
   import { history } from '../../stores/history.svelte';
   import { deskRoom, hasWideMargin, wideHeader } from '../../stores/media.svelte';
   import { project } from '../../stores/project.svelte';
@@ -99,6 +100,20 @@
             testid: 'project-scene-find',
             run: () => sceneFind.openBar({ replace: false }),
           },
+          ...(craftLenses.activeDocIsProse
+            ? [
+                {
+                  id: 'reread-lenses',
+                  label: t('lenses.title'),
+                  testid: 'project-reread-lenses',
+                  run: () => {
+                    ui.veilPopoverOpen = false;
+                    ui.sprintPopoverOpen = false;
+                    ui.lensPopoverOpen = true;
+                  },
+                },
+              ]
+            : []),
         ]
       : []),
     {
@@ -162,6 +177,18 @@
         testid: 'titlebar-more-scene-find',
         run: () => sceneFind.openBar({ replace: false }),
       });
+      if (craftLenses.activeDocIsProse) {
+        items.push({
+          id: 'reread-lenses',
+          label: t('lenses.title'),
+          testid: 'titlebar-more-reread',
+          run: () => {
+            ui.veilPopoverOpen = false;
+            ui.sprintPopoverOpen = false;
+            ui.lensPopoverOpen = true;
+          },
+        });
+      }
     }
     if (project.info) {
       items.push({

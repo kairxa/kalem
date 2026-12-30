@@ -10,7 +10,9 @@
   import { project } from '../../stores/project.svelte';
   import { board } from '../../stores/board.svelte';
   import { codex, inkOf } from '../../stores/codex.svelte';
+  import { craftLenses } from '../../stores/craftLenses.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
+  import { keepBeside } from '../../stores/keepBeside.svelte';
   import { research } from '../../stores/research.svelte';
   import { ui, type SwitcherMode } from '../../stores/ui.svelte';
   import { mobile } from '../../mobile/hooks.svelte';
@@ -18,6 +20,7 @@
   import { leaveSearchForNav } from '../../app/navigation';
   import {
     buildSwitcherCatalog,
+    buildWriteExtraCommands,
     filterSwitcherItems,
     type SwitcherCommandId,
     type SwitcherItem,
@@ -78,9 +81,27 @@
       { id: 'action:typewriter', title: t('drafting.typewriterCommand'), subtitle: t('switcher.kind.command') },
       { id: 'action:sprint', title: t('sprint.command'), subtitle: t('switcher.kind.command') },
       { id: 'action:contents', title: t('binder.contents'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}\\` },
-      ...(ui.view === 'write' && editorSession.activeId && !ui.comicFullMode
-        ? [{ id: 'action:scene-find' as SwitcherCommandId, title: t('sceneFind.label'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}F` }]
-        : []),
+      ...buildWriteExtraCommands({
+        inWriteDoc: ui.view === 'write' && !!editorSession.activeId && !ui.comicFullMode,
+        inProseDoc: ui.view === 'write' && craftLenses.activeDocIsProse,
+        hasActiveDoc: !!editorSession.activeId,
+        isCompact: mobile.isCompact,
+        keepBesideActive: keepBeside.active,
+        keepBesideCanSwap: keepBeside.canSwap,
+        lensActive: !!craftLenses.active,
+        modLabel,
+        subtitle: t('switcher.kind.command'),
+        labels: {
+          find: t('sceneFind.label'),
+          lensDialogue: t('lenses.cmdDialogue'),
+          lensRepeats: t('lenses.cmdRepeats'),
+          lensWords: t('lenses.cmdWords'),
+          lensOff: t('lenses.cmdOff'),
+          keepCurrent: t('keepBeside.cmdCurrent'),
+          keepSwap: t('keepBeside.cmdSwap'),
+          keepClose: t('keepBeside.cmdClose'),
+        },
+      }),
       { id: 'action:search', title: t('search.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}Shift+F` },
       { id: 'action:help', title: t('help.open'), subtitle: t('switcher.kind.command'), shortcut: 'F1' },
     ];

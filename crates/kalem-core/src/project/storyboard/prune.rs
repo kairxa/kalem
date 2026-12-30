@@ -753,6 +753,15 @@ pub(in crate::project) type RestoreNowOutcome = (
     bool,
 );
 
+pub(in crate::project) fn read_restore_old(disk: &Disk, path: &str) -> Result<Option<Vec<u8>>> {
+    let cap = if path == crate::style::STYLE_FILE {
+        crate::style::MAX_STYLE_BYTES
+    } else {
+        64 * 1024 * 1024
+    };
+    disk.read_regular_max_opt(path, cap)
+}
+
 pub(in crate::project) fn record_restored_asset(
     g: &mut Inner,
     path: &str,
@@ -780,6 +789,7 @@ impl Shared {
         &self,
         restored_sketches: Vec<crate::model::SketchSavedEvent>,
         assets_changed: bool,
+        whole_project: bool,
     ) {
         if assets_changed || !restored_sketches.is_empty() {
             let assets = self.inner().assets_list().ok();
@@ -789,6 +799,9 @@ impl Shared {
         }
         for ev in restored_sketches {
             self.emit(crate::watch::CoreEvent::SketchSaved(ev));
+        }
+        if whole_project {
+            self.emit(crate::watch::CoreEvent::Style);
         }
     }
 }

@@ -24,6 +24,7 @@
   import { trashCodexWithUndo } from '../lib/app/trashUndo';
   import { codex, inkOf } from '../lib/stores/codex.svelte';
   import { formatNumber } from '../lib/stores/stats.svelte';
+  import { keepBeside } from '../lib/stores/keepBeside.svelte';
   import { ui } from '../lib/stores/ui.svelte';
   import RowMenu, { type MenuItem } from '../lib/components/binder/RowMenu.svelte';
   import CodexPortrait from '../lib/components/codex/CodexPortrait.svelte';
@@ -132,6 +133,7 @@
       labelFor: (kind) => codex.labelFor(kind),
       tintFor: (kind) => (isBuiltin(kind) ? codex.iconFor(kind) : codex.inkFor(kind)),
       onOpen: (id) => void openEntry(id),
+      onKeepBeside: mobile.isCompact ? undefined : (id) => keepBeside.pinCodex(id, { fromRoom: true }),
       onRename: startRename,
       onChangeKind: (id, kind) => void codex.set(id, kindPatch(kind)),
       onSaveTemplate: (id, title) => void codex.saveTemplate(id, title),

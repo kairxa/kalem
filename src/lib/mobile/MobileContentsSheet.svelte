@@ -7,6 +7,7 @@
   import { t } from '../i18n';
   import { isMobileOs } from '../platform';
   import { binder } from '../stores/binder.svelte';
+  import { craftLenses } from '../stores/craftLenses.svelte';
   import { editorSession } from '../stores/editorSession.svelte';
   import { project } from '../stores/project.svelte';
   import { confirmAndExportBackup } from '../stores/projectBackup';
@@ -124,6 +125,13 @@
     mobile.closeContents();
     if (ui.view !== 'write') ui.view = 'write';
     sceneFind.openBar({ replace: false });
+  }
+
+  function openLensFromContents(): void {
+    opener = null;
+    mobile.closeContents();
+    if (ui.view !== 'write') ui.view = 'write';
+    ui.lensPopoverOpen = true;
   }
 
   function saveBackupFromContents(): void {
@@ -259,6 +267,17 @@
             <Icon name="search" size={14} />
             <span>{t('sceneFind.short')}</span>
           </button>
+          {#if craftLenses.activeDocIsProse}
+            <button
+              type="button"
+              class="m-book-act"
+              data-testid="mobile-lens-open"
+              onclick={openLensFromContents}
+            >
+              <Icon name="eye" size={14} />
+              <span>{t('lenses.title')}</span>
+            </button>
+          {/if}
         {/if}
         {#if isMobileOs()}
           <button

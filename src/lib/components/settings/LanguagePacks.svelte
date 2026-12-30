@@ -28,9 +28,7 @@
     if (rule === 'IdDiPrefix') return t('grammar.ruleIdDiPrefix');
     if (rule === 'IdPleonasm') return t('grammar.ruleIdPleonasm');
     if (rule === 'IdDialoguePunct') return t('grammar.ruleIdDialoguePunct');
-    if (rule === 'IdCrutchWord') return t('grammar.ruleIdCrutchWord');
     if (rule === 'IdRepeatedWord') return t('grammar.ruleIdRepeatedWord');
-    if (rule === 'IdEchoWord') return t('grammar.ruleIdEchoWord');
     const spaced = rule.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
     return spaced ? spaced[0].toUpperCase() + spaced.slice(1) : rule;
   }
@@ -113,6 +111,9 @@
       },
     };
   }
+
+  const RETIRED_RULES = new Set(['IdCrutchWord', 'IdEchoWord']);
+  const visibleIgnoredRules = $derived(packs.ignoredRules.filter((r) => !RETIRED_RULES.has(r)));
 
   const enThesaurus = $derived(packs.pack('en-thesaurus'));
   const enGrammar = $derived(packs.pack('en-grammar'));
@@ -217,8 +218,8 @@
         </p>
       {/if}
 
-      <div class="opts" class:single={!enGrammarInstalled}>
-        {#if enGrammarInstalled}
+      {#if enGrammarInstalled}
+        <div class="opts">
           <div class="opt">
             <span id="{uid}-dialect">{t('packs.dialectLabel')}</span>
             <Select
@@ -232,21 +233,21 @@
               }}
             />
           </div>
-        {/if}
-        <div class="opt">
-          <span id="{uid}-preset">{t('packs.presetLabel')}</span>
-          <Select
-            testid="settings-grammar-preset"
-            labelledby="{uid}-preset"
-            value={settings.grammarPreset}
-            options={presetOptions}
-            onchange={(value) => {
-              settings.set('grammarPreset', value as GrammarPreset);
-              packs.syncGrammar();
-            }}
-          />
+          <div class="opt">
+            <span id="{uid}-preset">{t('packs.presetLabel')}</span>
+            <Select
+              testid="settings-grammar-preset"
+              labelledby="{uid}-preset"
+              value={settings.grammarPreset}
+              options={presetOptions}
+              onchange={(value) => {
+                settings.set('grammarPreset', value as GrammarPreset);
+                packs.syncGrammar();
+              }}
+            />
+          </div>
         </div>
-      </div>
+      {/if}
       <p class="hint">{t('packs.grammarQuietNote')}</p>
       {#if scenePaused && activeId}
         <button type="button" class="link-btn resume" data-testid="settings-grammar-resume" onclick={() => packs.togglePauseScene(activeId)}>
@@ -275,14 +276,14 @@
     </details>
   {/if}
 
-  {#if packs.ignoredRules.length > 0}
+  {#if visibleIgnoredRules.length > 0}
     <details class="list" data-testid="settings-ignored-rules">
       <summary>
         <span class="chev" aria-hidden="true"><Icon name="chev" size={10} /></span>
-        {t('packs.ignoredRulesSummary', { n: packs.ignoredRules.length })}
+        {t('packs.ignoredRulesSummary', { n: visibleIgnoredRules.length })}
       </summary>
       <div class="tags">
-        {#each packs.ignoredRules as rule (rule)}
+        {#each visibleIgnoredRules as rule (rule)}
           <span class="tag" title={rule}>
             {ruleLabel(rule)}
             <button type="button" aria-label={t('packs.restoreRule', { rule: ruleLabel(rule) })} onclick={() => void packs.restoreRule(rule)}>
@@ -429,9 +430,6 @@
     grid-template-columns: 1fr 1fr;
     gap: 10px;
     margin: 8px 0 12px;
-  }
-  .opts.single {
-    grid-template-columns: 1fr;
   }
   .opt {
     display: flex;

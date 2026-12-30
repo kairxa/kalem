@@ -23,8 +23,6 @@ describe('formatGrammarMessage', () => {
     expect(formatGrammarMessage(lint('IdDialoguePunct', ['"Halo,"']), '"Halo."')).toBe(t('grammar.msgIdDialogueComma'));
     expect(formatGrammarMessage(lint('IdDialoguePunct', ['"Halo" kata']), '"Halo"kata')).toBe(t('grammar.msgIdDialogueSpace'));
     expect(formatGrammarMessage(lint('IdRepeatedWord', ['yang']), 'yang yang')).toBe(t('grammar.msgRepeated', { word: 'yang' }));
-    expect(formatGrammarMessage(lint('IdCrutchWord'), 'sebenarnya')).toBe(t('grammar.msgIdCrutch', { word: 'sebenarnya' }));
-    expect(formatGrammarMessage(lint('IdEchoWord'), 'malam')).toBe(t('grammar.msgIdEcho', { word: 'malam' }));
     expect(formatGrammarMessage(lint('UnknownRule'), 'x')).toBe('fallback');
   });
 });

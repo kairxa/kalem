@@ -19,6 +19,7 @@ export const OPEN_PROGRESS = "kalem://open-progress";
 export const SYNC_STATUS = "kalem://sync-status";
 export const PACKS_CHANGED = "kalem://packs-changed";
 export const TIMELINE_CHANGED = "kalem://timeline-changed";
+export const STYLE_CHANGED = "kalem://style-changed";
 export const STORYBOARD_SCAN_PROGRESS = "kalem://storyboard-scan-progress";
 export const SKETCH_SAVED = "kalem://sketch-saved";
 export const PUBLISH_PROGRESS = "kalem://publish-progress";

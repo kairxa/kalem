@@ -4,6 +4,7 @@ import { binder } from './binder.svelte';
 import { collections } from './collections.svelte';
 import { editorSession } from './editorSession.svelte';
 import { afterProjectRestore } from './projectRestore';
+import { flushStyle } from './sketchFlush';
 import { formatNumber } from './stats.svelte';
 import { ui } from './ui.svelte';
 import { later } from '../timers';
@@ -234,6 +235,10 @@ class SearchStore {
     this.busy = true;
     try {
       return await editorSession.rewriting(async () => {
+        if (!(await flushStyle())) {
+          ui.toast(t('history.restoreUnsaved'), 'error', { key: 'restore' });
+          return false;
+        }
         const status = await ipc.historyStatus();
         if (!undo.version || status.last?.id !== undo.version.id || status.pending) {
           this.undo = null;

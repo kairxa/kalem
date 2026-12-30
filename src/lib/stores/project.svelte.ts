@@ -17,7 +17,7 @@ import { conflicts } from './conflicts.svelte';
 import { history } from './history.svelte';
 import { search } from './search.svelte';
 import { sceneFind } from './sceneFind.svelte';
-import { flushSketch, resetInlineSaveState, settleBatch } from './sketchFlush';
+import { flushSketch, flushStyle, resetInlineSaveState, settleBatch } from './sketchFlush';
 import { runBackupExport, runBackupFlushBarrier, runBackupImport } from './projectBackup';
 import { editorSession } from './editorSession.svelte';
 import { settings } from './settings.svelte';
@@ -184,6 +184,7 @@ class ProjectStore {
     try {
       await settleBatch();
       if (this.info && !(await flushSketch({ closing: true, allowDiscard: true }))) return null;
+      if (this.info && !(await flushStyle())) { ui.toast(t('lenses.saveFailedClose'), 'error'); return null; }
       if (this.info && !(await editorSession.closeAll())) return null;
       conflicts.beginOpen();
       const result = await ipc.importProject(kind, source, dest, lang);
@@ -375,11 +376,7 @@ class ProjectStore {
     if (this.busy || this.#backupPending) return 'busy';
     this.busy = true;
     try {
-      return await runBackupImport({
-        hasProject: () => !!this.info,
-        adopt: (snap) => this.#adopt(snap),
-        autoOpenMobileScene: () => this.#autoOpenMobileScene(),
-      });
+      return await runBackupImport({ hasProject: () => !!this.info, adopt: (s) => this.#adopt(s), autoOpenMobileScene: () => this.#autoOpenMobileScene() });
     } finally {
       this.busy = false;
     }
@@ -415,6 +412,7 @@ class ProjectStore {
     try {
       await settleBatch();
       if (!(await flushSketch({ closing: true, allowDiscard: true }))) return;
+      if (!(await flushStyle())) return void ui.toast(t('lenses.saveFailedClose'), 'error');
       if (!(await editorSession.closeAll())) return;
       await binder.settleMeta();
       this.#nextSession();
@@ -477,6 +475,7 @@ class ProjectStore {
       if (!(await flushSketch({ closing: true, allowDiscard: opts.allowDiscard ?? true, onCloseRefused: opts.onCloseRefused }))) {
         return false;
       }
+      if (!(await flushStyle())) { if (!opts.quiet) ui.toast(t('lenses.saveFailedClose'), 'error'); return false; }
       if (!(await editorSession.closeAll(opts))) return false;
       await Promise.all([binder.settleMeta(), this.#plotQueue.catch(() => {})]);
       conflicts.beginOpen();

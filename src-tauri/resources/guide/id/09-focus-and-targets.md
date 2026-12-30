@@ -6,6 +6,8 @@ Di dalam Mode fokus, ada dua alat opsional untuk membantumu terus maju. Nyalakan
 
 Saat ingin menulis dengan batasan waktu, buka Sprint di kanan atas Mode fokus atau klik meteran sesi di Tulis. Pilih 10, 15, atau 25 menit (atau atur sendiri) lalu mulai menulis. Kalem menghitung mundur per menit tanpa bunyi alarm saat waktunya selesai.
 
+Saat siap membaca ulang adegan, buka Baca ulang dari bilah Fokus atau menu judul buku di Tulis. Pilih satu lensa saja setiap kali — Dialog (bisa dibalik ke Narasi saja), Kata berdekatan, atau Kata pantauanku (tersimpan di `style.yaml`) — tanpa skor dan tanpa paket bahasa. Di komputer dan tablet lebar, kamu juga bisa memilih Taruh di samping pada adegan, entri Kodeks, atau item Riset untuk menaruh satu referensi baca-saja di samping drafmu.
+
 Target itu seperti janji yang lembut. Atur Target proyek untuk seluruh buku, Target sesi untuk hari ini, atau keduanya. Pilih menghitung Kata atau Karakter, dan pilih arti sesi: Sejak Kalem dibuka, atau Sejak tengah malam. Meter kecil menunjukkan progresmu sambil kamu menulis.
 
 Buka Pengaturan, masuk ke Umum, cari Target, lalu nyalakan Tampilkan target supaya meternya terlihat. Isi angka yang kamu mau, atau biarkan kosong kalau tanpa target. Kalem menghitung tulisanmu, dan tidak pernah mengomel.

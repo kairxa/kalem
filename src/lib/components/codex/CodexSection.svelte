@@ -9,6 +9,7 @@
   import { assets } from '../../stores/assets.svelte';
   import { trashCodexWithUndo } from '../../app/trashUndo';
   import { codex } from '../../stores/codex.svelte';
+  import { keepBeside } from '../../stores/keepBeside.svelte';
   import { project } from '../../stores/project.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { formatNumber } from '../../stores/stats.svelte';
@@ -114,8 +115,16 @@
   }
 
   function rowItems(e: CodexEntry): MenuItem[] {
-    return [
-      { id: 'open', label: t('codex.open'), run: () => void openEntry(e.id) },
+    const out: MenuItem[] = [{ id: 'open', label: t('codex.open'), run: () => void openEntry(e.id) }];
+    if (!mobile.isCompact) {
+      out.push({
+        id: 'keep-beside',
+        label: t('keepBeside.action'),
+        testid: 'codex-row-keep-beside',
+        run: () => keepBeside.pinCodex(e.id, { fromRoom: true }),
+      });
+    }
+    out.push(
       { id: 'rename', label: t('codex.rename'), run: () => (codex.renamingId = e.id) },
       {
         kind: 'group',
@@ -135,7 +144,8 @@
         })),
       },
       { id: 'trash', label: t('codex.trash'), run: () => void trashCodexWithUndo(e.id), danger: true, separator: true },
-    ];
+    );
+    return out;
   }
 
   function kindPatch(kind: KindKey) {

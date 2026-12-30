@@ -7,6 +7,8 @@
   import { isMobileOs } from '../lib/platform';
   import { t } from '../lib/i18n';
   import { ipc } from '../lib/ipc';
+  import { mobile } from '../lib/mobile/hooks.svelte';
+  import { keepBeside } from '../lib/stores/keepBeside.svelte';
   import { clip, fileName, KIND_NAME, openable, research, sizeText, urlOf } from '../lib/stores/research.svelte';
   import { ui } from '../lib/stores/ui.svelte';
 
@@ -81,8 +83,22 @@
   {#if item}
     <div class="sheet" class:pdf={item.kind === 'pdf'}>
       <header class="head">
-        <div class="room-kicker kicker">{t('research.title')}</div>
-        <h1 class="room-title" id="{uid}-title" data-testid="research-title">{item.title}</h1>
+        <div class="head-top">
+          <div>
+            <div class="room-kicker kicker">{t('research.title')}</div>
+            <h1 class="room-title" id="{uid}-title" data-testid="research-title">{item.title}</h1>
+          </div>
+          {#if !mobile.isCompact}
+            <button
+              type="button"
+              class="btn-cancel keep-btn"
+              data-testid="research-keep-beside"
+              onclick={() => keepBeside.pinResearch(item, { fromRoom: true })}
+            >
+              {t('keepBeside.action')}
+            </button>
+          {/if}
+        </div>
         <p class="meta" data-testid="research-meta">{t(KIND_NAME[item.kind])} · {sizeText(item.bytes)}</p>
         {#if item.large}<p class="large" data-testid="research-large">{t('research.large')}</p>{/if}
       </header>
@@ -143,6 +159,16 @@
   .sheet.pdf .head {
     width: min(100% - 48px, var(--text-w) + var(--margin-gap) + var(--margin-w));
     margin: 0 auto;
+  }
+  .head-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .keep-btn {
+    flex: none;
+    margin-top: 6px;
   }
   .kicker {
     color: var(--ai);

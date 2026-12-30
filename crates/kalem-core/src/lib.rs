@@ -32,6 +32,7 @@ pub mod shown;
 pub mod stats;
 pub mod store;
 pub mod storyboard;
+pub mod style;
 pub mod sync_model;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod test_support;

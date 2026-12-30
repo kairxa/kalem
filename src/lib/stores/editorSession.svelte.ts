@@ -516,6 +516,7 @@ export class EditorSession {
       const fresh = this.#createState(id, body);
       if (id === this.activeId && this.#view) this.#show(fresh);
       else this.#states.set(id, fresh);
+      this.docRev++;
       return;
     }
     if (spec) this.update(id, spec);

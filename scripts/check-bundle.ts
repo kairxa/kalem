@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
 export const STARTUP_LAST = {
-  name: '0.2.0 Batch 1a: In-Scene Find & Replace (SceneFindBar + engine lazy), History Compare-To, Desktop .zip Backup & Restore, bilingual strings',
-  bytes: 1_413_403,
+  name: '0.2.0 Batch 1b+1c: Keep Beside (pane + readonlyMarkdown lazy) & Craft Lenses (popover + engine + data lazy), style.yaml store, bilingual strings',
+  bytes: 1_437_971,
 } as const;
 export const STARTUP_JUMP = 16_384;
 export const PLAIN_STARTUP_BEFORE_M9B = 1_064_846;
@@ -30,6 +30,8 @@ export const PUBLISH_COMPILE_CARD_MARKER = 'data-testid="publish-compile-card"';
 export const QUICK_SWITCHER_MARKER = 'data-testid="quick-switcher"';
 export const QUOTE_CARD_MARKER = 'data-testid="quote-card-modal"';
 export const SCENE_FIND_MARKER = 'data-testid="scene-find-bar"';
+export const KEEP_BESIDE_MARKER = 'data-testid="keep-beside-pane"';
+export const LENS_POPOVER_MARKER = 'data-testid="lens-popover"';
 export const LAZY_VIEWS = [
   ['Research view', RESEARCH_MARKER],
   ['Plot view', PLOT_MARKER],
@@ -50,6 +52,8 @@ export const LAZY_VIEWS = [
   ['Quick switcher', QUICK_SWITCHER_MARKER],
   ['Quote card modal', QUOTE_CARD_MARKER],
   ['Scene find bar', SCENE_FIND_MARKER],
+  ['Keep beside pane', KEEP_BESIDE_MARKER],
+  ['Lens popover', LENS_POPOVER_MARKER],
 ] as const;
 
 function walk(dir: string): string[] {
@@ -231,6 +235,8 @@ const LAZY: Record<string, string> = {
   'assets/QuickSwitcher-cde567.js': `const t = '<div ${QUICK_SWITCHER_MARKER}>';`,
   'assets/QuoteCardModal-fgh890.js': `const t = '<div ${QUOTE_CARD_MARKER}>';`,
   'assets/SceneFindBar-ijk123.js': `const t = '<div ${SCENE_FIND_MARKER}>';`,
+  'assets/KeepBesidePane-lmn456.js': `const t = '<aside ${KEEP_BESIDE_MARKER}>';`,
+  'assets/LensPopover-opq789.js': `const t = '<div ${LENS_POPOVER_MARKER}>';`,
 };
 const SHARED = 'assets/i18n-shared1.js';
 

@@ -8,7 +8,16 @@
   import { formatNumber } from '../../stores/stats.svelte';
   import Icon from '../ui/Icon.svelte';
 
-  let { path }: { path: string } = $props();
+  let {
+    path,
+    autofocus = true,
+    placeKey,
+  }: {
+    path: string;
+    autofocus?: boolean;
+    placeKey?: string;
+  } = $props();
+  const storageKey = $derived(placeKey ?? path);
 
   const GAP = 16;
   const GUTTER = 24;
@@ -58,7 +67,7 @@
       doc = next;
       sizes = all;
       column = measureColumn();
-      const place = research.pdfPlaces.get(p);
+      const place = research.pdfPlaces.get(storageKey);
       fit = place?.fit ?? true;
       zoom = place && !place.fit ? place.zoom : fitZoom(all, column);
       pageNo = 1;
@@ -66,7 +75,7 @@
       await tick();
       if (scroller) {
         scroller.scrollTop = place ? keepInView(layout(all, place.zoom, GAP), layout(all, zoom, GAP), place.top) : 0;
-        takeKeys();
+        if (autofocus) takeKeys();
       }
       schedule();
     } catch (e) {
@@ -84,7 +93,7 @@
 
   function keepPlace() {
     if (!scroller || !sizes.length) return;
-    research.pdfPlaces.set(path, { fit, zoom, top: scroller.scrollTop });
+    research.pdfPlaces.set(storageKey, { fit, zoom, top: scroller.scrollTop });
   }
 
   async function close() {

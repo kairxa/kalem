@@ -19,14 +19,14 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use self::validate::{
-    check_prefix_conflicts, check_unix_mode, collect_reserved_ids, folded_key,
-    is_allowed_project_path, is_os_junk, is_text_path, is_yaml_capped_path, sanitize_kalem_yaml,
-    validate_project_contents, validate_raw_zip_name, validate_rel_path,
+    check_prefix_conflicts, check_unix_mode, collect_reserved_ids, entry_size_limit, folded_key,
+    is_allowed_project_path, is_os_junk, is_text_path, sanitize_kalem_yaml,
+    try_read_valid_style_for_export, validate_project_contents, validate_raw_zip_name,
+    validate_rel_path,
 };
 use self::zip_check::{
-    BoundedWriter, MAX_ARCHIVE_ENTRIES, MAX_BACKUP_ZIP_BYTES, MAX_SINGLE_FILE_BYTES,
-    MAX_TEXT_TOTAL_BYTES, MAX_UNCOMPRESSED_BYTES, MAX_YAML_BYTES, PreflightEntry, preflight_zip,
-    verify_archive_parity,
+    BoundedWriter, MAX_ARCHIVE_ENTRIES, MAX_BACKUP_ZIP_BYTES, MAX_TEXT_TOTAL_BYTES,
+    MAX_UNCOMPRESSED_BYTES, PreflightEntry, preflight_zip, verify_archive_parity,
 };
 use crate::project::collections::COLLECTIONS_FILE;
 use crate::project::format::{
@@ -40,6 +40,7 @@ use crate::safe_io::{
 };
 use crate::stats::{self, Row, STATS_DIR};
 use crate::store::{DocStore, NodeData};
+use crate::style::STYLE_FILE;
 use crate::timeline::TIMELINE_FILE;
 use crate::{Error, Result};
 
@@ -234,7 +235,7 @@ fn collect_export_items(
             path: abs.clone(),
             source,
         })? {
-            if at_root && !desktop::is_allowed_root_name(&name) {
+            if at_root && (!desktop::is_allowed_root_name(&name) || name == STYLE_FILE) {
                 skipped.push(name);
                 continue;
             }
@@ -272,7 +273,7 @@ fn collect_export_items(
             had_child = true;
             out.push(WalkItem::File { rel, abs });
         } else {
-            if at_root && !desktop::is_allowed_root_name(&name) {
+            if at_root && (!desktop::is_allowed_root_name(&name) || name == STYLE_FILE) {
                 skipped.push(name);
                 continue;
             }
@@ -372,11 +373,31 @@ fn export_project_zip_with_inventory(
                     .map_err(|e| map_zip_err(e, out_zip))?;
             }
             WalkItem::File { rel, abs } => {
-                let max_this = if is_yaml_capped_path(&rel) {
-                    MAX_YAML_BYTES
-                } else {
-                    MAX_SINGLE_FILE_BYTES
-                };
+                if rel == STYLE_FILE {
+                    let Some(raw) = try_read_valid_style_for_export(&abs) else {
+                        exported.files.remove(STYLE_FILE);
+                        exported.skipped.push(STYLE_FILE.to_owned());
+                        continue;
+                    };
+                    let len = raw.len() as u64;
+                    total_uncompressed = total_uncompressed.saturating_add(len);
+                    total_text = total_text.saturating_add(len);
+                    if total_uncompressed > MAX_UNCOMPRESSED_BYTES
+                        || total_text > MAX_TEXT_TOTAL_BYTES
+                    {
+                        return Err(Error::BackupTooLarge);
+                    }
+                    let opts = SimpleFileOptions::default()
+                        .compression_method(CompressionMethod::Deflated);
+                    zip.start_file(&rel, opts)
+                        .map_err(|e| map_zip_err(e, out_zip))?;
+                    zip.write_all(&raw).map_err(|source| Error::Io {
+                        path: out_zip.to_path_buf(),
+                        source,
+                    })?;
+                    continue;
+                }
+                let max_this = entry_size_limit(&rel);
                 let opened =
                     open_regular_no_follow(&abs, max_this).map_err(|source| Error::Io {
                         path: abs.clone(),
@@ -567,7 +588,10 @@ fn plan_archive_entries(
 }
 
 fn should_capture_for_validation(rel: &str) -> bool {
-    if matches!(rel, PROJECT_FILE | COLLECTIONS_FILE | TIMELINE_FILE) {
+    if matches!(
+        rel,
+        PROJECT_FILE | COLLECTIONS_FILE | TIMELINE_FILE | STYLE_FILE
+    ) {
         return true;
     }
     let name = rel.rsplit('/').next().unwrap_or(rel);
@@ -638,11 +662,7 @@ pub fn validate_backup_zip(zip_path: &Path) -> Result<()> {
         if plan.is_dir {
             continue;
         }
-        let single_max = if is_yaml_capped_path(&plan.rel) {
-            MAX_YAML_BYTES
-        } else {
-            MAX_SINGLE_FILE_BYTES
-        };
+        let single_max = entry_size_limit(&plan.rel);
         let remaining_total = MAX_UNCOMPRESSED_BYTES.saturating_sub(total_uncompressed);
         let text_file = is_text_path(&plan.rel);
         let remaining_text = if text_file {
@@ -747,11 +767,7 @@ where
                 source,
             })?;
         }
-        let single_max = if is_yaml_capped_path(&plan.rel) {
-            MAX_YAML_BYTES
-        } else {
-            MAX_SINGLE_FILE_BYTES
-        };
+        let single_max = entry_size_limit(&plan.rel);
         let remaining_total = MAX_UNCOMPRESSED_BYTES.saturating_sub(total_uncompressed);
         let text_file = is_text_path(&plan.rel);
         let remaining_text = if text_file {

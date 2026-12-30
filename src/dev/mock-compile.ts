@@ -370,6 +370,7 @@ const BLOCKED_ROOT_FILES = [
   'kalem.yaml',
   'collections.yaml',
   'timeline.yaml',
+  'style.yaml',
   '_folder.yaml',
   '.gitignore',
   '.gitattributes',

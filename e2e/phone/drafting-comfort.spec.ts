@@ -121,4 +121,68 @@ test.describe('Phone Drafting Comfort (Focus Veil, Peek, Sprint, Quote Card Shar
     await expect(page.getByTestId('scene-find-bar')).toBeHidden();
     await expect(u.app).toHaveAttribute('data-focus', 'true');
   });
+
+  test('opens Craft Lenses from Contents & Focus bar, fits 320px/360px in EN/ID with zero overflow, and respects Android Back', async ({ page }) => {
+    const u = await openMobileSample(page);
+    await expect(u.editor).toBeVisible();
+
+    await openMobileContents(page);
+    await page.getByTestId('mobile-lens-open').click();
+    const pop = page.getByTestId('lens-popover');
+    await expect(pop).toBeVisible();
+    await page.getByTestId('lens-opt-dialogue').click();
+    expect(await axe(page)).toEqual([]);
+
+    expect(await pressBack(page)).toBe(true);
+    await expect(pop).toBeHidden();
+    await expect(page.getByTestId('active-lens-chip')).toBeVisible();
+
+    expect(await pressBack(page)).toBe(true);
+    await expect(page.getByTestId('active-lens-chip')).toBeHidden();
+
+    await page.getByTestId('focus-toggle').click();
+    await expect(u.app).toHaveAttribute('data-focus', 'true');
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect(page.getByTestId('mobile-focus-lens')).toBeVisible();
+      const overflowLens = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflowLens).toBeLessThanOrEqual(1);
+
+      await page.getByTestId('mobile-focus-veil').click();
+      await page.getByTestId('veil-toggle').click();
+      await page.getByTestId('mobile-veil-close').click();
+      await expect(page.getByTestId('mobile-veil-peek')).toBeVisible();
+      const overflowPeek = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflowPeek).toBeLessThanOrEqual(1);
+
+      await page.getByTestId('mobile-focus-veil').click();
+      await page.getByTestId('veil-toggle').click();
+      await expect(page.getByTestId('focus-veil-popover')).toBeHidden();
+    }
+    await page.setViewportSize({ width: 412, height: 839 });
+    await page.getByTestId('mobile-focus-lens').click();
+    await page.getByTestId('lens-opt-repeats').click();
+    expect(await pressBack(page)).toBe(true);
+    await expect(u.app).toHaveAttribute('data-focus', 'true');
+    expect(await pressBack(page)).toBe(true);
+    await expect(u.app).toHaveAttribute('data-focus', 'true');
+    expect(await pressBack(page)).toBe(true);
+    await expect(u.app).toHaveAttribute('data-focus', 'false');
+
+    await openMobileContents(page);
+    await page.getByTestId('settings-open').click();
+    await page.getByTestId('settings-language').locator('input[type="radio"][value="id"]').check();
+    expect(await pressBack(page)).toBe(true);
+    expect(await pressBack(page)).toBe(true);
+    await page.getByTestId('focus-toggle').click();
+    await expect(u.app).toHaveAttribute('data-focus', 'true');
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect(page.getByTestId('mobile-focus-lens')).toBeVisible();
+      const overflowId = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflowId).toBeLessThanOrEqual(1);
+    }
+    expect(await pressBack(page)).toBe(true);
+    await expect(u.app).toHaveAttribute('data-focus', 'false');
+  });
 });

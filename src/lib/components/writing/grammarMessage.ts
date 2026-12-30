@@ -12,8 +12,6 @@ const STATIC_RULES = new Map<string, MessageKey>([
 const WORD_RULES = new Map<string, MessageKey>([
   ['SpellCheck', 'grammar.msgSpelling'],
   ['RepeatedWords', 'grammar.msgRepeated'],
-  ['IdCrutchWord', 'grammar.msgIdCrutch'],
-  ['IdEchoWord', 'grammar.msgIdEcho'],
 ]);
 
 function formatAnA(lint: GrammarLint): string | null {

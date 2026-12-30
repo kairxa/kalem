@@ -6,6 +6,8 @@ Back closes what's on top: a menu, a card, or a sheet, then focus mode. With not
 
 Inside Focus mode, tap Veil in the bottom bar to softly blur earlier writing (Active line, Paragraph, or Full veil) and press and hold Peek whenever you want to glance back. You can also turn on Typewriter scrolling from the Veil sheet or in Settings › General › Writing, or tap the session counter in Write or Focus mode to start a timed writing sprint with no alarm.
 
+When you are ready to reread a scene, tap Reread in the Contents top bar or in the Focus bar to switch on Dialogue, Nearby repeats, or My words offline without language packs. Press Back or tap × on the chip to turn the lens off.
+
 Targets work like a gentle promise. Set a Project target for the whole book, a Session target for today, or both. Choose to count Words or Characters, and choose what a session means: since Kalem opened, or since midnight. A small meter in the bottom bar shows your progress as you write.
 
 Open Settings from Contents, go to General, find Targets, and turn on Show targets to see the meter. Fill in the numbers you want, or leave them empty for no target at all. Kalem counts what you write, and never nags.

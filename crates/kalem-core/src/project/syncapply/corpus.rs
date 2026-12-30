@@ -147,6 +147,7 @@ const ROWS: &[Row] = &[
     Row { path: "notes.md", bytes: SCENE, scope: false, id: Some("k7f3q2xd"), ident: Out },
     Row { path: "templates/x.md", bytes: SCENE, scope: false, id: Some("k7f3q2xd"), ident: Out },
     Row { path: "collections.yaml", bytes: b"version: 1\n", scope: false, id: None, ident: Out },
+    Row { path: "style.yaml", bytes: b"words:\n  - just\n", scope: false, id: None, ident: Out },
     Row { path: ".kalem/conflicts/x.md", bytes: SCENE, scope: false, id: Some("k7f3q2xd"), ident: Out },
     Row { path: "manuscript/deep/nest/s.md", bytes: SCENE, scope: true, id: Some("k7f3q2xd"), ident: Id("k7f3q2xd") },
     Row { path: "codex/characters/crew/A.md", bytes: SCENE, scope: true, id: Some("k7f3q2xd"), ident: Id("k7f3q2xd") },

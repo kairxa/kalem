@@ -21,6 +21,8 @@
   import TargetMeter from '../lib/components/targets/TargetMeter.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
   import FocusExit from '../lib/components/write/FocusExit.svelte';
+  import KeepBesideHost from '../lib/components/write/KeepBesideHost.svelte';
+  import LensHost from '../lib/components/write/LensHost.svelte';
   import SceneFindHost from '../lib/components/write/SceneFindHost.svelte';
   import WriteHeader from '../lib/components/write/WriteHeader.svelte';
   import { onMount, tick, untrack } from 'svelte';
@@ -40,6 +42,7 @@
   import { codex } from '../lib/stores/codex.svelte';
   import { drafting } from '../lib/stores/drafting.svelte';
   import { editorSession } from '../lib/stores/editorSession.svelte';
+  import { clampKeepBesideWidth, KEEP_BESIDE_HOST_MIN, keepBeside } from '../lib/stores/keepBeside.svelte';
   import { besideRoom, deskRoom, hasWideMargin, settingsSideWidth, TEXT_MIN } from '../lib/stores/media.svelte';
   import { hasAnyLiveDoc, isComicProject } from '../lib/stores/binderComic';
   import { project } from '../lib/stores/project.svelte';
@@ -340,10 +343,21 @@
     if (scroller) ro.observe(scroller);
     return () => ro.disconnect();
   });
-  const tight = $derived(fullW > 0 && fullW - 48 - (48 + 236) < TEXT_MIN);
   const beside = $derived(visible && ui.settingsOpen && !mobile.isCompact);
   const sideW = $derived(beside && besideRoom.matches ? Math.max(0, Math.min(settingsSideWidth(winW), winW) - asideW) : 0);
   const makeRoom = $derived(sideW > 0 && fullW - sideW - 48 >= TEXT_MIN);
+  const keepBesideShown = $derived(
+    visible &&
+      keepBeside.active &&
+      !ui.focus &&
+      !ui.comicFullMode &&
+      !makeRoom &&
+      !mobile.isCompact &&
+      fullW >= KEEP_BESIDE_HOST_MIN,
+  );
+  const keepBesideW = $derived(keepBesideShown ? clampKeepBesideWidth(settings.keepBesideWidth, fullW) : 0);
+  const deskW = $derived(keepBesideShown ? fullW - keepBesideW : fullW);
+  const tight = $derived(deskW > 0 && deskW - 48 - (48 + 236) < TEXT_MIN);
   $effect(() => {
     deskRoom.tight = tight;
   });
@@ -354,7 +368,7 @@
     };
   });
   $effect(() => {
-    deskRoom.column = fullW > 0 && !ui.focus ? Math.round((hasWideMargin() && !tight ? fullW - 48 - (48 + 236) : fullW - 48) - barW) : null;
+    deskRoom.column = deskW > 0 && !ui.focus ? Math.round((hasWideMargin() && !tight ? deskW - 48 - (48 + 236) : deskW - 48) - barW) : null;
   });
   const fieldsRoom = $derived(hasWideMargin() && !tight);
   let phoneDetailsEl = $state<HTMLDetailsElement | null>(null);
@@ -404,7 +418,9 @@
   class:hidden={!visible}
   class:tight={tight || makeRoom}
   class:beside={makeRoom}
+  class:keep-beside={keepBesideShown}
   style:--side-w={makeRoom ? `${sideW}px` : null}
+  style:--keep-beside-w={keepBesideShown ? `${keepBesideW}px` : null}
   aria-hidden={!visible}
   data-testid="write-view"
   data-desk={desk}
@@ -567,6 +583,7 @@
   {#if activeId && desk === 'scene' && !(comicPageTab && hasWideMargin() && !tight && !makeRoom && !mobile.isCompact)}<div class="meter-slot"><TargetMeter /></div>{/if}
   <CodexCreate />
   <SceneFindHost />
+  <LensHost />
   {#if !mobile.isCompact}
     <FormatBubble />
   {/if}
@@ -586,6 +603,7 @@
     {/if}
   {/if}
 </section>
+<KeepBesideHost shown={keepBesideShown} width={keepBesideW} {fullW} />
 
 <style>
   .write {
@@ -839,6 +857,9 @@
   }
   .write.beside {
     right: var(--side-w);
+  }
+  .write.keep-beside {
+    right: var(--keep-beside-w);
   }
   .write.tight {
     --sheet-span: var(--text-w);

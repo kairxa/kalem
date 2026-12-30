@@ -8,6 +8,7 @@ import {
   flushBoards,
   flushSketch,
   flushStoryboardDrafts,
+  flushStyle,
   hasDirtyOrFailedWrite,
   settleBatch,
   settleInlineSaves,
@@ -61,6 +62,7 @@ export async function runBackupFlushBarrier(ctx: BackupBarrierContext): Promise<
   }
   if (conflicts.list.length > 0) return false;
   if (!(await flushBoards())) return false;
+  if (!(await flushStyle())) return false;
   if (!(await binder.settleMeta({ consume: false }))) return false;
   if (!(await ctx.flushPlotAndTargets())) return false;
   return ctx.getSession() === session && ctx.hasProject();
@@ -108,6 +110,10 @@ export async function runBackupImport(
     if (hooks.hasProject()) {
       await settleBatch();
       if (!(await flushSketch({ closing: true, allowDiscard: true }))) return 'failed';
+      if (!(await flushStyle())) {
+        ui.toast(t('lenses.saveFailedClose'), 'error');
+        return 'failed';
+      }
       if (!(await editorSession.closeAll())) return 'failed';
       await binder.settleMeta();
     }

@@ -287,7 +287,7 @@ test.describe('Indonesian Writer’s Pack', () => {
     await expect(page.getByTestId('pack-row-id-thesaurus')).toHaveAttribute('data-state', 'installed');
     await expect(page.getByTestId('pack-row-id-grammar')).toHaveAttribute('data-state', 'installed');
     await expect(page.getByTestId('settings-grammar-dialect')).toHaveCount(0);
-    await expect(page.getByTestId('settings-grammar-preset')).toBeVisible();
+    await expect(page.getByTestId('settings-grammar-preset')).toHaveCount(0);
     expect(await axe(page, '[data-testid="settings-language-packs"]')).toEqual([]);
     await page.keyboard.press('Escape');
 

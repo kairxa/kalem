@@ -135,28 +135,20 @@ describe('Indonesian Tier 1 EYD V & Prose Checker', () => {
     expect(performance.now() - t0).toBeLessThan(2000);
   });
 
-  it('handles crutch words gently in fiction preset and strictly in standard preset', () => {
+  it('no longer emits crutch or echo words as live grammar underlines (migrated to Craft Lenses)', () => {
     const single = lint('Tiba-tiba hujan turun deras di halaman.');
     expect(single.filter((l) => l.rule === 'IdCrutchWord')).toEqual([]);
 
     const singleStd = lint('Tiba-tiba hujan turun deras di halaman.', 'standard');
-    expect(singleStd.filter((l) => l.rule === 'IdCrutchWord')).toHaveLength(1);
+    expect(singleStd.filter((l) => l.rule === 'IdCrutchWord')).toEqual([]);
 
-    const repeated = lint('Tiba-tiba pintu terbuka. Tiba-tiba lampu padam.');
-    expect(repeated.filter((l) => l.rule === 'IdCrutchWord')).toHaveLength(1);
-  });
+    const repeated = lint('Tiba-tiba pintu terbuka. Tiba-tiba lampu padam.', 'standard');
+    expect(repeated.filter((l) => l.rule === 'IdCrutchWord')).toEqual([]);
 
-  it('detects close-proximity echo words in standard preset without tripping on kata ulang or dialogue', () => {
     const echo = lint(
       'Lentera redup menyinari lorong batu, dan lentera tua itu bergetar tertiup angin.',
       'standard',
     );
-    expect(echo.filter((l) => l.rule === 'IdEchoWord')).toHaveLength(1);
-
-    const redup = lint('Ia melangkah pelan-pelan dengan napas pelan di beranda.', 'standard');
-    expect(redup.filter((l) => l.rule === 'IdEchoWord')).toEqual([]);
-
-    const inDial = lint('"Lentera ini panas," katanya sambil memegang lentera.', 'standard');
-    expect(inDial.filter((l) => l.rule === 'IdEchoWord')).toEqual([]);
+    expect(echo.filter((l) => l.rule === 'IdEchoWord')).toEqual([]);
   });
 });

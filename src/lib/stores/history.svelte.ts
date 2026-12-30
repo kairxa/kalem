@@ -7,6 +7,7 @@ import { editorSession } from './editorSession.svelte';
 import { foldOf, groupVersions } from './history';
 import { project } from './project.svelte';
 import { afterProjectRestore } from './projectRestore';
+import { flushStyle } from './sketchFlush';
 import { ui } from './ui.svelte';
 
 export type HistoryScope = 'scene' | 'project';
@@ -279,6 +280,10 @@ class HistoryStore {
         }
         let res;
         try {
+          if (id === null && !(await flushStyle())) {
+            ui.toast(t('history.restoreUnsaved'), 'error', { key: 'restore' });
+            return false;
+          }
           res = await ipc.historyRestore(id, v.id);
         } catch (e) {
           ui.report(e);

@@ -116,6 +116,8 @@ export const COMMANDS = [
   "timeline_event_restore",
   "timeline_scene_set",
   "timeline_codex_set",
+  "style_read",
+  "style_write",
   "family_suggest",
   "family_create",
   "codex_family_link",

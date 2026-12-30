@@ -4,6 +4,7 @@ import { os } from '../platform';
 import { editorView } from '../editor/codemirror';
 import { collections } from '../stores/collections.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
+import { craftLenses } from '../stores/craftLenses.svelte';
 import { history } from '../stores/history.svelte';
 import { importer } from '../stores/import.svelte';
 import { plot } from '../stores/plot.svelte';
@@ -54,7 +55,8 @@ function hasOpenUiPopover(): boolean {
     ui.grammarPopover ||
     ui.codexCreate ||
     ui.veilPopoverOpen ||
-    ui.sprintPopoverOpen
+    ui.sprintPopoverOpen ||
+    ui.lensPopoverOpen
   );
 }
 
@@ -95,6 +97,7 @@ function hasActiveBackView(): boolean {
   if (ui.view === 'write' && ui.comicReadExit) return true;
   if (ui.view === 'write' && ui.comicScriptBack) return true;
   if (mobile.isCompact && mobile.hasSelection && ui.view === 'write') return true;
+  if (ui.view === 'write' && craftLenses.activeOnProse) return true;
   return ui.focus;
 }
 
@@ -171,6 +174,10 @@ function dismissUiPopover(): boolean {
   }
   if (ui.sprintPopoverOpen) {
     ui.sprintPopoverOpen = false;
+    return true;
+  }
+  if (ui.lensPopoverOpen) {
+    ui.lensPopoverOpen = false;
     return true;
   }
   return false;
@@ -362,6 +369,10 @@ function dismissViewOrSelection(): boolean {
   }
   if (ui.view === 'write' && ui.comicScriptBack) {
     ui.comicScriptBack();
+    return true;
+  }
+  if (ui.view === 'write' && craftLenses.activeOnProse) {
+    craftLenses.clear();
     return true;
   }
   if (ui.focus) {

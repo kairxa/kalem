@@ -8,6 +8,7 @@
   import { isMobileOs } from '../../platform';
   import { mobile } from '../../mobile/hooks.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
+  import { keepBeside } from '../../stores/keepBeside.svelte';
   import { clip, iconOf, research, tagOf, urlOf } from '../../stores/research.svelte';
   import { formatNumber } from '../../stores/stats.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -58,6 +59,14 @@
 
   function rowItems(item: ResearchItem): MenuItem[] {
     const out: MenuItem[] = [{ id: 'open', label: t('research.open'), testid: 'research-menu-open', run: () => void research.open(item) }];
+    if (!mobile.isCompact) {
+      out.push({
+        id: 'keep-beside',
+        label: t('keepBeside.action'),
+        testid: 'research-menu-keep-beside',
+        run: () => keepBeside.pinResearch(item, { fromRoom: true }),
+      });
+    }
     if (item.kind === 'note') out.push({ id: 'rename', label: t('research.rename'), testid: 'research-menu-rename', run: () => (research.renamingId = item.id) });
     out.push({ id: 'remove', label: t('research.remove'), testid: 'research-menu-remove', danger: true, run: () => void research.confirmRemove(item) });
     return out;

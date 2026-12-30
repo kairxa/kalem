@@ -96,6 +96,7 @@ interface EntryMenuOptions {
   labelFor: (kind: KindKey) => string;
   tintFor: (kind: KindKey) => string;
   onOpen: (id: string) => void;
+  onKeepBeside?: (id: string) => void;
   onRename: (entry: CodexEntry) => void;
   onChangeKind: (id: string, kind: KindKey) => void;
   onSaveTemplate: (id: string, title: string) => void;
@@ -104,8 +105,16 @@ interface EntryMenuOptions {
 
 export function buildEntryMenuItems(e: CodexEntry, opts: EntryMenuOptions): MenuItem[] {
   const current = entryKey(e);
-  return [
-    { id: 'open', label: t('codex.open'), run: () => opts.onOpen(e.id) },
+  const items: MenuItem[] = [{ id: 'open', label: t('codex.open'), run: () => opts.onOpen(e.id) }];
+  if (opts.onKeepBeside) {
+    items.push({
+      id: 'keep-beside',
+      label: t('keepBeside.action'),
+      testid: 'codex-keep-beside',
+      run: () => opts.onKeepBeside!(e.id),
+    });
+  }
+  items.push(
     { id: 'rename', label: t('codex.rename'), run: () => opts.onRename(e) },
     {
       kind: 'group',
@@ -126,5 +135,6 @@ export function buildEntryMenuItems(e: CodexEntry, opts: EntryMenuOptions): Menu
     },
     { id: 'template', label: t('codex.saveAsTemplate'), run: () => opts.onSaveTemplate(e.id, e.title) },
     { id: 'trash', label: t('codex.trash'), run: () => opts.onTrash(e.id), danger: true, separator: true },
-  ];
+  );
+  return items;
 }

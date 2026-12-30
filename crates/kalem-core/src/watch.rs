@@ -22,6 +22,7 @@ pub enum CoreEvent {
     Revisions(RevisionStatus),
     Research(ResearchListing),
     Timeline,
+    Style,
     SketchSaved(SketchSavedEvent),
 }
 
@@ -31,7 +32,7 @@ const SELF_WRITE_TTL: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expect {
-    File(String),
+    File(String, u64),
     Present,
     Absent,
 }
@@ -71,9 +72,9 @@ impl SelfWrites {
             return false;
         };
         match expect {
-            Expect::File(h) => fs
-                .read(path)
-                .is_ok_and(|bytes| &crate::store::hash(&bytes) == h),
+            Expect::File(h, len) => fs
+                .read_regular_max(path, *len)
+                .is_ok_and(|bytes| bytes.len() as u64 == *len && &crate::store::hash(&bytes) == h),
             Expect::Present => fs.stat(path).is_ok_and(|s| s.is_some()),
             Expect::Absent => fs.stat(path).is_ok_and(|s| s.is_none()),
         }
@@ -181,8 +182,22 @@ mod tests {
         let p = dir.path().join("a.md");
         std::fs::write(&p, b"mine").unwrap();
         let mut sw = SelfWrites::default();
-        sw.record(p.clone(), Expect::File(crate::store::hash(b"mine")));
+        sw.record(
+            p.clone(),
+            Expect::File(crate::store::hash(b"mine"), b"mine".len() as u64),
+        );
         assert!(sw.is_ours(&StdFs, &p));
+
+        std::fs::write(&p, b"mine-plus-extra-bytes").unwrap();
+        assert!(!sw.is_ours(&StdFs, &p));
+        #[cfg(unix)]
+        {
+            let other = dir.path().join("other.md");
+            std::fs::write(&other, b"mine").unwrap();
+            std::fs::remove_file(&p).unwrap();
+            std::os::unix::fs::symlink(&other, &p).unwrap();
+            assert!(!sw.is_ours(&StdFs, &p));
+        }
         std::fs::write(&p, b"theirs").unwrap();
         assert!(!sw.is_ours(&StdFs, &p), "same path, other content");
         assert!(!sw.is_ours(&StdFs, &dir.path().join("b.md")));

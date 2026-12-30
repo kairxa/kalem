@@ -12,6 +12,16 @@ class DraftingStore {
   veilPeeking = $state(false);
   veilOwnedBySprint = false;
   #cancelPeekTimer: (() => void) | null = null;
+  #veilListeners = new Set<(active: boolean) => void>();
+
+  onVeilChange(fn: (active: boolean) => void): () => void {
+    this.#veilListeners.add(fn);
+    return () => this.#veilListeners.delete(fn);
+  }
+
+  #notifyVeil(): void {
+    for (const fn of this.#veilListeners) fn(this.veilActive);
+  }
 
   constructor() {
     ui.registerFocusListener((on) => {
@@ -47,6 +57,7 @@ class DraftingStore {
     this.veilPeeking = false;
     this.#cancelPeekHold();
     this.#syncEditor();
+    this.#notifyVeil();
   }
 
   toggleVeil(): void {
@@ -98,6 +109,7 @@ class DraftingStore {
     this.veilOwnedBySprint = false;
     ui.veilPopoverOpen = false;
     this.#syncEditor();
+    this.#notifyVeil();
   }
 
   reset(): void {

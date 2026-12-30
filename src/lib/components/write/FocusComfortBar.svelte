@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import { t } from '../../i18n';
   import { isMobileOs, os } from '../../platform';
+  import { craftLenses } from '../../stores/craftLenses.svelte';
   import { drafting } from '../../stores/drafting.svelte';
   import { settings } from '../../stores/settings.svelte';
   import { sprint } from '../../stores/sprint.svelte';
@@ -62,8 +63,24 @@
 
   function toggleVeilPopover(): void {
     ui.sprintPopoverOpen = false;
+    ui.lensPopoverOpen = false;
     ui.veilPopoverOpen = !ui.veilPopoverOpen;
   }
+
+  function toggleLensPopover(): void {
+    ui.veilPopoverOpen = false;
+    ui.sprintPopoverOpen = false;
+    ui.lensPopoverOpen = !ui.lensPopoverOpen;
+  }
+
+  const lensLabel = $derived.by(() => {
+    if (craftLenses.active === 'dialogue') {
+      return craftLenses.dialogueInvert ? t('lenses.narrationOnly') : t('lenses.dialogue');
+    }
+    if (craftLenses.active === 'repeats') return t('lenses.repeats');
+    if (craftLenses.active === 'words') return t('lenses.words');
+    return t('lenses.title');
+  });
 
   onDestroy(() => {
     drafting.stopPeek();
@@ -136,6 +153,21 @@
     <span>{veilLabel}</span>
   </button>
 
+  {#if craftLenses.activeDocIsProse}
+    <button
+      type="button"
+      class="fpill"
+      class:active={craftLenses.active !== null}
+      data-testid="focus-lens-btn"
+      aria-haspopup="dialog"
+      aria-expanded={ui.lensPopoverOpen}
+      onclick={toggleLensPopover}
+    >
+      <Icon name="eye" size={13} />
+      <span>{lensLabel}</span>
+    </button>
+  {/if}
+
   <button
     type="button"
     class="fpill"
@@ -143,7 +175,10 @@
     data-testid="focus-sprint-btn"
     aria-haspopup="dialog"
     aria-expanded={ui.sprintPopoverOpen}
-    onclick={() => sprint.togglePopover('focus')}
+    onclick={() => {
+      ui.lensPopoverOpen = false;
+      sprint.togglePopover('focus');
+    }}
   >
     <Icon name="timer" size={13} />
     <span>{sprint.pillText}</span>

@@ -3,6 +3,7 @@
   import Icon from '../components/ui/Icon.svelte';
   import type { VeilScope } from '../editor/extensions/veil';
   import { t } from '../i18n';
+  import { craftLenses } from '../stores/craftLenses.svelte';
   import { drafting } from '../stores/drafting.svelte';
   import { editorSession, SAVE_HINT } from '../stores/editorSession.svelte';
   import { sceneFind } from '../stores/sceneFind.svelte';
@@ -130,6 +131,7 @@
       aria-expanded={ui.veilPopoverOpen}
       onclick={() => {
         ui.sprintPopoverOpen = false;
+        ui.lensPopoverOpen = false;
         ui.veilPopoverOpen = !ui.veilPopoverOpen;
       }}
     >
@@ -148,6 +150,7 @@
         onclick={() => {
           ui.veilPopoverOpen = false;
           ui.sprintPopoverOpen = false;
+          ui.lensPopoverOpen = false;
           if (sceneFind.open) sceneFind.close(true);
           else sceneFind.openFromSelection(false);
         }}
@@ -187,6 +190,24 @@
       >
         <Icon name="eye" size={16} />
         <span class="m-flbl m-flbl-peek">{t('veil.peekShort')}</span>
+      </button>
+    {:else if craftLenses.activeDocIsProse}
+      <button
+        type="button"
+        class="m-fctrl"
+        class:on={craftLenses.active !== null || ui.lensPopoverOpen}
+        data-testid="mobile-focus-lens"
+        aria-label={t('lenses.title')}
+        aria-haspopup="dialog"
+        aria-expanded={ui.lensPopoverOpen}
+        onclick={() => {
+          ui.veilPopoverOpen = false;
+          ui.sprintPopoverOpen = false;
+          ui.lensPopoverOpen = !ui.lensPopoverOpen;
+        }}
+      >
+        <Icon name="book" size={16} />
+        <span class="m-flbl">{t('lenses.title')}</span>
       </button>
     {/if}
   </div>
@@ -290,12 +311,7 @@
     .m-fctrl {
       padding: 0 10px;
     }
-    .m-flbl:not(.m-flbl-peek) {
-      display: none;
-    }
-  }
-  @media (max-width: 340px) {
-    .m-flbl-peek {
+    .m-flbl {
       display: none;
     }
   }
@@ -311,10 +327,16 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    max-width: 100%;
     height: 18px;
     line-height: 18px;
     font-size: 12px;
     color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .m-fsave span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .m-save-retry {
     position: relative;
@@ -375,7 +397,7 @@
   }
   .m-fmeter {
     display: block;
-    width: clamp(56px, 24vw, 120px);
+    width: clamp(44px, 18vw, 120px);
     height: 1px;
     border-radius: 2px;
     background: color-mix(in oklch, var(--ink-3) 40%, transparent);

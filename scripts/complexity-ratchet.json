@@ -54,10 +54,10 @@
     }
   },
   "file_lines": {
-    "crates/kalem-core/src/fs.rs": 1103,
+    "crates/kalem-core/src/fs.rs": 1102,
     "crates/kalem-core/src/packs.rs": 1137,
     "crates/kalem-core/src/project/history.rs": 1113,
-    "crates/kalem-core/src/project/mod.rs": 1737,
+    "crates/kalem-core/src/project/mod.rs": 1566,
     "crates/kalem-core/src/project/syncapply/apply.rs": 1541,
     "crates/kalem-core/src/sync_model.rs": 1020,
     "crates/kalem-core/src/volatile_fs.rs": 1241,

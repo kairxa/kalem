@@ -168,6 +168,7 @@ class UiStore {
   focus = $state(false);
   veilPopoverOpen = $state(false);
   sprintPopoverOpen = $state(false);
+  lensPopoverOpen = $state(false);
   sprintAnchor = $state<'focus' | 'meter' | 'mobile' | 'center'>('center');
   quoteCardOpen = $state(false);
   quoteCardInitialText = $state('');
@@ -317,6 +318,7 @@ class UiStore {
   openQuoteCard(text: string, opener: HTMLElement | null = null, docId: string | null = null): void {
     this.veilPopoverOpen = false;
     this.sprintPopoverOpen = false;
+    this.lensPopoverOpen = false;
     this.editorMenu = null;
     this.linkPopover = null;
     this.thesaurusPopover = null;
@@ -339,6 +341,7 @@ class UiStore {
     this.focus = on;
     this.veilPopoverOpen = false;
     this.sprintPopoverOpen = false;
+    this.lensPopoverOpen = false;
     for (const fn of this.#focusListeners) fn(on);
     void setFullscreen(on);
   }
@@ -453,6 +456,7 @@ class UiStore {
     if (this.focus) this.setFocus(false);
     this.veilPopoverOpen = false;
     this.sprintPopoverOpen = false;
+    this.lensPopoverOpen = false;
     this.sprintAnchor = 'center';
     this.quoteCardOpen = false;
     this.quoteCardInitialText = '';

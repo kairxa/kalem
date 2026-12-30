@@ -129,6 +129,7 @@ const BLOCKED_ROOT_FILES: &[&str] = &[
     "kalem.yaml",
     "collections.yaml",
     "timeline.yaml",
+    "style.yaml",
     "_folder.yaml",
     ".gitignore",
     ".gitattributes",

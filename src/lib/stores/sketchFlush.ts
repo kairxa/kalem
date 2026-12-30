@@ -9,6 +9,7 @@ type StoryboardDraftFlushFn = () => Promise<unknown>;
 
 let activeFlush: SketchFlushFn | null = null;
 let boardsFlush: (() => Promise<boolean>) | null = null;
+let styleFlush: (() => Promise<boolean>) | null = null;
 let syncPendingProbe: (() => boolean) | null = null;
 let batchSettler: (() => Promise<void>) | null = null;
 let batchActiveProbe: (() => boolean) | null = null;
@@ -42,6 +43,19 @@ export function blockDestructiveIds(ids: readonly string[]): () => void {
 
 export function isDestructiveBlocked(id: string): boolean {
   return (destructiveBlocked.get(id) ?? 0) > 0;
+}
+
+export function registerStyleFlush(fn: () => Promise<boolean>): void {
+  styleFlush = fn;
+}
+
+export async function flushStyle(): Promise<boolean> {
+  if (!styleFlush) return true;
+  try {
+    return await styleFlush();
+  } catch {
+    return false;
+  }
 }
 
 export function registerBatchSettler(fn: () => Promise<void>, isActive?: () => boolean): void {

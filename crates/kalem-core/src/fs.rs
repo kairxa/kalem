@@ -167,6 +167,20 @@ pub trait ProjectFs: Send + Sync {
         Ok(())
     }
 
+    fn write_guarded_atomic(
+        &self,
+        path: &Path,
+        data: &[u8],
+        guard: &mut dyn FnMut() -> bool,
+    ) -> Result<bool> {
+        let tmp = unique_tmp(self, path)?;
+        if let Err(e) = self.write_synced(&tmp, data) {
+            remove_non_link(self, &tmp);
+            return Err(io_err(&tmp, e));
+        }
+        self.finish_guarded_rename(&tmp, path, guard)
+    }
+
     #[cfg(feature = "sync")]
     fn write_sync_payload_guarded_atomic(
         &self,
@@ -177,20 +191,25 @@ pub trait ProjectFs: Send + Sync {
         let tmp = tmp_path(path);
         self.write_sync_payload(&tmp, data)
             .map_err(|e| io_err(&tmp, e))?;
-        match self.rename_guarded(&tmp, path, guard) {
+        self.finish_guarded_rename(&tmp, path, guard)
+    }
+
+    fn finish_guarded_rename(
+        &self,
+        tmp: &Path,
+        path: &Path,
+        guard: &mut dyn FnMut() -> bool,
+    ) -> Result<bool> {
+        match self.rename_guarded(tmp, path, guard) {
             Ok(true) => {
                 if let Some(dir) = path.parent() {
                     self.sync_dir(dir).map_err(|e| io_err(dir, e))?;
                 }
                 Ok(true)
             }
-            Ok(false) => {
-                let _ = self.remove_file(&tmp);
-                Ok(false)
-            }
-            Err(e) => {
-                let _ = self.remove_file(&tmp);
-                Err(e)
+            other => {
+                let _ = self.remove_file(tmp);
+                other
             }
         }
     }
@@ -713,20 +732,11 @@ impl ProjectFs for StdFs {
     }
 
     fn read_regular_max(&self, path: &Path, max: u64) -> io::Result<Vec<u8>> {
+        use crate::safe_io::{OpenRegularOutcome::File, open_regular_no_follow};
         use std::io::Read;
-        let before = std::fs::symlink_metadata(path)?;
-        if !before.is_file() {
+        let File { file, .. } = open_regular_no_follow(path, u64::MAX)? else {
             return Err(not_regular());
-        }
-        let mut opts = std::fs::OpenOptions::new();
-        opts.read(true);
-        #[cfg(all(feature = "sync", any(target_os = "linux", target_os = "android")))]
-        opts.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
-        let file = opts.open(path)?;
-        let after = file.metadata()?;
-        if !after.is_file() || !same_file(&before, &after) {
-            return Err(not_regular());
-        }
+        };
         let mut out = Vec::new();
         file.take(max.saturating_add(1)).read_to_end(&mut out)?;
         Ok(out)
@@ -937,17 +947,6 @@ fn not_regular_tmp() -> io::Error {
 
 fn not_regular() -> io::Error {
     io::Error::other("not a regular file")
-}
-
-#[cfg(unix)]
-fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    a.dev() == b.dev() && a.ino() == b.ino()
-}
-
-#[cfg(not(unix))]
-fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
-    a.len() == b.len() && a.modified().ok() == b.modified().ok()
 }
 
 fn watch_std(root: &Path, on_change: WatchFn) -> io::Result<WatchGuard> {

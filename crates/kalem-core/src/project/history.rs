@@ -895,7 +895,7 @@ impl Shared {
         let out = self.history_restore_now(id, version);
         self.emit_codex();
         let (res, restored_sketches, assets_changed) = out?;
-        self.emit_restore_events(restored_sketches, assets_changed);
+        self.emit_restore_events(restored_sketches, assets_changed, id.is_none());
         Ok(res)
     }
 
@@ -993,7 +993,7 @@ impl Shared {
                     continue;
                 }
                 let bytes = store.blob(*blob).map_err(git_err)?;
-                let old = g.disk.read_opt(path)?;
+                let old = super::storyboard::prune::read_restore_old(&g.disk, path)?;
                 if old.as_deref() == Some(bytes.as_slice()) {
                     continue;
                 }
@@ -1030,7 +1030,7 @@ impl Shared {
                     log(&format!("{path} not removed: its path runs through a link"));
                     continue;
                 }
-                let Some(old) = g.disk.read_opt(path)? else {
+                let Some(old) = super::storyboard::prune::read_restore_old(&g.disk, path)? else {
                     continue;
                 };
                 if !safe(path, Some(&old)) {

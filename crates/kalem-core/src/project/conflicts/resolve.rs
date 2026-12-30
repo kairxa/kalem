@@ -929,6 +929,9 @@ impl Shared {
         };
         drop(slot);
         self.emit_codex();
+        if progress.info.path == crate::style::STYLE_FILE {
+            self.emit(crate::watch::CoreEvent::Style);
+        }
         if progress.info.kind == ConflictFileKind::Sketch {
             self.emit_sketch_conflict_resolved(
                 &progress.info.path,

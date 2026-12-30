@@ -152,6 +152,7 @@ import type { SketchSavedEvent } from './types/SketchSavedEvent';
 import type { SpreadSeed } from './types/SpreadSeed';
 import type { CommandName } from './types/commands';
 import type { AiCommandName } from './types/ai-commands';
+import type { StyleReadResult } from './types/StyleReadResult';
 import type { SyncCommandName } from './types/sync-commands';
 import type { PublishCommandName } from './types/publish-commands';
 import {
@@ -173,6 +174,7 @@ import {
   SYNC_STATUS,
   CONFLICT_ARRIVAL,
   TIMELINE_CHANGED,
+  STYLE_CHANGED,
 } from './types/events';
 
 export type { BinderNode } from './types/BinderNode';
@@ -188,6 +190,7 @@ export type { ReportOs } from './types/ReportOs';
 export type { ReportResult } from './types/ReportResult';
 export type { ReportScreenshot } from './types/ReportScreenshot';
 export type { UpdateSettingsPatch } from './types/UpdateSettingsPatch';
+export type { StyleReadResult };
 export type { UpdateStatus } from './types/UpdateStatus';
 export type { CountUnit } from './types/CountUnit';
 export type { Counts } from './types/Counts';
@@ -654,6 +657,9 @@ export const ipc = {
   bookSet: (patch: BookPatch) => call<ProjectInfo>('book_set', { patch }),
 
   timelineSnapshot: (lang: string) => call<TimelineSnapshot>('timeline_snapshot', { lang }),
+  styleRead: () => call<StyleReadResult>('style_read'),
+  styleWrite: (expectedInstance: string, expectedRev: string | null, words: string[]) =>
+    call<StyleReadResult>('style_write', { expectedInstance, expectedRev, words }),
   timelineParse: (text: string) => call<ParsedWhen>('timeline_parse', { text }),
   timelineCompose: (input: DateInput) => call<ParsedWhen>('timeline_compose', { input }),
   timelineFormat: (calendar: CalendarConfig, whens: string[]) => call<string[]>('timeline_format', { calendar, whens }),
@@ -837,4 +843,5 @@ export const onRevisionsChanged = (cb: (status: RevisionStatus) => void) => on(R
 export const onResearchChanged = (cb: (listing: ResearchListing) => void) => on(RESEARCH_CHANGED, cb);
 export const onPacksChanged = (cb: (status: PacksStatus) => void) => on(PACKS_CHANGED, cb);
 export const onTimelineChanged = (cb: () => void) => on(TIMELINE_CHANGED, cb);
+export const onStyleChanged = (cb: () => void) => on(STYLE_CHANGED, cb);
 export const onSketchSaved = (cb: (ev: SketchSavedEvent) => void) => on(SKETCH_SAVED, cb);

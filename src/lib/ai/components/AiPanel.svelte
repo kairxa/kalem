@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import { deskDock } from '../../stores/deskDock.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { binder } from '../../stores/binder.svelte';
   import { failureText, formatApprox, formatInt, formatUsd, providerName } from '../format';
@@ -207,22 +208,37 @@
   });
 
   $effect(() => {
+    return deskDock.registerPeer('ai', () => {
+      if (aiTasks.open) aiTasks.close();
+    });
+  });
+
+  $effect(() => {
+    const isOpen = aiTasks.open;
     const docked = aiDockedRoom.matches;
-    if (!aiTasks.open || !docked) return;
+    if (!isOpen) return;
     untrack(() => {
-      if (settings.contentsOpen && shouldFold(window.innerWidth)) {
-        settings.hold('contentsOpen', false);
-        aiTasks.folded = true;
-      }
+      const holdFold = docked && (settings.contentsOpen || deskDock.hasFoldedContents) && shouldFold(window.innerWidth);
+      deskDock.claim('ai', { holdFold });
+      if (holdFold) aiTasks.folded = true;
     });
     return () =>
       untrack(() => {
-        if (aiTasks.folded && !settings.contentsOpen) settings.hold('contentsOpen', true);
+        if (!aiTasks.open) {
+          deskDock.release('ai');
+        } else {
+          deskDock.releaseContentsFold('ai');
+        }
         aiTasks.folded = false;
       });
   });
   $effect(() => {
-    if (settings.contentsOpen) untrack(() => (aiTasks.folded = false));
+    if (settings.contentsOpen) {
+      untrack(() => {
+        deskDock.userOpenedContents();
+        aiTasks.folded = false;
+      });
+    }
   });
 
   let announce = $state('');

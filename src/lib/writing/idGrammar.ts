@@ -403,88 +403,6 @@ function lintRepeatedWord(ctx: ParagraphCtx, out: GrammarLint[]): void {
   }
 }
 
-interface CrutchHit {
-  from: number;
-  to: number;
-  raw: string;
-}
-
-function recordCrutchHit(hitsByKey: Map<string, CrutchHit[]>, key: string, hit: CrutchHit): void {
-  const list = hitsByKey.get(key) ?? [];
-  list.push(hit);
-  hitsByKey.set(key, list);
-}
-
-function matchCrutchPhrase(
-  ctx: ParagraphCtx,
-  start: number,
-  consumed: Set<number>,
-  hitsByKey: Map<string, CrutchHit[]>,
-): boolean {
-  const { text, tokens, dialogueMask, rules } = ctx;
-  const maxN = Math.min(rules.maxCrutchPhraseLen, tokens.length - start);
-  for (let n = maxN; n >= 2; n--) {
-    if (!areContiguous(text, tokens, start, n)) continue;
-    const phraseFrom = tokens[start].from;
-    const phraseTo = tokens[start + n - 1].to;
-    if (isInDialogue(phraseFrom, phraseTo, dialogueMask)) continue;
-    const joined = joinedLower(tokens, start, n);
-    if (!rules.crutchPhrases.has(joined)) continue;
-    recordCrutchHit(hitsByKey, joined, { from: phraseFrom, to: phraseTo, raw: text.slice(phraseFrom, phraseTo) });
-    markRange(consumed, start, n);
-    return true;
-  }
-  return false;
-}
-
-function lintCrutchWord(ctx: ParagraphCtx, out: GrammarLint[]): void {
-  const { offset, tokens, dialogueMask, rules, opts } = ctx;
-  const hitsByKey = new Map<string, CrutchHit[]>();
-  const consumed = new Set<number>();
-  for (let i = 0; i < tokens.length; i++) {
-    if (consumed.has(i)) continue;
-    const tok = tokens[i];
-    if (isInDialogue(tok.from, tok.to, dialogueMask)) continue;
-    if (!matchCrutchPhrase(ctx, i, consumed, hitsByKey) && rules.crutchSingle.has(tok.lower)) {
-      recordCrutchHit(hitsByKey, tok.lower, { from: tok.from, to: tok.to, raw: tok.raw });
-    }
-  }
-  for (const [, list] of hitsByKey) {
-    if (opts.preset === 'fiction' && list.length < 2) continue;
-    const toFlag = opts.preset === 'fiction' ? list.slice(1) : list;
-    for (const h of toFlag) {
-      pushLint(
-        out, offset, h.from, h.to, 'style', 'IdCrutchWord',
-        `Kata tumpuan “${h.raw}” sering melemahkan ritme prosa; pertimbangkan variasi atau langsung ke aksi.`,
-        [],
-      );
-    }
-  }
-}
-
-function lintEchoWord(ctx: ParagraphCtx, out: GrammarLint[]): void {
-  const { offset, tokens, dialogueMask, rules, opts } = ctx;
-  const WINDOW = 12;
-  const lastSeen = new Map<string, number>();
-  let narrIdx = 0;
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-    if (isInDialogue(tok.from, tok.to, dialogueMask)) continue;
-    narrIdx++;
-    if (tok.hasHyphen || tok.lower.length < 4) continue;
-    if (rules.stopwords.has(tok.lower) || opts.customWords.has(tok.lower)) continue;
-    const prev = lastSeen.get(tok.lower);
-    if (prev !== undefined && narrIdx - prev > 1 && narrIdx - prev <= WINDOW) {
-      pushLint(
-        out, offset, tok.from, tok.to, 'style', 'IdEchoWord',
-        `Kata “${tok.raw}” baru saja muncul berdekatan; pertimbangkan sinonim dari tesaurus.`,
-        [],
-      );
-    }
-    lastSeen.set(tok.lower, narrIdx);
-  }
-}
-
 export function lintIndonesianParagraph(
   text: string,
   offset: number,
@@ -518,7 +436,5 @@ export function lintIndonesianParagraph(
   if (!opts.ignoredRules.has('IdDiPrefix')) lintDiPrefix(ctx, out);
   if (!opts.ignoredRules.has('IdPleonasm')) lintPleonasm(ctx, out);
   if (!opts.ignoredRules.has('IdRepeatedWord')) lintRepeatedWord(ctx, out);
-  if (!opts.ignoredRules.has('IdCrutchWord')) lintCrutchWord(ctx, out);
-  if (opts.preset === 'standard' && !opts.ignoredRules.has('IdEchoWord')) lintEchoWord(ctx, out);
   return out;
 }

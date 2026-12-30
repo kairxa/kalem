@@ -107,6 +107,7 @@ export interface Settings {
   quoteCardTheme: string;
   quoteCardAspect: QuoteCardAspect;
   quoteCardColophon: boolean;
+  keepBesideWidth: number;
 }
 
 export type PlotOrder = 'manuscript' | 'story';
@@ -157,6 +158,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quoteCardTheme: 'paper',
   quoteCardAspect: 'square',
   quoteCardColophon: false,
+  keepBesideWidth: 380,
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -227,6 +229,7 @@ const VALID: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
   quoteCardTheme: (v): v is string => typeof v === 'string' && QUOTE_CARD_THEME_IDS.includes(v),
   quoteCardAspect: (v): v is QuoteCardAspect => v === 'square' || v === 'portrait' || v === 'wide',
   quoteCardColophon: (v): v is boolean => typeof v === 'boolean',
+  keepBesideWidth: (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 320 && v <= 560,
 };
 
 const LIGHT_QUERY = '(prefers-color-scheme: light)';
@@ -271,6 +274,7 @@ export class SettingsStore {
   quoteCardTheme = $state(DEFAULT_SETTINGS.quoteCardTheme);
   quoteCardAspect = $state<QuoteCardAspect>(DEFAULT_SETTINGS.quoteCardAspect);
   quoteCardColophon = $state(DEFAULT_SETTINGS.quoteCardColophon);
+  keepBesideWidth = $state(DEFAULT_SETTINGS.keepBesideWidth);
   effectiveTheme = $state<Theme>('dark');
   systemLight = $state(false);
   #store: Store | null = null;

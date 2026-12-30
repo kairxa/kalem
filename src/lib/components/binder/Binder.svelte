@@ -24,7 +24,6 @@
   import { ui } from '../../stores/ui.svelte';
   import { publishHooks } from '../../publish/hooks';
   import { mobile } from '../../mobile/hooks.svelte';
-  import { settings } from '../../stores/settings.svelte';
   import { isMobileOs } from '../../platform';
   import { isAppShortcut } from '../../stores/shortcuts';
   import CodexSection from '../codex/CodexSection.svelte';
@@ -35,6 +34,7 @@
   import IconTile from '../ui/IconTile.svelte';
   import { chunkRows, type ChunkState } from './chunks';
   import { attachRenameCommit, canMultiSelect, commitBinderRename, handleBinderMultiClick, handleBinderMultiKey } from './binderSelection';
+  import { buildBinderMenuItems } from './binderMenu';
   import RowMenu, { type MenuCloseReason, type MenuItem } from './RowMenu.svelte';
 
   const loadBatchBar = () => import('./BatchBar.svelte');
@@ -195,44 +195,23 @@
   const iconOf = (row: Row) => (row.node.kind === 'folder' ? 'folder' : row.node.doc_type === 'vn' || row.node.doc_type === 'comic' ? 'script' : 'doc');
 
   function menuItems(row: Row): MenuItem[] {
-    const id = row.node.id;
-    const items: MenuItem[] = [];
-    if (row.node.kind === 'doc') items.push(tagGroup(id, 'status', row.node.status));
-    items.push(tagGroup(id, 'label', row.node.label));
-    if (row.node.kind === 'doc') items.push(collectionGroup(id));
-    const included = row.node.compile !== false;
-    const byFolder = leftByFolder.has(id);
-    items.push({
-      id: 'compile',
-      label: t('binder.compileInclude'),
-      checked: included && !byFolder,
-      disabled: byFolder,
-      note: byFolder ? t('binder.compileByFolder') : undefined,
-      run: () => void binder.setCompile(id, !included),
-    });
-    items.push({ id: 'rename', label: t('binder.rename'), run: () => binder.startRename(id) });
-    if (row.node.kind === 'folder') {
-      items.push(
-        { id: 'new-scene', label: comicBook ? t('binder.newComicChapter') : t('binder.newScene'), run: () => void binder.create('doc', { parent: id, onopen }) },
-        { id: comicBook ? 'new-prose-scene' : 'new-comic-chapter', testid: comicBook ? 'menu-new-prose-scene' : 'menu-new-comic-chapter', label: comicBook ? t('binder.newProseScene') : t('binder.newComicChapter'), run: () => void binder.create('doc', { docType: comicBook ? 'prose' : 'comic', parent: id, onopen }) },
-        { id: 'new-from-template', testid: 'menu-new-from-template', label: t('template.newScene'), run: () => (ui.templatePicker = { for: 'scene', parent: id }) },
-      );
-    } else {
-      items.push({ id: 'save-template', label: t('binder.saveTemplate'), run: () => void binder.saveTemplate(id) });
-    }
-    if ((row.node.kind === 'folder' || !settings.fileNamesFollowTitles) && !fileMatchesTitle(row.node)) items.push({ id: 'rename-file', label: t('binder.renameFile'), run: () => void binder.renameFile(id) });
-    items.push(...publishHooks.binderMenuItems(row.node));
-    items.push({
-      id: 'trash',
-      label: t('binder.moveToTrash'),
-      run: () => {
-        if (row.node.kind === 'folder' && row.node.children.length > 0) {
+    return buildBinderMenuItems({
+      row,
+      comicBook,
+      leftByFolder,
+      tagGroup,
+      collectionGroup,
+      fileMatchesTitle,
+      onopen,
+      onTrash: (targetRow) => {
+        const id = targetRow.node.id;
+        if (targetRow.node.kind === 'folder' && targetRow.node.children.length > 0) {
           const i = rows.findIndex((r) => r.node.id === id);
-          const after = i >= 0 ? rows.slice(i + 1).find((r) => r.depth <= row.depth) : undefined;
+          const after = i >= 0 ? rows.slice(i + 1).find((r) => r.depth <= targetRow.depth) : undefined;
           const land = after?.node.id ?? (i > 0 ? rows[i - 1]?.node.id : null) ?? null;
           treeEl?.querySelector<HTMLElement>(`[role="treeitem"][data-node-id="${CSS.escape(id)}"]`)?.focus();
           confirmTrashFolder(
-            row.node,
+            targetRow.node,
             () => landAfterTrash(land),
             () => void focusRow(id),
           );
@@ -240,10 +219,7 @@
           void trashBinderWithUndo(id);
         }
       },
-      danger: true,
-      separator: true,
     });
-    return items;
   }
 
   function horizontalRowNav(key: 'ArrowRight' | 'ArrowLeft', row: Row, i: number): string | null {

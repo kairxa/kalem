@@ -887,7 +887,7 @@ impl Disk {
             Some(entry) if entry.is_file && entry.size <= RENAME_HASH_MAX => self
                 .fs
                 .read(&target)
-                .map(|bytes| WatchExpect::File(hash(&bytes)))
+                .map(|bytes| WatchExpect::File(hash(&bytes), bytes.len() as u64))
                 .unwrap_or(WatchExpect::Present),
             _ => WatchExpect::Present,
         };

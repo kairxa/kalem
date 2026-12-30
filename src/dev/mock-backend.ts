@@ -118,7 +118,8 @@ import { MockReport } from './mock-report';
 import { MockPacks, type MockPacksConfig, type MockPacksDump } from './mock-packs';
 import type { PackId } from '../lib/ipc/types/PackId';
 import { MockUpdate, type MockUpdateConfig, type MockUpdateDump } from './mock-update';
-import { CONFLICT_ARRIVAL, CODEX_CHANGED, COLLECTIONS_CHANGED, EXTERNAL_CHANGE, MENTIONS_UPDATED, PACKS_CHANGED, PROJECT_RELOADED, RESEARCH_CHANGED, REVISIONS_CHANGED, SKETCH_SAVED, SYNC_CONFLICT, TIMELINE_CHANGED, UPDATE_CHANGED } from '../lib/ipc/types/events';
+import { CONFLICT_ARRIVAL, CODEX_CHANGED, COLLECTIONS_CHANGED, EXTERNAL_CHANGE, MENTIONS_UPDATED, PACKS_CHANGED, PROJECT_RELOADED, RESEARCH_CHANGED, REVISIONS_CHANGED, SKETCH_SAVED, STYLE_CHANGED, SYNC_CONFLICT, TIMELINE_CHANGED, UPDATE_CHANGED } from '../lib/ipc/types/events';
+import type { StyleReadResult } from '../lib/ipc/types/StyleReadResult';
 import { cleanName, customId, isCustomId, nameProblem, pairOf, slugForName, templateKey } from '../lib/codex/kinds';
 import type { CodexKindDef } from '../lib/ipc/types/CodexKindDef';
 import type { CodexKindMade } from '../lib/ipc/types/CodexKindMade';
@@ -1814,6 +1815,14 @@ export class MockBackend {
       case 'timeline_snapshot':
         if (typeof a.lang === 'string' && a.lang.trim()) this.timelineState(this.need()).lang = a.lang.trim();
         return this.timelineSnapshot();
+      case 'style_read':
+        return this.styleRead();
+      case 'style_write':
+        return this.styleWrite(
+          s('expectedInstance'),
+          typeof a.expectedRev === 'string' ? a.expectedRev : null,
+          Array.isArray(a.words) ? a.words.filter((w): w is string => typeof w === 'string') : [],
+        );
       case 'timeline_parse':
         return this.timelineRun(() => parseWhen(this.timelineState(this.need()), this.timelineLang(this.need()), s('text')));
       case 'timeline_compose':
@@ -6713,6 +6722,72 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       if (e instanceof TimelineError) throw err('invalid', `date: ${e.message}`);
       throw e;
     }
+  }
+
+  private styleStates = new WeakMap<MockProject, { status: 'ok' | 'invalid'; words: string[]; rev: string | null; seq: number; error?: string }>();
+
+  private styleState(p: MockProject) {
+    let st = this.styleStates.get(p);
+    if (!st) {
+      st = { status: 'ok', words: [], rev: null, seq: 0 };
+      this.styleStates.set(p, st);
+    }
+    return st;
+  }
+
+  private styleRead(): StyleReadResult {
+    const st = this.styleState(this.need());
+    return {
+      status: st.status,
+      words: [...st.words],
+      rev: st.rev,
+      ...(st.error ? { error: st.error } : {}),
+    };
+  }
+
+  private styleWrite(expectedInstance: string, expectedRev: string | null, words: string[]): StyleReadResult {
+    const p = this.need();
+    if (this.openContext?.instance !== expectedInstance) throw err('no_project', 'no project is open');
+    const st = this.styleState(p);
+    if (st.rev !== expectedRev) throw err('conflict', 'changed on disk since it was read: style.yaml');
+    if (st.status === 'invalid') throw err('format', 'cannot parse style.yaml');
+    const seen = new Set<string>();
+    const cleaned: string[] = [];
+    for (const raw of words) {
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      if (trimmed.length > 80) throw err('invalid', 'style.yaml word too long');
+      const k = trimmed.toLowerCase();
+      if (!seen.has(k)) {
+        seen.add(k);
+        cleaned.push(trimmed);
+      }
+    }
+    if (cleaned.length > 500) throw err('invalid', 'style.yaml allows at most 500 words');
+    if (cleaned.length === 0 && st.rev === null) {
+      return { status: 'ok', words: [], rev: null };
+    }
+    st.words = cleaned;
+    st.seq += 1;
+    st.rev = `style-${st.seq}`;
+    return { status: 'ok', words: [...st.words], rev: st.rev };
+  }
+
+  styleFromOutside(next: { status?: 'ok' | 'invalid'; words?: string[]; error?: string; remove?: boolean }): void {
+    const st = this.styleState(this.need());
+    if (next.remove) {
+      st.status = 'ok';
+      st.words = [];
+      st.rev = null;
+      st.error = undefined;
+    } else {
+      st.status = next.status ?? 'ok';
+      st.words = next.words ? [...next.words] : [];
+      st.seq += 1;
+      st.rev = `style-ext-${st.seq}`;
+      st.error = next.error;
+    }
+    this.emit(STYLE_CHANGED, null);
   }
 
   private timelineSnapshot(): TimelineSnapshot {

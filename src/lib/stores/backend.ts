@@ -1,5 +1,6 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { t } from '../i18n';
 import {
   onAssetsChanged,
   onCodexChanged,
@@ -10,6 +11,7 @@ import {
   onProjectReloaded,
   onResearchChanged,
   onRevisionsChanged,
+  onStyleChanged,
   onSyncConflict,
   onConflictArrival,
   type ExternalChange,
@@ -20,16 +22,20 @@ import { BlurCheckpoint } from './checkpoint';
 import { codex } from './codex.svelte';
 import { collections } from './collections.svelte';
 import { conflicts } from './conflicts.svelte';
+import { craftLenses } from './craftLenses.svelte';
 import { history } from './history.svelte';
+import { keepBeside } from './keepBeside.svelte';
 import { editorSession } from './editorSession.svelte';
 import { project } from './project.svelte';
 import { research } from './research.svelte';
 import { revision } from './revision.svelte';
 import { search } from './search.svelte';
+import { ui } from './ui.svelte';
 import {
   acquireBatchTeardownLock,
   flushSketch,
   flushStoryboardDrafts,
+  flushStyle,
   hasActiveBatch,
   hasSketchFlush,
   hasStoryboardDraftFlush,
@@ -41,6 +47,7 @@ import { stats } from './stats.svelte';
 async function handleExternalChange(change: ExternalChange): Promise<void> {
   if (change.kind === 'tree_changed') await binder.refresh();
   else await editorSession.external(change);
+  keepBeside.bumpReload();
   stats.refreshSoon();
 }
 
@@ -79,6 +86,10 @@ export async function handleCloseRequest(win: { destroy: () => Promise<void> }):
   try {
     if (hasActiveBatch()) await settleBatch();
     if (!(await flushDrafts({ closing: true, allowDiscard: true }))) return;
+    if (!(await flushStyle())) {
+      ui.toast(t('lenses.saveFailedClose'), 'error');
+      return;
+    }
     if (await editorSession.closeAll()) {
       for (const hook of [...closeHooks]) {
         try {
@@ -112,7 +123,10 @@ export async function connectBackend(): Promise<() => void> {
 
   try {
     offs.push(await onExternalChange((c) => void handleExternalChange(c)));
-    offs.push(await onProjectReloaded((s) => project.reload(s)));
+    offs.push(await onProjectReloaded((s) => {
+      project.reload(s);
+      keepBeside.bumpReload();
+    }));
     offs.push(await onCollectionsChanged((list) => collections.replace(list)));
     offs.push(
       await onCommitted((c) => {
@@ -122,11 +136,18 @@ export async function connectBackend(): Promise<() => void> {
     );
     offs.push(await onSyncConflict((list) => conflicts.legacyArrival(list)));
     offs.push(await onConflictArrival((event) => conflicts.arrive(event)));
-    offs.push(await onCodexChanged((list) => codex.replace(list)));
+    offs.push(await onCodexChanged((list) => {
+      codex.replace(list);
+      keepBeside.bumpReload();
+    }));
     offs.push(await onMentionsUpdated((u) => codex.onMentionsUpdated(u.entries)));
     offs.push(await onAssetsChanged((list) => assets.replace(list)));
     offs.push(await onRevisionsChanged((status) => revision.replace(status)));
-    offs.push(await onResearchChanged((listing) => void research.replace(listing.items)));
+    offs.push(await onResearchChanged((listing) => {
+      void research.replace(listing.items);
+      keepBeside.bumpReload();
+    }));
+    offs.push(await onStyleChanged(() => void craftLenses.onExternalStyleChanged()));
   } catch (e) {
     console.warn('[kalem] events unavailable', e);
   }

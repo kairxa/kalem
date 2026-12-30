@@ -9,8 +9,10 @@ import { publishHooks } from '../publish/hooks';
 import { binder } from '../stores/binder.svelte';
 import { board } from '../stores/board.svelte';
 import { codex } from '../stores/codex.svelte';
+import { craftLenses } from '../stores/craftLenses.svelte';
 import { drafting } from '../stores/drafting.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
+import { keepBeside } from '../stores/keepBeside.svelte';
 import { project } from '../stores/project.svelte';
 import { research } from '../stores/research.svelte';
 import { settings } from '../stores/settings.svelte';
@@ -159,6 +161,29 @@ export function dispatchSwitcherCommand(id: SwitcherCommandId, deps: SwitcherCom
       else settings.toggleContents();
     },
     'action:scene-find': () => deps.openSceneFind(false),
+    'action:keep-beside-current': () => {
+      keepBeside.pinActive();
+    },
+    'action:keep-beside-swap': () => {
+      void keepBeside.swap();
+    },
+    'action:keep-beside-close': () => {
+      keepBeside.close();
+    },
+    'action:lens-dialogue': () => {
+      if (ui.view !== 'write') void deps.showView('write');
+      craftLenses.setLens('dialogue');
+    },
+    'action:lens-repeats': () => {
+      if (ui.view !== 'write') void deps.showView('write');
+      craftLenses.setLens('repeats');
+    },
+    'action:lens-words': () => {
+      if (ui.view !== 'write') void deps.showView('write');
+      craftLenses.setLens('words');
+      ui.lensPopoverOpen = true;
+    },
+    'action:lens-off': () => craftLenses.clear(),
     'action:search': () => deps.openSearch(),
     'action:help': () => deps.showSettingsPage('help'),
   };

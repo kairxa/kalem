@@ -30,6 +30,13 @@ export type SwitcherCommandId =
   | 'action:quote-card'
   | 'action:contents'
   | 'action:scene-find'
+  | 'action:keep-beside-current'
+  | 'action:keep-beside-swap'
+  | 'action:keep-beside-close'
+  | 'action:lens-dialogue'
+  | 'action:lens-repeats'
+  | 'action:lens-words'
+  | 'action:lens-off'
   | 'action:search'
   | 'action:help';
 
@@ -250,4 +257,51 @@ export function filterSwitcherItems(
       a.item.uid.localeCompare(b.item.uid),
   );
   return scored.slice(0, MAX_RESULTS).map((s) => s.item);
+}
+
+export function buildWriteExtraCommands(opts: {
+  inWriteDoc: boolean;
+  inProseDoc: boolean;
+  hasActiveDoc: boolean;
+  isCompact: boolean;
+  keepBesideActive: boolean;
+  keepBesideCanSwap: boolean;
+  lensActive: boolean;
+  modLabel: string;
+  subtitle: string;
+  labels: {
+    find: string;
+    lensDialogue: string;
+    lensRepeats: string;
+    lensWords: string;
+    lensOff: string;
+    keepCurrent: string;
+    keepSwap: string;
+    keepClose: string;
+  };
+}): { id: SwitcherCommandId; title: string; subtitle: string; shortcut?: string }[] {
+  const out: { id: SwitcherCommandId; title: string; subtitle: string; shortcut?: string }[] = [];
+  if (opts.inWriteDoc) {
+    out.push({ id: 'action:scene-find', title: opts.labels.find, subtitle: opts.subtitle, shortcut: `${opts.modLabel}F` });
+  }
+  if (opts.inProseDoc) {
+    out.push(
+      { id: 'action:lens-dialogue', title: opts.labels.lensDialogue, subtitle: opts.subtitle },
+      { id: 'action:lens-repeats', title: opts.labels.lensRepeats, subtitle: opts.subtitle },
+      { id: 'action:lens-words', title: opts.labels.lensWords, subtitle: opts.subtitle },
+    );
+    if (opts.lensActive) {
+      out.push({ id: 'action:lens-off', title: opts.labels.lensOff, subtitle: opts.subtitle });
+    }
+  }
+  if (!opts.isCompact && opts.hasActiveDoc) {
+    out.push({ id: 'action:keep-beside-current', title: opts.labels.keepCurrent, subtitle: opts.subtitle });
+  }
+  if (!opts.isCompact && opts.keepBesideActive) {
+    if (opts.keepBesideCanSwap) {
+      out.push({ id: 'action:keep-beside-swap', title: opts.labels.keepSwap, subtitle: opts.subtitle });
+    }
+    out.push({ id: 'action:keep-beside-close', title: opts.labels.keepClose, subtitle: opts.subtitle });
+  }
+  return out;
 }

@@ -6,6 +6,7 @@ import { board, isBoardView } from '../stores/board.svelte';
 import { codex } from '../stores/codex.svelte';
 import { collections } from '../stores/collections.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
+import { deskDock } from '../stores/deskDock.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
 import { history } from '../stores/history.svelte';
 import { project } from '../stores/project.svelte';
@@ -346,40 +347,20 @@ export function handleQuestionHelp(e: KeyboardEvent, blocked: boolean, openHelp:
   openHelp();
 }
 
-export function handleEscapeKey(
-  e: KeyboardEvent,
-  opts: {
-    narrowContents: boolean;
-    closeSettings: () => Promise<void>;
-    closeSwitcher?: () => void;
-    exitFocus: () => Promise<void>;
-    giveKeysToView: () => void;
-  },
-): void {
-  if (dismissModalEscape(e, opts) || e.defaultPrevented) return;
-  const otherModal = hasNonSettingsModal();
-  if (!otherModal && ui.view === 'write' && ui.comicReadExit) {
+function dismissFocusPopovers(e: KeyboardEvent, giveKeysToView: () => void): boolean {
+  if (ui.lensPopoverOpen) {
     e.preventDefault();
-    ui.comicReadExit();
-    return;
+    ui.lensPopoverOpen = false;
+    void tick().then(() => giveKeysToView());
+    return true;
   }
-  if (!otherModal && sceneFind.open) {
-    e.preventDefault();
-    sceneFind.close(true);
-    return;
-  }
-  if (!otherModal && !ui.focus && opts.narrowContents && ui.narrowContentsOpen) {
-    e.preventDefault();
-    dismissNarrowContents(opts.giveKeysToView);
-    return;
-  }
-  if (!otherModal && ui.veilPopoverOpen) {
+  if (ui.veilPopoverOpen) {
     e.preventDefault();
     ui.veilPopoverOpen = false;
-    void tick().then(() => opts.giveKeysToView());
-    return;
+    void tick().then(() => giveKeysToView());
+    return true;
   }
-  if (!otherModal && ui.sprintPopoverOpen) {
+  if (ui.sprintPopoverOpen) {
     e.preventDefault();
     ui.sprintPopoverOpen = false;
     void tick().then(() => {
@@ -394,11 +375,46 @@ export function handleEscapeKey(
           !el.closest('[inert]'),
       );
       if (target) target.focus();
-      else opts.giveKeysToView();
+      else giveKeysToView();
     });
+    return true;
+  }
+  return false;
+}
+
+export function handleEscapeKey(
+  e: KeyboardEvent,
+  opts: {
+    narrowContents: boolean;
+    closeSettings: () => Promise<void>;
+    closeSwitcher?: () => void;
+    exitFocus: () => Promise<void>;
+    giveKeysToView: () => void;
+  },
+): void {
+  if (dismissModalEscape(e, opts) || e.defaultPrevented) return;
+  if (hasNonSettingsModal()) return;
+  if (ui.view === 'write' && ui.comicReadExit) {
+    e.preventDefault();
+    ui.comicReadExit();
     return;
   }
-  if (!otherModal && ui.focus) {
+  if (sceneFind.open) {
+    e.preventDefault();
+    sceneFind.close(true);
+    return;
+  }
+  if (!ui.focus && opts.narrowContents && ui.narrowContentsOpen) {
+    e.preventDefault();
+    dismissNarrowContents(opts.giveKeysToView);
+    return;
+  }
+  if (dismissFocusPopovers(e, opts.giveKeysToView)) return;
+  if (ui.view === 'write' && deskDock.clearActiveLens()) {
+    e.preventDefault();
+    return;
+  }
+  if (ui.focus) {
     e.preventDefault();
     void opts.exitFocus();
   }
