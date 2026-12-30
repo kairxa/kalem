@@ -138,6 +138,7 @@ const BLOCKED_EXPORT_DIRS: &[&str] = &[
     ".kalem",
     ".git",
     "research",
+    "cuttings",
 ];
 
 const BLOCKED_ROOT_FILES: &[&str] = &[

@@ -89,6 +89,7 @@ pub struct NewVersion<'a> {
     pub always: bool,
 }
 
+#[derive(Default)]
 struct TreeDocs {
     docs: Vec<(String, Oid)>,
     notes: Vec<(String, Oid)>,
@@ -583,7 +584,9 @@ impl Store {
             }
         }
         for (name, sub) in &td.dirs {
-            self.walk_docs(*sub, &format!("{prefix}{name}/"), out)?;
+            if !(prefix.is_empty() && name.eq_ignore_ascii_case("cuttings")) {
+                self.walk_docs(*sub, &format!("{prefix}{name}/"), out)?;
+            }
         }
         Ok(())
     }
@@ -593,11 +596,7 @@ impl Store {
             return Ok(t.clone());
         }
         let t = self.repo.find_tree(tree)?;
-        let mut td = TreeDocs {
-            docs: Vec::new(),
-            notes: Vec::new(),
-            dirs: Vec::new(),
-        };
+        let mut td = TreeDocs::default();
         for e in t.iter() {
             let Ok(name) = e.name() else { continue };
             match e.kind() {

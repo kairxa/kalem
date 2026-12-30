@@ -23,6 +23,10 @@ impl BoundedSeekFile {
         self.file.metadata()
     }
 
+    pub fn handle_identity(&self) -> io::Result<(u64, u64)> {
+        file_handle_identity(&self.file)
+    }
+
     pub fn read_all_bounded(&mut self) -> io::Result<Vec<u8>> {
         self.seek(SeekFrom::Start(0))?;
         let mut out = Vec::new();
@@ -569,7 +573,9 @@ pub fn is_noreplace_unsupported(_e: &io::Error) -> bool {
     false
 }
 
-pub use crate::safe_io_ident::{dir_identity, file_handle_identity, file_identity};
+pub use crate::safe_io_ident::{
+    dir_identity, file_handle_identity, file_identity, read_dir_bounded, remove_file_verified_in,
+};
 
 #[cfg(unix)]
 pub fn sync_dir_path(dir: &Path) -> io::Result<()> {

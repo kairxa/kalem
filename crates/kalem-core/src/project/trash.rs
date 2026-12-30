@@ -13,6 +13,7 @@ pub const KEPT_DIR: &str = ".kalem/kept";
 
 impl Inner {
     pub(super) fn node_trash(&mut self, id: &str) -> Result<()> {
+        self.scene_undo = None;
         if id == self.store.manuscript {
             return Err(Error::Invalid(
                 "the manuscript root cannot be trashed".into(),
@@ -76,6 +77,7 @@ impl Inner {
     }
 
     pub(super) fn node_restore(&mut self, id: &str) -> Result<()> {
+        self.scene_undo = None;
         if !self.store.trash.iter().any(|t| t == id) {
             self.store.get(id)?;
             return Err(Error::Invalid(format!(

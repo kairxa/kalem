@@ -390,6 +390,7 @@ const BLOCKED_DIRS = [
   '.kalem',
   '.git',
   'research',
+  'cuttings',
 ];
 
 const BLOCKED_ROOT_FILES = [

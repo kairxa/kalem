@@ -18,6 +18,7 @@
   import IconSprite from './lib/components/ui/IconSprite.svelte';
   import Toasts from './lib/components/ui/Toasts.svelte';
   import DraftingHost from './lib/components/write/DraftingHost.svelte';
+  import SceneOpsModalsHost from './lib/components/write/SceneOpsModalsHost.svelte';
   import EditorialModalsHost from './lib/components/editorial/EditorialModalsHost.svelte';
   import { editorView } from './lib/editor/codemirror';
   import { isImeKey } from './lib/editor/ime';
@@ -32,6 +33,8 @@
   import { board } from './lib/stores/board.svelte';
   import { codex } from './lib/stores/codex.svelte';
   import { collections } from './lib/stores/collections.svelte';
+  import { cuttings } from './lib/stores/cuttings.svelte';
+  import { deskDock } from './lib/stores/deskDock.svelte';
   import { project } from './lib/stores/project.svelte';
   import { besideRoom } from './lib/stores/media.svelte';
   import { packs } from './lib/stores/packs.svelte';
@@ -39,26 +42,11 @@
   import { history } from './lib/stores/history.svelte';
   import { clip } from './lib/stores/research.svelte';
   import { revision } from './lib/stores/revision.svelte';
+  import { sceneOps } from './lib/stores/sceneOps.svelte';
   import { search } from './lib/stores/search.svelte';
   import { settings } from './lib/stores/settings.svelte';
   import { themes } from './lib/stores/themes.svelte';
-  import {
-    dismissNarrowContents,
-    dispatchRoom,
-    giveKeysToActiveView,
-    handleEscapeKey,
-    handleQuestionHelp,
-    handleSceneFindShortcut,
-    hasNonSettingsModal,
-    leaveCodexEntry,
-    leaveSearchForNav,
-    openSceneFind,
-    rememberActiveScene,
-    resetLastScene,
-    syncRoomSubs,
-    syncSearchDrawerVisibility,
-    toggleContentsShortcut,
-  } from './lib/app/navigation';
+  import { dismissNarrowContents, dispatchRoom, giveKeysToActiveView, handleEscapeKey, handleQuestionHelp, handleSceneFindShortcut, hasNonSettingsModal, leaveCodexEntry, leaveSearchForNav, openSceneFind, rememberActiveScene, resetLastScene, syncRoomSubs, syncSearchDrawerVisibility, toggleContentsShortcut } from './lib/app/navigation';
   import { matchGlobalShortcut, type GlobalShortcut } from './lib/app/shortcuts';
   import { createSwitcherController, dispatchSwitcherCommand, recordRecentActive, recordRecentResearch } from './lib/app/switcherActions';
   import type { SwitcherCommandId } from './lib/app/quickSwitcher';
@@ -284,8 +272,14 @@
   });
   $effect(() => syncSearchDrawerVisibility(contentsOpen));
   $effect(() => {
+    if (binder.tree) sceneOps.onTreeChanged(binder.tree);
+  });
+  $effect(() => {
     rememberActiveScene(project.info?.id ?? null);
     syncRoomSubs();
+  });
+  $effect(() => {
+    if (ui.view !== 'write') untrack(() => deskDock.closeChapterFlowIfOpen());
   });
 
   async function showView(view: TabView) {
@@ -293,6 +287,7 @@
     await leaveSearchForNav(async () => {
       if (narrowContents) ui.closeNarrowContents();
       if (mobile.notYetView) mobile.closeNotYet();
+      if (view !== 'write') deskDock.closeChapterFlowIfOpen();
       if (ui.view !== view) editorSession.cancelHeldInput();
       if (view === 'plot') {
         ui.plotSub = 'plot';
@@ -619,7 +614,7 @@
         </div>
       </nav>
     {/if}
-    <main class="desk" data-page inert={ui.switcherOpen || ui.settingsOpen || ui.quoteCardOpen || editorialModals.anyOpen || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (!!mobile.notYetView && !focus) || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard))}>
+    <main class="desk" data-page inert={ui.switcherOpen || ui.settingsOpen || ui.quoteCardOpen || editorialModals.anyOpen || sceneOps.hasModal || (narrowContents && contentsOpen && !focus) || !!mobile.commentComposer || (!!mobile.notYetView && !focus) || (mobile.isCompact && (mobile.isModalMargin || mobile.contentsOpen || mobile.roomMenuOpen || !!mobile.codexCard || cuttings.active))}>
       <Write visible={ui.view === 'write'} onExitFocus={() => void setFocus(false)} />
       {#if ui.view === 'corkboard' && project.info}
         <Corkboard />
@@ -737,6 +732,7 @@
   {:catch}{/await}
 {/if}
 <EditorialModalsHost onrestore={restoreOpener} />
+<SceneOpsModalsHost />
 {#if publishShown}
   {#await loadPublish() then mod}
     <mod.default open={ui.publishOpen} opener={publishOpener} onclose={() => { ui.publishOpen = false; publishOpener = null; }} />

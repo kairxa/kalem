@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "normalize_cases": [
+    ["1", "1"],
+    ["Note", "note"],
+    ["Straße", "strasse"],
+    ["STRASSE", "strasse"],
+    ["ς", "σ"],
+    ["Σ", "σ"],
+    ["ﬁle", "file"],
+    ["my   note", "my note"],
+    ["a\u0085b", "a b"],
+    ["\ufeffa", "\ufeffa"]
+  ],
+  "merge_cases": [
+    {
+      "name": "unicode_casefold_collision",
+      "bodies": [
+        "First[^Straße].\n\n[^Straße]: One",
+        "Second[^STRASSE].\n\n[^STRASSE]: Two"
+      ],
+      "expect_renamed": 1,
+      "expect_scene1_contains": ["[^STRASSE-2]", "[^STRASSE-2]: Two"]
+    },
+    {
+      "name": "scene0_def_vs_scene1_unresolved_ref",
+      "bodies": [
+        "First[^x].\n\n[^x]: Defined in first",
+        "Second mentions unresolved[^x]."
+      ],
+      "expect_renamed": 1,
+      "expect_scene0_contains": ["[^x-2]", "[^x-2]: Defined in first"],
+      "expect_scene1_contains": ["Second mentions unresolved[^x]."]
+    },
+    {
+      "name": "scene0_unresolved_ref_vs_scene1_def",
+      "bodies": [
+        "First mentions unresolved[^x].",
+        "Second[^x].\n\n[^x]: Defined in second"
+      ],
+      "expect_renamed": 1,
+      "expect_scene0_contains": ["First mentions unresolved[^x]."],
+      "expect_scene1_contains": ["[^x-2]", "[^x-2]: Defined in second"]
+    },
+    {
+      "name": "whitespace_label_collision",
+      "bodies": [
+        "First[^my note].\n\n[^my note]: First def",
+        "Second[^my  note].\n\n[^my  note]: Second def"
+      ],
+      "expect_renamed": 1,
+      "expect_scene1_contains": ["[^my  note-2]", "[^my  note-2]: Second def"]
+    },
+    {
+      "name": "inline_ref_followed_by_colon",
+      "bodies": [
+        "First[^x].\n\n[^x]: Defined in first",
+        "See[^x]: details in second."
+      ],
+      "expect_renamed": 1,
+      "expect_scene0_contains": ["[^x-2]", "[^x-2]: Defined in first"],
+      "expect_scene1_contains": ["See[^x]: details in second."]
+    },
+    {
+      "name": "bom_only_label_definition_collision",
+      "bodies": [
+        "First[^\ufeff].\n\n[^\ufeff]: First BOM def",
+        "Second[^\ufeff].\n\n[^\ufeff]: Second BOM def"
+      ],
+      "expect_renamed": 1,
+      "expect_scene1_contains": ["[^\ufeff-2]", "[^\ufeff-2]: Second BOM def"]
+    }
+  ]
+}

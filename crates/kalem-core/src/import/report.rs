@@ -17,10 +17,25 @@ pub const KINDS: [ImportIssueKind; 10] = [
     ImportIssueKind::Unsupported,
 ];
 
-pub const FEATURES: [(&str, &str, &str); 11] = [
+pub const FEATURES: [(&str, &str, &str); 14] = [
     ("custom_metadata", "Custom metadata", "Metadata khusus"),
+    (
+        "custom_metadata_partial",
+        "Some custom fields",
+        "Sebagian kolom khusus",
+    ),
     ("project_targets", "Project targets", "Target proyek"),
+    (
+        "session_target_unit",
+        "Session target unit",
+        "Satuan target sesi",
+    ),
     ("collections", "Collections", "Koleksi"),
+    (
+        "saved_search_collections",
+        "Saved-search collections",
+        "Koleksi hasil pencarian",
+    ),
     ("snapshots", "Snapshots", "Snapshot"),
     ("bookmarks", "Bookmarks", "Bookmark"),
     (
@@ -169,6 +184,36 @@ pub fn render(r: &ImportReport, lang: &str) -> String {
     for l in lines {
         s.push_str(&format!("- {l}\n"));
     }
+    if r.collections > 0 {
+        s.push_str(&format!(
+            "- {}\n",
+            counted(lang, r.collections, "collection", "collections", "koleksi")
+        ));
+    }
+    if r.custom_fields > 0 {
+        s.push_str(&format!(
+            "- {}\n",
+            counted(
+                lang,
+                r.custom_fields,
+                "custom field",
+                "custom fields",
+                "kolom khusus"
+            )
+        ));
+    }
+    if r.snapshots > 0 {
+        s.push_str(&format!(
+            "- {}\n",
+            counted(
+                lang,
+                r.snapshots,
+                "Scrivener version",
+                "Scrivener versions",
+                "versi Scrivener"
+            )
+        ));
+    }
     s.push_str(&format!("\n## {}\n\n", w.issues));
     if r.issues.is_empty() {
         s.push_str(w.no_issues);
@@ -269,6 +314,9 @@ mod tests {
             images: 1,
             trashed: 0,
             research_files: 0,
+            collections: 0,
+            custom_fields: 0,
+            snapshots: 0,
             issues,
             saved_to: REPORT_PATH.into(),
         };

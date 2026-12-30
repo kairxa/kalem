@@ -1,5 +1,5 @@
 ---
-source: src/core/tests/import.rs
+source: crates/kalem-core/src/tests/import.rs
 expression: shown
 ---
 ==== .gitattributes
@@ -37,16 +37,13 @@ expression: shown
 - 1 image
 - 1 in the trash
 - 1 research file
+- 1 custom field
 
 ## What needs a look
 
 ### Texts with sub-documents (now a folder and a scene) (1)
 
 - Pelabuhan
-
-### Features Kalem doesn't carry over (1)
-
-- Custom metadata
 
 
 ==== _assets/platform-8dab35342156.png
@@ -57,8 +54,15 @@ id: <id1>
 title: Bintang
 lang: en
 targets: {project: null, session: null, unit: words}
-labels: [scene, chapter, interlude, {id: flashback, name: Flashback}]
+labels: [{id: scene, color: fuji}, {id: chapter, color: akari}, interlude, {id: flashback, name: Flashback, color: fuji}]
 statuses: [todo, draft, revised, done, {id: needs-work, name: Needs Work}]
+fields:
+  pov: {type: codex-ref}
+  story_date: {type: text}
+  story_sort: {type: sort-key}
+  location: {type: text}
+  plotlines: {type: plotlines}
+  scriv_pov: {type: text, name: POV}
 
 ==== manuscript/Characters/Mara.md
 ---

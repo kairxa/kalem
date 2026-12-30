@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
 export const STARTUP_LAST = {
-  name: '0.2.0 Batch 2+3: Synced History + DOCX Import/Review + Web Copy + Book Studio (all 3 modals + pdf.js lazy; bilingual EN/ID strings, Help entries, AuthorNotesSection, redact.ts)',
-  bytes: 1_468_246,
+  name: '0.2.0 Batch 4: Split/Merge + Cuttings + Chapter Flow + Read-Aloud (all 5 views/modals/bars + cuttingFootnotes/readAloudText/ttsEngine lazy; 4 stores, bilingual EN/ID strings, 9 icons, redact.ts, readAloudMark)',
+  bytes: 1_523_335,
 } as const;
 export const STARTUP_JUMP = 16_384;
 export const PLAIN_STARTUP_BEFORE_M9B = 1_064_846;
@@ -36,6 +36,11 @@ export const ONLINE_HISTORY_MARKER = 'data-testid="online-history-tab"';
 export const DOCX_REVIEW_MARKER = 'data-testid="docx-review-sheet"';
 export const WEB_COPY_MARKER = 'data-testid="web-copy-modal"';
 export const BOOK_STUDIO_MARKER = 'data-testid="book-studio-modal"';
+export const CHAPTER_FLOW_MARKER = 'data-testid="chapter-flow-view"';
+export const CUTTINGS_DRAWER_MARKER = 'data-testid="cuttings-drawer"';
+export const SPLIT_SCENE_MARKER = 'data-testid="split-scene-modal"';
+export const MERGE_SCENES_MARKER = 'data-testid="merge-scenes-modal"';
+export const READ_ALOUD_MARKER = 'data-testid="read-aloud-bar"';
 export const LAZY_VIEWS = [
   ['Research view', RESEARCH_MARKER],
   ['Plot view', PLOT_MARKER],
@@ -62,6 +67,11 @@ export const LAZY_VIEWS = [
   ['DOCX review sheet', DOCX_REVIEW_MARKER],
   ['Web copy modal', WEB_COPY_MARKER],
   ['Book studio modal', BOOK_STUDIO_MARKER],
+  ['Chapter flow view', CHAPTER_FLOW_MARKER],
+  ['Cuttings drawer', CUTTINGS_DRAWER_MARKER],
+  ['Split scene modal', SPLIT_SCENE_MARKER],
+  ['Merge scenes modal', MERGE_SCENES_MARKER],
+  ['Read aloud bar', READ_ALOUD_MARKER],
 ] as const;
 
 function walk(dir: string): string[] {
@@ -249,6 +259,11 @@ const LAZY: Record<string, string> = {
   'assets/DocxReviewSheet-uvw345.js': `const t = '<div ${DOCX_REVIEW_MARKER}>';`,
   'assets/WebCopyModal-xyz678.js': `const t = '<div ${WEB_COPY_MARKER}>';`,
   'assets/BookStudioModal-abc901.js': `const t = '<div ${BOOK_STUDIO_MARKER}>';`,
+  'assets/ChapterFlowView-def234.js': `const t = '<div ${CHAPTER_FLOW_MARKER}>';`,
+  'assets/CuttingsDrawer-ghi567.js': `const t = '<aside ${CUTTINGS_DRAWER_MARKER}>';`,
+  'assets/SplitSceneModal-jkl890.js': `const t = '<div ${SPLIT_SCENE_MARKER}>';`,
+  'assets/MergeScenesModal-mno123.js': `const t = '<div ${MERGE_SCENES_MARKER}>';`,
+  'assets/ReadAloudBar-pqr456.js': `const t = '<div ${READ_ALOUD_MARKER}>';`,
 };
 const SHARED = 'assets/i18n-shared1.js';
 

@@ -5,15 +5,14 @@ import { ipc, type DocChange, type ExternalChange } from '../ipc';
 import { applyEditorMode, editorExtensions, emptyState } from '../editor/setup';
 import { HeldSceneInput, replaySceneInput } from '../editor/heldSceneInput';
 import { ui } from './ui.svelte';
+import { deskDock } from './deskDock.svelte';
 import { isMobileOs } from '../platform';
 import { later } from '../timers';
 import { isDestructiveBlocked } from './sketchFlush';
 import type { SyncSaveStamp } from '../ipc/types/SyncSaveStamp';
-import { applySaveFailure, applySessionChanges, AUTOSAVE_MAX_MS, AUTOSAVE_MS, buildRebaseSpec, buildReplaceBodySpec, computeSelectionOffsets, createDocState, DISCARD_WINDOW_MS, dispatchDocSelection, fromDisk, handleExternalChange, notifyCloseRefused, SAVE_HINT, saveErrorOf, saveRecoveryCopy, SECURE_MS, UNSAVED_AFTER, type DocEntry, type SyncSessionHost } from './editorSessionHelpers';
-import { clearOwnedSearchSelection, collectPinnedRoughs, dropGoneDocs, revalidateLoadedDoc, runAtomicDocEdit, secureDocs, writeDocAttempt } from './editorSessionExtra';
-
+import { applySaveFailure, applySessionChanges, AUTOSAVE_MAX_MS, AUTOSAVE_MS, buildRebaseSpec, clearDeferredDiskUpdates, computeSelectionOffsets, createDocState, DISCARD_WINDOW_MS, dispatchDocSelection, fromDisk, handleExternalChange, notifyCloseRefused, SAVE_HINT, saveErrorOf, saveRecoveryCopy, SECURE_MS, UNSAVED_AFTER, type DocEntry, type SyncSessionHost } from './editorSessionHelpers';
+import { adoptDiskBodyOnHost, clearOwnedSearchSelection, collectPinnedRoughs, dropGoneDocs, replaceBodyOnHost, revalidateLoadedDoc, runAtomicDocEdit, secureDocs, writeDocAttempt } from './editorSessionExtra';
 export { AUTOSAVE_MAX_MS, AUTOSAVE_MS, DISCARD_WINDOW_MS, SAVE_HINT, saveErrorOf, SECURE_MS, UNSAVED_AFTER };
-
 export class EditorSession {
   syncSave = $state.raw<SyncSaveStamp | null>(null);
   activeId = $state<string | null>(null);
@@ -172,6 +171,7 @@ export class EditorSession {
 
   #requestOpen(id: string, holdInput: boolean, select?: () => void, shouldApply?: () => boolean): Promise<void> {
     if (isDestructiveBlocked(id)) return Promise.resolve();
+    deskDock.closeChapterFlowIfOpen();
     if (id === this.activeId) {
       this.#openToken++;
       this.#pending.clear();
@@ -508,32 +508,21 @@ export class EditorSession {
     dispatchDocSelection(this.#view, anchor, head, origin);
   }
 
-  #replaceBody(id: string, body: string, undoable = false): void {
-    const state = this.stateOf(id);
-    if (!state) return;
-    const spec = buildReplaceBodySpec(state, body, undoable);
-    if (spec === 'recreate') {
-      const fresh = this.#createState(id, body);
-      if (id === this.activeId && this.#view) this.#show(fresh);
-      else this.#states.set(id, fresh);
-      this.docRev++;
-      return;
-    }
-    if (spec) this.update(id, spec);
+  adoptDiskBody(id: string, body: string, hash: string, opts: { addToHistory?: boolean } = {}): void {
+    adoptDiskBodyOnHost({ docs: this.docs, stateOf: (k) => this.stateOf(k), clearTimer: (k) => this.#clearTimer(k), clearDirtySince: (k) => void this.#dirtySince.delete(k), update: (k, s) => this.update(k, s), setBase: (k, b) => void this.#base.set(k, b), bumpRev: () => void this.docRev++ }, id, body, hash, opts.addToHistory ?? false);
+  }
+
+  #replaceBody(id: string, body: string, undoable = false): boolean {
+    return replaceBodyOnHost({ stateOf: (k) => this.stateOf(k), createState: (k, b) => this.#createState(k, b), showOrStash: (k, st) => (k === this.activeId && this.#view ? this.#show(st) : void this.#states.set(k, st)), update: (k, s) => this.update(k, s), bumpRev: () => void this.docRev++ }, id, body, undoable);
   }
 
   #stashActive(): void {
-    if (this.activeId && this.#view && this.#states.has(this.activeId)) {
-      this.#states.set(this.activeId, this.#view.state);
-    }
+    if (this.activeId && this.#view && this.#states.has(this.activeId)) this.#states.set(this.activeId, this.#view.state);
   }
-
-  #clearTimer(id: string): void {
-    this.#timers.get(id)?.();
-    this.#timers.delete(id);
-  }
+  #clearTimer(id: string): void { this.#timers.get(id)?.(); this.#timers.delete(id); }
 
   reset(): void {
+    clearDeferredDiskUpdates();
     for (const id of [...this.#timers.keys()]) this.#clearTimer(id);
     this.#openToken++;
     this.#pending.clear();

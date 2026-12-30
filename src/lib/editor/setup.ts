@@ -17,6 +17,7 @@ import { deskMargins, focusMargins } from './extensions/margins';
 import { dashInput } from './extensions/dashes';
 import { quoteInput } from './extensions/quotes';
 import { searchMarks } from './extensions/searchMarks';
+import { readAloudMark } from './extensions/readAloudMark';
 import { typingFormat } from './extensions/typingFormat';
 import { clampSelectionPastPrefixes, marksFor } from './extensions/marks';
 import { criticLayer } from './extensions/critic';
@@ -503,6 +504,7 @@ export function editorExtensions(opts: EditorOptions = {}): Extension[] {
     dashInput,
     quoteInput,
     searchMarks,
+    readAloudMark,
     compartments.theme.of(editorThemes[editorMode.theme]),
     compartments.spell.of(spellAttributes(opts.lang ?? 'en')),
     compartments.strings.of(editorStrings(editorMode.locale)),

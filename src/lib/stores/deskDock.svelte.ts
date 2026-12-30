@@ -3,6 +3,7 @@ import { settings } from './settings.svelte';
 interface DockPeer {
   yieldDock: () => void;
   restoreDock?: () => void;
+  isActive?: () => boolean;
 }
 
 class DeskDockStore {
@@ -11,6 +12,12 @@ class DeskDockStore {
   #foldHolders = new Set<string>();
   #foldedContents = false;
   #clearLens: (() => boolean) | null = null;
+  #hasSceneOpsModal: (() => boolean) | null = null;
+  #dismissSceneOpsModal: (() => boolean) | null = null;
+  #closeCuttings: (() => boolean) | null = null;
+  #stopReadAloud: (() => boolean) | null = null;
+  #chapterFlowOpen: (() => boolean) | null = null;
+  #closeChapterFlow: (() => boolean) | null = null;
 
   registerLensClear(fn: () => boolean): void {
     this.#clearLens = fn;
@@ -20,8 +27,55 @@ class DeskDockStore {
     return this.#clearLens ? this.#clearLens() : false;
   }
 
-  registerPeer(id: string, yieldDock: () => void, restoreDock?: () => void): () => void {
-    const entry: DockPeer = { yieldDock, restoreDock };
+  registerSceneOpsModal(fn: () => boolean, dismiss?: () => boolean): void {
+    this.#hasSceneOpsModal = fn;
+    this.#dismissSceneOpsModal = dismiss ?? null;
+  }
+
+  hasSceneOpsModal(): boolean {
+    return this.#hasSceneOpsModal ? this.#hasSceneOpsModal() : false;
+  }
+
+  dismissSceneOpsModal(): boolean {
+    return this.#dismissSceneOpsModal ? this.#dismissSceneOpsModal() : false;
+  }
+
+  registerCuttingsClose(fn: () => boolean): void {
+    this.#closeCuttings = fn;
+  }
+
+  closeCuttingsIfActive(): boolean {
+    return this.#closeCuttings ? this.#closeCuttings() : false;
+  }
+
+  registerReadAloudStop(fn: () => boolean): void {
+    this.#stopReadAloud = fn;
+  }
+
+  stopReadAloudIfVisible(): boolean {
+    return this.#stopReadAloud ? this.#stopReadAloud() : false;
+  }
+
+  registerChapterFlow(isOpen: () => boolean, close: () => boolean): void {
+    this.#chapterFlowOpen = isOpen;
+    this.#closeChapterFlow = close;
+  }
+
+  isChapterFlowOpen(): boolean {
+    return this.#chapterFlowOpen ? this.#chapterFlowOpen() : false;
+  }
+
+  closeChapterFlowIfOpen(): boolean {
+    return this.#closeChapterFlow ? this.#closeChapterFlow() : false;
+  }
+
+  registerPeer(
+    id: string,
+    yieldDock: () => void,
+    restoreDock?: () => void,
+    isActive?: () => boolean,
+  ): () => void {
+    const entry: DockPeer = { yieldDock, restoreDock, isActive };
     this.#peers.set(id, entry);
     return () => {
       if (this.#peers.get(id) === entry) this.#peers.delete(id);
@@ -35,22 +89,34 @@ class DeskDockStore {
     if (opts.holdFold) {
       this.holdContentsFold(id);
     }
+    let yieldedActive: string | null = null;
     for (const [other, peer] of this.#peers) {
       if (other !== id) {
-        this.#yieldedBy.set(other, id);
+        const wasActive = Boolean(peer.restoreDock) && (peer.isActive ? peer.isActive() : false);
+        if (wasActive && yieldedActive === null) {
+          yieldedActive = other;
+        }
         peer.yieldDock();
       }
+    }
+    if (yieldedActive !== null) {
+      for (const [other, owner] of [...this.#yieldedBy]) {
+        if (owner === id) this.#yieldedBy.delete(other);
+      }
+      this.#yieldedBy.set(yieldedActive, id);
     }
   }
 
   release(id: string): void {
-    const toRestore: string[] = [];
-    for (const [other, owner] of this.#yieldedBy) {
-      if (owner === id) toRestore.push(other);
+    let winner: string | null = null;
+    for (const [other, owner] of [...this.#yieldedBy]) {
+      if (owner === id) {
+        this.#yieldedBy.delete(other);
+        if (winner === null) winner = other;
+      }
     }
-    for (const other of toRestore) {
-      this.#yieldedBy.delete(other);
-      this.#peers.get(other)?.restoreDock?.();
+    if (winner !== null) {
+      this.#peers.get(winner)?.restoreDock?.();
     }
     this.releaseContentsFold(id);
   }

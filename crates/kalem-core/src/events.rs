@@ -22,6 +22,7 @@ pub const STORYBOARD_SCAN_PROGRESS: &str = "kalem://storyboard-scan-progress";
 pub const SKETCH_SAVED: &str = "kalem://sketch-saved";
 pub const PUBLISH_PROGRESS: &str = "kalem://publish-progress";
 pub const PUBLISH_STATE: &str = "kalem://publish-state";
+pub const CUTTINGS_CHANGED: &str = "kalem://cuttings-changed";
 
 pub const ALL: &[(&str, &str)] = &[
     ("EXTERNAL_CHANGE", EXTERNAL_CHANGE),
@@ -48,6 +49,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("SKETCH_SAVED", SKETCH_SAVED),
     ("PUBLISH_PROGRESS", PUBLISH_PROGRESS),
     ("PUBLISH_STATE", PUBLISH_STATE),
+    ("CUTTINGS_CHANGED", CUTTINGS_CHANGED),
 ];
 
 #[cfg(test)]

@@ -156,6 +156,16 @@ import type { SpreadSeed } from './types/SpreadSeed';
 import type { CommandName } from './types/commands';
 import type { AiCommandName } from './types/ai-commands';
 import type { StyleReadResult } from './types/StyleReadResult';
+import type { CuttingCreateRequest } from './types/CuttingCreateRequest';
+import type { CuttingDetail } from './types/CuttingDetail';
+import type { CuttingItem } from './types/CuttingItem';
+import type { CuttingsListing } from './types/CuttingsListing';
+import type { MergeCompileChoice } from './types/MergeCompileChoice';
+import type { MergeSeparator } from './types/MergeSeparator';
+import type { SceneSplitResult } from './types/SceneSplitResult';
+import type { SceneUndoResult } from './types/SceneUndoResult';
+import type { ScenesMergePreview } from './types/ScenesMergePreview';
+import type { ScenesMergeResult } from './types/ScenesMergeResult';
 import type { SyncCommandName } from './types/sync-commands';
 import type { PublishCommandName } from './types/publish-commands';
 import { redactArgs, redactError, redactResult, shouldRedactError } from './redact';
@@ -178,6 +188,7 @@ import {
   CONFLICT_ARRIVAL,
   TIMELINE_CHANGED,
   STYLE_CHANGED,
+  CUTTINGS_CHANGED,
 } from './types/events';
 
 export type { BinderNode } from './types/BinderNode';
@@ -349,6 +360,18 @@ export type {
   RecentProject,
   SmartQuery,
   WriteResult,
+};
+export type {
+  CuttingCreateRequest,
+  CuttingDetail,
+  CuttingItem,
+  CuttingsListing,
+  MergeCompileChoice,
+  MergeSeparator,
+  SceneSplitResult,
+  SceneUndoResult,
+  ScenesMergePreview,
+  ScenesMergeResult,
 };
 export * as events from './types/events';
 export { COMMANDS } from './types/commands';
@@ -750,6 +773,52 @@ export const ipc = {
     call<string>('quote_card_save', { outPath, pngBase64 }),
   quoteCardShare: (fileName: string, pngBase64: string) =>
     call<string>('quote_card_share', { fileName, pngBase64 }),
+
+  sceneSplit: (
+    expectedInstance: string,
+    id: string,
+    splitUtf16: number,
+    newTitle: string,
+    expectedBodyHash: string,
+    expectedFileHash: string | null = null,
+  ) =>
+    call<SceneSplitResult>('scene_split', {
+      expectedInstance,
+      id,
+      splitUtf16,
+      newTitle,
+      expectedBodyHash,
+      expectedFileHash,
+    }),
+  scenesMergePreview: (ids: string[]) => call<ScenesMergePreview>('scenes_merge_preview', { ids }),
+  scenesMerge: (
+    expectedInstance: string,
+    ids: string[],
+    separator: MergeSeparator,
+    compileChoice: MergeCompileChoice | null,
+    expectedBodyHashes: Record<string, string>,
+    expectedFileHashes: Record<string, string>,
+  ) =>
+    call<ScenesMergeResult>('scenes_merge', {
+      expectedInstance,
+      ids,
+      separator,
+      compileChoice,
+      expectedBodyHashes,
+      expectedFileHashes,
+    }),
+  sceneUndoLast: (expectedInstance: string, undoToken: string) =>
+    call<SceneUndoResult>('scene_undo_last', { expectedInstance, undoToken }),
+  cuttingsList: () => call<CuttingsListing>('cuttings_list'),
+  cuttingRead: (id: string) => call<CuttingDetail>('cutting_read', { id }),
+  cuttingCreate: (expectedInstance: string, req: CuttingCreateRequest) =>
+    call<CuttingItem>('cutting_create', { expectedInstance, req }),
+  cuttingRename: (expectedInstance: string, id: string, title: string) =>
+    call<CuttingItem>('cutting_rename', { expectedInstance, id, title }),
+  cuttingDelete: (expectedInstance: string, id: string) =>
+    call<CuttingDetail>('cutting_delete', { expectedInstance, id }),
+  cuttingRestore: (expectedInstance: string, detail: CuttingDetail) =>
+    call<CuttingItem>('cutting_restore', { expectedInstance, detail }),
 } as const;
 
 export function on<T>(name: string, cb: (payload: T) => void): Promise<UnlistenFn> {
@@ -776,4 +845,5 @@ export const onResearchChanged = (cb: (listing: ResearchListing) => void) => on(
 export const onPacksChanged = (cb: (status: PacksStatus) => void) => on(PACKS_CHANGED, cb);
 export const onTimelineChanged = (cb: () => void) => on(TIMELINE_CHANGED, cb);
 export const onStyleChanged = (cb: () => void) => on(STYLE_CHANGED, cb);
+export const onCuttingsChanged = (cb: () => void) => on(CUTTINGS_CHANGED, cb);
 export const onSketchSaved = (cb: (ev: SketchSavedEvent) => void) => on(SKETCH_SAVED, cb);

@@ -21,11 +21,12 @@
   import TargetMeter from '../lib/components/targets/TargetMeter.svelte';
   import Icon from '../lib/components/ui/Icon.svelte';
   import FocusExit from '../lib/components/write/FocusExit.svelte';
+  import CuttingsHost from '../lib/components/write/CuttingsHost.svelte';
   import KeepBesideHost from '../lib/components/write/KeepBesideHost.svelte';
   import LensHost from '../lib/components/write/LensHost.svelte';
   import SceneFindHost from '../lib/components/write/SceneFindHost.svelte';
   import WriteHeader from '../lib/components/write/WriteHeader.svelte';
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, tick, untrack, type Component } from 'svelte';
   import type { Transaction } from '@codemirror/state';
   import { trashCodexWithUndo } from '../lib/app/trashUndo';
   import { formatIsoDate } from '../lib/i18n/dates';
@@ -39,17 +40,22 @@
   import { setWritingTarget } from '../lib/editor/extensions/grammar';
   import { getLocale, t } from '../lib/i18n';
   import { binder } from '../lib/stores/binder.svelte';
+  import { chapterFlow } from '../lib/stores/chapterFlow.svelte';
   import { codex } from '../lib/stores/codex.svelte';
+  import { cuttings } from '../lib/stores/cuttings.svelte';
   import { drafting } from '../lib/stores/drafting.svelte';
   import { editorSession } from '../lib/stores/editorSession.svelte';
+  import { fromDisk } from '../lib/stores/editorSessionHelpers';
   import { clampKeepBesideWidth, KEEP_BESIDE_HOST_MIN, keepBeside } from '../lib/stores/keepBeside.svelte';
   import { besideRoom, deskRoom, hasWideMargin, settingsSideWidth, TEXT_MIN } from '../lib/stores/media.svelte';
   import { hasAnyLiveDoc, isComicProject } from '../lib/stores/binderComic';
   import { project } from '../lib/stores/project.svelte';
   import { packs } from '../lib/stores/packs.svelte';
+  import { readAloud } from '../lib/stores/readAloud.svelte';
   import { clip, research } from '../lib/stores/research.svelte';
   import { revision } from '../lib/stores/revision.svelte';
   import { sceneFind } from '../lib/stores/sceneFind.svelte';
+  import { sceneOps } from '../lib/stores/sceneOps.svelte';
   import { search } from '../lib/stores/search.svelte';
   import { settings } from '../lib/stores/settings.svelte';
   import { mobile } from '../lib/mobile/hooks.svelte';
@@ -65,6 +71,42 @@
     binder.tree !== null && (comicBook ? !hasAnyLiveDoc(binder.tree.manuscript) : binder.tree.manuscript.children.length === 0),
   );
   let writing = $state(false);
+  let ChapterFlowComp = $state<Component | null>(null);
+  let ReadAloudComp = $state<Component<{ tight?: boolean }> | null>(null);
+  let loadingFlow = false;
+  let loadingAloud = false;
+
+  $effect(() => {
+    if (chapterFlow.open && !ChapterFlowComp && !loadingFlow) {
+      loadingFlow = true;
+      void import('../lib/components/write/ChapterFlowView.svelte')
+        .then((m) => {
+          ChapterFlowComp = m.default;
+        })
+        .catch(() => {})
+        .finally(() => {
+          loadingFlow = false;
+        });
+    }
+  });
+
+  $effect(() => {
+    if (readAloud.visible && readAloud.availableOnPlatform && !ReadAloudComp && !loadingAloud) {
+      loadingAloud = true;
+      void import('../lib/components/write/ReadAloudBar.svelte')
+        .then((m) => {
+          ReadAloudComp = m.default;
+        })
+        .catch(() => {})
+        .finally(() => {
+          loadingAloud = false;
+        });
+    }
+  });
+
+  $effect(() => {
+    readAloud.onActiveSceneChanged(activeId);
+  });
 
   $effect(() => {
     void activeId;
@@ -279,6 +321,12 @@
       if (u.docChanged && u.view === editorView()) {
         if (untrack(() => ui.grammarPopover)) ui.grammarPopover = null;
         if (untrack(() => ui.thesaurusPopover)) ui.thesaurusPopover = null;
+        const curId = untrack(() => activeId);
+        if (curId) {
+          for (const tr of u.transactions) {
+            if (tr.docChanged && !tr.annotation(fromDisk)) readAloud.onEditorDocChanged(curId, tr);
+          }
+        }
       }
       if (!u.docChanged || u.view !== editorView() || !(settings.detailsOpen || settings.contextOpen)) return;
       if (untrack(() => desk) !== 'scene') return;
@@ -295,11 +343,29 @@
     formatHooks.menu = (view) => openEditorMenu(view);
     formatHooks.thesaurus = openThesaurusPopover;
     formatHooks.grammar = (view) => openGrammarPopover(view);
+    formatHooks.isLiveProse = () => {
+      const id = untrack(() => editorSession.activeId);
+      const hit = id ? untrack(() => binder.find(id)) : null;
+      return !!hit && !hit.inTrash && hit.node.kind === 'doc' && (!hit.node.doc_type || hit.node.doc_type === 'prose');
+    };
+    formatHooks.saveCutting = (mode) => {
+      void cuttings.saveSelection(mode);
+      return true;
+    };
+    formatHooks.splitScene = () => sceneOps.openSplitModal();
+    formatHooks.readAloudFromHere = () => {
+      void readAloud.startFromEditor(true);
+      return true;
+    };
     return () => {
       formatHooks.link = () => false;
       formatHooks.menu = () => false;
       formatHooks.thesaurus = () => false;
       formatHooks.grammar = () => false;
+      formatHooks.isLiveProse = () => false;
+      formatHooks.saveCutting = () => false;
+      formatHooks.splitScene = () => false;
+      formatHooks.readAloudFromHere = () => false;
     };
   });
 
@@ -355,8 +421,19 @@
       !mobile.isCompact &&
       fullW >= KEEP_BESIDE_HOST_MIN,
   );
+  const cuttingsDesktopShown = $derived(
+    visible &&
+      cuttings.active &&
+      !keepBesideShown &&
+      !ui.focus &&
+      !ui.comicFullMode &&
+      !makeRoom &&
+      !mobile.isCompact &&
+      fullW >= 808,
+  );
   const keepBesideW = $derived(keepBesideShown ? clampKeepBesideWidth(settings.keepBesideWidth, fullW) : 0);
-  const deskW = $derived(keepBesideShown ? fullW - keepBesideW : fullW);
+  const rightDockW = $derived(keepBesideShown ? keepBesideW : cuttingsDesktopShown ? 340 : 0);
+  const deskW = $derived(rightDockW > 0 ? fullW - rightDockW : fullW);
   const tight = $derived(deskW > 0 && deskW - 48 - (48 + 236) < TEXT_MIN);
   $effect(() => {
     deskRoom.tight = tight;
@@ -393,7 +470,7 @@
   }
 
   function canRenameWithF2(target: EventTarget | null): boolean {
-    if (!visible || ui.focus || !activeId || editingTitle || ui.modalOpen()) return false;
+    if (!visible || ui.focus || chapterFlow.open || !activeId || editingTitle || ui.modalOpen()) return false;
     if ((!doc && !entry && !note) || !titleEl || titleEl.offsetParent === null) return false;
     if (!(target instanceof Element) || !target.closest('.textcol')) return false;
     if (target.closest('.margin, .inspector, [role="menu"], [role="dialog"], input, textarea, select')) return false;
@@ -418,9 +495,9 @@
   class:hidden={!visible}
   class:tight={tight || makeRoom}
   class:beside={makeRoom}
-  class:keep-beside={keepBesideShown}
+  class:keep-beside={rightDockW > 0}
   style:--side-w={makeRoom ? `${sideW}px` : null}
-  style:--keep-beside-w={keepBesideShown ? `${keepBesideW}px` : null}
+  style:--keep-beside-w={rightDockW > 0 ? `${rightDockW}px` : null}
   aria-hidden={!visible}
   data-testid="write-view"
   data-desk={desk}
@@ -430,8 +507,20 @@
   onkeydown={onDeskKeydown}
 >
   <StoryboardHost {doc} />
+  {#if chapterFlow.open && ChapterFlowComp}
+    <ChapterFlowComp />
+  {/if}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (mouse convenience only) -->
-  <div class="scroller" onclick={focusEditor} onscroll={onScrollerScroll}>
+  <div
+    class="scroller"
+    hidden={chapterFlow.open}
+    inert={chapterFlow.open}
+    onclick={focusEditor}
+    onscroll={onScrollerScroll}
+    onwheel={() => readAloud.markUserScrolled()}
+    ontouchmove={() => readAloud.markUserScrolled()}
+    onpointerdown={() => readAloud.markUserScrolled()}
+  >
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="sheet" onclick={focusEditor}>
       <div class="textcol">
@@ -519,7 +608,7 @@
         {#if activeId && desk === 'scene'}<MarginHeader scene={!!doc} comic={doc?.doc_type === 'comic'} />{/if}
         {#if doc}
           <ComicMarginHost {doc} />
-          <MarginNotes active={visible && !ui.focus && !comicPageTab} above={() => headEl ?? null}>
+          <MarginNotes active={visible && !ui.focus && !comicPageTab && !chapterFlow.open} above={() => headEl ?? null}>
             {#key doc.id}
               <MarginNote
                 id="synopsis"
@@ -557,7 +646,7 @@
       </aside>
     </div>
   </div>
-  {#if !activeId && !ui.templatePicker && !ui.compileOpen && !clip.open && !ui.importOpen && visible}
+  {#if !activeId && !chapterFlow.open && !ui.templatePicker && !ui.compileOpen && !clip.open && !ui.importOpen && visible}
     {#if bookEmpty || writing}
       <div class="empty book" data-testid="editor-empty-book">
         <h1 class="empty-h">{comicBook ? t('editor.emptyBookComic') : t('editor.emptyBook')}</h1>
@@ -580,15 +669,20 @@
       </h1>
     {/if}
   {/if}
-  {#if activeId && desk === 'scene' && !(comicPageTab && hasWideMargin() && !tight && !makeRoom && !mobile.isCompact)}<div class="meter-slot"><TargetMeter /></div>{/if}
+  {#if activeId && !chapterFlow.open && desk === 'scene' && !(comicPageTab && hasWideMargin() && !tight && !makeRoom && !mobile.isCompact)}<div class="meter-slot"><TargetMeter /></div>{/if}
   <CodexCreate />
-  <SceneFindHost />
-  <LensHost />
-  {#if !mobile.isCompact}
-    <FormatBubble />
+  {#if !chapterFlow.open}
+    <SceneFindHost />
+    <LensHost />
+    {#if !mobile.isCompact}
+      <FormatBubble />
+    {/if}
+    <SuggestionBar />
+    <LinkPopover />
   {/if}
-  <SuggestionBar />
-  <LinkPopover />
+  {#if readAloud.visible && readAloud.availableOnPlatform && ReadAloudComp}
+    <ReadAloudComp tight={tight || makeRoom} />
+  {/if}
   {#if ui.editorMenu}
     <div class="ctx" use:fitMenu={ui.editorMenu}>
       <RowMenu label={t('codex.editorMenu')} testid="editor-menu" align="left" items={formatMenuItems(editorView)} onclose={closeEditorMenu} />
@@ -604,6 +698,7 @@
   {/if}
 </section>
 <KeepBesideHost shown={keepBesideShown} width={keepBesideW} {fullW} />
+<CuttingsHost shown={cuttingsDesktopShown} deskWidth={fullW} />
 
 <style>
   .write {

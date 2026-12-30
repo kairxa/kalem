@@ -6,7 +6,7 @@ Inside Focus mode, two optional tools help you keep moving forward. Turn on Focu
 
 When you want a timed session, open Sprint from the top right of Focus mode or click the session meter in Write. Pick 10, 15, or 25 minutes (or your own number) and write. Kalem counts down in whole minutes, tallies what you add, and never interrupts with an alarm when time is up.
 
-When you are ready to reread a scene, open Reread from the Focus bar or the book title menu in Write. Pick one quiet lens at a time — Dialogue (with Narration only), Nearby repeats, or My words (saved in `style.yaml`) — with no scores and no language packs required. On desktop and wide tablets you can also choose Keep beside from any scene, Codex entry, or Research item to hold one read-only reference beside your draft.
+When you are ready to reread a scene, open Reread from the Focus bar or the book title menu in Write. Pick one quiet lens at a time — Dialogue (with Narration only), Nearby repeats, or My words (saved in `style.yaml`) — with no scores and no language packs required. On desktop and wide tablets you can also choose Keep beside from any scene, Codex entry, or Research item to hold one read-only reference beside your draft. Click the chapter name above a scene title (or choose Read chapter from a folder menu) for continuous read-only Chapter Flow, park cut passages in Cuttings, or choose Read aloud on desktop to listen with your computer's offline system voices.
 
 Targets work like a gentle promise. Set a Project target for the whole book, a Session target for today, or both. Choose to count Words or Characters, and choose what a session means: since Kalem opened, or since midnight. A small meter shows your progress as you write.
 

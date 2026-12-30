@@ -6,6 +6,7 @@
   import { publishHooks } from '../../publish/hooks';
   import { entryKey } from '../../codex/kinds';
   import { binder } from '../../stores/binder.svelte';
+  import { chapterFlow } from '../../stores/chapterFlow.svelte';
   import { isComicProject } from '../../stores/binderComic';
   import { project } from '../../stores/project.svelte';
   import { board } from '../../stores/board.svelte';
@@ -50,6 +51,20 @@
 
   const modLabel = $derived(usesMacShortcuts() ? '⌘' : 'Ctrl+');
 
+  function activeIsLiveProseScene(): boolean {
+    if (ui.view !== 'write' || chapterFlow.open || !editorSession.activeId) return false;
+    const h = binder.find(editorSession.activeId);
+    return Boolean(h && !h.inTrash && h.node.kind === 'doc' && (!h.node.doc_type || h.node.doc_type === 'prose'));
+  }
+
+  function writeExtraParams() {
+    return {
+      inWriteDoc: ui.view === 'write' && !!editorSession.activeId && !ui.comicFullMode && !chapterFlow.open,
+      inProseDoc: ui.view === 'write' && craftLenses.activeDocIsProse && !chapterFlow.open,
+      inLiveProseScene: activeIsLiveProseScene(),
+    };
+  }
+
   const commands = $derived.by(() => {
     const list: { id: SwitcherCommandId; title: string; subtitle: string; shortcut?: string; aliases?: string[] }[] = [
       { id: 'view:write', title: t('view.write'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}1` },
@@ -82,10 +97,10 @@
       { id: 'action:sprint', title: t('sprint.command'), subtitle: t('switcher.kind.command') },
       { id: 'action:contents', title: t('binder.contents'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}\\` },
       ...buildWriteExtraCommands({
-        inWriteDoc: ui.view === 'write' && !!editorSession.activeId && !ui.comicFullMode,
-        inProseDoc: ui.view === 'write' && craftLenses.activeDocIsProse,
+        ...writeExtraParams(),
         hasActiveDoc: !!editorSession.activeId,
         isCompact: mobile.isCompact,
+        isMobileOs: isMobileOs(),
         keepBesideActive: keepBeside.active,
         keepBesideCanSwap: keepBeside.canSwap,
         lensActive: !!craftLenses.active,
@@ -100,6 +115,10 @@
           keepCurrent: t('keepBeside.cmdCurrent'),
           keepSwap: t('keepBeside.cmdSwap'),
           keepClose: t('keepBeside.cmdClose'),
+          cuttings: t('cuttings.title'),
+          splitScene: t('sceneOps.splitCommand'),
+          chapterFlow: t('chapterFlow.action'),
+          readAloud: t('readAloud.action'),
         },
       }),
       { id: 'action:search', title: t('search.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}Shift+F` },
@@ -176,7 +195,9 @@
       item.commandId === 'action:veil' ||
       item.commandId === 'action:typewriter' ||
       item.commandId === 'action:sprint' ||
-      item.commandId === 'action:quote-card';
+      item.commandId === 'action:quote-card' ||
+      item.commandId === 'action:chapter-flow' ||
+      item.commandId === 'action:read-aloud';
     if (ui.focus && !keepFocus) await onexitfocus();
 
     if (item.kind === 'scene') {

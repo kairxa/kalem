@@ -3,6 +3,8 @@
   import { entryKey } from '../../codex/kinds';
   import { t } from '../../i18n';
   import type { BinderNode, CodexEntry, ResearchItem, TagDef } from '../../ipc';
+  import { binder } from '../../stores/binder.svelte';
+  import { chapterFlow } from '../../stores/chapterFlow.svelte';
   import { codex, inkOf } from '../../stores/codex.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
   import { tagName } from '../../stores/tags';
@@ -70,7 +72,25 @@
   <div class="kicker research" data-testid="research-kicker">{t(note.source ? 'research.kickerClip' : 'research.kickerNote')}</div>
 {:else if activeId}
   <div class="kicker">
-    {#if folder}<span>{folder.title}</span>{:else}<span>{t('binder.manuscript')}</span>{/if}
+    {#if doc && (!doc.doc_type || doc.doc_type === 'prose') && (folder || binder.tree?.manuscript)}
+      <button
+        type="button"
+        class="kicker-link"
+        data-testid="write-chapter-flow-btn"
+        title={t('chapterFlow.action')}
+        onclick={(e) => {
+          e.stopPropagation();
+          const targetId = folder?.id ?? binder.tree?.manuscript.id;
+          if (targetId) void chapterFlow.openFor(targetId);
+        }}
+      >
+        <span>{folder ? folder.title : t('binder.manuscript')}</span>
+      </button>
+    {:else if folder}
+      <span>{folder.title}</span>
+    {:else}
+      <span>{t('binder.manuscript')}</span>
+    {/if}
     {#if at && at.node.kind === 'doc'}
       <span class="dot" aria-hidden="true"></span>
       <span class="chip-wrap">
@@ -191,6 +211,14 @@
   .kicker-link:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: 2px;
+  }
+  @media (max-width: 760px) {
+    .kicker-link {
+      min-height: 44px;
+    }
+  }
+  :global([data-mobile-form]) .kicker-link {
+    min-height: 44px;
   }
   .chip-wrap {
     position: relative;

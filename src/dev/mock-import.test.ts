@@ -221,11 +221,14 @@ describe('import: the unsupported feature names (parity)', () => {
   const i18n = (dict: Record<string, string>) =>
     Object.fromEntries(Object.entries(dict).filter(([k]) => k.startsWith('import.feature.')).map(([k, v]) => [k.slice('import.feature.'.length), v]));
 
-  it('has eleven features in the contract', () => {
+  it('has fourteen features in the contract', () => {
     expect(features.map((f) => f.code)).toEqual([
       'custom_metadata',
+      'custom_metadata_partial',
       'project_targets',
+      'session_target_unit',
       'collections',
+      'saved_search_collections',
       'snapshots',
       'bookmarks',
       'tables',

@@ -24,3 +24,4 @@ export const STORYBOARD_SCAN_PROGRESS = "kalem://storyboard-scan-progress";
 export const SKETCH_SAVED = "kalem://sketch-saved";
 export const PUBLISH_PROGRESS = "kalem://publish-progress";
 export const PUBLISH_STATE = "kalem://publish-state";
+export const CUTTINGS_CHANGED = "kalem://cuttings-changed";

@@ -4,7 +4,7 @@ Think of Contents as a stack of index cards. Each chapter is a folder, and each 
 
 To make one, use the New scene (or New comic chapter in a comic project) and New folder buttons beside Manuscript at the top of Contents; the button right beside it creates the opposite kind (a comic chapter in a novel, or a prose scene in a comic). A chapter's menu has both too. Kalem names the new document for you and opens it in Write, so you can start right away.
 
-To move one, drag it where you want it. Drop a scene into another chapter, or drag chapters into a new order. Your text goes with it, and nothing else changes. Press Ctrl+P (⌘P on Mac) any time to jump straight to a scene, Codex entry, or command, or Shift+Click / Ctrl+Click several scenes in Contents or Outliner to change their status, label, folder, or Trash state together.
+To move one, drag it where you want it. Drop a scene into another chapter, or drag chapters into a new order. Your text goes with it, and nothing else changes. Press Ctrl+P (⌘P on Mac) any time to jump straight to a scene, Codex entry, or command, or Shift+Click / Ctrl+Click several scenes in Contents or Outliner to change their status, label, folder, or Trash state together, or merge prose scenes into one. To split a long prose scene, place the cursor between paragraphs and choose Split scene at cursor from the Format or book title menu.
 
 To rename one, click its title on the page (or press F2), or open its menu (… or right-click) and choose Rename. The title is what you see in Contents, and you can change it any time. In Settings › Writing, Keep file names matching scene titles is on by default. Renaming a scene renames its file too. Turn this off to name files yourself.
 

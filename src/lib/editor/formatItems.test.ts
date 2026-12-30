@@ -30,14 +30,15 @@ function menuIds(testid: string): string[] {
 
 const BUBBLE = ['bold', 'italic', 'heading', 'quote', 'link', 'codex', 'comment', 'footnote'];
 const REVIEW = ['accept', 'reject', 'accept-all', 'reject-all'];
-const SHARE = ['quote-card'];
-const MENU = ['bold', 'italic', 'strike', 'heading', 'quote', 'link', 'create-entry', 'comment', 'footnote', 'image', 'thesaurus', ...REVIEW, ...SHARE];
+const SHARE = ['quote-card', 'read-aloud-from-here'];
+const INSERT_EXTRA = ['image', 'thesaurus', 'move-to-cuttings', 'copy-to-cuttings', 'split-scene'];
+const MENU = ['bold', 'italic', 'strike', 'heading', 'quote', 'link', 'create-entry', 'comment', 'footnote', ...INSERT_EXTRA, ...REVIEW, ...SHARE];
 
 describe('the format registry', () => {
   it('the bubble, the editor menu and the Format menu list the same items in the same order', () => {
     const ids = formatItems().map((i) => i.id);
     expect(bubbleGroups().flat().map((i) => i.id)).toEqual(BUBBLE);
-    expect(ids.filter((id) => id !== 'strike' && id !== 'image' && id !== 'thesaurus' && !REVIEW.includes(id) && !SHARE.includes(id))).toEqual(BUBBLE);
+    expect(ids.filter((id) => id !== 'strike' && !INSERT_EXTRA.includes(id) && !REVIEW.includes(id) && !SHARE.includes(id))).toEqual(BUBBLE);
     expect(formatItems().filter((i) => i.group === 'review').map((i) => i.id)).toEqual(REVIEW);
     expect(formatItems().filter((i) => i.group === 'share').map((i) => i.id)).toEqual(SHARE);
     expect(formatItems().find((i) => i.id === 'image')).toMatchObject({ group: 'insert', label: 'image.insert', icon: 'image', bubble: false });
@@ -80,11 +81,11 @@ describe('the format registry', () => {
       ['codex', 'comment', 'footnote', 'fake'],
     ]);
     const items = formatMenuItems(() => null);
-    expect(items.map((i) => i.id).slice(6)).toEqual(['create-entry', 'comment', 'footnote', 'image', 'thesaurus', 'fake', ...REVIEW, ...SHARE]);
+    expect(items.map((i) => i.id).slice(6)).toEqual(['create-entry', 'comment', 'footnote', ...INSERT_EXTRA, 'fake', ...REVIEW, ...SHARE]);
     expect(items.filter((i) => i.separator).map((i) => i.id)).toEqual(['create-entry', 'accept', 'quote-card']);
     for (const testid of ['editor-menu', 'format-menu']) {
       cleanup();
-      expect(menuIds(testid).slice(6)).toEqual(['create-entry', 'comment', 'footnote', 'image', 'thesaurus', 'fake', ...REVIEW, ...SHARE]);
+      expect(menuIds(testid).slice(6)).toEqual(['create-entry', 'comment', 'footnote', ...INSERT_EXTRA, 'fake', ...REVIEW, ...SHARE]);
       const seps = document.querySelectorAll(`[data-testid="${testid}"] [role="separator"]`);
       expect([...seps].map((sep) => sep.nextElementSibling?.getAttribute('data-testid'))).toEqual([`${testid}-create-entry`, `${testid}-accept`, `${testid}-quote-card`]);
     }

@@ -7,7 +7,20 @@ export const formatHooks: {
   menu: (view: EditorView) => boolean;
   thesaurus: (view: EditorView) => boolean;
   grammar: (view: EditorView) => boolean;
-} = { link: () => false, menu: () => false, thesaurus: () => false, grammar: () => false };
+  isLiveProse: () => boolean;
+  saveCutting: (mode: 'move' | 'copy') => boolean;
+  splitScene: () => boolean;
+  readAloudFromHere: () => boolean;
+} = {
+  link: () => false,
+  menu: () => false,
+  thesaurus: () => false,
+  grammar: () => false,
+  isLiveProse: () => true,
+  saveCutting: () => false,
+  splitScene: () => false,
+  readAloudFromHere: () => false,
+};
 
 export const formatKeymap: readonly KeyBinding[] = [
   { key: 'Mod-b', run: toggleBold },

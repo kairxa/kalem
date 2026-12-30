@@ -8,6 +8,7 @@ mod codex;
 mod collections;
 mod compile;
 mod conflicts;
+mod cuttings;
 mod docs;
 mod docx_review;
 #[cfg(all(test, feature = "sync-test-hooks"))]
@@ -30,6 +31,7 @@ mod quote_card;
 pub(crate) mod report;
 mod research;
 mod revision;
+mod scene_ops;
 mod search;
 mod stats;
 mod storyboard;
@@ -127,6 +129,16 @@ commands![
     binder::node_rename_file,
     binder::node_trash,
     binder::node_restore,
+    scene_ops::scene_split,
+    scene_ops::scenes_merge_preview,
+    scene_ops::scenes_merge,
+    scene_ops::scene_undo_last,
+    cuttings::cuttings_list,
+    cuttings::cutting_read,
+    cuttings::cutting_create,
+    cuttings::cutting_rename,
+    cuttings::cutting_delete,
+    cuttings::cutting_restore,
     docs::doc_read,
     docs::doc_write,
     docs::doc_set_meta,

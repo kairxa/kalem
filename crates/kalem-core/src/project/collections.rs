@@ -77,6 +77,8 @@ fn public(list: &[Entry]) -> Vec<Collection> {
     list.iter().filter_map(Entry::collection).cloned().collect()
 }
 
+pub(super) type CollectionsMergePlan = (Vec<u8>, String, Vec<u8>);
+
 impl Inner {
     pub(super) fn collection_docs(&self, id: &str) -> Result<Vec<String>> {
         let list = self.collections_list()?;
@@ -114,6 +116,65 @@ impl Inner {
     fn collections_for_write(&self) -> Result<Vec<Entry>> {
         self.read_collections()?
             .map_err(|m| self.disk.format_err(COLLECTIONS_FILE, m))
+    }
+
+    pub(super) fn prepare_collections_merge(
+        &self,
+        target_id: &str,
+        absorbed_ids: &[String],
+    ) -> Result<Option<CollectionsMergePlan>> {
+        let Some(raw) = self.disk.read_regular_max_opt(
+            COLLECTIONS_FILE,
+            super::guarded_write::MAX_GUARDED_READ_BYTES,
+        )?
+        else {
+            return Ok(None);
+        };
+        let mut list = parse(&raw, self.disk.kalem_sync)
+            .map_err(|m| self.disk.format_err(COLLECTIONS_FILE, m))?;
+        let absorbed: std::collections::HashSet<&str> =
+            absorbed_ids.iter().map(String::as_str).collect();
+        let mut changed = false;
+        for entry in &mut list {
+            let Entry::Known(stored) = entry else {
+                continue;
+            };
+            if stored.collection.kind != CollectionKind::Manual {
+                continue;
+            }
+            if !stored
+                .collection
+                .items
+                .iter()
+                .any(|id| absorbed.contains(id.as_str()))
+            {
+                continue;
+            }
+            let mut next_items = Vec::with_capacity(stored.collection.items.len());
+            let mut has_target = false;
+            for id in &stored.collection.items {
+                if id == target_id || absorbed.contains(id.as_str()) {
+                    if !has_target {
+                        next_items.push(target_id.to_owned());
+                        has_target = true;
+                    }
+                } else {
+                    next_items.push(id.clone());
+                }
+            }
+            if next_items != stored.collection.items {
+                stored.collection.items = next_items;
+                changed = true;
+            }
+        }
+        if !changed {
+            return Ok(None);
+        }
+        let text = std::str::from_utf8(&raw).unwrap_or("");
+        let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+        let out = to_file(&list, nl).into_bytes();
+        let pre_hash = crate::store::hash(&raw);
+        Ok(Some((raw, pre_hash, out)))
     }
 
     fn write_collections(&mut self, list: &[Entry], edit: Edit) -> Result<()> {

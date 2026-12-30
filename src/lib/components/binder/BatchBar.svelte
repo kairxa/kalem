@@ -3,6 +3,7 @@
   import { t } from '../../i18n';
   import { binder } from '../../stores/binder.svelte';
   import { project } from '../../stores/project.svelte';
+  import { sceneOps } from '../../stores/sceneOps.svelte';
   import { eligibleBatchTargets, validMoveDestinations } from '../../stores/selection';
   import { tagName } from '../../stores/tags';
   import {
@@ -34,6 +35,12 @@
 
   const targets = $derived(
     binder.tree ? eligibleBatchTargets(ids, binder.tree) : { all: [], docs: [], folders: [], topLevel: [] },
+  );
+  const proseDocs = $derived(
+    targets.docs.filter((id) => {
+      const n = binder.find(id)?.node;
+      return !!n && (!n.doc_type || n.doc_type === 'prose');
+    }),
   );
 
   function sharedValue(targetIds: readonly string[], read: (id: string) => string | null): string | null | undefined {
@@ -187,6 +194,15 @@
           choices,
         });
       }
+    }
+    if (proseDocs.length >= 2) {
+      items.push({
+        id: 'batch-merge',
+        label: t('sceneOps.mergeAction'),
+        testid: 'batch-merge-scenes',
+        separator: true,
+        run: () => void sceneOps.openMergeModal(proseDocs),
+      });
     }
     return items;
   }
@@ -353,6 +369,18 @@
         />
       {/if}
     </span>
+
+    {#if proseDocs.length >= 2}
+      <button
+        type="button"
+        class="tb"
+        data-testid="batch-merge-scenes"
+        disabled={batchState.busy}
+        onclick={() => void sceneOps.openMergeModal(proseDocs)}
+      >
+        {t('sceneOps.mergeAction')}
+      </button>
+    {/if}
   {/if}
 
   <button

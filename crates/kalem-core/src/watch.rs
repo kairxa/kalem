@@ -23,6 +23,7 @@ pub enum CoreEvent {
     Research(ResearchListing),
     Timeline,
     Style,
+    Cuttings,
     SketchSaved(SketchSavedEvent),
 }
 

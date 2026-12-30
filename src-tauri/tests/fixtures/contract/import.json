@@ -123,19 +123,16 @@
       "images": 1,
       "trashed": 1,
       "research_files": 1,
+      "collections": 0,
+      "custom_fields": 1,
+      "snapshots": 0,
       "issue_kinds": [
-        "text_with_children",
-        "unsupported"
+        "text_with_children"
       ],
       "issues": [
         {
           "kind": "text_with_children",
           "item": "Pelabuhan",
-          "detail": null
-        },
-        {
-          "kind": "unsupported",
-          "item": "custom_metadata",
           "detail": null
         }
       ]
@@ -254,8 +251,11 @@
   },
   "features": [
     { "code": "custom_metadata", "en": "Custom metadata", "id": "Metadata khusus" },
+    { "code": "custom_metadata_partial", "en": "Some custom fields", "id": "Sebagian kolom khusus" },
     { "code": "project_targets", "en": "Project targets", "id": "Target proyek" },
+    { "code": "session_target_unit", "en": "Session target unit", "id": "Satuan target sesi" },
     { "code": "collections", "en": "Collections", "id": "Koleksi" },
+    { "code": "saved_search_collections", "en": "Saved-search collections", "id": "Koleksi hasil pencarian" },
     { "code": "snapshots", "en": "Snapshots", "id": "Snapshot" },
     { "code": "bookmarks", "en": "Bookmarks", "id": "Bookmark" },
     { "code": "tables", "en": "Tables (imported as plain paragraphs)", "id": "Tabel (diimpor sebagai paragraf biasa)" },

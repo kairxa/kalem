@@ -2,19 +2,24 @@ import { tick } from 'svelte';
 import type { SwitcherCommandId } from './quickSwitcher';
 import { giveKeysToActiveView, hasOtherAppModal, leaveSearchForNav } from './navigation';
 import { editorView } from '../editor/codemirror';
+import { mobile } from '../mobile/hooks.svelte';
 import { activeParagraph } from '../editor/extensions/focus';
 import { editorMode } from '../editor/setup';
 import { extractQuoteText } from '../quoteCard/extract';
 import { publishHooks } from '../publish/hooks';
 import { binder } from '../stores/binder.svelte';
 import { board } from '../stores/board.svelte';
+import { chapterFlow } from '../stores/chapterFlow.svelte';
 import { codex } from '../stores/codex.svelte';
 import { craftLenses } from '../stores/craftLenses.svelte';
+import { cuttings } from '../stores/cuttings.svelte';
 import { drafting } from '../stores/drafting.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
 import { keepBeside } from '../stores/keepBeside.svelte';
 import { project } from '../stores/project.svelte';
+import { readAloud } from '../stores/readAloud.svelte';
 import { research } from '../stores/research.svelte';
+import { sceneOps } from '../stores/sceneOps.svelte';
 import { settings } from '../stores/settings.svelte';
 import { ui, type SettingsPage, type SwitcherMode, type TabView } from '../stores/ui.svelte';
 import type { Room } from '../stores/spine';
@@ -184,6 +189,22 @@ export function dispatchSwitcherCommand(id: SwitcherCommandId, deps: SwitcherCom
       ui.lensPopoverOpen = true;
     },
     'action:lens-off': () => craftLenses.clear(),
+    'action:cuttings': () => {
+      if (ui.view !== 'write') void deps.showView('write');
+      cuttings.toggle(mobile.isCompact);
+    },
+    'action:split-scene': () => {
+      if (ui.view !== 'write') void deps.showView('write');
+      sceneOps.openSplitModal();
+    },
+    'action:chapter-flow': () => {
+      if (ui.view !== 'write') void deps.showView('write');
+      void chapterFlow.openForActiveScene();
+    },
+    'action:read-aloud': () => {
+      if (ui.view !== 'write') void deps.showView('write');
+      void readAloud.startFromEditor(false);
+    },
     'action:search': () => deps.openSearch(),
     'action:help': () => deps.showSettingsPage('help'),
   };

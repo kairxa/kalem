@@ -8,10 +8,14 @@
     text,
     docPath = null,
     comic = false,
+    fullSize = false,
+    activeBlockIndex = null,
   }: {
     text: string;
     docPath?: string | null;
     comic?: boolean;
+    fullSize?: boolean;
+    activeBlockIndex?: number | null;
   } = $props();
 
   const parsed = $derived(parseReadonlyMarkdown(text, { docPath, comic }));
@@ -53,53 +57,54 @@
   {/each}
 {/snippet}
 
-{#snippet renderBlocks(blocks: ReadonlyBlock[])}
-  {#each blocks as block}
+{#snippet renderBlocks(blocks: ReadonlyBlock[], topLevel = false)}
+  {#each blocks as block, i}
+    {@const active = topLevel && activeBlockIndex === i}
     {#if block.kind === 'heading'}
       {#if block.level === 1}
-        <h2 class="ro-h1">{@render renderInlines(block.children)}</h2>
+        <h2 class="ro-h1" class:ro-active={active}>{@render renderInlines(block.children)}</h2>
       {:else if block.level === 2}
-        <h3 class="ro-h2">{@render renderInlines(block.children)}</h3>
+        <h3 class="ro-h2" class:ro-active={active}>{@render renderInlines(block.children)}</h3>
       {:else if block.level === 3}
-        <h4 class="ro-h3">{@render renderInlines(block.children)}</h4>
+        <h4 class="ro-h3" class:ro-active={active}>{@render renderInlines(block.children)}</h4>
       {:else}
-        <h5 class="ro-h4">{@render renderInlines(block.children)}</h5>
+        <h5 class="ro-h4" class:ro-active={active}>{@render renderInlines(block.children)}</h5>
       {/if}
     {:else if block.kind === 'paragraph'}
-      <p class="ro-p">{@render renderInlines(block.children)}</p>
+      <p class="ro-p" class:ro-active={active}>{@render renderInlines(block.children)}</p>
     {:else if block.kind === 'blockquote'}
-      <blockquote class="ro-quote">{@render renderBlocks(block.children)}</blockquote>
+      <blockquote class="ro-quote" class:ro-active={active}>{@render renderBlocks(block.children)}</blockquote>
     {:else if block.kind === 'list'}
       {#if block.ordered}
-        <ol class="ro-list">
+        <ol class="ro-list" class:ro-active={active}>
           {#each block.items as item}
             <li>{@render renderBlocks(item)}</li>
           {/each}
         </ol>
       {:else}
-        <ul class="ro-list">
+        <ul class="ro-list" class:ro-active={active}>
           {#each block.items as item}
             <li>{@render renderBlocks(item)}</li>
           {/each}
         </ul>
       {/if}
     {:else if block.kind === 'code'}
-      <pre class="ro-pre"><code>{block.text}</code></pre>
+      <pre class="ro-pre" class:ro-active={active}><code>{block.text}</code></pre>
     {:else if block.kind === 'rule'}
       <hr class="ro-rule" />
     {:else if block.kind === 'comicLine'}
-      <p class="ro-comic ro-comic-{block.role}">
+      <p class="ro-comic ro-comic-{block.role}" class:ro-active={active}>
         {#if block.speaker}<span class="ro-speaker">{block.speaker}:</span>{' '}{/if}{block.text}
       </p>
     {/if}
   {/each}
 {/snippet}
 
-<div class="ro-prose" data-testid="readonly-prose">
+<div class="ro-prose" class:ro-full={fullSize} data-testid="readonly-prose">
   {#if parsed.blocks.length === 0 && parsed.footnotes.length === 0}
     <p class="ro-empty">{t('keepBeside.emptyDoc')}</p>
   {:else}
-    {@render renderBlocks(parsed.blocks)}
+    {@render renderBlocks(parsed.blocks, true)}
     {#if parsed.footnotes.length > 0}
       <section class="ro-footnotes" aria-label={t('keepBeside.footnotes')}>
         {#each parsed.footnotes as fn}
@@ -124,6 +129,14 @@
     color: var(--ink);
     word-wrap: break-word;
     user-select: text;
+  }
+  .ro-prose.ro-full {
+    font-size: var(--prose-size, 17px);
+  }
+  .ro-active {
+    background: color-mix(in oklch, var(--akari) 16%, transparent);
+    border-radius: 4px;
+    transition: background 140ms ease;
   }
   .ro-p {
     margin: 0 0 0.85em;

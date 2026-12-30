@@ -76,6 +76,9 @@ describe('ImportSheet', () => {
       images: 1,
       trashed: 1,
       research_files: 1,
+      collections: 0,
+      custom_fields: 0,
+      snapshots: 0,
       issues: [
         { kind: 'unsupported', item: 'custom_metadata', detail: null },
         { kind: 'unsupported', item: 'a_future_feature', detail: null },

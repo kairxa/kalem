@@ -10,6 +10,6 @@ Bagaimana kalau dua salinan berubah bersamaan? Kalem tidak pernah menggabungkann
 
 Riwayat lokalmu tetap ada di perangkat ini, di luar folder sinkron, jadi versi nggak akan saling berebut antar perangkat. Kalau kamu memakai Kalem Sync, kamu juga bisa menyalakan Riwayat online per buku di Pengaturan › Sync untuk menyimpan salinan terenkripsi dari versi baru secara online, nggak hanya di perangkat ini.
 
-Kamu juga bisa menyimpan cadangan `.zip` kapan saja dari menu judul buku, atau memulihkannya dari layar Selamat Datang dengan memilih file `.zip` lalu memilih folder tujuan untuk salinan barunya. Cadangan ini tidak terenkripsi (hingga 100 MB) dan tidak menyertakan Riwayat lokal.
+Kamu juga bisa menyimpan cadangan `.zip` kapan saja dari menu judul buku, atau memulihkannya dari layar Selamat Datang dengan memilih file `.zip` lalu memilih folder tujuan untuk salinan barunya. Cadangan ini tidak terenkripsi (hingga 100 MB), berisi adegan, catatan, file Markdown di `cuttings/`, Sampah, serta file risetmu, dan tidak menyertakan Riwayat lokal.
 
 Bagian ini boleh kamu lewati sampai kamu butuh.

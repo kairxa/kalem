@@ -4,10 +4,11 @@ pub mod export;
 pub mod guide;
 
 pub use kalem_core::{
-    Error, IpcError, Result, assets, busy, calendar, codex, conflicts, counts, critic, diff, error,
-    events, fonts, fs, git, import, lifecycle, log, model, names, ooxml, packs, project,
-    publish_model, quote_card, recent, report, research, revision, safe_io, search, shown, stats,
-    store, storyboard, style, sync_model, themes, thesaurus, timeline, update, warm, watch, window,
+    Error, IpcError, Result, assets, busy, calendar, codex, conflicts, counts, critic, cuttings,
+    diff, error, events, fonts, fs, git, import, lifecycle, log, model, names, ooxml, packs,
+    project, publish_model, quote_card, recent, report, research, revision, safe_io, search, shown,
+    stats, store, storyboard, style, sync_model, themes, thesaurus, timeline, update, warm, watch,
+    window,
 };
 
 #[cfg(test)]

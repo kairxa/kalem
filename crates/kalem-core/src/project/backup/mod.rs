@@ -1,6 +1,9 @@
+mod capture;
 pub mod desktop;
 pub mod validate;
 pub mod zip_check;
+
+pub use capture::{export_project_zip, export_project_zip_with_skipped};
 
 #[cfg(test)]
 mod tests;
@@ -15,18 +18,19 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, SystemTime};
 
 use rand::RngExt;
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipArchive, ZipWriter};
+use zip::ZipArchive;
 
+#[cfg(test)]
+use self::capture::{ExportedInventory, map_zip_err};
+use self::capture::{export_project_zip_with_inventory, verify_live_nodes_exported};
 use self::validate::{
     check_prefix_conflicts, check_unix_mode, collect_reserved_ids, entry_size_limit, folded_key,
-    is_allowed_project_path, is_os_junk, is_text_path, sanitize_kalem_yaml,
-    try_read_valid_style_for_export, validate_project_contents, validate_raw_zip_name,
-    validate_rel_path,
+    is_allowed_project_path, is_cutting_rel, is_os_junk, is_text_path, sanitize_kalem_yaml,
+    validate_project_contents, validate_raw_zip_name, validate_rel_path,
 };
 use self::zip_check::{
-    BoundedWriter, MAX_ARCHIVE_ENTRIES, MAX_BACKUP_ZIP_BYTES, MAX_TEXT_TOTAL_BYTES,
-    MAX_UNCOMPRESSED_BYTES, PreflightEntry, preflight_zip, verify_archive_parity,
+    MAX_TEXT_TOTAL_BYTES, MAX_UNCOMPRESSED_BYTES, PreflightEntry, preflight_zip,
+    verify_archive_parity,
 };
 use crate::project::collections::COLLECTIONS_FILE;
 use crate::project::format::{
@@ -34,12 +38,8 @@ use crate::project::format::{
     TRASH,
 };
 use crate::project::{Project, Shared, ids};
-use crate::safe_io::{
-    OpenRegularOutcome, is_exists_err, is_unsafe_link_or_junction, open_regular_no_follow,
-    rename_dir_noreplace,
-};
+use crate::safe_io::{is_exists_err, is_unsafe_link_or_junction, rename_dir_noreplace};
 use crate::stats::{self, Row, STATS_DIR};
-use crate::store::{DocStore, NodeData};
 use crate::style::STYLE_FILE;
 use crate::timeline::TIMELINE_FILE;
 use crate::{Error, Result};
@@ -176,322 +176,6 @@ pub fn sweep_stale_staging(staging_root: &Path) {
     }
 }
 
-enum WalkItem {
-    Dir(String),
-    File { rel: String, abs: PathBuf },
-}
-
-fn collect_export_items(
-    project_root: &Path,
-    dir: &Path,
-    prefix: &str,
-    depth: usize,
-    out: &mut Vec<WalkItem>,
-    skipped: &mut Vec<String>,
-) -> Result<()> {
-    if depth > zip_check::MAX_PATH_DEPTH {
-        return Err(Error::Invalid(
-            "project directory exceeds backup depth limit".into(),
-        ));
-    }
-    if is_unsafe_link_or_junction(dir).map_err(|source| Error::Io {
-        path: dir.to_path_buf(),
-        source,
-    })? {
-        return Err(Error::Invalid(format!(
-            "cannot back up symlink or junction: {}",
-            dir.display()
-        )));
-    }
-    let mut children: Vec<(String, PathBuf)> = Vec::new();
-    for entry in fs::read_dir(dir).map_err(|source| Error::Io {
-        path: dir.to_path_buf(),
-        source,
-    })? {
-        let entry = entry.map_err(|source| Error::Io {
-            path: dir.to_path_buf(),
-            source,
-        })?;
-        let name = entry
-            .file_name()
-            .into_string()
-            .map_err(|_| Error::Invalid("non-UTF-8 filename in project".into()))?;
-        children.push((name, entry.path()));
-    }
-    children.sort_by(|a, b| a.0.cmp(&b.0));
-
-    let at_root = prefix.is_empty();
-    let mut had_child = false;
-    for (name, abs) in children {
-        let rel = if at_root {
-            name.clone()
-        } else {
-            format!("{prefix}/{name}")
-        };
-        if at_root && desktop::is_ignored_root_entry(&name) {
-            continue;
-        }
-        if is_unsafe_link_or_junction(&abs).map_err(|source| Error::Io {
-            path: abs.clone(),
-            source,
-        })? {
-            if at_root && (!desktop::is_allowed_root_name(&name) || name == STYLE_FILE) {
-                skipped.push(name);
-                continue;
-            }
-            return Err(Error::Invalid(format!(
-                "cannot back up symlink or junction: {rel}"
-            )));
-        }
-        let meta = fs::symlink_metadata(&abs).map_err(|source| Error::Io {
-            path: abs.clone(),
-            source,
-        })?;
-        let ft = meta.file_type();
-        if ft.is_dir() {
-            if !is_allowed_project_path(&rel, true) {
-                if at_root {
-                    skipped.push(name);
-                }
-                continue;
-            }
-            validate_rel_path(&rel)?;
-            had_child = true;
-            let before = out.len();
-            collect_export_items(project_root, &abs, &rel, depth + 1, out, skipped)?;
-            if out.len() == before {
-                out.push(WalkItem::Dir(rel));
-            }
-        } else if ft.is_file() {
-            if !is_allowed_project_path(&rel, false) {
-                if at_root {
-                    skipped.push(name);
-                }
-                continue;
-            }
-            validate_rel_path(&rel)?;
-            had_child = true;
-            out.push(WalkItem::File { rel, abs });
-        } else {
-            if at_root && (!desktop::is_allowed_root_name(&name) || name == STYLE_FILE) {
-                skipped.push(name);
-                continue;
-            }
-            return Err(Error::Invalid(format!(
-                "cannot back up special file: {rel}"
-            )));
-        }
-    }
-    let _ = (project_root, had_child);
-    Ok(())
-}
-
-fn map_zip_err(err: zip::result::ZipError, path: &Path) -> Error {
-    match err {
-        zip::result::ZipError::Io(source) if source.kind() == io::ErrorKind::FileTooLarge => {
-            Error::BackupTooLarge
-        }
-        zip::result::ZipError::Io(source) => Error::Io {
-            path: path.to_path_buf(),
-            source,
-        },
-        other => Error::Invalid(format!("zip write error: {other}")),
-    }
-}
-
-pub fn export_project_zip(project_root: &Path, out_zip: &Path) -> Result<()> {
-    export_project_zip_with_inventory(project_root, out_zip).map(|_| ())
-}
-
-pub fn export_project_zip_with_skipped(project_root: &Path, out_zip: &Path) -> Result<Vec<String>> {
-    export_project_zip_with_inventory(project_root, out_zip).map(|inv| inv.skipped)
-}
-
-struct ExportedInventory {
-    files: HashSet<String>,
-    dirs: HashSet<String>,
-    skipped: Vec<String>,
-}
-
-fn export_project_zip_with_inventory(
-    project_root: &Path,
-    out_zip: &Path,
-) -> Result<ExportedInventory> {
-    let mut items = Vec::new();
-    let mut skipped = Vec::new();
-    collect_export_items(project_root, project_root, "", 0, &mut items, &mut skipped)?;
-    if items.len() > MAX_ARCHIVE_ENTRIES {
-        return Err(Error::BackupTooLarge);
-    }
-
-    let mut exported = ExportedInventory {
-        files: HashSet::with_capacity(items.len()),
-        dirs: HashSet::with_capacity(items.len()),
-        skipped,
-    };
-    for item in &items {
-        let rel = match item {
-            WalkItem::Dir(rel) => {
-                exported.dirs.insert(rel.clone());
-                rel.as_str()
-            }
-            WalkItem::File { rel, .. } => {
-                exported.files.insert(rel.clone());
-                rel.as_str()
-            }
-        };
-        let mut cur = rel;
-        while let Some((parent, _)) = cur.rsplit_once('/') {
-            exported.dirs.insert(parent.to_owned());
-            cur = parent;
-        }
-    }
-
-    let mut open_opts = OpenOptions::new();
-    open_opts.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        open_opts.mode(0o600);
-    }
-    let file = open_opts.open(out_zip).map_err(|source| Error::Io {
-        path: out_zip.to_path_buf(),
-        source,
-    })?;
-    let mut zip = ZipWriter::new(BoundedWriter::new(file, MAX_BACKUP_ZIP_BYTES));
-    let mut total_uncompressed = 0u64;
-    let mut total_text = 0u64;
-    let mut buf = vec![0u8; 64 * 1024];
-
-    for item in items {
-        match item {
-            WalkItem::Dir(rel) => {
-                let dir_name = format!("{rel}/");
-                let opts =
-                    SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
-                zip.add_directory(dir_name, opts)
-                    .map_err(|e| map_zip_err(e, out_zip))?;
-            }
-            WalkItem::File { rel, abs } => {
-                if rel == STYLE_FILE {
-                    let Some(raw) = try_read_valid_style_for_export(&abs) else {
-                        exported.files.remove(STYLE_FILE);
-                        exported.skipped.push(STYLE_FILE.to_owned());
-                        continue;
-                    };
-                    let len = raw.len() as u64;
-                    total_uncompressed = total_uncompressed.saturating_add(len);
-                    total_text = total_text.saturating_add(len);
-                    if total_uncompressed > MAX_UNCOMPRESSED_BYTES
-                        || total_text > MAX_TEXT_TOTAL_BYTES
-                    {
-                        return Err(Error::BackupTooLarge);
-                    }
-                    let opts = SimpleFileOptions::default()
-                        .compression_method(CompressionMethod::Deflated);
-                    zip.start_file(&rel, opts)
-                        .map_err(|e| map_zip_err(e, out_zip))?;
-                    zip.write_all(&raw).map_err(|source| Error::Io {
-                        path: out_zip.to_path_buf(),
-                        source,
-                    })?;
-                    continue;
-                }
-                let max_this = entry_size_limit(&rel);
-                let opened =
-                    open_regular_no_follow(&abs, max_this).map_err(|source| Error::Io {
-                        path: abs.clone(),
-                        source,
-                    })?;
-                let mut reader = match opened {
-                    OpenRegularOutcome::File { file, .. } => file,
-                    OpenRegularOutcome::TooBig => return Err(Error::BackupTooLarge),
-                    OpenRegularOutcome::NotRegular | OpenRegularOutcome::NotDownloaded => {
-                        return Err(Error::Invalid(format!(
-                            "cannot back up non-regular or offline file: {rel}"
-                        )));
-                    }
-                };
-                let method = if desktop::store_only_ext(&rel) {
-                    CompressionMethod::Stored
-                } else {
-                    CompressionMethod::Deflated
-                };
-                let opts = SimpleFileOptions::default().compression_method(method);
-                zip.start_file(&rel, opts)
-                    .map_err(|e| map_zip_err(e, out_zip))?;
-                if rel == PROJECT_FILE {
-                    let raw = reader.read_all_bounded().map_err(|source| Error::Io {
-                        path: abs.clone(),
-                        source,
-                    })?;
-                    let (_, sanitized) = sanitize_kalem_yaml(&raw, None)?;
-                    let len = sanitized.len() as u64;
-                    total_uncompressed = total_uncompressed.saturating_add(len);
-                    total_text = total_text.saturating_add(len);
-                    if total_uncompressed > MAX_UNCOMPRESSED_BYTES
-                        || total_text > MAX_TEXT_TOTAL_BYTES
-                    {
-                        return Err(Error::BackupTooLarge);
-                    }
-                    if let Err(source) = zip.write_all(&sanitized) {
-                        if source.kind() == io::ErrorKind::FileTooLarge {
-                            return Err(Error::BackupTooLarge);
-                        }
-                        return Err(Error::Io {
-                            path: out_zip.to_path_buf(),
-                            source,
-                        });
-                    }
-                } else {
-                    let text_file = is_text_path(&rel);
-                    let mut written = 0u64;
-                    loop {
-                        let n = reader.read(&mut buf).map_err(|source| Error::Io {
-                            path: abs.clone(),
-                            source,
-                        })?;
-                        if n == 0 {
-                            break;
-                        }
-                        written = written.saturating_add(n as u64);
-                        total_uncompressed = total_uncompressed.saturating_add(n as u64);
-                        if text_file {
-                            total_text = total_text.saturating_add(n as u64);
-                        }
-                        if written > max_this
-                            || total_uncompressed > MAX_UNCOMPRESSED_BYTES
-                            || total_text > MAX_TEXT_TOTAL_BYTES
-                        {
-                            return Err(Error::BackupTooLarge);
-                        }
-                        if let Err(source) = zip.write_all(&buf[..n]) {
-                            if source.kind() == io::ErrorKind::FileTooLarge {
-                                return Err(Error::BackupTooLarge);
-                            }
-                            return Err(Error::Io {
-                                path: out_zip.to_path_buf(),
-                                source,
-                            });
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    let bw = zip.finish().map_err(|e| map_zip_err(e, out_zip))?;
-    if bw.overflowed() {
-        return Err(Error::BackupTooLarge);
-    }
-    let out_file = bw.into_inner();
-    out_file.sync_all().map_err(|source| Error::Io {
-        path: out_zip.to_path_buf(),
-        source,
-    })?;
-    Ok(exported)
-}
-
 struct PlannedEntry {
     index: usize,
     rel: String,
@@ -591,7 +275,8 @@ fn should_capture_for_validation(rel: &str) -> bool {
     if matches!(
         rel,
         PROJECT_FILE | COLLECTIONS_FILE | TIMELINE_FILE | STYLE_FILE
-    ) {
+    ) || is_cutting_rel(rel)
+    {
         return true;
     }
     let name = rel.rsplit('/').next().unwrap_or(rel);
@@ -982,39 +667,6 @@ impl super::Inner {
         }
         Ok(())
     }
-}
-
-fn verify_live_nodes_exported(store: &DocStore, exported: &ExportedInventory) -> Result<()> {
-    for node in store.nodes.values() {
-        if node.path.is_empty() {
-            continue;
-        }
-        match &node.data {
-            NodeData::Doc(_) => {
-                if !exported.files.contains(&node.path) {
-                    return Err(Error::Invalid(format!(
-                        "live document `{}` would be omitted from backup",
-                        node.path
-                    )));
-                }
-            }
-            NodeData::Folder {
-                synthetic: false, ..
-            } => {
-                let folder_yaml = format!("{}/{FOLDER_FILE}", node.path);
-                if !exported.dirs.contains(&node.path) || !exported.files.contains(&folder_yaml) {
-                    return Err(Error::Invalid(format!(
-                        "live folder `{}` would be omitted from backup",
-                        node.path
-                    )));
-                }
-            }
-            NodeData::Folder {
-                synthetic: true, ..
-            } => {}
-        }
-    }
-    Ok(())
 }
 
 impl Shared {

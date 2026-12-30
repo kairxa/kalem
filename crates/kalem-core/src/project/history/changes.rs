@@ -1,8 +1,11 @@
 use std::collections::{HashMap, HashSet};
 
-use super::{NO_VERSION, Shared, git_err, parse_version};
+use super::{HistoryConfig, NO_VERSION, Project, Shared, git_err, parse_version};
 use crate::git::BlobDoc;
-use crate::model::{StatsSeries, VersionDoc};
+use crate::model::{
+    CheckpointReason, Diff, DiffGranularity, HistoryStatus, RestoreResult, StatsSeries, Version,
+    VersionDoc,
+};
 use crate::stats::{self, STATS_DIR};
 use crate::store::{DocStore, NodeData};
 use crate::{Error, Result};
@@ -166,5 +169,66 @@ impl Shared {
         let mut series = stats::series(&csvs, &g.session.pending_rows(), now, days);
         series.devices = devices.len() as u32;
         Ok(series)
+    }
+}
+
+impl Project {
+    pub fn set_history(&mut self, cfg: HistoryConfig) {
+        Shared::configure(&self.shared, cfg);
+    }
+
+    pub fn history_tick(&self) -> Result<Option<Version>> {
+        self.shared.tick()
+    }
+
+    pub fn history_status(&self) -> Result<HistoryStatus> {
+        self.shared.history_status()
+    }
+
+    pub fn history_list(&self, id: Option<&str>) -> Result<Vec<Version>> {
+        self.shared.history_list(id)
+    }
+
+    pub fn history_changes(&self, version: &str) -> Result<Vec<VersionDoc>> {
+        self.shared.history_changes(version)
+    }
+
+    pub fn history_changes_between(
+        &self,
+        version: &str,
+        to: Option<&str>,
+    ) -> Result<Vec<VersionDoc>> {
+        self.shared.history_changes_between(version, to)
+    }
+
+    pub fn history_checkpoint(&self, reason: CheckpointReason) -> Result<Option<Version>> {
+        self.shared.history_checkpoint(reason)
+    }
+
+    pub fn history_snapshot(&self, title: Option<&str>) -> Result<Version> {
+        self.shared.history_snapshot(title)
+    }
+
+    pub fn history_compare(
+        &self,
+        id: &str,
+        from: &str,
+        to: Option<&str>,
+        granularity: DiffGranularity,
+    ) -> Result<Diff> {
+        self.shared.history_compare(id, from, to, granularity)
+    }
+
+    pub fn history_restore(&mut self, id: Option<&str>, version: &str) -> Result<RestoreResult> {
+        self.shared.history_restore(id, version)
+    }
+
+    pub fn stats_series(&self, days: u32) -> Result<StatsSeries> {
+        self.shared.stats_series(days)
+    }
+
+    pub fn history_pack_now(&self) -> Result<usize> {
+        let mut slot = self.shared.store();
+        slot.on()?.pack_all().map_err(git_err)
     }
 }

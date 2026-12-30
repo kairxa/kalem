@@ -8,12 +8,14 @@
   import { isMobileOs } from '../platform';
   import { binder } from '../stores/binder.svelte';
   import { craftLenses } from '../stores/craftLenses.svelte';
+  import { cuttings } from '../stores/cuttings.svelte';
   import { editorialModals } from '../stores/editorialModals.svelte';
   import { editorSession } from '../stores/editorSession.svelte';
   import { project } from '../stores/project.svelte';
   import { confirmAndExportBackup } from '../stores/projectBackup';
   import { search } from '../stores/search.svelte';
   import { sceneFind } from '../stores/sceneFind.svelte';
+  import { sceneOps } from '../stores/sceneOps.svelte';
   import { ui, type SettingsPage } from '../stores/ui.svelte';
   import { mobile } from './hooks.svelte';
 
@@ -141,6 +143,20 @@
     opener = null;
     mobile.closeContents();
     editorialModals.openWebCopy({ kind: 'scene', id });
+  }
+
+  function openCuttingsFromContents(): void {
+    opener = null;
+    mobile.closeContents();
+    if (ui.view !== 'write') ui.view = 'write';
+    void cuttings.openDrawer(undefined, { compact: true });
+  }
+
+  function openSplitFromContents(): void {
+    opener = null;
+    mobile.closeContents();
+    if (ui.view !== 'write') ui.view = 'write';
+    sceneOps.openSplitModal();
   }
 
   function saveBackupFromContents(): void {
@@ -299,9 +315,27 @@
                 <Icon name="copy" size={14} />
                 <span>{t('webCopy.short')}</span>
               </button>
+              <button
+                type="button"
+                class="m-book-act"
+                data-testid="mobile-split-open"
+                onclick={openSplitFromContents}
+              >
+                <Icon name="split" size={14} />
+                <span>{t('sceneOps.splitShort')}</span>
+              </button>
             {/if}
           {/if}
         {/if}
+        <button
+          type="button"
+          class="m-book-act"
+          data-testid="mobile-cuttings-open"
+          onclick={openCuttingsFromContents}
+        >
+          <Icon name="scissors" size={14} />
+          <span>{t('cuttings.title')}</span>
+        </button>
         {#if isMobileOs()}
           <button
             type="button"

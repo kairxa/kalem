@@ -25,8 +25,7 @@ use crate::diff::diff;
 use crate::git::{NewVersion, Store, Where};
 use crate::model::{
     CheckpointReason, Committed, Counts, CountsDelta, Diff, DiffGranularity, DocChange,
-    HistoryStatus, HistoryTrouble, NodeKind, RestoreResult, StatsSeries, Version, VersionDoc,
-    VersionKind,
+    HistoryStatus, HistoryTrouble, NodeKind, RestoreResult, Version, VersionDoc, VersionKind,
 };
 use crate::stats::{Clock, STATS_DIR};
 use crate::watch::{CoreEvent, EventSink};
@@ -322,6 +321,27 @@ impl Shared {
         events.into_iter().for_each(|e| self.emit(e));
     }
 
+    fn with_deferred<T>(&self, f: impl FnOnce(&mut Slot, &mut Vec<CoreEvent>) -> T) -> T {
+        let mut evs = Vec::new();
+        let res = f(&mut self.store(), &mut evs);
+        for ev in evs {
+            self.emit(ev);
+        }
+        res
+    }
+
+    fn checkpoint_into(
+        &self,
+        slot: &mut Slot,
+        reason: CheckpointReason,
+        always: bool,
+        evs: &mut Vec<CoreEvent>,
+    ) -> Result<Option<Version>> {
+        self.inner().flush_past_rows();
+        let (k, r) = (VersionKind::Checkpoint, Some(reason));
+        self.commit_with(slot, k, r, None, (None, always), Some(evs))
+    }
+
     pub(super) fn emit(&self, event: CoreEvent) {
         let sink = lock(&self.sink).clone();
         if let Some(sink) = sink {
@@ -440,23 +460,25 @@ impl Shared {
         if lock(&self.held).waits(now) {
             return Ok(None);
         }
-        let mut slot = self.store();
-        if matches!(*slot, Slot::Off(_)) || !self.alive.load(Ordering::SeqCst) {
-            return Ok(None);
-        }
-        self.checkpoint_locked(&mut slot, reason)
+        self.with_deferred(|slot, evs| {
+            if matches!(*slot, Slot::Off(_)) || !self.alive.load(Ordering::SeqCst) {
+                return Ok(None);
+            }
+            self.checkpoint_into(slot, reason, false, evs)
+        })
     }
 
     pub(super) fn close_checkpoint(&self) {
-        let mut slot = self.store();
-        if matches!(*slot, Slot::Off(_)) {
-            return;
-        }
-        #[cfg(all(any(test, feature = "test-hooks"), feature = "sync"))]
-        crate::timing_hooks::at_phase(crate::timing_hooks::Phase::Close);
-        if let Err(e) = self.checkpoint_locked(&mut slot, CheckpointReason::Close) {
-            log(&format!("close checkpoint failed: {e}"));
-        }
+        self.with_deferred(|slot, evs| {
+            if matches!(*slot, Slot::Off(_)) {
+                return;
+            }
+            #[cfg(all(any(test, feature = "test-hooks"), feature = "sync"))]
+            crate::timing_hooks::at_phase(crate::timing_hooks::Phase::Close);
+            if let Err(e) = self.checkpoint_into(slot, CheckpointReason::Close, false, evs) {
+                log(&format!("close checkpoint failed: {e}"));
+            }
+        });
     }
 
     pub fn maintain(&self) {
@@ -557,7 +579,7 @@ impl Shared {
         title: Option<&str>,
         always: bool,
     ) -> Result<Option<Version>> {
-        self.commit_with(slot, kind, reason, title, None, always)
+        self.commit_with(slot, kind, reason, title, (None, always), None)
     }
 
     #[cfg(any(test, feature = "test-hooks"))]
@@ -573,8 +595,8 @@ impl Shared {
         kind: VersionKind,
         reason: Option<CheckpointReason>,
         title: Option<&str>,
-        origin: Option<&str>,
-        always: bool,
+        (origin, always): (Option<&str>, bool),
+        deferred: Option<&mut Vec<CoreEvent>>,
     ) -> Result<Option<Version>> {
         let store = slot.on()?;
         #[cfg(any(test, feature = "test-hooks"))]
@@ -622,38 +644,35 @@ impl Shared {
                 },
             )
         };
+        use super::settle::{NotNowReason, Settle};
         let outcome = settle_outcome.into_inner();
-        let unsettled = matches!(
-            outcome,
-            Some(super::settle::Settle::NotNow(_) | super::settle::Settle::Refused)
-        );
+        let unsettled = matches!(outcome, Some(Settle::NotNow(_) | Settle::Refused));
         lock(&self.held).note(unsettled, now);
         let trouble = match (&made, outcome) {
             (Ok(_), _) => None,
-            (Err(_), Some(super::settle::Settle::Refused)) => Some(HistoryTrouble::SyncPaused),
-            (
-                Err(_),
-                Some(super::settle::Settle::NotNow(super::settle::NotNowReason::FolderUnopenable(
-                    folder,
-                ))),
-            ) => Some(HistoryTrouble::FolderUnopenable { folder }),
+            (Err(_), Some(Settle::Refused)) => Some(HistoryTrouble::SyncPaused),
+            (Err(_), Some(Settle::NotNow(NotNowReason::FolderUnopenable(folder)))) => {
+                Some(HistoryTrouble::FolderUnopenable { folder })
+            }
             (Err(_), _) => Some(HistoryTrouble::Store),
         };
         *lock(&self.failed) = trouble.map(|kind| (STORE_ERROR.to_string(), kind));
         let made = made.map_err(git_err)?;
         lock(&self.track).committed(stamp, self.changes.load(Ordering::SeqCst), now);
-        let Some(id) = made else {
-            return Ok(None);
-        };
+        let Some(id) = made else { return Ok(None) };
         let version = version_of(store, id)?;
         let tree = store.tree_of(id).map_err(git_err)?;
         let docs = store.changed_docs(parent_tree, tree).map_err(git_err)?;
-        self.emit(CoreEvent::Committed(Committed {
-            version: version.clone(),
-            docs,
-        }));
         #[cfg(feature = "sync")]
         store.wake_checkpoint_worker();
+        let ev = CoreEvent::Committed(Committed {
+            version: version.clone(),
+            docs,
+        });
+        match deferred {
+            Some(out) => out.push(ev),
+            None => self.emit(ev),
+        }
         Ok(Some(version))
     }
 
@@ -700,48 +719,50 @@ impl Shared {
             return Ok(());
         }
         self.inner().flush_stats_live();
-        let mut slot = self.store();
-        if matches!(*slot, Slot::Off(_)) || !self.alive.load(Ordering::SeqCst) {
-            return Ok(());
-        }
-        let _ = self.checkpoint_locked(&mut slot, CheckpointReason::Blur)?;
-        Ok(())
+        self.with_deferred(|slot, evs| {
+            if matches!(*slot, Slot::Off(_)) || !self.alive.load(Ordering::SeqCst) {
+                return Ok(());
+            }
+            let _ = self.checkpoint_into(slot, CheckpointReason::Blur, false, evs)?;
+            Ok(())
+        })
     }
 
     pub fn history_checkpoint(&self, reason: CheckpointReason) -> Result<Option<Version>> {
-        let mut slot = self.store();
-        self.checkpoint_locked(&mut slot, reason)
+        self.with_deferred(|slot, evs| self.checkpoint_into(slot, reason, false, evs))
     }
 
     #[cfg(feature = "sync")]
     pub fn history_restart_checkpoint(&self) -> Result<Version> {
-        let mut slot = self.store();
-        self.inner().flush_past_rows();
-        self.commit_locked(
-            &mut slot,
-            VersionKind::Checkpoint,
-            Some(CheckpointReason::Manual),
-            None,
-            true,
-        )?
-        .ok_or_else(|| Error::Invalid("could not save a History checkpoint".into()))
+        self.with_deferred(|slot, evs| {
+            self.checkpoint_into(slot, CheckpointReason::Manual, true, evs)?
+                .ok_or_else(|| Error::Invalid("could not save a History checkpoint".into()))
+        })
     }
 
     pub fn history_snapshot(&self, title: Option<&str>) -> Result<Version> {
         let title = title.map(str::trim).filter(|t| !t.is_empty());
-        let mut slot = self.store();
-        self.inner().flush_past_rows();
-        let version = self
-            .commit_locked(&mut slot, VersionKind::Snapshot, None, title, true)?
-            .expect("a snapshot is always made");
-        let store = slot.on()?;
-        let id = parse_version(&version.id)?;
-        let device = lock(&self.device).clone();
-        let time = store.info(id).map_err(git_err)?.time;
-        store
-            .tag_snapshot(id, title, time, device.as_deref())
-            .map_err(git_err)?;
-        Ok(version)
+        self.with_deferred(|slot, evs| {
+            self.inner().flush_past_rows();
+            let v = self
+                .commit_with(
+                    slot,
+                    VersionKind::Snapshot,
+                    None,
+                    title,
+                    (None, true),
+                    Some(evs),
+                )?
+                .expect("a snapshot is always made");
+            let store = slot.on()?;
+            let id = parse_version(&v.id)?;
+            let device = lock(&self.device).clone();
+            let time = store.info(id).map_err(git_err)?.time;
+            store
+                .tag_snapshot(id, title, time, device.as_deref())
+                .map_err(git_err)?;
+            Ok(v)
+        })
     }
 
     pub fn history_list(&self, id: Option<&str>) -> Result<Vec<Version>> {
@@ -1081,67 +1102,6 @@ impl Shared {
 
 pub(super) use super::storyboard::prune::internal_path;
 use super::storyboard::prune::{RestoreNowOutcome, RestoreOutcome, remove_empty_dirs};
-
-impl Project {
-    pub fn set_history(&mut self, cfg: HistoryConfig) {
-        Shared::configure(&self.shared, cfg);
-    }
-
-    pub fn history_tick(&self) -> Result<Option<Version>> {
-        self.shared.tick()
-    }
-
-    pub fn history_status(&self) -> Result<HistoryStatus> {
-        self.shared.history_status()
-    }
-
-    pub fn history_list(&self, id: Option<&str>) -> Result<Vec<Version>> {
-        self.shared.history_list(id)
-    }
-
-    pub fn history_changes(&self, version: &str) -> Result<Vec<VersionDoc>> {
-        self.shared.history_changes(version)
-    }
-
-    pub fn history_changes_between(
-        &self,
-        version: &str,
-        to: Option<&str>,
-    ) -> Result<Vec<VersionDoc>> {
-        self.shared.history_changes_between(version, to)
-    }
-
-    pub fn history_checkpoint(&self, reason: CheckpointReason) -> Result<Option<Version>> {
-        self.shared.history_checkpoint(reason)
-    }
-
-    pub fn history_snapshot(&self, title: Option<&str>) -> Result<Version> {
-        self.shared.history_snapshot(title)
-    }
-
-    pub fn history_compare(
-        &self,
-        id: &str,
-        from: &str,
-        to: Option<&str>,
-        granularity: DiffGranularity,
-    ) -> Result<Diff> {
-        self.shared.history_compare(id, from, to, granularity)
-    }
-
-    pub fn history_restore(&mut self, id: Option<&str>, version: &str) -> Result<RestoreResult> {
-        self.shared.history_restore(id, version)
-    }
-
-    pub fn stats_series(&self, days: u32) -> Result<StatsSeries> {
-        self.shared.stats_series(days)
-    }
-
-    pub fn history_pack_now(&self) -> Result<usize> {
-        let mut slot = self.shared.store();
-        slot.on()?.pack_all().map_err(git_err)
-    }
-}
 
 #[cfg(all(test, feature = "sync"))]
 mod checkpoint_tests {

@@ -208,9 +208,14 @@
   });
 
   $effect(() => {
-    return deskDock.registerPeer('ai', () => {
-      if (aiTasks.open) aiTasks.close();
-    });
+    return deskDock.registerPeer(
+      'ai',
+      () => {
+        if (aiTasks.open) aiTasks.close();
+      },
+      undefined,
+      () => aiTasks.open,
+    );
   });
 
   $effect(() => {

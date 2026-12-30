@@ -31,7 +31,18 @@ export interface Outline {
   trash: OutlineNode[];
   research_files: string[];
   assets: number;
-  report: { docs: number; folders: number; images: number; trashed: number; research_files: number; issue_kinds: string[]; issues: ImportIssue[] };
+  report: {
+    docs: number;
+    folders: number;
+    images: number;
+    trashed: number;
+    research_files: number;
+    collections?: number;
+    custom_fields?: number;
+    snapshots?: number;
+    issue_kinds: string[];
+    issues: ImportIssue[];
+  };
 }
 
 export interface ImportContract {
@@ -73,8 +84,11 @@ const KIND_TITLES: [ImportIssueKind, string, string][] = [
 
 export const FEATURE_NAMES: Record<string, { en: string; id: string }> = {
   custom_metadata: { en: 'Custom metadata', id: 'Metadata khusus' },
+  custom_metadata_partial: { en: 'Some custom fields', id: 'Sebagian kolom khusus' },
   project_targets: { en: 'Project targets', id: 'Target proyek' },
+  session_target_unit: { en: 'Session target unit', id: 'Satuan target sesi' },
   collections: { en: 'Collections', id: 'Koleksi' },
+  saved_search_collections: { en: 'Saved-search collections', id: 'Koleksi hasil pencarian' },
   snapshots: { en: 'Snapshots', id: 'Snapshot' },
   bookmarks: { en: 'Bookmarks', id: 'Bookmark' },
   tables: { en: 'Tables (imported as plain paragraphs)', id: 'Tabel (diimpor sebagai paragraf biasa)' },
@@ -114,6 +128,9 @@ export function reportText(lang: string, r: ImportReport): string {
     counted(r.research_files, 'research file', 'research files', 'file riset'),
   ])
     s += `- ${l}\n`;
+  if (r.collections > 0) s += `- ${counted(r.collections, 'collection', 'collections', 'koleksi')}\n`;
+  if (r.custom_fields > 0) s += `- ${counted(r.custom_fields, 'custom field', 'custom fields', 'kolom khusus')}\n`;
+  if (r.snapshots > 0) s += `- ${counted(r.snapshots, 'Scrivener version', 'Scrivener versions', 'versi Scrivener')}\n`;
   s += `\n## ${id ? 'Yang perlu diperiksa' : 'What needs a look'}\n\n`;
   if (!r.issues.length) return s + (id ? 'Semuanya terbawa utuh.' : 'Everything came across.') + '\n';
   for (const [k, en, idt] of KIND_TITLES) {

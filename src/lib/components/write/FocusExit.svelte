@@ -2,6 +2,7 @@
   import { t } from '../../i18n';
   import { craftLenses } from '../../stores/craftLenses.svelte';
   import { editorSession } from '../../stores/editorSession.svelte';
+  import { readAloud } from '../../stores/readAloud.svelte';
   import FocusProgress from '../targets/FocusProgress.svelte';
 
   let { onexit }: { onexit: () => void } = $props();
@@ -27,9 +28,11 @@
 {#await loadComfortBar() then mod}
   <mod.default />
 {:catch}{/await}
-<div class="fprog-slot">
-  <FocusProgress />
-</div>
+{#if !readAloud.visible}
+  <div class="fprog-slot">
+    <FocusProgress />
+  </div>
+{/if}
 
 <style>
   .fhint {

@@ -3,8 +3,10 @@ import { onBackButtonPress } from '@tauri-apps/api/app';
 import { os } from '../platform';
 import { editorView } from '../editor/codemirror';
 import { collections } from '../stores/collections.svelte';
+import { chapterFlow } from '../stores/chapterFlow.svelte';
 import { conflicts } from '../stores/conflicts.svelte';
 import { craftLenses } from '../stores/craftLenses.svelte';
+import { cuttings } from '../stores/cuttings.svelte';
 import { editorialModals } from '../stores/editorialModals.svelte';
 import { history } from '../stores/history.svelte';
 import { importer } from '../stores/import.svelte';
@@ -14,6 +16,7 @@ import { clip } from '../stores/research.svelte';
 import { revision } from '../stores/revision.svelte';
 import { search } from '../stores/search.svelte';
 import { sceneFind } from '../stores/sceneFind.svelte';
+import { sceneOps } from '../stores/sceneOps.svelte';
 import { ui } from '../stores/ui.svelte';
 import { mobile } from './hooks.svelte';
 
@@ -77,7 +80,8 @@ function hasOpenUiSheet(): boolean {
     collections.editing ||
     clip.open ||
     revision.compare ||
-    editorialModals.anyOpen
+    editorialModals.anyOpen ||
+    sceneOps.hasModal
   );
 }
 
@@ -89,6 +93,7 @@ function hasOpenMobileLayer(): boolean {
     mobile.roomMenuOpen ||
     mobile.marginOpen ||
     mobile.contentsOpen ||
+    cuttings.active ||
     mobile.reanchoringDraftId ||
     mobile.notYetView
   );
@@ -96,6 +101,7 @@ function hasOpenMobileLayer(): boolean {
 
 function hasActiveBackView(): boolean {
   if (BACK_TO_WRITE_VIEWS.has(ui.view) || (ui.view === 'write' && ui.codexReturn)) return true;
+  if (ui.view === 'write' && chapterFlow.open) return true;
   if (ui.view === 'write' && ui.comicReadExit) return true;
   if (ui.view === 'write' && ui.comicScriptBack) return true;
   if (mobile.isCompact && mobile.hasSelection && ui.view === 'write') return true;
@@ -186,6 +192,10 @@ function dismissUiPopover(): boolean {
 }
 
 function dismissEditorialSheet(): boolean {
+  if (sceneOps.hasModal) {
+    if (!sceneOps.busy) sceneOps.closeModals();
+    return true;
+  }
   if (editorialModals.bookStudioOpen) {
     if (!escapeTo('[data-testid="book-studio-modal"]')) editorialModals.closeBookStudio();
     return true;
@@ -305,6 +315,10 @@ function dismissMobileLayer(): boolean {
     else mobile.closeContents();
     return true;
   }
+  if (cuttings.active) {
+    cuttings.close();
+    return true;
+  }
   if (mobile.reanchoringDraftId) {
     mobile.reanchoringDraftId = null;
     return true;
@@ -361,6 +375,41 @@ function dismissSceneFind(): boolean {
   return true;
 }
 
+function dismissWriteBack(): boolean {
+  if (ui.view !== 'write') return false;
+  if (ui.codexReturn) {
+    ui.codexReturn = false;
+    ui.view = 'codex';
+    return true;
+  }
+  if (ui.comicReadExit) {
+    ui.comicReadExit();
+    return true;
+  }
+  if (chapterFlow.open) {
+    chapterFlow.close();
+    return true;
+  }
+  if (mobile.isCompact && mobile.hasSelection) {
+    const view = editorView();
+    if (view && !view.state.selection.main.empty) {
+      const head = view.state.selection.main.head;
+      view.dispatch({ selection: { anchor: head, head } });
+    }
+    mobile.hasSelection = false;
+    return true;
+  }
+  if (ui.comicScriptBack) {
+    ui.comicScriptBack();
+    return true;
+  }
+  if (craftLenses.activeOnProse) {
+    craftLenses.clear();
+    return true;
+  }
+  return false;
+}
+
 function dismissViewOrSelection(): boolean {
   if (ui.view === 'plot' && plot.armed) {
     plot.armed = null;
@@ -371,32 +420,7 @@ function dismissViewOrSelection(): boolean {
     ui.view = 'write';
     return true;
   }
-  if (ui.view === 'write' && ui.codexReturn) {
-    ui.codexReturn = false;
-    ui.view = 'codex';
-    return true;
-  }
-  if (ui.view === 'write' && ui.comicReadExit) {
-    ui.comicReadExit();
-    return true;
-  }
-  if (mobile.isCompact && mobile.hasSelection && ui.view === 'write') {
-    const view = editorView();
-    if (view && !view.state.selection.main.empty) {
-      const head = view.state.selection.main.head;
-      view.dispatch({ selection: { anchor: head, head } });
-    }
-    mobile.hasSelection = false;
-    return true;
-  }
-  if (ui.view === 'write' && ui.comicScriptBack) {
-    ui.comicScriptBack();
-    return true;
-  }
-  if (ui.view === 'write' && craftLenses.activeOnProse) {
-    craftLenses.clear();
-    return true;
-  }
+  if (dismissWriteBack()) return true;
   if (ui.focus) {
     ui.setFocus(false);
     return true;

@@ -3,9 +3,88 @@ import { Transaction, type EditorState, type TransactionSpec } from '@codemirror
 import { EditorView } from '@codemirror/view';
 import { ipc } from '../ipc';
 import { pinnedRoughsField } from '../editor/extensions/comicMode';
-import { applyWrittenDoc, sleep, toastWriteConflict, type DocEntry } from './editorSessionHelpers';
+import { isSceneOpFrozen, sceneOpAdoptAnnotation, setSceneOpFrozen } from '../editor/extensions/readAloudMark';
+import { applyWrittenDoc, buildReplaceBodySpec, fromDisk, sleep, toastWriteConflict, type DocEntry } from './editorSessionHelpers';
 import type { SyncSaveStamp } from '../ipc/types/SyncSaveStamp';
 import { ui } from './ui.svelte';
+
+export { setSceneOpFrozen };
+
+export interface AdoptDiskHost {
+  docs: Record<string, DocEntry>;
+  stateOf: (id: string) => EditorState | undefined;
+  clearTimer: (id: string) => void;
+  clearDirtySince: (id: string) => void;
+  update: (id: string, spec: TransactionSpec) => void;
+  setBase: (id: string, body: string) => void;
+  bumpRev: () => void;
+}
+
+export function adoptDiskBodyOnHost(
+  host: AdoptDiskHost,
+  id: string,
+  body: string,
+  hash: string,
+  addToHistory = false,
+): void {
+  const entry = host.docs[id];
+  const state = host.stateOf(id);
+  if (!entry || !state) return;
+  const spec = buildAdoptDiskBodySpec(state, body, addToHistory);
+  if (spec) host.update(id, spec);
+  host.clearTimer(id);
+  host.clearDirtySince(id);
+  host.setBase(id, body);
+  entry.hash = hash;
+  entry.dirty = false;
+  entry.save = 'saved';
+  host.bumpRev();
+}
+
+function buildAdoptDiskBodySpec(
+  state: EditorState,
+  body: string,
+  addToHistory = false,
+): TransactionSpec | null {
+  const nextText = state.toText(body);
+  if (state.doc.eq(nextText)) return null;
+  const anns = [
+    fromDisk.of(true),
+    sceneOpAdoptAnnotation.of(true),
+    Transaction.addToHistory.of(addToHistory),
+    ...(addToHistory ? [isolateHistory.of('full')] : []),
+  ];
+  return {
+    changes: { from: 0, to: state.doc.length, insert: nextText },
+    annotations: anns,
+  };
+}
+
+export interface ReplaceBodyHost {
+  stateOf: (id: string) => EditorState | undefined;
+  createState: (id: string, body: string) => EditorState;
+  showOrStash: (id: string, state: EditorState) => void;
+  update: (id: string, spec: TransactionSpec) => void;
+  bumpRev: () => void;
+}
+
+export function replaceBodyOnHost(host: ReplaceBodyHost, id: string, body: string, undoable = false): boolean {
+  if (isSceneOpFrozen()) return false;
+  const state = host.stateOf(id);
+  if (!state) return false;
+  const spec = buildReplaceBodySpec(state, body, undoable);
+  if (spec === 'recreate') {
+    host.showOrStash(id, host.createState(id, body));
+    host.bumpRev();
+    return true;
+  }
+  if (spec) {
+    host.update(id, spec);
+    const after = host.stateOf(id);
+    if (!after || !after.doc.eq(after.toText(body))) return false;
+  }
+  return true;
+}
 
 export function collectPinnedRoughs(
   states: Map<string, EditorState>,

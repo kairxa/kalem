@@ -25,13 +25,13 @@ export type ReadonlyInline =
   | { kind: 'break' };
 
 export type ReadonlyBlock =
-  | { kind: 'heading'; level: 1 | 2 | 3 | 4; children: ReadonlyInline[] }
-  | { kind: 'paragraph'; children: ReadonlyInline[] }
-  | { kind: 'blockquote'; children: ReadonlyBlock[] }
-  | { kind: 'list'; ordered: boolean; items: ReadonlyBlock[][] }
-  | { kind: 'code'; text: string }
-  | { kind: 'rule' }
-  | { kind: 'comicLine'; role: 'page' | 'panel' | 'dialogue' | 'caption' | 'sfx' | 'plain'; speaker?: string; text: string };
+  | { kind: 'heading'; level: 1 | 2 | 3 | 4; children: ReadonlyInline[]; start?: number; end?: number }
+  | { kind: 'paragraph'; children: ReadonlyInline[]; start?: number; end?: number }
+  | { kind: 'blockquote'; children: ReadonlyBlock[]; start?: number; end?: number }
+  | { kind: 'list'; ordered: boolean; items: ReadonlyBlock[][]; start?: number; end?: number }
+  | { kind: 'code'; text: string; start?: number; end?: number }
+  | { kind: 'rule'; start?: number; end?: number }
+  | { kind: 'comicLine'; role: 'page' | 'panel' | 'dialogue' | 'caption' | 'sfx' | 'plain'; speaker?: string; text: string; start?: number; end?: number };
 
 interface ReadonlyFootnote {
   label: string;
@@ -319,7 +319,9 @@ function headingBlock(ctx: ParseCtx, child: SyntaxNode, depth: number): Readonly
         : child.name === 'ATXHeading3'
           ? 3
           : 4;
-  return bump(ctx) ? { kind: 'heading', level, children: collectInlines(ctx, child, from, to, depth + 1) } : null;
+  return bump(ctx)
+    ? { kind: 'heading', level, children: collectInlines(ctx, child, from, to, depth + 1), start: child.from, end: child.to }
+    : null;
 }
 
 function listBlock(ctx: ParseCtx, child: SyntaxNode, depth: number): ReadonlyBlock | null {
@@ -329,7 +331,9 @@ function listBlock(ctx: ParseCtx, child: SyntaxNode, depth: number): ReadonlyBlo
     const itemBlocks = collectBlocks(ctx, li, depth + 1);
     if (itemBlocks.length > 0) items.push(itemBlocks);
   }
-  return items.length > 0 && bump(ctx) ? { kind: 'list', ordered: child.name === 'OrderedList', items } : null;
+  return items.length > 0 && bump(ctx)
+    ? { kind: 'list', ordered: child.name === 'OrderedList', items, start: child.from, end: child.to }
+    : null;
 }
 
 function collectFootnote(ctx: ParseCtx, child: SyntaxNode, depth: number): void {
@@ -347,17 +351,17 @@ function collectFootnote(ctx: ParseCtx, child: SyntaxNode, depth: number): void 
 function codeBlockNode(ctx: ParseCtx, child: SyntaxNode): ReadonlyBlock | null {
   const codeNode = child.getChild('CodeText');
   const text = codeNode ? ctx.src.slice(codeNode.from, codeNode.to) : ctx.src.slice(child.from, child.to);
-  return bump(ctx) ? { kind: 'code', text } : null;
+  return bump(ctx) ? { kind: 'code', text, start: child.from, end: child.to } : null;
 }
 
 function paragraphBlock(ctx: ParseCtx, child: SyntaxNode, depth: number): ReadonlyBlock | null {
   const children = collectInlines(ctx, child, child.from, child.to, depth + 1);
-  return children.length > 0 && bump(ctx) ? { kind: 'paragraph', children } : null;
+  return children.length > 0 && bump(ctx) ? { kind: 'paragraph', children, start: child.from, end: child.to } : null;
 }
 
 function blockquoteBlock(ctx: ParseCtx, child: SyntaxNode, depth: number): ReadonlyBlock | null {
   const inner = collectBlocks(ctx, child, depth + 1);
-  return inner.length > 0 && bump(ctx) ? { kind: 'blockquote', children: inner } : null;
+  return inner.length > 0 && bump(ctx) ? { kind: 'blockquote', children: inner, start: child.from, end: child.to } : null;
 }
 
 function taskBlock(ctx: ParseCtx, child: SyntaxNode, depth: number): ReadonlyBlock | null {
@@ -368,7 +372,7 @@ function taskBlock(ctx: ParseCtx, child: SyntaxNode, depth: number): ReadonlyBlo
   while (start < child.to && (ctx.src[start] === ' ' || ctx.src[start] === '\t')) start++;
   const rest = collectInlines(ctx, child, start, child.to, depth + 1);
   const children: ReadonlyInline[] = markText ? [{ kind: 'text', text: markText }, ...rest] : rest;
-  return children.length > 0 && bump(ctx) ? { kind: 'paragraph', children } : null;
+  return children.length > 0 && bump(ctx) ? { kind: 'paragraph', children, start: child.from, end: child.to } : null;
 }
 
 function convertBlockChild(ctx: ParseCtx, child: SyntaxNode, depth: number): ReadonlyBlock | null {
@@ -384,9 +388,11 @@ function convertBlockChild(ctx: ParseCtx, child: SyntaxNode, depth: number): Rea
   if (name === 'Blockquote') return blockquoteBlock(ctx, child, depth);
   if (name === 'BulletList' || name === 'OrderedList') return listBlock(ctx, child, depth);
   if (name === 'FencedCode' || name === 'CodeBlock') return codeBlockNode(ctx, child);
-  if (name === 'HorizontalRule') return bump(ctx) ? { kind: 'rule' } : null;
+  if (name === 'HorizontalRule') return bump(ctx) ? { kind: 'rule', start: child.from, end: child.to } : null;
   const fallback = ctx.src.slice(child.from, child.to).trim();
-  return fallback && bump(ctx) ? { kind: 'paragraph', children: [{ kind: 'text', text: fallback }] } : null;
+  return fallback && bump(ctx)
+    ? { kind: 'paragraph', children: [{ kind: 'text', text: fallback }], start: child.from, end: child.to }
+    : null;
 }
 
 function collectBlocks(ctx: ParseCtx, parent: SyntaxNode, depth: number): ReadonlyBlock[] {

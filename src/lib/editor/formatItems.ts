@@ -1,4 +1,4 @@
-import { ariaKeys } from '../platform';
+import { ariaKeys, isMobileOs } from '../platform';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { MenuItem } from '../components/binder/RowMenu.svelte';
@@ -70,6 +70,23 @@ const openQuoteCardFromView = (view: EditorView): boolean => {
   const text = extractQuoteText(view.state, sel.from, sel.to);
   if (!text) return false;
   ui.openQuoteCard(text, view.contentDOM, editorSession.activeId);
+  return true;
+};
+function isActiveLiveProse(): boolean {
+  return !editorMode.isComic(editorSession.activeId) && formatHooks.isLiveProse();
+}
+const cuttingSelectionEnabled = (state: EditorState): true | { note: string } => {
+  if (!isActiveLiveProse()) return { note: t('sceneOps.proseOnly') };
+  return state.selection.main.empty ? { note: t('quoteCard.selectPassage') } : true;
+};
+const splitSceneEnabled = (state: EditorState): true | { note: string } => {
+  if (!isActiveLiveProse()) return { note: t('sceneOps.proseOnly') };
+  const pos = state.selection.main.from;
+  const text = state.doc.toString();
+  return text.slice(0, pos).trim() && text.slice(pos).trim() ? true : { note: t('sceneOps.moveCursorBetween') };
+};
+const readAloudEnabled = (): true | { note: string } => {
+  if (isMobileOs() || !isActiveLiveProse()) return { note: t('sceneOps.proseOnly') };
   return true;
 };
 
@@ -147,6 +164,47 @@ const BUILT_IN: FormatItem[] = [
     opens: true,
     run: openQuoteCardFromView,
     enabled: quoteCardEnabled,
+    hideWhenOff: true,
+  },
+  {
+    id: 'move-to-cuttings',
+    group: 'insert',
+    label: 'cuttings.moveAction',
+    icon: 'scissors',
+    bubble: false,
+    run: () => formatHooks.saveCutting('move'),
+    enabled: cuttingSelectionEnabled,
+    hideWhenOff: true,
+  },
+  {
+    id: 'copy-to-cuttings',
+    group: 'insert',
+    label: 'cuttings.copyAction',
+    icon: 'copy',
+    bubble: false,
+    run: () => formatHooks.saveCutting('copy'),
+    enabled: cuttingSelectionEnabled,
+    hideWhenOff: true,
+  },
+  {
+    id: 'split-scene',
+    group: 'insert',
+    label: 'sceneOps.splitAction',
+    icon: 'split',
+    bubble: false,
+    opens: true,
+    run: () => formatHooks.splitScene(),
+    enabled: splitSceneEnabled,
+    hideWhenOff: true,
+  },
+  {
+    id: 'read-aloud-from-here',
+    group: 'share',
+    label: 'readAloud.fromHere',
+    icon: 'volume',
+    bubble: false,
+    run: () => formatHooks.readAloudFromHere(),
+    enabled: readAloudEnabled,
     hideWhenOff: true,
   },
 ];

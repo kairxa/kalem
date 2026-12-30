@@ -3,7 +3,9 @@
   import { t } from '../../i18n';
   import { isMobileOs, os } from '../../platform';
   import { craftLenses } from '../../stores/craftLenses.svelte';
+  import { chapterFlow } from '../../stores/chapterFlow.svelte';
   import { drafting } from '../../stores/drafting.svelte';
+  import { readAloud } from '../../stores/readAloud.svelte';
   import { settings } from '../../stores/settings.svelte';
   import { sprint } from '../../stores/sprint.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -165,6 +167,22 @@
     >
       <Icon name="eye" size={13} />
       <span>{lensLabel}</span>
+    </button>
+  {/if}
+
+  {#if readAloud.availableOnPlatform && craftLenses.activeDocIsProse && !chapterFlow.open}
+    <button
+      type="button"
+      class="fpill"
+      class:active={readAloud.visible}
+      data-testid="focus-read-aloud-btn"
+      onclick={() => {
+        if (readAloud.visible) readAloud.togglePlayPause();
+        else void readAloud.startFromEditor(false);
+      }}
+    >
+      <Icon name="volume" size={13} />
+      <span>{t('readAloud.action')}</span>
     </button>
   {/if}
 

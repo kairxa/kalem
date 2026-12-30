@@ -170,6 +170,7 @@ function openCodexRoom(): void {
 }
 
 export function dispatchRoom(room: Room, deps: RoomNavDeps): Promise<void> | void {
+  if (room !== 'write') deskDock.closeChapterFlowIfOpen();
   switch (room) {
     case 'write':
       return deps.showView('write');
@@ -202,7 +203,8 @@ export function hasAppModal(): boolean {
     ui.reportOpen ||
     !!ui.codexKindSheet ||
     !!ui.comicDialogClose ||
-    editorialModals.anyOpen
+    editorialModals.anyOpen ||
+    deskDock.hasSceneOpsModal()
   );
 }
 
@@ -223,6 +225,7 @@ export function hasOtherAppModal(): boolean {
     !!ui.codexKindSheet ||
     !!ui.comicDialogClose ||
     editorialModals.anyOpen ||
+    deskDock.hasSceneOpsModal() ||
     ui.hasViewModal
   );
 }
@@ -311,6 +314,12 @@ function dismissModalEscape(
     ui.comicDialogClose();
     return true;
   }
+  if (!e.defaultPrevented && deskDock.hasSceneOpsModal()) {
+    if (deskDock.dismissSceneOpsModal()) {
+      e.preventDefault();
+      return true;
+    }
+  }
   if (ui.settingsOpen && !hasNonSettingsModal()) {
     if (!e.defaultPrevented) {
       e.preventDefault();
@@ -322,7 +331,7 @@ function dismissModalEscape(
 }
 
 export function canOpenSceneFind(): boolean {
-  return !!project.info && ui.view === 'write' && !!editorSession.activeId && !ui.comicFullMode;
+  return !!project.info && ui.view === 'write' && !!editorSession.activeId && !ui.comicFullMode && !deskDock.isChapterFlowOpen();
 }
 
 export function openSceneFind(replace = false): void {
@@ -413,6 +422,18 @@ export function handleEscapeKey(
     return;
   }
   if (dismissFocusPopovers(e, opts.giveKeysToView)) return;
+  if (deskDock.closeCuttingsIfActive()) {
+    e.preventDefault();
+    return;
+  }
+  if (deskDock.stopReadAloudIfVisible()) {
+    e.preventDefault();
+    return;
+  }
+  if (deskDock.closeChapterFlowIfOpen()) {
+    e.preventDefault();
+    return;
+  }
   if (ui.view === 'write' && deskDock.clearActiveLens()) {
     e.preventDefault();
     return;

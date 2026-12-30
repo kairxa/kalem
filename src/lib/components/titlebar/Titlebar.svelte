@@ -6,13 +6,17 @@
   import { editorSession, SAVE_HINT } from '../../stores/editorSession.svelte';
   import { binder } from '../../stores/binder.svelte';
   import { board } from '../../stores/board.svelte';
+  import { chapterFlow } from '../../stores/chapterFlow.svelte';
   import { collections } from '../../stores/collections.svelte';
   import { craftLenses } from '../../stores/craftLenses.svelte';
+  import { cuttings } from '../../stores/cuttings.svelte';
   import { editorialModals } from '../../stores/editorialModals.svelte';
   import { history } from '../../stores/history.svelte';
   import { deskRoom, hasWideMargin, wideHeader } from '../../stores/media.svelte';
   import { project } from '../../stores/project.svelte';
+  import { readAloud } from '../../stores/readAloud.svelte';
   import { sceneFind } from '../../stores/sceneFind.svelte';
+  import { sceneOps } from '../../stores/sceneOps.svelte';
   import { confirmAndExportBackup } from '../../stores/projectBackup';
   import { clip, research } from '../../stores/research.svelte';
   import { revision } from '../../stores/revision.svelte';
@@ -44,7 +48,9 @@
     closeSettings?: (target: HTMLElement) => Promise<void>;
   } = $props();
 
-  const formatShown = $derived(!!project.info && ui.view === 'write' && !!editorSession.activeId && !ui.focus);
+  const formatShown = $derived(
+    !!project.info && ui.view === 'write' && !!editorSession.activeId && !ui.focus && !chapterFlow.open,
+  );
   const compactBar = $derived(!!project.info && !ui.focus && !wideHeader.matches && !isMobileOs());
   const sceneAt = $derived(formatShown && (!hasWideMargin() || deskRoom.tight) && editorSession.activeId ? binder.find(editorSession.activeId) : null);
   const revInBar = $derived(sceneAt?.node.kind === 'doc');
@@ -82,73 +88,97 @@
     onhelp?.();
   }
 
+  function writeToolItems(prefix: 'project' | 'titlebar-more'): MenuItem[] {
+    const out: MenuItem[] = [];
+    if (ui.view === 'write' && editorSession.activeId && !ui.comicFullMode && !chapterFlow.open) {
+      out.push({
+        id: 'scene-find',
+        label: t('sceneFind.label'),
+        testid: `${prefix}-scene-find`,
+        run: () => sceneFind.openBar({ replace: false }),
+      });
+      if (craftLenses.activeDocIsProse) {
+        out.push({
+          id: 'reread-lenses',
+          label: t('lenses.title'),
+          testid: prefix === 'project' ? 'project-reread-lenses' : 'titlebar-more-reread',
+          run: () => {
+            ui.veilPopoverOpen = false;
+            ui.sprintPopoverOpen = false;
+            ui.lensPopoverOpen = true;
+          },
+        });
+      }
+      const activeHit = binder.find(editorSession.activeId);
+      const isLiveProseScene = Boolean(
+        activeHit &&
+          !activeHit.inTrash &&
+          activeHit.node.kind === 'doc' &&
+          (!activeHit.node.doc_type || activeHit.node.doc_type === 'prose'),
+      );
+      if (isLiveProseScene) {
+        out.push({
+          id: 'split-scene',
+          label: t('sceneOps.splitCommand'),
+          testid: `${prefix}-split-scene`,
+          run: () => sceneOps.openSplitModal(),
+        });
+        if (!isMobileOs()) {
+          out.push({
+            id: 'read-aloud',
+            label: t('readAloud.action'),
+            testid: `${prefix}-read-aloud`,
+            run: () => void readAloud.startFromEditor(false),
+          });
+        }
+      }
+    }
+    if (binder.tree) {
+      out.push(
+        {
+          id: 'cuttings',
+          label: t('cuttings.title'),
+          testid: `${prefix}-cuttings`,
+          run: () => {
+            if (ui.view !== 'write') ui.view = 'write';
+            cuttings.toggle();
+          },
+        },
+        {
+          id: 'chapter-flow',
+          label: t('chapterFlow.action'),
+          testid: `${prefix}-chapter-flow`,
+          run: () => {
+            if (ui.view !== 'write') ui.view = 'write';
+            void chapterFlow.openForActiveScene();
+          },
+        },
+      );
+    }
+    return out;
+  }
+
+  function openWebCopyFromTitlebar(): void {
+    const hit = editorSession.activeId ? binder.find(editorSession.activeId) : null;
+    const isLiveProse =
+      !!hit && !hit.inTrash && hit.node.kind === 'doc' && hit.node.doc_type !== 'comic' && hit.node.doc_type !== 'vn';
+    editorialModals.openWebCopy(
+      isLiveProse && editorSession.activeId
+        ? { kind: 'scene', id: editorSession.activeId }
+        : { kind: 'folder', id: binder.tree!.manuscript.id },
+    );
+  }
+
   const projectMenuItems = (): MenuItem[] => [
     ...(onswitcher && !isMobileOs()
-      ? [
-          {
-            id: 'switcher',
-            label: t('switcher.menu'),
-            testid: 'project-switcher',
-            run: () => onswitcher(),
-          },
-        ]
+      ? [{ id: 'switcher', label: t('switcher.menu'), testid: 'project-switcher', run: () => onswitcher() }]
       : []),
-    ...(ui.view === 'write' && editorSession.activeId && !ui.comicFullMode
-      ? [
-          {
-            id: 'scene-find',
-            label: t('sceneFind.label'),
-            testid: 'project-scene-find',
-            run: () => sceneFind.openBar({ replace: false }),
-          },
-          ...(craftLenses.activeDocIsProse
-            ? [
-                {
-                  id: 'reread-lenses',
-                  label: t('lenses.title'),
-                  testid: 'project-reread-lenses',
-                  run: () => {
-                    ui.veilPopoverOpen = false;
-                    ui.sprintPopoverOpen = false;
-                    ui.lensPopoverOpen = true;
-                  },
-                },
-              ]
-            : []),
-        ]
-      : []),
+    ...writeToolItems('project'),
     ...(!isMobileOs()
-      ? [
-          {
-            id: 'docx-review',
-            label: t('docxReview.menu'),
-            testid: 'project-docx-review',
-            run: () => editorialModals.openDocxReview(),
-          },
-        ]
+      ? [{ id: 'docx-review', label: t('docxReview.menu'), testid: 'project-docx-review', run: () => editorialModals.openDocxReview() }]
       : []),
     ...(binder.tree
-      ? [
-          {
-            id: 'web-copy',
-            label: t('webCopy.menu'),
-            testid: 'project-web-copy',
-            run: () => {
-              const hit = editorSession.activeId ? binder.find(editorSession.activeId) : null;
-              const isLiveProse =
-                !!hit &&
-                !hit.inTrash &&
-                hit.node.kind === 'doc' &&
-                hit.node.doc_type !== 'comic' &&
-                hit.node.doc_type !== 'vn';
-              editorialModals.openWebCopy(
-                isLiveProse && editorSession.activeId
-                  ? { kind: 'scene', id: editorSession.activeId }
-                  : { kind: 'folder', id: binder.tree!.manuscript.id },
-              );
-            },
-          },
-        ]
+      ? [{ id: 'web-copy', label: t('webCopy.menu'), testid: 'project-web-copy', run: openWebCopyFromTitlebar }]
       : []),
     {
       id: 'backup-save',
@@ -157,12 +187,7 @@
       disabled: project.busy,
       run: () => confirmAndExportBackup(() => project.exportBackup()),
     },
-    {
-      id: 'close',
-      label: t('project.close'),
-      testid: 'project-close',
-      run: () => void project.close(),
-    },
+    { id: 'close', label: t('project.close'), testid: 'project-close', run: () => void project.close() },
   ];
 
   const moreMenuItems = (): MenuItem[] => {
@@ -184,60 +209,19 @@
           id: 'publish',
           label: publishHooks.titlebarLabel ?? publishHooks.settingsLabel ?? 'Publish',
           testid: 'titlebar-more-publish',
-          run: () => {
-            publishHooks.openSheet();
-          },
+          run: () => publishHooks.openSheet(),
         });
       }
-      items.push({
-        id: 'compile',
-        label: t('compile.open'),
-        testid: 'titlebar-more-compile',
-        run: () => oncompile?.(),
-      });
+      items.push({ id: 'compile', label: t('compile.open'), testid: 'titlebar-more-compile', run: () => oncompile?.() });
     }
     if (project.info && onswitcher && !isMobileOs()) {
-      items.push({
-        id: 'switcher',
-        label: t('switcher.menu'),
-        testid: 'titlebar-more-switcher',
-        run: () => onswitcher(),
-      });
-    }
-    if (project.info && ui.view === 'write' && editorSession.activeId && !ui.comicFullMode) {
-      items.push({
-        id: 'scene-find',
-        label: t('sceneFind.label'),
-        testid: 'titlebar-more-scene-find',
-        run: () => sceneFind.openBar({ replace: false }),
-      });
-      if (craftLenses.activeDocIsProse) {
-        items.push({
-          id: 'reread-lenses',
-          label: t('lenses.title'),
-          testid: 'titlebar-more-reread',
-          run: () => {
-            ui.veilPopoverOpen = false;
-            ui.sprintPopoverOpen = false;
-            ui.lensPopoverOpen = true;
-          },
-        });
-      }
+      items.push({ id: 'switcher', label: t('switcher.menu'), testid: 'titlebar-more-switcher', run: () => onswitcher() });
     }
     if (project.info) {
-      items.push({
-        id: 'focus',
-        label: t('focus.label'),
-        testid: 'titlebar-more-focus',
-        run: () => onfocus?.(),
-      });
+      items.push(...writeToolItems('titlebar-more'));
+      items.push({ id: 'focus', label: t('focus.label'), testid: 'titlebar-more-focus', run: () => onfocus?.() });
     }
-    items.push({
-      id: 'help',
-      label: t('help.open'),
-      testid: 'titlebar-more-help',
-      run: () => onhelp?.(),
-    });
+    items.push({ id: 'help', label: t('help.open'), testid: 'titlebar-more-help', run: () => onhelp?.() });
     return items;
   };
 
@@ -257,6 +241,7 @@
       ui.reportOpen ||
       !!ui.codexKindSheet ||
       editorialModals.anyOpen ||
+      sceneOps.hasModal ||
       ui.hasViewModal,
   );
   const modal = $derived(ui.settingsOpen || otherModal);

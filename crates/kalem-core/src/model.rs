@@ -1,11 +1,13 @@
 mod codex;
 mod editorial;
 mod output;
+mod scene_ops;
 mod storyboard;
 
 pub use codex::*;
 pub use editorial::*;
 pub use output::*;
+pub use scene_ops::*;
 pub use storyboard::*;
 
 use std::collections::BTreeMap;
@@ -564,6 +566,8 @@ pub enum CheckpointReason {
     BeforeResearchRemove,
     BeforeApply,
     BeforeSync,
+    SceneSplit,
+    SceneMerge,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

@@ -5,13 +5,17 @@ use roxmltree::{Document, Node};
 use serde_json::Value as JsonValue;
 
 use super::rtf::{self, Comment, Picture};
+use super::scrivener_extra::{
+    CustomFieldMap, extract_doc_custom_meta, ink_name, parse_collections,
+    parse_custom_metadata_settings, parse_rgb_ink, parse_targets, read_snapshots,
+};
 use super::{
     Item, Plan, Progress, Research, asset_image, clean_ext, plain_segment, read_capped,
     through_link,
 };
 use crate::assets::MAX_INPUT;
 use crate::fs::{ProjectFs, io_err};
-use crate::model::{ImportIssueKind, ImportStage};
+use crate::model::{ImportIssueKind, ImportStage, Ink};
 use crate::project::format::{DEFAULT_LABELS, DEFAULT_STATUSES, Front, TagEntry};
 use crate::{Error, Result};
 
@@ -22,7 +26,7 @@ pub const MAX_RTF: u64 = 50 * 1024 * 1024;
 const MAX_XML_DEPTH: usize = 256;
 const MAX_BINDER_DEPTH: usize = 256;
 
-fn check_xml_depth(text: &str, max_depth: usize) -> bool {
+pub(super) fn check_xml_depth(text: &str, max_depth: usize) -> bool {
     let b = text.as_bytes();
     let mut i = 0usize;
     let mut depth = 0usize;
@@ -169,14 +173,12 @@ pub fn read(fs: &dyn ProjectFs, source: &Path, scrivx: &Path, progress: Progress
         fs,
         data: source.join("Files").join("Data"),
         plan: Plan::default(),
-        labels: tags(
-            child(root, "LabelSettings").and_then(|n| child(n, "Labels")),
-            "Label",
-        ),
+        labels: label_tags(child(root, "LabelSettings").and_then(|n| child(n, "Labels"))),
         statuses: tags(
             child(root, "StatusSettings").and_then(|n| child(n, "StatusItems")),
             "Status",
         ),
+        custom_fields: Vec::new(),
         keywords: HashMap::new(),
         used_labels: Vec::new(),
         used_statuses: Vec::new(),
@@ -188,6 +190,14 @@ pub fn read(fs: &dyn ProjectFs, source: &Path, scrivx: &Path, progress: Progress
             .count() as u32,
         progress,
     };
+    let (field_defs, field_maps) = parse_custom_metadata_settings(root, &mut cx.plan);
+    cx.plan.fields = field_defs;
+    cx.custom_fields = field_maps;
+    cx.plan.targets = parse_targets(root, &mut cx.plan);
+    cx.plan.collections = parse_collections(root, &mut cx.plan);
+    let (cuttings, snapshots_found) = read_snapshots(fs, source);
+    cx.plan.cuttings = cuttings;
+    cx.plan.snapshots_found = snapshots_found;
     if let Some(k) = child(root, "Keywords") {
         for n in k.descendants().filter(|n| n.has_tag_name("Keyword")) {
             if let (Some(id), Some(t)) = (n.attribute("ID"), child(n, "Title")) {
@@ -195,7 +205,7 @@ pub fn read(fs: &dyn ProjectFs, source: &Path, scrivx: &Path, progress: Progress
             }
         }
     }
-    unsupported(&mut cx, root, source);
+    unsupported(&mut cx, root);
     (cx.progress)(ImportStage::Reading, 0, cx.total);
     let mut others = Vec::new();
     for item in children(binder, "BinderItem") {
@@ -231,7 +241,7 @@ pub fn read(fs: &dyn ProjectFs, source: &Path, scrivx: &Path, progress: Progress
     if cx.has_tables {
         cx.plan.issue(ImportIssueKind::Unsupported, "tables", None);
     }
-    let labels = merge(DEFAULT_LABELS, &cx.used_labels, &cx.labels, label_id);
+    let labels = merge_labels(DEFAULT_LABELS, &cx.used_labels, &cx.labels);
     let statuses = merge(DEFAULT_STATUSES, &cx.used_statuses, &cx.statuses, status_id);
     cx.plan.labels = Some(labels);
     cx.plan.statuses = Some(statuses);
@@ -242,8 +252,9 @@ struct Cx<'a, 'p> {
     fs: &'a dyn ProjectFs,
     data: PathBuf,
     plan: Plan,
-    labels: Vec<(String, String)>,
+    labels: Vec<(String, String, Option<Ink>)>,
     statuses: Vec<(String, String)>,
+    custom_fields: Vec<CustomFieldMap>,
     keywords: HashMap<String, String>,
     used_labels: Vec<String>,
     used_statuses: Vec<String>,
@@ -313,8 +324,9 @@ impl Cx<'_, '_> {
             .unwrap_or_default();
         let kids = self.items(node, depth + 1)?;
         let compile_off = front.extra.get("compile") == Some(&JsonValue::Bool(false));
+        let uuid_opt = (!uuid.is_empty()).then(|| uuid.to_string());
         if kids.is_empty() && kind == "Text" {
-            return Ok(Some(Item::doc(&title, front, body)));
+            return Ok(Some(Item::doc_with_uuid(&title, front, body, uuid_opt)));
         }
         if body.trim().is_empty() {
             return Ok(Some(Item::folder(&title, front, kids)));
@@ -327,7 +339,7 @@ impl Cx<'_, '_> {
                 .extra
                 .insert("compile".into(), JsonValue::Bool(false));
         }
-        let mut all = vec![Item::doc(&title, front, body)];
+        let mut all = vec![Item::doc_with_uuid(&title, front, body, uuid_opt)];
         all.extend(kids);
         Ok(Some(Item::folder(&title, folder, all)))
     }
@@ -389,13 +401,18 @@ impl Cx<'_, '_> {
         let meta = child(node, "MetaData");
         let get = |name: &str| meta.and_then(|m| child(m, name)).map(text_of);
         if let Some(t) = get("LabelID")
-            .and_then(|id| lookup(&self.labels, &id))
+            .and_then(|id| lookup_label(&self.labels, &id))
             .and_then(|title| label_id(&title).map(|id| (id, title)))
         {
             if !self.used_labels.contains(&t.1) {
                 self.used_labels.push(t.1);
             }
             f.label = Some(t.0);
+        }
+        if let Some(meta_node) = meta
+            && !self.custom_fields.is_empty()
+        {
+            extract_doc_custom_meta(meta_node, &self.custom_fields, &mut f.meta);
         }
         if let Some(t) = get("StatusID")
             .and_then(|id| lookup(&self.statuses, &id))
@@ -589,46 +606,14 @@ impl Cx<'_, '_> {
     }
 }
 
-fn unsupported(cx: &mut Cx, root: Node, source: &Path) {
-    let mut found = Vec::new();
-    if child(root, "CustomMetaDataSettings").is_some_and(|n| n.children().any(|c| c.is_element())) {
-        found.push("custom_metadata");
-    }
-    if child(root, "ProjectTargets").is_some_and(|n| {
-        n.descendants()
-            .filter(|d| d.is_text())
-            .filter_map(|d| d.text())
-            .any(|t| t.trim().parse::<f64>().is_ok_and(|v| v > 0.0))
-    }) {
-        found.push("project_targets");
-    }
-    if child(root, "Collections").is_some_and(|n| {
-        children(n, "Collection").any(|c| {
-            !matches!(
-                c.attribute("Type").unwrap_or(""),
-                "Binder" | "SearchResults" | "Search Results"
-            )
-        })
-    }) {
-        found.push("collections");
-    }
-    if !through_link(cx.fs, source, &["Snapshots"])
-        && cx
-            .fs
-            .list(&source.join("Snapshots"))
-            .is_ok_and(|l| !l.is_empty())
-    {
-        found.push("snapshots");
-    }
+fn unsupported(cx: &mut Cx, root: Node) {
     let bookmarks = root.descendants().any(|n| {
         (n.has_tag_name("ProjectBookmarks") || n.has_tag_name("Bookmarks"))
             && n.children().any(|c| c.is_element())
     });
     if bookmarks {
-        found.push("bookmarks");
-    }
-    for f in found {
-        cx.plan.issue(ImportIssueKind::Unsupported, f, None);
+        cx.plan
+            .issue(ImportIssueKind::Unsupported, "bookmarks", None);
     }
 }
 
@@ -639,15 +624,18 @@ fn error_text(e: &Error) -> String {
     }
 }
 
-fn child<'a, 'i>(n: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
+pub(super) fn child<'a, 'i>(n: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
     n.children().find(|c| c.has_tag_name(name))
 }
 
-fn children<'a, 'i>(n: Node<'a, 'i>, name: &'static str) -> impl Iterator<Item = Node<'a, 'i>> {
+pub(super) fn children<'a, 'i>(
+    n: Node<'a, 'i>,
+    name: &'static str,
+) -> impl Iterator<Item = Node<'a, 'i>> {
     n.children().filter(move |c| c.has_tag_name(name))
 }
 
-fn text_of(n: Node) -> String {
+pub(super) fn text_of(n: Node) -> String {
     n.descendants()
         .filter(|d| d.is_text())
         .filter_map(|d| d.text())
@@ -659,6 +647,30 @@ fn text_of(n: Node) -> String {
 fn title_of(n: Node) -> String {
     let t = child(n, "Title").map(text_of).unwrap_or_default();
     if t.is_empty() { "Untitled".into() } else { t }
+}
+
+fn label_tags(list: Option<Node>) -> Vec<(String, String, Option<Ink>)> {
+    list.map(|l| {
+        children(l, "Label")
+            .filter_map(|n| {
+                Some((
+                    n.attribute("ID")?.to_string(),
+                    text_of(n),
+                    n.attribute("Color").and_then(parse_rgb_ink),
+                ))
+            })
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
+fn lookup_label(list: &[(String, String, Option<Ink>)], id: &str) -> Option<String> {
+    if id == "-1" {
+        return None;
+    }
+    list.iter()
+        .find(|(i, _, _)| i == id)
+        .map(|(_, t, _)| t.clone())
 }
 
 fn tags(list: Option<Node>, name: &'static str) -> Vec<(String, String)> {
@@ -705,6 +717,54 @@ pub fn status_id(title: &str) -> Option<String> {
         other => other,
     };
     Some(id.to_string())
+}
+
+fn merge_labels(
+    defaults: &[&str],
+    used: &[String],
+    defined: &[(String, String, Option<Ink>)],
+) -> Vec<TagEntry> {
+    let mut color_by_id: HashMap<String, Ink> = HashMap::new();
+    for (_, title, color) in defined {
+        if let (Some(id), Some(ink)) = (label_id(title), *color) {
+            color_by_id.entry(id).or_insert(ink);
+        }
+    }
+    let mut out: Vec<TagEntry> = defaults
+        .iter()
+        .map(|d| {
+            if let Some(ink) = color_by_id.get(*d) {
+                TagEntry::Def {
+                    id: (*d).to_string(),
+                    name: None,
+                    color: Some(ink_name(*ink).to_owned()),
+                    extra: Default::default(),
+                }
+            } else {
+                TagEntry::Id((*d).to_string())
+            }
+        })
+        .collect();
+    let mut ids: Vec<String> = defaults.iter().map(|d| d.to_string()).collect();
+    for (_, title, color) in defined {
+        if !used.contains(title) {
+            continue;
+        }
+        let Some(id) = label_id(title) else {
+            continue;
+        };
+        if ids.contains(&id) {
+            continue;
+        }
+        ids.push(id.clone());
+        out.push(TagEntry::Def {
+            id,
+            name: Some(title.clone()),
+            color: color.map(|c| ink_name(c).to_owned()),
+            extra: Default::default(),
+        });
+    }
+    out
 }
 
 fn merge(

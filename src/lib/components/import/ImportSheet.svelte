@@ -65,9 +65,18 @@
   });
 
   function itemText(issue: { kind: string; item: string }): string {
+    if (issue.item === 'snapshots_capped') return t('import.snapshotsCappedItem');
     if (issue.kind !== 'unsupported') return issue.item;
     const key = `import.feature.${issue.item}`;
     return key in messages.en ? t(key as MessageKey) : issue.item;
+  }
+  function detailText(issue: { item: string; detail: string | null }): string | null {
+    if (!issue.detail) return null;
+    if (issue.item === 'snapshots_capped') {
+      const [written, total] = issue.detail.split('/');
+      if (written && total) return t('import.snapshotsCappedDetail', { written, total });
+    }
+    return issue.detail;
   }
   const progressText = $derived.by(() => {
     const p = importer.progress;
@@ -212,7 +221,7 @@
                       {#each group.issues as issue, i (i)}
                         <li class="issue" data-testid="import-issue" data-kind={issue.kind}>
                           <span class="item">{itemText(issue)}</span>
-                          {#if issue.detail}<span class="detail">{issue.detail}</span>{/if}
+                          {#if detailText(issue)}<span class="detail">{detailText(issue)}</span>{/if}
                         </li>
                       {/each}
                     </ul>

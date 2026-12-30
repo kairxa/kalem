@@ -35,6 +35,7 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 - Word targets for the project and the session. Words or characters, and "session" means since opening or since midnight.
 - Focus mode, Focus Veil (line, paragraph, or full), Typewriter scrolling, quiet Writing sprints, and Quote Card PNG export.
 - Quick Switcher (`Ctrl+P` / `Ctrl+Shift+P`), Binder/Outliner batch editing, and Android `.zip` project backup.
+- **Split & Merge scenes, Cuttings drawer, Chapter Flow, and desktop offline Read-Aloud:** atomic footnote-safe Split at cursor & Merge scenes with History checkpoints (when History is on) and 8-second Undo; plain-Markdown `cuttings/` drawer (separate from scene History, synced via Kalem Sync); read-only continuous Chapter Flow overlay; desktop-only local-voice Read-Aloud with pause-on-edit.
 - IME-safe editing: decorations wait while text is being composed.
 
 ### The Write view's margin
@@ -85,7 +86,7 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 - Pictures come through in all five formats.
 
 ### Import
-- Scrivener 3 projects (Mac and Windows): the binder, text (RTF), synopses, notes, labels, status, keywords, and pictures.
+- Scrivener 3 projects (Mac and Windows): the binder, text (RTF), synopses, notes, labels (with RGB→Ink colours), status, keywords, project & session targets, arbitrary collections, custom metadata fields, bounded snapshots (as Cuttings versions), and pictures.
 - Word documents (`.docx`): chapters split on Heading 1, formatting, footnotes/endnotes, images, tracked changes as Suggestions, and open comments as margin notes.
 - A folder of Markdown files, such as an Obsidian vault.
 - Import always makes a new project and never touches the source. A report of what came across is shown and saved in the project.
@@ -239,7 +240,7 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
   - themes per project;
   - themeable fonts and layout;
   - more Glass variants.
-- **Import:** Scrivener 2, and Scrivener's custom metadata, collections, snapshots, and targets.
+- **Import:** Scrivener 2, and Scrivener's saved-search collections and document bookmarks.
 - **Revision mode:**
   - revision notes in the margin;
   - colouring deletions;
@@ -308,7 +309,7 @@ Everything agreed for Kalem so far, grouped by where it stands. The requirements
 
 ## Left out
 
-- Scrivenings, split editor.
+- Editable Scrivenings, split editor (Chapter Flow is read-only).
 - Dictation, linguistic focus.
 - Deadline-based targets, text statistics, automatic zip backups (history covers most of this).
 - Scapple integration.

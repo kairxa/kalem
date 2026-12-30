@@ -99,7 +99,9 @@ impl Inner {
         let collections_path = root.join(collections::COLLECTIONS_FILE);
         let style_path = root.join(STYLE_FILE);
         let assets_dir = root.join(crate::assets::ASSETS_DIR);
+        let cuttings_dir = root.join(crate::cuttings::CUTTINGS_DIR);
         let is_asset = |p: &PathBuf| p.starts_with(&assets_dir);
+        let is_cutting = |p: &PathBuf| p.starts_with(&cuttings_dir);
         let mut reloaded = false;
         if relevant.iter().any(|p| **p == config_path) {
             match self.reload_config() {
@@ -111,7 +113,11 @@ impl Inner {
             }
         }
         if relevant.iter().any(|p| {
-            **p != config_path && **p != collections_path && **p != style_path && !is_asset(p)
+            **p != config_path
+                && **p != collections_path
+                && **p != style_path
+                && !is_asset(p)
+                && !is_cutting(p)
         }) {
             events.extend(self.rescan_and_diff());
         }
@@ -138,6 +144,9 @@ impl Inner {
         }
         if relevant.iter().any(|p| **p == style_path) {
             events.push(CoreEvent::Style);
+        }
+        if relevant.iter().any(|p| is_cutting(p)) {
+            events.push(CoreEvent::Cuttings);
         }
         if relevant.iter().any(|p| **p == collections_path) {
             let shown = self.collections_list();

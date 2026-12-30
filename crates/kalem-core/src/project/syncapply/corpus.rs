@@ -47,6 +47,7 @@ const ROWS: &[Row] = &[
     Row { path: "manuscript/kedatangan/_folder.yaml", bytes: KEDATANGAN_FOLDER, scope: true, id: Some("c2m9v4pa"), ident: Id("c2m9v4pa") },
     Row { path: "manuscript/_folder.yaml", bytes: MANUSCRIPT_FOLDER, scope: true, id: Some("mnscrpt1"), ident: Id("mnscrpt1") },
     Row { path: "kalem.yaml", bytes: KALEM_YAML, scope: false, id: None, ident: Out },
+    Row { path: "cuttings/cut_a1b2c3d4.md", bytes: b"---\nid: cut_a1b2c3d4\nkind: cutting\ntitle: Alternate opening\ncreated_at: \"2026-12-30T00:00:00Z\"\n---\nA cut paragraph.\n", scope: false, id: Some("cut_a1b2c3d4"), ident: Out },
     Row { path: "manuscript/id/plain.md", bytes: SCENE, scope: true, id: Some("k7f3q2xd"), ident: Id("k7f3q2xd") },
     Row { path: "manuscript/id/quoted.md", bytes: b"---\nid: \"k7f3q2xd\"\n---\nBody.\n", scope: true, id: Some("k7f3q2xd"), ident: Id("k7f3q2xd") },
     Row { path: "manuscript/id/squoted.md", bytes: b"---\nid: 'k7f3q2xd'\n---\nBody.\n", scope: true, id: Some("k7f3q2xd"), ident: Id("k7f3q2xd") },

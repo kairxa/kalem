@@ -398,6 +398,12 @@ pub struct ImportReport {
     pub images: u32,
     pub trashed: u32,
     pub research_files: u32,
+    #[serde(default)]
+    pub collections: u32,
+    #[serde(default)]
+    pub custom_fields: u32,
+    #[serde(default)]
+    pub snapshots: u32,
     pub issues: Vec<ImportIssue>,
     pub saved_to: String,
 }

@@ -28,6 +28,8 @@ const CHECKPOINT_REASONS: Record<string, Parameters<typeof t>[0]> = {
   before_research_remove: 'history.reason.before_research_remove',
   before_apply: 'history.reason.before_apply',
   before_sync: 'history.reason.before_sync',
+  scene_split: 'history.reason.scene_split',
+  scene_merge: 'history.reason.scene_merge',
 };
 
 export function onlineEntryLabel(entry: { title?: string | null; reason?: string | null }): string {

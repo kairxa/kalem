@@ -931,6 +931,8 @@ impl Shared {
         self.emit_codex();
         if progress.info.path == crate::style::STYLE_FILE {
             self.emit(crate::watch::CoreEvent::Style);
+        } else if progress.info.path.starts_with("cuttings/") {
+            self.emit(crate::watch::CoreEvent::Cuttings);
         }
         if progress.info.kind == ConflictFileKind::Sketch {
             self.emit_sketch_conflict_resolved(

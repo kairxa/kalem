@@ -6,6 +6,10 @@ use unicode_normalization::UnicodeNormalization;
 
 use super::zip_check::{MAX_PATH_DEPTH, MAX_PATH_LEN, MAX_SINGLE_FILE_BYTES, MAX_YAML_BYTES};
 use crate::codex::{self, kinds};
+use crate::cuttings::{
+    CUTTINGS_DIR, CuttingKind, MAX_CUTTING_FILE_BYTES, MAX_CUTTINGS_HARD, MAX_CUTTINGS_HARD_BYTES,
+    is_valid_cutting_filename, parse_cutting_file,
+};
 use crate::model::CodexKind;
 use crate::project::collections::COLLECTIONS_FILE;
 use crate::project::format::{
@@ -104,9 +108,16 @@ pub fn is_yaml_capped_path(rel: &str) -> bool {
     ) || name == FOLDER_FILE
 }
 
+pub fn is_cutting_rel(rel: &str) -> bool {
+    rel.strip_prefix(&format!("{CUTTINGS_DIR}/"))
+        .is_some_and(|rest| !rest.contains('/') && is_valid_cutting_filename(rest).is_some())
+}
+
 pub fn entry_size_limit(rel: &str) -> u64 {
     if rel == STYLE_FILE {
         MAX_STYLE_BYTES
+    } else if is_cutting_rel(rel) {
+        MAX_CUTTING_FILE_BYTES
     } else if is_yaml_capped_path(rel) {
         MAX_YAML_BYTES
     } else {
@@ -163,7 +174,14 @@ pub fn is_allowed_project_path(rel: &str, is_dir: bool) -> bool {
         if is_dir {
             return matches!(
                 name,
-                MANUSCRIPT | TRASH | KALEM_DIR | "codex" | "research" | "_assets" | "templates"
+                MANUSCRIPT
+                    | TRASH
+                    | KALEM_DIR
+                    | CUTTINGS_DIR
+                    | "codex"
+                    | "research"
+                    | "_assets"
+                    | "templates"
             );
         }
         return matches!(
@@ -173,6 +191,7 @@ pub fn is_allowed_project_path(rel: &str, is_dir: bool) -> bool {
     }
     match segs[0] {
         MANUSCRIPT | TRASH | "codex" | "research" | "_assets" | "templates" => true,
+        CUTTINGS_DIR => segs.len() == 2 && !is_dir && is_valid_cutting_filename(segs[1]).is_some(),
         KALEM_DIR => is_allowed_kalem_path(&segs[1..], is_dir),
         _ => false,
     }
@@ -311,8 +330,31 @@ pub fn validate_project_contents(
 
     let reserved = collect_reserved_ids(&config, all_planned_paths);
     let mut seen_ids: HashSet<String> = HashSet::new();
+    let mut cutting_counts: (usize, u64) = (0, 0);
+    let mut scrivener_counts: (usize, u64) = (0, 0);
 
     for (rel, bytes) in files {
+        if is_cutting_rel(rel) {
+            if bytes.len() as u64 > MAX_CUTTING_FILE_BYTES {
+                return Err(Error::BackupTooLarge);
+            }
+            let name = rel.strip_prefix(&format!("{CUTTINGS_DIR}/")).unwrap_or(rel);
+            let stem = name.strip_suffix(".md").unwrap_or(name);
+            let detail = parse_cutting_file(stem, bytes).map_err(|message| Error::Format {
+                path: rel.into(),
+                message,
+            })?;
+            let (cnt, total) = match detail.item.kind {
+                CuttingKind::Cutting => &mut cutting_counts,
+                CuttingKind::ScrivenerVersion => &mut scrivener_counts,
+            };
+            *cnt += 1;
+            *total = total.saturating_add(bytes.len() as u64);
+            if *cnt > MAX_CUTTINGS_HARD || *total > MAX_CUTTINGS_HARD_BYTES {
+                return Err(Error::BackupTooLarge);
+            }
+            continue;
+        }
         validate_single_file(rel, bytes, &reserved, &mut seen_ids)?;
     }
     Ok((config, seen_ids))

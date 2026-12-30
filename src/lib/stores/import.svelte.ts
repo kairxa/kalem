@@ -32,11 +32,17 @@ export function titleFrom(path: string): string {
   return name.replace(/\.(scriv|docx)$/i, '');
 }
 
-export function countsText(r: Pick<ImportReport, 'docs' | 'folders' | 'images' | 'trashed'>): string {
+export function countsText(
+  r: Pick<ImportReport, 'docs' | 'folders' | 'images' | 'trashed'> &
+    Partial<Pick<ImportReport, 'collections' | 'custom_fields' | 'snapshots'>>,
+): string {
   const part = (n: number, one: MessageKey, many: MessageKey) => (n === 1 ? t(one) : t(many, { n }));
   const parts = [part(r.docs, 'import.count.scenes1', 'import.count.scenes')];
   if (r.folders) parts.push(part(r.folders, 'import.count.folders1', 'import.count.folders'));
   if (r.images) parts.push(part(r.images, 'import.count.images1', 'import.count.images'));
+  if (r.collections) parts.push(part(r.collections, 'import.count.collections1', 'import.count.collections'));
+  if (r.custom_fields) parts.push(part(r.custom_fields, 'import.count.fields1', 'import.count.fields'));
+  if (r.snapshots) parts.push(part(r.snapshots, 'import.count.snapshots1', 'import.count.snapshots'));
   if (r.trashed) parts.push(t('import.count.trashed', { n: r.trashed }));
   return parts.join(' · ');
 }

@@ -802,6 +802,7 @@ impl Shared {
         }
         if whole_project {
             self.emit(crate::watch::CoreEvent::Style);
+            self.emit(crate::watch::CoreEvent::Cuttings);
         }
     }
 }

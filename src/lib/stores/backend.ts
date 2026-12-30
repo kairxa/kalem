@@ -23,6 +23,7 @@ import { codex } from './codex.svelte';
 import { collections } from './collections.svelte';
 import { conflicts } from './conflicts.svelte';
 import { craftLenses } from './craftLenses.svelte';
+import { cuttings } from './cuttings.svelte';
 import { history } from './history.svelte';
 import { keepBeside } from './keepBeside.svelte';
 import { editorSession } from './editorSession.svelte';
@@ -126,6 +127,7 @@ export async function connectBackend(): Promise<() => void> {
     offs.push(await onProjectReloaded((s) => {
       project.reload(s);
       keepBeside.bumpReload();
+      if (cuttings.open) void cuttings.refresh();
     }));
     offs.push(await onCollectionsChanged((list) => collections.replace(list)));
     offs.push(

@@ -40,10 +40,19 @@ const AUTHOR_NOTE_KEYS = new Set(['author_note_before', 'author_note_after']);
 
 const isQuoteCardCmd = (cmd: string) => cmd === 'quote_card_save' || cmd === 'quote_card_share';
 
+const isBatch4Cmd = (cmd: string) =>
+  cmd === 'scene_split' ||
+  cmd === 'scenes_merge_preview' ||
+  cmd === 'scenes_merge' ||
+  cmd === 'scene_undo_last' ||
+  cmd === 'cuttings_list' ||
+  cmd.startsWith('cutting_');
+
 export function shouldRedactError(cmd: string): boolean {
   return (
     cmd.startsWith('sync_') ||
     isQuoteCardCmd(cmd) ||
+    isBatch4Cmd(cmd) ||
     cmd.startsWith('docx_review_') ||
     cmd === 'web_copy_render' ||
     cmd === 'compile_pdf_preview' ||
@@ -115,6 +124,39 @@ function redactBatch3Args(cmd: string, args: Record<string, unknown>): Record<st
   return args;
 }
 
+function redactCuttingItem(item: unknown): unknown {
+  if (!item || typeof item !== 'object') return item;
+  const rec = item as Record<string, unknown>;
+  return {
+    ...rec,
+    ...('title' in rec && rec.title != null ? { title: REDACTED } : {}),
+    ...('source_title' in rec && rec.source_title != null ? { source_title: REDACTED } : {}),
+    ...('preview' in rec && rec.preview != null ? { preview: REDACTED } : {}),
+  };
+}
+
+function redactFields(obj: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...obj };
+  for (const k of keys) {
+    if (k in next && next[k] != null) next[k] = REDACTED;
+  }
+  return next;
+}
+
+function redactBatch4Args(cmd: string, args: Record<string, unknown>): Record<string, unknown> {
+  if (cmd === 'scene_split' && 'newTitle' in args) return { ...args, newTitle: REDACTED };
+  if (cmd === 'cutting_rename' && 'title' in args) return { ...args, title: REDACTED };
+  if (cmd === 'cutting_create' && args.req && typeof args.req === 'object') {
+    return { ...args, req: redactFields(args.req as Record<string, unknown>, ['title', 'body', 'source_title']) };
+  }
+  if (cmd === 'cutting_restore' && args.detail && typeof args.detail === 'object') {
+    const detail = redactFields(args.detail as Record<string, unknown>, ['body']);
+    if ('item' in detail) detail.item = redactCuttingItem(detail.item);
+    return { ...args, detail };
+  }
+  return args;
+}
+
 export function redactArgs(
   cmd: string,
   args?: Record<string, unknown>,
@@ -123,7 +165,8 @@ export function redactArgs(
   if (isQuoteCardCmd(cmd)) return redactQuoteCard(args);
   let out = 'key' in args ? { ...args, key: REDACTED } : args;
   if (cmd.startsWith('sync_')) out = redactSyncArgs(out, cmd);
-  return redactBatch3Args(cmd, out);
+  out = redactBatch3Args(cmd, out);
+  return redactBatch4Args(cmd, out);
 }
 
 function redactConflict(conflict: ConflictInfo): ConflictInfo {
@@ -188,6 +231,64 @@ function scrubAuthorNotes(value: unknown): unknown {
   return changed ? out : value;
 }
 
+function redactPathList(value: unknown): unknown {
+  return Array.isArray(value) ? value.map(() => REDACTED) : value;
+}
+
+function redactBatch4Result(cmd: string, result: Record<string, unknown>): unknown | null {
+  if (cmd === 'scene_split') {
+    const newNode =
+      result.new_node && typeof result.new_node === 'object'
+        ? { ...(result.new_node as Record<string, unknown>), title: REDACTED }
+        : result.new_node;
+    return scrubAuthorNotes({
+      ...result,
+      new_node: newNode,
+      original_body: REDACTED,
+      new_body: REDACTED,
+      durability_warnings: redactPathList(result.durability_warnings),
+    });
+  }
+  if (cmd === 'scenes_merge_preview') {
+    const items = Array.isArray(result.items)
+      ? result.items.map((it) => {
+          if (!it || typeof it !== 'object') return it;
+          const item = it as Record<string, unknown>;
+          return { ...item, title: REDACTED, parent_title: item.parent_title == null ? null : REDACTED };
+        })
+      : result.items;
+    return { ...result, items, metadata_diffs: REDACTED };
+  }
+  if (cmd === 'scenes_merge') {
+    return scrubAuthorNotes({
+      ...result,
+      target_body: REDACTED,
+      durability_warnings: redactPathList(result.durability_warnings),
+    });
+  }
+  if (cmd === 'scene_undo_last') {
+    const bodies = Array.isArray(result.bodies)
+      ? result.bodies.map((b) => (b && typeof b === 'object' ? { ...(b as Record<string, unknown>), body: REDACTED } : b))
+      : result.bodies;
+    return scrubAuthorNotes({
+      ...result,
+      bodies,
+      partial_failures: redactPathList(result.partial_failures),
+      durability_warnings: redactPathList(result.durability_warnings),
+    });
+  }
+  if (cmd === 'cuttings_list') {
+    return { ...result, items: Array.isArray(result.items) ? result.items.map(redactCuttingItem) : result.items };
+  }
+  if (cmd === 'cutting_read' || cmd === 'cutting_delete') {
+    return { ...result, body: REDACTED, item: redactCuttingItem(result.item) };
+  }
+  if (cmd === 'cutting_create' || cmd === 'cutting_rename' || cmd === 'cutting_restore') {
+    return redactCuttingItem(result);
+  }
+  return null;
+}
+
 export function redactResult(cmd: string, result: unknown): unknown {
   if (REDACTED_RESULT_CMDS.has(cmd) || isQuoteCardCmd(cmd)) return REDACTED;
   if (!result) return result;
@@ -230,5 +331,9 @@ export function redactResult(cmd: string, result: unknown): unknown {
     };
   }
   if (cmd === 'sync_status' || cmd === SYNC_STATUS) return redactSyncStatus(result as SyncSnapshot);
+  if (typeof result === 'object') {
+    const b4 = redactBatch4Result(cmd, result as Record<string, unknown>);
+    if (b4 !== null) return b4;
+  }
   return scrubAuthorNotes(result);
 }

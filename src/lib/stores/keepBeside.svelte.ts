@@ -75,6 +75,7 @@ class KeepBesideStore {
           this.#maybeHoldContentsFold();
         }
       },
+      () => this.active,
     );
     registerProjectRestoreHook(() => {
       this.bumpReload();

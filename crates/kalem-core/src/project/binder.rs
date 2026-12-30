@@ -44,6 +44,7 @@ impl Inner {
         template: Option<&str>,
         meta: Option<&MetaPatch>,
     ) -> Result<String> {
+        self.scene_undo = None;
         let title = clean_title(title)?;
         let mut normalized_meta = meta.cloned();
         if let Some(m) = normalized_meta.as_mut() {

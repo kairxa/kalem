@@ -4,7 +4,9 @@
   import { editorView } from '../editor/codemirror';
   import { bubbleGroups, formatItems } from '../editor/formatItems';
   import { onViewUpdate } from '../editor/viewUpdates';
+  import { chapterFlow } from '../stores/chapterFlow.svelte';
   import { codex } from '../stores/codex.svelte';
+  import { cuttings } from '../stores/cuttings.svelte';
   import { editorSession } from '../stores/editorSession.svelte';
   import { project } from '../stores/project.svelte';
   import { activeRoom, type Room } from '../stores/spine';
@@ -43,7 +45,9 @@
       !mobile.marginOpen &&
       !mobile.roomMenuOpen &&
       !mobile.commentComposer &&
-      !mobile.codexCard,
+      !mobile.codexCard &&
+      !cuttings.active &&
+      !chapterFlow.open,
   );
   const isLand = $derived(mobile.form === 'phone-land');
   const isTablet = $derived(mobile.form === 'tablet');
@@ -62,7 +66,8 @@
       !!mobile.codexCard ||
       mobile.roomMenuOpen ||
       mobile.contentsOpen ||
-      mobile.isModalMargin,
+      mobile.isModalMargin ||
+      cuttings.active,
   );
   const sheetOpen = $derived(mobile.contentsOpen || mobile.isModalMargin || mobile.roomMenuOpen);
   const reanchoringDraft = $derived(mobile.getDraftById(mobile.reanchoringDraftId));
@@ -197,16 +202,16 @@
 
   const allItems = $derived(turned ? bubbleGroups().flat().filter((item) => item.group !== 'extension') : []);
   const thesaurusItem = $derived(turned ? formatItems().find((item) => item.id === 'thesaurus') : undefined);
-  const quoteCardItem = $derived.by(() => {
+  const extraOverflowItems = $derived.by(() => {
     void formatTick;
-    if (!turned) return undefined;
-    const item = formatItems().find((i) => i.id === 'quote-card');
-    if (!item) return undefined;
+    if (!turned) return [];
     const view = editorView();
-    if (!view || (item.enabled && item.enabled(view.state) !== true)) return undefined;
-    return item;
+    if (!view) return [];
+    const wanted = ['move-to-cuttings', 'copy-to-cuttings', 'quote-card'];
+    return wanted
+      .map((id) => formatItems().find((i) => i.id === id))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item && (!item.enabled || item.enabled(view.state) === true)));
   });
-  const extraOverflowItems = $derived(quoteCardItem ? [quoteCardItem] : []);
   const landItems = $derived([
     ...allItems,
     ...(thesaurusItem ? [thesaurusItem] : []),

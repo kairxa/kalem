@@ -2,4 +2,4 @@
 import type { ImportIssue } from "./ImportIssue";
 import type { ImportKind } from "./ImportKind";
 
-export type ImportReport = { kind: ImportKind, source: string, title: string, docs: number, folders: number, images: number, trashed: number, research_files: number, issues: Array<ImportIssue>, saved_to: string, };
+export type ImportReport = { kind: ImportKind, source: string, title: string, docs: number, folders: number, images: number, trashed: number, research_files: number, collections: number, custom_fields: number, snapshots: number, issues: Array<ImportIssue>, saved_to: string, };

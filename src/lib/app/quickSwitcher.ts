@@ -37,6 +37,10 @@ export type SwitcherCommandId =
   | 'action:lens-repeats'
   | 'action:lens-words'
   | 'action:lens-off'
+  | 'action:cuttings'
+  | 'action:split-scene'
+  | 'action:chapter-flow'
+  | 'action:read-aloud'
   | 'action:search'
   | 'action:help';
 
@@ -262,8 +266,10 @@ export function filterSwitcherItems(
 export function buildWriteExtraCommands(opts: {
   inWriteDoc: boolean;
   inProseDoc: boolean;
+  inLiveProseScene?: boolean;
   hasActiveDoc: boolean;
   isCompact: boolean;
+  isMobileOs?: boolean;
   keepBesideActive: boolean;
   keepBesideCanSwap: boolean;
   lensActive: boolean;
@@ -278,6 +284,10 @@ export function buildWriteExtraCommands(opts: {
     keepCurrent: string;
     keepSwap: string;
     keepClose: string;
+    cuttings?: string;
+    splitScene?: string;
+    chapterFlow?: string;
+    readAloud?: string;
   };
 }): { id: SwitcherCommandId; title: string; subtitle: string; shortcut?: string }[] {
   const out: { id: SwitcherCommandId; title: string; subtitle: string; shortcut?: string }[] = [];
@@ -293,6 +303,21 @@ export function buildWriteExtraCommands(opts: {
     if (opts.lensActive) {
       out.push({ id: 'action:lens-off', title: opts.labels.lensOff, subtitle: opts.subtitle });
     }
+  }
+  const canSceneOp = opts.inLiveProseScene ?? opts.inProseDoc;
+  if (canSceneOp) {
+    if (opts.labels.splitScene) {
+      out.push({ id: 'action:split-scene', title: opts.labels.splitScene, subtitle: opts.subtitle });
+    }
+    if (!opts.isMobileOs && opts.labels.readAloud) {
+      out.push({ id: 'action:read-aloud', title: opts.labels.readAloud, subtitle: opts.subtitle });
+    }
+  }
+  if (opts.labels.cuttings) {
+    out.push({ id: 'action:cuttings', title: opts.labels.cuttings, subtitle: opts.subtitle });
+  }
+  if (opts.labels.chapterFlow) {
+    out.push({ id: 'action:chapter-flow', title: opts.labels.chapterFlow, subtitle: opts.subtitle });
   }
   if (!opts.isCompact && opts.hasActiveDoc) {
     out.push({ id: 'action:keep-beside-current', title: opts.labels.keepCurrent, subtitle: opts.subtitle });

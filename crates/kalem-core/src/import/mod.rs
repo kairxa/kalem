@@ -3,6 +3,7 @@ pub mod markdown;
 pub mod report;
 pub mod rtf;
 pub mod scrivener;
+pub mod scrivener_extra;
 
 use std::collections::{HashMap, HashSet};
 use std::io;
@@ -10,11 +11,19 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::assets::{self, ASSETS_DIR, Prepared};
+use crate::cuttings::{
+    CUTTINGS_DIR, CuttingKind, MAX_CUTTING_FILE_BYTES, MAX_CUTTINGS_SOFT, MAX_CUTTINGS_SOFT_BYTES,
+    serialize_cutting_file,
+};
 use crate::fs::{ProjectFs, canonical, io_err};
-use crate::model::{ImportIssue, ImportIssueKind, ImportKind, ImportReport, ImportStage, NodeKind};
+use crate::model::{
+    Collection, CollectionKind, FieldDef, ImportIssue, ImportIssueKind, ImportKind, ImportReport,
+    ImportStage, NodeKind, Targets,
+};
+use crate::project::collections::COLLECTIONS_FILE;
 use crate::project::format::{
-    FOLDER_FILE, FolderFile, Front, MANUSCRIPT, PROJECT_FILE, TRASH, TagEntry, project_from_yaml,
-    to_yaml,
+    FOLDER_FILE, FieldsMap, FolderFile, Front, MANUSCRIPT, PROJECT_FILE, RESERVED_FIELDS, TRASH,
+    TagEntry, TargetsFile, field_entry, project_from_yaml, to_yaml,
 };
 use crate::project::naming::{self, stem_for_title, unique_name};
 use crate::project::{Disk, Project, ids};
@@ -84,6 +93,7 @@ pub struct Item {
     pub front: Front,
     pub body: String,
     pub children: Vec<Item>,
+    pub source_uuid: Option<String>,
 }
 
 impl Item {
@@ -94,6 +104,14 @@ impl Item {
             front,
             body,
             children: Vec::new(),
+            source_uuid: None,
+        }
+    }
+
+    pub fn doc_with_uuid(title: &str, front: Front, body: String, uuid: Option<String>) -> Item {
+        Item {
+            source_uuid: uuid,
+            ..Self::doc(title, front, body)
         }
     }
 
@@ -104,6 +122,7 @@ impl Item {
             front,
             body: String::new(),
             children,
+            source_uuid: None,
         }
     }
 }
@@ -187,6 +206,11 @@ pub struct Plan {
     pub research: Vec<Research>,
     pub labels: Option<Vec<TagEntry>>,
     pub statuses: Option<Vec<TagEntry>>,
+    pub targets: Option<Targets>,
+    pub fields: Vec<FieldDef>,
+    pub collections: Vec<scrivener_extra::ImportedCollection>,
+    pub cuttings: Vec<scrivener_extra::ImportedCutting>,
+    pub snapshots_found: usize,
     pub images: Images,
     pub issues: Vec<ImportIssue>,
 }
@@ -416,7 +440,7 @@ fn build(
     source: &Path,
     dest: &Path,
     title: &str,
-    plan: Plan,
+    mut plan: Plan,
     lang: &str,
 ) -> Result<ImportReport> {
     let (project_id, ms) = {
@@ -428,6 +452,7 @@ fn build(
     let mut w = Writer {
         disk: &mut disk,
         taken: HashSet::from([project_id, ms.clone()]),
+        uuid_to_doc: HashMap::new(),
     };
     let order = w.items(MANUSCRIPT, &plan.manuscript, None)?;
     let ms_file = FolderFile {
@@ -467,7 +492,11 @@ fn build(
             research_names.push(file);
         }
     }
-    if plan.labels.is_some() || plan.statuses.is_some() {
+    if plan.labels.is_some()
+        || plan.statuses.is_some()
+        || plan.targets.is_some()
+        || !plan.fields.is_empty()
+    {
         let raw = w.disk.read(PROJECT_FILE)?;
         let mut config = project_from_yaml(&raw).map_err(|m| w.disk.format_err(PROJECT_FILE, m))?;
         if let Some(l) = &plan.labels {
@@ -476,10 +505,52 @@ fn build(
         if let Some(s) = &plan.statuses {
             config.statuses = s.clone();
         }
+        if let Some(t) = &plan.targets {
+            config.targets = TargetsFile {
+                project: t.project,
+                session: t.session,
+                unit: t.unit,
+                extra: std::mem::take(&mut config.targets.extra),
+            };
+        }
+        if !plan.fields.is_empty() {
+            let mut entries = config.fields.take().unwrap_or_else(|| {
+                FieldsMap(
+                    RESERVED_FIELDS
+                        .iter()
+                        .map(|(k, ft)| {
+                            let def = FieldDef {
+                                key: (*k).to_string(),
+                                name: None,
+                                field_type: *ft,
+                                options: Vec::new(),
+                                reserved: true,
+                            };
+                            ((*k).to_string(), field_entry(&def, None))
+                        })
+                        .collect(),
+                )
+            });
+            for f in &plan.fields {
+                if !entries.0.iter().any(|(k, _)| k == &f.key) {
+                    entries.0.push((f.key.clone(), field_entry(f, None)));
+                }
+            }
+            config.fields = Some(entries);
+        }
         let bytes = to_yaml(&config).into_bytes();
         if bytes != raw {
             w.disk.write(PROJECT_FILE, &bytes)?;
         }
+    }
+    let collections_written = write_imported_collections(&mut w, &plan.collections)?;
+    let snapshots_written = write_imported_cuttings(&mut w, &plan.cuttings)?;
+    if plan.snapshots_found > snapshots_written as usize {
+        plan.issue(
+            ImportIssueKind::Skipped,
+            "snapshots_capped",
+            Some(format!("{snapshots_written}/{}", plan.snapshots_found)),
+        );
     }
     let (d1, f1) = count(&plan.manuscript);
     let (d2, f2) = count(&plan.trash);
@@ -492,6 +563,9 @@ fn build(
         images: plan.images.files.len() as u32,
         trashed: plan.trash.len() as u32,
         research_files: plan.research.len() as u32,
+        collections: collections_written,
+        custom_fields: plan.fields.len() as u32,
+        snapshots: snapshots_written,
         issues: plan.issues,
         saved_to: report::REPORT_PATH.to_string(),
     };
@@ -505,6 +579,109 @@ fn build(
 struct Writer<'d> {
     disk: &'d mut Disk,
     taken: HashSet<String>,
+    uuid_to_doc: HashMap<String, (String, String)>,
+}
+
+const MAX_IMPORTED_COLLECTIONS_YAML_BYTES: usize = 512 * 1024;
+
+fn write_imported_collections(
+    w: &mut Writer<'_>,
+    cols: &[scrivener_extra::ImportedCollection],
+) -> Result<u32> {
+    if cols.is_empty() {
+        return Ok(0);
+    }
+    let mut built: Vec<Collection> = Vec::new();
+    let mut col_ids: HashSet<String> = HashSet::new();
+    let mut yaml = String::new();
+    for c in cols {
+        let mut items = Vec::new();
+        for u in &c.uuids {
+            if let Some((doc_id, _)) = w.uuid_to_doc.get(u)
+                && !items.contains(doc_id)
+            {
+                items.push(doc_id.clone());
+            }
+        }
+        if items.is_empty() {
+            continue;
+        }
+        let id = ids::new_id(|s| col_ids.contains(s));
+        col_ids.insert(id.clone());
+        let col = Collection {
+            id,
+            name: c.name.clone(),
+            kind: CollectionKind::Manual,
+            color: c.color,
+            items,
+            query: None,
+        };
+        let mut next = built.clone();
+        next.push(col.clone());
+        let rendered = to_yaml(&next);
+        if rendered.len() > MAX_IMPORTED_COLLECTIONS_YAML_BYTES {
+            break;
+        }
+        yaml = rendered;
+        built.push(col);
+    }
+    if !built.is_empty() {
+        w.disk.write(COLLECTIONS_FILE, yaml.as_bytes())?;
+    }
+    Ok(built.len() as u32)
+}
+
+fn write_imported_cuttings(
+    w: &mut Writer<'_>,
+    cuttings: &[scrivener_extra::ImportedCutting],
+) -> Result<u32> {
+    if cuttings.is_empty() {
+        return Ok(0);
+    }
+    let mut written = 0u32;
+    let mut total_bytes = 0u64;
+    let mut used_ids = HashSet::new();
+    let mut made_dir = false;
+    for cut in cuttings {
+        if written as usize >= MAX_CUTTINGS_SOFT {
+            break;
+        }
+        let id = format!(
+            "cut_{}",
+            ids::new_id(|s| used_ids.contains(&format!("cut_{s}")))
+        );
+        used_ids.insert(id.clone());
+        let (src_id, src_title) = cut
+            .source_uuid
+            .as_deref()
+            .and_then(|u| w.uuid_to_doc.get(u))
+            .map(|(id, title)| (Some(id.as_str()), Some(title.as_str())))
+            .unwrap_or((None, None));
+        let Ok(bytes) = serialize_cutting_file(
+            &id,
+            CuttingKind::ScrivenerVersion,
+            &cut.title,
+            src_id,
+            src_title,
+            &cut.created_at,
+            &cut.body,
+        ) else {
+            continue;
+        };
+        if bytes.len() as u64 > MAX_CUTTING_FILE_BYTES
+            || total_bytes.saturating_add(bytes.len() as u64) > MAX_CUTTINGS_SOFT_BYTES
+        {
+            continue;
+        }
+        if !made_dir {
+            w.disk.mkdir(CUTTINGS_DIR)?;
+            made_dir = true;
+        }
+        w.disk.write(&format!("{CUTTINGS_DIR}/{id}.md"), &bytes)?;
+        total_bytes = total_bytes.saturating_add(bytes.len() as u64);
+        written += 1;
+    }
+    Ok(written)
 }
 
 impl Writer<'_> {
@@ -539,6 +716,13 @@ impl Writer<'_> {
                     }
                     let bytes = [front.to_block(), body.into_bytes()].concat();
                     self.disk.write(&path, &bytes)?;
+                    if trashed_from.is_none()
+                        && dir.starts_with(MANUSCRIPT)
+                        && let Some(uuid) = &item.source_uuid
+                    {
+                        self.uuid_to_doc
+                            .insert(uuid.clone(), (id.clone(), item.title.clone()));
+                    }
                     names.push(name);
                 }
                 NodeKind::Folder => {

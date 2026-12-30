@@ -294,7 +294,25 @@ import type { RevisionStatus } from '../lib/ipc/types/RevisionStatus';
 import type { WebClipResult } from '../lib/ipc/types/WebClipResult';
 import type { Diff } from '../lib/ipc/types/Diff';
 import type { DocxReviewApplyRequest } from '../lib/ipc/types/DocxReviewApplyRequest';
+import type { CuttingCreateRequest } from '../lib/ipc/types/CuttingCreateRequest';
+import type { CuttingDetail } from '../lib/ipc/types/CuttingDetail';
+import type { MergeCompileChoice } from '../lib/ipc/types/MergeCompileChoice';
+import type { MergeSeparator } from '../lib/ipc/types/MergeSeparator';
 import type { WebCopyRequest } from '../lib/ipc/types/WebCopyRequest';
+import {
+  mockCuttingCreate,
+  mockCuttingDelete,
+  mockCuttingRead,
+  mockCuttingRename,
+  mockCuttingRestore,
+  mockCuttingsList,
+  mockSceneSplit,
+  mockScenesMerge,
+  mockScenesMergePreview,
+  mockSceneUndoLast,
+  type MockCuttingStore,
+  type MockSceneUndo,
+} from './mock-batch4';
 import {
   extraStringOf,
   mockDocxReviewApply,
@@ -1106,7 +1124,18 @@ export class MockBackend {
   private storyboardRoughMtimes = new Map<string, number>();
   private docxReviews = new Map<string, StoredMockReview>();
   private docxReviewSeq = 0;
+  private cuttingsByProject = new WeakMap<MockProject, MockCuttingStore>();
+  private sceneUndoByProject = new WeakMap<MockProject, MockSceneUndo | null>();
   private storyboardRoughArchive = new Map<string, MockAsset>();
+
+  private cuttingsOf(p: MockProject): MockCuttingStore {
+    let store = this.cuttingsByProject.get(p);
+    if (!store) {
+      store = { items: new Map(), seq: 0 };
+      this.cuttingsByProject.set(p, store);
+    }
+    return store;
+  }
 
   hostFileText(path: string): string | null {
     const f = this.hostFiles.get(path);
@@ -1860,6 +1889,89 @@ export class MockBackend {
         return null;
       case 'web_copy_render':
         return mockWebCopyRender(this.need(), a.req as WebCopyRequest);
+      case 'scene_split': {
+        const p = this.need();
+        if (a.expectedInstance && this.openContext && s('expectedInstance') !== this.openContext.instance) throw err('invalid', 'project_changed');
+        const { result, undo } = mockSceneSplit(
+          p,
+          s('id'),
+          Number(a.splitUtf16 ?? 0),
+          s('newTitle'),
+          s('expectedBodyHash'),
+          hashBody,
+          (parent, title, index, body, orig) => {
+            const created = this.addNode(p, parent, 'doc', title, index, {
+              label: orig.label,
+              status: orig.status,
+              keywords: [...orig.keywords],
+            });
+            created.body = body;
+            return created;
+          },
+          () => this.tree(p),
+        );
+        this.sceneUndoByProject.set(p, undo);
+        return result;
+      }
+      case 'scenes_merge_preview': {
+        const p = this.need();
+        return mockScenesMergePreview(
+          p,
+          Array.isArray(a.ids) ? a.ids.map(String) : [],
+          hashBody,
+          (node) => hashBody(`file:${node.id}:${node.body}`),
+        );
+      }
+      case 'scenes_merge': {
+        const p = this.need();
+        if (a.expectedInstance && this.openContext && s('expectedInstance') !== this.openContext.instance) throw err('invalid', 'project_changed');
+        const { result, undo } = mockScenesMerge(
+          p,
+          Array.isArray(a.ids) ? a.ids.map(String) : [],
+          (a.separator as MergeSeparator) ?? 'blank_line',
+          (a.compileChoice as MergeCompileChoice | null) ?? null,
+          hashBody,
+          (node) => hashBody(`file:${node.id}:${node.body}`),
+          (id) => void this.nodeTrash(id),
+          () => this.tree(p),
+          a.expectedBodyHashes as Record<string, string> | undefined,
+          a.expectedFileHashes as Record<string, string> | undefined,
+        );
+        this.sceneUndoByProject.set(p, undo);
+        return result;
+      }
+      case 'scene_undo_last': {
+        const p = this.need();
+        if (a.expectedInstance && this.openContext && s('expectedInstance') !== this.openContext.instance) throw err('invalid', 'project_changed');
+        const undo = this.sceneUndoByProject.get(p) ?? null;
+        const res = mockSceneUndoLast(p, undo, s('undoToken'), hashBody, () => this.tree(p));
+        this.sceneUndoByProject.set(p, null);
+        return res;
+      }
+      case 'cuttings_list':
+        return mockCuttingsList(this.cuttingsOf(this.need()));
+      case 'cutting_read':
+        return mockCuttingRead(this.cuttingsOf(this.need()), s('id'));
+      case 'cutting_create': {
+        const p = this.need();
+        if (a.expectedInstance && this.openContext && s('expectedInstance') !== this.openContext.instance) throw err('invalid', 'project_changed');
+        return mockCuttingCreate(this.cuttingsOf(p), a.req as CuttingCreateRequest);
+      }
+      case 'cutting_rename': {
+        const p = this.need();
+        if (a.expectedInstance && this.openContext && s('expectedInstance') !== this.openContext.instance) throw err('invalid', 'project_changed');
+        return mockCuttingRename(this.cuttingsOf(p), s('id'), s('title'));
+      }
+      case 'cutting_delete': {
+        const p = this.need();
+        if (a.expectedInstance && this.openContext && s('expectedInstance') !== this.openContext.instance) throw err('invalid', 'project_changed');
+        return mockCuttingDelete(this.cuttingsOf(p), s('id'));
+      }
+      case 'cutting_restore': {
+        const p = this.need();
+        if (a.expectedInstance && this.openContext && s('expectedInstance') !== this.openContext.instance) throw err('invalid', 'project_changed');
+        return mockCuttingRestore(this.cuttingsOf(p), a.detail as CuttingDetail);
+      }
       case 'timeline_parse':
         return this.timelineRun(() => parseWhen(this.timelineState(this.need()), this.timelineLang(this.need()), s('text')));
       case 'timeline_compose':
@@ -6050,6 +6162,9 @@ ${ids.map((id) => `  - ${id} # saved position`).join('\n')}`);
       images: r.images,
       trashed: r.trashed,
       research_files: r.research_files,
+      collections: r.collections ?? 0,
+      custom_fields: r.custom_fields ?? 0,
+      snapshots: r.snapshots ?? 0,
       issues: r.issues.map((i) => ({ ...i })),
       saved_to: IMPORT_REPORT_PATH,
     };

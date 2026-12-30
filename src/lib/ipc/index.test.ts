@@ -507,3 +507,98 @@ describe('Batch 3 editorial & author-note redaction', () => {
     expect(logged).not.toContain('__B3_ERR_PATH__');
   });
 });
+
+describe('Batch 4 scene ops & cuttings redaction', () => {
+  it('redacts args, results, author notes, and errors across all 10 Batch 4 commands', async () => {
+    mockIPC((cmd) => {
+      if (cmd === 'scene_split') {
+        return {
+          tree: { manuscript: { id: 'm', children: [{ id: 's1', author_note_before: '__B4_NOTE__' }] }, trash: [] },
+          original_body: '__B4_ORIG_BODY__',
+          original_hash: 'h1',
+          new_node: { id: 's2', title: '__B4_NEW_TITLE__' },
+          new_body: '__B4_NEW_BODY__',
+          new_hash: 'h2',
+          undo_token: 'u1',
+          durability_warnings: ['manuscript/__B4_SPLIT_WARN__.md'],
+        };
+      }
+      if (cmd === 'scenes_merge_preview') {
+        return {
+          ordered_ids: ['s1', 's2'],
+          items: [{ id: 's1', title: '__B4_ITEM_TITLE__', parent_title: '__B4_PARENT__', words: 10, body_hash: 'b', file_hash: 'f', compile_effective: true, folder_excluded: false }],
+          mixed_compile: false,
+          target_folder_excluded: false,
+          non_adjacent: false,
+          metadata_diffs: ['__B4_DIFF__'],
+          total_bytes: 100,
+          exceeded_cap: false,
+        };
+      }
+      if (cmd === 'scenes_merge') {
+        return {
+          tree: { manuscript: { id: 'm', children: [{ id: 's1', author_note_after: '__B4_MERGE_NOTE__' }] }, trash: [] },
+          target_id: 's1',
+          target_body: '__B4_MERGED_BODY__',
+          target_hash: 'h3',
+          trashed_ids: ['s2'],
+          remaining_ids: [],
+          collections_failed: false,
+          undo_token: 'u2',
+          durability_warnings: ['manuscript/__B4_MERGE_WARN__.md'],
+        };
+      }
+      if (cmd === 'scene_undo_last') {
+        return {
+          tree: { manuscript: { id: 'm', children: [] }, trash: [] },
+          bodies: [{ id: 's1', body: '__B4_UNDO_BODY__', hash: 'h4' }],
+          partial_failures: ['manuscript/__B4_UNDO_PARTIAL__.md'],
+          durability_warnings: ['manuscript/__B4_UNDO_WARN__.md'],
+        };
+      }
+      if (cmd === 'cuttings_list') {
+        return {
+          items: [{ id: 'cut_a1b2c3d4', kind: 'cutting', title: '__B4_CUT_TITLE__', source_scene_id: 's1', source_title: '__B4_CUT_SRC__', created_at: '2026-12-30T00:00:00Z', preview: '__B4_CUT_PREV__', file_bytes: 50 }],
+          skipped_invalid: 0,
+          skipped_unreadable: 0,
+          scan_truncated: false,
+          quota_exceeded: false,
+        };
+      }
+      if (cmd === 'cutting_read' || cmd === 'cutting_delete') {
+        return {
+          item: { id: 'cut_a1b2c3d4', kind: 'cutting', title: '__B4_CUT_READ_TITLE__', source_scene_id: 's1', source_title: '__B4_CUT_READ_SRC__', created_at: '2026-12-30T00:00:00Z', preview: '__B4_CUT_READ_PREV__', file_bytes: 50 },
+          body: '__B4_CUT_BODY__',
+        };
+      }
+      if (cmd === 'cutting_create' || cmd === 'cutting_rename' || cmd === 'cutting_restore') {
+        return { id: 'cut_a1b2c3d4', kind: 'cutting', title: '__B4_CUT_RES_TITLE__', source_scene_id: 's1', source_title: '__B4_CUT_RES_SRC__', created_at: '2026-12-30T00:00:00Z', preview: '__B4_CUT_RES_PREV__', file_bytes: 50 };
+      }
+      return null;
+    });
+
+    await ipc.sceneSplit('inst', 's1', 5, '__B4_ARG_TITLE__', 'bh', 'fh');
+    await ipc.scenesMergePreview(['s1', 's2']);
+    await ipc.scenesMerge('inst', ['s1', 's2'], 'blank_line', null, { s1: 'b1' }, { s1: 'f1' });
+    await ipc.sceneUndoLast('inst', 'u1');
+    await ipc.cuttingsList();
+    await ipc.cuttingRead('cut_a1b2c3d4');
+    await ipc.cuttingCreate('inst', { kind: 'cutting', title: '__B4_ARG_CUT_TITLE__', body: '__B4_ARG_CUT_BODY__', source_scene_id: 's1', source_title: '__B4_ARG_CUT_SRC__' });
+    await ipc.cuttingRename('inst', 'cut_a1b2c3d4', '__B4_ARG_RENAME__');
+    const deleted = await ipc.cuttingDelete('inst', 'cut_a1b2c3d4');
+    await ipc.cuttingRestore('inst', { ...deleted, body: '__B4_ARG_RESTORE_BODY__' });
+
+    const logged = JSON.stringify(window.__kalemIpcLog);
+    expect(logged).not.toContain('__B4_');
+  });
+
+  it('redacts error messages for Batch 4 commands', async () => {
+    mockIPC(() => {
+      throw { kind: 'io', message: 'failed reading __B4_SECRET_FILE__' };
+    });
+    await ipc.cuttingRead('cut_a1b2c3d4').catch(() => {});
+    await ipc.sceneSplit('inst', 's1', 5, 'T', 'bh', 'fh').catch(() => {});
+    const logged = JSON.stringify(window.__kalemIpcLog);
+    expect(logged).not.toContain('__B4_SECRET_FILE__');
+  });
+});

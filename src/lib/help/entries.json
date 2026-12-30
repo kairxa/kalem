@@ -1123,21 +1123,21 @@
   "topic": 12,
   "en": {
    "q": "How do I back up or restore a book (.zip)?",
-   "a": "Open the book title menu and choose Save backup (.zip)… (on a phone or portrait tablet, tap Backup (.zip) in the pinned top bar of Contents) to save a .zip copy anywhere on your device or drive. On the Welcome screen, choose Restore backup (.zip)…, pick the .zip file, and on desktop choose the folder where you want the fresh copy placed. Backups are unencrypted, include your scenes, notes, Trash, and research files (up to 100 MB), and keep local and online History separate.",
+   "a": "Open the book title menu and choose Save backup (.zip)… (on a phone or portrait tablet, tap Backup (.zip) in the pinned top bar of Contents) to save a .zip copy anywhere on your device or drive. On the Welcome screen, choose Restore backup (.zip)…, pick the .zip file, and on desktop choose the folder where you want the fresh copy placed. Backups are unencrypted, include your scenes, notes, cuttings, Trash, and research files (up to 100 MB), and keep local and online History separate.",
    "where": "Book title menu › Save backup (.zip)… or Welcome › Restore backup (.zip)…",
    "keys": "",
    "android": {
-    "a": "Tap Backup (.zip) in the pinned book bar at the top of Contents to save a .zip copy anywhere on your device or drive, or tap All books to return to the Welcome screen. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
+    "a": "Tap Backup (.zip) in the pinned book bar at the top of Contents to save a .zip copy anywhere on your device or drive, or tap All books to return to the Welcome screen. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, cuttings, Trash, and research files (up to 100 MB).",
     "where": "Contents top bar › Backup (.zip); Welcome › Restore backup (.zip)…"
    },
    "androidTopBar": {
-    "a": "Tap Save backup (.zip)… in the book title menu (or Backup (.zip) in the top bar of Contents on a phone) to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, Trash, and research files (up to 100 MB).",
+    "a": "Tap Save backup (.zip)… in the book title menu (or Backup (.zip) in the top bar of Contents on a phone) to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, cuttings, Trash, and research files (up to 100 MB).",
     "where": "Book title menu › Save backup (.zip)…; Welcome › Restore backup (.zip)…"
    }
   },
   "id": {
    "q": "Bagaimana cara mencadangkan atau memulihkan buku (.zip)?",
-   "a": "Buka menu judul buku lalu pilih Simpan cadangan (.zip)… (di ponsel atau tablet potret, ketuk Cadangan (.zip) di bilah atas Daftar Isi) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, pilih Pulihkan cadangan (.zip)…, pilih file .zip, lalu di desktop pilih folder tujuan untuk salinan barunya. File cadangan tidak terenkripsi, berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB), dan Riwayat lokal maupun online tetap terpisah.",
+   "a": "Buka menu judul buku lalu pilih Simpan cadangan (.zip)… (di ponsel atau tablet potret, ketuk Cadangan (.zip) di bilah atas Daftar Isi) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, pilih Pulihkan cadangan (.zip)…, pilih file .zip, lalu di desktop pilih folder tujuan untuk salinan barunya. File cadangan tidak terenkripsi, berisi adegan, catatan, potongan, Sampah, serta file risetmu (hingga 100 MB), dan Riwayat lokal maupun online tetap terpisah.",
    "where": "Menu judul buku › Simpan cadangan (.zip)… atau Selamat Datang › Pulihkan cadangan (.zip)…",
    "keys": "",
    "android": {
@@ -1246,6 +1246,78 @@
    "android": {
     "a": "Studio Interior Buku ada di aplikasi desktop. Buka proyekmu di komputer lalu pilih Kompilasi › PDF › Buka Studio Buku….",
     "where": "Desktop: Kompilasi › PDF › Buka Studio Buku…"
+   }
+  }
+ },
+ {
+  "slug": "split-merge-scenes",
+  "topic": 2,
+  "en": {
+   "q": "How do I split a scene or merge scenes together?",
+   "a": "Place your cursor between paragraphs in a prose scene and choose Split scene at cursor from the book title menu, Format menu, editor menu, or Quick Switcher. To merge scenes, choose Merge with next scene from a scene's menu, or select two or more prose scenes in Contents or Outliner and choose Merge scenes. If History is on, Kalem saves a checkpoint first, keeps footnotes intact, moves absorbed scenes to Trash, and gives you an Undo toast right away.",
+   "where": "Format menu or book title menu › Split scene at cursor; Contents menu › Merge with next scene",
+   "keys": "",
+   "android": {
+    "a": "Place your cursor between paragraphs in a prose scene, open Contents, and tap Split in the top bar. To merge two neighbouring scenes, open a scene's menu in Contents and tap Merge with next scene. Kalem keeps footnotes intact, moves the absorbed scene to Trash, and shows an Undo toast.",
+    "where": "Contents top bar › Split; Contents scene menu › Merge with next scene"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara memisahkan adegan atau menggabungkan beberapa adegan?",
+   "a": "Letakkan kursor di antara paragraf pada adegan prosa lalu pilih Pisahkan adegan di kursor dari menu judul buku, menu Format, menu editor, atau Pengalih Cepat. Untuk menggabungkan adegan, pilih Gabungkan dengan adegan berikutnya dari menu adegan, atau pilih dua adegan prosa atau lebih di Daftar Isi atau Outliner lalu pilih Gabungkan adegan. Jika Riwayat aktif, Kalem menyimpan titik simpan lebih dulu, menjaga catatan kaki tetap utuh, memindahkan adegan yang digabung ke Sampah, dan menampilkan tombol Urungkan segera.",
+   "where": "Menu Format atau menu judul buku › Pisahkan adegan di kursor; Menu Daftar Isi › Gabungkan dengan adegan berikutnya",
+   "keys": "",
+   "android": {
+    "a": "Letakkan kursor di antara paragraf pada adegan prosa, buka Daftar Isi, lalu ketuk Pisah di bilah atas. Untuk menggabungkan dua adegan bersebelahan, buka menu adegan di Daftar Isi lalu ketuk Gabungkan dengan adegan berikutnya. Kalem menjaga catatan kaki tetap utuh, memindahkan adegan yang digabung ke Sampah, dan menampilkan tombol Urungkan.",
+    "where": "Bilah atas Daftar Isi › Pisah; Menu adegan Daftar Isi › Gabungkan dengan adegan berikutnya"
+   }
+  }
+ },
+ {
+  "slug": "cuttings-drawer",
+  "topic": 2,
+  "en": {
+   "q": "Where can I park cut passages I might reuse later?",
+   "a": "Select text in a prose scene and choose Move to Cuttings or Copy to Cuttings from the editor menu or Format menu. Cuttings are saved as plain Markdown files inside the project's cuttings/ folder (along with any footnotes referenced in the passage), separate from scene History. Open Cuttings from the book title menu or Quick Switcher to filter, rename, copy, or Insert at cursor.",
+   "where": "Editor menu › Move to Cuttings / Copy to Cuttings; Book title menu › Cuttings",
+   "keys": "",
+   "android": {
+    "a": "Select text in a prose scene, tap ⋯ in the formatting bar, and choose Move to Cuttings or Copy to Cuttings. Open Cuttings from the top bar of Contents to browse, rename, copy, or insert a cutting back at the cursor.",
+    "where": "Formatting bar › ⋯ › Move to Cuttings; Contents top bar › Cuttings"
+   }
+  },
+  "id": {
+   "q": "Di mana aku bisa menyimpan potongan teks yang mungkin dipakai lagi nanti?",
+   "a": "Pilih teks di adegan prosa lalu pilih Pindahkan ke Potongan atau Salin ke Potongan dari menu editor atau menu Format. Potongan disimpan sebagai file Markdown biasa di folder cuttings/ proyekmu (beserta catatan kaki yang dirujuk), terpisah dari Riwayat adegan. Buka Potongan dari menu judul buku atau Pengalih Cepat untuk menyaring, mengganti nama, menyalin, atau menyisipkan kembali di kursor.",
+   "where": "Menu editor › Pindahkan ke Potongan / Salin ke Potongan; Menu judul buku › Potongan",
+   "keys": "",
+   "android": {
+    "a": "Pilih teks di adegan prosa, ketuk ⋯ di bilah format, lalu pilih Pindahkan ke Potongan atau Salin ke Potongan. Buka Potongan dari bilah atas Daftar Isi untuk melihat, mengganti nama, menyalin, atau menyisipkan potongan kembali di kursor.",
+    "where": "Bilah format › ⋯ › Pindahkan ke Potongan; Bilah atas Daftar Isi › Potongan"
+   }
+  }
+ },
+ {
+  "slug": "chapter-flow-and-read-aloud",
+  "topic": 9,
+  "en": {
+   "q": "How do I read a whole chapter continuously or listen to my draft?",
+   "a": "Click the chapter name above your scene title (or choose Read chapter from any folder menu, book title menu, or Quick Switcher) to open Chapter Flow, a continuous read-only view with an Edit scene button on every scene. On desktop computers, you can also choose Read aloud from the book title menu, Focus bar, Chapter Flow header, or editor menu; Kalem uses only offline system voices installed on your computer and pauses automatically if you edit.",
+   "where": "Chapter name above scene title · Folder menu › Read chapter · Desktop: Read aloud",
+   "keys": "",
+   "android": {
+    "a": "Tap the chapter name above your scene title (or choose Read chapter from a folder menu in Contents) to open Chapter Flow, a continuous read-only view with an Edit scene button on every scene. Offline read-aloud stays on the desktop app.",
+    "where": "Chapter name above scene title · Contents folder menu › Read chapter"
+   }
+  },
+  "id": {
+   "q": "Bagaimana cara membaca satu bab tanpa putus atau mendengarkan drafku?",
+   "a": "Klik nama bab di atas judul adegan (atau pilih Baca bab dari menu folder, menu judul buku, atau Pengalih Cepat) untuk membuka tampilan baca-saja berkelanjutan dengan tombol Sunting adegan di setiap adegan. Di komputer desktop, kamu juga bisa memilih Bacakan dari menu judul buku, bilah Fokus, tajuk Baca bab, atau menu editor; Kalem hanya memakai suara sistem offline yang terpasang di komputermu dan otomatis jeda saat kamu menyunting.",
+   "where": "Nama bab di atas judul adegan · Menu folder › Baca bab · Desktop: Bacakan",
+   "keys": "",
+   "android": {
+    "a": "Ketuk nama bab di atas judul adegan (atau pilih Baca bab dari menu folder di Daftar Isi) untuk membuka tampilan baca-saja berkelanjutan dengan tombol Sunting adegan di setiap adegan. Fitur Bacakan offline hanya tersedia di aplikasi desktop.",
+    "where": "Nama bab di atas judul adegan · Menu folder Daftar Isi › Baca bab"
    }
   }
  }

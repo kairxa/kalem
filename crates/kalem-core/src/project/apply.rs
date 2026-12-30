@@ -118,7 +118,14 @@ impl Shared {
             super::history::Slot::Off(_) => Ok(None),
             super::history::Slot::On(_) => {
                 self.inner().flush_past_rows();
-                self.commit_with(slot, VersionKind::Apply, None, title, Some(origin), false)
+                self.commit_with(
+                    slot,
+                    VersionKind::Apply,
+                    None,
+                    title,
+                    (Some(origin), false),
+                    None,
+                )
             }
         }
     }

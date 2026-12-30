@@ -302,7 +302,8 @@ fn scrivener_details() {
         .filter(|i| i.kind == ImportIssueKind::Unsupported)
         .map(|i| (i.item.as_str(), i.detail.as_deref()))
         .collect();
-    assert_eq!(unsupported, [("custom_metadata", None)]);
+    assert!(unsupported.is_empty(), "{unsupported:?}");
+    assert_eq!(report.custom_fields, 1);
     assert!(
         report
             .issues
@@ -675,15 +676,10 @@ fn the_report_is_saved_in_both_languages() {
         let saved = std::fs::read_to_string(dest.join(report::REPORT_PATH)).unwrap();
         assert!(saved.starts_with(head), "{lang}");
         assert_eq!(saved, report::render(&report, lang));
-        for kind in [
-            ImportIssueKind::TextWithChildren,
-            ImportIssueKind::Unsupported,
-        ] {
-            assert!(
-                saved.contains(report::kind_title(lang, kind)),
-                "{lang} {kind:?}"
-            );
-        }
+        assert!(
+            saved.contains(report::kind_title(lang, ImportIssueKind::TextWithChildren)),
+            "{lang} TextWithChildren"
+        );
     }
 }
 
