@@ -84,9 +84,7 @@ describe('disk-guard.sh', () => {
     function android(f: ReturnType<typeof fixture>, mounted: { fstype: string; label: string } | null, freeGb = 120) {
       f.helper('findmnt', mounted ? `echo "/dev/sdz ${mounted.fstype}"` : 'exit 1');
       f.helper('lsblk', mounted ? `echo "${mounted.label}"` : 'exit 1');
-      f.helper('df', IS_DARWIN
-        ? `echo "Filesystem 1024-blocks Used Available Capacity Mounted"; echo "/dev/sdz 999999999 0 ${freeGb * 1048576} 10% /mnt"`
-        : `echo Avail; echo "${freeGb}G"`);
+      f.helper('df', `echo "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/sdz 999999999 0 ${freeGb * 1048576} 10% /mnt"`);
       return f.guard('--android');
     }
 
@@ -119,9 +117,7 @@ describe('disk-guard.sh', () => {
       mkdirSync(dir);
       f.helper('findmnt', 'if [[ $* == *--target* ]]; then echo "btrfs"; else exit 1; fi');
       f.helper('lsblk', 'exit 1');
-      f.helper('df', IS_DARWIN
-        ? `echo "Filesystem 1024-blocks Used Available Capacity Mounted"; echo "/dev/nvme 999999999 0 ${120 * 1048576} 10% /"`
-        : 'echo Avail; echo "120G"');
+      f.helper('df', `echo "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/nvme 999999999 0 ${120 * 1048576} 10% /"`);
       const r = f.guardEnv({ KALEM_ANDROID_ROOT: dir }, '--android');
       expect(r.status).toBe(0);
     });
@@ -294,9 +290,7 @@ describe('disk-guard.sh', () => {
     f.plant('debug/incremental/a/data', 80);
     f.plant('debug/deps/a.rlib');
     const inc = join(f.target, 'debug/incremental');
-    f.helper('df', IS_DARWIN
-      ? `free=$([[ -d "${inc}" ]] && echo 20 || echo 30)\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/sdz 999999999 0 $((free * 1048576)) 10% /"`
-      : `free=$([[ -d "${inc}" ]] && echo 20 || echo 30)\necho Avail\necho "\${free}G"`);
+    f.helper('df', `free=$([[ -d "${inc}" ]] && echo 20 || echo 30)\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/sdz 999999999 0 $((free * 1048576)) 10% /"`);
 
     const result = f.guardEnv({ KALEM_MAX_TARGET_GB: '45', KALEM_MIN_FREE_GB: '25' });
     expect(result.status).toBe(0);
@@ -309,9 +303,7 @@ describe('disk-guard.sh', () => {
     const f = fixture();
     f.plant('debug/incremental/a/data', 80);
     f.plant('release-out/setup.exe');
-    f.helper('df', IS_DARWIN
-      ? `echo "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/sdz 999999999 0 ${20 * 1048576} 10% /"`
-      : `echo Avail\necho "20G"`);
+    f.helper('df', `echo "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/sdz 999999999 0 ${20 * 1048576} 10% /"`);
 
     const result = f.guardEnv({ KALEM_MAX_TARGET_GB: '45', KALEM_MIN_FREE_GB: '25' });
     expect(result.status).toBe(1);
@@ -323,14 +315,183 @@ describe('disk-guard.sh', () => {
   it('does not wipe an under-cap target cache when only another mount is low', () => {
     const f = fixture();
     f.plant('debug/incremental/a/data', 80);
-    f.helper('df', IS_DARWIN
-      ? `path="\${!#}"; free=$([[ "$path" == "/" ]] && echo 20 || echo 80)\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/sdz 999999999 0 $((free * 1048576)) 10% $path"`
-      : `path="\${!#}"; free=$([[ "$path" == "/" ]] && echo 20 || echo 80)\necho Avail\necho "\${free}G"`);
+    f.helper('df', `path="\${!#}"; free=$([[ "$path" == "/" ]] && echo 20 || echo 80)\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/sdz 999999999 0 $((free * 1048576)) 10% $path"`);
 
     const result = f.guardEnv({ KALEM_MAX_TARGET_GB: '45', KALEM_MIN_FREE_GB: '25' });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('only 20 GB free on /');
     expect(existsSync(join(f.target, 'debug/incremental/a/data'))).toBe(true);
     expect(existsSync(f.log)).toBe(false);
+  });
+
+  describe('default target cap and fail-closed measurement', () => {
+    function setupPlatformCap(opts: {
+      os: 'Linux' | 'Darwin';
+      sizeKib: number;
+      availKib?: number;
+      targetGb: number;
+      procVersion?: string;
+      hasWslMnt?: boolean;
+      extraEnv?: Record<string, string>;
+    }) {
+      const f = fixture();
+      const procFile = join(dirname(f.target), 'proc-version');
+      writeFileSync(procFile, opts.procVersion ?? 'Linux version 6.12.0-arch1-1 (linux@archlinux)\n');
+      const wslMnt = join(dirname(f.target), 'wsl-mnt-c');
+      if (opts.hasWslMnt) mkdirSync(wslMnt);
+
+      f.plant('debug/incremental/a/data', 10);
+      f.plant('debug/deps/a.rlib', 10);
+
+      f.helper('uname', `if [[ \${1:-} == -s ]]; then echo "${opts.os}"; else /usr/bin/uname "$@"; fi`);
+      f.helper('du', [
+        'if [[ -d "' + join(f.target, 'debug/incremental') + '" ]]; then',
+        `  gb=${opts.targetGb}`,
+        'else',
+        '  gb=10',
+        'fi',
+        opts.os === 'Darwin'
+          ? 'echo "$((gb * 1048576))\t$2"'
+          : 'printf "%s\\t%s\\0" "$gb" "${!#}"',
+      ].join('\n'));
+
+      const avail = opts.availKib ?? 100 * 1048576;
+      f.helper('df', `echo "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/disk1 ${opts.sizeKib} 0 ${avail} 50% /"`);
+
+      const env: Record<string, string> = {
+        KALEM_MAX_TARGET_GB: '',
+        KALEM_MIN_FREE_GB: '25',
+        KALEM_DISK_GUARD_PROC_VERSION: procFile,
+        KALEM_DISK_GUARD_WSL_MNT: wslMnt,
+        ...opts.extraEnv,
+      };
+      return { f, result: f.guardEnv(env) };
+    }
+
+    it('uses exact 150 GB default cap on native Linux when target FS is 200 GiB (150 stays, 151 trims)', () => {
+      const keep = setupPlatformCap({ os: 'Linux', sizeKib: 200 * 1048576, targetGb: 150 });
+      expect(keep.result.status).toBe(0);
+      expect(existsSync(join(keep.f.target, 'debug/incremental'))).toBe(true);
+
+      const trim = setupPlatformCap({ os: 'Linux', sizeKib: 200 * 1048576, targetGb: 151 });
+      expect(trim.result.status).toBe(0);
+      expect(existsSync(join(trim.f.target, 'debug/incremental'))).toBe(false);
+    });
+
+    it('keeps exact 45 GB default cap on native Linux when target FS is 199.5 GiB (45 stays, 46 trims)', () => {
+      const size199_5 = Math.floor(199.5 * 1048576);
+      const keep = setupPlatformCap({ os: 'Linux', sizeKib: size199_5, targetGb: 45 });
+      expect(keep.result.status).toBe(0);
+      expect(existsSync(join(keep.f.target, 'debug/incremental'))).toBe(true);
+
+      const trim = setupPlatformCap({ os: 'Linux', sizeKib: size199_5, targetGb: 46 });
+      expect(trim.result.status).toBe(0);
+      expect(existsSync(join(trim.f.target, 'debug/incremental'))).toBe(false);
+    });
+
+    it('floors 24.5 GiB available space to 24 GiB and fails the 25 GiB floor', () => {
+      const { result } = setupPlatformCap({
+        os: 'Linux',
+        sizeKib: 500 * 1048576,
+        availKib: Math.floor(24.5 * 1048576),
+        targetGb: 10,
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('only 24 GB free');
+    });
+
+    it('keeps 45 GB default cap on WSL detected via /proc/version even without /mnt/c', () => {
+      const { f, result } = setupPlatformCap({
+        os: 'Linux',
+        sizeKib: 500 * 1048576,
+        targetGb: 46,
+        hasWslMnt: false,
+        procVersion: 'Linux version 6.6.87-microsoft-standard-WSL2\n',
+      });
+      expect(result.status).toBe(0);
+      expect(existsSync(join(f.target, 'debug/incremental'))).toBe(false);
+    });
+
+    it('keeps 45 GB default cap on WSL when /mnt/c exists', () => {
+      const { f, result } = setupPlatformCap({
+        os: 'Linux',
+        sizeKib: 500 * 1048576,
+        targetGb: 46,
+        hasWslMnt: true,
+      });
+      expect(result.status).toBe(0);
+      expect(existsSync(join(f.target, 'debug/incremental'))).toBe(false);
+    });
+
+    it('keeps 45 GB default cap on Darwin regardless of filesystem size', () => {
+      const { f, result } = setupPlatformCap({ os: 'Darwin', sizeKib: 500 * 1048576, targetGb: 46 });
+      expect(result.status).toBe(0);
+      expect(existsSync(join(f.target, 'debug/incremental'))).toBe(false);
+    });
+
+    it('honors explicit KALEM_MAX_TARGET_GB override on native Linux', () => {
+      const { f, result } = setupPlatformCap({
+        os: 'Linux',
+        sizeKib: 500 * 1048576,
+        targetGb: 61,
+        extraEnv: { KALEM_MAX_TARGET_GB: '60' },
+      });
+      expect(result.status).toBe(0);
+      expect(existsSync(join(f.target, 'debug/incremental'))).toBe(false);
+    });
+
+    it('fails closed when df prints numeric output with nonzero exit without trimming cache', () => {
+      const f = fixture();
+      f.plant('debug/incremental/a/data', 10);
+      f.helper('df', `echo "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/disk1 ${500 * 1048576} 0 ${100 * 1048576} 50% /"\nexit 1`);
+      f.helper('du', 'printf "100\\t%s\\0" "${!#}"');
+
+      const result = f.guardEnv({ KALEM_MAX_TARGET_GB: '', KALEM_MIN_FREE_GB: '25' });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('could not measure');
+      expect(existsSync(join(f.target, 'debug/incremental/a/data'))).toBe(true);
+    });
+
+    it('fails closed without trimming a 100 GB cache when the first capacity df fails and later df calls succeed', () => {
+      const f = fixture();
+      const procFile = join(dirname(f.target), 'proc-version');
+      const wslMnt = join(dirname(f.target), 'wsl-mnt-c');
+      const dfMarker = join(dirname(f.target), 'df-seen');
+      writeFileSync(procFile, 'Linux version 6.12.0-arch1-1 (linux@archlinux)\n');
+      f.plant('debug/incremental/a/data', 10);
+      f.helper('uname', 'if [[ ${1:-} == -s ]]; then echo "Linux"; else /usr/bin/uname "$@"; fi');
+      f.helper('du', 'printf "100\\t%s\\0" "${!#}"');
+      f.helper('df', [
+        `if [[ ! -e ${JSON.stringify(dfMarker)} ]]; then`,
+        `  touch ${JSON.stringify(dfMarker)}`,
+        '  exit 1',
+        'fi',
+        'echo "Filesystem 1024-blocks Used Available Capacity Mounted"',
+        `echo "/dev/disk1 ${500 * 1048576} 0 ${100 * 1048576} 50% /"`,
+      ].join('\n'));
+
+      const result = f.guardEnv({
+        KALEM_MAX_TARGET_GB: '',
+        KALEM_MIN_FREE_GB: '25',
+        KALEM_DISK_GUARD_PROC_VERSION: procFile,
+        KALEM_DISK_GUARD_WSL_MNT: wslMnt,
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('could not measure filesystem capacity');
+      expect(existsSync(join(f.target, 'debug/incremental/a/data'))).toBe(true);
+    });
+
+    it('checks and fails on low free space on a separate target mount while / has plenty', () => {
+      const f = fixture();
+      f.plant('debug/incremental/a/data', 80);
+      f.plant('release-out/setup.exe', 10);
+      f.helper('df', `path="\${!#}"; free=$([[ "$path" == "/" ]] && echo 200 || echo 15)\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/sdz ${500 * 1048576} 0 $((free * 1048576)) 10% $path"`);
+
+      const result = f.guardEnv({ KALEM_MAX_TARGET_GB: '45', KALEM_MIN_FREE_GB: '25' });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(`only 15 GB free on ${f.target}`);
+      expect(existsSync(join(f.target, 'debug/incremental'))).toBe(false);
+      expect(existsSync(join(f.target, 'release-out/setup.exe'))).toBe(true);
+    });
   });
 });

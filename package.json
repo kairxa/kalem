@@ -16,7 +16,9 @@
     "lint:complexity": "python3 scripts/check-complexity-ratchet.py",
     "lint:hotspots": "python3 scripts/check-complexity-ratchet.py --report",
     "e2e": "playwright test",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "baselines:prune": "bun scripts/prune-baselines.ts --apply",
+    "baselines:prune:dry": "bun scripts/prune-baselines.ts --dry-run"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.1",

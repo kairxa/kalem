@@ -45,7 +45,7 @@ Moving or renaming an entry point is always at least **M**.
    - Complete [kalem-council](../kalem-council/SKILL.md) pre-gate code review (`land now`) for **L** / risky diffs, and show the user 3–6 before/after screenshots (including the most crowded state) **before** running the final commit gate so taste or review changes don't force a second gate.
 
 5. **Freeze, gate once, and land.**
-   - Freeze the tree and run **one** commit gate via [kalem-verify](../kalem-verify/SKILL.md) (`scripts/disk-guard.sh && scripts/gate.sh`), inspecting executed specs/skips/results (`e2e-shadow.json`). Update `e2e/meta/rebaselines.ts` when visual baselines intentionally change, then commit with `git commit -s` (DCO). Any later visual or behavioral edit loops back to Step 3/4 before committing.
+   - Freeze the tree and run **one** commit gate via [kalem-verify](../kalem-verify/SKILL.md) (`scripts/disk-guard.sh && scripts/gate.sh`), inspecting executed specs/skips/results (`e2e-shadow.json`). When visual baselines intentionally change, regenerate them on Ubuntu 24.04 (`kalem-grid-e2`), update `e2e/meta/rebaselines.ts` and `scripts/fetch-baselines.sh`, commit with `git commit -s` (DCO), gate, push, and then run `bun run baselines:prune` so R2 keeps only `main` + `release/*`. Any later visual or behavioral edit loops back to Step 3/4 before committing.
 
 ## Capture the views
 

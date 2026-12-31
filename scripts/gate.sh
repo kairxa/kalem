@@ -672,7 +672,7 @@ remote_build_check() {
 # files under <local-key>, never the remote one).
 remote_build_run_only() {
   local name=$1
-  local id=${REMOTE_BUILD_ID[$name]:-} runner
+  local id=${REMOTE_BUILD_ID[$name]:-} runner fp_out
   local -a run_args=()
   [ -n "$id" ] || { echo "remote build: gate bug: '$name' has no runner step id"; return 2; }
   runner=$REMOTE_BUILD_RUNNER
@@ -691,6 +691,11 @@ remote_build_run_only() {
     run_args+=(--session "$run")
     : >"$logs/.remote-build-session"
   fi
+  if remote_build_supports live-fingerprint; then
+    fp_out="$logs/remote-build-fp-$id.txt"
+    rm -f "$fp_out"
+    run_args+=(--fp-out "$fp_out")
+  fi
   echo "remote build: running $id via $runner"
   "$runner" "${run_args[@]}"
 }
@@ -698,9 +703,10 @@ remote_build_finalize_or_fallback() {
   local name=$1 local_key=$2 rc=$3
   shift 3
   local id=${REMOTE_BUILD_ID[$name]:-} runner file_id fp_text missing override
-  local post_file_id post_fp_text
+  local post_file_id post_fp_text fp_out live_fp_text live_fp_hash
   [ -n "$id" ] || { echo "remote build: gate bug: '$name' has no runner step id"; return 2; }
   override="$logs/.remote-build-key-$id"
+  fp_out="$logs/remote-build-fp-$id.txt"
   rm -f "$override"
   runner=$REMOTE_BUILD_RUNNER
   file_id=$REMOTE_BUILD_FILE_ID
@@ -708,23 +714,67 @@ remote_build_finalize_or_fallback() {
   if [ "$rc" = 0 ]; then
     local post_fp_rc=0
     post_file_id=$(remote_e2e_file_id "$runner")
-    post_fp_text=$("$runner" fingerprint 2>/dev/null) || post_fp_rc=$?
-    if [ "$post_fp_rc" != 0 ] || [ "$post_file_id" != "$file_id" ] || [ -z "$fp_text" ] || [ "$post_fp_text" != "$fp_text" ]; then
-      echo "remote build: runner binary or fingerprint changed during $id; refusing fake PASS and falling back to local"
-    elif missing=$(remote_build_missing "$id"); then
-      echo "remote build: runner exited 0 without $missing; refusing fake PASS and falling back to local"
-    elif ! remote_build_verify_receipts "$id"; then
-      echo "remote build: runner exited 0 with stale or invalid build receipts for $id; refusing fake PASS and falling back to local"
+    if remote_build_supports live-fingerprint; then
+      if [ "$post_file_id" != "$file_id" ] || [ ! -s "$fp_out" ]; then
+        echo "remote build: runner binary changed or exited 0 without live fingerprint during $id; refusing fake PASS and falling back to local"
+      elif missing=$(remote_build_missing "$id"); then
+        echo "remote build: runner exited 0 without $missing; refusing fake PASS and falling back to local"
+      elif ! remote_build_verify_receipts "$id"; then
+        echo "remote build: runner exited 0 with stale or invalid build receipts for $id; refusing fake PASS and falling back to local"
+      else
+        remote_build_check "$id" || { echo "remote build: $id artifacts from the runner fail the local check"; return 1; }
+        live_fp_text=$(cat "$fp_out")
+        live_fp_hash=$(remote_e2e_hash_text "$live_fp_text")
+        printf '%s-remote-%s-%s\n' "$local_key" "$file_id" "$live_fp_hash" >"$override"
+        if [ "$live_fp_text" != "$fp_text" ]; then
+          printf '%s\n' "$live_fp_text" >"$logs/.remote-build-live-fp"
+          remote_build_apply_live_fp "$live_fp_text"
+        fi
+        echo "remote build: $id passed on the runner; receipts and artifacts verified here"
+        return 0
+      fi
     else
-      remote_build_check "$id" || { echo "remote build: $id artifacts from the runner fail the local check"; return 1; }
-      echo "remote build: $id passed on the runner; receipts and artifacts verified here"
-      return 0
+      post_fp_text=$("$runner" fingerprint 2>/dev/null) || post_fp_rc=$?
+      if [ "$post_fp_rc" != 0 ] || [ "$post_file_id" != "$file_id" ] || [ -z "$fp_text" ] || [ "$post_fp_text" != "$fp_text" ]; then
+        echo "remote build: runner binary or fingerprint changed during $id; refusing fake PASS and falling back to local"
+      elif missing=$(remote_build_missing "$id"); then
+        echo "remote build: runner exited 0 without $missing; refusing fake PASS and falling back to local"
+      elif ! remote_build_verify_receipts "$id"; then
+        echo "remote build: runner exited 0 with stale or invalid build receipts for $id; refusing fake PASS and falling back to local"
+      else
+        remote_build_check "$id" || { echo "remote build: $id artifacts from the runner fail the local check"; return 1; }
+        echo "remote build: $id passed on the runner; receipts and artifacts verified here"
+        return 0
+      fi
     fi
   elif [ "$rc" = 75 ]; then
+    if remote_build_supports live-fingerprint && [ -s "$fp_out" ]; then
+      live_fp_text=$(cat "$fp_out")
+      if [ "$live_fp_text" != "$fp_text" ]; then
+        printf '%s\n' "$live_fp_text" >"$logs/.remote-build-live-fp"
+        remote_build_apply_live_fp "$live_fp_text"
+      fi
+    fi
     echo "remote build: runner unavailable, busy or preempted (exit 75); falling back to local"
   else
+    if remote_build_supports live-fingerprint && [ -s "$fp_out" ]; then
+      live_fp_text=$(cat "$fp_out")
+      live_fp_hash=$(remote_e2e_hash_text "$live_fp_text")
+      printf '%s-remote-%s-%s\n' "$local_key" "$file_id" "$live_fp_hash" >"$override"
+      if [ "$live_fp_text" != "$fp_text" ]; then
+        printf '%s\n' "$live_fp_text" >"$logs/.remote-build-live-fp"
+        remote_build_apply_live_fp "$live_fp_text"
+      fi
+    fi
     echo "remote build: $id failed on the runner (exit $rc)"
     return "$rc"
+  fi
+  if remote_build_supports live-fingerprint && [ -s "$fp_out" ]; then
+    live_fp_text=$(cat "$fp_out")
+    if [ "$live_fp_text" != "$fp_text" ]; then
+      printf '%s\n' "$live_fp_text" >"$logs/.remote-build-live-fp"
+      remote_build_apply_live_fp "$live_fp_text"
+    fi
   fi
   if ! remote_build_clear "$id"; then
     echo "remote build: cannot clear partial $id outputs before local fallback" >&2
@@ -734,6 +784,33 @@ remote_build_finalize_or_fallback() {
   win_a_target_join_wait
   timing_prebuild_join
   "$@"
+}
+remote_build_apply_live_fp() {
+  local live_fp=$1 live_h s prev_fp=${REMOTE_BUILD_FP_TEXT:-}
+  [ -n "$live_fp" ] || return 0
+  [ "$live_fp" != "$prev_fp" ] || return 0
+  live_h=$(remote_e2e_hash_text "$live_fp")
+  REMOTE_BUILD_FP_TEXT=$live_fp
+  REMOTE_BUILD_SUFFIX="-remote-${REMOTE_BUILD_FILE_ID}-${live_h}"
+  for s in "${!REMOTE_BUILD_ID[@]}"; do
+    if [ -n "${step_local_key[$s]:-}" ] && [ -z "${ran[$s]:-}" ]; then
+      stepkey0[$s]="${step_local_key[$s]}${REMOTE_BUILD_SUFFIX}"
+    fi
+  done
+  if [ -n "$prev_fp" ] && [ "${#reused_remote_build_steps[@]}" -gt 0 ]; then
+    REMOTE_BUILD_DRIFT_MSG="   !! remote build fingerprint drifted mid-run after reusing: ${reused_remote_build_steps[*]} (re-run now that the live fingerprint cache is refreshed)"
+    echo "$REMOTE_BUILD_DRIFT_MSG"
+    failed=1
+  fi
+}
+remote_build_sync_live_fp() {
+  if [ -n "${logs:-}" ] && [ -s "$logs/.remote-build-live-fp" ] && [ "${tree_changed:-0}" = 0 ]; then
+    remote_build_apply_live_fp "$(cat "$logs/.remote-build-live-fp")"
+  fi
+  if [ -n "${REMOTE_BUILD_DRIFT_MSG:-}" ]; then
+    echo "$REMOTE_BUILD_DRIFT_MSG"
+    REMOTE_BUILD_DRIFT_MSG=""
+  fi
 }
 remote_build_dispatch() {
   local name=$1 local_key=$2
@@ -3376,6 +3453,101 @@ RUNNER
     grep -q -- '--session cap-run1' "$cap_dir/ended-e2e-session" &&
     [ ! -e "$logs/.remote-build-session" ] && [ ! -e "$logs/.remote-e2e-session" ] ||
     fail "remote session end" "end-session did not run for both runners"
+  local lfp_brun=$cap_dir/live-fp-runner.sh lfp_ov=""
+  cat >"$lfp_brun" <<'RUNNER'
+#!/usr/bin/env bash
+set -euo pipefail
+dir=$(dirname "$0")
+case "${1:-}" in
+  capabilities) printf 'cargo-clippy\nlive-fingerprint\n' ;;
+  fingerprint) exit 1 ;;
+  run)
+    fp_out=""
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --fp-out) fp_out=$2; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    case "$(cat "$dir/lfp-mode")" in
+      pass) printf 'vm_image=img1\nrustc=1.99.1\n' >"$fp_out"; exit 0 ;;
+      missing) exit 0 ;;
+      fail) printf 'vm_image=img1\nrustc=1.99.1\n' >"$fp_out"; exit 1 ;;
+      drift75) printf 'vm_image=img1\nrustc=1.100.0\n' >"$fp_out"; exit 75 ;;
+    esac ;;
+esac
+RUNNER
+  chmod +x "$lfp_brun"
+  printf 'runner=%s\n' "$lfp_brun" >"$cap_bconf"
+  printf 'pass\n' >"$cap_dir/lfp-mode"
+  rm -f "$cap_dir/local-ran" "$logs/.remote-build-key-cargo-clippy" "$logs/.remote-build-live-fp"
+  REMOTE_BUILD_STATE=""
+  cap_out=$(remote_build_dispatch "cargo clippy" "lk-clippy" cap_local 2>&1); cap_rc=$?
+  lfp_ov=$(cat "$logs/.remote-build-key-cargo-clippy" 2>/dev/null || true)
+  [ "$cap_rc" = 0 ] && [ ! -e "$cap_dir/local-ran" ] &&
+    [ "$lfp_ov" = "lk-clippy-remote-$(remote_e2e_file_id "$lfp_brun")-$(remote_e2e_hash_text "$(printf 'vm_image=img1\nrustc=1.99.1\n')")" ] ||
+    fail "remote live-fingerprint pass" "rc=$cap_rc local=$([ -e "$cap_dir/local-ran" ] && echo yes || echo no) ov='$lfp_ov' out='$cap_out'"
+  printf 'missing\n' >"$cap_dir/lfp-mode"
+  rm -f "$cap_dir/local-ran" "$logs/.remote-build-key-cargo-clippy"
+  REMOTE_BUILD_STATE=""
+  cap_out=$(remote_build_dispatch "cargo clippy" "lk-clippy" cap_local 2>&1); cap_rc=$?
+  [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] && [ "$(cat "$logs/.remote-build-key-cargo-clippy" 2>/dev/null)" = "lk-clippy" ] &&
+    grep -q 'without live fingerprint' <<<"$cap_out" ||
+    fail "remote live-fingerprint missing" "rc=$cap_rc out='$cap_out'"
+  printf 'fail\n' >"$cap_dir/lfp-mode"
+  rm -f "$cap_dir/local-ran" "$logs/.remote-build-key-cargo-clippy"
+  REMOTE_BUILD_STATE=""
+  cap_out=$(remote_build_dispatch "cargo clippy" "lk-clippy" cap_local 2>&1); cap_rc=$?
+  [ "$cap_rc" = 1 ] && [ ! -e "$cap_dir/local-ran" ] ||
+    fail "remote live-fingerprint fail" "rc=$cap_rc out='$cap_out'"
+  # drift re-keying updates all pending remote step keys and flags stale earlier reuse
+  local lfp_saved_failed=${failed:-0} lfp_saved_k1=${stepkey0["cargo clippy"]:-} lfp_saved_k2=${stepkey0["cargo test (engine)"]:-}
+  local lfp_saved_lk1=${step_local_key["cargo clippy"]:-} lfp_saved_lk2=${step_local_key["cargo test (engine)"]:-}
+  local lfp_saved_r1=${ran["cargo clippy"]:-} lfp_saved_r2=${ran["cargo test (engine)"]:-}
+  REMOTE_BUILD_FILE_ID="fid-drift"
+  REMOTE_BUILD_FP_TEXT=$'vm_image=img1\nrustc=1.98.0'
+  step_local_key["cargo clippy"]="lk-clippy"
+  step_local_key["cargo test (engine)"]="lk-engine"
+  stepkey0["cargo clippy"]="lk-clippy-remote-fid-drift-old"
+  stepkey0["cargo test (engine)"]="lk-engine-remote-fid-drift-old"
+  ran["cargo clippy"]=1
+  unset 'ran[cargo test (engine)]'
+  reused_remote_build_steps=()
+  failed=0
+  remote_build_apply_live_fp $'vm_image=img1\nrustc=1.99.1'
+  local want_eng_key="lk-engine-remote-fid-drift-$(remote_e2e_hash_text $'vm_image=img1\nrustc=1.99.1')"
+  [ "${stepkey0["cargo test (engine)"]}" = "$want_eng_key" ] && [ "$failed" = 0 ] ||
+    fail "remote live-fingerprint pending rekey" "got '${stepkey0["cargo test (engine)"]}' want '$want_eng_key' failed=$failed"
+  reused_remote_build_steps=("cargo clippy")
+  remote_build_apply_live_fp $'vm_image=img1\nrustc=1.100.0' >/dev/null
+  [ "$failed" = 1 ] || fail "remote live-fingerprint stale reuse guard" "mid-run drift after earlier remote REUSED did not fail closed"
+  # drift observed on remote exit 75 with successful local fallback must still rekey pending steps and fail stale reuse
+  printf 'drift75\n' >"$cap_dir/lfp-mode"
+  rm -f "$cap_dir/local-ran" "$logs/.remote-build-key-cargo-clippy" "$logs/.remote-build-live-fp"
+  REMOTE_BUILD_STATE="ok"
+  REMOTE_BUILD_RUNNER=$lfp_brun
+  REMOTE_BUILD_FILE_ID=$(remote_e2e_file_id "$lfp_brun")
+  REMOTE_BUILD_CAPS=([cargo-clippy]=1 [live-fingerprint]=1)
+  REMOTE_BUILD_FP_TEXT=$'vm_image=img1\nrustc=1.99.1'
+  step_local_key["cargo test (engine)"]="lk-engine"
+  stepkey0["cargo test (engine)"]="lk-engine-remote-${REMOTE_BUILD_FILE_ID}-old"
+  unset 'ran[cargo test (engine)]'
+  reused_remote_build_steps=("cargo clippy (Windows)")
+  REMOTE_BUILD_DRIFT_MSG=""
+  failed=0
+  remote_build_dispatch "cargo clippy" "lk-clippy" cap_local >/dev/null 2>&1; cap_rc=$?
+  local want_fb_key="lk-engine-remote-${REMOTE_BUILD_FILE_ID}-$(remote_e2e_hash_text $'vm_image=img1\nrustc=1.100.0')"
+  [ "$cap_rc" = 0 ] && [ -e "$cap_dir/local-ran" ] && [ "$failed" = 1 ] && [ "${stepkey0["cargo test (engine)"]}" = "$want_fb_key" ] ||
+    fail "remote live-fingerprint drift on exit 75" "rc=$cap_rc failed=$failed key='${stepkey0["cargo test (engine)"]}' want='$want_fb_key'"
+  REMOTE_BUILD_DRIFT_MSG=""
+  reused_remote_build_steps=()
+  failed=$lfp_saved_failed
+  [ -n "$lfp_saved_k1" ] && stepkey0["cargo clippy"]=$lfp_saved_k1 || unset 'stepkey0[cargo clippy]'
+  [ -n "$lfp_saved_k2" ] && stepkey0["cargo test (engine)"]=$lfp_saved_k2 || unset 'stepkey0[cargo test (engine)]'
+  [ -n "$lfp_saved_lk1" ] && step_local_key["cargo clippy"]=$lfp_saved_lk1 || unset 'step_local_key[cargo clippy]'
+  [ -n "$lfp_saved_lk2" ] && step_local_key["cargo test (engine)"]=$lfp_saved_lk2 || unset 'step_local_key[cargo test (engine)]'
+  [ -n "$lfp_saved_r1" ] && ran["cargo clippy"]=$lfp_saved_r1 || unset 'ran[cargo clippy]'
+  [ -n "$lfp_saved_r2" ] && ran["cargo test (engine)"]=$lfp_saved_r2 || unset 'ran[cargo test (engine)]'
   REMOTE_BUILD_STATE=""
   state=$cap_state_saved logs=$cap_logs_saved run=$cap_run_saved
   [ -n "$state" ] || unset state; [ -n "$logs" ] || unset logs; [ -n "$run" ] || unset run
@@ -3642,6 +3814,8 @@ types_before="$logs/types-before"
 rm -rf "$types_before" && cp -r src/lib/ipc/types "$types_before"
 
 names=() results=() times=() origins=()
+reused_remote_build_steps=()
+REMOTE_BUILD_DRIFT_MSG=""
 reused=0
 failed=0
 
@@ -3716,6 +3890,9 @@ step() {
   if [ "${STEP_NO_REUSE:-}" != 1 ] && from=$(can_reuse "$name"); then
     names+=("$name") results+=(REUSED) times+=("-") origins+=("$from")
     reused=$((reused + 1))
+    if [ -n "${REMOTE_BUILD_ID[$name]:-}" ] && [ -n "${step_local_key[$name]:-}" ]; then
+      reused_remote_build_steps+=("$name")
+    fi
     ledger_add "$name" REUSED - "$(files_id "$name")" "$from"
     printf 'REUSED (inputs unchanged since %s)\n' "$from" >"$log"
     printf '== %-28s REUSED (inputs unchanged since %s)\n' "$name" "$from"
@@ -3754,6 +3931,7 @@ step() {
   if [ -n "${REMOTE_BUILD_ID[$name]:-}" ] && [ -s "$logs/.remote-build-key-${REMOTE_BUILD_ID[$name]}" ] && [ "$tree_changed" = 0 ]; then
     stepkey0[$name]=$(cat "$logs/.remote-build-key-${REMOTE_BUILD_ID[$name]}")
   fi
+  remote_build_sync_live_fp
   if [ "$rc" = 75 ] && [ "$name" = "timing tests (Rust: sync)" ] && [ "$release" = 1 ] && [ "$tree_changed" = 0 ]; then
     [ "$verbose" = 1 ] || { echo "DEFERRED (${dt}s)"; grep '^Real-disk timing tests deferred:' "$log"; }
     if [ "$failed" = 1 ]; then
@@ -3948,23 +4126,30 @@ e2e_bg_start() {
   # Run parallel remote e2e in commit mode only: --release runs real_disk_timing which needs an
   # unloaded machine (load <= 1.50, I/O full <= 0.25%), so avoid overlapping VM scp/tar/gcloud.
   [ "$fast" = 0 ] && [ "$release" = 0 ] && [ "$tree_changed" = 0 ] && [ "$quick_red" = 0 ] || return 0
+  local need_timing=0 has_win_a_remote=0 rs ts
+  for ts in "timing tests (Rust: core)" "timing tests (Rust: sync)" "timing tests (JS)"; do
+    if [ "${STEP_NO_REUSE:-}" = 1 ] || ! can_reuse "$ts" >/dev/null 2>&1; then
+      need_timing=1
+      break
+    fi
+  done
   if [ "${REMOTE_BUILD_STATE:-}" = "ok" ]; then
-    local rs
     for rs in "cargo clippy" "cargo clippy (Windows)" "cargo test (engine)" "cargo test" "cargo test --features ai"; do
-      if remote_build_supports "${REMOTE_BUILD_ID[$rs]}" && ! can_reuse "$rs" >/dev/null 2>&1; then
-        return 0
+      if remote_build_supports "${REMOTE_BUILD_ID[$rs]}" && { [ "${STEP_NO_REUSE:-}" = 1 ] || ! can_reuse "$rs" >/dev/null 2>&1; }; then
+        has_win_a_remote=1
+        break
       fi
     done
   fi
-  local ts
-  for ts in "timing tests (Rust: core)" "timing tests (Rust: sync)" "timing tests (JS)"; do
-    if [ "${STEP_NO_REUSE:-}" = 1 ] || ! can_reuse "$ts" >/dev/null 2>&1; then
-      return 0
-    fi
-  done
+  if [ "$need_timing" = 1 ] && [ "$has_win_a_remote" = 0 ]; then
+    return 0
+  fi
   local conf runner from=""
   conf=$(remote_e2e_conf)
   runner=$(remote_e2e_runner "$conf" 2>/dev/null) || return 0
+  if ! remote_e2e_supports "$runner" snapshot-nonce; then
+    return 0
+  fi
   if [ "${STEP_NO_REUSE:-}" != 1 ] && from=$(can_reuse "playwright e2e"); then
     return 0
   fi
@@ -3983,18 +4168,20 @@ e2e_bg_start() {
   ran["playwright e2e"]=1
   printf '   (playwright e2e: not reused: %s)\n' "$e2e_bg_reason"
   printf 'RAN (%s; parallel remote)\n' "$e2e_bg_reason" >"$e2e_bg_log"
-  printf '== %-28s STARTED in background (remote; overlaps local checks)\n' "playwright e2e"
-  local file_id base_env fp_out ready_file
+  printf '== %-28s STARTED in background (remote; overlaps Window A & local checks)\n' "playwright e2e"
+  local file_id base_env fp_out ready_file snap_nonce
   local -a e2e_bg_extra=()
   file_id=$(remote_e2e_file_id "$e2e_bg_runner")
   base_env="${env0}-remote-${file_id}"
   fp_out="$logs/remote-e2e-fingerprint.txt"
   ready_file="$logs/.e2e-snapshot-ready"
+  snap_nonce="snap-${run}-${RANDOM}-$$"
   rm -f "$fp_out" "$ready_file"
   if [ -n "${run:-}" ] && remote_e2e_supports "$e2e_bg_runner" session; then
     e2e_bg_extra+=(--session "$run")
     : >"$logs/.remote-e2e-session"
   fi
+  e2e_bg_extra+=(--snapshot-nonce "$snap_nonce")
   printf 'remote e2e: running via %s (parallel)\n' "$e2e_bg_runner" >>"$e2e_bg_log"
   (
     exec "$e2e_bg_runner" run \
@@ -4013,13 +4200,33 @@ e2e_bg_start() {
       -- "${e2e_bg_scope[@]}"
   ) >>"$e2e_bg_log" 2>&1 9>&- &
   e2e_bg_pid=$!
-  # Barrier: wait briefly (<100 ms typical) for the remote runner to snapshot the local git tree
-  # before local steps can enter cargo test's ts-rs types window.
-  local _i=0
-  while [ "$_i" -lt 200 ] && [ ! -f "$ready_file" ] && kill -0 "$e2e_bg_pid" 2>/dev/null; do
+  # Positive fail-closed barrier: wait up to 20s for exact nonce match before any local step can
+  # enter cargo test's ts-rs types window; on timeout/mismatch/early exit, cancel and defer to Window B.
+  local _i=0 _max_ticks=${KALEM_E2E_SNAP_WAIT_TICKS:-400} _snap_ok=0 _got_nonce=""
+  while [ "$_i" -lt "$_max_ticks" ]; do
+    if [ -f "$ready_file" ]; then
+      _got_nonce=$(cat "$ready_file" 2>/dev/null || true)
+      if [ "$_got_nonce" = "$snap_nonce" ]; then
+        _snap_ok=1
+        break
+      fi
+    fi
+    if ! kill -0 "$e2e_bg_pid" 2>/dev/null; then
+      break
+    fi
     sleep 0.05
     _i=$((_i + 1))
   done
+  if [ "$_snap_ok" != 1 ]; then
+    echo "   (playwright e2e: snapshot barrier failed or timed out; cancelling background job and deferring to Window B)"
+    _kill_bg_pids "$e2e_bg_pid"
+    e2e_bg_pid=""
+    e2e_bg_runner=""
+    unset 'ran[playwright e2e]'
+    rm -f "$ready_file" "$fp_out"
+    remote_e2e_clear_partial
+    return 0
+  fi
 }
 e2e_bg_start
 timing_prebuild_run() {
@@ -4828,9 +5035,7 @@ playwright_e2e_review() {
 e2e_bg_join() {
   local wait_t0=$SECONDS rc=0 dt wait_dt io0="" io1="" stalled="" fell_back=0
   if [ "$tree_changed" = 1 ]; then
-    pkill -TERM -P "$e2e_bg_pid" 2>/dev/null || true
-    kill -TERM "$e2e_bg_pid" 2>/dev/null || true
-    wait "$e2e_bg_pid" 2>/dev/null || true
+    _kill_bg_pids "$e2e_bg_pid"
     e2e_bg_pid=""
     unset 'ran[playwright e2e]'
     remote_e2e_clear_partial
@@ -5149,6 +5354,7 @@ run_post_window_a() {
       if [ -s "$logs/.remote-build-key-cargo-test-sync" ] && [ "$tree_changed" = 0 ]; then
         stepkey0["cargo test (sync)"]=$(cat "$logs/.remote-build-key-cargo-test-sync")
       fi
+      remote_build_sync_live_fp
       names+=("cargo test (sync)") times+=("${dt}s") origins+=("")
       printf '== %-28s ' "cargo test (sync)"
       if [ "$rc" = 0 ]; then
@@ -5242,6 +5448,7 @@ run_post_window_a() {
         if [ -s "$logs/.remote-build-key-build-win" ] && [ "$tree_changed" = 0 ]; then
           stepkey0["build-win"]=$(cat "$logs/.remote-build-key-build-win")
         fi
+        remote_build_sync_live_fp
         names+=("build-win") times+=("${dt}s") origins+=("")
         printf '== %-28s ' "build-win"
         if [ "$rc" = 0 ]; then

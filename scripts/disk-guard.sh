@@ -2,21 +2,73 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 min_free=${KALEM_MIN_FREE_GB:-25}
-max_target=${KALEM_MAX_TARGET_GB:-45}
+wsl_mnt=${KALEM_DISK_GUARD_WSL_MNT:-/mnt/c}
+proc_version=${KALEM_DISK_GUARD_PROC_VERSION:-/proc/version}
 gb() {
-  if [ "$(uname -s)" = Darwin ]; then
-    df -k "$1" 2>/dev/null | awk 'NR==2 { printf "%d\n", $4 / 1048576 }'
-  else
-    df -BG --output=avail "$1" 2>/dev/null | tail -1 | tr -dc '0-9'
+  local out
+  if ! out=$(df -Pk "$1" 2>/dev/null); then
+    return 1
   fi
+  awk 'NR==2 && $4 ~ /^[0-9]+$/ { printf "%d\n", int($4 / 1048576) }' <<<"$out"
+}
+
+total_gb() {
+  local out
+  if ! out=$(df -Pk "$1" 2>/dev/null); then
+    return 1
+  fi
+  awk 'NR==2 && $2 ~ /^[0-9]+$/ { printf "%d\n", int($2 / 1048576) }' <<<"$out"
+}
+
+nearest_existing_path() {
+  local p=$1
+  while [ -n "$p" ] && [ ! -e "$p" ]; do
+    local parent=${p%/*}
+    if [ "$parent" = "$p" ]; then
+      p=.
+      break
+    fi
+    p=${parent:-/}
+  done
+  printf '%s\n' "${p:-/}"
+}
+
+is_native_linux() {
+  [ "$(uname -s)" = Linux ] || return 1
+  [ ! -d "$wsl_mnt" ] || return 1
+  if [ -r "$proc_version" ] && grep -qiE 'microsoft|wsl' "$proc_version" 2>/dev/null; then
+    return 1
+  fi
+  return 0
+}
+
+default_max_target_gb() {
+  local probe=$1 cap
+  if is_native_linux; then
+    if ! cap=$(total_gb "$probe") || [[ ! "$cap" =~ ^[0-9]+$ ]]; then
+      return 1
+    fi
+    if [ "$cap" -ge 200 ]; then
+      printf '150\n'
+      return 0
+    fi
+  fi
+  printf '45\n'
 }
 
 check_free() {
-  local mount free bad=0
-  for mount in / /mnt/c; do
-    [ -d "$mount" ] || continue
-    free=$(gb "$mount")
-    if [ -n "$free" ] && [ "$free" -lt "$min_free" ]; then
+  local mount free bad=0 extra=${1:-}
+  local -a mounts=(/ "$wsl_mnt")
+  if [ -n "$extra" ] && [ "$extra" != "/" ] && [ "$extra" != "$wsl_mnt" ]; then
+    mounts+=("$extra")
+  fi
+  for mount in "${mounts[@]}"; do
+    [ -d "$mount" ] || [ -e "$mount" ] || continue
+    free=$(gb "$mount" || true)
+    if [[ ! "$free" =~ ^[0-9]+$ ]]; then
+      echo "disk-guard: could not measure free space on $mount" >&2
+      bad=1
+    elif [ "$free" -lt "$min_free" ]; then
       echo "disk-guard: only ${free} GB free on $mount (need ${min_free})" >&2
       bad=1
     fi
@@ -26,8 +78,8 @@ check_free() {
 
 target_low_free() {
   local free
-  free=$(gb "$target")
-  [ -n "$free" ] && [ "$free" -lt "$min_free" ]
+  free=$(gb "$target_probe" || true)
+  [[ "$free" =~ ^[0-9]+$ ]] && [ "$free" -lt "$min_free" ]
 }
 
 ok=1
@@ -37,7 +89,7 @@ if ! [ "$min_free" -eq "$min_free" ] 2>/dev/null; then
 fi
 
 if [[ ${1:-} == --android ]]; then
-  check_free || ok=0
+  check_free "" || ok=0
   label=${KALEM_ANDROID_LABEL:-kalem-android}
   explicit_root=${KALEM_ANDROID_ROOT:-}
   root=$explicit_root
@@ -77,7 +129,7 @@ if [[ ${1:-} == --android ]]; then
     echo "disk-guard: the Android disk is not mounted${root:+ at $root} (mount the labelled ext4 volume or set KALEM_ANDROID_ROOT to a native Linux directory)" >&2
     exit 1
   fi
-  free=$(gb "$root")
+  free=$(gb "$root" || true)
   if [ -z "$free" ] || [ "$free" -lt "${KALEM_ANDROID_MIN_FREE_GB:-10}" ]; then
     echo "disk-guard: only ${free:-?} GB free on the Android disk (need ${KALEM_ANDROID_MIN_FREE_GB:-10})" >&2
     ok=0
@@ -86,13 +138,24 @@ if [[ ${1:-} == --android ]]; then
 fi
 
 if [[ ${1:-} == --space-only ]]; then
-  check_free || ok=0
+  target=${KALEM_TARGET_DIR:-src-tauri/target}
+  [[ "$target" != -* ]] || target=./$target
+  target_probe=$(nearest_existing_path "$target")
+  check_free "$target_probe" || ok=0
   exit "$((1 - ok))"
 fi
 
 KEEP=(flavours flavours-linux flavours-arch flavours-mac compile-fixtures release-out update-test)
 target=${KALEM_TARGET_DIR:-src-tauri/target}
 [[ "$target" != -* ]] || target=./$target
+target_probe=$(nearest_existing_path "$target")
+if [ -n "${KALEM_MAX_TARGET_GB+x}" ] && [ -n "$KALEM_MAX_TARGET_GB" ]; then
+  max_target=$KALEM_MAX_TARGET_GB
+elif ! max_target=$(default_max_target_gb "$target_probe"); then
+  echo "disk-guard: could not measure filesystem capacity on $target_probe" >&2
+  ok=0
+  max_target=unknown
+fi
 
 measure_target() {
   if [ "$(uname -s)" = Darwin ]; then
@@ -235,8 +298,13 @@ log_trim() (
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$utc" "$before_gb" "${removed[*]}" "$target_gb" "$rustc_version" "$cargo_version" >&9
 )
 
-if ! [ "$max_target" -eq "$max_target" ] 2>/dev/null; then
+if [ "$ok" -eq 0 ]; then
+  :
+elif ! [ "$max_target" -eq "$max_target" ] 2>/dev/null; then
   echo "disk-guard: invalid KALEM_MAX_TARGET_GB: $max_target" >&2
+  ok=0
+elif ! gb "$target_probe" >/dev/null; then
+  echo "disk-guard: could not measure free space on $target_probe" >&2
   ok=0
 elif [[ -e "$target" || -L "$target" ]] && measure_target && needs_trim; then
   before_gb=$target_gb
@@ -286,7 +354,7 @@ elif [[ -e "$target" || -L "$target" ]] && measure_target && needs_trim; then
   fi
 fi
 
-check_free || ok=0
+check_free "$target_probe" || ok=0
 
 if [ $ok -eq 0 ]; then
   echo "disk-guard: free space before building: cargo clean in src-tauri and crates/*, rm -rf test-results /tmp/kalem-*" >&2
