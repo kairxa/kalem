@@ -1,0 +1,4 @@
+{"op":"remove_receipt","path":"scenes/a.md"}
+{"op":"scan_begin","scan":"incomplete"}
+{"op":"retire_remove_receipt","path":"scenes/a.md"}
+{"op":"scan_end"}

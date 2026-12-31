@@ -51,3 +51,7 @@ e2e/__screenshots__/
 /packaging/arch/pkg/
 /packaging/arch/*.pkg.tar.zst
 /packaging/arch/*.pkg.tar.zst.sig
+
+# Evergreen Blood Sync trace checker store and build outputs
+tools/blood-sync-oracle/.blood/
+tools/blood-sync-oracle/blood-sync-oracle

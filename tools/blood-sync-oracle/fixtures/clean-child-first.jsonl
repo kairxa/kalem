@@ -1,0 +1,16 @@
+{"op":"sync_activate_begin"}
+{"op":"settle"}
+{"op":"discover_or_vault"}
+{"op":"download_project_durable","path":"book/kalem.yaml","parent":"book"}
+{"op":"download_dir_durable","path":"book/scenes","parent":"book"}
+{"op":"download_dir_durable","path":"book","parent":""}
+{"op":"save_binding","path":"book/kalem.yaml"}
+{"op":"user_write","path":"scenes/ch1.md","hash":"h1"}
+{"op":"user_write","path":"scenes/ch1.md","hash":"h2"}
+{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"keep_dir_create","path":".kalem/kept/2026","parent":".kalem/kept"}
+{"op":"keep_dir_sync_parent","path":".kalem/kept/2026","parent":".kalem/kept"}
+{"op":"keep_dir_sync_parent","path":".kalem/kept","parent":""}
+{"op":"live_overwrite","path":"scenes/ch1.md","hash":"h2-remote"}
+{"op":"keep_move_in","path":"scenes/ch1.md","hash":"h2","dir":".kalem/kept/2026"}
+{"op":"settle"}

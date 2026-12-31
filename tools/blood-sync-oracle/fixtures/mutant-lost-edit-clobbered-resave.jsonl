@@ -1,0 +1,4 @@
+{"op":"user_write","path":"scenes/a.md","hash":"h1"}
+{"op":"live_overwrite","path":"scenes/a.md","hash":"remote"}
+{"op":"user_write","path":"scenes/a.md","hash":"h2"}
+{"op":"settle"}

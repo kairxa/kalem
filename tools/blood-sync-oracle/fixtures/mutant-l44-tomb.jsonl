@@ -1,0 +1,3 @@
+{"op":"scan_begin","scan":"incomplete"}
+{"op":"adopt_tombstone","path":"scenes/missing.md"}
+{"op":"scan_end"}

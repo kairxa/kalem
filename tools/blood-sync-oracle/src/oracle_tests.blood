@@ -1,0 +1,267 @@
+namespace blood_sync_oracle
+
+fn has_code(report: CheckReport, code: str) -> bool {
+    let i: u64 = 0
+    while i < report.violations.len() {
+        if report.violations[i].code == code {
+            return true
+        }
+        i = i + 1
+    }
+    false
+}
+
+test "clean full trace with L44 complete scan, L45 flush+reopen, L46 settle+download, L47 keep chain, and edits passes" {
+    let trace = r#"{"op":"sync_activate_begin"}
+{"op":"settle"}
+{"op":"discover_or_vault"}
+{"op":"download_dir_durable","path":"book","parent":""}
+{"op":"download_dir_durable","path":"book/scenes","parent":"book"}
+{"op":"download_project_durable","path":"book/kalem.yaml","parent":"book"}
+{"op":"save_binding","path":"book/kalem.yaml"}
+{"op":"user_write","path":"scenes/ch1.md","hash":"h1"}
+{"op":"flush","path":"scenes/ch1.md","hash":"h1"}
+{"op":"outbound","kind":"scanned","path":"scenes/ch1.md","hash":"h1"}
+{"op":"flush","path":".kalem/stats.json","hash":"s1"}
+{"op":"outbound","kind":"stats_send","path":".kalem/stats.json","hash":"s1"}
+{"op":"not_now"}
+{"op":"retry_ready"}
+{"op":"outbound","kind":"send","path":"scenes/ch1.md","hash":"h1"}
+{"op":"refused"}
+{"op":"book_reopen"}
+{"op":"outbound","kind":"read","path":"scenes/ch1.md","hash":"h1"}
+{"op":"remove_receipt","path":"scenes/old.md"}
+{"op":"scan_begin","scan":"complete"}
+{"op":"retire_remove_receipt","path":"scenes/old.md"}
+{"op":"adopt_tombstone","path":"scenes/gone.md"}
+{"op":"scan_end"}
+{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"keep_dir_sync_parent","path":".kalem/kept","parent":""}
+{"op":"keep_dir_create","path":".kalem/kept/2026","parent":".kalem/kept"}
+{"op":"keep_dir_sync_parent","path":".kalem/kept/2026","parent":".kalem/kept"}
+{"op":"user_write","path":"scenes/ch2.md","hash":"h2"}
+{"op":"live_overwrite","path":"scenes/ch2.md","hash":"h2-remote"}
+{"op":"keep_move_in","path":"scenes/ch2.md","hash":"h2","dir":".kalem/kept/2026"}
+{"op":"settle"}"#
+    let report = check_trace_text(trace)
+    assert report.events == 31
+    assert report.violations.len() == 0
+}
+
+test "clean child-first download, child-first keep_dir sync, and consecutive user saves pass" {
+    let trace = r#"{"op":"sync_activate_begin"}
+{"op":"settle"}
+{"op":"discover_or_vault"}
+{"op":"download_project_durable","path":"book/kalem.yaml","parent":"book"}
+{"op":"download_dir_durable","path":"book/scenes","parent":"book"}
+{"op":"download_dir_durable","path":"book","parent":""}
+{"op":"save_binding","path":"book/kalem.yaml"}
+{"op":"user_write","path":"scenes/ch1.md","hash":"h1"}
+{"op":"user_write","path":"scenes/ch1.md","hash":"h2"}
+{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"keep_dir_create","path":".kalem/kept/2026","parent":".kalem/kept"}
+{"op":"keep_dir_sync_parent","path":".kalem/kept/2026","parent":".kalem/kept"}
+{"op":"keep_dir_sync_parent","path":".kalem/kept","parent":""}
+{"op":"live_overwrite","path":"scenes/ch1.md","hash":"h2-remote"}
+{"op":"keep_move_in","path":"scenes/ch1.md","hash":"h2","dir":".kalem/kept/2026"}
+{"op":"settle"}"#
+    let report = check_trace_text(trace)
+    assert report.events == 16
+    assert report.violations.len() == 0
+}
+
+test "L44 rejects retiring Remove receipt and adopting tombstone during Incomplete scan" {
+    let r1 = check_trace_text(r#"{"op":"remove_receipt","path":"scenes/a.md"}
+{"op":"scan_begin","scan":"incomplete"}
+{"op":"retire_remove_receipt","path":"scenes/a.md"}"#)
+    assert has_code(r1, "L44_INCOMPLETE_REMOVE_RETIRE")
+
+    let r2 = check_trace_text(r#"{"op":"scan_begin","scan":"incomplete"}
+{"op":"adopt_tombstone","path":"scenes/a.md"}"#)
+    assert has_code(r2, "L44_INCOMPLETE_TOMB_ADOPT")
+}
+
+test "L44 rejects outbound send and resend_live for deleted paths or pending remove receipts" {
+    let r1 = check_trace_text(r#"{"op":"remove_receipt","path":"scenes/a.md"}
+{"op":"flush","path":"scenes/a.md","hash":"h1"}
+{"op":"outbound","kind":"send","path":"scenes/a.md","hash":"h1"}"#)
+    assert has_code(r1, "L44_INCOMPLETE_REMOVE_RETIRE")
+
+    let r2 = check_trace_text(r#"{"op":"scan_begin","scan":"complete"}
+{"op":"adopt_tombstone","path":"scenes/a.md"}
+{"op":"scan_end"}
+{"op":"flush","path":"scenes/a.md","hash":"h1"}
+{"op":"resend_live","path":"scenes/a.md","hash":"h1"}"#)
+    assert has_code(r2, "L44_INCOMPLETE_REMOVE_RETIRE")
+}
+
+test "L45 rejects unflushed outbound, stale flush after rewrite, and unflushed resend_live" {
+    let r1 = check_trace_text(r#"{"op":"user_write","path":".kalem/stats.json","hash":"s1"}
+{"op":"outbound","kind":"stats_send","path":".kalem/stats.json","hash":"s1"}"#)
+    assert has_code(r1, "L45_UNFLUSHED_OUTBOUND")
+
+    let r2 = check_trace_text(r#"{"op":"flush","path":"scenes/a.md","hash":"h1"}
+{"op":"user_write","path":"scenes/a.md","hash":"h2"}
+{"op":"user_write","path":"scenes/a.md","hash":"h1"}
+{"op":"outbound","kind":"send","path":"scenes/a.md","hash":"h1"}"#)
+    assert has_code(r2, "L45_UNFLUSHED_OUTBOUND")
+
+    let r3 = check_trace_text(r#"{"op":"resend_live","path":"scenes/a.md","hash":"h1"}"#)
+    assert has_code(r3, "L45_UNFLUSHED_OUTBOUND")
+}
+
+test "L45 rejects outbound, resend_live, and settle under NotNow or Refused latch and preserves NotNow across book_reopen" {
+    let r1 = check_trace_text(r#"{"op":"flush","path":"scenes/a.md","hash":"h1"}
+{"op":"refused"}
+{"op":"retry_ready"}
+{"op":"outbound","kind":"send","path":"scenes/a.md","hash":"h1"}"#)
+    assert has_code(r1, "L45_REFUSED_LEAK")
+
+    let r2 = check_trace_text(r#"{"op":"flush","path":"scenes/a.md","hash":"h1"}
+{"op":"not_now"}
+{"op":"outbound","kind":"send","path":"scenes/a.md","hash":"h1"}"#)
+    assert has_code(r2, "L45_REFUSED_LEAK")
+
+    let r3 = check_trace_text(r#"{"op":"flush","path":"scenes/a.md","hash":"h1"}
+{"op":"not_now"}
+{"op":"book_reopen"}
+{"op":"resend_live","path":"scenes/a.md","hash":"h1"}"#)
+    assert has_code(r3, "L45_REFUSED_LEAK")
+
+    let r4 = check_trace_text(r#"{"op":"refused"}
+{"op":"sync_activate_begin"}
+{"op":"settle"}"#)
+    assert has_code(r4, "L45_REFUSED_LEAK")
+}
+
+test "L46 rejects unsettled discovery, standalone discovery, missing enclosing dir at save_binding, and premature bind" {
+    let r1 = check_trace_text(r#"{"op":"download_dir_durable","path":"book","parent":""}
+{"op":"save_binding","path":"book/kalem.yaml"}"#)
+    assert has_code(r1, "L46_PRE_SETTLE_ACTIVATE_OR_BIND")
+
+    let r2 = check_trace_text(r#"{"op":"sync_activate_begin"}
+{"op":"discover_or_vault"}"#)
+    assert has_code(r2, "L46_PRE_SETTLE_ACTIVATE_OR_BIND")
+
+    let r3 = check_trace_text(r#"{"op":"discover_or_vault"}"#)
+    assert has_code(r3, "L46_PRE_SETTLE_ACTIVATE_OR_BIND")
+
+    let r4 = check_trace_text(r#"{"op":"download_project_durable","path":"book/kalem.yaml","parent":""}
+{"op":"save_binding","path":"book/kalem.yaml"}"#)
+    assert has_code(r4, "L46_PRE_SETTLE_ACTIVATE_OR_BIND")
+
+    let r5 = check_trace_text(r#"{"op":"download_dir_durable","path":"book/sub","parent":"book"}
+{"op":"download_project_durable","path":"book/sub/kalem.yaml","parent":"book/sub"}
+{"op":"save_binding","path":"book/sub/kalem.yaml"}"#)
+    assert has_code(r5, "L46_PRE_SETTLE_ACTIVATE_OR_BIND")
+}
+
+test "L47 rejects unsynced keep dir, unsynced ancestor at move, sync-before-create, self/ancestor recreation, crash after recreate, and 66-hop depth" {
+    let r1 = check_trace_text(r#"{"op":"keep_dir_create","path":".kalem/kept/2026","parent":".kalem/kept"}
+{"op":"keep_move_in","path":"scenes/a.md","hash":"h1","dir":".kalem/kept/2026"}"#)
+    assert has_code(r1, "L47_UNPINNED_KEEP_DIR")
+
+    let r2 = check_trace_text(r#"{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"keep_dir_create","path":".kalem/kept/2026","parent":".kalem/kept"}
+{"op":"keep_dir_sync_parent","path":".kalem/kept/2026","parent":".kalem/kept"}
+{"op":"keep_move_in","path":"scenes/a.md","hash":"h1","dir":".kalem/kept/2026"}"#)
+    assert has_code(r2, "L47_UNPINNED_KEEP_DIR")
+
+    let r3 = check_trace_text(r#"{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"keep_dir_create","path":".kalem/kept/2026","parent":""}
+{"op":"keep_dir_sync_parent","path":".kalem/kept/2026","parent":""}
+{"op":"keep_move_in","path":"scenes/a.md","hash":"h1","dir":".kalem/kept/2026"}"#)
+    assert has_code(r3, "L47_UNPINNED_KEEP_DIR")
+
+    let r4 = check_trace_text(r#"{"op":"keep_dir_sync_parent","path":".kalem/kept/2026","parent":""}"#)
+    assert has_code(r4, "L47_UNPINNED_KEEP_DIR")
+
+    let r5 = check_trace_text(r#"{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"keep_dir_sync_parent","path":".kalem/kept","parent":""}
+{"op":"keep_dir_create","path":".kalem/kept/d","parent":".kalem/kept"}
+{"op":"keep_dir_sync_parent","path":".kalem/kept/d","parent":".kalem/kept"}
+{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"keep_dir_sync_parent","path":".kalem/kept","parent":""}
+{"op":"keep_move_in","path":"scenes/a.md","hash":"h1","dir":".kalem/kept/d"}"#)
+    assert has_code(r5, "L47_UNPINNED_KEEP_DIR")
+
+    let r6 = check_trace_text(r#"{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"keep_dir_sync_parent","path":".kalem/kept","parent":""}
+{"op":"keep_dir_create","path":".kalem/kept/d","parent":".kalem/kept"}
+{"op":"keep_dir_sync_parent","path":".kalem/kept/d","parent":".kalem/kept"}
+{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"crash_cut"}
+{"op":"keep_move_in","path":"scenes/a.md","hash":"h1","dir":".kalem/kept/d"}"#)
+    assert has_code(r6, "L47_UNPINNED_KEEP_DIR")
+
+    let r7 = check_trace_text(r#"{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"keep_dir_create","path":".kalem/kept/2026","parent":""}
+{"op":"keep_dir_sync_parent","path":".kalem/kept/2026","parent":""}
+{"op":"crash_cut"}
+{"op":"keep_move_in","path":"scenes/a.md","hash":"h1","dir":".kalem/kept/2026"}"#)
+    assert has_code(r7, "L47_UNPINNED_KEEP_DIR")
+
+    let deep = ".kalem/kept"
+    let i: u64 = 0
+    while i < 66 {
+        deep = "$deep/d$i"
+        i = i + 1
+    }
+    let deep_trace = "{\"op\":\"keep_dir_create\",\"path\":\"$deep\",\"parent\":\"\"}\n{\"op\":\"keep_dir_sync_parent\",\"path\":\"$deep\",\"parent\":\"\"}\n{\"op\":\"keep_move_in\",\"path\":\"scenes/a.md\",\"hash\":\"h1\",\"dir\":\"$deep\"}"
+    assert has_code(check_trace_text(deep_trace), "L47_UNPINNED_KEEP_DIR")
+}
+
+test "NO_LOST_EDIT catches lost edits on settle, at EOF, and when clobbered before resave while allowing consecutive user saves" {
+    let r1 = check_trace_text(r#"{"op":"user_write","path":"scenes/a.md","hash":"h1"}
+{"op":"live_overwrite","path":"scenes/a.md","hash":"h2"}
+{"op":"settle"}"#)
+    assert has_code(r1, "NO_LOST_EDIT")
+
+    let r2 = check_trace_text(r#"{"op":"user_write","path":"scenes/a.md","hash":"h1"}
+{"op":"live_remove","path":"scenes/a.md"}"#)
+    assert has_code(r2, "NO_LOST_EDIT")
+
+    let r3 = check_trace_text(r#"{"op":"user_write","path":"scenes/a.md","hash":"h1"}
+{"op":"live_overwrite","path":"scenes/a.md","hash":"remote"}
+{"op":"user_write","path":"scenes/a.md","hash":"h2"}
+{"op":"settle"}"#)
+    assert has_code(r3, "NO_LOST_EDIT")
+
+    let ok = check_trace_text(r#"{"op":"user_write","path":"scenes/a.md","hash":"h1"}
+{"op":"user_write","path":"scenes/a.md","hash":"h2"}
+{"op":"settle"}"#)
+    assert ok.violations.len() == 0
+}
+
+test "crash_cut resets transient scan, activation, and unsynced keep dirs while preserving durable state" {
+    let r1 = check_trace_text(r#"{"op":"sync_activate_begin"}
+{"op":"settle"}
+{"op":"crash_cut"}
+{"op":"discover_or_vault"}"#)
+    assert has_code(r1, "L46_PRE_SETTLE_ACTIVATE_OR_BIND")
+
+    let r2 = check_trace_text(r#"{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"crash_cut"}
+{"op":"keep_dir_sync_parent","path":".kalem/kept","parent":""}"#)
+    assert has_code(r2, "L47_UNPINNED_KEEP_DIR")
+
+    let r3 = check_trace_text(r#"{"op":"flush","path":"scenes/a.md","hash":"h1"}
+{"op":"crash_cut"}
+{"op":"outbound","kind":"send","path":"scenes/a.md","hash":"h1"}"#)
+    assert r3.violations.len() == 0
+}
+
+test "strict grammar rejects empty, unknown op, truncated JSON, duplicate keys, unknown fields, control chars, and bad scan transitions" {
+    assert has_code(check_trace_text("   \n\n"), "TRACE_PARSE_ERROR")
+    assert has_code(check_trace_text(r#"{"op":"bogus_op"}"#), "TRACE_PARSE_ERROR")
+    assert has_code(check_trace_text(r#"{"op":"settle""#), "TRACE_PARSE_ERROR")
+    assert has_code(check_trace_text(r#"{"op":"settle","op":"settle"}"#), "TRACE_PARSE_ERROR")
+    assert has_code(check_trace_text(r#"{"op":"flush","path":"a","path":"b","hash":"h1"}"#), "TRACE_PARSE_ERROR")
+    assert has_code(check_trace_text(r#"{"op":"download_project_durable","path":"book/kalem.yaml","parnet":"book"}"#), "TRACE_PARSE_ERROR")
+    assert has_code(check_trace_text(r#"{"op":"download_project_durable","path":"book/kalem.yaml"}"#), "TRACE_PARSE_ERROR")
+    assert has_code(check_trace_text(r#"{"op":"user_write","path":"a\tb","hash":"h1"}"#), "TRACE_PARSE_ERROR")
+    assert has_code(check_trace_text(r#"{"op":"bogus\nFAIL L45_REFUSED_LEAK line=1: spoof"}"#), "TRACE_PARSE_ERROR")
+    assert has_code(check_trace_text(r#"{"op":"scan_begin","scan":"incomplete"}
+{"op":"scan_begin","scan":"complete"}"#), "TRACE_PARSE_ERROR")
+    assert has_code(check_trace_text(r#"{"op":"scan_end"}"#), "TRACE_PARSE_ERROR")
+}

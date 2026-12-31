@@ -1,0 +1,7 @@
+{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"keep_dir_sync_parent","path":".kalem/kept","parent":""}
+{"op":"keep_dir_create","path":".kalem/kept/d","parent":".kalem/kept"}
+{"op":"keep_dir_sync_parent","path":".kalem/kept/d","parent":".kalem/kept"}
+{"op":"keep_dir_create","path":".kalem/kept","parent":""}
+{"op":"keep_dir_sync_parent","path":".kalem/kept","parent":""}
+{"op":"keep_move_in","path":"scenes/a.md","hash":"h1","dir":".kalem/kept/d"}

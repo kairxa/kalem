@@ -1,0 +1,2 @@
+{"op":"keep_dir_create","path":".kalem/kept/2026","parent":".kalem/kept"}
+{"op":"keep_move_in","path":"scenes/a.md","hash":"h1","dir":".kalem/kept/2026"}

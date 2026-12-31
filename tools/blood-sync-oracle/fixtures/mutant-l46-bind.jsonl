@@ -1,0 +1,2 @@
+{"op":"download_dir_durable","path":"book","parent":""}
+{"op":"save_binding","path":"book/kalem.yaml"}

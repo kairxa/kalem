@@ -1,0 +1,2 @@
+{"op":"user_write","path":".kalem/stats.json","hash":"s1"}
+{"op":"outbound","kind":"stats_send","path":".kalem/stats.json","hash":"s1"}

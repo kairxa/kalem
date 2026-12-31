@@ -1,0 +1,700 @@
+namespace blood_sync_oracle
+
+pub struct Violation {
+    pub line: u64,
+    pub code: str,
+    pub detail: str,
+}
+
+pub struct CheckReport {
+    pub events: u64,
+    pub violations: Vec<Violation>,
+}
+
+pub struct CheckFailed {
+    pub message: str,
+}
+
+struct UserEdit {
+    path: str,
+    hash: str,
+}
+
+@derive(Copy, Eq)
+enum ScanKind {
+    None,
+    Complete,
+    Incomplete,
+}
+
+struct TraceState {
+    scan: ScanKind,
+    remove_receipts: Set<str>,
+    deleted_paths: Set<str>,
+    flushed_hash: Map<str, str>,
+    not_now_withholding: bool,
+    refused_latched: bool,
+    activate_begun: bool,
+    settled_for_activate: bool,
+    download_durable_dirs: Map<str, str>,
+    download_durable_projects: Map<str, str>,
+    keep_created_dirs: Map<str, str>,
+    keep_durable_dirs: Set<str>,
+    user_edits: Vec<UserEdit>,
+    live_hashes: Map<str, str>,
+    conflict_copies: Set<str>,
+    history_hashes: Set<str>,
+    kept_copies: Set<str>,
+    edits_dirty: bool,
+    violations: Vec<Violation>,
+}
+
+fn new_state() -> TraceState {
+    TraceState {
+        scan: ScanKind.None,
+        remove_receipts: Set.new(),
+        deleted_paths: Set.new(),
+        flushed_hash: Map.new(),
+        not_now_withholding: false,
+        refused_latched: false,
+        activate_begun: false,
+        settled_for_activate: false,
+        download_durable_dirs: Map.new(),
+        download_durable_projects: Map.new(),
+        keep_created_dirs: Map.new(),
+        keep_durable_dirs: Set.new(),
+        user_edits: [],
+        live_hashes: Map.new(),
+        conflict_copies: Set.new(),
+        history_hashes: Set.new(),
+        kept_copies: Set.new(),
+        edits_dirty: false,
+        violations: [],
+    }
+}
+
+fn pair_key(path: str, hash: str) -> str {
+    "$path\t$hash"
+}
+
+fn has_control_char(s: str) -> bool {
+    let bytes = std.bytes.of_str(s)
+    let i: u64 = 0
+    while i < bytes.len() {
+        let b = bytes[i]
+        if b < 32 || b == 127 {
+            return true
+        }
+        i = i + 1
+    }
+    false
+}
+
+fn sanitize_single_line(s: str) -> str {
+    s.replace("\r", " ").replace("\n", " ")
+}
+
+fn push_violation(mut st: TraceState, line: u64, code: str, detail: str) {
+    st.violations.push(move Violation {
+        line: line,
+        code: code.clone(),
+        detail: sanitize_single_line(detail),
+    })
+}
+
+fn validate_rel_path(p: str, field: str, line: u64) fails { CheckFailed } {
+    if p.is_empty() {
+        fail CheckFailed { message: "line $line: field '$field' must be non-empty" }
+    }
+    if p.starts_with("/") || p.ends_with("/") {
+        fail CheckFailed { message: "line $line: field '$field' must be a normalized relative path without leading or trailing '/'" }
+    }
+    let segs = p.split("/")
+    let i: u64 = 0
+    while i < segs.len() {
+        let seg = segs[i].clone()
+        if seg.is_empty() || seg == "." || seg == ".." {
+            fail CheckFailed { message: "line $line: field '$field' contains invalid path segment in '$p'" }
+        }
+        i = i + 1
+    }
+}
+
+fn dirname_of(p: str) -> str {
+    let segs = p.split("/")
+    if segs.len() <= 1 {
+        return ""
+    }
+    let out = segs[0].clone()
+    let i: u64 = 1
+    while i + 1 < segs.len() {
+        out = "$out/${segs[i]}"
+        i = i + 1
+    }
+    out
+}
+
+fn parse_event_fields(raw_line: str, line: u64) -> Map<str, str> fails { CheckFailed } {
+    let parsed = try {
+        std.json.Value.parse(raw_line)?
+    } catch {
+        std.json.Bad { .. } => fail CheckFailed { message: "line $line: invalid or truncated JSON" },
+    }
+    let std.json.Value.Object { keys, values } = parsed else {
+        fail CheckFailed { message: "line $line: trace event must be a JSON object" }
+    }
+    let fields: Map<str, str> = Map.new()
+    let i: u64 = 0
+    while i < keys.len() {
+        let k = keys[i].clone()
+        if has_control_char(k) {
+            fail CheckFailed { message: "line $line: JSON key contains disallowed control character" }
+        }
+        if fields.contains(k) {
+            fail CheckFailed { message: "line $line: duplicate field '$k'" }
+        }
+        let std.json.Value.Str { value } = values[i] else {
+            fail CheckFailed { message: "line $line: field '$k' must be a string" }
+        }
+        let v = value.clone()
+        if has_control_char(v) {
+            fail CheckFailed { message: "line $line: field '$k' contains disallowed control character" }
+        }
+        fields.insert(move k, move v)
+        i = i + 1
+    }
+    fields
+}
+
+fn req_str(fields: Map<str, str>, key: str, line: u64) -> str fails { CheckFailed } {
+    let .Some(s) = fields.lookup(key) else {
+        fail CheckFailed { message: "line $line: missing required string field '$key'" }
+    }
+    if s.is_empty() {
+        fail CheckFailed { message: "line $line: field '$key' must be non-empty" }
+    }
+    s
+}
+
+fn req_parent(fields: Map<str, str>, line: u64) -> str fails { CheckFailed } {
+    let .Some(s) = fields.lookup("parent") else {
+        fail CheckFailed { message: "line $line: missing required field 'parent' (use \"\" for pre-existing root)" }
+    }
+    if !s.is_empty() {
+        validate_rel_path(s, "parent", line)?
+    }
+    s
+}
+
+fn check_exact_field_count(fields: Map<str, str>, expected: u64, op: str, line: u64) fails { CheckFailed } {
+    if fields.len() != expected {
+        fail CheckFailed { message: "line $line: unexpected extra field(s) for op '$op'" }
+    }
+}
+
+fn check_l44_not_deleted(mut st: TraceState, label: str, p: str, h: str, line: u64) {
+    if st.deleted_paths.contains(p) || st.remove_receipts.contains(p) {
+        push_violation(mut st, line, "L44_INCOMPLETE_REMOVE_RETIRE", "deleted path '$p' ($h) emitted via $label without a new user edit")
+    }
+}
+
+fn check_l45_emit(mut st: TraceState, label: str, p: str, h: str, line: u64) {
+    if st.refused_latched {
+        push_violation(mut st, line, "L45_REFUSED_LEAK", "$label for '$p' emitted while Refused latch is active")
+    }
+    if st.not_now_withholding {
+        push_violation(mut st, line, "L45_REFUSED_LEAK", "$label for '$p' emitted while NotNow withholding is active")
+    }
+    let is_flushed = if st.flushed_hash.lookup(p) is .Some(fh) {
+        fh == h
+    } else {
+        false
+    }
+    if !is_flushed {
+        push_violation(mut st, line, "L45_UNFLUSHED_OUTBOUND", "$label for '$p' ($h) emitted before durable flush")
+    }
+}
+
+fn supersede_live_user_edit(mut st: TraceState, path: str) {
+    let .Some(prev_live) = st.live_hashes.lookup(path) else {
+        return
+    }
+    let remaining: Vec<UserEdit> = []
+    let i: u64 = 0
+    while i < st.user_edits.len() {
+        let ep = st.user_edits[i].path.clone()
+        let eh = st.user_edits[i].hash.clone()
+        if !(ep == path && eh == prev_live) {
+            remaining.push(move UserEdit { path: move ep, hash: move eh })
+        }
+        i = i + 1
+    }
+    st.user_edits = move remaining
+}
+
+fn check_no_lost_edits(mut st: TraceState, line: u64) {
+    let i: u64 = 0
+    while i < st.user_edits.len() {
+        let p = st.user_edits[i].path.clone()
+        let h = st.user_edits[i].hash.clone()
+        let key = pair_key(p, h)
+        let in_live = if st.live_hashes.lookup(p) is .Some(lh) {
+            lh == h
+        } else {
+            false
+        }
+        let survived = in_live
+            || st.conflict_copies.contains(key)
+            || st.history_hashes.contains(key)
+            || st.kept_copies.contains(key)
+        if !survived {
+            push_violation(mut st, line, "NO_LOST_EDIT", "user edit '$p' ($h) missing from live tree, conflict copy, history, and kept copy")
+        }
+        i = i + 1
+    }
+}
+
+fn verify_download_chain_durable(mut st: TraceState, project_path: str, line: u64) {
+    let .Some(proj_parent) = st.download_durable_projects.lookup(project_path) else {
+        push_violation(mut st, line, "L46_PRE_SETTLE_ACTIVATE_OR_BIND", "binding saved for '$project_path' before project file became durable")
+        return
+    }
+    let enclosing = dirname_of(project_path)
+    if !enclosing.is_empty() && proj_parent != enclosing {
+        push_violation(mut st, line, "L46_PRE_SETTLE_ACTIVATE_OR_BIND", "downloaded project '$project_path' omitted required enclosing parent '$enclosing'")
+        return
+    }
+    let cur = enclosing
+    let visited: Set<str> = Set.new()
+    let hops: u64 = 0
+    while !cur.is_empty() {
+        if hops >= 64 {
+            push_violation(mut st, line, "L46_PRE_SETTLE_ACTIVATE_OR_BIND", "download folder chain for '$project_path' exceeded 64-hop depth limit")
+            return
+        }
+        if visited.contains(cur) {
+            push_violation(mut st, line, "L46_PRE_SETTLE_ACTIVATE_OR_BIND", "download folder chain for '$project_path' has a cycle at '$cur'")
+            return
+        }
+        let _ = visited.insert(move cur.clone())
+        let .Some(dir_parent) = st.download_durable_dirs.lookup(cur) else {
+            push_violation(mut st, line, "L46_PRE_SETTLE_ACTIVATE_OR_BIND", "binding saved for '$project_path' before enclosing dir '$cur' became durable")
+            return
+        }
+        let next = dirname_of(cur)
+        if !next.is_empty() && dir_parent != next {
+            push_violation(mut st, line, "L46_PRE_SETTLE_ACTIVATE_OR_BIND", "download dir '$cur' omitted required enclosing parent '$next'")
+            return
+        }
+        cur = next
+        hops = hops + 1
+    }
+}
+
+fn invalidate_keep_subtree(mut st: TraceState, root: str) {
+    let prefix = "$root/"
+    let kept_created: Map<str, str> = Map.new()
+    let ckeys = st.keep_created_dirs.keys()
+    let i: u64 = 0
+    while i < ckeys.len() {
+        let k = ckeys[i].clone()
+        if k != root && !k.starts_with(prefix) {
+            if st.keep_created_dirs.lookup(k) is .Some(parent) {
+                kept_created.insert(move k, move parent)
+            }
+        }
+        i = i + 1
+    }
+    st.keep_created_dirs = move kept_created
+
+    let kept_durable: Set<str> = Set.new()
+    let ditems = st.keep_durable_dirs.items_view()
+    let j: u64 = 0
+    while j < ditems.len() {
+        let d = ditems[j].clone()
+        if d != root && !d.starts_with(prefix) {
+            let _ = kept_durable.insert(move d)
+        }
+        j = j + 1
+    }
+    st.keep_durable_dirs = move kept_durable
+}
+
+fn check_keep_ancestors_durable(mut st: TraceState, start: str, line: u64) -> bool {
+    let cur = dirname_of(start)
+    let visited: Set<str> = Set.new()
+    let hops: u64 = 0
+    while !cur.is_empty() {
+        if hops >= 64 {
+            push_violation(mut st, line, "L47_UNPINNED_KEEP_DIR", "kept directory '$start' exceeded 64-hop ancestor depth limit")
+            return false
+        }
+        if visited.contains(cur) {
+            push_violation(mut st, line, "L47_UNPINNED_KEEP_DIR", "kept directory '$start' has a cyclic ancestor chain at '$cur'")
+            return false
+        }
+        let _ = visited.insert(move cur.clone())
+        if st.keep_created_dirs.contains(cur) && !st.keep_durable_dirs.contains(cur) {
+            push_violation(mut st, line, "L47_UNPINNED_KEEP_DIR", "ancestor kept directory '$cur' of '$start' was not synced in its parent")
+            return false
+        }
+        cur = dirname_of(cur)
+        hops = hops + 1
+    }
+    true
+}
+
+fn verify_keep_chain_durable(mut st: TraceState, dir: str, line: u64) -> bool {
+    if !st.keep_durable_dirs.contains(dir) {
+        push_violation(mut st, line, "L47_UNPINNED_KEEP_DIR", "moved content into kept directory '$dir' before its parent directory entry was durable")
+        return false
+    }
+    if !check_keep_ancestors_durable(mut st, dir, line) {
+        return false
+    }
+    let cur = dir.clone()
+    let visited: Set<str> = Set.new()
+    let hops: u64 = 0
+    while st.keep_created_dirs.contains(cur) {
+        if hops >= 64 {
+            push_violation(mut st, line, "L47_UNPINNED_KEEP_DIR", "kept directory chain from '$dir' exceeded 64-hop limit")
+            return false
+        }
+        if visited.contains(cur) {
+            push_violation(mut st, line, "L47_UNPINNED_KEEP_DIR", "kept directory chain from '$dir' has a cycle at '$cur'")
+            return false
+        }
+        let _ = visited.insert(move cur.clone())
+        if !st.keep_durable_dirs.contains(cur) {
+            push_violation(mut st, line, "L47_UNPINNED_KEEP_DIR", "kept directory '$cur' was not synced in its parent before use")
+            return false
+        }
+        if st.keep_created_dirs.lookup(cur) is .Some(parent) {
+            if parent.is_empty() {
+                return true
+            }
+            if parent == cur {
+                push_violation(mut st, line, "L47_UNPINNED_KEEP_DIR", "kept directory '$cur' references itself as parent")
+                return false
+            }
+            if !st.keep_durable_dirs.contains(parent) {
+                push_violation(mut st, line, "L47_UNPINNED_KEEP_DIR", "declared parent kept directory '$parent' of '$cur' was not synced before use")
+                return false
+            }
+            cur = parent
+        } else {
+            return true
+        }
+        hops = hops + 1
+    }
+    true
+}
+
+fn reset_transient_on_crash(mut st: TraceState) {
+    st.scan = ScanKind.None
+    st.activate_begun = false
+    st.settled_for_activate = false
+    st.not_now_withholding = false
+    st.refused_latched = false
+    let unsynced: Vec<str> = []
+    let keys = st.keep_created_dirs.keys()
+    let i: u64 = 0
+    while i < keys.len() {
+        let k = keys[i].clone()
+        if !st.keep_durable_dirs.contains(k) {
+            unsynced.push(move k)
+        }
+        i = i + 1
+    }
+    let j: u64 = 0
+    while j < unsynced.len() {
+        invalidate_keep_subtree(mut st, unsynced[j].clone())
+        j = j + 1
+    }
+}
+
+fn apply_line(mut st: TraceState, raw_line: str, line_no: u64) fails { CheckFailed } {
+    let fields = parse_event_fields(raw_line, line_no)?
+    let op = req_str(fields, "op", line_no)?
+
+    if op == "user_write" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let h = req_str(fields, "hash", line_no)?
+        check_exact_field_count(fields, 3, op, line_no)?
+        supersede_live_user_edit(mut st, p)
+        st.user_edits.push(move UserEdit { path: p.clone(), hash: h.clone() })
+        st.live_hashes.insert(move p.clone(), move h)
+        let _ = st.flushed_hash.remove(p)
+        let _ = st.deleted_paths.remove(p)
+        let _ = st.remove_receipts.remove(p)
+        st.edits_dirty = true
+    } else if op == "live_overwrite" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let h = req_str(fields, "hash", line_no)?
+        check_exact_field_count(fields, 3, op, line_no)?
+        st.live_hashes.insert(move p.clone(), move h)
+        let _ = st.flushed_hash.remove(p)
+        st.edits_dirty = true
+    } else if op == "live_remove" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        check_exact_field_count(fields, 2, op, line_no)?
+        let _ = st.live_hashes.remove(p)
+        let _ = st.flushed_hash.remove(p)
+        st.edits_dirty = true
+    } else if op == "conflict_copy" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let h = req_str(fields, "hash", line_no)?
+        check_exact_field_count(fields, 3, op, line_no)?
+        let _ = st.conflict_copies.insert(move pair_key(p, h))
+    } else if op == "history_save" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let h = req_str(fields, "hash", line_no)?
+        check_exact_field_count(fields, 3, op, line_no)?
+        let _ = st.history_hashes.insert(move pair_key(p, h))
+    } else if op == "remove_receipt" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        check_exact_field_count(fields, 2, op, line_no)?
+        let _ = st.remove_receipts.insert(move p)
+    } else if op == "scan_begin" {
+        let mode = req_str(fields, "scan", line_no)?
+        check_exact_field_count(fields, 2, op, line_no)?
+        if st.scan != ScanKind.None {
+            fail CheckFailed { message: "line $line_no: nested scan_begin while a scan is already active" }
+        }
+        if mode == "complete" {
+            st.scan = ScanKind.Complete
+        } else if mode == "incomplete" {
+            st.scan = ScanKind.Incomplete
+        } else {
+            fail CheckFailed { message: "line $line_no: scan must be 'complete' or 'incomplete', got '$mode'" }
+        }
+    } else if op == "scan_end" {
+        check_exact_field_count(fields, 1, op, line_no)?
+        if st.scan == ScanKind.None {
+            fail CheckFailed { message: "line $line_no: scan_end without an active scan_begin" }
+        }
+        st.scan = ScanKind.None
+    } else if op == "retire_remove_receipt" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        check_exact_field_count(fields, 2, op, line_no)?
+        if st.scan != ScanKind.Complete {
+            push_violation(mut st, line_no, "L44_INCOMPLETE_REMOVE_RETIRE", "Remove receipt for '$p' retired without a Complete scan")
+        } else {
+            let _ = st.remove_receipts.remove(p)
+            let _ = st.deleted_paths.insert(move p.clone())
+            let _ = st.live_hashes.remove(p)
+            let _ = st.flushed_hash.remove(p)
+            st.edits_dirty = true
+        }
+    } else if op == "adopt_tombstone" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        check_exact_field_count(fields, 2, op, line_no)?
+        if st.scan != ScanKind.Complete {
+            push_violation(mut st, line_no, "L44_INCOMPLETE_TOMB_ADOPT", "Tombstone for '$p' adopted without a Complete scan")
+        } else {
+            let _ = st.deleted_paths.insert(move p.clone())
+            let _ = st.live_hashes.remove(p)
+            let _ = st.flushed_hash.remove(p)
+            st.edits_dirty = true
+        }
+    } else if op == "crash_cut" {
+        check_exact_field_count(fields, 1, op, line_no)?
+        reset_transient_on_crash(mut st)
+    } else if op == "resend_live" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let h = req_str(fields, "hash", line_no)?
+        check_exact_field_count(fields, 3, op, line_no)?
+        check_l44_not_deleted(mut st, "resend_live", p, h, line_no)
+        check_l45_emit(mut st, "resend_live", p, h, line_no)
+    } else if op == "flush" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let h = req_str(fields, "hash", line_no)?
+        check_exact_field_count(fields, 3, op, line_no)?
+        st.flushed_hash.insert(move p, move h)
+    } else if op == "not_now" {
+        check_exact_field_count(fields, 1, op, line_no)?
+        st.not_now_withholding = true
+    } else if op == "retry_ready" {
+        check_exact_field_count(fields, 1, op, line_no)?
+        st.not_now_withholding = false
+    } else if op == "refused" {
+        check_exact_field_count(fields, 1, op, line_no)?
+        st.refused_latched = true
+    } else if op == "book_reopen" {
+        check_exact_field_count(fields, 1, op, line_no)?
+        st.refused_latched = false
+    } else if op == "outbound" {
+        let kind = req_str(fields, "kind", line_no)?
+        let valid_kind = kind == "scanned"
+            || kind == "read"
+            || kind == "applied"
+            || kind == "stats_send"
+            || kind == "send"
+        if !valid_kind {
+            fail CheckFailed { message: "line $line_no: unknown outbound kind '$kind'" }
+        }
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let h = req_str(fields, "hash", line_no)?
+        check_exact_field_count(fields, 4, op, line_no)?
+        if kind == "send" {
+            check_l44_not_deleted(mut st, "outbound 'send'", p, h, line_no)
+        }
+        check_l45_emit(mut st, "outbound '$kind'", p, h, line_no)
+    } else if op == "sync_activate_begin" {
+        check_exact_field_count(fields, 1, op, line_no)?
+        st.activate_begun = true
+        st.settled_for_activate = false
+    } else if op == "settle" {
+        check_exact_field_count(fields, 1, op, line_no)?
+        if st.refused_latched {
+            push_violation(mut st, line_no, "L45_REFUSED_LEAK", "settle attempted while Refused latch is active")
+        } else {
+            st.settled_for_activate = true
+            check_no_lost_edits(mut st, line_no)
+            st.edits_dirty = false
+        }
+    } else if op == "discover_or_vault" {
+        check_exact_field_count(fields, 1, op, line_no)?
+        if !st.activate_begun || !st.settled_for_activate {
+            push_violation(mut st, line_no, "L46_PRE_SETTLE_ACTIVATE_OR_BIND", "discovery or vault creation ran before Sync activation settled")
+        }
+    } else if op == "download_dir_durable" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let parent = req_parent(fields, line_no)?
+        check_exact_field_count(fields, 3, op, line_no)?
+        let enclosing = dirname_of(p)
+        if !parent.is_empty() && parent != enclosing {
+            fail CheckFailed { message: "line $line_no: parent '$parent' does not match enclosing dir '$enclosing' of '$p'" }
+        }
+        st.download_durable_dirs.insert(move p, move parent)
+    } else if op == "download_project_durable" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let parent = req_parent(fields, line_no)?
+        check_exact_field_count(fields, 3, op, line_no)?
+        let enclosing = dirname_of(p)
+        if !parent.is_empty() && parent != enclosing {
+            fail CheckFailed { message: "line $line_no: parent '$parent' does not match enclosing dir '$enclosing' of '$p'" }
+        }
+        st.download_durable_projects.insert(move p, move parent)
+    } else if op == "save_binding" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        check_exact_field_count(fields, 2, op, line_no)?
+        verify_download_chain_durable(mut st, p, line_no)
+    } else if op == "keep_dir_create" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let parent = req_parent(fields, line_no)?
+        check_exact_field_count(fields, 3, op, line_no)?
+        let enclosing = dirname_of(p)
+        if !parent.is_empty() && parent != enclosing {
+            fail CheckFailed { message: "line $line_no: parent '$parent' does not match enclosing dir '$enclosing' of '$p'" }
+        }
+        invalidate_keep_subtree(mut st, p)
+        st.keep_created_dirs.insert(move p, move parent)
+    } else if op == "keep_dir_sync_parent" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let parent = req_parent(fields, line_no)?
+        check_exact_field_count(fields, 3, op, line_no)?
+        let enclosing = dirname_of(p)
+        if !parent.is_empty() && parent != enclosing {
+            fail CheckFailed { message: "line $line_no: parent '$parent' does not match enclosing dir '$enclosing' of '$p'" }
+        }
+        let ok = true
+        if st.keep_created_dirs.lookup(p) is .Some(created_parent) {
+            if created_parent != parent {
+                push_violation(mut st, line_no, "L47_UNPINNED_KEEP_DIR", "kept directory '$p' parent '$parent' does not match created parent '$created_parent'")
+                ok = false
+            }
+        } else {
+            push_violation(mut st, line_no, "L47_UNPINNED_KEEP_DIR", "kept directory '$p' synced before keep_dir_create")
+            ok = false
+        }
+        if ok {
+            let _ = st.keep_durable_dirs.insert(move p)
+        }
+    } else if op == "keep_move_in" {
+        let p = req_str(fields, "path", line_no)?
+        validate_rel_path(p, "path", line_no)?
+        let h = req_str(fields, "hash", line_no)?
+        let dir = req_str(fields, "dir", line_no)?
+        validate_rel_path(dir, "dir", line_no)?
+        check_exact_field_count(fields, 4, op, line_no)?
+        if verify_keep_chain_durable(mut st, dir, line_no) {
+            let _ = st.kept_copies.insert(move pair_key(p, h))
+        }
+    } else {
+        fail CheckFailed { message: "line $line_no: unknown trace op '$op'" }
+    }
+}
+
+pub fn check_trace_text(text: str) -> CheckReport {
+    let st = new_state()
+    let lines = text.lines()
+    let events: u64 = 0
+    let last_line: u64 = 0
+    let idx: u64 = 0
+    while idx < lines.len() {
+        let line_no = idx + 1
+        let trimmed = lines[idx].trim()
+        if !trimmed.is_empty() {
+            events = events + 1
+            last_line = line_no
+            try {
+                apply_line(mut st, trimmed, line_no)?
+            } catch {
+                CheckFailed { message } => {
+                    push_violation(mut st, line_no, "TRACE_PARSE_ERROR", message)
+                },
+            }
+        }
+        idx = idx + 1
+    }
+    if events == 0 {
+        push_violation(mut st, 0, "TRACE_PARSE_ERROR", "empty trace: expected at least one JSONL event")
+    } else if st.edits_dirty {
+        check_no_lost_edits(mut st, last_line)
+    }
+    CheckReport {
+        events: events,
+        violations: move st.violations,
+    }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed, CheckFailed } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 1 {
+            std.sys.Stdio.eprintln("usage: blood-sync-oracle <trace.jsonl>")
+            fail CheckFailed { message: "expected exactly one trace path argument" }
+        }
+        let path = args[0].clone()
+        let content = std.sys.Fs.read_text(path)?
+        let report = check_trace_text(content)
+        if report.violations.len() > 0 {
+            let i: u64 = 0
+            while i < report.violations.len() {
+                let v = report.violations[i].clone()
+                std.sys.Stdio.eprintln("FAIL ${v.code} line=${v.line}: ${v.detail}")
+                i = i + 1
+            }
+            fail CheckFailed { message: "trace rejected with ${report.violations.len()} violation(s)" }
+        }
+        let ok_line = "OK blood-sync-oracle events=${report.events} violations=0\n"
+        std.sys.Stdio.write_out(std.bytes.of_str(ok_line))?
+    }
+}

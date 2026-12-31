@@ -1,0 +1,4 @@
+{"op":"flush","path":"scenes/a.md","hash":"h1"}
+{"op":"user_write","path":"scenes/a.md","hash":"h2"}
+{"op":"user_write","path":"scenes/a.md","hash":"h1"}
+{"op":"outbound","kind":"send","path":"scenes/a.md","hash":"h1"}

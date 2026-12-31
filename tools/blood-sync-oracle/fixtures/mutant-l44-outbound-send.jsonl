@@ -1,0 +1,3 @@
+{"op":"remove_receipt","path":"scenes/a.md"}
+{"op":"flush","path":"scenes/a.md","hash":"h1"}
+{"op":"outbound","kind":"send","path":"scenes/a.md","hash":"h1"}

@@ -1,0 +1,5 @@
+Package {
+    name: "blood_sync_oracle"
+    entry: "blood_sync_oracle.main"
+    caps: [.Fs, .Env, .Stdio]
+}

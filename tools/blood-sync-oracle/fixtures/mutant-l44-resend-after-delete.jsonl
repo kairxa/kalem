@@ -1,0 +1,5 @@
+{"op":"scan_begin","scan":"complete"}
+{"op":"adopt_tombstone","path":"scenes/a.md"}
+{"op":"scan_end"}
+{"op":"flush","path":"scenes/a.md","hash":"h1"}
+{"op":"resend_live","path":"scenes/a.md","hash":"h1"}

@@ -1,0 +1,4 @@
+{"op":"flush","path":"scenes/a.md","hash":"h1"}
+{"op":"refused"}
+{"op":"retry_ready"}
+{"op":"outbound","kind":"send","path":"scenes/a.md","hash":"h1"}
