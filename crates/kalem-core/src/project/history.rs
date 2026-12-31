@@ -1,6 +1,7 @@
 mod changes;
 #[cfg(feature = "sync")]
 mod online;
+pub use changes::HistoryConfig;
 pub(super) use changes::all_docs;
 #[cfg(feature = "sync")]
 pub use online::{
@@ -19,7 +20,7 @@ use git2::Oid;
 
 use super::conflicts::safe_path;
 use super::format::PROJECT_FILE;
-use super::syncroot::{self, EnvFn};
+use super::syncroot;
 use super::{Inner, Project, frontmatter};
 use crate::diff::diff;
 use crate::git::{NewVersion, Store, Where};
@@ -30,34 +31,6 @@ use crate::model::{
 use crate::stats::{Clock, STATS_DIR};
 use crate::watch::{CoreEvent, EventSink};
 use crate::{Error, Result, log};
-
-#[derive(Clone)]
-pub struct HistoryConfig {
-    pub repos_root: PathBuf,
-    pub idle: Duration,
-    pub interval: Duration,
-    pub env: Arc<EnvFn>,
-    pub onedrive_roots: Vec<PathBuf>,
-    pub windows: bool,
-    pub worker: bool,
-}
-
-impl HistoryConfig {
-    pub const IDLE: Duration = Duration::from_secs(5 * 60);
-    pub const INTERVAL: Duration = Duration::from_secs(10 * 60);
-
-    pub fn new(repos_root: PathBuf) -> Self {
-        HistoryConfig {
-            repos_root,
-            idle: Self::IDLE,
-            interval: Self::INTERVAL,
-            env: Arc::new(|k| std::env::var(k).ok()),
-            onedrive_roots: syncroot::registry_roots(),
-            windows: cfg!(windows),
-            worker: true,
-        }
-    }
-}
 
 const MAINTAIN_EVERY: Duration = Duration::from_secs(10 * 60);
 

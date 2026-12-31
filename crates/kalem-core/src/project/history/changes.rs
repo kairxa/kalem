@@ -1,9 +1,11 @@
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use super::{HistoryConfig, MAINTAIN_EVERY, NO_VERSION, Project, Shared, git_err, parse_version};
+use super::super::syncroot::{self, EnvFn};
+use super::{MAINTAIN_EVERY, NO_VERSION, Project, Shared, git_err, parse_version};
 use crate::git::BlobDoc;
 use crate::model::{
     CheckpointReason, Diff, DiffGranularity, HistoryStatus, RestoreResult, StatsSeries, Version,
@@ -12,6 +14,34 @@ use crate::model::{
 use crate::stats::{self, STATS_DIR};
 use crate::store::{DocStore, NodeData};
 use crate::{Error, Result};
+
+#[derive(Clone)]
+pub struct HistoryConfig {
+    pub repos_root: PathBuf,
+    pub idle: Duration,
+    pub interval: Duration,
+    pub env: Arc<EnvFn>,
+    pub onedrive_roots: Vec<PathBuf>,
+    pub windows: bool,
+    pub worker: bool,
+}
+
+impl HistoryConfig {
+    pub const IDLE: Duration = Duration::from_secs(5 * 60);
+    pub const INTERVAL: Duration = Duration::from_secs(10 * 60);
+
+    pub fn new(repos_root: PathBuf) -> Self {
+        HistoryConfig {
+            repos_root,
+            idle: Self::IDLE,
+            interval: Self::INTERVAL,
+            env: Arc::new(|k| std::env::var(k).ok()),
+            onedrive_roots: syncroot::registry_roots(),
+            windows: cfg!(windows),
+            worker: true,
+        }
+    }
+}
 
 pub(super) fn spawn_history_worker(me: Arc<Shared>, idle: Duration) {
     let period = Duration::from_secs(1)

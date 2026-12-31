@@ -55,7 +55,7 @@
   "file_lines": {
     "crates/kalem-core/src/fs.rs": 1058,
     "crates/kalem-core/src/packs.rs": 1137,
-    "crates/kalem-core/src/project/history.rs": 1028,
+    "crates/kalem-core/src/project/history.rs": 1015,
     "crates/kalem-core/src/project/syncapply/apply.rs": 1541,
     "crates/kalem-core/src/volatile_fs.rs": 1241,
     "src/lib/ai/components/AiSettings.svelte": 1206

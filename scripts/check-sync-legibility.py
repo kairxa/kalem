@@ -430,7 +430,8 @@ REGISTRY = {
         Guard(r"(?:\.|::)\s*sign_checkpoint\s*\(", ("core/git.rs::commit_once",)),
         only(".install_checkpoint(", CONSENT_WORKER + "apply_history_consent",
              CONSENT_WORKER + "restore_history_consent"),
-        only(".wake_checkpoint_worker(", "core/project/history.rs::commit_with"),
+        only(".wake_checkpoint_worker(", "core/project/history.rs::commit_with",
+             "core/project/history.rs::flush_deferred"),
         Guard(r"\block\s*\((?!\s*&self\.(?:device|failed|track|held)\b)|"
               r"\b(?:try_lock|prepare_checkpoint_key|checkpoint_key|keyring|current_account|"
               r"ensure_ctx|exec_at|recv|recv_timeout|wait|sleep|block_on|send_blocking)\s*\(|"
