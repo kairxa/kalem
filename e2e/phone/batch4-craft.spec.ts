@@ -84,6 +84,22 @@ test.describe('Phone Batch 4: Cuttings Sheet, Chapter Flow, Split Modal & No Rea
     await page.getByTestId('cuttings-close').click();
     await expect(drawer).toBeHidden();
 
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openMobileContents(page);
+    const scrollerBox = (await page.locator('[data-testid="contents"] [data-sortable-scroll]').boundingBox())!;
+    const firstNode = page.getByTestId('binder-node').first();
+    await expect(firstNode).toBeVisible();
+    const nodeBox = (await firstNode.boundingBox())!;
+    expect(nodeBox.y).toBeGreaterThanOrEqual(scrollerBox.y);
+    expect(nodeBox.y + nodeBox.height).toBeLessThanOrEqual(scrollerBox.y + scrollerBox.height + 1);
+    await page.locator('[data-testid="contents-jump"] button', { hasText: 'Trash' }).click();
+    await page.locator('[data-testid="contents-jump"] button', { hasText: 'Manuscript' }).click();
+    const afterJumpBox = (await firstNode.boundingBox())!;
+    expect(afterJumpBox.y).toBeGreaterThanOrEqual(scrollerBox.y);
+    expect(afterJumpBox.y + afterJumpBox.height).toBeLessThanOrEqual(scrollerBox.y + scrollerBox.height + 1);
+    await page.getByTestId('mobile-contents-close').click();
+    await page.setViewportSize({ width: 360, height: 800 });
+
     const flowBtn = page.getByTestId('write-chapter-flow-btn');
     await expect(flowBtn).toBeVisible();
     const flowBtnBox = (await flowBtn.boundingBox())!;

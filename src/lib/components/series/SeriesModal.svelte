@@ -46,7 +46,7 @@
   let showCreateForm = $state(false);
   let renameDraft = $state('');
   let renaming = $state(false);
-  let confirmDelete = $state(false);
+  let confirmDeleteId = $state<string | null>(null);
 
   let showNewBook = $state(false);
   let newBookTitle = $state('');
@@ -54,7 +54,7 @@
   let seedCodex = $state(true);
   let seedCalendar = $state(true);
   let createdBookPath = $state<string | null>(null);
-  let unregisteredBook = $state<{ path: string; title: string; bookNumber: string | null } | null>(null);
+  let unregisteredBook = $state<{ seriesId: string; path: string; title: string; bookNumber: string | null } | null>(null);
   let seedNotice = $state<string | null>(null);
 
   let recentPickPath = $state('');
@@ -67,41 +67,49 @@
 
   const samePath = (a: string | null | undefined, b: string | null | undefined): boolean =>
     Boolean(a && b && normalizeBookPath(a) === normalizeBookPath(b));
+  const isStaleTarget = (id: string): boolean => selectedId !== id || !series.modalOpen;
+  const canMutateTarget = (id: string | null): id is string => Boolean(id && overview?.id === id && !loadingOverview && !busy);
+
+  let lastSelectedId: string | null = null;
+  let lastSession = -1;
+
+  function resetSelectionState(): void {
+    seq++;
+    overview = null; loadingOverview = false;
+    confirmDeleteId = null; renaming = false; renameDraft = '';
+    relocateTarget = null; androidRelocateBookId = null; duplicateIdBookPath = null;
+    showNewBook = false; newBookTitle = ''; newBookNum = '';
+    createdBookPath = null; unregisteredBook = null; seedNotice = null;
+    recentPickPath = ''; androidRelocatePath = '';
+  }
+
+  function resetTransient(): void {
+    resetSelectionState();
+    showCreateForm = false; newSeriesTitle = ''; error = null;
+  }
 
   $effect(() => {
     const isOpen = series.modalOpen;
-    if (!isOpen) {
-      wasOpen = false;
-      return;
-    }
+    const sess = project.session;
+    if (sess !== lastSession) { lastSession = sess; untrack(() => resetTransient()); }
+    if (!isOpen) { wasOpen = false; untrack(() => resetTransient()); return; }
     const justOpened = !wasOpen;
     wasOpen = true;
     const preferred = series.modalSeriesId;
-    if (preferred && series.list.some((s) => s.id === preferred)) {
-      selectedId = preferred;
-    } else if (!selectedId || !series.list.some((s) => s.id === selectedId)) {
-      selectedId =
-        series.currentSeries?.id ??
-        series.list.find((s) => s.id === project.info?.series_id)?.id ??
-        series.list[0]?.id ??
-        null;
+    if (preferred && series.list.some((s) => s.id === preferred)) selectedId = preferred;
+    else if (!selectedId || !series.list.some((s) => s.id === selectedId)) {
+      selectedId = series.currentSeries?.id ?? series.list.find((s) => s.id === project.info?.series_id)?.id ?? series.list[0]?.id ?? null;
     }
     if (justOpened && series.list.length === 0) {
       showCreateForm = true;
-      untrack(() => {
-        if (!newSeriesTitle && project.info?.series) {
-          newSeriesTitle = project.info.series;
-        }
-      });
+      untrack(() => { if (!newSeriesTitle && project.info?.series) newSeriesTitle = project.info.series; });
     }
   });
 
   $effect(() => {
     const id = series.modalOpen ? selectedId : null;
-    if (!id) {
-      overview = null;
-      return;
-    }
+    if (id !== lastSelectedId) { lastSelectedId = id; untrack(() => resetSelectionState()); }
+    if (!id) { overview = null; return; }
     void reloadOverview(id);
   });
 
@@ -215,13 +223,14 @@
 
   async function handleRename(e: SubmitEvent): Promise<void> {
     e.preventDefault();
-    if (!selectedId || !renameDraft.trim() || busy) return;
+    const targetId = selectedId;
+    if (!targetId || overview?.id !== targetId || loadingOverview || !renameDraft.trim() || busy) return;
     busy = true;
     error = null;
     try {
-      await renameSeriesRecord(selectedId, renameDraft.trim());
+      await renameSeriesRecord(targetId, renameDraft.trim());
       renaming = false;
-      await reloadOverview(selectedId);
+      if (selectedId === targetId) await reloadOverview(targetId);
     } catch (err) {
       error = mapSeriesError(err);
     } finally {
@@ -230,12 +239,13 @@
   }
 
   async function handleDeleteSeries(): Promise<void> {
-    if (!selectedId || busy) return;
+    const targetId = selectedId;
+    if (!targetId || confirmDeleteId !== targetId || busy || loadingOverview || overview?.id !== targetId) return;
     busy = true;
     error = null;
     try {
-      await deleteSeriesRecord(selectedId);
-      confirmDelete = false;
+      await deleteSeriesRecord(targetId);
+      confirmDeleteId = null;
       selectedId = series.list[0]?.id ?? null;
       series.modalSeriesId = selectedId;
       if (selectedId) await reloadOverview(selectedId);
@@ -248,7 +258,8 @@
   }
 
   async function linkPath(bookPath: string, preferredNumber?: string | null): Promise<void> {
-    if (!selectedId || !bookPath || busy) return;
+    const targetId = selectedId;
+    if (!targetId || overview?.id !== targetId || loadingOverview || !bookPath || busy) return;
     busy = true;
     error = null;
     duplicateIdBookPath = null;
@@ -260,10 +271,10 @@
           : isOpen
             ? (project.info?.series_number ?? nextFreeBookNumber())
             : nextFreeBookNumber();
-      await linkSeriesBook(selectedId, bookPath, num);
+      await linkSeriesBook(targetId, bookPath, num);
       recentPickPath = '';
       unregisteredBook = null;
-      await reloadOverview(selectedId);
+      if (selectedId === targetId) await reloadOverview(targetId);
     } catch (err) {
       if (err instanceof KalemError && err.message.includes('duplicate_project_id')) {
         duplicateIdBookPath = bookPath;
@@ -300,12 +311,13 @@
   }
 
   async function handleUnlink(projectId: string): Promise<void> {
-    if (!selectedId || busy) return;
+    const targetId = selectedId;
+    if (!targetId || overview?.id !== targetId || loadingOverview || busy) return;
     busy = true;
     error = null;
     try {
-      await unlinkSeriesBook(selectedId, projectId);
-      await reloadOverview(selectedId);
+      await unlinkSeriesBook(targetId, projectId);
+      if (selectedId === targetId) await reloadOverview(targetId);
     } catch (err) {
       error = mapSeriesError(err);
     } finally {
@@ -314,7 +326,8 @@
   }
 
   async function handleMoveBook(index: number, delta: -1 | 1): Promise<void> {
-    if (!selectedId || !overview || busy) return;
+    const targetId = selectedId;
+    if (!targetId || !overview || overview.id !== targetId || loadingOverview || busy) return;
     const nextIdx = index + delta;
     if (nextIdx < 0 || nextIdx >= overview.books.length) return;
     busy = true;
@@ -324,10 +337,10 @@
       const [moved] = copy.splice(index, 1);
       copy.splice(nextIdx, 0, moved);
       await reorderSeriesBooks(
-        selectedId,
+        targetId,
         copy.map((b, i) => ({ project_id: b.project_id, book_number: b.book_number ?? String(i + 1) })),
       );
-      await reloadOverview(selectedId);
+      if (selectedId === targetId) await reloadOverview(targetId);
     } catch (err) {
       error = mapSeriesError(err);
     } finally {
@@ -336,18 +349,19 @@
   }
 
   async function handleBookNumberChange(book: SeriesBookOverview, value: string): Promise<void> {
-    if (!selectedId || !overview || busy) return;
+    const targetId = selectedId;
+    if (!targetId || !overview || overview.id !== targetId || loadingOverview || busy) return;
     busy = true;
     error = null;
     try {
       await reorderSeriesBooks(
-        selectedId,
+        targetId,
         overview.books.map((b) => ({
           project_id: b.project_id,
           book_number: b.project_id === book.project_id ? (value.trim() || undefined) : b.book_number,
         })),
       );
-      await reloadOverview(selectedId);
+      if (selectedId === targetId) await reloadOverview(targetId);
     } catch (err) {
       error = mapSeriesError(err);
     } finally {
@@ -356,113 +370,92 @@
   }
 
   async function handleRelocate(book: SeriesBookOverview, chosenPath?: string): Promise<void> {
-    if (!selectedId || busy) return;
+    const targetId = selectedId;
+    if (!canMutateTarget(targetId)) return;
     const path = chosenPath ?? (await pickFolder(t('series.pickRelocateFolder')));
-    if (!path) return;
-    busy = true;
-    error = null;
-    relocateTarget = null;
+    if (!path || isStaleTarget(targetId)) return;
+    busy = true; error = null; relocateTarget = null;
     try {
-      const res = await relocateSeriesBook(selectedId, book.project_id, path, false);
+      const res = await relocateSeriesBook(targetId, book.project_id, path, false);
+      if (isStaleTarget(targetId)) return;
       if (res.kind === 'id_mismatch') {
-        relocateTarget = {
-          projectId: book.project_id,
-          newPath: path,
-          foundId: res.found_id,
-          foundTitle: res.found_title,
-        };
+        relocateTarget = { projectId: book.project_id, newPath: path, foundId: res.found_id, foundTitle: res.found_title };
       } else {
-        await reloadOverview(selectedId);
+        await reloadOverview(targetId);
       }
     } catch (err) {
-      error = mapSeriesError(err);
-    } finally {
-      busy = false;
-    }
+      if (selectedId === targetId) error = mapSeriesError(err);
+    } finally { busy = false; }
   }
 
   async function confirmRelocateMismatch(): Promise<void> {
-    if (!selectedId || !relocateTarget || busy) return;
-    busy = true;
-    error = null;
+    const targetId = selectedId;
+    if (!targetId || !relocateTarget || busy) return;
+    busy = true; error = null;
     try {
-      await relocateSeriesBook(selectedId, relocateTarget.projectId, relocateTarget.newPath, true);
+      await relocateSeriesBook(targetId, relocateTarget.projectId, relocateTarget.newPath, true);
+      if (isStaleTarget(targetId)) return;
       relocateTarget = null;
-      await reloadOverview(selectedId);
+      await reloadOverview(targetId);
     } catch (err) {
-      error = mapSeriesError(err);
-    } finally {
-      busy = false;
-    }
+      if (selectedId === targetId) error = mapSeriesError(err);
+    } finally { busy = false; }
   }
 
   async function handleSyncOpenMeta(): Promise<void> {
-    if (!selectedId || busy) return;
-    busy = true;
-    error = null;
+    const targetId = selectedId;
+    if (!canMutateTarget(targetId)) return;
+    busy = true; error = null;
     try {
-      await syncOpenSeriesMeta(selectedId);
-      await reloadOverview(selectedId);
+      await syncOpenSeriesMeta(targetId);
+      if (!isStaleTarget(targetId)) await reloadOverview(targetId);
       ui.toast(t('series.metaUpdated'), 'info', { key: 'series-meta' });
     } catch (err) {
-      error = mapSeriesError(err);
-    } finally {
-      busy = false;
-    }
+      if (selectedId === targetId) error = mapSeriesError(err);
+    } finally { busy = false; }
+  }
+
+  async function resolveCreateDest(title: string): Promise<string | null> {
+    const folder = folderName(title);
+    if (android) return folder;
+    const parent = await pickFolder(t('welcome.pickParent'));
+    return parent ? joinPath(parent, folder) : null;
   }
 
   async function handleCreateBook(e: SubmitEvent): Promise<void> {
     e.preventDefault();
-    if (!selectedId || !newBookTitle.trim() || busy) return;
+    const targetId = selectedId;
     const title = newBookTitle.trim();
-    const folder = folderName(title);
-    let destPath = folder;
-    if (!android) {
-      const parent = await pickFolder(t('welcome.pickParent'));
-      if (!parent) return;
-      destPath = joinPath(parent, folder);
-    }
-    busy = true;
-    error = null;
-    createdBookPath = null;
-    unregisteredBook = null;
-    seedNotice = null;
+    if (!title || !canMutateTarget(targetId)) return;
+    const destPath = await resolveCreateDest(title);
+    if (!destPath || isStaleTarget(targetId)) return;
+    busy = true; error = null; createdBookPath = null; unregisteredBook = null; seedNotice = null;
     try {
       const sourceId = overview?.books.find((b) => b.status === 'available')?.project_id;
       const chosenNum = newBookNum.trim() || nextFreeBookNumber();
       const res = await createSeriesBook({
-        series_id: selectedId,
-        dest_path: destPath,
-        title,
-        book_number: chosenNum,
-        lang: getLocale(),
+        series_id: targetId, dest_path: destPath, title, book_number: chosenNum, lang: getLocale(),
         seed_from_project_id: seedCodex || seedCalendar ? sourceId : undefined,
-        seed_codex: seedCodex,
-        seed_calendar: seedCalendar,
+        seed_codex: seedCodex, seed_calendar: seedCalendar,
       });
-      newBookTitle = '';
-      newBookNum = '';
-      showNewBook = false;
-      const notes: string[] = [];
-      if (res.portraits_skipped > 0) {
-        notes.push(t('series.seedPortraitsSkipped', { n: formatNumber(res.portraits_skipped) }));
-      }
-      if (res.seed_truncated) {
-        notes.push(t('series.seedTruncatedNotice'));
-      }
+      if (isStaleTarget(targetId)) return;
+      newBookTitle = ''; newBookNum = ''; showNewBook = false;
+      const notes = [
+        ...(res.portraits_skipped > 0 ? [t('series.seedPortraitsSkipped', { n: formatNumber(res.portraits_skipped) })] : []),
+        ...(res.seed_truncated ? [t('series.seedTruncatedNotice')] : []),
+      ];
       seedNotice = notes.length ? notes.join(' ') : null;
-      await reloadOverview(selectedId);
+      await reloadOverview(targetId);
+      if (isStaleTarget(targetId)) return;
       if (res.registered) {
         createdBookPath = res.path;
         ui.toast(t('series.bookCreated', { title }), 'info', { key: 'series-book-created' });
       } else {
-        unregisteredBook = { path: res.path, title, bookNumber: chosenNum };
+        unregisteredBook = { seriesId: targetId, path: res.path, title, bookNumber: chosenNum };
       }
     } catch (err) {
-      error = mapSeriesError(err);
-    } finally {
-      busy = false;
-    }
+      if (selectedId === targetId) error = mapSeriesError(err);
+    } finally { busy = false; }
   }
 
   async function openBookPath(path: string): Promise<void> {
@@ -573,7 +566,7 @@
                   selectedId = v;
                   series.modalSeriesId = v;
                   renaming = false;
-                  confirmDelete = false;
+                  confirmDeleteId = null;
                 }}
               />
             </div>
@@ -616,9 +609,9 @@
           </form>
         {/if}
 
-        {#if loadingOverview && !overview}
+        {#if loadingOverview}
           <p class="sm-muted">{t('series.loading')}</p>
-        {:else if overview}
+        {:else if overview && overview.id === selectedId}
           <div class="sm-overview-head">
             {#if renaming}
               <form class="sm-inline-form" onsubmit={handleRename}>
@@ -654,13 +647,13 @@
                 >
                   {t('common.rename')}
                 </button>
-                {#if confirmDelete}
-                  <button type="button" class="sm-btn danger" disabled={busy} data-testid="series-delete-confirm" onclick={() => void handleDeleteSeries()}>
+                {#if confirmDeleteId === overview.id}
+                  <button type="button" class="sm-btn danger" disabled={busy || loadingOverview} data-testid="series-delete-confirm" onclick={() => void handleDeleteSeries()}>
                     {t('series.deleteConfirm')}
                   </button>
-                  <button type="button" class="sm-btn" onclick={() => (confirmDelete = false)}>{t('common.cancel')}</button>
+                  <button type="button" class="sm-btn" onclick={() => (confirmDeleteId = null)}>{t('common.cancel')}</button>
                 {:else}
-                  <button type="button" class="sm-btn" data-testid="series-delete-btn" onclick={() => (confirmDelete = true)}>
+                  <button type="button" class="sm-btn" disabled={busy || loadingOverview} data-testid="series-delete-btn" onclick={() => (confirmDeleteId = overview!.id)}>
                     {t('common.delete')}
                   </button>
                 {/if}
@@ -701,7 +694,7 @@
             </div>
           {/if}
 
-          {#if unregisteredBook}
+          {#if unregisteredBook && unregisteredBook.seriesId === selectedId}
             <div class="sm-alert" role="alert" data-testid="series-unregistered-banner">
               <span>{t('series.bookCreatedUnregistered', { title: unregisteredBook.title })}</span>
               <div class="sm-row-acts">
@@ -710,7 +703,7 @@
                   class="sm-btn primary"
                   disabled={busy}
                   data-testid="series-link-retry-btn"
-                  onclick={() => unregisteredBook && void linkPath(unregisteredBook.path, unregisteredBook.bookNumber)}
+                  onclick={() => unregisteredBook && unregisteredBook.seriesId === selectedId && void linkPath(unregisteredBook.path, unregisteredBook.bookNumber)}
                 >
                   {t('series.linkNow')}
                 </button>

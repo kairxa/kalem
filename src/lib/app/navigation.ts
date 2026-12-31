@@ -406,6 +406,11 @@ export function handleEscapeKey(
 ): void {
   if (dismissModalEscape(e, opts) || e.defaultPrevented) return;
   if (hasNonSettingsModal()) return;
+  if (mobile.formatMoreOpen) {
+    e.preventDefault();
+    mobile.formatMoreOpen = false;
+    return;
+  }
   if (ui.view === 'write' && ui.comicReadExit) {
     e.preventDefault();
     ui.comicReadExit();

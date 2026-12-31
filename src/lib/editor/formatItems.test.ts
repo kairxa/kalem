@@ -134,7 +134,7 @@ describe('the format registry', () => {
     forceParsing(view, 30, 5000);
     const run = (id: string) => {
       const item = formatMenuItems(() => view).find((i) => i.id === id)!;
-      if (item.kind !== 'group') item.run();
+      if (item.kind !== 'group' && item.kind !== 'heading') item.run();
     };
     run('accept');
     expect(view.state.sliceDoc()).toBe('a b {--c--} d');
@@ -156,7 +156,7 @@ describe('the format registry', () => {
     let focused = 0;
     const items = formatMenuItems(() => view, { before: () => focused++ });
     const italic = items.find((i) => i.id === 'italic')!;
-    if (italic.kind !== 'group') italic.run();
+    if (italic.kind !== 'group' && italic.kind !== 'heading') italic.run();
     expect(view.state.sliceDoc()).toBe('a *word* b');
     expect(focused).toBe(1);
   });

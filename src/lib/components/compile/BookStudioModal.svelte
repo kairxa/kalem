@@ -404,7 +404,7 @@
   }
 
   async function exportNow() {
-    if (!draft || busy) return;
+    if (!draft || busy || compile.nothing) return;
     saving = true;
     saveError = null;
     try {
@@ -721,6 +721,8 @@
     <footer class="foot">
       {#if saveError || previewError}
         <p class="err" role="alert" data-testid="book-studio-error">{saveError ?? previewError}</p>
+      {:else if compile.nothing}
+        <p class="status" data-testid="book-studio-nothing">{t('compile.nothing')}</p>
       {/if}
       <div class="foot-actions">
         <button type="button" class="quiet-button" data-testid="book-studio-cancel" disabled={busy} onclick={onclose}>
@@ -729,7 +731,7 @@
         <button type="button" class="quiet-button" data-testid="book-studio-done" disabled={busy} onclick={() => void saveAndClose()}>
           {t('bookStudio.done')}
         </button>
-        <button type="button" class="btn-action" data-testid="book-studio-export" disabled={busy} onclick={() => void exportNow()}>
+        <button type="button" class="btn-action" data-testid="book-studio-export" disabled={busy || compile.nothing} onclick={() => void exportNow()}>
           {t('bookStudio.exportPdf')}
         </button>
       </div>

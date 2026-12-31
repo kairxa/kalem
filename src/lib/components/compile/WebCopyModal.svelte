@@ -29,6 +29,18 @@
   let error = $state<string | null>(null);
   let result = $state.raw<WebCopyResult | null>(null);
   let seq = 0;
+  let lastSession = -1;
+
+  $effect(() => {
+    const sess = project.session;
+    if (sess !== lastSession) {
+      lastSession = sess;
+      untrack(() => {
+        includeAuthorNotes = false;
+        includeTitle = false;
+      });
+    }
+  });
 
   const BREAKS: [WebBreakStyle, MessageKey][] = [
     ['stars', 'webCopy.breakStars'],
@@ -281,6 +293,9 @@
           </div>
 
           <div class="notices" aria-live="polite">
+            {#if includeAuthorNotes && !loading && !result.note_before_html && !result.note_after_html}
+              <p class="notice" data-testid="web-copy-no-notes">{t('webCopy.noNotesHint')}</p>
+            {/if}
             {#if result.excluded_scenes > 0}
               <p class="notice" data-testid="web-copy-excluded">{t('webCopy.noticeExcluded', { count: result.excluded_scenes })}</p>
             {/if}
@@ -331,7 +346,7 @@
         type="button"
         class="btn-action"
         data-testid="web-copy-primary"
-        disabled={!result || loading || !!error}
+        disabled={!result || loading || !!error || result.scenes === 0}
         onclick={() => void copyMain()}
       >
         {mode === 'rich' ? t('webCopy.copyRich') : mode === 'html' ? t('webCopy.copyHtml') : t('webCopy.copyMarkdown')}

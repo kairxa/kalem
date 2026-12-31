@@ -47,8 +47,13 @@ function greet(section: ContentsSection): void {
 
 export async function revealSection(section: ContentsSection): Promise<void> {
   const scroller = await showContents();
-  if (section === 'manuscript') scroller?.scrollTo?.({ top: 0 });
-  else document.getElementById(`contents-${section}`)?.scrollIntoView?.({ block: 'start' });
+  if (section === 'manuscript') {
+    const head = mobile.isCompact ? scroller?.querySelector<HTMLElement>('[data-section-head="manuscript"]') : null;
+    if (head) head.scrollIntoView?.({ block: 'start' });
+    else scroller?.scrollTo?.({ top: 0 });
+  } else {
+    document.getElementById(`contents-${section}`)?.scrollIntoView?.({ block: 'start' });
+  }
   ui.pinSection(section, scroller?.scrollTop ?? 0);
   greet(section);
 }

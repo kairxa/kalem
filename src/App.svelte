@@ -117,7 +117,7 @@
   const loadCodex = lazy(() => import('./views/Codex.svelte'));
   const loadCompile = lazy(
     () => import('./lib/components/compile/CompileSheet.svelte'),
-    (e) => failSheet(() => { compileShown = false; ui.compileOpen = false; compileOpener = null; }, compileOpener, e),
+    (e) => failSheet(() => { compileShown = false; ui.compileOpen = false; compileOpener = null; editorialModals.clearQueuedBookStudio(); }, compileOpener, e),
   );
   const loadPublish = lazy(
     () => import('./lib/publish/components/PublishSheet.svelte'),
@@ -391,7 +391,7 @@
   }
 
   function openCompile() {
-    if (mobile.active || !project.info || modal() || ui.focus) return;
+    if (mobile.active || !project.info || modal() || ui.focus) return editorialModals.clearQueuedBookStudio();
     compileOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     ui.compileOpen = true;
   }

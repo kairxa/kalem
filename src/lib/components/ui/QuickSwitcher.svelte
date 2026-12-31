@@ -1,12 +1,15 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { editorView } from '../../editor/codemirror';
   import { isImeKey } from '../../editor/ime';
   import { t } from '../../i18n';
   import { isMobileOs, usesMacShortcuts } from '../../platform';
   import { publishHooks } from '../../publish/hooks';
+  import { syncHooks } from '../../sync/hooks';
   import { entryKey } from '../../codex/kinds';
   import { binder } from '../../stores/binder.svelte';
   import { chapterFlow } from '../../stores/chapterFlow.svelte';
+  import { compile } from '../../stores/compile.svelte';
   import { isComicProject } from '../../stores/binderComic';
   import { project } from '../../stores/project.svelte';
   import { board } from '../../stores/board.svelte';
@@ -58,48 +61,119 @@
     return Boolean(h && !h.inTrash && h.node.kind === 'doc' && (!h.node.doc_type || h.node.doc_type === 'prose'));
   }
 
+  function activeCanMergeNext(): boolean {
+    if (!activeIsLiveProseScene() || !editorSession.activeId) return false;
+    const hit = binder.find(editorSession.activeId);
+    const siblings = hit?.parent?.children ?? [];
+    const idx = siblings.findIndex((c) => c.id === editorSession.activeId);
+    const next = idx >= 0 ? siblings[idx + 1] : undefined;
+    return Boolean(next && next.kind === 'doc' && (!next.doc_type || next.doc_type === 'prose'));
+  }
+
   function writeExtraParams() {
     return {
       inWriteDoc: ui.view === 'write' && !!editorSession.activeId && !ui.comicFullMode && !chapterFlow.open,
       inProseDoc: ui.view === 'write' && craftLenses.activeDocIsProse && !chapterFlow.open,
       inLiveProseScene: activeIsLiveProseScene(),
+      hasMountedEditor: Boolean(editorView()),
+      canMergeNext: activeCanMergeNext(),
     };
   }
 
+  type CmdEntry = { id: SwitcherCommandId; title: string; subtitle: string; shortcut?: string; aliases?: string[] };
+
+  const KEEP_FOCUS_COMMANDS = new Set<SwitcherCommandId>([
+    'action:focus',
+    'action:veil',
+    'action:typewriter',
+    'action:sprint',
+    'action:quote-card',
+    'action:scene-find',
+    'action:lens-dialogue',
+    'action:lens-repeats',
+    'action:lens-words',
+    'action:lens-off',
+    'action:furigana',
+    'action:chapter-flow',
+    'action:read-aloud',
+  ]);
+
+  function canMakeQuoteCard(): boolean {
+    if (ui.view !== 'write' || chapterFlow.open || ui.comicFullMode || !editorSession.activeId) return false;
+    const h = binder.find(editorSession.activeId);
+    return Boolean(h && !h.inTrash && h.node.kind === 'doc' && h.node.doc_type !== 'comic');
+  }
+
+  function appendEditorialCommands(list: CmdEntry[], sub: string): void {
+    if (canMakeQuoteCard()) {
+      list.push({ id: 'action:quote-card', title: t('quoteCard.command'), subtitle: sub });
+    }
+    if (binder.tree) {
+      list.push({ id: 'action:web-copy', title: t('webCopy.menu'), subtitle: sub, aliases: ['web', 'ao3', 'wattpad', 'royal road', 'html', 'markdown', 'salin web'] });
+    }
+    if (project.info && !project.busy) {
+      list.push({ id: 'action:backup-save', title: t('backup.save'), subtitle: sub, aliases: ['backup', 'zip', 'cadangan'] });
+    }
+  }
+
+  function appendDesktopCommands(list: CmdEntry[], sub: string): void {
+    const stableProject = Boolean(project.info && !project.busy);
+    if (!isMobileOs() && !mobile.active) {
+      if (stableProject) {
+        list.push({ id: 'action:docx-review', title: t('docxReview.menu'), subtitle: sub, aliases: ['word', 'docx', 'editor', 'review', 'tinjau word'] });
+      }
+      list.push({ id: 'action:compile', title: t('compile.open'), subtitle: sub, aliases: ['export', 'ekspor', 'pdf', 'epub', 'docx'] });
+      if (stableProject && !compile.running && !compile.coverBusy) {
+        list.push({ id: 'action:book-studio', title: t('bookStudio.title'), subtitle: sub, aliases: ['studio', 'pdf', 'print', 'interior', 'typeset', 'tata letak'] });
+      }
+    }
+    if (publishHooks.enabled && !isMobileOs()) {
+      list.push({ id: 'action:publish', title: publishHooks.titlebarLabel ?? publishHooks.settingsLabel ?? 'Publish', subtitle: sub });
+    }
+  }
+
   const commands = $derived.by(() => {
-    const list: { id: SwitcherCommandId; title: string; subtitle: string; shortcut?: string; aliases?: string[] }[] = [
-      { id: 'view:write', title: t('view.write'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}1` },
-      { id: 'view:corkboard', title: t('view.corkboard'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}2` },
-      { id: 'view:outliner', title: t('view.outliner'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}3` },
-      { id: 'view:plot', title: t('view.plot'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}5` },
-      { id: 'view:plan', title: t('plan.title'), subtitle: t('switcher.kind.command') },
-      { id: 'view:timeline', title: t('timeline.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}Shift+T` },
-      { id: 'view:codex', title: t('codex.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}6` },
-      { id: 'view:family', title: t('codex.tab.family'), subtitle: t('switcher.kind.command') },
-      { id: 'view:pinboard', title: t('codex.tab.pinboard'), subtitle: t('switcher.kind.command') },
-      ...(series.currentSeries
-        ? [{ id: 'view:series' as SwitcherCommandId, title: t('codex.tab.series'), subtitle: t('switcher.kind.command') }]
+    const sub = t('switcher.kind.command');
+    const newItems: CmdEntry[] = isComicProject(project.info)
+      ? [
+          { id: 'action:new-comic-chapter', title: t('binder.newComicChapter'), subtitle: sub },
+          { id: 'action:new-scene', title: t('binder.newProseScene'), subtitle: sub },
+        ]
+      : [
+          { id: 'action:new-scene', title: t('binder.newScene'), subtitle: sub },
+          { id: 'action:new-comic-chapter', title: t('binder.newComicChapter'), subtitle: sub },
+        ];
+    const list: CmdEntry[] = [
+      { id: 'view:write', title: t('view.write'), subtitle: sub, shortcut: `${modLabel}1` },
+      { id: 'view:corkboard', title: t('view.corkboard'), subtitle: sub, shortcut: `${modLabel}2` },
+      { id: 'view:outliner', title: t('view.outliner'), subtitle: sub, shortcut: `${modLabel}3` },
+      { id: 'view:plot', title: t('view.plot'), subtitle: sub, shortcut: `${modLabel}5` },
+      { id: 'view:plan', title: t('plan.title'), subtitle: sub },
+      { id: 'view:timeline', title: t('timeline.title'), subtitle: sub, shortcut: `${modLabel}Shift+T` },
+      { id: 'view:codex', title: t('codex.title'), subtitle: sub, shortcut: `${modLabel}6` },
+      { id: 'view:family', title: t('codex.tab.family'), subtitle: sub },
+      { id: 'view:pinboard', title: t('codex.tab.pinboard'), subtitle: sub },
+      ...(series.currentSeries || series.needsDeviceSetup
+        ? [{ id: 'view:series' as SwitcherCommandId, title: t('codex.tab.series'), subtitle: sub, aliases: ['series codex', 'kodex seri'] }]
         : []),
-      { id: 'view:names', title: t('names.title'), subtitle: t('switcher.kind.command') },
-      { id: 'view:history', title: t('view.history'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}4` },
-      { id: 'view:research', title: t('research.title'), subtitle: t('switcher.kind.command') },
-      ...(isComicProject(project.info)
-        ? [
-            { id: 'action:new-comic-chapter' as SwitcherCommandId, title: t('binder.newComicChapter'), subtitle: t('switcher.kind.command') },
-            { id: 'action:new-scene' as SwitcherCommandId, title: t('binder.newProseScene'), subtitle: t('switcher.kind.command') },
-          ]
-        : [
-            { id: 'action:new-scene' as SwitcherCommandId, title: t('binder.newScene'), subtitle: t('switcher.kind.command') },
-            { id: 'action:new-comic-chapter' as SwitcherCommandId, title: t('binder.newComicChapter'), subtitle: t('switcher.kind.command') },
-          ]),
-      { id: 'action:new-chapter', title: t('binder.newFolder'), subtitle: t('switcher.kind.command') },
-      { id: 'action:snapshot', title: t('snapshot.take'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}Shift+S` },
-      { id: 'action:settings', title: t('settings.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel},` },
-      { id: 'action:focus', title: t('focus.label'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}.` },
-      { id: 'action:veil', title: t('drafting.veilCommand'), subtitle: t('switcher.kind.command') },
-      { id: 'action:typewriter', title: t('drafting.typewriterCommand'), subtitle: t('switcher.kind.command') },
-      { id: 'action:sprint', title: t('sprint.command'), subtitle: t('switcher.kind.command') },
-      { id: 'action:contents', title: t('binder.contents'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}\\` },
+      ...(series.currentSeries
+        ? [{ id: 'view:series-timeline' as SwitcherCommandId, title: t('series.timelineTab'), subtitle: sub, aliases: ['series timeline', 'linimasa seri'] }]
+        : []),
+      { id: 'view:names', title: t('names.title'), subtitle: sub },
+      { id: 'view:history', title: t('view.history'), subtitle: sub, shortcut: `${modLabel}4` },
+      ...(syncHooks.onlineHistoryAvailable
+        ? [{ id: 'view:history-online' as SwitcherCommandId, title: t('history.tabOnline'), subtitle: sub, aliases: ['online history', 'cloud', 'sync', 'riwayat online'] }]
+        : []),
+      { id: 'view:research', title: t('research.title'), subtitle: sub },
+      ...newItems,
+      { id: 'action:new-chapter', title: t('binder.newFolder'), subtitle: sub },
+      { id: 'action:snapshot', title: t('snapshot.take'), subtitle: sub, shortcut: `${modLabel}Shift+S` },
+      { id: 'action:settings', title: t('settings.title'), subtitle: sub, shortcut: `${modLabel},` },
+      { id: 'action:focus', title: t('focus.label'), subtitle: sub, shortcut: `${modLabel}.` },
+      { id: 'action:veil', title: t('drafting.veilCommand'), subtitle: sub },
+      { id: 'action:typewriter', title: t('drafting.typewriterCommand'), subtitle: sub },
+      { id: 'action:sprint', title: t('sprint.command'), subtitle: sub },
+      { id: 'action:contents', title: t('binder.contents'), subtitle: sub, shortcut: `${modLabel}\\` },
       ...buildWriteExtraCommands({
         ...writeExtraParams(),
         hasActiveDoc: !!editorSession.activeId,
@@ -109,7 +183,7 @@
         keepBesideCanSwap: keepBeside.canSwap,
         lensActive: !!craftLenses.active,
         modLabel,
-        subtitle: t('switcher.kind.command'),
+        subtitle: sub,
         labels: {
           find: t('sceneFind.label'),
           lensDialogue: t('lenses.cmdDialogue'),
@@ -121,28 +195,18 @@
           keepClose: t('keepBeside.cmdClose'),
           cuttings: t('cuttings.title'),
           splitScene: t('sceneOps.splitCommand'),
+          mergeNext: t('sceneOps.mergeWithNext'),
+          furigana: t('furigana.menuAction'),
           chapterFlow: t('chapterFlow.action'),
           readAloud: t('readAloud.action'),
         },
       }),
-      { id: 'action:search', title: t('search.title'), subtitle: t('switcher.kind.command'), shortcut: `${modLabel}Shift+F` },
-      { id: 'action:series', title: t('series.menu'), subtitle: t('switcher.kind.command') },
-      { id: 'action:help', title: t('help.open'), subtitle: t('switcher.kind.command'), shortcut: 'F1' },
+      { id: 'action:search', title: t('search.title'), subtitle: sub, shortcut: `${modLabel}Shift+F` },
+      { id: 'action:series', title: t('series.menu'), subtitle: sub, aliases: ['books', 'seri', 'universe'] },
+      { id: 'action:help', title: t('help.open'), subtitle: sub, shortcut: 'F1' },
     ];
-    const activeNode = editorSession.activeId ? binder.find(editorSession.activeId) : null;
-    if (ui.view === 'write' && activeNode && !activeNode.inTrash && activeNode.node.kind === 'doc' && activeNode.node.doc_type !== 'comic') {
-      list.push({ id: 'action:quote-card', title: t('quoteCard.command'), subtitle: t('switcher.kind.command') });
-    }
-    if (!isMobileOs() && !mobile.active) {
-      list.push({ id: 'action:compile', title: t('compile.open'), subtitle: t('switcher.kind.command') });
-    }
-    if (publishHooks.enabled && !isMobileOs()) {
-      list.push({
-        id: 'action:publish',
-        title: publishHooks.titlebarLabel ?? publishHooks.settingsLabel ?? 'Publish',
-        subtitle: t('switcher.kind.command'),
-      });
-    }
+    appendEditorialCommands(list, sub);
+    appendDesktopCommands(list, sub);
     return list;
   });
 
@@ -169,7 +233,8 @@
   );
 
   const results = $derived(filterSwitcherItems(catalog, query, mode, ui.recentTargets));
-  const activeOptionId = $derived(results.length > 0 ? `${uid}-opt-${Math.min(activeIdx, results.length - 1)}` : undefined);
+  const clampedIdx = $derived(results.length > 0 ? Math.min(activeIdx, results.length - 1) : 0);
+  const activeOptionId = $derived(results.length > 0 ? `${uid}-opt-${clampedIdx}` : undefined);
 
   $effect(() => {
     if (!open) return;
@@ -199,21 +264,14 @@
     if (item.kind === 'folder') return t('switcher.kind.folder');
     if (item.kind === 'codex') return t('switcher.kind.codex');
     if (item.kind === 'research') return t('switcher.kind.research');
+    if (item.kind === 'series-book') return t('series.short');
     return t('switcher.kind.command');
   }
 
   async function execute(item: SwitcherItem) {
     onclose(false);
     await tick();
-    const keepFocus =
-      item.kind === 'scene' ||
-      item.commandId === 'action:focus' ||
-      item.commandId === 'action:veil' ||
-      item.commandId === 'action:typewriter' ||
-      item.commandId === 'action:sprint' ||
-      item.commandId === 'action:quote-card' ||
-      item.commandId === 'action:chapter-flow' ||
-      item.commandId === 'action:read-aloud';
+    const keepFocus = item.kind === 'scene' || Boolean(item.commandId && KEEP_FOCUS_COMMANDS.has(item.commandId));
     if (ui.focus && !keepFocus) await onexitfocus();
 
     if (item.kind === 'scene') {
@@ -251,7 +309,9 @@
       return;
     }
     if (item.seriesBookPath) {
-      void project.open(item.seriesBookPath);
+      if (project.busy) return;
+      const live = series.siblingBooks.find((b) => b.project_id === item.id && b.status === 'available');
+      if (live) void project.open(live.path);
       return;
     }
     if (item.commandId) {
@@ -337,7 +397,7 @@
           <li class="empty" role="presentation" data-testid="quick-switcher-empty">{t('switcher.empty')}</li>
         {:else}
           {#each results as item, i (item.uid)}
-            {@const selected = i === activeIdx}
+            {@const selected = i === clampedIdx}
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <li
               id="{uid}-opt-{i}"

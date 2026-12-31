@@ -20,6 +20,7 @@
   import { binder } from '../lib/stores/binder.svelte';
   import { codex } from '../lib/stores/codex.svelte';
   import { project } from '../lib/stores/project.svelte';
+  import { series } from '../lib/stores/series.svelte';
   import { timeline } from '../lib/stores/timeline.svelte';
   import { ui } from '../lib/stores/ui.svelte';
   import {
@@ -417,6 +418,21 @@
         </div>
         <div class="rooms">
           <PlanSwitch room="timeline" />
+          {#if series.currentSeries}
+            <button
+              type="button"
+              class="t-btn"
+              data-testid="timeline-series-jump"
+              onclick={() => {
+                series.codexSubView = 'timeline';
+                ui.codexTab = 'series';
+                ui.codexSub = 'series';
+                ui.view = 'codex';
+              }}
+            >
+              <span class="u">{t('series.timelineTab')} ›</span>
+            </button>
+          {/if}
           <button type="button" class="help" aria-haspopup="dialog" aria-label={t('timeline.guide')} aria-expanded={timeline.sheet === 'guide'} data-testid="timeline-guide-toggle" use:tip={t('timeline.guideTip')} onclick={() => (timeline.sheet = 'guide')}>?</button>
         </div>
         {#if span || snap || issueCount}

@@ -38,7 +38,13 @@
     multi?: boolean;
     separator?: boolean;
   }
-  export type MenuItem = MenuAction | MenuGroup;
+  export interface MenuHeading {
+    kind: 'heading';
+    id: string;
+    label: string;
+    separator?: boolean;
+  }
+  export type MenuItem = MenuAction | MenuGroup | MenuHeading;
   export type MenuCloseReason = 'outside' | 'escape' | 'tab' | 'select' | 'scroll';
 </script>
 
@@ -317,7 +323,9 @@
 >
   {#each items as item (item.id)}
     {#if item.separator}<div class="sep" role="separator"></div>{/if}
-    {#if item.kind === 'group'}
+    {#if item.kind === 'heading'}
+      <div class="menu-heading" role="presentation">{item.label}</div>
+    {:else if item.kind === 'group'}
       {@const open = expanded === item.id}
       <button
         role="menuitem"
@@ -338,6 +346,7 @@
             {#if choice.action}
               <button
                 role="menuitem"
+                aria-keyshortcuts={choice.ariaKeys}
                 class="choice"
                 data-group={item.id}
                 data-testid="{testid}-{item.id}-{choice.id}"
@@ -347,7 +356,8 @@
                 }}
               >
                 <span class="sw-pad" aria-hidden="true"></span>
-                <span class="lbl">{choice.label}</span>
+                <span class="lbl" title={choice.label}>{choice.label}</span>
+                {#if choice.keys}<kbd aria-hidden="true">{choice.keys}</kbd>{/if}
               </button>
             {:else}
               <button
@@ -364,7 +374,7 @@
                 }}
               >
                 <i class="sw {item.swatch ?? 'dot'} {choice.tint ? `c-${choice.tint}` : 'none'}" aria-hidden="true"></i>
-                <span class="lbl">{choice.label}</span>
+                <span class="lbl" title={choice.label}>{choice.label}</span>
                 {#if choice.keys}<kbd aria-hidden="true">{choice.keys}</kbd>{/if}
               </button>
             {/if}
@@ -398,7 +408,7 @@
         }}
       >
         {#if item.swatch}<i class="sw square" style:--c={item.swatch} aria-hidden="true"></i>{/if}
-        <span class="lbl">{confirming === item.id && item.confirm ? item.confirm : item.label}</span>
+        <span class="lbl" title={confirming === item.id && item.confirm ? item.confirm : item.label}>{confirming === item.id && item.confirm ? item.confirm : item.label}</span>
         {#if item.note}<span class="val">{item.note}</span>{/if}
         {#if item.checked}<i class="check" aria-hidden="true"></i>{/if}
         {#if item.keys}<kbd aria-hidden="true">{item.keys}</kbd>{/if}
@@ -469,6 +479,23 @@
   }
   .lbl {
     flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 240px;
+  }
+  .asking .lbl {
+    white-space: normal;
+    overflow: visible;
+  }
+  .menu-heading {
+    padding: 5px 10px 2px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    user-select: none;
   }
   .action.disabled .lbl {
     color: var(--ink-3);

@@ -72,8 +72,8 @@
   },
   "id": {
    "q": "Bagaimana cara menaruh adegan, entri Kodeks, atau riset di samping draf?",
-   "a": "Buka menu pada adegan, entri Kodeks, atau item Riset lalu pilih Taruh di samping (atau jalankan Taruh adegan ini di samping lewat Pengalih Cepat). Item terbuka di satu panel referensi baca-saja di samping naskah lengkap dengan tombol Tukar. Tekan Esc di dalam panel untuk mengembalikan kursor ke draf.",
-   "where": "Menu baris Daftar Isi › Taruh di samping · Pengalih Cepat (Ctrl+P)",
+   "a": "Buka menu pada adegan, entri Kodeks, atau item Riset lalu pilih Taruh di samping (atau jalankan Taruh adegan ini di samping lewat Pindah Cepat). Item terbuka di satu panel referensi baca-saja di samping naskah lengkap dengan tombol Tukar. Tekan Esc di dalam panel untuk mengembalikan kursor ke draf.",
+   "where": "Menu baris Daftar Isi › Taruh di samping · Pindah Cepat (Ctrl+P)",
    "keys": "",
    "android": {
     "a": "Taruh di samping tersedia di komputer dan tablet lanskap yang memiliki ruang di samping editor.",
@@ -712,8 +712,8 @@
   },
   "id": {
    "q": "Bagaimana cara membaca ulang adegan untuk dialog, kata berdekatan, atau kata pantauanku?",
-   "a": "Buka Baca ulang dari bilah Fokus, menu judul buku di Tulis, atau Pengalih Cepat. Pilih satu lensa saja setiap kali — Dialog (bisa dibalik ke Narasi saja), Kata berdekatan (melewati nama Kodeks dan kata ulang), atau Kata pantauanku (tersimpan di style.yaml buku ini). Semuanya berjalan offline tanpa skor dan tanpa paket bahasa, dan Esc mematikan lensa.",
-   "where": "Bilah fokus: Baca ulang · Menu judul di Tulis › Baca ulang · Pengalih Cepat",
+   "a": "Buka Baca ulang dari bilah Fokus, menu judul buku di Tulis, atau Pindah Cepat. Pilih satu lensa saja setiap kali — Dialog (bisa dibalik ke Narasi saja), Kata berdekatan (melewati nama Kodeks dan kata ulang), atau Kata pantauanku (tersimpan di style.yaml buku ini). Semuanya berjalan offline tanpa skor dan tanpa paket bahasa, dan Esc mematikan lensa.",
+   "where": "Bilah fokus: Baca ulang · Menu judul di Tulis › Baca ulang · Pindah Cepat",
    "keys": "",
    "android": {
     "a": "Ketuk Baca ulang di bilah atas Daftar Isi atau di bilah Fokus untuk menyalakan Dialog, Kata berdekatan, atau Kata pantauanku secara offline tanpa paket bahasa. Tekan Kembali atau ketuk × di chip untuk mematikannya.",
@@ -737,8 +737,8 @@
   },
   "id": {
    "q": "Bagaimana cara membuat dan membagikan kartu kutipan?",
-   "a": "Pilih potongan kalimat di adegan prosa, klik kanan, lalu pilih Buat kartu kutipan… (atau buka Pengalih Cepat dengan Ctrl+P lalu jalankan Buat kartu kutipan…). Pilih salah satu dari enam belas tema kertas dan latar lukis, pilih format Persegi, Potret, atau Lebar, ubah kutipan atau judul bila perlu, lalu klik Simpan PNG… atau Salin gambar. PNG dirender lokal di perangkatmu. Kalau bab ini sudah terbit di Kalem Publish, kamu juga bisa memilih Bagikan tautan kutipan untuk membuat tautan pratinjau daring di situs kalem.page-mu.",
-   "where": "Klik kanan teks prosa terpilih › Buat kartu kutipan… · Pengalih Cepat (Ctrl+P)",
+   "a": "Pilih potongan kalimat di adegan prosa, klik kanan, lalu pilih Buat kartu kutipan… (atau buka Pindah Cepat dengan Ctrl+P lalu jalankan Buat kartu kutipan…). Pilih salah satu dari enam belas tema kertas dan latar lukis, pilih format Persegi, Potret, atau Lebar, ubah kutipan atau judul bila perlu, lalu klik Simpan PNG… atau Salin gambar. PNG dirender lokal di perangkatmu. Kalau bab ini sudah terbit di Kalem Publish, kamu juga bisa memilih Bagikan tautan kutipan untuk membuat tautan pratinjau daring di situs kalem.page-mu.",
+   "where": "Klik kanan teks prosa terpilih › Buat kartu kutipan… · Pindah Cepat (Ctrl+P)",
    "keys": "",
    "android": {
     "a": "Pilih potongan kalimat di adegan prosa, ketuk menu lainnya (⋯) di bilah format, lalu pilih Buat kartu kutipan…. Pilih tema dan formatnya, ubah kutipan atau judul bila perlu, lalu ketuk Bagikan PNG ke lembar berbagi Android. Semuanya dirender lokal di perangkatmu.",
@@ -1123,11 +1123,11 @@
   "topic": 12,
   "en": {
    "q": "How do I back up or restore a book (.zip)?",
-   "a": "Open the book title menu and choose Save backup (.zip)… (on a phone or portrait tablet, tap Backup (.zip) in the pinned top bar of Contents) to save a .zip copy anywhere on your device or drive. On the Welcome screen, choose Restore backup (.zip)…, pick the .zip file, and on desktop choose the folder where you want the fresh copy placed. Backups are unencrypted, include your scenes, notes, cuttings, Trash, and research files (up to 100 MB), and keep local and online History separate.",
+   "a": "Open the book title menu and choose Save backup (.zip)… (on a phone or portrait tablet, tap Backup (.zip) in the Book section at the top of Contents) to save a .zip copy anywhere on your device or drive. On the Welcome screen, choose Restore backup (.zip)…, pick the .zip file, and on desktop choose the folder where you want the fresh copy placed. Backups are unencrypted, include your scenes, notes, cuttings, Trash, and research files (up to 100 MB), and keep local and online History separate.",
    "where": "Book title menu › Save backup (.zip)… or Welcome › Restore backup (.zip)…",
    "keys": "",
    "android": {
-    "a": "Tap Backup (.zip) in the pinned book bar at the top of Contents to save a .zip copy anywhere on your device or drive, or tap All books to return to the Welcome screen. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, cuttings, Trash, and research files (up to 100 MB).",
+    "a": "Tap Backup (.zip) in the Book section at the top of Contents to save a .zip copy anywhere on your device or drive, or tap All books to return to the Welcome screen. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, cuttings, Trash, and research files (up to 100 MB).",
     "where": "Contents top bar › Backup (.zip); Welcome › Restore backup (.zip)…"
    },
    "androidTopBar": {
@@ -1159,7 +1159,7 @@
    "where": "Write view: Ctrl+F / ⌘F, book title menu › Find in scene, or Quick Switcher",
    "keys": "Ctrl F",
    "android": {
-    "a": "Tap Find in the pinned top bar of Contents (or the search icon in the Focus bar while in Focus mode). Tap the chevron on the left of the Find bar to open Replace, or press Back to close Find and keep writing.",
+    "a": "Tap Find in the Scene section at the top of Contents (or the search icon in the Focus bar while in Focus mode). Tap the chevron on the left of the Find bar to open Replace, or press Back to close Find and keep writing.",
     "where": "Contents top bar › Find; Focus bar › search icon",
     "keys": ""
    }
@@ -1167,7 +1167,7 @@
   "id": {
    "q": "Bagaimana cara mencari dan mengganti teks di dalam adegan saat ini?",
    "a": "Tekan Ctrl+F (⌘F di Mac) untuk membuka Cari di adegan yang sedang dibuka. Tekan F3 / Shift+F3 (atau Enter / Shift+Enter) untuk berpindah antarhasil, dan Escape untuk mengembalikan kursor ke hasil aktif. Untuk Ganti, tekan Ctrl+H di Windows/Linux atau klik tanda panah di kiri bilah Cari di platform mana pun (termasuk Mac). Ganti semua mengubah seluruh hasil terlihat dalam satu langkah yang bisa dibatalkan tanpa menyentuh tautan atau komentar tersembunyi.",
-   "where": "Tampilan Tulis: Ctrl+F / ⌘F, menu judul buku › Cari di adegan, atau Quick Switcher",
+   "where": "Tampilan Tulis: Ctrl+F / ⌘F, menu judul buku › Cari di adegan, atau Pindah Cepat",
    "keys": "Ctrl F",
    "android": {
     "a": "Ketuk Cari di bilah atas Daftar Isi (atau ikon kaca pembesar di bilah Fokus saat mode Fokus aktif). Ketuk tanda panah di kiri bilah Cari untuk membuka Ganti, atau tekan Kembali untuk menutup Cari.",
@@ -1187,6 +1187,10 @@
    "android": {
     "a": "Word (.docx) import and editorial review stay on the desktop app. Open your project on your computer to import a .docx file or review an editor's returned changes.",
     "where": "Desktop: Welcome › Import or Book menu › Review an editor's Word file…"
+   },
+   "androidTopBar": {
+    "a": "Word (.docx) import and editorial review stay on the desktop app. Open your project on your computer to import a .docx file or review an editor's returned changes.",
+    "where": "Desktop: Welcome › Import or Book menu › Review an editor's Word file…"
    }
   },
   "id": {
@@ -1195,6 +1199,10 @@
    "where": "Selamat Datang › Impor › Dokumen Word (.docx); Menu buku › Tinjau file Word dari editor…",
    "keys": "",
    "android": {
+    "a": "Impor Word (.docx) dan tinjauan editorial ada di aplikasi desktop. Buka proyekmu di komputer untuk mengimpor file .docx atau meninjau revisi dari editor.",
+    "where": "Desktop: Selamat Datang › Impor atau Menu buku › Tinjau file Word dari editor…"
+   },
+   "androidTopBar": {
     "a": "Impor Word (.docx) dan tinjauan editorial ada di aplikasi desktop. Buka proyekmu di komputer untuk mengimpor file .docx atau meninjau revisi dari editor.",
     "where": "Desktop: Selamat Datang › Impor atau Menu buku › Tinjau file Word dari editor…"
    }
@@ -1236,6 +1244,10 @@
    "android": {
     "a": "Book Interior Studio stays on the desktop app. Open your project on your computer and choose Compile › PDF › Open Book Studio….",
     "where": "Desktop: Compile › PDF › Open Book Studio…"
+   },
+   "androidTopBar": {
+    "a": "Book Interior Studio stays on the desktop app. Open your project on your computer and choose Compile › PDF › Open Book Studio….",
+    "where": "Desktop: Compile › PDF › Open Book Studio…"
    }
   },
   "id": {
@@ -1244,6 +1256,10 @@
    "where": "Kompilasi › PDF › Buka Studio Buku…",
    "keys": "",
    "android": {
+    "a": "Studio Interior Buku ada di aplikasi desktop. Buka proyekmu di komputer lalu pilih Kompilasi › PDF › Buka Studio Buku….",
+    "where": "Desktop: Kompilasi › PDF › Buka Studio Buku…"
+   },
+   "androidTopBar": {
     "a": "Studio Interior Buku ada di aplikasi desktop. Buka proyekmu di komputer lalu pilih Kompilasi › PDF › Buka Studio Buku….",
     "where": "Desktop: Kompilasi › PDF › Buka Studio Buku…"
    }
@@ -1264,7 +1280,7 @@
   },
   "id": {
    "q": "Bagaimana cara memisahkan adegan atau menggabungkan beberapa adegan?",
-   "a": "Letakkan kursor di antara paragraf pada adegan prosa lalu pilih Pisahkan adegan di kursor dari menu judul buku, menu Format, menu editor, atau Pengalih Cepat. Untuk menggabungkan adegan, pilih Gabungkan dengan adegan berikutnya dari menu adegan, atau pilih dua adegan prosa atau lebih di Daftar Isi atau Outliner lalu pilih Gabungkan adegan. Jika Riwayat aktif, Kalem menyimpan titik simpan lebih dulu, menjaga catatan kaki tetap utuh, memindahkan adegan yang digabung ke Sampah, dan menampilkan tombol Urungkan segera.",
+   "a": "Letakkan kursor di antara paragraf pada adegan prosa lalu pilih Pisahkan adegan di kursor dari menu judul buku, menu Format, menu editor, atau Pindah Cepat. Untuk menggabungkan adegan, pilih Gabungkan dengan adegan berikutnya dari menu adegan, atau pilih dua adegan prosa atau lebih di Daftar Isi atau Outliner lalu pilih Gabungkan adegan. Jika Riwayat aktif, Kalem menyimpan titik simpan lebih dulu, menjaga catatan kaki tetap utuh, memindahkan adegan yang digabung ke Sampah, dan menampilkan tombol Urungkan segera.",
    "where": "Menu Format atau menu judul buku › Pisahkan adegan di kursor; Menu Daftar Isi › Gabungkan dengan adegan berikutnya",
    "keys": "",
    "android": {
@@ -1288,7 +1304,7 @@
   },
   "id": {
    "q": "Di mana aku bisa menyimpan potongan teks yang mungkin dipakai lagi nanti?",
-   "a": "Pilih teks di adegan prosa lalu pilih Pindahkan ke Potongan atau Salin ke Potongan dari menu editor atau menu Format. Potongan disimpan sebagai file Markdown biasa di folder cuttings/ proyekmu (beserta catatan kaki yang dirujuk), terpisah dari Riwayat adegan. Buka Potongan dari menu judul buku atau Pengalih Cepat untuk menyaring, mengganti nama, menyalin, atau menyisipkan kembali di kursor.",
+   "a": "Pilih teks di adegan prosa lalu pilih Pindahkan ke Potongan atau Salin ke Potongan dari menu editor atau menu Format. Potongan disimpan sebagai file Markdown biasa di folder cuttings/ proyekmu (beserta catatan kaki yang dirujuk), terpisah dari Riwayat adegan. Buka Potongan dari menu judul buku atau Pindah Cepat untuk menyaring, mengganti nama, menyalin, atau menyisipkan kembali di kursor.",
    "where": "Menu editor › Pindahkan ke Potongan / Salin ke Potongan; Menu judul buku › Potongan",
    "keys": "",
    "android": {
@@ -1306,18 +1322,18 @@
    "where": "Chapter name above scene title · Folder menu › Read chapter · Desktop: Read aloud",
    "keys": "",
    "android": {
-    "a": "Tap the chapter name above your scene title (or choose Read chapter from a folder menu in Contents) to open Chapter Flow, a continuous read-only view with an Edit scene button on every scene. Offline read-aloud stays on the desktop app.",
-    "where": "Chapter name above scene title · Contents folder menu › Read chapter"
+    "a": "Tap the chapter name above your scene title (or tap Read chapter in the Scene section at the top of Contents, or from a folder menu) to open Chapter Flow, a continuous read-only view with an Edit scene button on every scene. Offline read-aloud stays on the desktop app.",
+    "where": "Chapter name above scene title · Contents Scene section › Read chapter · Folder menu"
    }
   },
   "id": {
    "q": "Bagaimana cara membaca satu bab tanpa putus atau mendengarkan drafku?",
-   "a": "Klik nama bab di atas judul adegan (atau pilih Baca bab dari menu folder, menu judul buku, atau Pengalih Cepat) untuk membuka tampilan baca-saja berkelanjutan dengan tombol Sunting adegan di setiap adegan. Di komputer desktop, kamu juga bisa memilih Bacakan dari menu judul buku, bilah Fokus, tajuk Baca bab, atau menu editor; Kalem hanya memakai suara sistem offline yang terpasang di komputermu dan otomatis jeda saat kamu menyunting.",
+   "a": "Klik nama bab di atas judul adegan (atau pilih Baca bab dari menu folder, menu judul buku, atau Pindah Cepat) untuk membuka tampilan baca-saja berkelanjutan dengan tombol Sunting adegan di setiap adegan. Di komputer desktop, kamu juga bisa memilih Bacakan dari menu judul buku, bilah Fokus, tajuk Baca bab, atau menu editor; Kalem hanya memakai suara sistem offline yang terpasang di komputermu dan otomatis jeda saat kamu menyunting.",
    "where": "Nama bab di atas judul adegan · Menu folder › Baca bab · Desktop: Bacakan",
    "keys": "",
    "android": {
-    "a": "Ketuk nama bab di atas judul adegan (atau pilih Baca bab dari menu folder di Daftar Isi) untuk membuka tampilan baca-saja berkelanjutan dengan tombol Sunting adegan di setiap adegan. Fitur Bacakan offline hanya tersedia di aplikasi desktop.",
-    "where": "Nama bab di atas judul adegan · Menu folder Daftar Isi › Baca bab"
+    "a": "Ketuk nama bab di atas judul adegan (atau ketuk Baca bab di bagian Adegan di atas Daftar Isi, atau dari menu folder) untuk membuka tampilan baca-saja berkelanjutan dengan tombol Sunting adegan di setiap adegan. Fitur Bacakan offline hanya tersedia di aplikasi desktop.",
+    "where": "Nama bab di atas judul adegan · Bagian Adegan Daftar Isi › Baca bab · Menu folder"
    }
   }
  },
@@ -1336,7 +1352,7 @@
   },
   "id": {
    "q": "Bagaimana cara menautkan buku ke dalam seri dan berbagi entri Kodeks?",
-   "a": "Buka Seri dari menu judul buku (atau Pengalih Cepat) untuk membuat seri dan menautkan folder buku Kalem terpisah di perangkat ini. Tautan hanya tersimpan di perangkat ini, tiap buku disinkronkan dan dicadangkan sendiri-sendiri (cadangan tidak menyertakan buku lain), penyalinan entri bersifat satu kali bukan sinkronisasi langsung, dan buku yang tertutup tidak pernah diubah. Setelah tertaut, buka Kodeks › Kodeks seri untuk membandingkan entri antarbuku, melihat lencana Berbeda antarbuku atau Nama sama, menyalin bagian terpilih ke buku terbuka dengan titik simpan Riwayat otomatis, atau membuka Lini masa seri.",
+   "a": "Buka Seri dari menu judul buku (atau Pindah Cepat) untuk membuat seri dan menautkan folder buku Kalem terpisah di perangkat ini. Tautan hanya tersimpan di perangkat ini, tiap buku disinkronkan dan dicadangkan sendiri-sendiri (cadangan tidak menyertakan buku lain), penyalinan entri bersifat satu kali bukan sinkronisasi langsung, dan buku yang tertutup tidak pernah diubah. Setelah tertaut, buka Kodeks › Kodeks seri untuk membandingkan entri antarbuku, melihat lencana Berbeda antarbuku atau Nama sama, menyalin bagian terpilih ke buku terbuka dengan titik simpan Riwayat otomatis, atau membuka Lini masa seri.",
    "where": "Menu judul buku › Seri… · Kodeks › Kodeks seri",
    "keys": "",
    "android": {
@@ -1351,21 +1367,23 @@
   "en": {
    "q": "How do I add furigana or ruby readings above words?",
    "a": "In any prose scene, type {base|reading} directly (for example {漢字|かんじ}) or select text and choose Format › Ruby / Furigana… to open the editor popover. Click any reading to edit or remove it. Use \\{base|reading} when you need literal braces. Word counts, Codex links, and search match the base text; HTML, EPUB, DOCX, PDF, Web Copy, and Publish preserve ruby readings (PDF uses your system CJK fonts when available). Editorial DOCX review marks paragraphs containing ruby as advisory-only so review never corrupts readings. Vertical writing and bundled CJK fonts are not included.",
-   "where": "Format › Ruby / Furigana… · type {base|reading}",
-   "keys": "",
+   "where": "Format › Ruby / Furigana… · Ctrl+Alt+R · type {base|reading}",
+   "keys": "Ctrl Alt R",
    "android": {
-    "a": "In any prose scene, type {base|reading} directly or select text and choose Ruby / Furigana… from the bottom format bar. Tap any reading to edit or remove it. Use \\{base|reading} for literal braces. Word counts, Codex links, and search match the base text; editorial DOCX review treats ruby paragraphs as advisory-only.",
-    "where": "Format bar › Ruby / Furigana… · type {base|reading}"
+    "a": "In any prose scene, type {base|reading} directly or select text, tap ⋯ on the format bar, and choose Ruby / Furigana…. Tap any reading to edit or remove it. Use \\{base|reading} for literal braces. Word counts, Codex links, and search match the base text; editorial DOCX review treats ruby paragraphs as advisory-only.",
+    "where": "Format bar › ⋯ › Ruby / Furigana… · type {base|reading}",
+    "keys": ""
    }
   },
   "id": {
    "q": "Bagaimana cara menambahkan furigana atau bacaan ruby di atas kata?",
    "a": "Di adegan prosa mana saja, ketik {dasar|bacaan} secara langsung (misalnya {漢字|かんじ}) atau pilih teks lalu pilih Format › Ruby / Furigana… untuk membuka panel sunting. Klik bacaan mana saja untuk mengubah atau menghapusnya. Gunakan \\{dasar|bacaan} jika kamu membutuhkan tanda kurung kurawal biasa. Hitungan kata, tautan Kodeks, dan pencarian mencocokkan teks dasar; HTML, EPUB, DOCX, PDF, Salinan Web, dan Publikasi mempertahankan ruby (PDF memakai font CJK sistem jika tersedia). Tinjauan editorial DOCX menandai paragraf yang memuat ruby sebagai catatan saja agar bacaan tidak rusak. Teks vertikal dan font CJK bawaan belum didukung.",
-   "where": "Format › Ruby / Furigana… · ketik {dasar|bacaan}",
-   "keys": "",
+   "where": "Format › Ruby / Furigana… · Ctrl+Alt+R · ketik {dasar|bacaan}",
+   "keys": "Ctrl Alt R",
    "android": {
-    "a": "Di adegan prosa mana saja, ketik {dasar|bacaan} langsung atau pilih teks lalu pilih Ruby / Furigana… dari bilah format bawah. Ketuk bacaan untuk mengubah atau menghapusnya. Gunakan \\{dasar|bacaan} untuk kurung kurawal biasa. Hitungan kata, tautan Kodeks, dan pencarian mencocokkan teks dasar; tinjauan editorial DOCX menandai paragraf ruby sebagai catatan saja.",
-    "where": "Bilah format › Ruby / Furigana… · ketik {dasar|bacaan}"
+    "a": "Di adegan prosa mana saja, ketik {dasar|bacaan} langsung atau pilih teks, ketuk ⋯ di bilah format, lalu pilih Ruby / Furigana…. Ketuk bacaan untuk mengubah atau menghapusnya. Gunakan \\{dasar|bacaan} untuk kurung kurawal biasa. Hitungan kata, tautan Kodeks, dan pencarian mencocokkan teks dasar; tinjauan editorial DOCX menandai paragraf ruby sebagai catatan saja.",
+    "where": "Bilah format › ⋯ › Ruby / Furigana… · ketik {dasar|bacaan}",
+    "keys": ""
    }
   }
  }

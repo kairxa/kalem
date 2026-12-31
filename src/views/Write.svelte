@@ -431,6 +431,12 @@
       !mobile.isCompact &&
       fullW >= 808,
   );
+  $effect.pre(() => {
+    cuttings.desktopDocked = cuttingsDesktopShown;
+    return () => {
+      cuttings.desktopDocked = false;
+    };
+  });
   const keepBesideW = $derived(keepBesideShown ? clampKeepBesideWidth(settings.keepBesideWidth, fullW) : 0);
   const rightDockW = $derived(keepBesideShown ? keepBesideW : cuttingsDesktopShown ? 340 : 0);
   const deskW = $derived(rightDockW > 0 ? fullW - rightDockW : fullW);

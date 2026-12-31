@@ -36,6 +36,7 @@ export const formatKeymap: readonly KeyBinding[] = [
   { key: 'Mod-Shift-.', run: toggleQuote },
   { key: 'Mod-Alt-m', run: runComment },
   { key: 'Mod-Alt-f', run: runFootnote },
+  { key: 'Mod-Alt-r', run: (view) => !view.composing && formatHooks.isLiveProse() && formatHooks.furigana(view) },
   { key: 'Shift-F7', run: (view) => formatHooks.thesaurus(view) },
   { key: 'Alt-Enter', run: (view) => formatHooks.grammar(view) },
   { key: 'Shift-F10', run: (view) => formatHooks.menu(view) },

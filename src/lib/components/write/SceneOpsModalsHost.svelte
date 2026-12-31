@@ -2,7 +2,9 @@
   import type { Component } from 'svelte';
   import { mobile } from '../../mobile/hooks.svelte';
   import { cuttings } from '../../stores/cuttings.svelte';
+  import { editorialModals } from '../../stores/editorialModals.svelte';
   import { sceneOps } from '../../stores/sceneOps.svelte';
+  import { series } from '../../stores/series.svelte';
   import { ui } from '../../stores/ui.svelte';
   import CuttingsHost from './CuttingsHost.svelte';
 
@@ -44,6 +46,21 @@
         });
     }
   });
+  const desktopOverlayShown = $derived(
+    !mobile.isCompact &&
+      !cuttings.desktopDocked &&
+      cuttings.deskWidth > 0 &&
+      cuttings.deskWidth < 808 &&
+      ui.view === 'write' &&
+      !ui.focus &&
+      !ui.comicFullMode &&
+      !ui.settingsOpen &&
+      !ui.compileOpen &&
+      !ui.snapshotOpen &&
+      !ui.importOpen &&
+      !editorialModals.anyOpen &&
+      !series.modalOpen,
+  );
 </script>
 
 {#if sceneOps.splitModal && SplitComp}
@@ -52,4 +69,4 @@
 {#if sceneOps.mergeModal && MergeComp}
   <MergeComp />
 {/if}
-<CuttingsHost shown={mobile.isCompact && cuttings.active} />
+<CuttingsHost shown={cuttings.active && (mobile.isCompact || desktopOverlayShown)} overlay />

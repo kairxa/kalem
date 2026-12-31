@@ -3324,5 +3324,12 @@
   "series.timeline.differentCalendars": "Buku-buku dalam seri ini memakai kalender berbeda. Menampilkan tiap buku secara terpisah.",
   "series.timeline.combineChronologically": "Gabungkan secara kronologis",
   "series.timeline.empty": "Belum ada adegan atau peristiwa bertanggal di seri ini.",
-  "series.timeline.emptyBook": "Belum ada adegan atau peristiwa bertanggal di buku ini."
+  "series.timeline.emptyBook": "Belum ada adegan atau peristiwa bertanggal di buku ini.",
+  "series.switchBook": "Pindah buku dalam seri",
+  "titlebar.sectionScene": "Adegan & olah teks",
+  "titlebar.sectionEditorial": "Bagikan & tinjau",
+  "titlebar.sectionBook": "Buku",
+  "webCopy.collectionUnsupported": "Salin untuk web bekerja pada adegan, bab, atau seluruh naskah — bukan koleksi.",
+  "webCopy.noNotesHint": "Belum ada catatan penulis di sini. Tambahkan di Margin › Detail › Catatan penulis.",
+  "furigana.key": "Ctrl Alt R"
 }

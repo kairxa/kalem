@@ -3324,5 +3324,12 @@
   "series.timeline.differentCalendars": "Books in this series use different calendars. Showing each book separately.",
   "series.timeline.combineChronologically": "Combine chronologically",
   "series.timeline.empty": "No dated scenes or events across this series yet.",
-  "series.timeline.emptyBook": "No dated scenes or events in this book."
+  "series.timeline.emptyBook": "No dated scenes or events in this book.",
+  "series.switchBook": "Switch book in series",
+  "titlebar.sectionScene": "Scene & craft",
+  "titlebar.sectionEditorial": "Share & review",
+  "titlebar.sectionBook": "Book",
+  "webCopy.collectionUnsupported": "Copy for web works on a scene, chapter, or the whole manuscript — not a collection.",
+  "webCopy.noNotesHint": "No author's notes here yet. Add them in Margin › Details › Author's notes.",
+  "furigana.key": "Ctrl Alt R"
 }

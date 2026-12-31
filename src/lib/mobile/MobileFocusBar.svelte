@@ -3,6 +3,7 @@
   import Icon from '../components/ui/Icon.svelte';
   import type { VeilScope } from '../editor/extensions/veil';
   import { t } from '../i18n';
+  import { chapterFlow } from '../stores/chapterFlow.svelte';
   import { craftLenses } from '../stores/craftLenses.svelte';
   import { drafting } from '../stores/drafting.svelte';
   import { editorSession, SAVE_HINT } from '../stores/editorSession.svelte';
@@ -139,7 +140,7 @@
       <span class="m-flbl">{t('veil.label')}</span>
     </button>
 
-    {#if editorSession.activeId && !ui.comicFullMode}
+    {#if editorSession.activeId && !ui.comicFullMode && !chapterFlow.open}
       <button
         type="button"
         class="m-fctrl"
@@ -191,7 +192,8 @@
         <Icon name="eye" size={16} />
         <span class="m-flbl m-flbl-peek">{t('veil.peekShort')}</span>
       </button>
-    {:else if craftLenses.activeDocIsProse}
+    {/if}
+    {#if craftLenses.activeDocIsProse && !chapterFlow.open}
       <button
         type="button"
         class="m-fctrl"
@@ -306,7 +308,7 @@
   .m-fpeek {
     touch-action: none;
   }
-  @media (max-width: 420px) {
+  @media (max-width: 599px) {
     .m-fexit,
     .m-fctrl {
       padding: 0 10px;

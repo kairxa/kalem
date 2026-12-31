@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Component } from 'svelte';
-  import type { FormatItem } from '../editor/formatItems';
+  import { itemLabel, type FormatItem } from '../editor/formatItems';
   import { t } from '../i18n';
   import { editorSession, SAVE_HINT } from '../stores/editorSession.svelte';
   import { notes } from '../stores/notes.svelte';
@@ -10,6 +10,7 @@
   import { stats } from '../stores/stats.svelte';
   import { ui } from '../stores/ui.svelte';
   import Icon from '../components/ui/Icon.svelte';
+  import Glyph from '../components/format/Glyph.svelte';
   import MobileSessionPill from './MobileSessionPill.svelte';
   import IconTile from '../components/ui/IconTile.svelte';
   import { collapseEditorSelection } from './editorHistory';
@@ -24,6 +25,8 @@
     sheetOpen,
     turned,
     landItems,
+    thesaurusItem,
+    extraOverflowItems = [],
     formatTick,
     progressPct,
     marginDisabled,
@@ -43,6 +46,8 @@
     sheetOpen: boolean;
     turned: boolean;
     landItems: readonly FormatItem[];
+    thesaurusItem?: FormatItem;
+    extraOverflowItems?: readonly FormatItem[];
     formatTick: number;
     progressPct: number;
     marginDisabled: boolean;
@@ -56,6 +61,15 @@
     ontoggleMargin: () => void;
     ontick: () => void;
   } = $props();
+
+  const overflowItems = $derived<FormatItem[]>([
+    ...(thesaurusItem ? [thesaurusItem] : []),
+    ...extraOverflowItems,
+  ]);
+
+  $effect(() => {
+    if (!turned || !inWrite || spineInert) mobile.formatMoreOpen = false;
+  });
 
   const active = $derived(editorSession.active);
   const hasComment = $derived(notes.comments.length > 0);
@@ -184,16 +198,37 @@
               {item}
               active={isActiveFormatItem(item, formatTick)}
               enabled={isEnabledFormatItem(item, formatTick)}
-              onrun={() => runSpineFormat(item, { onTick: ontick })}
+              onrun={() => {
+                mobile.formatMoreOpen = false;
+                runSpineFormat(item, { onTick: ontick });
+              }}
             />
           {/each}
+          <button
+            type="button"
+            class="m-btn"
+            class:on={mobile.formatMoreOpen}
+            aria-label={t('mobile.formatMore')}
+            aria-haspopup="menu"
+            aria-expanded={mobile.formatMoreOpen}
+            data-testid="mobile-fmt-more"
+            onpointerdown={(e) => e.preventDefault()}
+            onmousedown={(e) => e.preventDefault()}
+            onclick={() => (mobile.formatMoreOpen = !mobile.formatMoreOpen)}
+          >
+            <Icon name="more" size={16} />
+          </button>
           <button
             type="button"
             class="m-btn m-pad-dismiss"
             aria-label={t('mobile.dismissFormat')}
             data-testid="mobile-fmt-dismiss"
             onpointerdown={(e) => e.preventDefault()}
-            onclick={() => collapseEditorSelection()}
+            onmousedown={(e) => e.preventDefault()}
+            onclick={() => {
+              mobile.formatMoreOpen = false;
+              collapseEditorSelection();
+            }}
           >
             <Icon name="close" size={16} />
           </button>
@@ -284,6 +319,72 @@
         </button>
       {/if}
     </aside>
+  {/if}
+  {#if showRightCluster && turned && inWrite && mobile.formatMoreOpen && !spineInert}
+    <div
+      class="m-land-scrim"
+      role="presentation"
+      onpointerdown={(e) => e.preventDefault()}
+      onclick={() => (mobile.formatMoreOpen = false)}
+    ></div>
+    <div class="m-land-pop" role="menu" aria-label={t('mobile.formatMore')} data-testid="mobile-fmt-overflow">
+      {#each overflowItems as item (item.id)}
+        <button
+          type="button"
+          role="menuitem"
+          class="m-land-item"
+          disabled={!isEnabledFormatItem(item, formatTick)}
+          data-testid="mobile-fmt-{item.id}"
+          onpointerdown={(e) => e.preventDefault()}
+          onmousedown={(e) => e.preventDefault()}
+          onclick={() => {
+            mobile.formatMoreOpen = false;
+            runSpineFormat(item, { onTick: ontick });
+          }}
+        >
+          {#if item.icon}
+            <Icon name={item.icon} size={16} />
+          {:else if item.glyph}
+            <Glyph name={item.glyph} size={16} />
+          {/if}
+          <span>{itemLabel(item)}</span>
+        </button>
+      {/each}
+      <button
+        type="button"
+        role="menuitem"
+        class="m-land-item"
+        disabled={!canUndo}
+        data-testid="mobile-fmt-undo"
+        onpointerdown={(e) => e.preventDefault()}
+        onmousedown={(e) => e.preventDefault()}
+        onclick={() => {
+          mobile.formatMoreOpen = false;
+          editorSession.focus();
+          onundo();
+        }}
+      >
+        <Icon name="undo" size={16} />
+        <span>{t('mobile.undo')}</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        class="m-land-item"
+        disabled={!canRedo}
+        data-testid="mobile-fmt-redo"
+        onpointerdown={(e) => e.preventDefault()}
+        onmousedown={(e) => e.preventDefault()}
+        onclick={() => {
+          mobile.formatMoreOpen = false;
+          editorSession.focus();
+          onredo();
+        }}
+      >
+        <Icon name="redo" size={16} />
+        <span>{t('mobile.redo')}</span>
+      </button>
+    </div>
   {/if}
 {/if}
 
@@ -504,9 +605,53 @@
   .m-pad::-webkit-scrollbar {
     display: none;
   }
+  .m-land-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 31;
+  }
+  .m-land-pop {
+    position: fixed;
+    right: calc(var(--safe-right, 0px) + 220px);
+    bottom: calc(var(--kb, 0px) + var(--safe-bottom-eff, 0px) + 12px);
+    z-index: 32;
+    min-width: 210px;
+    max-width: calc(100vw - var(--safe-left, 0px) - var(--safe-right, 0px) - 300px);
+    max-height: calc(100dvh - var(--kb, 0px) - var(--safe-top, 0px) - var(--safe-bottom-eff, 0px) - 24px);
+    overflow-y: auto;
+    padding: 4px;
+    background: var(--bg-raise);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 14px 30px -18px var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .m-land-item {
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--ink);
+    text-align: left;
+  }
+  .m-land-item:disabled {
+    opacity: 0.4;
+  }
+  .m-land-item:active:not(:disabled) {
+    background: var(--bg-hover);
+  }
   @media (max-width: 680px) {
     .m-pad {
       grid-template-columns: repeat(3, 44px);
+    }
+    .m-land-pop {
+      right: calc(var(--safe-right, 0px) + 168px);
+      max-width: calc(100vw - var(--safe-left, 0px) - var(--safe-right, 0px) - 248px);
     }
   }
   @media (max-height: 420px) {

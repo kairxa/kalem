@@ -157,6 +157,13 @@
     untrack(() => {
       void compile.load().then(() => {
         if (!live || !sheet) return;
+        if (editorialModals.consumeQueuedBookStudio(project.session)) {
+          if (!compile.running && !compile.coverBusy && compile.drafts?.pdf) {
+            compile.setFormat('pdf');
+            editorialModals.openBookStudio();
+            return;
+          }
+        }
         const first = comicOnly
           ? sheet.querySelector<HTMLElement>('[data-testid="compile-comic-pdf"], [data-testid="compile-comic-sheet"]')
           : sheet.querySelector<HTMLElement>('input[type="radio"]:checked:not(:disabled)');
@@ -167,6 +174,7 @@
     return () => {
       live = false;
       chosenComicId = '';
+      editorialModals.clearQueuedBookStudio();
       compile.close();
       if (opener?.isConnected) opener.focus();
     };
@@ -545,8 +553,24 @@
               <button type="button" class="quiet-button" data-testid="compile-docx-review" onclick={() => { onclose(); editorialModals.openDocxReview(); }}>
                 {t('docxReview.openAction')}
               </button>
-            {:else if format === 'html' && binder.tree}
-              <button type="button" class="quiet-button" data-testid="compile-web-copy" onclick={() => { onclose(); editorialModals.openWebCopy({ kind: 'folder', id: binder.tree!.manuscript.id }); }}>
+            {:else if format === 'html' && binder.tree && preset}
+              {@const webCopyUnsupported = preset.scope.kind === 'collection'}
+              <button
+                type="button"
+                class="quiet-button"
+                data-testid="compile-web-copy"
+                disabled={webCopyUnsupported}
+                title={webCopyUnsupported ? t('webCopy.collectionUnsupported') : undefined}
+                onclick={() => {
+                  if (preset.scope.kind === 'collection') return;
+                  const targetScope =
+                    preset.scope.kind === 'folder'
+                      ? { kind: 'folder' as const, id: preset.scope.id }
+                      : { kind: 'folder' as const, id: binder.tree!.manuscript.id };
+                  onclose();
+                  editorialModals.openWebCopy(targetScope);
+                }}
+              >
                 {t('webCopy.openAction')}
               </button>
             {/if}

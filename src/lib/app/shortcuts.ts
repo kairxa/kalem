@@ -28,9 +28,13 @@ function matchSwitcher(e: KeyboardEvent, key: string): GlobalShortcut | null {
 function matchSceneFind(e: KeyboardEvent, key: string): GlobalShortcut | null {
   const mac = usesMacShortcuts();
   const strictMod = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
-  if (!strictMod || e.altKey || e.shiftKey) return null;
-  if (key === 'f' || e.code === 'KeyF') return { kind: 'sceneFind', replace: false, modalBlocked: true, settingsBlocked: true };
-  if (!mac && (key === 'h' || e.code === 'KeyH')) return { kind: 'sceneFind', replace: true, modalBlocked: true, settingsBlocked: true };
+  if (!strictMod || e.shiftKey) return null;
+  if (!e.altKey && (key === 'f' || e.code === 'KeyF')) {
+    return { kind: 'sceneFind', replace: false, modalBlocked: true, settingsBlocked: true };
+  }
+  if (!mac && !e.altKey && (key === 'h' || e.code === 'KeyH')) {
+    return { kind: 'sceneFind', replace: true, modalBlocked: true, settingsBlocked: true };
+  }
   return null;
 }
 

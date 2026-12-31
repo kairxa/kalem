@@ -93,6 +93,11 @@ class ChapterFlowStore {
     const hit = binder.find(folderId);
     if (!hit || hit.inTrash || hit.node.kind !== 'folder') return false;
     readAloud.stop();
+    if (this.folderId !== folderId) {
+      this.scenes = [];
+      this.totalScenes = 0;
+      this.truncated = false;
+    }
     this.folderId = folderId;
     this.folderTitle = hit.node.title;
     this.open = true;
@@ -123,6 +128,9 @@ class ChapterFlowStore {
     this.#loadGen++;
     this.open = false;
     this.loading = false;
+    this.scenes = [];
+    this.totalScenes = 0;
+    this.truncated = false;
   }
 
   async reload(): Promise<void> {

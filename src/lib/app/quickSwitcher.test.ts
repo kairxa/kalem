@@ -124,4 +124,35 @@ describe('quickSwitcher', () => {
     const gtPrefix = filterSwitcherItems(catalog, '>out', 'all', recents);
     expect(gtPrefix.map((i) => i.uid)).toEqual(['cmd:view:outliner']);
   });
+
+  it('matches command aliases, classifies series books distinctly, and lifts the 40-item cap for empty commands mode', () => {
+    const manyCommands = Array.from({ length: 45 }, (_, i) => ({
+      id: (i === 0 ? 'action:web-copy' : `cmd-${i}`) as unknown as 'action:web-copy',
+      title: i === 0 ? 'Copy for web' : `Command ${i}`,
+      subtitle: 'Command',
+      ...(i === 0 ? { aliases: ['ao3', 'wattpad', 'salin web'] } : {}),
+    }));
+    const catalog = buildSwitcherCatalog({
+      tree: null,
+      codexEntries: [],
+      codexKindLabel: () => '',
+      codexInk: () => 'akari',
+      researchItems: [],
+      commands: manyCommands,
+      seriesBooks: [
+        { project_id: 'b2', path: '/books/b2', title: 'Book Two', book_number: '2', seriesTitle: 'Lantern Cycle' },
+      ],
+    });
+    const aliasHit = filterSwitcherItems(catalog, '>ao3', 'all', []);
+    expect(aliasHit[0]?.uid).toBe('cmd:action:web-copy');
+
+    const seriesHit = filterSwitcherItems(catalog, 'book two', 'all', []);
+    expect(seriesHit[0]?.kind).toBe('series-book');
+    expect(seriesHit[0]?.uid).toBe('series-book:b2');
+    expect(seriesHit[0]?.id).toBe('b2');
+    expect(seriesHit[0]?.seriesBookPath).toBe('/books/b2');
+
+    const allCmds = filterSwitcherItems(catalog, '>', 'all', []);
+    expect(allCmds).toHaveLength(46);
+  });
 });

@@ -10,6 +10,8 @@
   import { describeSceneOpsError } from '../../writing/sceneOpsErrors';
   import Icon from '../ui/Icon.svelte';
 
+  let { overlay = false }: { overlay?: boolean } = $props();
+
   let editingId = $state<string | null>(null);
   let editTitle = $state('');
 
@@ -58,7 +60,9 @@
 
 <aside
   class="drawer"
-  class:mobile-sheet={mobile.isCompact}
+  class:mobile-sheet={overlay || mobile.isCompact}
+  class:floating-sheet={(overlay || mobile.isCompact) && !mobile.isPhone}
+  class:desktop-overlay={overlay && !mobile.isCompact}
   aria-label={t('cuttings.title')}
   data-testid="cuttings-drawer"
 >
@@ -233,10 +237,21 @@
     position: fixed;
     inset: 0;
     width: 100%;
-    z-index: 42;
+    z-index: 36;
     border-left: none;
     padding-top: var(--safe-top, 0px);
     padding-bottom: var(--safe-bottom, 0px);
+    padding-left: var(--safe-left, 0px);
+    padding-right: var(--safe-right, 0px);
+  }
+  .drawer.desktop-overlay {
+    top: var(--titlebar-h, 0px);
+  }
+  .drawer.floating-sheet {
+    left: auto;
+    width: min(400px, calc(100vw - 24px));
+    border-left: 1px solid var(--line);
+    box-shadow: -12px 0 36px -16px var(--shadow);
   }
   .head {
     display: flex;

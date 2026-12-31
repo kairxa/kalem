@@ -7,6 +7,7 @@
   import { t } from '../i18n';
   import { isMobileOs } from '../platform';
   import { binder } from '../stores/binder.svelte';
+  import { chapterFlow } from '../stores/chapterFlow.svelte';
   import { craftLenses } from '../stores/craftLenses.svelte';
   import { cuttings } from '../stores/cuttings.svelte';
   import { editorialModals } from '../stores/editorialModals.svelte';
@@ -67,9 +68,13 @@
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       void tick().then(() => {
         const firstFocus =
-          sheetEl?.querySelector<HTMLElement>('[data-testid="binder-node"]') ??
-          sheetEl?.querySelector<HTMLElement>('[data-testid="mobile-search-toggle"]') ??
-          sheetEl?.querySelector<HTMLElement>('button:not([disabled])');
+          mobile.form === 'phone-land'
+            ? (sheetEl?.querySelector<HTMLElement>('[data-testid="binder-node"]') ??
+                sheetEl?.querySelector<HTMLElement>('[data-testid="mobile-search-toggle"]') ??
+                sheetEl?.querySelector<HTMLElement>('button:not([disabled])'))
+            : (sheetEl?.querySelector<HTMLElement>('[data-testid="mobile-search-toggle"]') ??
+                sheetEl?.querySelector<HTMLElement>('[data-testid="binder-node"]') ??
+                sheetEl?.querySelector<HTMLElement>('button:not([disabled])'));
         (firstFocus ?? sheetEl)?.focus({ preventScroll: true });
       });
     } else if (opener && opener.isConnected && !untrack(() => ui.settingsOpen)) {
@@ -85,7 +90,13 @@
     void tick().then(() => {
       if (!scrollEl) return;
       if (target === 'manuscript') {
-        scrollEl.scrollTop = 0;
+        if (mobile.form === 'phone-land') {
+          const head = scrollEl.querySelector<HTMLElement>('[data-section-head="manuscript"]');
+          if (head) head.scrollIntoView({ block: 'start' });
+          else scrollEl.scrollTop = 0;
+        } else {
+          scrollEl.scrollTop = 0;
+        }
         syncScrollFade();
         return;
       }
@@ -158,6 +169,13 @@
     mobile.closeContents();
     if (ui.view !== 'write') ui.view = 'write';
     sceneOps.openSplitModal();
+  }
+
+  function openChapterFlowFromContents(): void {
+    opener = null;
+    mobile.closeContents();
+    if (ui.view !== 'write') ui.view = 'write';
+    void chapterFlow.openForActiveScene();
   }
 
   function saveBackupFromContents(): void {
@@ -262,116 +280,155 @@
         </button>
       </div>
     </header>
-    {#if !search.open}
-      <div class="m-book-bar" role="group" aria-label={t('mobile.bookActions')} data-testid="mobile-book-bar">
-        <button
-          type="button"
-          class="m-book-act"
-          aria-label={`${t('mobile.allBooks')} — ${t('project.close')}`}
-          data-testid="project-close"
-          onclick={closeProject}
-        >
-          <Icon name="book" size={14} />
-          <span>{t('mobile.allBooks')}</span>
-        </button>
-        <button
-          type="button"
-          class="m-book-act"
-          data-testid="mobile-snapshot-open"
-          onclick={openSnapshotFromContents}
-        >
-          <Icon name="snapshot" size={14} />
-          <span>{t('mobile.snapshotShort')}</span>
-        </button>
-        <button
-          type="button"
-          class="m-book-act"
-          data-testid="mobile-series-open"
-          onclick={() => {
-            opener = null;
-            mobile.closeContents();
-            series.openModal();
-          }}
-        >
-          <Icon name="series" size={14} />
-          <span>{t('series.short')}</span>
-        </button>
-        {#if editorSession.activeId && !ui.comicFullMode}
-          <button
-            type="button"
-            class="m-book-act"
-            data-testid="mobile-scene-find-open"
-            onclick={openSceneFindFromContents}
-          >
-            <Icon name="search" size={14} />
-            <span>{t('sceneFind.short')}</span>
-          </button>
-          {#if craftLenses.activeDocIsProse}
-            <button
-              type="button"
-              class="m-book-act"
-              data-testid="mobile-lens-open"
-              onclick={openLensFromContents}
-            >
-              <Icon name="eye" size={14} />
-              <span>{t('lenses.title')}</span>
-            </button>
-            {#if (() => {
-              const hit = editorSession.activeId ? binder.find(editorSession.activeId) : null;
-              return !!hit && !hit.inTrash && hit.node.kind === 'doc' && hit.node.doc_type !== 'comic' && hit.node.doc_type !== 'vn';
-            })()}
-              <button
-                type="button"
-                class="m-book-act"
-                data-testid="mobile-web-copy-open"
-                onclick={openWebCopyFromContents}
-              >
-                <Icon name="copy" size={14} />
-                <span>{t('webCopy.short')}</span>
-              </button>
-              <button
-                type="button"
-                class="m-book-act"
-                data-testid="mobile-split-open"
-                onclick={openSplitFromContents}
-              >
-                <Icon name="split" size={14} />
-                <span>{t('sceneOps.splitShort')}</span>
-              </button>
-            {/if}
-          {/if}
-        {/if}
-        <button
-          type="button"
-          class="m-book-act"
-          data-testid="mobile-cuttings-open"
-          onclick={openCuttingsFromContents}
-        >
-          <Icon name="scissors" size={14} />
-          <span>{t('cuttings.title')}</span>
-        </button>
-        {#if isMobileOs()}
-          <button
-            type="button"
-            class="m-book-act"
-            data-testid="mobile-backup-save"
-            disabled={project.busy}
-            onclick={saveBackupFromContents}
-          >
-            <Icon name="compile" size={14} />
-            <span>{t('mobile.backupShort')}</span>
-          </button>
-        {/if}
-      </div>
-    {/if}
-
     <div class="m-body">
       {#if search.open}
         <div class="m-scroll">
           <SearchPanel onclose={oncloseSearch} onescape={onescapeSearch} />
         </div>
       {:else}
+        {@const inLiveEditor = ui.view === 'write' && !!editorSession.activeId && !ui.comicFullMode && !chapterFlow.open}
+        {@const activeHit = editorSession.activeId ? binder.find(editorSession.activeId) : null}
+        {@const isLiveProse = Boolean(
+          inLiveEditor &&
+            activeHit &&
+            !activeHit.inTrash &&
+            activeHit.node.kind === 'doc' &&
+            activeHit.node.doc_type !== 'comic' &&
+            activeHit.node.doc_type !== 'vn',
+        )}
+        {@const siblings = series.siblingBooks.filter((b) => b.status === 'available')}
         <div class="m-scroll" class:fade-b={scrollFadeBottom} bind:this={scrollEl} onscroll={syncScrollFade} data-sortable-scroll use:contentsSection>
+          <div class="m-acts-wrap" data-testid="mobile-book-bar">
+            <div class="m-act-group" role="group" aria-label={t('titlebar.sectionBook')}>
+              <span class="m-act-head">{t('titlebar.sectionBook')}</span>
+              <div class="m-act-row">
+                <button
+                  type="button"
+                  class="m-book-act"
+                  aria-label={`${t('mobile.allBooks')} — ${t('project.close')}`}
+                  data-testid="project-close"
+                  onclick={closeProject}
+                >
+                  <Icon name="book" size={14} />
+                  <span>{t('mobile.allBooks')}</span>
+                </button>
+                <button
+                  type="button"
+                  class="m-book-act"
+                  data-testid="mobile-snapshot-open"
+                  onclick={openSnapshotFromContents}
+                >
+                  <Icon name="snapshot" size={14} />
+                  <span>{t('mobile.snapshotShort')}</span>
+                </button>
+                <button
+                  type="button"
+                  class="m-book-act"
+                  data-testid="mobile-series-open"
+                  onclick={() => {
+                    opener = null;
+                    mobile.closeContents();
+                    series.openModal();
+                  }}
+                >
+                  <Icon name="series" size={14} />
+                  <span>{t('series.short')}</span>
+                </button>
+                <button
+                  type="button"
+                  class="m-book-act"
+                  data-testid="mobile-cuttings-open"
+                  onclick={openCuttingsFromContents}
+                >
+                  <Icon name="scissors" size={14} />
+                  <span>{t('cuttings.title')}</span>
+                </button>
+                {#if isMobileOs()}
+                  <button
+                    type="button"
+                    class="m-book-act"
+                    data-testid="mobile-backup-save"
+                    disabled={project.busy}
+                    onclick={saveBackupFromContents}
+                  >
+                    <Icon name="compile" size={14} />
+                    <span>{t('mobile.backupShort')}</span>
+                  </button>
+                {/if}
+                {#each siblings.slice(0, 3) as b (b.project_id)}
+                  <button
+                    type="button"
+                    class="m-book-act"
+                    data-testid="mobile-series-book-{b.project_id}"
+                    onclick={() => {
+                      opener = null;
+                      mobile.closeContents();
+                      void project.open(b.path);
+                    }}
+                  >
+                    <Icon name="book" size={14} />
+                    <span>{b.book_number ? `${b.book_number}. ${b.title}` : b.title}</span>
+                  </button>
+                {/each}
+              </div>
+            </div>
+            {#if inLiveEditor}
+              <div class="m-act-group" role="group" aria-label={t('titlebar.sectionScene')}>
+                <span class="m-act-head">{t('titlebar.sectionScene')}</span>
+                <div class="m-act-row">
+                  <button
+                    type="button"
+                    class="m-book-act"
+                    data-testid="mobile-scene-find-open"
+                    onclick={openSceneFindFromContents}
+                  >
+                    <Icon name="search" size={14} />
+                    <span>{t('sceneFind.short')}</span>
+                  </button>
+                  {#if craftLenses.activeDocIsProse}
+                    <button
+                      type="button"
+                      class="m-book-act"
+                      data-testid="mobile-lens-open"
+                      onclick={openLensFromContents}
+                    >
+                      <Icon name="eye" size={14} />
+                      <span>{t('lenses.title')}</span>
+                    </button>
+                  {/if}
+                  {#if isLiveProse}
+                    <button
+                      type="button"
+                      class="m-book-act"
+                      data-testid="mobile-web-copy-open"
+                      onclick={openWebCopyFromContents}
+                    >
+                      <Icon name="copy" size={14} />
+                      <span>{t('webCopy.short')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="m-book-act"
+                      data-testid="mobile-split-open"
+                      onclick={openSplitFromContents}
+                    >
+                      <Icon name="split" size={14} />
+                      <span>{t('sceneOps.splitShort')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="m-book-act"
+                      data-testid="mobile-chapter-flow-open"
+                      onclick={openChapterFlowFromContents}
+                    >
+                      <Icon name="book" size={14} />
+                      <span>{t('chapterFlow.action')}</span>
+                    </button>
+                  {/if}
+                </div>
+              </div>
+            {/if}
+          </div>
           <Binder onopen={onSceneOpened} />
         </div>
       {/if}
@@ -510,23 +567,36 @@
     font-size: 20px;
     color: var(--ink);
   }
-  .m-book-bar {
-    flex: none;
+  .m-acts-wrap {
     display: flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: 6px;
-    padding: 6px 12px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-direction: column;
+    gap: 10px;
+    padding: 8px 12px 10px;
     border-bottom: 1px solid var(--line-soft);
     background: var(--bg-rail);
   }
-  .m-book-bar::-webkit-scrollbar {
-    display: none;
+  .m-act-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .m-act-head {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .m-act-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
   }
   .m-book-act {
     flex: none;
+    max-width: 100%;
+    min-width: 0;
     min-height: 44px;
     padding: 0 11px;
     border: 1px solid var(--line);
@@ -538,6 +608,11 @@
     gap: 6px;
     font-size: 13px;
     white-space: nowrap;
+  }
+  .m-book-act span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .m-book-act:active:not(:disabled) {
     background: var(--bg-raise);

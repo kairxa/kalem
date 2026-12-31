@@ -1,7 +1,7 @@
 import type { BinderNode, BinderTree, CodexEntry, ResearchItem } from '../ipc';
 import type { RecentTarget, SwitcherMode } from '../stores/ui.svelte';
 
-type SwitcherKind = 'scene' | 'folder' | 'codex' | 'research' | 'command';
+type SwitcherKind = 'scene' | 'folder' | 'codex' | 'research' | 'command' | 'series-book';
 
 export type SwitcherCommandId =
   | 'view:write'
@@ -14,14 +14,20 @@ export type SwitcherCommandId =
   | 'view:family'
   | 'view:pinboard'
   | 'view:series'
+  | 'view:series-timeline'
   | 'view:names'
   | 'view:history'
+  | 'view:history-online'
   | 'view:research'
   | 'action:new-scene'
   | 'action:new-comic-chapter'
   | 'action:new-chapter'
   | 'action:snapshot'
   | 'action:compile'
+  | 'action:book-studio'
+  | 'action:web-copy'
+  | 'action:docx-review'
+  | 'action:backup-save'
   | 'action:publish'
   | 'action:settings'
   | 'action:focus'
@@ -40,6 +46,8 @@ export type SwitcherCommandId =
   | 'action:lens-off'
   | 'action:cuttings'
   | 'action:split-scene'
+  | 'action:merge-next'
+  | 'action:furigana'
   | 'action:chapter-flow'
   | 'action:read-aloud'
   | 'action:search'
@@ -171,8 +179,8 @@ export function buildSwitcherCatalog(input: SwitcherCatalogInput): SwitcherItem[
   for (const book of input.seriesBooks ?? []) {
     items.push({
       uid: `series-book:${book.project_id}`,
-      kind: 'command',
-      id: `series-book:${book.project_id}`,
+      kind: 'series-book',
+      id: book.project_id,
       title: book.book_number ? `${book.book_number}. ${book.title}` : book.title,
       subtitle: book.seriesTitle,
       aliases: [book.title, book.seriesTitle],
@@ -232,10 +240,12 @@ export function filterSwitcherItems(
   const commandPrefix = trimmed.startsWith('>');
   const commandsOnly = mode === 'commands' || commandPrefix;
   const query = foldQuery(commandPrefix ? trimmed.slice(1) : trimmed);
-  const pool = commandsOnly ? catalog.filter((item) => item.kind === 'command') : catalog;
+  const pool = commandsOnly
+    ? catalog.filter((item) => item.kind === 'command' || item.kind === 'series-book')
+    : catalog;
 
   if (!query) {
-    if (commandsOnly) return pool.slice(0, MAX_RESULTS);
+    if (commandsOnly) return [...pool];
     const byUid = new Map(pool.map((item) => [item.uid, item]));
     const out: SwitcherItem[] = [];
     const seen = new Set<string>();
@@ -280,10 +290,12 @@ export function filterSwitcherItems(
   return scored.slice(0, MAX_RESULTS).map((s) => s.item);
 }
 
-export function buildWriteExtraCommands(opts: {
+interface WriteExtraOpts {
   inWriteDoc: boolean;
   inProseDoc: boolean;
   inLiveProseScene?: boolean;
+  hasMountedEditor?: boolean;
+  canMergeNext?: boolean;
   hasActiveDoc: boolean;
   isCompact: boolean;
   isMobileOs?: boolean;
@@ -303,47 +315,77 @@ export function buildWriteExtraCommands(opts: {
     keepClose: string;
     cuttings?: string;
     splitScene?: string;
+    mergeNext?: string;
+    furigana?: string;
     chapterFlow?: string;
     readAloud?: string;
   };
-}): { id: SwitcherCommandId; title: string; subtitle: string; shortcut?: string }[] {
-  const out: { id: SwitcherCommandId; title: string; subtitle: string; shortcut?: string }[] = [];
+}
+
+type ExtraCmd = { id: SwitcherCommandId; title: string; subtitle: string; shortcut?: string; aliases?: string[] };
+
+function appendSceneOpCommands(out: ExtraCmd[], opts: WriteExtraOpts): void {
+  if (!(opts.inLiveProseScene ?? opts.inProseDoc)) return;
+  if (opts.labels.splitScene) {
+    out.push({ id: 'action:split-scene', title: opts.labels.splitScene, subtitle: opts.subtitle, aliases: ['break', 'pecah', 'pisah', 'split'] });
+  }
+  if (opts.canMergeNext && opts.labels.mergeNext) {
+    out.push({ id: 'action:merge-next', title: opts.labels.mergeNext, subtitle: opts.subtitle, aliases: ['merge', 'gabung', 'combine'] });
+  }
+  if (opts.hasMountedEditor && opts.labels.furigana) {
+    out.push({
+      id: 'action:furigana',
+      title: opts.labels.furigana,
+      subtitle: opts.subtitle,
+      shortcut: opts.modLabel === '⌘' ? '⌥⌘R' : 'Ctrl+Alt+R',
+      aliases: ['ruby', 'furigana', 'reading', 'bacaan', 'kanji'],
+    });
+  }
+  if (!opts.isMobileOs && opts.labels.readAloud) {
+    out.push({ id: 'action:read-aloud', title: opts.labels.readAloud, subtitle: opts.subtitle, aliases: ['tts', 'speak', 'listen', 'dengarkan', 'suara'] });
+  }
+}
+
+function appendKeepBesideCommands(out: ExtraCmd[], opts: WriteExtraOpts): void {
+  if (opts.isCompact) return;
+  if (opts.hasActiveDoc) {
+    out.push({ id: 'action:keep-beside-current', title: opts.labels.keepCurrent, subtitle: opts.subtitle, aliases: ['split pane', 'reference', 'side by side', 'samping'] });
+  }
+  if (!opts.keepBesideActive) return;
+  if (opts.keepBesideCanSwap) {
+    out.push({ id: 'action:keep-beside-swap', title: opts.labels.keepSwap, subtitle: opts.subtitle, aliases: ['split pane', 'tukar'] });
+  }
+  out.push({ id: 'action:keep-beside-close', title: opts.labels.keepClose, subtitle: opts.subtitle, aliases: ['split pane'] });
+}
+
+export function buildWriteExtraCommands(opts: WriteExtraOpts): ExtraCmd[] {
+  const out: ExtraCmd[] = [];
   if (opts.inWriteDoc) {
-    out.push({ id: 'action:scene-find', title: opts.labels.find, subtitle: opts.subtitle, shortcut: `${opts.modLabel}F` });
+    out.push({
+      id: 'action:scene-find',
+      title: opts.labels.find,
+      subtitle: opts.subtitle,
+      shortcut: `${opts.modLabel}F`,
+      aliases: ['replace', 'ganti', 'find', 'cari'],
+    });
   }
   if (opts.inProseDoc) {
     out.push(
-      { id: 'action:lens-dialogue', title: opts.labels.lensDialogue, subtitle: opts.subtitle },
-      { id: 'action:lens-repeats', title: opts.labels.lensRepeats, subtitle: opts.subtitle },
-      { id: 'action:lens-words', title: opts.labels.lensWords, subtitle: opts.subtitle },
+      { id: 'action:lens-dialogue', title: opts.labels.lensDialogue, subtitle: opts.subtitle, aliases: ['lens', 'lensa', 'dialogue', 'dialog'] },
+      { id: 'action:lens-repeats', title: opts.labels.lensRepeats, subtitle: opts.subtitle, aliases: ['lens', 'lensa', 'echo', 'pengulangan'] },
+      { id: 'action:lens-words', title: opts.labels.lensWords, subtitle: opts.subtitle, aliases: ['lens', 'lensa', 'crutch', 'filter'] },
     );
     if (opts.lensActive) {
-      out.push({ id: 'action:lens-off', title: opts.labels.lensOff, subtitle: opts.subtitle });
+      out.push({ id: 'action:lens-off', title: opts.labels.lensOff, subtitle: opts.subtitle, aliases: ['lens', 'lensa', 'clear'] });
     }
   }
-  const canSceneOp = opts.inLiveProseScene ?? opts.inProseDoc;
-  if (canSceneOp) {
-    if (opts.labels.splitScene) {
-      out.push({ id: 'action:split-scene', title: opts.labels.splitScene, subtitle: opts.subtitle });
-    }
-    if (!opts.isMobileOs && opts.labels.readAloud) {
-      out.push({ id: 'action:read-aloud', title: opts.labels.readAloud, subtitle: opts.subtitle });
-    }
-  }
+  appendSceneOpCommands(out, opts);
   if (opts.labels.cuttings) {
-    out.push({ id: 'action:cuttings', title: opts.labels.cuttings, subtitle: opts.subtitle });
+    out.push({ id: 'action:cuttings', title: opts.labels.cuttings, subtitle: opts.subtitle, aliases: ['snippets', 'darlings', 'potongan', 'kliping'] });
   }
   if (opts.labels.chapterFlow) {
-    out.push({ id: 'action:chapter-flow', title: opts.labels.chapterFlow, subtitle: opts.subtitle });
+    out.push({ id: 'action:chapter-flow', title: opts.labels.chapterFlow, subtitle: opts.subtitle, aliases: ['flow', 'read chapter', 'alur bab'] });
   }
-  if (!opts.isCompact && opts.hasActiveDoc) {
-    out.push({ id: 'action:keep-beside-current', title: opts.labels.keepCurrent, subtitle: opts.subtitle });
-  }
-  if (!opts.isCompact && opts.keepBesideActive) {
-    if (opts.keepBesideCanSwap) {
-      out.push({ id: 'action:keep-beside-swap', title: opts.labels.keepSwap, subtitle: opts.subtitle });
-    }
-    out.push({ id: 'action:keep-beside-close', title: opts.labels.keepClose, subtitle: opts.subtitle });
-  }
+  appendKeepBesideCommands(out, opts);
   return out;
 }

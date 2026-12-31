@@ -154,7 +154,7 @@ test.describe('Phone Drafting Comfort (Focus Veil, Peek, Sprint, Quote Card Shar
 
     await page.getByTestId('focus-toggle').click();
     await expect(u.app).toHaveAttribute('data-focus', 'true');
-    for (const width of [360, 320]) {
+    for (const width of [430, 360, 320]) {
       await page.setViewportSize({ width, height: 640 });
       await expect(page.getByTestId('mobile-focus-lens')).toBeVisible();
       const overflowLens = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -164,6 +164,8 @@ test.describe('Phone Drafting Comfort (Focus Veil, Peek, Sprint, Quote Card Shar
       await page.getByTestId('veil-toggle').click();
       await page.getByTestId('mobile-veil-close').click();
       await expect(page.getByTestId('mobile-veil-peek')).toBeVisible();
+      const sprintBox = (await page.getByTestId('mobile-focus-sprint').boundingBox())!;
+      expect(sprintBox.x + sprintBox.width).toBeLessThanOrEqual(width + 1);
       const overflowPeek = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflowPeek).toBeLessThanOrEqual(1);
 

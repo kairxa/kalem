@@ -11,6 +11,7 @@ class EditorialModalsStore {
   webCopyOpen = $state(false);
   webCopyScope = $state.raw<WebCopyScope | null>(null);
   bookStudioOpen = $state(false);
+  #queuedBookStudioSession: number | null = null;
   docxReviewOpener: HTMLElement | null = null;
   webCopyOpener: HTMLElement | null = null;
   bookStudioOpener: HTMLElement | null = null;
@@ -46,11 +47,27 @@ class EditorialModalsStore {
   }
 
   openBookStudio(): void {
+    this.#queuedBookStudioSession = null;
     this.bookStudioOpener = captureOpener();
     this.bookStudioOpen = true;
   }
 
+  queueBookStudio(session: number): void {
+    this.#queuedBookStudioSession = session;
+  }
+
+  consumeQueuedBookStudio(session: number): boolean {
+    const match = this.#queuedBookStudioSession === session;
+    this.#queuedBookStudioSession = null;
+    return match;
+  }
+
+  clearQueuedBookStudio(): void {
+    this.#queuedBookStudioSession = null;
+  }
+
   closeBookStudio(): HTMLElement | null {
+    this.#queuedBookStudioSession = null;
     const opener = this.bookStudioOpener;
     this.bookStudioOpener = null;
     this.bookStudioOpen = false;
@@ -58,6 +75,7 @@ class EditorialModalsStore {
   }
 
   closeAll(): void {
+    this.#queuedBookStudioSession = null;
     this.docxReviewOpen = false;
     this.webCopyOpen = false;
     this.webCopyScope = null;

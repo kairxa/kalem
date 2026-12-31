@@ -85,6 +85,7 @@
         }}
       >
         <span>{folder ? folder.title : t('binder.manuscript')}</span>
+        <span class="chev" aria-hidden="true">›</span>
       </button>
     {:else if folder}
       <span>{folder.title}</span>

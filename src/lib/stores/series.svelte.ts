@@ -9,6 +9,7 @@ class SeriesStore {
   loadError = $state<string | null>(null);
   modalOpen = $state(false);
   modalSeriesId = $state<string | null>(null);
+  codexSubView = $state<'codex' | 'timeline'>('codex');
   #seq = 0;
 
   constructor() {
@@ -22,6 +23,7 @@ class SeriesStore {
       },
     );
     project.onSession(() => {
+      this.codexSubView = 'codex';
       if (ui.codexTab === 'series') {
         ui.codexTab = 'cast';
         ui.codexSub = 'cast';

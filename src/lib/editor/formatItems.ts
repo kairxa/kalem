@@ -136,6 +136,8 @@ const BUILT_IN: FormatItem[] = [
     id: 'furigana',
     group: 'insert',
     label: 'furigana.menuAction',
+    keys: 'furigana.key',
+    aria: ariaKeys('Control+Alt+R'),
     icon: 'furigana',
     bubble: false,
     opens: true,

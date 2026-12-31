@@ -135,6 +135,11 @@
     }
     if (isStaleInspect(myGen, originSession) || typeof picked !== 'string') return;
     discardCurrent();
+    plan = null;
+    sceneModes = {};
+    included = {};
+    importAsNew = {};
+    acceptedRenames = new Set();
     loading = true;
     error = null;
     result = null;
@@ -178,6 +183,7 @@
     const next: Record<string, Set<string>> = {};
     for (const s of plan.scenes) next[s.key] = new Set();
     included = next;
+    importAsNew = {};
     acceptedRenames = new Set();
   }
 
@@ -191,8 +197,20 @@
     return n;
   });
 
+  const canApply = $derived.by(() => {
+    if (!plan || applying || loading || !plan.history_enabled || totalSelected === 0) return false;
+    if (!plan.project_mismatch) return true;
+    if (acceptedRenames.size > 0) return false;
+    let hasNewImport = false;
+    for (const s of plan.scenes) {
+      if ((included[s.key]?.size ?? 0) > 0) return false;
+      if (!s.scene_id && importAsNew[s.key]) hasNewImport = true;
+    }
+    return hasNewImport;
+  });
+
   async function applyNow() {
-    if (!plan || applying || totalSelected === 0) return;
+    if (!canApply || !plan) return;
     const curPlan = plan;
     const originSession = project.session;
     applying = true;
@@ -501,7 +519,7 @@
             type="button"
             class="btn-action"
             data-testid="docx-review-apply"
-            disabled={applying || totalSelected === 0}
+            disabled={!canApply}
             onclick={() => void applyNow()}
           >
             {applying ? t('docxReview.applying') : t('docxReview.applyCount', { count: totalSelected })}

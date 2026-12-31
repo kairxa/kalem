@@ -34,7 +34,7 @@
 
   const ALL_FIELDS = ['title', 'aliases', 'summary', 'body', 'meta', 'family', 'name', 'link', 'portrait'] as const;
 
-  let subView = $state<'codex' | 'timeline'>('codex');
+  let subView = $derived(series.codexSubView);
   let snapshot = $state.raw<SeriesCodexSnapshot | null>(null);
   let overview = $state.raw<SeriesOverview | null>(null);
   let loading = $state(false);
@@ -70,7 +70,10 @@
       return true;
     },
   );
-  onDestroy(unregisterPhoneDetail);
+  onDestroy(() => {
+    unregisterPhoneDetail();
+    series.codexSubView = 'codex';
+  });
 
   function groupKey(g: SeriesCodexGroup): string {
     return g.key;
@@ -404,7 +407,7 @@
             class="sc-tab"
             aria-selected={subView === 'codex'}
             data-testid="series-sub-codex"
-            onclick={() => (subView = 'codex')}
+            onclick={() => (series.codexSubView = 'codex')}
           >
             {t('series.codexTab')}
           </button>
@@ -414,7 +417,7 @@
             class="sc-tab"
             aria-selected={subView === 'timeline'}
             data-testid="series-sub-timeline"
-            onclick={() => (subView = 'timeline')}
+            onclick={() => (series.codexSubView = 'timeline')}
           >
             {t('series.timelineTab')}
           </button>

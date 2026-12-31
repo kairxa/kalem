@@ -212,11 +212,6 @@
       .map((id) => formatItems().find((i) => i.id === id))
       .filter((item): item is NonNullable<typeof item> => Boolean(item && (!item.enabled || item.enabled(view.state) === true)));
   });
-  const landItems = $derived([
-    ...allItems,
-    ...(thesaurusItem ? [thesaurusItem] : []),
-    ...extraOverflowItems,
-  ]);
 
   function toggleMargin(): void {
     if (marginDisabled) return;
@@ -248,7 +243,9 @@
       {spineInert}
       {sheetOpen}
       {turned}
-      {landItems}
+      landItems={allItems}
+      {thesaurusItem}
+      {extraOverflowItems}
       {formatTick}
       {progressPct}
       {marginDisabled}

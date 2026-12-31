@@ -14,7 +14,6 @@ type CuttingsFilter = 'scene' | 'all';
 
 const CUTTINGS_PANE_WIDTH = 340;
 const CUTTINGS_MIN_WIDTH = 420 + CUTTINGS_PANE_WIDTH + 48;
-const CONTENTS_WIDTH = 300;
 
 function isLiveProseDoc(id: string): { title: string } | null {
   const hit = binder.find(id);
@@ -26,7 +25,9 @@ function isLiveProseDoc(id: string): { title: string } | null {
 class CuttingsStore {
   open = $state(false);
   hiddenByDock = $state(false);
-  visibleOnScreen = $state(false);
+  #visibleTokens = new Set<symbol>();
+  #visibleCount = $state(0);
+  desktopDocked = $state(false);
   loading = $state(false);
   listing = $state<CuttingsListing>({
     items: [],
@@ -105,12 +106,23 @@ class CuttingsStore {
     }
   }
 
+  get visibleOnScreen(): boolean {
+    return this.#visibleCount > 0;
+  }
+
   setDeskWidth(w: number): void {
     this.deskWidth = w;
   }
 
-  setVisibleOnScreen(shown: boolean): void {
-    this.visibleOnScreen = shown;
+  acquireVisibleOnScreen(): () => void {
+    const token = Symbol();
+    this.#visibleTokens.add(token);
+    this.#visibleCount = this.#visibleTokens.size;
+    return () => {
+      if (this.#visibleTokens.delete(token)) {
+        this.#visibleCount = this.#visibleTokens.size;
+      }
+    };
   }
 
   async ensureListener(): Promise<void> {
@@ -130,17 +142,10 @@ class CuttingsStore {
 
   async openDrawer(filter?: CuttingsFilter, opts: { compact?: boolean } = {}): Promise<void> {
     if (filter) this.filter = filter;
-    const wasContentsOpen = settings.contentsOpen;
     const willFold = !opts.compact && this.#shouldFoldContentsFor(this.deskWidth);
     this.open = true;
     this.hiddenByDock = false;
     deskDock.claim('cuttings', { holdFold: willFold });
-    if (!opts.compact && this.deskWidth > 0) {
-      const effectiveW = this.deskWidth + (wasContentsOpen && willFold ? CONTENTS_WIDTH : 0);
-      if (effectiveW < CUTTINGS_MIN_WIDTH) {
-        ui.toast(t('keepBeside.widenToSee'));
-      }
-    }
     await this.ensureListener();
     await this.refresh();
   }
@@ -152,7 +157,7 @@ class CuttingsStore {
   }
 
   toggle(compact = false): void {
-    if (this.active) this.close();
+    if (this.active && this.visibleOnScreen) this.close();
     else void this.openDrawer(undefined, { compact });
   }
 
@@ -402,7 +407,9 @@ class CuttingsStore {
     this.#dismissDeleteToast();
     this.open = false;
     this.hiddenByDock = false;
-    this.visibleOnScreen = false;
+    this.#visibleTokens.clear();
+    this.#visibleCount = 0;
+    this.desktopDocked = false;
     this.loading = false;
     this.search = '';
     this.listing = {
