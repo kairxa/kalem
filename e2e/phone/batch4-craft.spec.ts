@@ -84,6 +84,16 @@ test.describe('Phone Batch 4: Cuttings Sheet, Chapter Flow, Split Modal & No Rea
     await page.getByTestId('cuttings-close').click();
     await expect(drawer).toBeHidden();
 
+    await page.setViewportSize({ width: 360, height: 800 });
+    await openMobileContents(page);
+    const portraitScroller = (await page.locator('[data-testid="contents"] [data-sortable-scroll]').boundingBox())!;
+    const activeSceneRow = page.locator('[data-testid="binder-node"].is-open').first();
+    await expect(activeSceneRow).toBeVisible();
+    const activeSceneBox = (await activeSceneRow.boundingBox())!;
+    expect(activeSceneBox.y).toBeGreaterThanOrEqual(portraitScroller.y);
+    expect(activeSceneBox.y + activeSceneBox.height).toBeLessThanOrEqual(portraitScroller.y + portraitScroller.height + 1);
+    await page.getByTestId('mobile-contents-close').click();
+
     await page.setViewportSize({ width: 844, height: 390 });
     await openMobileContents(page);
     const scrollerBox = (await page.locator('[data-testid="contents"] [data-sortable-scroll]').boundingBox())!;

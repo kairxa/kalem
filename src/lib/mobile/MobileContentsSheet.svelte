@@ -309,7 +309,7 @@
                   data-testid="project-close"
                   onclick={closeProject}
                 >
-                  <Icon name="book" size={14} />
+                  <Icon name="leave" size={14} />
                   <span>{t('mobile.allBooks')}</span>
                 </button>
                 <button
@@ -392,7 +392,7 @@
                       data-testid="mobile-lens-open"
                       onclick={openLensFromContents}
                     >
-                      <Icon name="eye" size={14} />
+                      <Icon name="lens" size={14} />
                       <span>{t('lenses.title')}</span>
                     </button>
                   {/if}
@@ -421,7 +421,7 @@
                       data-testid="mobile-chapter-flow-open"
                       onclick={openChapterFlowFromContents}
                     >
-                      <Icon name="book" size={14} />
+                      <Icon name="flow" size={14} />
                       <span>{t('chapterFlow.action')}</span>
                     </button>
                   {/if}
@@ -570,15 +570,16 @@
   .m-acts-wrap {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 8px 12px 10px;
+    gap: 6px;
+    padding: 6px 12px 8px;
     border-bottom: 1px solid var(--line-soft);
     background: var(--bg-rail);
   }
   .m-act-group {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
+    min-width: 0;
   }
   .m-act-head {
     font-size: 11px;
@@ -589,13 +590,22 @@
   }
   .m-act-row {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: -4px 0 -4px -4px;
+    padding: 4px 22px 4px 4px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  }
+  .m-act-row::-webkit-scrollbar {
+    display: none;
   }
   .m-book-act {
     flex: none;
-    max-width: 100%;
+    max-width: 220px;
     min-width: 0;
     min-height: 44px;
     padding: 0 11px;

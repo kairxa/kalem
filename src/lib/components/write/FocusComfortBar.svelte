@@ -151,7 +151,7 @@
     aria-expanded={ui.veilPopoverOpen}
     onclick={toggleVeilPopover}
   >
-    <Icon name={drafting.veilActive ? 'eyeOff' : 'eye'} size={13} />
+    <Icon name="eyeOff" size={13} />
     <span>{veilLabel}</span>
   </button>
 
@@ -165,7 +165,7 @@
       aria-expanded={ui.lensPopoverOpen}
       onclick={toggleLensPopover}
     >
-      <Icon name="eye" size={13} />
+      <Icon name="lens" size={13} />
       <span>{lensLabel}</span>
     </button>
   {/if}

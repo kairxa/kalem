@@ -8,6 +8,6 @@ To add someone, open Codex from the room switcher in the bottom bar on a phone (
 
 Need a name first? Switch to Names at the top of Codex, pick the cultures you like, and turn any result into a Codex entry with one tap.
 
-Writing a multi-book series? Open Series from the top bar in Contents to link books on this device (each book still syncs and backs up on its own), then switch to Codex › Series Codex to compare entries across books, copy chosen fields one-time into the open book, or view a Series Timeline.
+Writing a multi-book series? Open Series from the scrollable Book section in Contents to link books on this device (each book still syncs and backs up on its own), then switch to Codex › Series Codex to compare entries across books, copy chosen fields one-time into the open book, or view a Series Timeline.
 
 You can ignore this until you need it.

@@ -8,6 +8,6 @@ Untuk menambah, buka Kodeks lewat tombol ruang di bilah bawah pada ponsel (atau 
 
 Butuh nama dulu? Pindah ke Nama di bagian atas Kodeks, pilih budaya yang kamu suka, dan jadikan salah satu hasilnya entri Kodeks dengan sekali ketuk.
 
-Menulis seri multi-buku? Buka Seri dari bilah atas Daftar Isi untuk menautkan buku-bukumu di perangkat ini (tiap buku tetap disinkronkan dan dicadangkan sendiri-sendiri), lalu pindah ke Kodeks › Kodeks seri untuk membandingkan entri antarbuku, menyalin bagian terpilih satu kali ke buku terbuka, atau melihat Lini masa seri.
+Menulis seri multi-buku? Buka Seri dari bagian Buku yang dapat digeser di Daftar Isi untuk menautkan buku-bukumu di perangkat ini (tiap buku tetap disinkronkan dan dicadangkan sendiri-sendiri), lalu pindah ke Kodeks › Kodeks seri untuk membandingkan entri antarbuku, menyalin bagian terpilih satu kali ke buku terbuka, atau melihat Lini masa seri.
 
 Bagian ini boleh kamu lewati sampai kamu butuh.

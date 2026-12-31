@@ -576,8 +576,8 @@
    "where": "History: Take snapshot",
    "keys": "Ctrl Shift S",
    "android": {
-    "a": "Tap Snapshot in History or in the book bar at the top of Contents, give the version a name, and save. Kalem also keeps automatic checkpoints as you write and when you switch away.",
-    "where": "History or Contents top bar: Snapshot",
+    "a": "Tap Snapshot in History or in the Book section of Contents, give the version a name, and save. Kalem also keeps automatic checkpoints as you write and when you switch away.",
+    "where": "History or Contents › Book: Snapshot",
     "keys": ""
    }
   },
@@ -587,8 +587,8 @@
    "where": "Riwayat: Buat snapshot",
    "keys": "Ctrl Shift S",
    "android": {
-    "a": "Ketuk Snapshot di Riwayat atau di bilah aksi buku di atas Daftar Isi, beri nama versinya, lalu simpan. Kalem juga tetap menyimpan titik simpan otomatis saat kamu menulis dan berpindah aplikasi.",
-    "where": "Riwayat atau bilah atas Daftar Isi: Snapshot",
+    "a": "Ketuk Snapshot di Riwayat atau di bagian Buku pada Daftar Isi, beri nama versinya, lalu simpan. Kalem juga tetap menyimpan titik simpan otomatis saat kamu menulis dan berpindah aplikasi.",
+    "where": "Riwayat atau Daftar Isi › Buku: Snapshot",
     "keys": ""
    }
   }
@@ -706,8 +706,8 @@
    "where": "Focus bar: Reread · Write title menu › Reread · Quick Switcher",
    "keys": "",
    "android": {
-    "a": "Tap Reread in the Contents top bar or in the Focus bar to switch on Dialogue, Nearby repeats, or My words offline without language packs. Press Back or tap × on the chip to turn it off.",
-    "where": "Contents top bar or Focus bar: Reread"
+    "a": "Tap Reread in the Scene & craft section of Contents or in the Focus bar to switch on Dialogue, Nearby repeats, or My words offline without language packs. Press Back or tap × on the chip to turn it off.",
+    "where": "Contents › Scene & craft or Focus bar: Reread"
    }
   },
   "id": {
@@ -716,8 +716,8 @@
    "where": "Bilah fokus: Baca ulang · Menu judul di Tulis › Baca ulang · Pindah Cepat",
    "keys": "",
    "android": {
-    "a": "Ketuk Baca ulang di bilah atas Daftar Isi atau di bilah Fokus untuk menyalakan Dialog, Kata berdekatan, atau Kata pantauanku secara offline tanpa paket bahasa. Tekan Kembali atau ketuk × di chip untuk mematikannya.",
-    "where": "Bilah atas Daftar Isi atau bilah Fokus: Baca ulang"
+    "a": "Ketuk Baca ulang di bagian Adegan & olah teks pada Daftar Isi atau di bilah Fokus untuk menyalakan Dialog, Kata berdekatan, atau Kata pantauanku secara offline tanpa paket bahasa. Tekan Kembali atau ketuk × di chip untuk mematikannya.",
+    "where": "Daftar Isi › Adegan & olah teks atau bilah Fokus: Baca ulang"
    }
   }
  },
@@ -1128,24 +1128,24 @@
    "keys": "",
    "android": {
     "a": "Tap Backup (.zip) in the Book section at the top of Contents to save a .zip copy anywhere on your device or drive, or tap All books to return to the Welcome screen. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, cuttings, Trash, and research files (up to 100 MB).",
-    "where": "Contents top bar › Backup (.zip); Welcome › Restore backup (.zip)…"
+    "where": "Contents › Book › Backup (.zip); Welcome › Restore backup (.zip)…"
    },
    "androidTopBar": {
-    "a": "Tap Save backup (.zip)… in the book title menu (or Backup (.zip) in the top bar of Contents on a phone) to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, cuttings, Trash, and research files (up to 100 MB).",
+    "a": "Tap Save backup (.zip)… in the book title menu (or Backup (.zip) in the Book section of Contents on a phone) to save a .zip copy anywhere on your device or drive. On the Welcome screen, tap Restore backup (.zip)… to restore a .zip backup as a fresh independent copy, or tap the trash icon on an unsynced local book to remove its local folder (local History snapshots stored separately are kept). Backups are unencrypted and include your scenes, notes, cuttings, Trash, and research files (up to 100 MB).",
     "where": "Book title menu › Save backup (.zip)…; Welcome › Restore backup (.zip)…"
    }
   },
   "id": {
    "q": "Bagaimana cara mencadangkan atau memulihkan buku (.zip)?",
-   "a": "Buka menu judul buku lalu pilih Simpan cadangan (.zip)… (di ponsel atau tablet potret, ketuk Cadangan (.zip) di bilah atas Daftar Isi) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, pilih Pulihkan cadangan (.zip)…, pilih file .zip, lalu di desktop pilih folder tujuan untuk salinan barunya. File cadangan tidak terenkripsi, berisi adegan, catatan, potongan, Sampah, serta file risetmu (hingga 100 MB), dan Riwayat lokal maupun online tetap terpisah.",
+   "a": "Buka menu judul buku lalu pilih Simpan cadangan (.zip)… (di ponsel atau tablet potret, ketuk Cadangan (.zip) di bagian Buku pada Daftar Isi) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, pilih Pulihkan cadangan (.zip)…, pilih file .zip, lalu di desktop pilih folder tujuan untuk salinan barunya. File cadangan tidak terenkripsi, berisi adegan, catatan, potongan, Sampah, serta file risetmu (hingga 100 MB), dan Riwayat lokal maupun online tetap terpisah.",
    "where": "Menu judul buku › Simpan cadangan (.zip)… atau Selamat Datang › Pulihkan cadangan (.zip)…",
    "keys": "",
    "android": {
-    "a": "Ketuk Cadangan (.zip) di bilah aksi buku di bagian atas Daftar Isi untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu, atau ketuk Semua buku untuk kembali ke layar Selamat Datang. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah, atau ketuk ikon tempat sampah pada buku lokal yang tidak tersinkron untuk menghapus folder lokalnya (snapshot Riwayat lokal yang tersimpan terpisah tetap dipertahankan). File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
-    "where": "Bilah atas Daftar Isi › Cadangan (.zip); Selamat Datang › Pulihkan cadangan (.zip)…"
+    "a": "Ketuk Cadangan (.zip) di bagian Buku pada Daftar Isi untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu, atau ketuk Semua buku untuk kembali ke layar Selamat Datang. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah, atau ketuk ikon tempat sampah pada buku lokal yang tidak tersinkron untuk menghapus folder lokalnya (snapshot Riwayat lokal yang tersimpan terpisah tetap dipertahankan). File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
+    "where": "Daftar Isi › Buku › Cadangan (.zip); Selamat Datang › Pulihkan cadangan (.zip)…"
    },
    "androidTopBar": {
-    "a": "Ketuk Simpan cadangan (.zip)… di menu judul buku (atau Cadangan (.zip) di bilah atas Daftar Isi pada ponsel) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah, atau ketuk ikon tempat sampah pada buku lokal yang tidak tersinkron untuk menghapus folder lokalnya (snapshot Riwayat lokal yang tersimpan terpisah tetap dipertahankan). File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
+    "a": "Ketuk Simpan cadangan (.zip)… di menu judul buku (atau Cadangan (.zip) di bagian Buku pada Daftar Isi di ponsel) untuk menyimpan salinan .zip ke penyimpanan perangkat atau drive pilihanmu. Di layar Selamat Datang, ketuk Pulihkan cadangan (.zip)… untuk memulihkan cadangan .zip sebagai salinan baru yang terpisah, atau ketuk ikon tempat sampah pada buku lokal yang tidak tersinkron untuk menghapus folder lokalnya (snapshot Riwayat lokal yang tersimpan terpisah tetap dipertahankan). File cadangan tidak terenkripsi dan berisi adegan, catatan, Sampah, serta file risetmu (hingga 100 MB).",
     "where": "Menu judul buku › Simpan cadangan (.zip)…; Selamat Datang › Pulihkan cadangan (.zip)…"
    }
   }
@@ -1159,8 +1159,8 @@
    "where": "Write view: Ctrl+F / ⌘F, book title menu › Find in scene, or Quick Switcher",
    "keys": "Ctrl F",
    "android": {
-    "a": "Tap Find in the Scene section at the top of Contents (or the search icon in the Focus bar while in Focus mode). Tap the chevron on the left of the Find bar to open Replace, or press Back to close Find and keep writing.",
-    "where": "Contents top bar › Find; Focus bar › search icon",
+    "a": "Tap Find in the Scene & craft section of Contents (or the search icon in the Focus bar while in Focus mode). Tap the chevron on the left of the Find bar to open Replace, or press Back to close Find and keep writing.",
+    "where": "Contents › Scene & craft › Find; Focus bar › search icon",
     "keys": ""
    }
   },
@@ -1170,8 +1170,8 @@
    "where": "Tampilan Tulis: Ctrl+F / ⌘F, menu judul buku › Cari di adegan, atau Pindah Cepat",
    "keys": "Ctrl F",
    "android": {
-    "a": "Ketuk Cari di bilah atas Daftar Isi (atau ikon kaca pembesar di bilah Fokus saat mode Fokus aktif). Ketuk tanda panah di kiri bilah Cari untuk membuka Ganti, atau tekan Kembali untuk menutup Cari.",
-    "where": "Bilah atas Daftar Isi › Cari; Bilah Fokus › ikon pencarian",
+    "a": "Ketuk Cari di bagian Adegan & olah teks pada Daftar Isi (atau ikon kaca pembesar di bilah Fokus saat mode Fokus aktif). Ketuk tanda panah di kiri bilah Cari untuk membuka Ganti, atau tekan Kembali untuk menutup Cari.",
+    "where": "Daftar Isi › Adegan & olah teks › Cari; Bilah Fokus › ikon pencarian",
     "keys": ""
    }
   }
@@ -1217,8 +1217,8 @@
    "where": "Scene or folder menu › Copy for web…; Margin › Details › Author's notes",
    "keys": "",
    "android": {
-    "a": "Open Margin › Details to add Before chapter or After chapter notes, then tap Web copy in the top bar of Contents (or Copy for web… in a scene or folder menu) to copy clean rich text, HTML, or Markdown.",
-    "where": "Margin › Details › Author's notes; Contents top bar › Web copy"
+    "a": "Open Margin › Details to add Before chapter or After chapter notes, then tap Web copy in the Scene & craft section of Contents (or Copy for web… in a scene or folder menu) to copy clean rich text, HTML, or Markdown.",
+    "where": "Margin › Details › Author's notes; Contents › Scene & craft › Web copy"
    }
   },
   "id": {
@@ -1227,8 +1227,8 @@
    "where": "Menu adegan atau folder › Salin untuk web…; Margin › Detail › Catatan penulis",
    "keys": "",
    "android": {
-    "a": "Buka Margin › Detail untuk menulis catatan Sebelum bab atau Sesudah bab, lalu ketuk Salin web di bilah atas Daftar Isi (atau Salin untuk web… di menu adegan atau folder) untuk menyalin teks berformat, HTML bersih, atau Markdown.",
-    "where": "Margin › Detail › Catatan penulis; Bilah atas Daftar Isi › Salin web"
+    "a": "Buka Margin › Detail untuk menulis catatan Sebelum bab atau Sesudah bab, lalu ketuk Salin web di bagian Adegan & olah teks pada Daftar Isi (atau Salin untuk web… di menu adegan atau folder) untuk menyalin teks berformat, HTML bersih, atau Markdown.",
+    "where": "Margin › Detail › Catatan penulis; Daftar Isi › Adegan & olah teks › Salin web"
    }
   }
  },
@@ -1274,8 +1274,8 @@
    "where": "Format menu or book title menu › Split scene at cursor; Contents menu › Merge with next scene",
    "keys": "",
    "android": {
-    "a": "Place your cursor between paragraphs in a prose scene, open Contents, and tap Split in the top bar. To merge two neighbouring scenes, open a scene's menu in Contents and tap Merge with next scene. Kalem keeps footnotes intact, moves the absorbed scene to Trash, and shows an Undo toast.",
-    "where": "Contents top bar › Split; Contents scene menu › Merge with next scene"
+    "a": "Place your cursor between paragraphs in a prose scene, open Contents, and tap Split in the Scene & craft section. To merge two neighbouring scenes, open a scene's menu in Contents and tap Merge with next scene. Kalem keeps footnotes intact, moves the absorbed scene to Trash, and shows an Undo toast.",
+    "where": "Contents › Scene & craft › Split; Contents scene menu › Merge with next scene"
    }
   },
   "id": {
@@ -1284,8 +1284,8 @@
    "where": "Menu Format atau menu judul buku › Pisahkan adegan di kursor; Menu Daftar Isi › Gabungkan dengan adegan berikutnya",
    "keys": "",
    "android": {
-    "a": "Letakkan kursor di antara paragraf pada adegan prosa, buka Daftar Isi, lalu ketuk Pisah di bilah atas. Untuk menggabungkan dua adegan bersebelahan, buka menu adegan di Daftar Isi lalu ketuk Gabungkan dengan adegan berikutnya. Kalem menjaga catatan kaki tetap utuh, memindahkan adegan yang digabung ke Sampah, dan menampilkan tombol Urungkan.",
-    "where": "Bilah atas Daftar Isi › Pisah; Menu adegan Daftar Isi › Gabungkan dengan adegan berikutnya"
+    "a": "Letakkan kursor di antara paragraf pada adegan prosa, buka Daftar Isi, lalu ketuk Pisah di bagian Adegan & olah teks. Untuk menggabungkan dua adegan bersebelahan, buka menu adegan di Daftar Isi lalu ketuk Gabungkan dengan adegan berikutnya. Kalem menjaga catatan kaki tetap utuh, memindahkan adegan yang digabung ke Sampah, dan menampilkan tombol Urungkan.",
+    "where": "Daftar Isi › Adegan & olah teks › Pisah; Menu adegan Daftar Isi › Gabungkan dengan adegan berikutnya"
    }
   }
  },
@@ -1298,8 +1298,8 @@
    "where": "Editor menu › Move to Cuttings / Copy to Cuttings; Book title menu › Cuttings",
    "keys": "",
    "android": {
-    "a": "Select text in a prose scene, tap ⋯ in the formatting bar, and choose Move to Cuttings or Copy to Cuttings. Open Cuttings from the top bar of Contents to browse, rename, copy, or insert a cutting back at the cursor.",
-    "where": "Formatting bar › ⋯ › Move to Cuttings; Contents top bar › Cuttings"
+    "a": "Select text in a prose scene, tap ⋯ in the formatting bar, and choose Move to Cuttings or Copy to Cuttings. Open Cuttings from the Book section of Contents to browse, rename, copy, or insert a cutting back at the cursor.",
+    "where": "Formatting bar › ⋯ › Move to Cuttings; Contents › Book › Cuttings"
    }
   },
   "id": {
@@ -1308,8 +1308,8 @@
    "where": "Menu editor › Pindahkan ke Potongan / Salin ke Potongan; Menu judul buku › Potongan",
    "keys": "",
    "android": {
-    "a": "Pilih teks di adegan prosa, ketuk ⋯ di bilah format, lalu pilih Pindahkan ke Potongan atau Salin ke Potongan. Buka Potongan dari bilah atas Daftar Isi untuk melihat, mengganti nama, menyalin, atau menyisipkan potongan kembali di kursor.",
-    "where": "Bilah format › ⋯ › Pindahkan ke Potongan; Bilah atas Daftar Isi › Potongan"
+    "a": "Pilih teks di adegan prosa, ketuk ⋯ di bilah format, lalu pilih Pindahkan ke Potongan atau Salin ke Potongan. Buka Potongan dari bagian Buku pada Daftar Isi untuk melihat, mengganti nama, menyalin, atau menyisipkan potongan kembali di kursor.",
+    "where": "Bilah format › ⋯ › Pindahkan ke Potongan; Daftar Isi › Buku › Potongan"
    }
   }
  },
@@ -1322,8 +1322,8 @@
    "where": "Chapter name above scene title · Folder menu › Read chapter · Desktop: Read aloud",
    "keys": "",
    "android": {
-    "a": "Tap the chapter name above your scene title (or tap Read chapter in the Scene section at the top of Contents, or from a folder menu) to open Chapter Flow, a continuous read-only view with an Edit scene button on every scene. Offline read-aloud stays on the desktop app.",
-    "where": "Chapter name above scene title · Contents Scene section › Read chapter · Folder menu"
+    "a": "Tap the chapter name above your scene title (or tap Read chapter in the Scene & craft section of Contents, or from a folder menu) to open Chapter Flow, a continuous read-only view with an Edit scene button on every scene. Offline read-aloud stays on the desktop app.",
+    "where": "Chapter name above scene title · Contents › Scene & craft › Read chapter · Folder menu"
    }
   },
   "id": {
@@ -1332,8 +1332,8 @@
    "where": "Nama bab di atas judul adegan · Menu folder › Baca bab · Desktop: Bacakan",
    "keys": "",
    "android": {
-    "a": "Ketuk nama bab di atas judul adegan (atau ketuk Baca bab di bagian Adegan di atas Daftar Isi, atau dari menu folder) untuk membuka tampilan baca-saja berkelanjutan dengan tombol Sunting adegan di setiap adegan. Fitur Bacakan offline hanya tersedia di aplikasi desktop.",
-    "where": "Nama bab di atas judul adegan · Bagian Adegan Daftar Isi › Baca bab · Menu folder"
+    "a": "Ketuk nama bab di atas judul adegan (atau ketuk Baca bab di bagian Adegan & olah teks pada Daftar Isi, atau dari menu folder) untuk membuka tampilan baca-saja berkelanjutan dengan tombol Sunting adegan di setiap adegan. Fitur Bacakan offline hanya tersedia di aplikasi desktop.",
+    "where": "Nama bab di atas judul adegan · Daftar Isi › Adegan & olah teks › Baca bab · Menu folder"
    }
   }
  },
@@ -1346,8 +1346,8 @@
    "where": "Book title menu › Series… · Codex › Series Codex",
    "keys": "",
    "android": {
-    "a": "Open Series from the top bar in Contents to create a series and link your books on this device. Links stay on this device, each book syncs and backs up separately (backups exclude sibling books), copying is one-time, and closed books are never modified. Open Codex › Series Codex to compare entries, pull chosen fields into the open book, or browse Series Timeline.",
-    "where": "Contents top bar › Series · Codex › Series Codex"
+    "a": "Open Series from the Book section of Contents to create a series and link your books on this device. Links stay on this device, each book syncs and backs up separately (backups exclude sibling books), copying is one-time, and closed books are never modified. Open Codex › Series Codex to compare entries, pull chosen fields into the open book, or browse Series Timeline.",
+    "where": "Contents › Book › Series · Codex › Series Codex"
    }
   },
   "id": {
@@ -1356,8 +1356,8 @@
    "where": "Menu judul buku › Seri… · Kodeks › Kodeks seri",
    "keys": "",
    "android": {
-    "a": "Buka Seri dari bilah atas Daftar Isi untuk membuat seri dan menautkan buku-bukumu di perangkat ini. Tautan tetap di perangkat ini, tiap buku disinkronkan dan dicadangkan sendiri-sendiri (cadangan tidak menyertakan buku lain), penyalinan bersifat satu kali, dan buku tertutup tidak pernah diubah. Buka Kodeks › Kodeks seri untuk membandingkan entri, menyalin bagian terpilih ke buku terbuka, atau melihat Lini masa seri.",
-    "where": "Bilah atas Daftar Isi › Seri · Kodeks › Kodeks seri"
+    "a": "Buka Seri dari bagian Buku pada Daftar Isi untuk membuat seri dan menautkan buku-bukumu di perangkat ini. Tautan tetap di perangkat ini, tiap buku disinkronkan dan dicadangkan sendiri-sendiri (cadangan tidak menyertakan buku lain), penyalinan bersifat satu kali, dan buku tertutup tidak pernah diubah. Buka Kodeks › Kodeks seri untuk membandingkan entri, menyalin bagian terpilih ke buku terbuka, atau melihat Lini masa seri.",
+    "where": "Daftar Isi › Buku › Seri · Kodeks › Kodeks seri"
    }
   }
  },

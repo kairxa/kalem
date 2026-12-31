@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import Icon from '../components/ui/Icon.svelte';
   import type { VeilScope } from '../editor/extensions/veil';
-  import { t } from '../i18n';
+  import { intlTag, t } from '../i18n';
   import { chapterFlow } from '../stores/chapterFlow.svelte';
   import { craftLenses } from '../stores/craftLenses.svelte';
   import { drafting } from '../stores/drafting.svelte';
@@ -10,8 +10,9 @@
   import { sceneFind } from '../stores/sceneFind.svelte';
   import { settings } from '../stores/settings.svelte';
   import { sprint } from '../stores/sprint.svelte';
-  import { stats } from '../stores/stats.svelte';
+  import { formatCount, formatNumber, stats } from '../stores/stats.svelte';
   import { ui } from '../stores/ui.svelte';
+  import { mobile } from './hooks.svelte';
   import { SAVE_LABEL } from './spineFormat';
 
   let { onexit }: { onexit: () => void } = $props();
@@ -22,6 +23,14 @@
     sprintActive ? Math.round(sprint.progress * 100) : Math.min(100, Math.round((stats.sessionProgress ?? 0) * 100)),
   );
   const sessLabel = $derived(sprintActive ? sprint.pillText : stats.mobileSessionText);
+  const compactSess = $derived.by(() => {
+    void intlTag();
+    if (stats.sessionTarget) return `${formatNumber(stats.sessionCount)} / ${formatNumber(stats.sessionTarget)}`;
+    return formatCount(stats.sessionCount, stats.unit);
+  });
+  const displaySessLabel = $derived(
+    sprintActive ? sprint.pillText : mobile.viewportWidth <= 440 ? compactSess : stats.mobileSessionText,
+  );
 
   const SCOPES: readonly { id: VeilScope; labelKey: 'veil.scopeLine' | 'veil.scopeParagraph' | 'veil.scopeFull' }[] = [
     { id: 'line', labelKey: 'veil.scopeLine' },
@@ -136,7 +145,7 @@
         ui.veilPopoverOpen = !ui.veilPopoverOpen;
       }}
     >
-      <Icon name={drafting.veilActive ? 'eyeOff' : 'eye'} size={16} />
+      <Icon name="eyeOff" size={16} />
       <span class="m-flbl">{t('veil.label')}</span>
     </button>
 
@@ -208,7 +217,7 @@
           ui.lensPopoverOpen = !ui.lensPopoverOpen;
         }}
       >
-        <Icon name="book" size={16} />
+        <Icon name="lens" size={16} />
         <span class="m-flbl">{t('lenses.title')}</span>
       </button>
     {/if}
@@ -253,7 +262,7 @@
     >
       {#if settings.showTargets || sprintActive}
         <span class="m-fmeter" aria-hidden="true"><span style:width="{progressPct}%"></span></span>
-        <span class="m-fsess">{sessLabel}</span>
+        <span class="m-fsess">{displaySessLabel}</span>
       {:else}
         <span class="m-fsess">{t('sprint.label')}</span>
       {/if}
@@ -307,6 +316,16 @@
   }
   .m-fpeek {
     touch-action: none;
+  }
+  @media (max-width: 390px) {
+    .m-fbar {
+      gap: 6px;
+      padding-left: calc(8px + var(--safe-left, 0px));
+      padding-right: calc(8px + var(--safe-right, 0px));
+    }
+    .m-fleft {
+      gap: 4px;
+    }
   }
   @media (max-width: 599px) {
     .m-fexit,
