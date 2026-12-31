@@ -823,6 +823,7 @@ fn reentrant_history_callback_does_not_deadlock_and_undo_reports_partial_failure
             &fh,
         )
         .unwrap();
+    #[cfg_attr(not(unix), allow(unused_variables))]
     let merge_tok = merged.undo_token.expect("merge undo token");
 
     #[cfg(unix)]

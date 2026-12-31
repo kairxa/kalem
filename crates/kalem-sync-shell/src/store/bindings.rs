@@ -485,12 +485,11 @@ pub fn set_history_consent(
     binding.history = next.map(Box::new);
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod equivalent_tests {
     use super::*;
     use kalem_core::fs::StdFs;
 
-    #[cfg(unix)]
     #[test]
     fn lookup_equivalent_matches_nonexistent_candidate_under_symlinked_parent() {
         let tmp = tempfile::tempdir().unwrap();
