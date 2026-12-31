@@ -6,7 +6,7 @@
   import { getLocale, t } from '../lib/i18n';
   import { formatDate } from '../lib/i18n/dates';
   import { folderName, joinPath } from '../lib/paths';
-  import { isMobileOs, os } from '../lib/platform';
+  import { os } from '../lib/platform';
   import { project } from '../lib/stores/project.svelte';
   import { series } from '../lib/stores/series.svelte';
   import { formatNumber } from '../lib/stores/stats.svelte';
@@ -194,7 +194,7 @@
     </div>
   </form>
 
-  {#if !isMobileOs()}
+  {#if !android}
     <div class="existing">
       <span id="welcome-existing-label" class="label-caps">{t('welcome.existingLabel')}</span>
       <div class="secondaries" role="group" aria-labelledby="welcome-existing-label">

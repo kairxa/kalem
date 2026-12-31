@@ -2221,7 +2221,7 @@ test.describe('screenshots (M5b, import)', () => {
     await mock.dialog(page, '/mock/projects');
     await u.import.run.click();
     await expect(u.import.report).toBeVisible();
-    await expect(u.import.counts).toHaveText('7 scenes · 5 folders · 1 image · 1 in the trash');
+    await expect(u.import.counts).toHaveText('7 scenes · 5 folders · 1 image · 1 custom field · 1 in the trash');
     await expect(u.import.issues.first()).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('import-report.png', { mask: dynamic(page) });

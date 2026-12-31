@@ -7,7 +7,6 @@ use super::plot::{self, rewrite_entry, text_entry};
 use super::{Inner, Project, ids, parse_config};
 use crate::model::{BookPatch, ProjectInfo, ProjectSnapshot};
 use crate::store::hash;
-use crate::watch::CoreEvent;
 use crate::{Error, Result};
 
 fn series_fields(cfg: &ProjectFile) -> (Option<String>, Option<String>, Option<String>) {
@@ -63,10 +62,6 @@ impl Inner {
 impl Shared {
     pub(crate) fn lock_inner(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner()
-    }
-
-    pub(crate) fn emit_core_event(&self, event: CoreEvent) {
-        self.emit(event);
     }
 }
 

@@ -5,7 +5,6 @@
   import { t } from '../../i18n';
   import { isMobileOs, usesMacShortcuts } from '../../platform';
   import { publishHooks } from '../../publish/hooks';
-  import { syncHooks } from '../../sync/hooks';
   import { entryKey } from '../../codex/kinds';
   import { binder } from '../../stores/binder.svelte';
   import { chapterFlow } from '../../stores/chapterFlow.svelte';
@@ -34,6 +33,7 @@
   let {
     open,
     mode,
+    onlineHistoryAvailable = false,
     onclose,
     onruncommand,
     onexitfocus,
@@ -41,6 +41,7 @@
   }: {
     open: boolean;
     mode: SwitcherMode;
+    onlineHistoryAvailable?: boolean;
     onclose: (restoreFocus: boolean) => void;
     onruncommand: (id: SwitcherCommandId) => void | Promise<void>;
     onexitfocus: () => Promise<void>;
@@ -161,7 +162,7 @@
         : []),
       { id: 'view:names', title: t('names.title'), subtitle: sub },
       { id: 'view:history', title: t('view.history'), subtitle: sub, shortcut: `${modLabel}4` },
-      ...(syncHooks.onlineHistoryAvailable
+      ...(onlineHistoryAvailable
         ? [{ id: 'view:history-online' as SwitcherCommandId, title: t('history.tabOnline'), subtitle: sub, aliases: ['online history', 'cloud', 'sync', 'riwayat online'] }]
         : []),
       { id: 'view:research', title: t('research.title'), subtitle: sub },

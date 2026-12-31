@@ -536,11 +536,15 @@ test.describe('Insert image from the menus (#8)', () => {
     await page.keyboard.press('Shift+F10');
     await expect(u.format.editorMenu).toBeVisible();
     const ids = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    const INSERT = ['create-entry', 'comment', 'footnote', 'image', 'thesaurus'];
-    expect((await ids('[data-testid="editor-menu"] [data-testid^="editor-menu-"]')).slice(-5)).toEqual(INSERT.map((id) => `editor-menu-${id}`));
+    const INSERT = ['create-entry', 'comment', 'footnote', 'furigana', 'image', 'thesaurus'];
+    const editorIds = await ids('[data-testid="editor-menu"] [data-testid^="editor-menu-"]');
+    const edIdx = editorIds.indexOf('editor-menu-create-entry');
+    expect(editorIds.slice(edIdx, edIdx + INSERT.length)).toEqual(INSERT.map((id) => `editor-menu-${id}`));
     await page.keyboard.press('Escape');
     await u.format.menuOpen.click();
-    expect((await ids('[data-testid="format-menu"] [data-testid^="format-menu-"]')).slice(-5)).toEqual(INSERT.map((id) => `format-menu-${id}`));
+    const formatIds = await ids('[data-testid="format-menu"] [data-testid^="format-menu-"]');
+    const fmtIdx = formatIds.indexOf('format-menu-create-entry');
+    expect(formatIds.slice(fmtIdx, fmtIdx + INSERT.length)).toEqual(INSERT.map((id) => `format-menu-${id}`));
     await page.keyboard.press('Escape');
     await page.getByTestId('editor-host').locator('.cm-content').focus();
     await page.keyboard.press('Control+a');

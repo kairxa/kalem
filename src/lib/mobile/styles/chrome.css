@@ -473,8 +473,8 @@ html:is([data-platform='android'], [data-platform='ios']) [data-sortable-handle]
   inset: 0 -5px;
 }
 
-html:is([data-platform='android'], [data-platform='ios']) [role='menu'] {
-  max-height: calc(100dvh - var(--mobile-spine-h, 56px) - 24px);
+html:is([data-platform='android'], [data-platform='ios']) [role='menu']:not([data-testid='mobile-fmt-overflow']) {
+  max-height: calc(100dvh - var(--mobile-spine-h, 56px) - var(--kb, 0px) - 24px);
   overflow-y: auto;
   z-index: 45;
 }

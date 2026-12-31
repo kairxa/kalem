@@ -438,7 +438,7 @@
   }
 
   function runSwitcherCommand(id: SwitcherCommandId) {
-    dispatchSwitcherCommand(id, { showView, openRoom, openTimeline, openSnapshot, openCompile, openSettings, setFocus, openSearch, openSceneFind, showSettingsPage, narrowContents: () => narrowContents });
+    dispatchSwitcherCommand(id, { showView, openRoom, openTimeline, openSnapshot, openCompile, openSettings, setFocus, openSearch, openSceneFind, showSettingsPage, narrowContents: () => narrowContents, onlineHistoryAvailable: () => capabilities.sync && capabilities.onlineHistoryBound });
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -723,6 +723,7 @@
     <mod.default
       open={ui.switcherOpen}
       mode={ui.switcherMode}
+      onlineHistoryAvailable={capabilities.sync && capabilities.onlineHistoryBound}
       onclose={switcherCtrl.close}
       onruncommand={runSwitcherCommand}
       onexitfocus={() => setFocus(false)}

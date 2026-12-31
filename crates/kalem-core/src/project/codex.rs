@@ -52,9 +52,22 @@ impl Default for CodexState {
 
 fn match_body(m: &Matcher, body: &str) -> DocMentions {
     let masked = crate::critic::mask(body);
-    let proj = crate::furigana::project_base_only(&masked);
     let mut out = DocMentions::new();
     let mut conv = Utf16::default();
+    if !masked.contains('{') {
+        for h in m.find(&masked) {
+            let entry = &m.patterns[h.pattern].entry_id;
+            match out.get_mut(entry) {
+                Some(c) => c.0 += 1,
+                None => {
+                    let (s, e) = (conv.at(&masked, h.start), conv.at(&masked, h.end));
+                    out.insert(entry.clone(), (1, s, e));
+                }
+            }
+        }
+        return out;
+    }
+    let proj = crate::furigana::project_base_only(&masked);
     for h in m.find(&proj.text) {
         let Some(orig) = proj.orig_range(h.start, h.end) else {
             continue;

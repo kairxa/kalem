@@ -209,6 +209,7 @@ test.describe('Android phone writing tools', () => {
     await page.evaluate(() => (window as MobileWindow).__kalemOnImeInset?.(240, false));
     await expect(page.locator('html')).toHaveAttribute('data-kb', 'open');
     await selectWord(page, 'Quiet');
+    await page.getByTestId('mobile-fmt-more').tap();
     await expect(page.getByTestId('mobile-fmt-thesaurus')).toBeVisible();
     await page.getByTestId('mobile-fmt-thesaurus').tap();
     await expect(pop).toBeVisible();

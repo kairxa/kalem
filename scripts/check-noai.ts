@@ -7,7 +7,7 @@ import { AI_ENDPOINT, manifestName, PLAIN_ENDPOINT } from './release';
 
 const PLAIN_EXE_CEILING = 80_000_000;
 const PLAIN_SETUP_CEILING = 32_000_000;
-const LAST_MILESTONE = { name: 'All-in-one release defaults (sync + publish enabled, #29 Quick Switcher & Multi-Select, Android backup)', exe: 65_423_872, setup: 19_589_472 } as const;
+const LAST_MILESTONE = { name: '0.2.0-beta.1 (Craft Lenses, DOCX Import/Review, Book Studio, Scene Ops, Series Universe, Furigana)', exe: 69_440_000, setup: 20_622_705 } as const;
 const EXE_JUMP = 1_048_576;
 const AI_GAP_MIN = 1_000_000;
 interface SizeLimits { exeCeiling: number; setupCeiling: number; last: { name: string; exe: number; setup: number }; jump: number; aiGapMin: number }

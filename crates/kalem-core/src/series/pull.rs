@@ -84,9 +84,7 @@ pub fn pull_codex_entry_guarded(
         &mut checkpoint_events,
     );
     drop(slot);
-    for ev in checkpoint_events {
-        shared.emit_core_event(ev);
-    }
+    shared.flush_deferred(checkpoint_events);
     shared.emit_codex();
     result
 }

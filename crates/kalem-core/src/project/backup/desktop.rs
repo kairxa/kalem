@@ -90,6 +90,7 @@ pub fn is_owned_staging_entry(name: &OsStr, is_dir: bool) -> bool {
 }
 
 pub fn create_verified_dir(path: &Path) -> Result<StagingGuard> {
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
     {
@@ -343,6 +344,7 @@ pub fn copy_zip_bounded(src_zip: &Path, staged_zip: &Path) -> Result<()> {
 fn create_private_staging_dir(parent: &Path) -> Result<StagingGuard> {
     for _ in 0..16 {
         let cand = parent.join(format!(".kalem-restore-{}", random_hex16()));
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut builder = fs::DirBuilder::new();
         #[cfg(unix)]
         {

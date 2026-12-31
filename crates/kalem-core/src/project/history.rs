@@ -324,10 +324,20 @@ impl Shared {
     fn with_deferred<T>(&self, f: impl FnOnce(&mut Slot, &mut Vec<CoreEvent>) -> T) -> T {
         let mut evs = Vec::new();
         let res = f(&mut self.store(), &mut evs);
+        self.flush_deferred(evs);
+        res
+    }
+
+    pub(crate) fn flush_deferred(&self, evs: Vec<CoreEvent>) {
+        #[cfg(feature = "sync")]
+        let woke = evs.iter().any(|ev| matches!(ev, CoreEvent::Committed(_)));
         for ev in evs {
             self.emit(ev);
         }
-        res
+        #[cfg(feature = "sync")]
+        if woke && let Slot::On(store) = &*self.store() {
+            store.wake_checkpoint_worker();
+        }
     }
 
     fn checkpoint_into(
@@ -650,15 +660,17 @@ impl Shared {
         let version = version_of(store, id)?;
         let tree = store.tree_of(id).map_err(git_err)?;
         let docs = store.changed_docs(parent_tree, tree).map_err(git_err)?;
-        #[cfg(feature = "sync")]
-        store.wake_checkpoint_worker();
         let ev = CoreEvent::Committed(Committed {
             version: version.clone(),
             docs,
         });
         match deferred {
             Some(out) => out.push(ev),
-            None => self.emit(ev),
+            None => {
+                self.emit(ev);
+                #[cfg(feature = "sync")]
+                store.wake_checkpoint_worker();
+            }
         }
         Ok(Some(version))
     }

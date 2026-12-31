@@ -795,9 +795,7 @@ impl Shared {
         })();
 
         drop(slot);
-        for ev in checkpoint_events {
-            self.emit(ev);
-        }
+        self.flush_deferred(checkpoint_events);
         let result = result?;
         if let Some(ev) = collections_event {
             self.emit(ev);

@@ -1132,7 +1132,7 @@ test('the bubble buttons name their letter in aria-keyshortcuts, after the short
 });
 
 test.describe('editor menu (#10)', () => {
-  const ITEMS = ['bold', 'italic', 'strike', 'heading', 'quote', 'link', 'create-entry', 'comment', 'footnote', 'image', 'thesaurus', 'quote-card'];
+  const ITEMS = ['bold', 'italic', 'strike', 'heading', 'quote', 'link', 'create-entry', 'comment', 'footnote', 'furigana', 'image', 'thesaurus', 'move-to-cuttings', 'copy-to-cuttings', 'split-scene', 'quote-card', 'read-aloud-from-here'];
 
   async function rightClickDrummed(page: Page) {
     const at = await pointOfText(page, 'drummed');
@@ -1223,11 +1223,11 @@ test.describe('editor menu (#10)', () => {
     await rightClickDrummed(page);
     await expect(u.format.editorMenuItem('bold')).toBeFocused();
     await page.keyboard.press('ArrowUp');
-    await expect(u.format.editorMenuItem('quote-card'), 'ArrowUp from the first wraps to the last').toBeFocused();
+    await expect(u.format.editorMenuItem('read-aloud-from-here'), 'ArrowUp from the first wraps to the last').toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(u.format.editorMenuItem('bold')).toBeFocused();
     await page.keyboard.press('End');
-    await expect(u.format.editorMenuItem('quote-card')).toBeFocused();
+    await expect(u.format.editorMenuItem('read-aloud-from-here')).toBeFocused();
     await page.keyboard.press('Home');
     for (const id of ['italic', 'strike', 'heading']) {
       await page.keyboard.press('ArrowDown');
@@ -1380,7 +1380,7 @@ test.describe('Format menu (#11)', () => {
     await page.keyboard.press('Enter');
     await expect(u.format.menu).toBeVisible();
     const ids = await u.format.menu.locator('[data-testid^="format-menu-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.replace('format-menu-', '')).filter((id) => !/^heading-/.test(id)));
-    expect(ids).toEqual(['bold', 'italic', 'strike', 'heading', 'quote', 'link', 'create-entry', 'comment', 'footnote', 'image', 'thesaurus']);
+    expect(ids).toEqual(['bold', 'italic', 'strike', 'heading', 'quote', 'link', 'create-entry', 'comment', 'footnote', 'furigana', 'image', 'thesaurus', 'move-to-cuttings', 'copy-to-cuttings', 'split-scene']);
     await expect(u.format.menuItem('bold'), 'Enter puts focus on the first item').toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(u.format.menuItem('italic')).toBeFocused();

@@ -9,7 +9,6 @@ import { activeParagraph } from '../editor/extensions/focus';
 import { editorMode } from '../editor/setup';
 import { extractQuoteText } from '../quoteCard/extract';
 import { publishHooks } from '../publish/hooks';
-import { syncHooks } from '../sync/hooks';
 import { resolveWebCopyScope } from '../components/titlebar/titlebarMenus';
 import { binder } from '../stores/binder.svelte';
 import { board } from '../stores/board.svelte';
@@ -45,6 +44,7 @@ export interface SwitcherCommandDeps {
   openSceneFind: (replace?: boolean) => void;
   showSettingsPage: (page: SettingsPage) => void;
   narrowContents: () => boolean;
+  onlineHistoryAvailable: () => boolean;
 }
 
 export function createSwitcherController(restore: (el: HTMLElement | null) => void) {
@@ -188,7 +188,7 @@ export function dispatchSwitcherCommand(id: SwitcherCommandId, deps: SwitcherCom
       }, giveKeysToActiveView),
     'view:history': () => void deps.showView('history'),
     'view:history-online': () => {
-      if (!syncHooks.onlineHistoryAvailable) return;
+      if (!deps.onlineHistoryAvailable()) return;
       history.tab = 'online';
       void deps.showView('history');
     },

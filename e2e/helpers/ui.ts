@@ -500,7 +500,7 @@ export const ui = (page: Page) => {
       sheet: tid('import-sheet'),
       close: tid('import-close'),
       kind: tid('import-kind'),
-      kindRadio: (v: 'scrivener' | 'markdown') => tid('import-kind').locator(`input[type="radio"][value="${v}"]`),
+      kindRadio: (v: 'scrivener' | 'markdown' | 'docx') => tid('import-kind').locator(`input[type="radio"][value="${v}"]`),
       choose: tid('import-choose'),
       sourcePath: tid('import-source-path'),
       title: tid('import-title'),

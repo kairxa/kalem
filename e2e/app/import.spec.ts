@@ -135,7 +135,7 @@ test.describe('the sheet (#22)', () => {
     const u = await running(page);
     await mock.releaseImport(page);
     await expect(u.import.report).toBeVisible();
-    await expect(u.import.counts).toHaveText('7 scenes · 5 folders · 1 image · 1 in the trash');
+    await expect(u.import.counts).toHaveText('7 scenes · 5 folders · 1 image · 1 custom field · 1 in the trash');
     await expect(u.import.issues.first()).toBeVisible();
     const kinds = await u.import.issues.evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('data-kind')))].sort());
     expect(kinds).toEqual([...IMPORT.scrivener.report.issue_kinds].sort());
@@ -146,8 +146,7 @@ test.describe('the sheet (#22)', () => {
         .sort((a, b) => a.text.localeCompare(b.text)),
     );
     const unsupported = u.import.issues.and(page.locator('[data-kind="unsupported"]'));
-    await expect(unsupported).toContainText('Custom metadata');
-    await expect(unsupported).not.toContainText('Bintang');
+    await expect(unsupported).toHaveCount(0);
     const blocks = await u.import.report.evaluate((report) =>
       [...report.querySelectorAll('h4, [data-testid="import-issue"]')].map((el) =>
         el.tagName === 'H4'
@@ -273,8 +272,7 @@ test.describe('Indonesian (#27)', () => {
       await expect(u.import.report.getByRole('heading', { name: t('id', `import.issue.${kind}`) }), `the group heading of ${kind}`).toBeVisible();
     }
     const unsupportedId = u.import.issues.and(page.locator('[data-kind="unsupported"]'));
-    await expect(unsupportedId).toContainText('Metadata khusus');
-    await expect(unsupportedId).not.toContainText('Bintang');
+    await expect(unsupportedId).toHaveCount(0);
     expect((await ipcCalls(page, 'import_project'))[0].args).toMatchObject({ lang: 'id' });
     expect((await mock.disk(page))['.kalem/import-report.md']).toContain('Laporan impor');
   });
