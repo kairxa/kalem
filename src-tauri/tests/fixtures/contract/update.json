@@ -14,6 +14,16 @@
     { "current": "0.1.0-alpha.1", "offered": "0.0.1-updatetest.2", "newer": false },
     { "current": "0.0.1-updatetest.1", "offered": "0.0.1-updatetest.2", "newer": true }
   ],
+  "eligible": [
+    { "current": "0.1.0-alpha.1", "offered": "0.1.0-alpha.2", "eligible": true },
+    { "current": "0.1.0-beta.1", "offered": "0.2.0", "eligible": true },
+    { "current": "0.2.0-beta.1", "offered": "0.2.0", "eligible": true },
+    { "current": "0.2.0", "offered": "0.2.1", "eligible": true },
+    { "current": "0.2.0", "offered": "0.3.0-beta.1", "eligible": false },
+    { "current": "0.2.0", "offered": "0.2.0", "eligible": false },
+    { "current": "0.2.0", "offered": "0.1.9", "eligible": false },
+    { "current": "0.1.0-alpha.2", "offered": "0.2.0-beta.1", "eligible": true }
+  ],
   "gate": {
     "running": "0.1.0-alpha.1",
     "rows": [
@@ -32,7 +42,10 @@
       { "name": "found the running version (installed): none", "auto": true, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": 1, "last_found": "0.1.0-alpha.1", "request": false },
       { "name": "profile: disabled even on Check now", "auto": true, "note_seen": true, "disabled": "profile", "manual": true, "checked_hours_ago": null, "last_found": null, "request": false },
       { "name": "debug build: disabled even on Check now", "auto": true, "note_seen": true, "disabled": "debug", "manual": true, "checked_hours_ago": null, "last_found": null, "request": false },
-      { "name": "not Windows: disabled", "auto": true, "note_seen": true, "disabled": "platform", "manual": false, "checked_hours_ago": null, "last_found": null, "request": false }
+      { "name": "not Windows: disabled", "auto": true, "note_seen": true, "disabled": "platform", "manual": false, "checked_hours_ago": null, "last_found": null, "request": false },
+      { "name": "stable, note not seen: no automatic request", "running": "0.2.0", "auto": true, "note_seen": false, "disabled": null, "manual": false, "checked_hours_ago": null, "last_found": null, "request": false },
+      { "name": "stable, ineligible prerelease last_found within 24 h: none", "running": "0.2.0", "auto": true, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": 1, "last_found": "0.3.0-beta.1", "request": false },
+      { "name": "stable, eligible stable last_found within 24 h: a request", "running": "0.2.0", "auto": true, "note_seen": true, "disabled": null, "manual": false, "checked_hours_ago": 1, "last_found": "0.2.1", "request": true }
     ]
   },
   "flavour": [
@@ -44,6 +57,7 @@
   ],
   "urls": [
     { "name": "https on dl.kalem.ink", "endpoint": "https://updates.kalem.ink/alpha.json", "url": "https://dl.kalem.ink/alpha/x/kalem_x.exe", "ok": true },
+    { "name": "https on dl.kalem.ink (stable)", "endpoint": "https://updates.kalem.ink/stable.json", "url": "https://dl.kalem.ink/stable/0.2.0/kalem_0.2.0_x64-setup.exe", "ok": true },
     { "name": "http on dl.kalem.ink", "endpoint": "https://updates.kalem.ink/alpha.json", "url": "http://dl.kalem.ink/alpha/x/kalem_x.exe", "ok": false },
     { "name": "another host", "endpoint": "https://updates.kalem.ink/alpha.json", "url": "https://example.com/kalem_x.exe", "ok": false },
     { "name": "a look-alike host", "endpoint": "https://updates.kalem.ink/alpha.json", "url": "https://dl.kalem.ink.evil.com/kalem_x.exe", "ok": false },

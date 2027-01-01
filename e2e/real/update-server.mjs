@@ -22,7 +22,7 @@ const server = createServer((req, res) => {
     return;
   }
   const file = join(serveDir, rel);
-  const manifest = /^alpha(-ai)?\.json$/.test(rel);
+  const manifest = /^(?:alpha|stable)(-ai)?\.json$/.test(rel);
   if (!existsSync(file) || !statSync(file).isFile()) {
     res.writeHead(manifest ? 204 : 404).end();
     return;

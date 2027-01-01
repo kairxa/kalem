@@ -3,13 +3,13 @@
   import { update } from './update.svelte';
 
   const s = $derived(update.status);
-  const show = $derived(!!s && update.alpha && !s.settings.note_seen);
+  const show = $derived(!!s && !s.settings.note_seen && (update.alpha || s.state !== 'disabled'));
 </script>
 
 {#if show && s}
   <div class="note" role="note" aria-labelledby="alpha-note-title" data-testid="alpha-note">
-    <h2 class="label-caps" id="alpha-note-title" data-testid="alpha-note-title">{t('alpha.noteTitle')}</h2>
-    <p data-testid="alpha-note-body">{t('alpha.noteBody')}</p>
+    <h2 class="label-caps" id="alpha-note-title" data-testid="alpha-note-title">{t(update.alpha ? 'alpha.noteTitle' : 'update.noteTitle')}</h2>
+    <p data-testid="alpha-note-body">{t(update.alpha ? 'alpha.noteBody' : 'update.noteBody')}</p>
     <div class="row">
       {#if s.state !== 'disabled'}
         <label class="choice">

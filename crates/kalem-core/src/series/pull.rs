@@ -17,7 +17,7 @@ use crate::model::{
     SeriesBookStatus, SeriesPullMode, SeriesPullRequest, SeriesPullResult, SeriesRecord,
 };
 use crate::project::Shared;
-use crate::project::format::{Front, PROJECT_FILE, ProjectFile, project_from_yaml};
+use crate::project::format::{Front, PROJECT_FILE, ProjectFile};
 use crate::project::frontmatter;
 use crate::project::guarded_write::{
     GuardedOutcome, create_new_guarded, replace_guarded, verify_doc_disk_target,
@@ -194,8 +194,11 @@ fn resolve_target_and_kind(
         )?
         .ok_or_else(|| Error::NotFound(PROJECT_FILE.to_string()))?;
     let kalem_hash = hash(&kalem_raw);
-    let disk_cfg = project_from_yaml(&kalem_raw)
-        .map_err(|m| Error::Invalid(format!("kalem.yaml invalid: {m}")))?;
+    let disk_cfg =
+        crate::project::disk_io::parse_config(&g.disk, &kalem_raw).map_err(|e| match e {
+            Error::UnsupportedVersion(_) => e,
+            other => Error::Invalid(format!("kalem.yaml invalid: {other}")),
+        })?;
     let target_info = match req.mode {
         SeriesPullMode::Copy => None,
         SeriesPullMode::Update => {

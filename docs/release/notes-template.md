@@ -1,6 +1,6 @@
 # Kalem {version}
 
-*An early (alpha) build. Your writing is plain files you own; please keep a backup.*
+*Your writing is saved as plain files you own; please keep a backup.*
 
 ## What's new
 
@@ -17,7 +17,7 @@ Both install to the same place, so installing one replaces the other. To switch 
 
 ## "Windows protected your PC"
 
-This build is **not code-signed yet** (signing certificates cost money; Kalem will be signed once it's out of the alpha). So the first time you open the installer, Windows shows **"Windows protected your PC"**:
+This build is **not code-signed yet** (Windows code-signing certificates are expensive for an independent app). So the first time you open the installer, Windows shows **"Windows protected your PC"**:
 
 1. Click **More info**.
 2. Click **Run anyway**.
@@ -44,7 +44,7 @@ Kalem checks for updates about once a day, only after you've seen its first-laun
 
 # Kalem {version} (Bahasa Indonesia)
 
-*Versi awal (alfa). Tulisan Anda berupa file biasa milik Anda sendiri; tetap buat cadangan.*
+*Tulisan Anda disimpan sebagai file biasa milik Anda sendiri; tetap buat cadangan.*
 
 ## Yang baru
 
@@ -61,7 +61,7 @@ Keduanya terpasang di tempat yang sama, jadi memasang yang satu menggantikan yan
 
 ## "Windows protected your PC"
 
-Build ini **belum ditandatangani** (sertifikat penandatanganan berbayar; Kalem akan ditandatangani setelah keluar dari tahap alfa). Jadi saat penginstal pertama kali dibuka, Windows menampilkan **"Windows protected your PC"**:
+Build ini **belum ditandatangani secara digital** (sertifikat penandatanganan kode Windows masih mahal untuk aplikasi independen). Jadi saat penginstal pertama kali dibuka, Windows menampilkan **"Windows protected your PC"**:
 
 1. Klik **More info**.
 2. Klik **Run anyway**.

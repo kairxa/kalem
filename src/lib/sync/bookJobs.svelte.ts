@@ -4,6 +4,7 @@ import type { SyncBook } from '../ipc/types/SyncBook';
 import type { SyncSnapshot } from '../ipc/types/SyncSnapshot';
 import { project } from '../stores/project.svelte';
 import { editorSession } from '../stores/editorSession.svelte';
+import { update } from '../update/update.svelte';
 import { later } from '../timers';
 import { askJobs } from './askJobs.svelte';
 import { assertNever } from './assertNever';
@@ -263,6 +264,7 @@ class BookJobs {
       onCloseRefused: (message) => { refusal = message; },
     }).catch(() => false);
     if (opened) {
+      void update.markNoteSeen();
       this.line = '';
       this.retryBook = null;
       this.openVersion++;

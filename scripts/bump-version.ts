@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { androidVersionCode } from './android-version';
 import { archPkgver } from './arch-version';
+import { channelFor, endpointFor } from './release';
 
 export const VERSION_FILES = [
   'package.json',
@@ -12,6 +13,7 @@ export const VERSION_FILES = [
   'packaging/arch/PKGBUILD',
 ] as const;
 
+export const AI_TAURI_CONF = 'src-tauri/tauri.ai.conf.json';
 export const GENERATED_ANDROID_PROPERTIES = 'src-tauri/gen/android/app/tauri.properties';
 export const FUZZ_LOCKFILE = 'fuzz/Cargo.lock';
 
@@ -40,6 +42,7 @@ function workspaceVersionedPackages(root: string, workspaceToml: string): string
 export function bumpVersion(root: string, version: string): { file: string; value: string }[] {
   const code = androidVersionCode(version);
   const pkgver = archPkgver(version);
+  const channel = channelFor(version);
   const read = (f: string) => readFileSync(join(root, f), 'utf8');
   const workspaceToml = read('Cargo.toml');
   const lockPackages = workspaceVersionedPackages(root, workspaceToml);
@@ -59,14 +62,36 @@ export function bumpVersion(root: string, version: string): { file: string; valu
     `$1${pkgver}`,
     'packaging/arch/PKGBUILD (pkgver)',
   );
+  let nextTauriConf = replaceOnce(read('src-tauri/tauri.conf.json'), /^(\s*"version": )"[^"]*"/m, `$1"${version}"`, 'tauri.conf.json');
+  if (nextTauriConf.includes('"updater"')) {
+    nextTauriConf = replaceOnce(
+      nextTauriConf,
+      /"https:\/\/updates\.kalem\.ink\/(?:alpha|stable)\.json"/,
+      `"${endpointFor(channel, 'plain')}"`,
+      'tauri.conf.json (updater endpoint)',
+    );
+  }
   const next: Record<string, string> = {
     'package.json': replaceOnce(read('package.json'), /^(\s*"version": )"[^"]*"/m, `$1"${version}"`, 'package.json'),
-    'src-tauri/tauri.conf.json': replaceOnce(read('src-tauri/tauri.conf.json'), /^(\s*"version": )"[^"]*"/m, `$1"${version}"`, 'tauri.conf.json'),
+    'src-tauri/tauri.conf.json': nextTauriConf,
     'Cargo.toml': replaceOnce(workspaceToml, /^(\[workspace\.package\][\s\S]*?^version = )"[^"]*"/m, `$1"${version}"`, 'Cargo.toml'),
     'Cargo.lock': nextLock,
     'src-tauri/tauri.android.conf.json': replaceOnce(read('src-tauri/tauri.android.conf.json'), /("versionCode": )\d+/, `$1${code}`, 'tauri.android.conf.json'),
     'packaging/arch/PKGBUILD': nextPkgbuild,
   };
+  const aiConfPath = join(root, AI_TAURI_CONF);
+  let nextAiConf: string | undefined;
+  if (existsSync(aiConfPath)) {
+    const aiText = readFileSync(aiConfPath, 'utf8');
+    if (aiText.includes('"updater"')) {
+      nextAiConf = replaceOnce(
+        aiText,
+        /"https:\/\/updates\.kalem\.ink\/(?:alpha|stable)-ai\.json"/,
+        `"${endpointFor(channel, 'ai')}"`,
+        `${AI_TAURI_CONF} (updater endpoint)`,
+      );
+    }
+  }
   const fuzzLockPath = join(root, FUZZ_LOCKFILE);
   let nextFuzzLock: string | undefined;
   if (existsSync(fuzzLockPath)) {
@@ -89,12 +114,14 @@ export function bumpVersion(root: string, version: string): { file: string; valu
     properties = replaceOnce(properties, /^(tauri\.android\.versionCode=).*$/m, `$1${code}`, 'tauri.properties');
   }
   for (const file of VERSION_FILES) writeFileSync(join(root, file), next[file]!);
+  if (nextAiConf !== undefined) writeFileSync(aiConfPath, nextAiConf);
   if (nextFuzzLock !== undefined) writeFileSync(fuzzLockPath, nextFuzzLock);
   if (properties !== undefined) writeFileSync(generated, properties);
-  const written = VERSION_FILES.map((file) => ({
+  const written: { file: string; value: string }[] = VERSION_FILES.map((file) => ({
     file,
     value: file.endsWith('android.conf.json') ? String(code) : file.endsWith('PKGBUILD') ? `${version} / ${pkgver}` : version,
   }));
+  if (nextAiConf !== undefined) written.push({ file: AI_TAURI_CONF, value: endpointFor(channel, 'ai') });
   if (nextFuzzLock !== undefined) written.push({ file: FUZZ_LOCKFILE, value: version });
   if (properties !== undefined) written.push({ file: GENERATED_ANDROID_PROPERTIES, value: `${version} / ${code}` });
   return written;

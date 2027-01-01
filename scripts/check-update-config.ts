@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { AI_ENDPOINT, PLAIN_ENDPOINT } from './release';
+import { channelFor, endpointFor } from './release';
 
 const AI_HOOK = 'nsis/ai-hooks.nsh';
 const STUB_CONFIG = 'crates/kalem-installer/src/config.rs';
@@ -37,28 +37,31 @@ function runChecks(root: string, tracked: string[]): Row[] {
 
   const conf = json('src-tauri/tauri.conf.json');
   const up = conf.plugins?.updater ?? {};
+  const expectedChannel = typeof conf.version === 'string' && SEMVER.test(conf.version) ? channelFor(conf.version) : null;
+  const expectedPlain = expectedChannel ? endpointFor(expectedChannel, 'plain') : null;
+  const expectedAi = expectedChannel ? endpointFor(expectedChannel, 'ai') : null;
   const pub = decode(up.pubkey ?? '');
   const testPubs = TEST_KEYS.map((k) => (existsSync(join(root, `${k}.pub`)) ? read(`${k}.pub`).trim() : '')).filter(Boolean);
   const problems: string[] = [];
   if (!/^untrusted comment: minisign public key: [0-9A-F]{16}\n[A-Za-z0-9+/=]{56}\n?$/.test(pub)) problems.push('pubkey is not a minisign public key');
   if (testPubs.includes((up.pubkey ?? '').trim())) problems.push('pubkey is a test key');
-  if (JSON.stringify(up.endpoints) !== JSON.stringify([PLAIN_ENDPOINT])) problems.push(`endpoints ${JSON.stringify(up.endpoints)}`);
+  if (!expectedPlain || JSON.stringify(up.endpoints) !== JSON.stringify([expectedPlain])) problems.push(`endpoints ${JSON.stringify(up.endpoints)}`);
   if (up.requireSignedVersion !== true) problems.push('requireSignedVersion is not true');
   if ('allowDowngrades' in up) problems.push('allowDowngrades is set');
   for (const k of Object.keys(up)) if (/^dangerous/.test(k)) problems.push(`${k} is set`);
   if (up.windows?.installerArgs !== undefined) problems.push('windows.installerArgs is set');
   if (up.windows?.installMode !== 'passive') problems.push(`windows.installMode ${JSON.stringify(up.windows?.installMode)}`);
   if (conf.bundle?.createUpdaterArtifacts) problems.push('bundle.createUpdaterArtifacts is on');
-  push('tauri.conf.json updater', problems.length === 0, problems.length ? problems.join('; ') : `pubkey ${pub.split('\n')[0].slice(-16)}, ${PLAIN_ENDPOINT}, signed version required, passive`);
+  push('tauri.conf.json updater', problems.length === 0, problems.length ? problems.join('; ') : `pubkey ${pub.split('\n')[0].slice(-16)}, ${expectedPlain}, signed version required, passive`);
 
   const ai = json('src-tauri/tauri.ai.conf.json');
   const aiProblems: string[] = [];
-  if (JSON.stringify(ai.plugins?.updater?.endpoints) !== JSON.stringify([AI_ENDPOINT])) aiProblems.push(`endpoints ${JSON.stringify(ai.plugins?.updater?.endpoints)}`);
+  if (!expectedAi || JSON.stringify(ai.plugins?.updater?.endpoints) !== JSON.stringify([expectedAi])) aiProblems.push(`endpoints ${JSON.stringify(ai.plugins?.updater?.endpoints)}`);
   if (ai.bundle?.windows?.nsis?.installerHooks !== AI_HOOK) aiProblems.push(`installerHooks ${JSON.stringify(ai.bundle?.windows?.nsis?.installerHooks)}`);
   else if (!existsSync(join(root, 'src-tauri', AI_HOOK))) aiProblems.push(`${AI_HOOK} is missing`);
   const aiOther = Object.keys(ai.plugins?.updater ?? {}).filter((k) => k !== 'endpoints');
   if (aiOther.length) aiProblems.push(`it overrides ${aiOther.join(', ')} (only endpoints may differ)`);
-  push('tauri.ai.conf.json updater', aiProblems.length === 0, aiProblems.length ? aiProblems.join('; ') : `${AI_ENDPOINT}, ${AI_HOOK}`);
+  push('tauri.ai.conf.json updater', aiProblems.length === 0, aiProblems.length ? aiProblems.join('; ') : `${expectedAi}, ${AI_HOOK}`);
 
   const stubProblems: string[] = [];
   if (!existsSync(join(root, STUB_CONFIG))) {
@@ -1332,7 +1335,40 @@ function selfTest(root = '.'): number {
     }), STUB_PUBKEY_CHECK);
     expect('requireSignedVersion off', world((d) => editJson(d, 'src-tauri/tauri.conf.json', (o) => (o.plugins.updater.requireSignedVersion = false))), 'tauri.conf.json updater');
     expect('a loopback endpoint in the shipped config', world((d) => editJson(d, 'src-tauri/tauri.conf.json', (o) => (o.plugins.updater.endpoints = ['http://127.0.0.1:47613/alpha.json']))), 'shipped configs hold no test endpoint or CDP flag');
-    expect('the AI config pointing at the plain manifest', world((d) => editJson(d, 'src-tauri/tauri.ai.conf.json', (o) => (o.plugins.updater.endpoints = [PLAIN_ENDPOINT]))), 'tauri.ai.conf.json updater');
+    const repoPlainEndpoint = endpointFor(channelFor(JSON.parse(readFileSync(join(root, 'src-tauri/tauri.conf.json'), 'utf8')).version), 'plain');
+    expect('the AI config pointing at the plain manifest', world((d) => editJson(d, 'src-tauri/tauri.ai.conf.json', (o) => (o.plugins.updater.endpoints = [repoPlainEndpoint]))), 'tauri.ai.conf.json updater');
+    expect('a clean version with alpha endpoints fails', world((d) => {
+      editJson(d, 'src-tauri/tauri.conf.json', (o) => {
+        o.version = '0.2.0';
+        o.plugins.updater.endpoints = [endpointFor('alpha', 'plain')];
+      });
+      editJson(d, 'src-tauri/tauri.ai.conf.json', (o) => {
+        o.plugins.updater.endpoints = [endpointFor('alpha', 'ai')];
+      });
+    }), 'tauri.conf.json updater');
+    expect('a prerelease version with stable endpoints fails', world((d) => {
+      editJson(d, 'src-tauri/tauri.conf.json', (o) => {
+        o.version = '0.3.0-beta.1';
+        o.plugins.updater.endpoints = [endpointFor('stable', 'plain')];
+      });
+      editJson(d, 'src-tauri/tauri.ai.conf.json', (o) => {
+        o.plugins.updater.endpoints = [endpointFor('stable', 'ai')];
+      });
+    }), 'tauri.conf.json updater');
+    expect('a clean version with matching stable endpoints passes', world((d) => {
+      const oldVersion = JSON.parse(readFileSync(join(d, 'src-tauri/tauri.conf.json'), 'utf8')).version as string;
+      editJson(d, 'package.json', (o) => (o.version = '0.2.0'));
+      editJson(d, 'src-tauri/tauri.conf.json', (o) => {
+        o.version = '0.2.0';
+        o.plugins.updater.endpoints = [endpointFor('stable', 'plain')];
+      });
+      editJson(d, 'src-tauri/tauri.ai.conf.json', (o) => {
+        o.plugins.updater.endpoints = [endpointFor('stable', 'ai')];
+      });
+      for (const rel of ['Cargo.toml', 'Cargo.lock']) {
+        writeFileSync(join(d, rel), readFileSync(join(d, rel), 'utf8').replaceAll(`"${oldVersion}"`, '"0.2.0"'));
+      }
+    }), null);
     expect('an update command in AI_COMMANDS', world((d) => {
       const f = join(d, 'src/lib/ipc/types/ai-commands.ts');
       writeFileSync(f, readFileSync(f, 'utf8').replace('[', '["update_check", '));

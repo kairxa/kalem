@@ -122,6 +122,7 @@ const ERROR_KIND_KEYS: Record<string, MessageKey> = {
   conflict: 'toast.err.conflict',
   not_a_project: 'toast.err.notProject',
   no_project: 'toast.err.noProject',
+  unsupported_version: 'toast.err.unsupportedVersion',
   backup_too_large: 'backup.tooLarge',
 };
 

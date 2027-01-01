@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 #[cfg(feature = "sync")]
 use super::format::KALEM_DIR;
+use super::format::{self, FORMAT_VERSION, PROJECT_FILE, ProjectFile};
 use super::naming;
 use super::settle;
 use crate::fs::{Entry, ProjectFs, io_err, is_busy};
@@ -477,6 +478,20 @@ impl Disk {
         self.notify(rel);
         Ok(())
     }
+}
+
+pub(crate) fn parse_config(disk: &Disk, raw: &[u8]) -> Result<ProjectFile> {
+    let config = format::project_from_yaml(raw).map_err(|m| disk.format_err(PROJECT_FILE, m))?;
+    if config.format > FORMAT_VERSION {
+        return Err(Error::UnsupportedVersion(format!(
+            "project format version {} requires a newer version of Kalem (supported: {})",
+            config.format, FORMAT_VERSION
+        )));
+    }
+    if config.id.trim().is_empty() {
+        return Err(disk.format_err(PROJECT_FILE, "missing `id`".into()));
+    }
+    Ok(config)
 }
 
 #[cfg(feature = "sync")]

@@ -566,13 +566,7 @@ fn lock(m: &Mutex<Inner>) -> MutexGuard<'_, Inner> {
     })
 }
 
-fn parse_config(disk: &Disk, raw: &[u8]) -> Result<ProjectFile> {
-    let config = format::project_from_yaml(raw).map_err(|m| disk.format_err(PROJECT_FILE, m))?;
-    if config.id.trim().is_empty() {
-        return Err(disk.format_err(PROJECT_FILE, "missing `id`".into()));
-    }
-    Ok(config)
-}
+use disk_io::parse_config;
 
 impl Inner {
     pub(crate) fn custom_kinds(&self) -> Vec<crate::model::CodexKindDef> {

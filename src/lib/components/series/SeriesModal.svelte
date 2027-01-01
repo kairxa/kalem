@@ -30,6 +30,7 @@
   import { series } from '../../stores/series.svelte';
   import { formatNumber } from '../../stores/stats.svelte';
   import { ui } from '../../stores/ui.svelte';
+  import { update } from '../../update/update.svelte';
   import Icon from '../ui/Icon.svelte';
   import Select from '../ui/Select.svelte';
 
@@ -460,7 +461,7 @@
 
   async function openBookPath(path: string): Promise<void> {
     series.closeModal();
-    await project.open(path);
+    if (await project.open(path)) void update.markNoteSeen();
   }
 </script>
 

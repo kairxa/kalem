@@ -103,6 +103,15 @@ fn open_errors() {
         Project::open(tmp.path()).unwrap_err(),
         Error::Format { .. }
     ));
+    std::fs::write(
+        tmp.path().join("kalem.yaml"),
+        "format: 99\nid: future01\ntitle: Future\n",
+    )
+    .unwrap();
+    assert!(matches!(
+        Project::open(tmp.path()).unwrap_err(),
+        Error::UnsupportedVersion(_)
+    ));
 }
 
 #[test]

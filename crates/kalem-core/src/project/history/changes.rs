@@ -4,12 +4,14 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+use super::super::disk_io::{Disk, parse_config};
+use super::super::format::PROJECT_FILE;
 use super::super::syncroot::{self, EnvFn};
 use super::{MAINTAIN_EVERY, NO_VERSION, Project, Shared, git_err, parse_version};
-use crate::git::BlobDoc;
+use crate::git::{BlobDoc, Store};
 use crate::model::{
-    CheckpointReason, Diff, DiffGranularity, HistoryStatus, RestoreResult, StatsSeries, Version,
-    VersionDoc,
+    CheckpointReason, Diff, DiffGranularity, DocChange, HistoryStatus, RestoreResult, StatsSeries,
+    Version, VersionDoc,
 };
 use crate::stats::{self, STATS_DIR};
 use crate::store::{DocStore, NodeData};
@@ -283,4 +285,38 @@ impl Project {
         let mut slot = self.shared.store();
         slot.on()?.pack_all().map_err(git_err)
     }
+}
+
+pub(super) fn validate_restore_config(
+    disk: &Disk,
+    store: &Store,
+    target: &[(String, git2::Oid)],
+) -> Result<()> {
+    for (path, blob) in target {
+        if path == PROJECT_FILE {
+            let bytes = store.blob(*blob).map_err(git_err)?;
+            parse_config(disk, &bytes)?;
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn restored_doc_changes(
+    store: &DocStore,
+    before: &HashMap<String, String>,
+) -> Vec<DocChange> {
+    let mut changed = Vec::new();
+    for id in all_docs(store) {
+        let Ok(d) = store.get(&id).and_then(|n| n.doc()) else {
+            continue;
+        };
+        if before.get(&id) != Some(&d.hash) {
+            changed.push(DocChange {
+                id,
+                hash: d.hash.clone(),
+                counts: d.counts,
+            });
+        }
+    }
+    changed
 }

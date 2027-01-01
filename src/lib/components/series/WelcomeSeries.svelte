@@ -2,6 +2,7 @@
   import { t } from '../../i18n';
   import { project } from '../../stores/project.svelte';
   import { series } from '../../stores/series.svelte';
+  import { update } from '../../update/update.svelte';
   import Icon from '../ui/Icon.svelte';
 </script>
 
@@ -45,9 +46,12 @@
                   class:missing={b.status !== 'available'}
                   disabled={project.busy}
                   data-testid="welcome-series-book"
-                  onclick={() => {
-                    if (b.status === 'available') void project.open(b.path);
-                    else series.openModal(s.id);
+                  onclick={async () => {
+                    if (b.status === 'available') {
+                      if (await project.open(b.path)) void update.markNoteSeen();
+                    } else {
+                      series.openModal(s.id);
+                    }
                   }}
                 >
                   {#if b.book_number}

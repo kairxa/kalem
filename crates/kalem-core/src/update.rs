@@ -240,6 +240,11 @@ pub fn is_newer(current: &Version, offered: &Version) -> bool {
     offered.cmp_precedence(current) == std::cmp::Ordering::Greater
 }
 
+pub fn is_eligible(current: &Version, offered: &Version) -> bool {
+    is_newer(current, offered)
+        && (channel(current) == UpdateChannel::Alpha || offered.pre.is_empty())
+}
+
 pub fn channel(v: &Version) -> UpdateChannel {
     if v.pre.is_empty() {
         UpdateChannel::Stable
@@ -291,7 +296,7 @@ pub fn should_request(
         .last_found
         .as_deref()
         .and_then(|v| Version::parse(v).ok())
-        .is_some_and(|v| is_newer(running, &v));
+        .is_some_and(|v| is_eligible(running, &v));
     match file.checked_at {
         None => true,
         Some(t) if t > now => true,
@@ -539,7 +544,7 @@ impl Engine {
                 i.state = UpdateState::None;
                 log("update: up to date");
             }
-            Ok(Some(found)) if !is_newer(&self.running, &found.version) => {
+            Ok(Some(found)) if !is_eligible(&self.running, &found.version) => {
                 i.file.checked_at = Some(now);
                 i.file.last_found = None;
                 i.state = UpdateState::None;

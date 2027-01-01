@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import contract from '../../src-tauri/tests/fixtures/contract/update.json';
-import { isNewer, MockUpdate, nameOk, shouldRequest, urlOk } from './mock-update';
+import { isEligible, isNewer, MockUpdate, nameOk, shouldRequest, urlOk } from './mock-update';
 
 const HOUR = 3600 * 1000;
 const NOW = Date.UTC(2026, 9, 27, 12);
 
 describe('mock updater: the contract (update.json)', () => {
-  it('orders versions by precedence', () => {
+  it('orders versions by precedence and channel eligibility', () => {
     for (const r of contract.versions) expect(isNewer(r.current, r.offered), `${r.current} → ${r.offered}`).toBe(r.newer);
+    for (const r of contract.eligible) expect(isEligible(r.current, r.offered), `eligible ${r.current} → ${r.offered}`).toBe(r.eligible);
   });
 
   it('asks the server only as the gate says', () => {
     expect(contract.gate.rows.length).toBeGreaterThanOrEqual(14);
     for (const r of contract.gate.rows) {
       const f = { auto: r.auto, note_seen: r.note_seen, checked_at: r.checked_hours_ago === null ? null : NOW - r.checked_hours_ago * HOUR, last_found: r.last_found };
-      expect(shouldRequest(f, r.disabled as never, r.manual, NOW, contract.gate.running), r.name).toBe(r.request);
+      const running = 'running' in r && typeof r.running === 'string' ? r.running : contract.gate.running;
+      expect(shouldRequest(f, r.disabled as never, r.manual, NOW, running), r.name).toBe(r.request);
     }
   });
 
@@ -97,5 +99,19 @@ describe('mock updater: the state machine', () => {
     expect(m.installCount).toBe(1);
     expect(m.takeRestart()).toEqual({ from: '0.1.0-alpha.1', to: '0.1.0-alpha.2', ok: true, reopen: '/p' });
     expect(m.takeRestart()).toBeNull();
+  });
+
+  it('stable build derives stable endpoint, ignores prerelease offers, and accepts stable upgrades', async () => {
+    const m = new MockUpdate({ on: true, version: '0.2.0', note_seen: true });
+    expect(m.endpoint).toBe('https://updates.kalem.ink/stable.json');
+    expect(new MockUpdate({ on: true, version: '0.2.0', flavour: 'ai', note_seen: true }).endpoint).toBe('https://updates.kalem.ink/stable-ai.json');
+    m.setOffer({ version: '0.3.0-beta.1' });
+    expect((await m.check(true)).state).toBe('none');
+    expect(m.log.some((l) => l.kind === 'download')).toBe(false);
+    m.setOffer({ version: '0.2.1' });
+    await m.check(true);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(m.status().state).toBe('ready');
+    expect(m.status().offer?.version).toBe('0.2.1');
   });
 });

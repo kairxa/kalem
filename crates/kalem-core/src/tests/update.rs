@@ -12,7 +12,13 @@ use crate::update::{
     UpdateSettingsPatch, UpdateState, UpdateStatus,
 };
 
-const CHANNEL: &str = "alpha";
+fn channel_slug(version: &str) -> &'static str {
+    if version.contains('-') {
+        "alpha"
+    } else {
+        "stable"
+    }
+}
 
 fn contract() -> Value {
     serde_json::from_str(include_str!(
@@ -31,7 +37,8 @@ fn t0() -> DateTime<Utc> {
 
 #[test]
 fn versions_by_precedence() {
-    for row in contract()["versions"].as_array().unwrap() {
+    let c = contract();
+    for row in c["versions"].as_array().unwrap() {
         let (cur, off) = (
             row["current"].as_str().unwrap(),
             row["offered"].as_str().unwrap(),
@@ -42,16 +49,31 @@ fn versions_by_precedence() {
             "{cur} → {off}"
         );
     }
+    for row in c["eligible"].as_array().unwrap() {
+        let (cur, off) = (
+            row["current"].as_str().unwrap(),
+            row["offered"].as_str().unwrap(),
+        );
+        assert_eq!(
+            update::is_eligible(&v(cur), &v(off)),
+            row["eligible"].as_bool().unwrap(),
+            "eligible {cur} → {off}"
+        );
+    }
 }
 
 #[test]
 fn the_network_gate() {
     let c = contract();
-    let running = v(c["gate"]["running"].as_str().unwrap());
+    let default_running = v(c["gate"]["running"].as_str().unwrap());
     let rows = c["gate"]["rows"].as_array().unwrap();
     assert!(rows.len() >= 14);
     for row in rows {
         let name = row["name"].as_str().unwrap();
+        let running = row["running"]
+            .as_str()
+            .map(v)
+            .unwrap_or_else(|| default_running.clone());
         let file = UpdateFile {
             auto: row["auto"].as_bool().unwrap(),
             note_seen: row["note_seen"].as_bool().unwrap(),
@@ -166,6 +188,9 @@ struct Fake {
 
 impl Fake {
     fn new() -> Arc<Fake> {
+        Self::for_channel("alpha")
+    }
+    fn for_channel(channel: &str) -> Arc<Fake> {
         Arc::new(Fake {
             checks: AtomicUsize::new(0),
             downloads: AtomicUsize::new(0),
@@ -174,7 +199,7 @@ impl Fake {
             bytes: Mutex::new(Ok(b"setup".to_vec())),
             gate: Arc::new(AtomicBool::new(true)),
             check_gate: Arc::new(AtomicBool::new(true)),
-            endpoint: Url::parse(&format!("https://updates.kalem.ink/{CHANNEL}.json")).unwrap(),
+            endpoint: Url::parse(&format!("https://updates.kalem.ink/{channel}.json")).unwrap(),
         })
     }
     fn offer(&self, version: &str, name: &str, sig_case: &str) {
@@ -183,11 +208,12 @@ impl Fake {
             sig_case_name(sig_case)
         )))
         .unwrap();
+        let ch = channel_slug(version);
         *self.found.lock().unwrap() = Some(Found {
             version: v(version),
             notes: Some("New in this one.".into()),
             pub_date: None,
-            url: Url::parse(&format!("https://dl.kalem.ink/{CHANNEL}/{version}/{name}")).unwrap(),
+            url: Url::parse(&format!("https://dl.kalem.ink/{ch}/{version}/{name}")).unwrap(),
             signature: sig,
         });
     }
@@ -885,4 +911,24 @@ fn no_status_or_event_holds_the_url_or_the_signature() {
     for needle in ["QUERYSECRET", "https://", "dl.kalem.ink", &signature[..40]] {
         assert!(!text.contains(needle), "{needle} in a status");
     }
+}
+
+#[test]
+fn stable_build_rejects_prerelease_offer_and_accepts_stable_upgrade() {
+    let w = world("0.2.0", Flavour::Plain, seen(), None);
+    let src = Fake::for_channel("stable");
+    src.offer(
+        "0.3.0-beta.1",
+        "kalem_0.3.0-beta.1_x64-setup.exe",
+        "plain-a2",
+    );
+    let s = w.engine.check(src.clone(), true);
+    assert_eq!(s.state, UpdateState::None);
+    assert_eq!(src.downloads.load(Ordering::SeqCst), 0);
+
+    src.offer("0.2.1", "kalem_0.2.1_x64-setup.exe", "plain-a2");
+    w.engine.check(src.clone(), true);
+    let ready = settle(&w.engine);
+    assert_eq!(ready.state, UpdateState::Ready);
+    assert_eq!(ready.offer.unwrap().version, "0.2.1");
 }

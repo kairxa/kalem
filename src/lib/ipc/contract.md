@@ -30,7 +30,7 @@ The typed wrappers are in `src/lib/ipc/index.ts` (`ipc.*`, `onExternalChange`, `
 | `busy` | a metadata/binder write stayed locked after retries (Windows sync clients, AV). `doc_write` returns `Busy` as a result instead |
 | `format` | unparseable `kalem.yaml`, `_folder.yaml` or frontmatter |
 | `conflict` | M9b: the body on disk no longer has the `base_hash` the page passed (`Project::apply_body`: `ai_place`, `ai_resolve`). `doc_write` returns `Conflict` as a result instead |
-| `unsupported_version` | 0.2.x: file schema version is newer than this Kalem build supports (e.g. `.ksketch.json` with `v > 1`) |
+| `unsupported_version` | 0.2.x: file schema version is newer than this Kalem build supports (e.g. `kalem.yaml` `format > 1`, `.ksketch.json` with `v > 1`) |
 | `io` | any other filesystem error |
 | `not_implemented` | stub (scaffold only) |
 | `internal` | frontend-only: rejection that was not an `IpcError` |
@@ -954,7 +954,8 @@ Results are JSON objects with their keys sorted; `chapter` is the scene's folder
   - `auto && note_seen`, and the last check that reached the server is more than 24 h old (or in the future), or an update was found and not installed.
 - **Single flight:** a call during a check waits for it; a call during a download returns at once. Setting `auto: false` cancels an automatic download in flight; a manual one runs on.
 - **Disabled** (every command answers `state: "disabled"`, no request even on Check now): when `KALEM_PROFILE` is set at all (even to an invalid value), in debug builds, and off Windows.
-- **Endpoints** come from the built config: plain `https://updates.kalem.ink/alpha.json`, AI `https://updates.kalem.ink/alpha-ai.json` (`tauri.ai.conf.json` replaces the array). Never from the environment. The platform key is `windows-x86_64-nsis` on every OS.
+- **Endpoints** come from the built config, matching the version's channel (`alpha` for prereleases, `stable` for clean releases): plain `https://updates.kalem.ink/{alpha|stable}.json`, AI `https://updates.kalem.ink/{alpha|stable}-ai.json` (`tauri.ai.conf.json` replaces the array). Never from the environment. The platform key is `windows-x86_64-nsis` on every OS.
+- **Channel eligibility:** `is_eligible(current, offered)` requires `offered > current` by SemVer precedence and rejects prerelease offers when `current` is on `stable` (so a Stable install only takes clean releases, while an Alpha install takes newer prereleases and clean releases alike).
 - **Refusals** (each `state: "failed"` with its `failure`, never a rejection):
   - `bad_manifest`: the download URL isn't `https` on `kalem.ink` (or, for a loopback `http` test endpoint, that endpoint's own origin); an unreadable manifest; no entry for the platform. Checked before any download.
   - `wrong_flavour`: the download URL's file name lacks `kalem_` (plain) / `kalem-ai_` (AI), checked before the download; or the signed trusted comment's `file:` lacks it, checked after the plugin verified the signature (the URL comes from the unsigned manifest).
@@ -963,7 +964,7 @@ Results are JSON objects with their keys sorted; `chapter` is the scene's folder
   - `offline` (connect or timeout; `checked_at` doesn't move), `server` (a non-2xx manifest: the plugin reports `ReleaseNotFound`), `install`, `io`.
 - **The download** is kept in memory until `update_install` or exit. **Notes** are exposed only from `ready` (after the signature check), as plain text of at most 2,000 characters.
 - **Logs** name states, failures and versions only: never a URL query, a path or the signature.
-- **Files:** `update.json` in app data (`profiles/<p>/` under a profile): `auto` (default true), `note_seen`, `checked_at`, `last_found`, `restart` (the one-shot). A corrupt file reads as the defaults. Contract fixture: `src-tauri/tests/fixtures/contract/update.json` (versions, gate, flavour, urls); Rust (`core/tests/update.rs`) and the mock (`src/dev/mock-update.test.ts`) pass the same rows.
+- **Files:** `update.json` in app data (`profiles/<p>/` under a profile): `auto` (default true), `note_seen`, `checked_at`, `last_found`, `restart` (the one-shot). A corrupt file reads as the defaults. Contract fixture: `src-tauri/tests/fixtures/contract/update.json` (versions, eligible, gate, flavour, urls); Rust (`core/tests/update.rs`) and the mock (`src/dev/mock-update.test.ts`) pass the same rows.
 
 ```ts
 export type UpdateState = 'disabled' | 'idle' | 'checking' | 'none' | 'downloading' | 'ready' | 'installing' | 'failed';

@@ -104,7 +104,7 @@ class UpdateStore {
   }
 
   async markNoteSeen(): Promise<void> {
-    if (this.status?.settings.note_seen) return;
+    if (!this.status || this.status.settings.note_seen || (!this.alpha && this.disabled)) return;
     try {
       this.status = await ipc.updateSettingsSet({ note_seen: true });
     } catch (e) {

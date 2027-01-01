@@ -3,24 +3,46 @@ import { createHash, createPublicKey, verify as edVerify } from 'node:crypto';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { archPkgver } from './arch-version';
 import { RECEIPT_NAME, sourceSha256, verifyReceiptBytes } from './build-receipt';
 import { extractArchEntry, listArchEntries, readArchBinaries, readDebBinaries, readNsisBinaries } from './check-noai';
 
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REAL_PUBKEY_SOURCE = 'src-tauri/tauri.conf.json';
 const TEST_KEY = 'src-tauri/tests/fixtures/update/test.key';
-export const CHANNEL = 'alpha';
-export const PLAIN_ENDPOINT = `https://updates.kalem.ink/${CHANNEL}.json`;
-export const AI_ENDPOINT = `https://updates.kalem.ink/${CHANNEL}-ai.json`;
 const TEST_ENDPOINT = 'http://127.0.0.1:47613';
 const TEST_IDENTIFIER = 'ink.kalem.updatetest';
 const NOTES_MAX = 2000;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
+export type Channel = 'alpha' | 'stable';
 export type Flavour = 'plain' | 'ai';
+
+export function channelFor(version: string): Channel {
+  if (!SEMVER.test(version)) throw new Error(`invalid semver ${version}`);
+  return version.split('+', 1)[0].includes('-') ? 'alpha' : 'stable';
+}
+
+export function manifestNameFor(channel: Channel, flavour: Flavour): string {
+  return flavour === 'ai' ? `${channel}-ai.json` : `${channel}.json`;
+}
+
+export function endpointFor(channel: Channel, flavour: Flavour): string {
+  return `https://updates.kalem.ink/${manifestNameFor(channel, flavour)}`;
+}
+
+export function repoChannel(root = REPO_ROOT): Channel {
+  const version = JSON.parse(readFileSync(join(root, REAL_PUBKEY_SOURCE), 'utf8')).version as string;
+  return channelFor(version);
+}
+
+export const CHANNEL: Channel = repoChannel();
+export const PLAIN_ENDPOINT = endpointFor(CHANNEL, 'plain');
+export const AI_ENDPOINT = endpointFor(CHANNEL, 'ai');
 export const setupName = (flavour: Flavour, version: string) => `${flavour === 'ai' ? 'kalem-ai' : 'kalem'}_${version}_x64-setup.exe`;
-export const manifestName = (flavour: Flavour) => (flavour === 'ai' ? `${CHANNEL}-ai.json` : `${CHANNEL}.json`);
+export const manifestName = (flavour: Flavour, channel: Channel = CHANNEL) => manifestNameFor(channel, flavour);
 export const debName = (flavour: Flavour, version: string) => `${flavour === 'ai' ? 'kalem-ai' : 'kalem'}_${version}_amd64.deb`;
 export const archPkgName = (flavour: Flavour, version: string) => `${flavour === 'ai' ? 'kalem-ai' : 'kalem'}_${version}_x86_64.pkg.tar.zst`;
 export const WIN_DEST = 'src-tauri/target/flavours';
@@ -75,10 +97,11 @@ export function verifyMinisign(pubkey: string, signature: string, data: Buffer):
   return { ok: true, trusted: fields };
 }
 
-export interface ManifestInput { flavour: Flavour; version: string; base: string; signature: string; notes: string; pubDate: string }
+export interface ManifestInput { flavour: Flavour; version: string; base: string; signature: string; notes: string; pubDate: string; channel?: Channel }
 
 export function manifest(m: ManifestInput): string {
-  const url = `${m.base.replace(/\/$/, '')}/${CHANNEL}/${m.version}/${setupName(m.flavour, m.version)}`;
+  const ch = m.channel ?? channelFor(m.version);
+  const url = `${m.base.replace(/\/$/, '')}/${ch}/${m.version}/${setupName(m.flavour, m.version)}`;
   const entry = { signature: m.signature.trim(), url };
   const body = {
     version: m.version,
@@ -432,11 +455,23 @@ export function verifyReusedFlavours(i: ReuseInput, deps: ReuseDeps): void {
   const clean = (path: string, buf: Buffer) => {
     for (const m of forbidden) if (holdsText(buf, m.text)) fail(path, `holds ${m.what}`);
   };
+  const ch = channelFor(i.version);
+  const otherCh: Channel = ch === 'stable' ? 'alpha' : 'stable';
   const updater = (path: string, buf: Buffer, f: Flavour) => {
     if (!buf.includes(Buffer.from(i.pubkey))) fail(path, "doesn't embed the real updater pubkey");
-    const endpoint = f === 'ai' ? AI_ENDPOINT : PLAIN_ENDPOINT;
+    const endpoint = endpointFor(ch, f);
     if (!buf.includes(Buffer.from(endpoint))) fail(path, `doesn't embed the updater endpoint ${endpoint}`);
-    if (f === 'plain' && holdsText(buf, manifestName('ai'))) fail(path, `holds the AI endpoint ${AI_ENDPOINT}`);
+    if (f === 'plain') {
+      for (const badAi of ['alpha-ai.json', 'stable-ai.json']) {
+        if (holdsText(buf, badAi)) fail(path, `holds the AI endpoint ${badAi}`);
+      }
+    } else {
+      for (const badPlain of [endpointFor('alpha', 'plain'), endpointFor('stable', 'plain')]) {
+        if (holdsText(buf, badPlain)) fail(path, `holds the plain endpoint ${badPlain}`);
+      }
+    }
+    const wrongChannel = endpointFor(otherCh, f);
+    if (holdsText(buf, wrongChannel)) fail(path, `holds wrong-channel endpoint ${wrongChannel}`);
   };
   for (const f of ['plain', 'ai'] as const) {
     const w = winFiles[f];
@@ -855,15 +890,25 @@ function main(argv: string[]): number {
   const a = parseArgs(argv);
   if (a.reuseFlavours && a.overlay) throw new Error(`--reuse-flavours ships the prebuilt production flavours only: it refuses --overlay ${a.overlay}`);
   if (a.reuseFlavours && a.testKey) throw new Error('--reuse-flavours ships the prebuilt production flavours only: it refuses --test-key');
-  const repoVersion = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).version as string;
+  const repoConf = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')) as { version: string; plugins: { updater: { pubkey: string; endpoints: string[] } } };
+  const repoVersion = repoConf.version;
   if (!SEMVER.test(a.version)) throw new Error('--version must be a semver version');
-  if (CHANNEL === 'alpha' && !a.version.includes('-')) {
-    throw new Error(`refusing to publish clean release ${a.version} on the alpha channel (switch CHANNEL and updater endpoints to stable first)`);
-  }
+  const ch: Channel = a.overlay === 'test' ? 'alpha' : channelFor(a.version);
   if (a.overlay === 'test') {
     if (!/^0\.0\.1-updatetest\.\d+$/.test(a.version)) throw new Error('--overlay test builds 0.0.1-updatetest.N only');
     if (!a.testKey && !a.key) throw new Error('--overlay test needs --test-key or --key');
-  } else if (a.version !== repoVersion) throw new Error(`--version ${a.version} is not the repo's ${repoVersion}`);
+  } else {
+    if (a.version !== repoVersion) throw new Error(`--version ${a.version} is not the repo's ${repoVersion}`);
+    const aiConf = JSON.parse(readFileSync('src-tauri/tauri.ai.conf.json', 'utf8')) as { plugins: { updater: { endpoints: string[] } } };
+    const wantPlain = endpointFor(ch, 'plain');
+    const wantAi = endpointFor(ch, 'ai');
+    if (JSON.stringify(repoConf.plugins?.updater?.endpoints) !== JSON.stringify([wantPlain])) {
+      throw new Error(`src-tauri/tauri.conf.json updater endpoints do not match channel ${ch} (expected [${wantPlain}])`);
+    }
+    if (JSON.stringify(aiConf.plugins?.updater?.endpoints) !== JSON.stringify([wantAi])) {
+      throw new Error(`src-tauri/tauri.ai.conf.json updater endpoints do not match channel ${ch} (expected [${wantAi}])`);
+    }
+  }
   if (!a.testKey && !a.key) throw new Error('give --key <path> (the real key) or --test-key');
   const keyPath = a.testKey ? TEST_KEY : (a.key as string);
   if (!a.testKey && !looksLikeSecretKey(readFileSync(keyPath, 'utf8'))) throw new Error(`${keyPath} is not a Tauri minisign secret key (wrap a standalone minisign key with base64 first)`);
@@ -933,7 +978,7 @@ function main(argv: string[]): number {
       const pv = productVersionIn(exe);
       if (pv !== a.version) throw new Error(`${f} kalem.exe reports ProductVersion ${pv}, not ${a.version} (an update would loop)`);
       if (!exe.includes(Buffer.from(pubkey))) throw new Error(`${f} kalem.exe doesn't embed the expected pubkey`);
-      const endpoint = a.overlay ? `${TEST_ENDPOINT}/${manifestName(f)}` : f === 'ai' ? AI_ENDPOINT : PLAIN_ENDPOINT;
+      const endpoint = a.overlay ? `${TEST_ENDPOINT}/${manifestNameFor(ch, f)}` : endpointFor(ch, f);
       if (!exe.includes(Buffer.from(endpoint))) throw new Error(`${f} kalem.exe doesn't embed ${endpoint}`);
       if (!a.overlay && exe.includes(Buffer.from(TEST_IDENTIFIER))) throw new Error(`${f} kalem.exe is a test build`);
     }
@@ -953,7 +998,7 @@ function main(argv: string[]): number {
       writeFileSync(join(outStage, name), bytes);
       writeFileSync(join(outStage, `${name}.sig`), sig);
       const base = a.overlay ? TEST_ENDPOINT : a.base;
-      writeFileSync(join(outStage, manifestName(f)), manifest({ flavour: f, version: a.version, base, signature: sig, notes, pubDate }));
+      writeFileSync(join(outStage, manifestNameFor(ch, f)), manifest({ flavour: f, version: a.version, channel: ch, base, signature: sig, notes, pubDate }));
       sums.push({ name, bytes });
     }
     if (!a.overlay && !a.skipLinux) {

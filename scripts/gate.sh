@@ -1296,7 +1296,7 @@ inputs_of() {
       # the AI and app-wide strings, the AI prompts and the test-key pubs, and importing release.ts
       # (the update endpoints, job 5); the engine joins fail closed (its strings ship in the binary
       # it is compiled into), excluding src/sim/ which is never compiled into shipped binaries
-      printf '%s\n' scripts/check-noai.ts scripts/release.ts scripts/arch-version.ts scripts/build-receipt.ts src/lib/ipc/types src/lib/ai/i18n src/lib/i18n src/lib/sync/i18n src/lib/publish/i18n \
+      printf '%s\n' scripts/check-noai.ts scripts/release.ts scripts/arch-version.ts scripts/build-receipt.ts src-tauri/tauri.conf.json src/lib/ipc/types src/lib/ai/i18n src/lib/i18n src/lib/sync/i18n src/lib/publish/i18n \
         src-tauri/resources/ai src-tauri/tests/fixtures/update crates/kalem-sync-engine crates/kalem-sync-crypto crates/kalem-publish-client "$SELF" \
         ':(exclude)crates/kalem-sync-engine/src/sim' ;;
     "staging build order")

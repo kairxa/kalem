@@ -1,37 +1,27 @@
 use semver::Version;
 use serde_json::Value;
 
-const CHANNEL: &str = "alpha";
-
 #[test]
 fn the_shipped_endpoints_per_flavour() {
     let plain: Value = serde_json::from_str(include_str!("../../../tauri.conf.json")).unwrap();
     let ai: Value = serde_json::from_str(include_str!("../../../tauri.ai.conf.json")).unwrap();
+    let version = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+    let channel = if version.pre.is_empty() {
+        "stable"
+    } else {
+        "alpha"
+    };
+    let expected_plain = format!("https://updates.kalem.ink/{channel}.json");
+    let expected_ai = format!("https://updates.kalem.ink/{channel}-ai.json");
     assert_eq!(
         plain["plugins"]["updater"]["endpoints"],
-        serde_json::json!(["https://updates.kalem.ink/alpha.json"])
+        serde_json::json!([expected_plain])
     );
     assert_eq!(
         ai["plugins"]["updater"]["endpoints"],
-        serde_json::json!(["https://updates.kalem.ink/alpha-ai.json"])
+        serde_json::json!([expected_ai])
     );
     assert_eq!(plain["plugins"]["updater"]["requireSignedVersion"], true);
-    assert_eq!(CHANNEL, "alpha");
-    for (endpoints, suffix) in [
-        (
-            &plain["plugins"]["updater"]["endpoints"],
-            format!("/{CHANNEL}.json"),
-        ),
-        (
-            &ai["plugins"]["updater"]["endpoints"],
-            format!("/{CHANNEL}-ai.json"),
-        ),
-    ] {
-        assert!(
-            endpoints[0].as_str().unwrap().ends_with(&suffix),
-            "{endpoints}"
-        );
-    }
 }
 
 #[test]

@@ -33,10 +33,21 @@ function cmp(a: SemVer, b: SemVer): number {
   return 0;
 }
 
+function channelOf(version: string): 'alpha' | 'stable' {
+  return parseVersion(version)?.pre.length ? 'alpha' : 'stable';
+}
+
 export function isNewer(current: string, offered: string): boolean {
   const a = parseVersion(current);
   const b = parseVersion(offered);
   return !!a && !!b && cmp(b, a) > 0;
+}
+
+export function isEligible(current: string, offered: string): boolean {
+  const a = parseVersion(current);
+  const b = parseVersion(offered);
+  if (!a || !b || cmp(b, a) <= 0) return false;
+  return a.pre.length > 0 || b.pre.length === 0;
 }
 
 export interface GateFile { auto: boolean; note_seen: boolean; checked_at: number | null; last_found: string | null }
@@ -45,7 +56,7 @@ export function shouldRequest(f: GateFile, disabled: UpdateDisabled | null, manu
   if (disabled) return false;
   if (manual) return true;
   if (!f.auto || !f.note_seen) return false;
-  const pending = f.last_found !== null && isNewer(running, f.last_found);
+  const pending = f.last_found !== null && isEligible(running, f.last_found);
   if (f.checked_at === null || f.checked_at > now) return true;
   return now - f.checked_at >= CHECK_EVERY_MS || pending;
 }
@@ -90,7 +101,7 @@ export class MockUpdate {
   #checking: Promise<UpdateStatus> | null = null;
   #manual = false;
   emit: (status: UpdateStatus) => void = () => {};
-  endpoint = 'https://updates.kalem.ink/alpha.json';
+  endpoint: string;
   onInstalled: () => void = () => {};
 
   constructor(config: MockUpdateConfig = {}, dump?: MockUpdateDump) {
@@ -98,7 +109,8 @@ export class MockUpdate {
     this.flavour = dump?.flavour ?? config.flavour ?? 'plain';
     this.disabled = dump ? dump.disabled : config.on ? null : 'debug';
     this.file = dump?.file ?? { auto: config.auto ?? true, note_seen: config.note_seen ?? false, checked_at: config.checked_at ?? null, last_found: config.last_found ?? null, restart: config.restart ?? null };
-    if (this.flavour === 'ai') this.endpoint = 'https://updates.kalem.ink/alpha-ai.json';
+    const ch = channelOf(this.version);
+    this.endpoint = `https://updates.kalem.ink/${ch}${this.flavour === 'ai' ? '-ai' : ''}.json`;
     this.state = this.disabled ? 'disabled' : 'idle';
   }
 
@@ -109,7 +121,7 @@ export class MockUpdate {
   status(): UpdateStatus {
     return {
       version: this.version,
-      channel: parseVersion(this.version)?.pre.length ? 'alpha' : 'stable',
+      channel: channelOf(this.version),
       flavour: this.flavour,
       settings: { auto: this.file.auto, note_seen: this.file.note_seen },
       state: this.state,
@@ -175,13 +187,14 @@ export class MockUpdate {
       if (a.failure !== 'offline' && a.failure !== 'io') this.file.checked_at = now;
       this.state = 'failed';
       this.failure = a.failure;
-    } else if (a.kind === 'none' || !isNewer(this.version, a.offer.version)) {
+    } else if (a.kind === 'none' || !isEligible(this.version, a.offer.version)) {
       this.file.checked_at = now;
       this.file.last_found = null;
       this.state = 'none';
     } else {
       this.file.checked_at = now;
-      const url = a.offer.url ?? `https://dl.kalem.ink/alpha/${a.offer.version}/${this.flavour === 'ai' ? 'kalem-ai' : 'kalem'}_${a.offer.version}_x64-setup.exe`;
+      const offerCh = channelOf(a.offer.version);
+      const url = a.offer.url ?? `https://dl.kalem.ink/${offerCh}/${a.offer.version}/${this.flavour === 'ai' ? 'kalem-ai' : 'kalem'}_${a.offer.version}_x64-setup.exe`;
       if (!urlOk(url, this.endpoint)) {
         this.state = 'failed';
         this.failure = 'bad_manifest';
@@ -245,7 +258,11 @@ export class MockUpdate {
       return this.status();
     }
     this.installCount++;
-    if (this.installFailure !== 'after') this.version = to;
+    if (this.installFailure !== 'after') {
+      this.version = to;
+      const ch = channelOf(this.version);
+      this.endpoint = `https://updates.kalem.ink/${ch}${this.flavour === 'ai' ? '-ai' : ''}.json`;
+    }
     this.onInstalled();
     return this.status();
   }

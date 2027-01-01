@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { archPkgver } from './arch-version';
 import { RECEIPT_NAME, sha256Bytes } from './build-receipt';
-import { AI_ENDPOINT, ARCH_DEST, type ArchMeta, archPkgName, CHANNEL, debName, LINUX_DEST, manifest, manifestName, packagedMatchesLoose, parsePkginfo, PLAIN_ENDPOINT, productVersionIn, readArchPkginfo, type ReuseDeps, type ReuseInput, setupName, sha256sums, sign, signerEnv, verifyMinisign, verifyReusedFlavours, WIN_DEST, type Spawn } from './release';
+import { AI_ENDPOINT, ARCH_DEST, type ArchMeta, archPkgName, CHANNEL, channelFor, debName, endpointFor, LINUX_DEST, manifest, manifestName, manifestNameFor, packagedMatchesLoose, parsePkginfo, PLAIN_ENDPOINT, productVersionIn, readArchPkginfo, type ReuseDeps, type ReuseInput, setupName, sha256sums, sign, signerEnv, verifyMinisign, verifyReusedFlavours, WIN_DEST, type Spawn } from './release';
 
 const F = 'src-tauri/tests/fixtures/update';
 const pub = () => readFileSync(`${F}/test.key.pub`, 'utf8');
@@ -134,16 +134,32 @@ describe('release', () => {
     expect(setupName('ai', '1.0.0')).toBe('kalem-ai_1.0.0_x64-setup.exe');
   });
 
-  it('the one pre-release channel stays "alpha": installed apps poll it, so beta and rc publish here too', () => {
-    expect(CHANNEL).toBe('alpha');
-    expect(PLAIN_ENDPOINT).toBe('https://updates.kalem.ink/alpha.json');
-    expect(AI_ENDPOINT).toBe('https://updates.kalem.ink/alpha-ai.json');
-    expect([manifestName('plain'), manifestName('ai')]).toEqual(['alpha.json', 'alpha-ai.json']);
+  it('derives alpha for prereleases and stable for clean versions, and builds matching endpoints and manifest URLs', () => {
+    expect(channelFor('0.1.0-alpha.3')).toBe('alpha');
+    expect(channelFor('0.2.0-beta.1')).toBe('alpha');
+    expect(channelFor('0.2.0-rc.1')).toBe('alpha');
+    expect(channelFor('0.2.0')).toBe('stable');
+    expect(channelFor('0.2.0+build-1')).toBe('stable');
+    expect(endpointFor('alpha', 'plain')).toBe('https://updates.kalem.ink/alpha.json');
+    expect(endpointFor('alpha', 'ai')).toBe('https://updates.kalem.ink/alpha-ai.json');
+    expect(endpointFor('stable', 'plain')).toBe('https://updates.kalem.ink/stable.json');
+    expect(endpointFor('stable', 'ai')).toBe('https://updates.kalem.ink/stable-ai.json');
+    expect([manifestNameFor('alpha', 'plain'), manifestNameFor('alpha', 'ai')]).toEqual(['alpha.json', 'alpha-ai.json']);
+    expect([manifestNameFor('stable', 'plain'), manifestNameFor('stable', 'ai')]).toEqual(['stable.json', 'stable-ai.json']);
+    const repoVer = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).version as string;
+    expect(CHANNEL).toBe(channelFor(repoVer));
+    expect(PLAIN_ENDPOINT).toBe(endpointFor(CHANNEL, 'plain'));
+    expect(AI_ENDPOINT).toBe(endpointFor(CHANNEL, 'ai'));
+    expect([manifestName('plain'), manifestName('ai')]).toEqual([manifestNameFor(CHANNEL, 'plain'), manifestNameFor(CHANNEL, 'ai')]);
     for (const version of ['0.1.0-alpha.3', '0.1.0-beta.1', '0.1.0-rc.1']) {
       const body = JSON.parse(manifest({ flavour: 'plain', version, base: 'https://dl.kalem.ink', signature: 'SIG', notes: 'n', pubDate: '2026-10-27T00:00:00Z' })) as { platforms: Record<string, { url: string }> };
       const url = body.platforms['windows-x86_64-nsis'].url;
       expect(url, version).toBe(`https://dl.kalem.ink/alpha/${version}/kalem_${version}_x64-setup.exe`);
     }
+    const stableBody = JSON.parse(manifest({ flavour: 'plain', version: '0.2.0', base: 'https://dl.kalem.ink', signature: 'SIG', notes: 'n', pubDate: '2027-01-03T00:00:00Z' })) as { platforms: Record<string, { url: string }> };
+    expect(stableBody.platforms['windows-x86_64-nsis'].url).toBe('https://dl.kalem.ink/stable/0.2.0/kalem_0.2.0_x64-setup.exe');
+    const bridgedBody = JSON.parse(manifest({ flavour: 'plain', version: '0.2.0', channel: 'alpha', base: 'https://dl.kalem.ink', signature: 'SIG', notes: 'n', pubDate: '2027-01-03T00:00:00Z' })) as { platforms: Record<string, { url: string }> };
+    expect(bridgedBody.platforms['windows-x86_64-nsis'].url).toBe('https://dl.kalem.ink/alpha/0.2.0/kalem_0.2.0_x64-setup.exe');
   });
 
   it('writes SHA256SUMS in sha256sum format, sorted', () => {
@@ -222,6 +238,8 @@ describe('release', () => {
 
 describe('--reuse-flavours', () => {
   const V = '0.1.0-alpha.6';
+  const V_PLAIN_EP = endpointFor(channelFor(V), 'plain');
+  const V_AI_EP = endpointFor(channelFor(V), 'ai');
   const SRC_HASH = 'a'.repeat(64);
   const REAL = readFileSync('src-tauri/tauri.conf.json', 'utf8').match(/"pubkey": "([^"]+)"/)?.[1] ?? '';
   const TEST_PUBS = [readFileSync(`${F}/test.key.pub`, 'utf8'), readFileSync(`${F}/foreign.key.pub`, 'utf8')];
@@ -241,19 +259,19 @@ describe('--reuse-flavours', () => {
   }
 
   function goodWorld() {
-    const plainWinExe = winApp(PLAIN_ENDPOINT);
+    const plainWinExe = winApp(V_PLAIN_EP);
     const plainWinSetup = winSetup(V);
-    const aiWinExe = winApp(AI_ENDPOINT);
+    const aiWinExe = winApp(V_AI_EP);
     const aiWinMcp = Buffer.from('MZ mcp');
     const aiWinSetup = winSetup(V);
-    const plainLinBin = linApp(PLAIN_ENDPOINT);
+    const plainLinBin = linApp(V_PLAIN_EP);
     const plainLinDeb = Buffer.from('!<arch>\n plain');
-    const aiLinBin = linApp(AI_ENDPOINT);
+    const aiLinBin = linApp(V_AI_EP);
     const aiLinMcp = Buffer.from('ELF mcp');
     const aiLinDeb = Buffer.from('!<arch>\n ai');
-    const plainArchBin = linApp(PLAIN_ENDPOINT);
+    const plainArchBin = linApp(V_PLAIN_EP);
     const plainArchPkg = Buffer.concat([Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), Buffer.from('arch-plain')]);
-    const aiArchBin = linApp(AI_ENDPOINT);
+    const aiArchBin = linApp(V_AI_EP);
     const aiArchMcp = Buffer.from('ELF mcp arch');
     const aiArchPkg = Buffer.concat([Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), Buffer.from('arch-ai')]);
 
@@ -443,7 +461,7 @@ describe('--reuse-flavours', () => {
 
   it('fails closed when NSIS or .deb packaged payload differs from the verified loose binary', () => {
     const badNsis = goodWorld();
-    badNsis.nsisPayloads.set(w('plain', setupName('plain', V)), [patchBundle(winApp(PLAIN_ENDPOINT, '0.1.0-alpha.5'), 'NSS')]);
+    badNsis.nsisPayloads.set(w('plain', setupName('plain', V)), [patchBundle(winApp(V_PLAIN_EP, '0.1.0-alpha.5'), 'NSS')]);
     const a = setup(badNsis);
     expect(() => verifyReusedFlavours(a.input, a.deps)).toThrow(/packaged kalem\.exe does not match/);
 
@@ -453,12 +471,12 @@ describe('--reuse-flavours', () => {
     expect(() => verifyReusedFlavours(b.input, b.deps)).toThrow(/packaged kalem-mcp\.exe does not match/);
 
     const badDeb = goodWorld();
-    badDeb.debPayloads.set(l('plain', debName('plain', V)), [Buffer.from(`ELF BUNDLE_TYPE_VAR_DEB ${REAL} ${AI_ENDPOINT}`)]);
+    badDeb.debPayloads.set(l('plain', debName('plain', V)), [Buffer.from(`ELF BUNDLE_TYPE_VAR_DEB ${REAL} ${V_AI_EP}`)]);
     const c = setup(badDeb);
     expect(() => verifyReusedFlavours(c.input, c.deps)).toThrow(/packaged kalem does not match/);
 
     const badArch = goodWorld();
-    badArch.archPayloads.set(ar('plain', archPkgName('plain', V)), [Buffer.from(`ELF BUNDLE_TYPE_VAR_UNK ${REAL} ${AI_ENDPOINT}`)]);
+    badArch.archPayloads.set(ar('plain', archPkgName('plain', V)), [Buffer.from(`ELF BUNDLE_TYPE_VAR_UNK ${REAL} ${V_AI_EP}`)]);
     const d = setup(badArch);
     expect(() => verifyReusedFlavours(d.input, d.deps)).toThrow(/packaged kalem does not match/);
     expect(packagedMatchesLoose(Buffer.from('ELF BUNDLE_TYPE_VAR_UNK'), Buffer.from('ELF BUNDLE_TYPE_VAR_DEB'), 'arch')).toBe(false);
@@ -477,7 +495,7 @@ describe('--reuse-flavours', () => {
   it('fails closed on a wrong ProductVersion in an exe or setup', () => {
     for (const path of [w('ai', 'kalem.exe'), w('plain', setupName('plain', V))]) {
       const world = goodWorld();
-      const bad = makePe(vsResource('0.1.0-alpha.5'), Buffer.from(` BUNDLE_TYPE_VAR_UNK ${REAL} ${AI_ENDPOINT} ${PLAIN_ENDPOINT}`));
+      const bad = makePe(vsResource('0.1.0-alpha.5'), Buffer.from(` BUNDLE_TYPE_VAR_UNK ${REAL} ${V_AI_EP} ${V_PLAIN_EP}`));
       world.files.set(path, bad);
       rebuildReceipts(world.files);
       const { deps, input } = setup(world);
@@ -557,7 +575,7 @@ describe('--reuse-flavours', () => {
 
   it('fails closed without the real pubkey, with a test pubkey, or with wrong/staging endpoints', () => {
     const noPub = goodWorld();
-    const badExe = makePe(vsResource(V), Buffer.from(` BUNDLE_TYPE_VAR_UNK ${TEST_PUBS[0].trim()} ${PLAIN_ENDPOINT}`));
+    const badExe = makePe(vsResource(V), Buffer.from(` BUNDLE_TYPE_VAR_UNK ${TEST_PUBS[0].trim()} ${V_PLAIN_EP}`));
     noPub.files.set(w('plain', 'kalem.exe'), badExe);
     noPub.nsisPayloads.set(w('plain', setupName('plain', V)), [patchBundle(badExe, 'NSS')]);
     rebuildReceipts(noPub.files);
@@ -565,12 +583,20 @@ describe('--reuse-flavours', () => {
     expect(() => verifyReusedFlavours(a.input, a.deps)).toThrow("kalem.exe doesn't embed the real updater pubkey");
 
     const swapped = goodWorld();
-    const badAi = winApp(PLAIN_ENDPOINT);
+    const badAi = winApp(V_PLAIN_EP);
     swapped.files.set(w('ai', 'kalem.exe'), badAi);
     swapped.nsisPayloads.set(w('ai', setupName('ai', V)), [patchBundle(badAi, 'NSS'), swapped.files.get(w('ai', 'kalem-mcp.exe'))!]);
     rebuildReceipts(swapped.files);
     const b = setup(swapped);
-    expect(() => verifyReusedFlavours(b.input, b.deps)).toThrow(`doesn't embed the updater endpoint ${AI_ENDPOINT}`);
+    expect(() => verifyReusedFlavours(b.input, b.deps)).toThrow(`doesn't embed the updater endpoint ${V_AI_EP}`);
+
+    const wrongChannel = goodWorld();
+    const crossExe = makePe(vsResource(V), Buffer.from(` BUNDLE_TYPE_VAR_UNK ${REAL} ${V_PLAIN_EP} https://updates.kalem.ink/stable.json`));
+    wrongChannel.files.set(w('plain', 'kalem.exe'), crossExe);
+    wrongChannel.nsisPayloads.set(w('plain', setupName('plain', V)), [patchBundle(crossExe, 'NSS')]);
+    rebuildReceipts(wrongChannel.files);
+    const wc = setup(wrongChannel);
+    expect(() => verifyReusedFlavours(wc.input, wc.deps)).toThrow(/wrong-channel endpoint/);
 
     const staging = goodWorld();
     const badMcp = Buffer.concat([Buffer.from('ELF mcp '), Buffer.from('KALEM_SYNC_' + 'STAGING_BUILD_V1')]);

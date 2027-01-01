@@ -111,6 +111,10 @@
     if (await project.openGuide(getLocale())) void update.markNoteSeen();
   }
 
+  async function restoreBackup() {
+    if ((await project.importBackup()) === 'restored') void update.markNoteSeen();
+  }
+
   const when = (iso: string) => {
     const d = new Date(iso);
     return Number.isNaN(d.getTime()) ? '' : formatDate(d);
@@ -200,14 +204,14 @@
       <div class="secondaries" role="group" aria-labelledby="welcome-existing-label">
         <button class="secondary" data-testid="welcome-open" onclick={openProject} disabled={project.busy}>{t('welcome.open')}</button>
         <button class="secondary" data-testid="welcome-import" onclick={() => (ui.importOpen = true)} disabled={project.busy}>{t('import.open')}</button>
-        <button class="secondary" data-testid="welcome-backup-restore" onclick={() => void project.importBackup()} disabled={project.busy}>{t('backup.restore')}</button>
+        <button class="secondary" data-testid="welcome-backup-restore" onclick={restoreBackup} disabled={project.busy}>{t('backup.restore')}</button>
       </div>
     </div>
   {:else}
     <div class="existing">
       <span id="welcome-existing-label" class="label-caps">{t('welcome.existingLabel')}</span>
       <div class="secondaries" role="group" aria-labelledby="welcome-existing-label">
-        <button class="secondary" data-testid="welcome-backup-restore" onclick={() => void project.importBackup()} disabled={project.busy}>{t('backup.restore')}</button>
+        <button class="secondary" data-testid="welcome-backup-restore" onclick={restoreBackup} disabled={project.busy}>{t('backup.restore')}</button>
       </div>
     </div>
   {/if}

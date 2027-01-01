@@ -428,11 +428,106 @@ test.describe('#20 the alpha note, Indonesian', () => {
   });
 });
 
-test.describe('#20 never at a stable version', () => {
-  test.use({ mockConfig: { update: { on: true, version: '0.1.0' } } });
-  test('no note at 0.1.0', async ({ page }) => {
-    await gotoWelcome(page);
-    await expect(page.locator(UPD.note)).toHaveCount(0);
+test.describe('#20 stable update notice when updates are enabled, absent when disabled', () => {
+  test.describe('disabled at stable', () => {
+    test.use({ mockConfig: { update: { version: '0.2.0' } } });
+    test('no note when updates are off in a stable copy', async ({ page }) => {
+      await gotoWelcome(page);
+      await expect(page.locator(UPD.note)).toHaveCount(0);
+    });
+  });
+
+  test.describe('enabled at stable', () => {
+    test.use({ mockConfig: { update: { on: true, version: '0.2.0' } } });
+    test('shows calm update notice with checkbox, Got it marks it seen and stays gone', async ({ page }) => {
+      await gotoWelcome(page);
+      const note = page.locator(UPD.note);
+      await expect(note).toBeVisible();
+      await expect(page.locator('[data-testid="alpha-note-title"]')).toHaveText('Automatic updates');
+      await expect(page.locator('[data-testid="alpha-note-body"]')).toContainText('updates.kalem.ink');
+      await expect(page.locator(UPD.noteAuto)).toBeChecked();
+      await page.locator(UPD.noteAuto).uncheck();
+      await expect.poll(async () => (await ipcCalls(page, 'update_settings_set')).map((c) => c.args)).toContainEqual({ patch: { auto: false } });
+      await page.locator(UPD.noteOk).click();
+      await expect(note).toHaveCount(0);
+      await page.reload();
+      await expect(ui(page).welcome).toBeVisible();
+      await expect(note).toHaveCount(0);
+    });
+
+    test('restoring a backup from Welcome marks the stable update notice seen', async ({ page }) => {
+      await gotoWelcome(page);
+      await expect(page.locator(UPD.note)).toBeVisible();
+      await page.getByTestId('welcome-backup-restore').click();
+      await expect(ui(page).tree).toBeVisible();
+      await expect.poll(async () => (await ipcCalls(page, 'update_settings_set')).map((c) => c.args)).toContainEqual({ patch: { note_seen: true } });
+    });
+
+    test('importing a project from Welcome marks the stable update notice seen', async ({ page }) => {
+      const u = await gotoWelcome(page);
+      await expect(page.locator(UPD.note)).toBeVisible();
+      await page.getByTestId('welcome-import').click();
+      await expect(u.import.sheet).toBeVisible();
+      await mock.dialog(page, '/mock/sources/Bintang.scriv');
+      await u.import.choose.click();
+      await mock.dialog(page, '/home/me/Novels');
+      await u.import.run.click();
+      await expect(ui(page).tree).toBeVisible();
+      await expect.poll(async () => (await ipcCalls(page, 'update_settings_set')).map((c) => c.args)).toContainEqual({ patch: { note_seen: true } });
+    });
+
+    test('opening a book from Welcome Series and from Series Modal marks the stable update notice seen', async ({ page }) => {
+      await gotoWelcome(page);
+      const root = await page.evaluate(() => (window.__kalemMock!.backend as unknown as { recents: { path: string }[] }).recents[0].path);
+      await page.evaluate(async (bookPath) => {
+        const created = await window.__TAURI_INTERNALS__.invoke('series_create', { expectedInstance: null, title: 'Harbour Cycle', includeOpenBook: false, bookNumber: null }) as { series: { id: string } };
+        await window.__TAURI_INTERNALS__.invoke('series_link_book', { expectedInstance: null, seriesId: created.series.id, bookPath, bookNumber: '1' });
+      }, root);
+      await page.reload();
+      await expect(page.locator(UPD.note)).toBeVisible();
+      await page.getByTestId('welcome-series-book').first().click();
+      await expect(ui(page).tree).toBeVisible();
+      await expect.poll(async () => (await ipcCalls(page, 'update_settings_set')).map((c) => c.args)).toContainEqual({ patch: { note_seen: true } });
+
+      await page.evaluate(async () => {
+        await window.__TAURI_INTERNALS__.invoke('update_settings_set', { patch: { note_seen: false } });
+        await window.__TAURI_INTERNALS__.invoke('project_close', {});
+      });
+      await page.reload();
+      await expect(page.locator(UPD.note)).toBeVisible();
+      await page.getByTestId('welcome-series-manage').click();
+      await expect(page.getByTestId('series-modal')).toBeVisible();
+      await page.getByTestId('series-book-row').first().getByRole('button', { name: /Open/ }).click();
+      await expect(ui(page).tree).toBeVisible();
+      await expect.poll(async () => (await ipcCalls(page, 'update_settings_set')).map((c) => c.args)).toContainEqual({ patch: { note_seen: true } });
+    });
+  });
+
+  test.describe('enabled at stable, Indonesian', () => {
+    test.use({ mockConfig: { update: { on: true, version: '0.2.0' }, settings: { locale: 'id' } } });
+    test('"Pembaruan otomatis", "Oke"', async ({ page }) => {
+      await gotoWelcome(page);
+      await expect(page.locator('[data-testid="alpha-note-title"]')).toHaveText('Pembaruan otomatis');
+      await expect(page.locator(UPD.noteOk)).toHaveText('Oke');
+    });
+  });
+
+  test.describe('stable build channel eligibility', () => {
+    test.use({ mockConfig: { update: { on: true, version: '0.2.0', note_seen: true } } });
+    test('no Alpha pill, Stable in About, ignores prerelease offers, accepts stable upgrades', async ({ page }) => {
+      await openSample(page);
+      await expect(page.locator(UPD.pill)).toHaveCount(0);
+      await openSettings(page);
+      await expect(page.locator(UPD.aboutVersion)).toContainText('Kalem 0.2.0');
+      await expect(page.locator(UPD.aboutAlpha)).toHaveCount(0);
+      await expect(page.locator(UPD.aboutEdition)).toHaveText('Stable');
+      await upd.offer(page, { version: '0.3.0-beta.1', notes: 'Beta only' });
+      await page.locator(UPD.check).click();
+      await expect(page.locator(UPD.status)).toHaveText('Kalem is up to date.');
+      await upd.offer(page, { version: '0.2.1', notes: 'Stable patch' });
+      await page.locator(UPD.check).click();
+      await expect(page.locator(UPD.status)).toHaveText('Kalem 0.2.1 is ready to install.');
+    });
   });
 });
 

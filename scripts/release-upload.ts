@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises';
 
 import { androidVersionCode } from './android-version';
 import { RECEIPT_NAME, sourceSha256, verifyReceiptBytes } from './build-receipt';
-import { AI_ENDPOINT, archPkgName, CHANNEL, debName, manifestName, PLAIN_ENDPOINT, setupName, verifyMinisign, WIN_DEST } from './release';
+import { archPkgName, type Channel, channelFor, debName, endpointFor, type Flavour, manifestNameFor, setupName, verifyMinisign, WIN_DEST } from './release';
 
 const BASE = 'https://dl.kalem.ink';
 const STAGING_HOST = ['sync-staging', 'kalem.ink'].join('.');
@@ -23,11 +23,6 @@ const TEST_MARKERS = [
   STUDIO_STAGING_HOST,
   CONNECT_STAGING_HOST,
 ];
-const MANIFESTS = [manifestName('plain'), manifestName('ai')];
-const MANIFEST_ENDPOINTS: Record<string, string> = {
-  [manifestName('plain')]: PLAIN_ENDPOINT,
-  [manifestName('ai')]: AI_ENDPOINT,
-};
 const MANIFEST_PLATFORM_KEYS = ['windows-x86_64', 'windows-x86_64-nsis'];
 const STUBS = ['kalem-installer.exe', 'kalem-ai-installer.exe'] as const;
 const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
@@ -35,6 +30,30 @@ const ZIP_EOCD = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
 const ZIP_CDH = Buffer.from([0x50, 0x4b, 0x01, 0x02]);
 const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
 const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?$/;
+
+function channelManifests(channel: Channel): [string, string] {
+  return [manifestNameFor(channel, 'plain'), manifestNameFor(channel, 'ai')];
+}
+
+function channelEndpoints(channel: Channel): Record<string, string> {
+  return {
+    [manifestNameFor(channel, 'plain')]: endpointFor(channel, 'plain'),
+    [manifestNameFor(channel, 'ai')]: endpointFor(channel, 'ai'),
+  };
+}
+
+export interface PlanOptions {
+  bridgeAlpha?: boolean;
+  bridgeDir?: string;
+}
+
+export interface ParsedArgs {
+  dir: string;
+  go: boolean;
+  allowDowngrade: boolean;
+  noAlphaBridge: boolean;
+  stubReceiptPath: string;
+}
 
 export interface Step {
   kind: 'put' | 'verify' | 'put-manifest' | 'put-root' | 'verify-mutable';
@@ -257,12 +276,12 @@ function assertValidApkZip(bytes: Buffer, name: string): void {
   if (!hasManifest) throw new Error(`${name} is missing AndroidManifest.xml`);
 }
 
-function allowedArtifactNames(version: string): Set<string> {
+function allowedArtifactNames(version: string, channel: Channel): Set<string> {
   return new Set([
     'NOTES.md',
     'RELEASE.txt',
     'SHA256SUMS',
-    ...MANIFESTS,
+    ...channelManifests(channel),
     setupName('plain', version),
     `${setupName('plain', version)}.sig`,
     setupName('ai', version),
@@ -283,6 +302,7 @@ function isBinaryArtifact(name: string): boolean {
 export function check(dir: string, realPubkey: string, testPubkeys: string[], hooks?: CheckHooks): string {
   const version = basename(dir);
   if (!SEMVER_RE.test(version)) throw new Error(`release folder name is not valid semver: ${version}`);
+  const channel = channelFor(version);
   const rel = readFileSync(join(dir, 'RELEASE.txt'), 'utf8');
   if (!/^clean true$/m.test(rel)) throw new Error('RELEASE.txt: not built from a clean commit');
   if (!/^overlay none$/m.test(rel)) throw new Error('RELEASE.txt: a test overlay build');
@@ -292,7 +312,7 @@ export function check(dir: string, realPubkey: string, testPubkeys: string[], ho
   if (trimmedTests.includes(trimmedPubkey)) throw new Error('the "real" pubkey is a test key');
 
   const entries = readdirSync(dir);
-  const allowed = allowedArtifactNames(version);
+  const allowed = allowedArtifactNames(version, channel);
   for (const name of entries) {
     if (!allowed.has(name)) {
       throw new Error(`unexpected file in release folder: ${name}`);
@@ -348,10 +368,10 @@ export function check(dir: string, realPubkey: string, testPubkeys: string[], ho
       }
       const isAi = name === 'kalem-ai-installer.exe';
       const required = isAi
-        ? ['https://updates.kalem.ink/stable-ai.json', AI_ENDPOINT, BASE, trimmedPubkey]
-        : ['https://updates.kalem.ink/stable.json', PLAIN_ENDPOINT, BASE, trimmedPubkey];
+        ? ['https://updates.kalem.ink/stable-ai.json', 'https://updates.kalem.ink/alpha-ai.json', BASE, trimmedPubkey]
+        : ['https://updates.kalem.ink/stable.json', 'https://updates.kalem.ink/alpha.json', BASE, trimmedPubkey];
       const forbidden = isAi
-        ? ['https://updates.kalem.ink/stable.json', PLAIN_ENDPOINT, '/stable.json', '/alpha.json']
+        ? ['https://updates.kalem.ink/stable.json', 'https://updates.kalem.ink/alpha.json', '/stable.json', '/alpha.json']
         : ['stable-ai.json', 'alpha-ai.json', 'kalem-ai_', 'kalem-ai-installer', 'Kalem AI'];
       for (const needle of required) {
         if (!containsNeedle(bytes, needle)) throw new Error(`${name} is missing required string ${needle}`);
@@ -376,7 +396,7 @@ export function check(dir: string, realPubkey: string, testPubkeys: string[], ho
     const v = verifyMinisign(trimmedPubkey, readFileSync(join(dir, `${name}.sig`), 'utf8'), bytes);
     if (!v.ok) throw new Error(`${name}.sig doesn't verify against the real pubkey (${v.why})`);
     if (v.trusted.version !== version || v.trusted.file !== name) throw new Error(`${name}.sig is bound to ${v.trusted.file} ${v.trusted.version}`);
-    const mName = manifestName(flavour);
+    const mName = manifestNameFor(channel, flavour);
     const rawManifest = readFileSync(join(dir, mName), 'utf8');
     assertNoDuplicateJsonKeys(rawManifest, mName);
     const m = JSON.parse(rawManifest);
@@ -389,28 +409,97 @@ export function check(dir: string, realPubkey: string, testPubkeys: string[], ho
       throw new Error(`${flavour} manifest platforms must be ${MANIFEST_PLATFORM_KEYS.join(', ')} (got ${keys.join(', ') || 'none'})`);
     }
     for (const p of Object.values(m.platforms) as { url: string; signature: string }[]) {
-      if (p.url !== `${BASE}/${CHANNEL}/${version}/${name}`) throw new Error(`${flavour} manifest url ${p.url}`);
+      if (p.url !== `${BASE}/${channel}/${version}/${name}`) throw new Error(`${flavour} manifest url ${p.url}`);
       if (p.signature.trim() !== readFileSync(join(dir, `${name}.sig`), 'utf8').trim()) throw new Error(`${flavour} manifest signature isn't the .sig`);
     }
   }
   return version;
 }
 
-export function plan(dir: string, version: string): Step[] {
-  const files = readdirSync(dir).filter((f) => !MANIFESTS.includes(f)).sort();
+export function deriveBridgeManifest(stableRaw: string, version: string, flavour: Flavour): string {
+  if (channelFor(version) !== 'stable') {
+    throw new Error(`alpha bridge applies to stable releases only (got ${version})`);
+  }
+  assertNoDuplicateJsonKeys(stableRaw, manifestNameFor('stable', flavour));
+  const m = JSON.parse(stableRaw) as {
+    version: string;
+    notes: string;
+    pub_date: string;
+    platforms: Record<string, { signature: string; url: string }>;
+  };
+  if (m.version !== version) throw new Error(`bridge manifest version mismatch: ${m.version} !== ${version}`);
+  const setup = setupName(flavour, version);
+  const stableUrl = `${BASE}/stable/${version}/${setup}`;
+  const alphaUrl = `${BASE}/alpha/${version}/${setup}`;
+  const platforms: Record<string, { signature: string; url: string }> = {};
+  for (const [k, entry] of Object.entries(m.platforms)) {
+    if (entry.url !== stableUrl) throw new Error(`unexpected stable manifest url ${entry.url}`);
+    platforms[k] = { signature: entry.signature, url: alphaUrl };
+  }
+  return `${JSON.stringify({ version: m.version, notes: m.notes, pub_date: m.pub_date, platforms }, null, 2)}\n`;
+}
+
+export function prepareAlphaBridge(snapDir: string, bridgeDir: string, version: string): Record<string, Buffer> {
+  mkdirSync(bridgeDir, { recursive: true });
+  const out: Record<string, Buffer> = {};
+  for (const flavour of ['plain', 'ai'] as const) {
+    const stableRaw = readFileSync(join(snapDir, manifestNameFor('stable', flavour)), 'utf8');
+    const alphaRaw = deriveBridgeManifest(stableRaw, version, flavour);
+    const alphaName = manifestNameFor('alpha', flavour);
+    const bytes = Buffer.from(alphaRaw, 'utf8');
+    writeFileSync(join(bridgeDir, alphaName), bytes);
+    out[alphaName] = bytes;
+  }
+  return out;
+}
+
+export function plan(dir: string, version: string, opts?: PlanOptions): Step[] {
+  const channel = channelFor(version);
+  const manifests = channelManifests(channel);
+  const endpoints = channelEndpoints(channel);
+  const bridge = opts?.bridgeAlpha ?? (channel === 'stable');
+  if (bridge && channel !== 'stable') {
+    throw new Error(`alpha bridge applies to stable releases only (got ${version})`);
+  }
+  const files = readdirSync(dir).filter((f) => !manifests.includes(f)).sort();
+  const bridgeFiles = bridge
+    ? [
+        setupName('plain', version),
+        `${setupName('plain', version)}.sig`,
+        setupName('ai', version),
+        `${setupName('ai', version)}.sig`,
+      ]
+    : [];
   const steps: Step[] = [];
   for (const f of files) {
     steps.push({
       kind: 'put',
       file: join(dir, f),
-      key: `${CHANNEL}/${version}/${f}`,
+      key: `${channel}/${version}/${f}`,
       headers: { 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Type': contentType(f) },
     });
   }
-  for (const f of files) steps.push({ kind: 'verify', file: join(dir, f), key: `${BASE}/${CHANNEL}/${version}/${f}`, headers: {} });
-  for (const f of MANIFESTS) {
+  for (const f of bridgeFiles) {
+    steps.push({
+      kind: 'put',
+      file: join(dir, f),
+      key: `alpha/${version}/${f}`,
+      headers: { 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Type': contentType(f) },
+    });
+  }
+  for (const f of files) steps.push({ kind: 'verify', file: join(dir, f), key: `${BASE}/${channel}/${version}/${f}`, headers: {} });
+  for (const f of bridgeFiles) steps.push({ kind: 'verify', file: join(dir, f), key: `${BASE}/alpha/${version}/${f}`, headers: {} });
+  for (const f of manifests) {
     steps.push({ kind: 'put-manifest', file: join(dir, f), key: f, headers: { 'Cache-Control': 'no-cache', 'Content-Type': 'application/json' } });
-    steps.push({ kind: 'verify-mutable', file: join(dir, f), key: MANIFEST_ENDPOINTS[f], headers: {} });
+    steps.push({ kind: 'verify-mutable', file: join(dir, f), key: endpoints[f], headers: {} });
+  }
+  if (bridge) {
+    const bridgeDir = opts?.bridgeDir ?? dir;
+    const alphaEndpoints = channelEndpoints('alpha');
+    for (const f of channelManifests('alpha')) {
+      steps.push({ kind: 'put-manifest', file: join(bridgeDir, f), key: f, headers: { 'Cache-Control': 'no-cache', 'Content-Type': 'application/json' } });
+      steps.push({ kind: 'verify-mutable', file: join(bridgeDir, f), key: alphaEndpoints[f], headers: {} });
+    }
   }
   const stubs = STUBS.filter((s) => files.includes(s));
   for (const s of stubs) {
@@ -422,7 +511,7 @@ export function plan(dir: string, version: string): Step[] {
 
 export function rcloneCopyArgs(step: Step, bucket: string): string[] {
   const headerArgs = Object.entries(step.headers).flatMap(([k, v]) => ['--header-upload', `${k}: ${v}`]);
-  const extra = step.kind === 'put' ? ['--immutable'] : ['--no-check-dest', '--s3-no-head'];
+  const extra = step.kind === 'put' ? ['--immutable', '--checksum'] : ['--no-check-dest', '--s3-no-head'];
   return ['copyto', step.file, `R2:${bucket}/${step.key}`, ...headerArgs, ...extra];
 }
 
@@ -530,16 +619,20 @@ export interface LiveManifestResponse {
   body: Buffer;
 }
 
+const defaultManifestFetcher = async (url: string): Promise<LiveManifestResponse> => {
+  const res = await fetch(url, { cache: 'no-store', redirect: 'error' });
+  return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
+};
+
 export async function assertMonotonicLiveChannel(
   version: string,
   localManifests: Record<string, Buffer>,
   allowDowngrade: boolean,
-  fetcher: (url: string) => Promise<LiveManifestResponse> = async (url) => {
-    const res = await fetch(url, { cache: 'no-store', redirect: 'error' });
-    return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
-  },
+  fetcher: (url: string) => Promise<LiveManifestResponse> = defaultManifestFetcher,
+  channel: Channel = channelFor(version),
 ): Promise<void> {
-  for (const [mName, endpoint] of Object.entries(MANIFEST_ENDPOINTS)) {
+  const endpoints = channelEndpoints(channel);
+  for (const [mName, endpoint] of Object.entries(endpoints)) {
     const res = await fetcher(endpoint);
     if (res.status === 404) continue;
     if (res.status !== 200) throw new Error(`could not read live manifest ${endpoint} (HTTP ${res.status})`);
@@ -562,6 +655,49 @@ export async function assertMonotonicLiveChannel(
       }
     }
   }
+}
+
+export async function shouldBridgeAlpha(
+  version: string,
+  bridgeManifests: Record<string, Buffer>,
+  allowDowngrade: boolean,
+  fetcher: (url: string) => Promise<LiveManifestResponse> = defaultManifestFetcher,
+): Promise<boolean> {
+  if (channelFor(version) !== 'stable') return false;
+  const endpoints = channelEndpoints('alpha');
+  const states: ('ahead' | 'ready')[] = [];
+  for (const [mName, endpoint] of Object.entries(endpoints)) {
+    const res = await fetcher(endpoint);
+    if (res.status === 404) {
+      states.push('ready');
+      continue;
+    }
+    if (res.status !== 200) throw new Error(`could not read live manifest ${endpoint} (HTTP ${res.status})`);
+    const raw = res.body.toString('utf8');
+    assertNoDuplicateJsonKeys(raw, endpoint);
+    const live = JSON.parse(raw) as { version?: unknown };
+    if (typeof live.version !== 'string' || !SEMVER_RE.test(live.version)) {
+      throw new Error(`live manifest ${endpoint} has invalid or missing version`);
+    }
+    const cmp = compareSemver(version, live.version);
+    if (cmp < 0) {
+      states.push('ahead');
+    } else if (cmp === 0) {
+      const localBytes = bridgeManifests[mName];
+      const liveHash = createHash('sha256').update(res.body).digest('hex');
+      const localHash = localBytes ? createHash('sha256').update(localBytes).digest('hex') : '';
+      if (liveHash !== localHash && !allowDowngrade) {
+        throw new Error(`live ${endpoint} is already at ${live.version} with different content; pass --allow-downgrade to override`);
+      }
+      states.push('ready');
+    } else {
+      states.push('ready');
+    }
+  }
+  const aheadCount = states.filter((s) => s === 'ahead').length;
+  if (aheadCount === 0) return true;
+  if (aheadCount === states.length) return false;
+  throw new Error(`live alpha manifests are inconsistent relative to ${version} (one ahead, one not); inspect live alpha.json and alpha-ai.json`);
 }
 
 function isPidAlive(pid: number): boolean {
@@ -638,32 +774,42 @@ function snapshotReleaseDir(dir: string): { root: string; snap: string } {
   }
 }
 
-function parseStubReceiptArg(argv: string[]): string {
-  const idx = argv.indexOf('--stub-receipt');
-  if (idx >= 0) {
-    const val = argv[idx + 1];
-    if (!val || val.startsWith('--')) throw new Error('--stub-receipt requires a path');
-    return val;
+export function parseArgs(argv: string[]): ParsedArgs {
+  let dir = '';
+  let go = false;
+  let allowDowngrade = false;
+  let noAlphaBridge = false;
+  let stubReceiptPath = join(WIN_DEST, 'stub', RECEIPT_NAME);
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--go') {
+      go = true;
+    } else if (a === '--allow-downgrade') {
+      allowDowngrade = true;
+    } else if (a === '--no-alpha-bridge') {
+      noAlphaBridge = true;
+    } else if (a === '--stub-receipt') {
+      const val = argv[++i];
+      if (!val || val.startsWith('--')) throw new Error('--stub-receipt requires a path');
+      stubReceiptPath = val;
+    } else if (a.startsWith('--stub-receipt=')) {
+      const val = a.slice('--stub-receipt='.length);
+      if (!val) throw new Error('--stub-receipt requires a path');
+      stubReceiptPath = val;
+    } else if (a.startsWith('--')) {
+      throw new Error(`unknown argument: ${a}`);
+    } else if (!dir) {
+      dir = a;
+    } else {
+      throw new Error(`unexpected argument: ${a}`);
+    }
   }
-  const eq = argv.find((a) => a.startsWith('--stub-receipt='));
-  if (eq) return eq.slice('--stub-receipt='.length);
-  return join(WIN_DEST, 'stub', RECEIPT_NAME);
+  return { dir, go, allowDowngrade, noAlphaBridge, stubReceiptPath };
 }
 
 async function main(argv: string[]): Promise<number> {
-  let dir = '';
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === '--stub-receipt') {
-      i++;
-      continue;
-    }
-    if (!a.startsWith('--') && !dir) dir = a;
-  }
+  const { dir, go, allowDowngrade, noAlphaBridge, stubReceiptPath } = parseArgs(argv);
   if (!dir || !existsSync(dir)) throw new Error('give the release folder (<out>/<version>)');
-  const go = argv.includes('--go');
-  const allowDowngrade = argv.includes('--allow-downgrade');
-  const stubReceiptPath = parseStubReceiptArg(argv);
   const real = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).plugins.updater.pubkey as string;
   const tests = ['test', 'foreign'].map((k) => readFileSync(`src-tauri/tests/fixtures/update/${k}.key.pub`, 'utf8').trim());
   const { root: snapRoot, snap } = snapshotReleaseDir(dir);
@@ -672,14 +818,25 @@ async function main(argv: string[]): Promise<number> {
       verifyStubs: (d, v) => verifyStubsWithScriptAndReceipt(d, v, stubReceiptPath),
       verifyApk: verifyApkWithTools,
     });
-    const steps = plan(snap, version);
-    for (const s of steps) console.log(`${s.kind.padEnd(14)} ${s.key}${Object.keys(s.headers).length ? `  (${Object.entries(s.headers).map(([k, v]) => `${k}: ${v}`).join('; ')})` : ''}`);
+    const channel = channelFor(version);
+    const manifests = channelManifests(channel);
+    const localManifests = Object.fromEntries(manifests.map((m) => [m, readFileSync(join(snap, m))]));
+    const bridgeDir = join(snapRoot, 'bridge');
+    let bridgeAlpha = channel === 'stable' && !noAlphaBridge;
+    const bridgeManifests = bridgeAlpha ? prepareAlphaBridge(snap, bridgeDir, version) : {};
     if (!go) {
-      console.log(`dry run: ${steps.length} steps for ${version}; nothing was sent (add --go, with the user's go-ahead)`);
+      const steps = plan(snap, version, { bridgeAlpha, bridgeDir });
+      for (const s of steps) console.log(`${s.kind.padEnd(14)} ${s.key}${Object.keys(s.headers).length ? `  (${Object.entries(s.headers).map(([k, v]) => `${k}: ${v}`).join('; ')})` : ''}`);
+      console.log(`dry run: ${steps.length} steps for ${version} (${channel}${bridgeAlpha ? ' + alpha bridge, subject to live alpha check' : ''}); nothing was sent (add --go, with the user's go-ahead)`);
       return 0;
     }
-    const localManifests = Object.fromEntries(MANIFESTS.map((m) => [m, readFileSync(join(snap, m))]));
-    await assertMonotonicLiveChannel(version, localManifests, allowDowngrade);
+    await assertMonotonicLiveChannel(version, localManifests, allowDowngrade, defaultManifestFetcher, channel);
+    if (bridgeAlpha) {
+      bridgeAlpha = await shouldBridgeAlpha(version, bridgeManifests, allowDowngrade, defaultManifestFetcher);
+      if (!bridgeAlpha) console.log(`alpha channel is already ahead of ${version}; skipping automatic alpha bridge`);
+    }
+    const steps = plan(snap, version, { bridgeAlpha, bridgeDir });
+    for (const s of steps) console.log(`${s.kind.padEnd(14)} ${s.key}${Object.keys(s.headers).length ? `  (${Object.entries(s.headers).map(([k, v]) => `${k}: ${v}`).join('; ')})` : ''}`);
     const rl = createInterface({ input: process.stdin, output: process.stdout });
     let smoke = '';
     let typed = '';
@@ -702,12 +859,37 @@ async function main(argv: string[]): Promise<number> {
     try {
       const mutableAttempted: string[] = [];
       const mutableVerified: string[] = [];
+      const alphaBridgeManifests = new Set(channelManifests('alpha'));
+      const alphaBridgeUrls = new Set(Object.values(channelEndpoints('alpha')));
       let checkedUnderLock = false;
+      let checkedBeforeAlphaBridge = false;
+      let skipAlphaBridge = false;
       for (const s of steps) {
+        const isAlphaBridgeStep =
+          bridgeAlpha &&
+          ((s.kind === 'put-manifest' && alphaBridgeManifests.has(s.key)) ||
+            (s.kind === 'verify-mutable' && alphaBridgeUrls.has(s.key)));
+        if (isAlphaBridgeStep && skipAlphaBridge) continue;
         const isMutable = s.kind === 'put-manifest' || s.kind === 'put-root' || s.kind === 'verify-mutable';
         if (isMutable && !checkedUnderLock) {
-          await assertMonotonicLiveChannel(version, localManifests, allowDowngrade);
+          await assertMonotonicLiveChannel(version, localManifests, allowDowngrade, defaultManifestFetcher, channel);
+          if (bridgeAlpha) {
+            const stillBridge = await shouldBridgeAlpha(version, bridgeManifests, allowDowngrade, defaultManifestFetcher);
+            if (!stillBridge) {
+              console.log(`live alpha advanced past ${version} before manifests were published; skipping alpha bridge`);
+              skipAlphaBridge = true;
+            }
+          }
           checkedUnderLock = true;
+        }
+        if (isAlphaBridgeStep && !checkedBeforeAlphaBridge) {
+          const stillBridge = await shouldBridgeAlpha(version, bridgeManifests, allowDowngrade, defaultManifestFetcher);
+          checkedBeforeAlphaBridge = true;
+          if (!stillBridge) {
+            console.log(`live alpha advanced past ${version} after stable was published; skipping alpha bridge`);
+            skipAlphaBridge = true;
+            continue;
+          }
         }
         try {
           if (s.kind === 'verify' || s.kind === 'verify-mutable') {

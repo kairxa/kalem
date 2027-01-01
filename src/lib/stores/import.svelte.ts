@@ -5,6 +5,7 @@ import { importRefusalCode, type ImportRefusalCode } from '../importRefusals';
 import { folderName, joinPath } from '../paths';
 import { project } from './project.svelte';
 import { ui } from './ui.svelte';
+import { update } from '../update/update.svelte';
 
 const ISSUE_KINDS: readonly ImportIssueKind[] = [
   'skipped',
@@ -160,6 +161,7 @@ class ImportStore {
       asked = true;
       const result = await project.importProject(this.kind, this.source, dest, getLocale());
       if (!result) return false;
+      void update.markNoteSeen();
       this.report = result.report;
       return true;
     } catch (e) {

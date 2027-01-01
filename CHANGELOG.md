@@ -14,8 +14,9 @@ during `0.x`.
   with diagonal Gutter Knife, Typst Comic PDF export, lettering/balloons sheet,
   300 DPI layered PSD and rough-overlay PNG export, Android Share sheet, and
   bilingual EN/ID Help and Guide coverage.
-- **Kalem Publish (opt-in behind build flag):** sans-IO publishing protocol,
-  engine, UI, and guide integration (off by default).
+- **Craft Lenses, DOCX Import & Editorial Review, Book Studio, Scene Ops, Series Universe, and Furigana:** live prose craft lenses (passive voice, dialogue balance, sentence rhythm, crutch words), Word `.docx` import and tracked-changes editorial review round-trip, Book Studio typography/margins/headers and live reading preview, Scene Split/Merge and Cuttings scratchpad, multi-book Series Universe with Codex inheritance, and Japanese Ruby/Furigana authoring and export.
+- **Kalem Publish (desktop client included):** sans-IO publishing protocol, engine, UI, and guide integration compiled into desktop builds, ready for server activation.
+- **Stable updater channel & automatic Early Access bridge:** version-derived `alpha`/`stable` update channels, channel eligibility checks (Stable clients reject prerelease offers), first-launch Stable update notice across all project-entry flows, `kalem.yaml` forward-format version guard, and automatic Early Access bridge publication on clean releases.
 - **Mobile room switcher & drafting ergonomics:** room-aware phone bottom spine,
   stationery `MobileRoomSheet` (5 unified rooms) and one-tap Return to Write,
   IME- and inline-note-safe touch Undo/Redo, Format Bar Dismiss control,

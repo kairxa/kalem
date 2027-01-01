@@ -34,7 +34,7 @@ impl<R: Runtime> PluginSource<R> {
             .updater_builder()
             .target(TARGET)
             .timeout(Duration::from_secs(30))
-            .version_comparator(|current, release| update::is_newer(&current, &release.version))
+            .version_comparator(|current, release| update::is_eligible(&current, &release.version))
             .configure_client({
                 let read = self.read_timeout;
                 move |c| {

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { androidVersionCode } from './android-version';
 import { archPkgver } from './arch-version';
-import { bumpVersion, FUZZ_LOCKFILE, GENERATED_ANDROID_PROPERTIES, VERSION_FILES } from './bump-version';
+import { AI_TAURI_CONF, bumpVersion, FUZZ_LOCKFILE, GENERATED_ANDROID_PROPERTIES, VERSION_FILES } from './bump-version';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -142,5 +142,32 @@ describe('bumpVersion', () => {
     const before = VERSION_FILES.map((f) => readFileSync(join(root, f), 'utf8'));
     expect(() => bumpVersion(root, '0.1.0-preview.1')).toThrow();
     VERSION_FILES.forEach((f, i) => expect(readFileSync(join(root, f), 'utf8'), f).toBe(before[i]));
+  });
+
+  it('syncs plain and AI updater endpoints between alpha and stable channels based on version', () => {
+    const root = world();
+    writeFileSync(
+      join(root, 'src-tauri/tauri.conf.json'),
+      '{\n  "productName": "Kalem",\n  "version": "0.2.0-beta.1",\n  "plugins": {\n    "updater": {\n      "endpoints": [\n        "https://updates.kalem.ink/alpha.json"\n      ]\n    }\n  }\n}\n',
+    );
+    writeFileSync(
+      join(root, AI_TAURI_CONF),
+      '{\n  "plugins": {\n    "updater": {\n      "endpoints": [\n        "https://updates.kalem.ink/alpha-ai.json"\n      ]\n    }\n  }\n}\n',
+    );
+    bumpVersion(root, '0.2.0');
+    expect(JSON.parse(readFileSync(join(root, 'src-tauri/tauri.conf.json'), 'utf8')).plugins.updater.endpoints).toEqual([
+      'https://updates.kalem.ink/stable.json',
+    ]);
+    expect(JSON.parse(readFileSync(join(root, AI_TAURI_CONF), 'utf8')).plugins.updater.endpoints).toEqual([
+      'https://updates.kalem.ink/stable-ai.json',
+    ]);
+
+    bumpVersion(root, '0.3.0-beta.1');
+    expect(JSON.parse(readFileSync(join(root, 'src-tauri/tauri.conf.json'), 'utf8')).plugins.updater.endpoints).toEqual([
+      'https://updates.kalem.ink/alpha.json',
+    ]);
+    expect(JSON.parse(readFileSync(join(root, AI_TAURI_CONF), 'utf8')).plugins.updater.endpoints).toEqual([
+      'https://updates.kalem.ink/alpha-ai.json',
+    ]);
   });
 });

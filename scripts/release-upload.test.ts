@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign as edSign } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,10 +12,14 @@ import {
   check,
   compareSemver,
   contentType,
+  deriveBridgeManifest,
   hasCacheControlDirective,
+  parseArgs,
   plan,
+  prepareAlphaBridge,
   rcloneCopyArgs,
   rcloneEnv,
+  shouldBridgeAlpha,
   verifyStubProvenance,
 } from './release-upload';
 
@@ -347,6 +352,7 @@ describe('release-upload', () => {
     const manifestStep = steps.find((s) => s.kind === 'put-manifest')!;
     const rootStep = steps.find((s) => s.kind === 'put-root')!;
     expect(rcloneCopyArgs(putStep, 'kalem-dl')).toContain('--immutable');
+    expect(rcloneCopyArgs(putStep, 'kalem-dl')).toContain('--checksum');
     expect(rcloneCopyArgs(putStep, 'kalem-dl')).not.toContain('--no-check-dest');
     for (const s of [manifestStep, rootStep]) {
       const args = rcloneCopyArgs(s, 'kalem-dl');
@@ -364,5 +370,129 @@ describe('release-upload', () => {
     const env = rcloneEnv(f);
     expect(env.RCLONE_CONFIG_R2_SECRET_ACCESS_KEY).toBe('s');
     expect(JSON.stringify(env)).not.toContain('cfat_t');
+  });
+
+  it('validates a clean stable release, bridges alpha deterministically in strict order, and enforces literal stub URLs', async () => {
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    const spki = publicKey.export({ format: 'der', type: 'spki' }) as Buffer;
+    const rawPub = spki.subarray(spki.length - 32);
+    const keyId = Buffer.from([1, 2, 3, 4, 5, 6, 7, 8]);
+    const pkBytes = Buffer.concat([Buffer.from('Ed'), keyId, rawPub]);
+    const stablePub = Buffer.from(`untrusted comment: minisign public key: 0102030405060708\n${pkBytes.toString('base64')}\n`).toString('base64');
+    const signSetup = (name: string, version: string, bytes: Buffer): string => {
+      const dataSig = edSign(null, bytes, privateKey);
+      const sigBuf = Buffer.concat([Buffer.from('Ed'), keyId, dataSig]);
+      const trusted = `timestamp:1700000000\tfile:${name}\tversion:${version}`;
+      const globalSig = edSign(null, Buffer.concat([dataSig, Buffer.from(trusted)]), privateKey);
+      return Buffer.from(`untrusted comment: signature\n${sigBuf.toString('base64')}\ntrusted comment: ${trusted}\n${globalSig.toString('base64')}\n`).toString('base64');
+    };
+
+    const SV = '0.2.0';
+    const root = mkdtempSync(join(tmpdir(), 'kalem-stable-upload-'));
+    dirs.push(root);
+    const dir = join(root, SV);
+    mkdirSync(dir);
+    const sums: { name: string; bytes: Buffer }[] = [];
+    for (const flavour of ['plain', 'ai'] as const) {
+      const name = `${flavour === 'ai' ? 'kalem-ai' : 'kalem'}_${SV}_x64-setup.exe`;
+      const bytes = Buffer.from(`MZ stable setup ${flavour}`);
+      const sig = signSetup(name, SV, bytes);
+      writeFileSync(join(dir, name), bytes);
+      writeFileSync(join(dir, `${name}.sig`), sig);
+      writeFileSync(
+        join(dir, flavour === 'ai' ? 'stable-ai.json' : 'stable.json'),
+        manifest({ flavour, version: SV, base: 'https://dl.kalem.ink', signature: sig, notes: 'Release 0.2.0', pubDate: '2027-01-03T00:00:00Z' }),
+      );
+      sums.push({ name, bytes });
+    }
+    writeFileSync(join(dir, 'SHA256SUMS'), sha256sums(sums));
+    writeFileSync(join(dir, 'RELEASE.txt'), `version ${SV}\ncommit abc\nclean true\noverlay none\nkey real\n`);
+
+    expect(check(dir, stablePub, [pub])).toBe(SV);
+
+    const bridgeDir = join(root, 'bridge');
+    const bridgeManifests = prepareAlphaBridge(dir, bridgeDir, SV);
+    const alphaPlain = JSON.parse(bridgeManifests['alpha.json']!.toString('utf8'));
+    const stablePlain = JSON.parse(readFileSync(join(dir, 'stable.json'), 'utf8'));
+    expect(alphaPlain.version).toBe(SV);
+    expect(alphaPlain.notes).toBe(stablePlain.notes);
+    expect(alphaPlain.platforms['windows-x86_64-nsis'].signature).toBe(stablePlain.platforms['windows-x86_64-nsis'].signature);
+    expect(alphaPlain.platforms['windows-x86_64-nsis'].url).toBe(`https://dl.kalem.ink/alpha/${SV}/kalem_${SV}_x64-setup.exe`);
+
+    const steps = plan(dir, SV, { bridgeDir });
+    const putKeys = steps.filter((s) => s.kind === 'put').map((s) => s.key);
+    const verifyKeys = steps.filter((s) => s.kind === 'verify').map((s) => s.key);
+    expect(putKeys).toContain(`stable/${SV}/kalem_${SV}_x64-setup.exe`);
+    expect(putKeys).toContain(`alpha/${SV}/kalem_${SV}_x64-setup.exe`);
+    expect(putKeys).toContain(`alpha/${SV}/kalem-ai_${SV}_x64-setup.exe.sig`);
+    expect(putKeys).not.toContain(`alpha/${SV}/SHA256SUMS`);
+    expect(verifyKeys).toContain(`https://dl.kalem.ink/alpha/${SV}/kalem_${SV}_x64-setup.exe`);
+    expect(steps.map((s) => s.kind).lastIndexOf('put')).toBeLessThan(steps.map((s) => s.kind).indexOf('verify'));
+    expect(steps.map((s) => s.kind).lastIndexOf('verify')).toBeLessThan(steps.map((s) => s.kind).indexOf('put-manifest'));
+    expect(steps.slice(-8).map((s) => [s.kind, s.key, s.headers['Cache-Control'] ?? ''])).toEqual([
+      ['put-manifest', 'stable.json', 'no-cache'],
+      ['verify-mutable', 'https://updates.kalem.ink/stable.json', ''],
+      ['put-manifest', 'stable-ai.json', 'no-cache'],
+      ['verify-mutable', 'https://updates.kalem.ink/stable-ai.json', ''],
+      ['put-manifest', 'alpha.json', 'no-cache'],
+      ['verify-mutable', 'https://updates.kalem.ink/alpha.json', ''],
+      ['put-manifest', 'alpha-ai.json', 'no-cache'],
+      ['verify-mutable', 'https://updates.kalem.ink/alpha-ai.json', ''],
+    ]);
+
+    await expect(
+      shouldBridgeAlpha(SV, bridgeManifests, false, async () => ({ status: 404, body: Buffer.alloc(0) })),
+    ).resolves.toBe(true);
+    await expect(
+      shouldBridgeAlpha(SV, bridgeManifests, false, async () => ({ status: 500, body: Buffer.alloc(0) })),
+    ).rejects.toThrow(/HTTP 500/);
+    await expect(
+      shouldBridgeAlpha(SV, bridgeManifests, false, async () => ({ status: 200, body: Buffer.from(JSON.stringify({ version: '0.1.0-beta.1' })) })),
+    ).resolves.toBe(true);
+    await expect(
+      shouldBridgeAlpha(SV, bridgeManifests, false, async (url) => ({
+        status: 200,
+        body: url.endsWith('alpha.json') ? bridgeManifests['alpha.json']! : bridgeManifests['alpha-ai.json']!,
+      })),
+    ).resolves.toBe(true);
+    await expect(
+      shouldBridgeAlpha(SV, bridgeManifests, false, async () => ({ status: 200, body: Buffer.from(JSON.stringify({ version: '0.3.0-beta.1' })) })),
+    ).resolves.toBe(false);
+    await expect(
+      shouldBridgeAlpha(SV, bridgeManifests, false, async (url) => ({
+        status: 200,
+        body: Buffer.from(JSON.stringify({ version: url.endsWith('alpha.json') ? '0.3.0-beta.1' : '0.1.0-beta.1' })),
+      })),
+    ).rejects.toThrow(/inconsistent/);
+    await expect(
+      shouldBridgeAlpha(SV, bridgeManifests, false, async () => ({ status: 200, body: Buffer.from(JSON.stringify({ version: SV, notes: 'different' })) })),
+    ).rejects.toThrow(/different content/);
+    await expect(
+      shouldBridgeAlpha(SV, bridgeManifests, true, async () => ({ status: 200, body: Buffer.from(JSON.stringify({ version: SV, notes: 'different' })) })),
+    ).resolves.toBe(true);
+    expect(() => deriveBridgeManifest(readFileSync(join(dir, 'stable.json'), 'utf8'), '0.2.0-beta.1', 'plain')).toThrow(/stable releases only/);
+
+    const missingAlphaStub = fakePe64(`https://updates.kalem.ink/stable.json https://dl.kalem.ink ${stablePub}`);
+    const goodAiStub = fakePe64(`https://updates.kalem.ink/stable-ai.json https://updates.kalem.ink/alpha-ai.json https://dl.kalem.ink ${stablePub}`);
+    writeFileSync(join(dir, 'kalem-installer.exe'), missingAlphaStub);
+    writeFileSync(join(dir, 'kalem-ai-installer.exe'), goodAiStub);
+    writeFileSync(
+      join(dir, 'SHA256SUMS'),
+      sha256sums([...sums, { name: 'kalem-installer.exe', bytes: missingAlphaStub }, { name: 'kalem-ai-installer.exe', bytes: goodAiStub }]),
+    );
+    expect(() => check(dir, stablePub, [pub])).toThrow(/missing required string https:\/\/updates\.kalem\.ink\/alpha\.json/);
+  });
+
+  it('rejects unknown CLI flags and extra positional arguments', () => {
+    expect(parseArgs(['out/0.2.0', '--go', '--allow-downgrade', '--no-alpha-bridge', '--stub-receipt', '/tmp/r.json'])).toEqual({
+      dir: 'out/0.2.0',
+      go: true,
+      allowDowngrade: true,
+      noAlphaBridge: true,
+      stubReceiptPath: '/tmp/r.json',
+    });
+    expect(() => parseArgs(['out/0.2.0', '--bridge-alpha'])).toThrow(/unknown argument/);
+    expect(() => parseArgs(['out/0.2.0', 'extra/dir'])).toThrow(/unexpected argument/);
+    expect(() => parseArgs(['out/0.2.0', '--stub-receipt'])).toThrow(/requires a path/);
   });
 });

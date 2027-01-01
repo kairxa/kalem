@@ -2,6 +2,7 @@ mod changes;
 #[cfg(feature = "sync")]
 mod online;
 pub use changes::HistoryConfig;
+#[cfg(feature = "sync")]
 pub(super) use changes::all_docs;
 #[cfg(feature = "sync")]
 pub use online::{
@@ -25,8 +26,8 @@ use super::{Inner, Project, frontmatter};
 use crate::diff::diff;
 use crate::git::{NewVersion, Store, Where};
 use crate::model::{
-    CheckpointReason, Committed, Counts, CountsDelta, Diff, DiffGranularity, DocChange,
-    HistoryStatus, HistoryTrouble, NodeKind, RestoreResult, Version, VersionDoc, VersionKind,
+    CheckpointReason, Committed, Counts, CountsDelta, Diff, DiffGranularity, HistoryStatus,
+    HistoryTrouble, NodeKind, RestoreResult, Version, VersionDoc, VersionKind,
 };
 use crate::stats::{Clock, STATS_DIR};
 use crate::watch::{CoreEvent, EventSink};
@@ -951,6 +952,7 @@ impl Shared {
         let mut restored_sketches: Vec<crate::model::SketchSavedEvent> = Vec::new();
         let mut assets_changed = false;
         let result = (|| -> Result<()> {
+            changes::validate_restore_config(&g.disk, store, &target)?;
             for (path, blob) in &target {
                 if internal_path(path) {
                     log(&format!("{path} not restored: it is Kalem's or Git's own"));
@@ -1055,19 +1057,7 @@ impl Shared {
             log(&format!("kalem.yaml not reloaded after a restore: {e}"));
         }
         g.rescan();
-        let mut changed = Vec::new();
-        for id in all_docs(&g.store) {
-            let Ok(d) = g.store.get(&id).and_then(|n| n.doc()) else {
-                continue;
-            };
-            if before.get(&id) != Some(&d.hash) {
-                changed.push(DocChange {
-                    id,
-                    hash: d.hash.clone(),
-                    counts: d.counts,
-                });
-            }
-        }
+        let changed = changes::restored_doc_changes(&g.store, &before);
         Ok((changed, restored_sketches, assets_changed))
     }
 }

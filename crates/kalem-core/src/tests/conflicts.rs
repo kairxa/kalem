@@ -518,6 +518,13 @@ fn merge_by_hand_writes_the_body_and_checks_yaml() {
         kind_of(p.conflict_resolve(&project, &bad).unwrap_err()),
         "invalid"
     );
+    let future = Resolution::Merged {
+        text: "format: 99\nid: p3x8c1qe\ntitle: Future\n".into(),
+    };
+    assert_eq!(
+        kind_of(p.conflict_resolve(&project, &future).unwrap_err()),
+        "unsupported_version"
+    );
     assert_eq!(
         changed(&before, &project_files(&root)),
         Vec::<String>::new()

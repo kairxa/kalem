@@ -1279,3 +1279,31 @@ fn restoring_the_project_never_writes_git_folders() {
         "no folder was made for it either"
     );
 }
+
+#[test]
+fn restoring_a_future_format_project_fails_before_writing() {
+    let mut f = fx();
+    let original_yaml = std::fs::read_to_string(f.root.join("kalem.yaml")).unwrap();
+    let r = repo(&f.p);
+    let head = r.head().unwrap().peel_to_commit().unwrap();
+    let base = head.tree().unwrap();
+    let mut tb = r.treebuilder(Some(&base)).unwrap();
+    let future_blob = r
+        .blob(b"format: 99\nid: p3x8c1qe\ntitle: Future\nlang: id\n")
+        .unwrap();
+    tb.insert("kalem.yaml", future_blob, 0o100_644).unwrap();
+    let tree = r.find_tree(tb.write().unwrap()).unwrap();
+    let sig = git2::Signature::now("test", "test@example.invalid").unwrap();
+    let future_commit = r
+        .commit(None, &sig, &sig, "future format", &tree, &[&head])
+        .unwrap()
+        .to_string();
+
+    let err = f.p.history_restore(None, &future_commit).unwrap_err();
+    assert!(matches!(err, Error::UnsupportedVersion(_)), "{err:?}");
+    assert_eq!(
+        std::fs::read_to_string(f.root.join("kalem.yaml")).unwrap(),
+        original_yaml
+    );
+    assert!(Project::open(&f.root).is_ok());
+}

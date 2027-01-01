@@ -424,8 +424,10 @@ impl Sides {
                 return Err(unsafe_target());
             }
             ConflictFileKind::Project => {
-                let project =
-                    super::super::format::project_from_yaml(&bytes).map_err(|_| invalid())?;
+                let project = super::super::parse_config(&g.disk, &bytes).map_err(|e| match e {
+                    Error::UnsupportedVersion(_) => e,
+                    _ => invalid(),
+                })?;
                 if project.id != g.config.id {
                     return Err(unsafe_target());
                 }
