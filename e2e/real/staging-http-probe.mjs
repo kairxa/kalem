@@ -52,9 +52,16 @@ async function stagingFetch(path, init = {}) {
 const meta = await (await stagingFetch('/v1/meta')).json();
 const trial = meta.limits.trial;
 const reserve = Math.max(5_000_000, Math.floor(trial.storage / 20));
-const size = trial.objectMax;
-const fills = Math.floor((trial.storage - reserve - size) / size) + 1;
-if ((fills + 1) * size + 64 > trial.storage) throw new Error('the trial limits leave no room for the priority write');
+let size = trial.objectMax;
+let fills = Math.floor((trial.storage - reserve - size) / size) + 1;
+if ((fills + 1) * size + 64 > trial.storage) {
+  const targetWrites = Math.max(2, fills + 1);
+  size = Math.min(trial.objectMax, Math.floor((trial.storage - Math.floor(reserve / 2)) / targetWrites));
+  fills = Math.floor((trial.storage - reserve - size) / size) + 1;
+}
+if (size <= 0 || fills < 1 || (fills + 1) * size <= trial.storage - reserve || (fills + 1) * size + 64 > trial.storage) {
+  throw new Error('the trial limits leave no room for the priority write');
+}
 
 const trace = [];
 const accounts = [];
