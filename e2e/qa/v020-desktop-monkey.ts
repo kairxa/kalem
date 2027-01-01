@@ -182,9 +182,10 @@ async function stepKeepBeside(page: Page, st: DesktopState, rng: () => number): 
   const u = ui(page);
   const pane = page.getByTestId('keep-beside-pane');
   if (await pane.isVisible().catch(() => false)) {
-    if (rng() < 0.45) {
+    const swapBtn = page.getByTestId('keep-beside-swap');
+    if (rng() < 0.45 && (await swapBtn.isEnabled().catch(() => false))) {
       const before = await page.getByTestId('keep-beside-title').textContent();
-      await page.getByTestId('keep-beside-swap').click();
+      await swapBtn.click();
       await expect(page.getByTestId('keep-beside-title')).not.toHaveText(before ?? '');
       return 'keepBeside(swap)';
     }
@@ -403,12 +404,12 @@ async function stepCuttings(page: Page, st: DesktopState): Promise<string> {
   await page.getByTestId('project-menu-open').click();
   await page.getByTestId('project-cuttings').click();
   await frames(page, 2);
-  if (st.viewport.width >= 1024) {
+  if (st.viewport.width >= 1024 || (await drawer.isVisible().catch(() => false))) {
     await expect(drawer).toBeVisible();
     await expect(page.getByTestId('cutting-item').first()).toBeVisible();
     await page.getByTestId('cuttings-close').click();
     await expect(drawer).toBeHidden();
-    return 'cuttings(copy+open+close)';
+    return st.viewport.width >= 1024 ? 'cuttings(copy+open+close)' : 'cuttings(copy+narrow-open+close)';
   }
   return 'cuttings(copy+narrow-guard)';
 }
@@ -416,6 +417,7 @@ async function stepCuttings(page: Page, st: DesktopState): Promise<string> {
 async function stepSplitModal(page: Page): Promise<string> {
   await ensureWriteScene(page);
   const u = ui(page);
+  const splitTitle = 'Monkey Split Half';
   await u.editor.click();
   await page.keyboard.press('Control+Home');
   for (let k = 0; k < 10; k++) await page.keyboard.press('ArrowRight');
@@ -423,9 +425,22 @@ async function stepSplitModal(page: Page): Promise<string> {
   await page.getByTestId('project-split-scene').click();
   const modal = page.getByTestId('split-scene-modal');
   await expect(modal).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(modal).toBeHidden();
-  return 'splitModal(open+esc)';
+  await page.getByTestId('split-scene-title').fill(splitTitle);
+  await page.getByTestId('split-scene-confirm').click();
+  const errAlert = page.getByTestId('split-scene-error');
+  await expect.poll(async () => (await errAlert.isVisible()) || !(await modal.isVisible())).toBe(true);
+  if (await errAlert.isVisible()) {
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    return 'splitModal(refused+esc)';
+  }
+  await expect(page.getByTestId('binder-node').filter({ hasText: splitTitle })).toBeVisible();
+  const splitToast = page.getByTestId('toast').filter({ hasText: /Scene split\.|Adegan dipisahkan\./ }).last();
+  const undoBtn = splitToast.getByTestId('toast-action');
+  await expect(undoBtn).toBeVisible();
+  await undoBtn.click();
+  await expect(page.getByTestId('binder-node').filter({ hasText: splitTitle })).toHaveCount(0);
+  return 'splitModal(split+undo)';
 }
 
 async function stepChapterFlowReadAloud(page: Page): Promise<string> {

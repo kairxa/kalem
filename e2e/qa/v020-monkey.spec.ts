@@ -35,7 +35,8 @@ test.describe('Desktop 0.2.0 surfaces & dock-handoff monkey', () => {
 
   test('fuzzes Keep Beside, Lenses, Find, Online History, Editorial, Book Studio, Cuttings, Flow, Furigana & Series', async ({ page, guard }, testInfo: TestInfo) => {
     const seed = parseEnvInt('KALEM_MONKEY_SEED', 2020, 0);
-    const steps = parseEnvInt('KALEM_V020_DESKTOP_STEPS', 40, 1);
+    const globalSteps = parseEnvInt('KALEM_MONKEY_STEPS', 40, 1);
+    const steps = parseEnvInt('KALEM_V020_DESKTOP_STEPS', globalSteps, 1);
     test.setTimeout(Math.max(180_000, steps * 4_000));
     await installPersistentIpcErrorRecorder(page);
     await attachRun(testInfo, 'monkey-replay-desktop-v020.txt', () =>
@@ -58,7 +59,8 @@ test.describe('Android Phone 0.2.0 surfaces & Back-unwind monkey', () => {
 
   test('fuzzes phone Furigana, Cuttings sheet, Chapter Flow, Web Copy, Split, Series Codex & Online History with Back unwind', async ({ page, guard }, testInfo: TestInfo) => {
     const seed = parseEnvInt('KALEM_MONKEY_SEED', 2020, 0);
-    const steps = parseEnvInt('KALEM_V020_PHONE_STEPS', 32, 1);
+    const globalSteps = parseEnvInt('KALEM_MONKEY_STEPS', 32, 1);
+    const steps = parseEnvInt('KALEM_V020_PHONE_STEPS', globalSteps, 1);
     test.setTimeout(Math.max(180_000, steps * 4_000));
     await installPersistentIpcErrorRecorder(page);
     await attachRun(testInfo, 'monkey-replay-phone-v020.txt', () =>

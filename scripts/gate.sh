@@ -940,7 +940,8 @@ sync_step_suffix() {
 # there is no HEAD or the worktree disagrees with it.
 sync_head_prepare() {
   local sib=$1 head wt got
-  head=$(git -C "$sib" rev-parse HEAD 2>/dev/null) || return 1
+  head=${2:-$(git -C "$sib" rev-parse HEAD 2>/dev/null)} || return 1
+  [ -n "$head" ] || return 1
   wt=$(git -C "$sib" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/kalem-gate-head || return 1
   git -C "$sib" worktree remove --force "$wt" >/dev/null 2>&1 || true
   git -C "$sib" worktree prune >/dev/null 2>&1 || true
@@ -953,6 +954,46 @@ sync_head_prepare() {
 sync_head_cleanup() {
   git -C "$1" worktree remove --force "$2" >/dev/null 2>&1 || true
   git -C "$1" worktree prune >/dev/null 2>&1 || true
+}
+publish_sibling() {
+  if [ -n "${KALEM_PUBLISH_DIR:-}" ]; then
+    printf '%s\n' "$KALEM_PUBLISH_DIR"
+    return
+  fi
+  local direct common alt
+  direct=$(realpath -m "$PWD/../kalem-publish")
+  if [ -e "$direct" ] || [ -L "$direct" ]; then
+    printf '%s\n' "$direct"
+    return
+  fi
+  common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+  if [ -n "$common" ]; then
+    alt=$(realpath -m "$(dirname "$common")/../kalem-publish")
+    if [ -e "$alt" ] || [ -L "$alt" ]; then
+      printf '%s\n' "$alt"
+      return
+    fi
+  fi
+  printf '%s\n' "$direct"
+}
+publish_sibling_head() {
+  local sib
+  sib=$(publish_sibling)
+  [ -d "$sib" ] || return 1
+  git -C "$sib" rev-parse HEAD 2>/dev/null || return 1
+}
+publish_sibling_dirty() {
+  [ -n "$(git -C "$(publish_sibling)" status --porcelain 2>/dev/null)" ]
+}
+publish_sibling_hash() {
+  local sib head
+  sib=$(publish_sibling)
+  [ -d "$sib" ] || { echo none; return; }
+  head=$(git -C "$sib" rev-parse HEAD 2>/dev/null) || { printf 'nogit-%s\n' "${run:-plan}"; return; }
+  printf '%s-%s\n' "$head" "$(git -C "$sib" ls-tree -r "$head" -- fake contract wrangler.api.jsonc package.json bun.lock 2>/dev/null | sha256sum | cut -d' ' -f1)"
+}
+publish_step_suffix() {
+  printf '%s\n' "$(publish_sibling_hash)"
 }
 # check_sync_floor <cargo-output> <seen-file> [floor-dir]: the fake-backed floor
 # over a passed `cargo test (sync)` (docs/sync-e3.md D6.1), run by the step itself
@@ -2652,6 +2693,21 @@ FILES
   else
     fail "sibling hash" "a missing sibling is not none"
   fi
+  local pub_h0 pub_h1
+  pub_h0=$(KALEM_PUBLISH_DIR=$sib_repo publish_sibling_hash)
+  printf 'probe-pub-dirty\n' >>"$sib_repo/fake/fake.ts"
+  if KALEM_PUBLISH_DIR=$sib_repo publish_sibling_dirty; then ok "publish sibling reads dirty with an uncommitted edit"; else fail "publish sibling dirty" "clean despite an uncommitted edit"; fi
+  pub_h1=$(KALEM_PUBLISH_DIR=$sib_repo publish_sibling_hash)
+  (cd "$sib_repo" && git checkout -q -- fake/fake.ts) || fail "publish fake/fake.ts" "restore failed"
+  if [ "$pub_h1" = "$pub_h0" ]; then ok "publish sibling hash ignores uncommitted edits (HEAD-keyed)"; else fail "publish sibling hash" "changed on an uncommitted edit"; fi
+  s_commit fake/fake.ts probe-pub-commit || return 1
+  pub_h1=$(KALEM_PUBLISH_DIR=$sib_repo publish_sibling_hash)
+  if [ "$pub_h1" != "$pub_h0" ]; then ok "publish sibling hash changes on a new sibling commit"; else fail "publish sibling hash" "unchanged after committing fake/fake.ts"; fi
+  if [ "$(KALEM_PUBLISH_DIR=$tmp/no-such-sibling publish_sibling_hash)" = none ]; then
+    ok "a missing publish sibling hashes as none"
+  else
+    fail "publish sibling hash" "a missing publish sibling is not none"
+  fi
   local suf_nosib suf_rel suf_req suf_serve suf_present suf_file suf_link
   suf_nosib=$(KALEM_SYNC_DIR=$tmp/no-such-sibling KALEM_SYNC_SERVE_PATH="" release=0 sync_require_fake_env="" sync_step_suffix)
   suf_rel=$(KALEM_SYNC_DIR=$tmp/no-such-sibling KALEM_SYNC_SERVE_PATH="" release=1 sync_require_fake_env="" sync_step_suffix)
@@ -3761,6 +3817,8 @@ fi
 # pathspec can hold it.
 sync_step_suffix0=$(sync_step_suffix)
 stepkey0["cargo test (sync)"]=${stepkey0["cargo test (sync)"]}-$sync_step_suffix0
+publish_step_suffix0=$(publish_step_suffix)
+stepkey0["cargo test (publish)"]=${stepkey0["cargo test (publish)"]}-$publish_step_suffix0
 # Opt-in remote Playwright e2e (outside the repo): key `playwright e2e` on the remote runner's
 # fingerprint (VM image, Bun/Playwright versions, font set) so a runner change reruns it instead
 # of reusing a PASS. Without remote-e2e.conf, the local key is unchanged.
@@ -4273,11 +4331,35 @@ timing_prebuild_start() {
 }
 regenerated="$logs/.types-regenerated"
 cargo_test_publish_cmd() {
+  local sib head pinned_head="" wt="" suffix rc=0
+  sib=$(publish_sibling)
+  head=$(publish_sibling_head) || head=""
+  suffix=$(publish_step_suffix)
+  if [ -n "${publish_step_suffix0:-}" ]; then
+    [ "$suffix" = "$publish_step_suffix0" ] || { echo "publish sibling state moved since the run started ($publish_step_suffix0 -> $suffix): re-run"; return 1; }
+    pinned_head=${publish_step_suffix0%%-*}
+  fi
+  if [ -n "$head" ]; then
+    if [ -n "$pinned_head" ] && [ "$pinned_head" != "none" ] && [ "$pinned_head" != "nogit" ]; then
+      head=$pinned_head
+    fi
+    if publish_sibling_dirty; then
+      echo "publish sibling: $sib has uncommitted changes; the gate tests its HEAD ${head:0:12}"
+    else
+      echo "publish sibling: $sib (HEAD ${head:0:12}, clean)"
+    fi
+    wt=$(sync_head_prepare "$sib" "$head") || { echo "publish sibling: cannot materialise HEAD of $sib"; return 1; }
+    echo "publish sibling: testing HEAD ${head:0:12} from $wt"
+    trap 'sync_head_cleanup "$sib" "$wt"' RETURN
+  fi
   run_cargo_test_nonzero "cargo test (kalem-publish-client)" cargo test -p kalem-publish-client &&
     (cd src-tauri && cargo check -p kalem-publish-client --target wasm32-unknown-unknown) &&
     run_cargo_test_nonzero "cargo test (kalem-net)" cargo test -p kalem-net &&
-    run_cargo_test_nonzero "cargo test (kalem-publish)" cargo test -p kalem-publish &&
-    run_cargo_test_nonzero "cargo test (kalem publish guide)" cargo test -p kalem --no-default-features --features publish --lib -- core::guide::tests::
+    run_cargo_test_nonzero "cargo test (kalem-publish)" env ${wt:+KALEM_PUBLISH_DIR="$wt"} cargo test -p kalem-publish &&
+    run_cargo_test_nonzero "cargo test (kalem publish guide)" cargo test -p kalem --no-default-features --features publish --lib -- core::guide::tests:: || rc=$?
+  trap - RETURN
+  if [ -n "$wt" ]; then sync_head_cleanup "$sib" "$wt"; echo "publish sibling: worktree removed"; fi
+  return "$rc"
 }
 sync_wasm32_cmd() {
   (cd src-tauri && cargo check --target wasm32-unknown-unknown -p kalem-sync-engine -p kalem-sync-crypto)

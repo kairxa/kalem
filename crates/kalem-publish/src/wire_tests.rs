@@ -1582,37 +1582,39 @@ fn workspace_version_matches_publish_min_client_contract() {
     ));
 
     let wrangler = resolve_kalem_publish_dir().join("wrangler.api.jsonc");
-    if let Ok(raw) = std::fs::read_to_string(&wrangler) {
-        let stripped = strip_jsonc_line_comments(&raw);
-        let parsed: Value = serde_json::from_str(&stripped).expect("parse wrangler.api.jsonc");
-        let min_client = parsed["vars"]["MIN_CLIENT"]
-            .as_str()
-            .expect("wrangler.api.jsonc vars.MIN_CLIENT");
-        let (st_wr, _) = fake.post_json(
-            "/__fake/client-policy",
-            &json!({ "minClient": min_client }),
-            None,
-        );
-        assert_eq!(st_wr, 200);
-        let expected_ok = auth::compare_semver_versions(workspace_ver, min_client)
-            .expect("valid semver")
-            != std::cmp::Ordering::Less;
-        let got = http.get_account(&fake.token);
-        if expected_ok {
-            assert!(
-                got.is_ok(),
-                "workspace {workspace_ver} >= wrangler MIN_CLIENT {min_client} must pass: {got:?}"
-            );
-        } else {
-            assert!(
-                matches!(
-                    got,
-                    Err(PublishApiError::ClientTooOld { min_client: Some(ref m) }) if m == min_client
-                ),
-                "workspace {workspace_ver} < wrangler MIN_CLIENT {min_client} must return 426: {got:?}"
-            );
-        }
-    }
+    let raw = std::fs::read_to_string(&wrangler).unwrap_or_else(|e| {
+        panic!(
+            "wrangler.api.jsonc is required at {} to verify MIN_CLIENT compatibility: {e}",
+            wrangler.display()
+        )
+    });
+    let stripped = strip_jsonc_line_comments(&raw);
+    let parsed: Value = serde_json::from_str(&stripped).expect("parse wrangler.api.jsonc");
+    let min_client = parsed["vars"]["MIN_CLIENT"]
+        .as_str()
+        .expect("wrangler.api.jsonc vars.MIN_CLIENT");
+    let (st_wr, _) = fake.post_json(
+        "/__fake/client-policy",
+        &json!({ "minClient": min_client }),
+        None,
+    );
+    assert_eq!(st_wr, 200);
+    let cmp = auth::compare_semver_versions(workspace_ver, min_client).expect("valid semver");
+    assert_ne!(
+        cmp,
+        std::cmp::Ordering::Less,
+        "workspace version {workspace_ver} must be >= kalem-publish MIN_CLIENT {min_client}"
+    );
+    let preflight = auth::preflight_min_client_check(&http, workspace_ver);
+    assert!(
+        preflight.is_ok(),
+        "preflight for workspace {workspace_ver} against wrangler MIN_CLIENT {min_client} must pass: {preflight:?}"
+    );
+    let got = http.get_account(&fake.token);
+    assert!(
+        got.is_ok(),
+        "workspace {workspace_ver} >= wrangler MIN_CLIENT {min_client} must pass: {got:?}"
+    );
 }
 
 #[test]
