@@ -33,6 +33,19 @@ async function openDesk(page: Page) {
 }
 
 test.describe('font (P1 #14; a dropdown since 2026-10-28)', () => {
+  test('the local Cyrillic faces load for Russian text without relying on system fallback', async ({ page }) => {
+    await openDesk(page);
+    const loaded = await page.evaluate(async () => {
+      const probe = 'Ёжик, съешь ещё этих мягких французских булок.';
+      const families = ['Literata Variable', 'IBM Plex Sans', 'IBM Plex Mono'];
+      return Promise.all(families.flatMap((family) => ['400', '600', 'italic 400', 'italic 600'].map(async (weight) => {
+        const faces = await document.fonts.load(`${weight} 18px "${family}"`, probe);
+        return faces.some((face) => face.status === 'loaded' && /U\+0?400-0?45F/i.test(face.unicodeRange));
+      })));
+    });
+    expect(loaded).toEqual(Array(12).fill(true));
+  });
+
   test('the button shows the chosen face; its list has the bundled faces first, each in its face, then the installed ones, monospace marked', async ({ page }) => {
     await openDesk(page);
     const u = await openWriting(page);
